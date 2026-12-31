@@ -1,0 +1,101 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+/** Goes to a project from the list of all, as its address differs with every recording. */
+async function openProject(page: Page, name: string): Promise<void> {
+  await page.goto("demo.html#/projects");
+  await page.locator("main").getByRole("link", { name }).first().click();
+  await expect(page.getByRole("link", { name: "Explore" }).first()).toBeVisible();
+}
+
+async function begin(page: Page, link: string, start: string): Promise<void> {
+  await page.locator("main").getByRole("link", { name: link, exact: true }).first().click();
+  await page.getByRole("button", { name: start }).click();
+}
+
+/** The name of the item that is open. */
+async function openItem(page: Page): Promise<string> {
+  await expect(page).toHaveURL(/#\/tasks\//);
+  return page.getByRole("heading", { level: 1 }).innerText();
+}
+
+/** What the list of the project says about an item, in the panel beside it. */
+async function detailsOf(page: Page, item: string): Promise<Locator> {
+  await page.getByRole("link", { name: "Explore" }).first().click();
+  await page.getByRole("radio", { name: "List" }).click();
+  await page.getByText(item).first().click();
+  return page.getByRole("dialog");
+}
+
+test("somebody labels a photo, changes it again and finds it in the list", async ({ page }) => {
+  await openProject(page, "Street and harbor");
+  await begin(page, "Label", "Start labeling");
+  const item = await openItem(page);
+  await page.getByRole("button", { name: "Remove all" }).click();
+  await page.mouse.move(500, 420);
+  await page.mouse.down();
+  await page.mouse.move(600, 500, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: /^Car 1 \d+ ×/ })).toBeVisible();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Nothing is left to label" })).toBeVisible();
+
+  await page.getByRole("link", { name: /^1 task of Street/ }).click();
+  await page.locator("main").getByRole("link", { name: item }).click();
+  await page.getByRole("button", { name: "Change it again" }).click();
+  await page.getByRole("button", { name: /^Car 1 \d+ ×/ }).click();
+  await page.keyboard.press("3");
+  await expect(page.getByRole("button", { name: /^Person 1 \d+ ×/ })).toBeVisible();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Submitted").first()).toBeVisible();
+
+  await page.evaluate(() => {
+    window.location.hash = "/projects";
+  });
+  await page.locator("main").getByRole("link", { name: "Street and harbor" }).first().click();
+  const details = await detailsOf(page, item);
+  await expect(details.getByText("In review")).toBeVisible();
+  await expect(details.getByText(/submitted 1 label/)).toBeVisible();
+});
+
+test("a reviewer sends labels back, takes that back and accepts them", async ({ page }) => {
+  await openProject(page, "Assistant answers");
+  await page.evaluate(() => {
+    window.location.hash += "/label?stage=review";
+  });
+  await page.getByRole("button", { name: "Start reviewing" }).click();
+  const item = await openItem(page);
+  await page.getByRole("button", { name: "Send back" }).click();
+  const why = page.getByRole("dialog");
+  await why.getByRole("textbox").fill("Which answer has the wrong price?");
+  await why.getByRole("button", { name: "Send back" }).click();
+  await expect(page.getByRole("heading", { name: "Nothing is waiting for review" })).toBeVisible();
+
+  await page.getByRole("button", { name: /^Undo: Sent back/ }).click();
+  await page.getByRole("button", { name: "Accept" }).click();
+  await page.getByRole("link", { name: "Assistant answers", exact: true }).first().click();
+  const details = await detailsOf(page, item);
+  await expect(details.getByText("Done", { exact: true })).toBeVisible();
+  await expect(details.getByText(/accepted it/)).toBeVisible();
+  await expect(details.getByText(/sent it back/)).toHaveCount(0);
+});
+
+test("somebody answers for a page of photos and takes all of it back", async ({ page }) => {
+  await openProject(page, "Aerial photos");
+  await page.locator("main").getByRole("link", { name: "Many at a time" }).click();
+  await expect(page.getByText(/^0 of \d+ answered/)).toBeVisible();
+  await page.keyboard.press("Shift+A");
+  await expect(page.getByText(/^[1-9]\d* of \d+ answered/)).toBeVisible();
+  await page.getByRole("button", { name: /^Submit/ }).click();
+  await page.getByRole("button", { name: /^Undo: Submitted \d+ items/ }).click();
+  await expect(page.getByText(/^[1-9]\d* of \d+ answered/)).toBeVisible();
+});
+
+test("a message to an assistant says that it needs a server, and stays", async ({ page }) => {
+  await openProject(page, "Talk with the new assistant");
+  await begin(page, "Talk", "Start talking");
+  const message = page.getByRole("textbox", { name: "Your message" });
+  await message.fill("How do I ask for a raise?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(/^No server is behind this demo/)).toBeVisible();
+  await expect(message).toHaveValue("How do I ask for a raise?");
+});

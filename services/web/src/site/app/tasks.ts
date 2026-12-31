@@ -144,17 +144,24 @@ on("post", "/tasks/{task_id}/return", async ({ ids: [id], body }) => {
 
 // --- Comments -------------------------------------------------------------------------------
 
+/** Changes a comment, and how many the lists say there are. */
+async function withComments(request: Request): Promise<Response> {
+  const answer = await opened.answer(request);
+  for (const { start } of opened.tasks.values()) {
+    const { rows } = await projectOf(start.project.id);
+    rows.find((t) => t.id === start.task.id)!.comment_count = start.comments.length;
+  }
+  return answer;
+}
+
 on("post", "/tasks/{task_id}/comments", async ({ ids: [id], request }) => {
-  const { comments, project } = (await open(id!)).start;
-  await opened.answer(request);
-  const comment = Object.assign(comments.at(-1)!, { author: await whoIsHere() });
-  const row = (await projectOf(project.id)).rows.find((t) => t.id === id)!;
-  row.comment_count += 1;
-  return comment;
+  const { comments } = (await open(id!)).start;
+  await withComments(request);
+  return Object.assign(comments.at(-1)!, { author: await whoIsHere() });
 });
 on("get", "/tasks/{task_id}/comments", async ({ ids: [id] }) => (await open(id!)).start.comments);
-on("patch", "/comments/{comment_id}", ({ request }) => opened.answer(request));
-on("delete", "/comments/{comment_id}", ({ request }) => opened.answer(request));
+on("patch", "/comments/{comment_id}", ({ request }) => withComments(request));
+on("delete", "/comments/{comment_id}", ({ request }) => withComments(request));
 on("post", "/tasks/{task_id}/comments/seen", () => undefined);
 
 // --- Which task comes next ------------------------------------------------------------------
