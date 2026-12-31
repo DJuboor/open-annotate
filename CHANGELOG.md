@@ -3,7 +3,7 @@
 What changes for people who use or run OpenAnnotate. Versions follow [Semantic
 Versioning](https://semver.org).
 
-## Unreleased
+## 1.1.0 (2026-12-31)
 
 - An installation can be a public demo: with `OA_DEMO_VISITORS`, everybody who comes gets a copy of
   an invented team's work for three hours, without an account. They can label, review and change it,

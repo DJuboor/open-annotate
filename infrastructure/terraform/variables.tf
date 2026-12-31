@@ -56,7 +56,7 @@ variable "admin_email" {
 variable "image" {
   description = "The container image, with a version instead of latest so that a deployment is repeatable."
   type        = string
-  default     = "ghcr.io/djuboor/open-annotate:1.0.0"
+  default     = "ghcr.io/djuboor/open-annotate:1.1.0"
 }
 
 variable "settings" {
@@ -110,5 +110,5 @@ variable "model_server_instance" {
 variable "model_server_image" {
   description = "The container image of the model server."
   type        = string
-  default     = "ghcr.io/djuboor/open-annotate-models:1.0.0-cuda"
+  default     = "ghcr.io/djuboor/open-annotate-models:1.1.0-cuda"
 }

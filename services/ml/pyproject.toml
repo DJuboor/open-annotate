@@ -1,6 +1,6 @@
 [project]
 name = "openannotate-ml"
-version = "1.0.0"
+version = "1.1.0"
 description = "Model server for OpenAnnotate: masks, tracks, boxes, embeddings, speech and text recognition"
 readme = "README.md"
 license = "Apache-2.0"

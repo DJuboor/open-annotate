@@ -1,13 +1,13 @@
 # Installing without internet
 
 The app loads nothing from the internet: not in the browser, and not on the server. Only the
-images have to be carried over. The commands use version 1.0.0 and machines with amd64
+images have to be carried over. The commands use version 1.1.0 and machines with amd64
 processors; write arm64 for others.
 
 ## On a machine with internet
 
 ```bash
-version=1.0.0
+version=1.1.0
 platform=linux/amd64
 app=ghcr.io/djuboor/open-annotate:$version
 postgres=pgvector/pgvector:0.8.7-pg17-trixie
@@ -33,7 +33,7 @@ docker load --input openannotate-images.tar.gz
 
 ```bash
 cat > .env <<'END'
-OA_IMAGE=ghcr.io/djuboor/open-annotate:1.0.0
+OA_IMAGE=ghcr.io/djuboor/open-annotate:1.1.0
 OA_POSTGRES_IMAGE=pgvector/pgvector:0.8.7-pg17-trixie
 END
 docker compose up --detach --wait --pull never
@@ -49,7 +49,7 @@ Models are not in its image, so download them once and carry the volume over as 
 
 ```bash
 # With internet. Without an NVIDIA GPU, leave out -cuda.
-models=ghcr.io/djuboor/open-annotate-models:1.0.0-cuda
+models=ghcr.io/djuboor/open-annotate-models:1.1.0-cuda
 docker pull --platform linux/amd64 $models
 docker run --rm --volume oa-models:/models $models download
 docker run --rm --volume oa-models:/models --entrypoint tar $models --create --directory /models . | gzip > openannotate-models.tar.gz
@@ -64,7 +64,7 @@ leave out `compose.gpu.yaml`.
 
 ```bash
 cat >> .env <<'END'
-OA_MODELS_IMAGE=ghcr.io/djuboor/open-annotate-models:1.0.0-cuda
+OA_MODELS_IMAGE=ghcr.io/djuboor/open-annotate-models:1.1.0-cuda
 COMPOSE_PROFILES=models
 OA_ML_OFFLINE=true
 END
@@ -76,11 +76,11 @@ docker compose --file compose.yaml --file compose.gpu.yaml up --detach --wait --
 ## Kubernetes
 
 Load the images into the registry that the cluster uses, with the chart from
-`helm pull oci://ghcr.io/djuboor/charts/openannotate --version 1.0.0`:
+`helm pull oci://ghcr.io/djuboor/charts/openannotate --version 1.1.0`:
 
 ```bash
 registry=registry.example.internal
-for image in ghcr.io/djuboor/open-annotate:1.0.0 pgvector/pgvector:0.8.7-pg17-trixie; do
+for image in ghcr.io/djuboor/open-annotate:1.1.0 pgvector/pgvector:0.8.7-pg17-trixie; do
   docker tag $image $registry/${image#ghcr.io/}
   docker push $registry/${image#ghcr.io/}
 done

@@ -124,7 +124,7 @@ database on your server with `pg_restore --no-owner`, and its address into `DATA
 
 ### Upgrade, and go back
 
-Name a version in `.env`, such as `OA_IMAGE=ghcr.io/djuboor/open-annotate:1.0.0`. To upgrade, make a
+Name a version in `.env`, such as `OA_IMAGE=ghcr.io/djuboor/open-annotate:1.1.0`. To upgrade, make a
 backup, write the new number, and run `docker compose up --detach --wait`. The database is brought up
 to date when the app starts.
 
