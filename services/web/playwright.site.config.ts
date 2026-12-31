@@ -13,7 +13,8 @@ export default defineConfig({
   forbidOnly: !!CI,
   fullyParallel: true,
   workers: CI ? 2 : 4,
-  timeout: 240_000,
+  // The machines of GitHub are slow, and one of the checks opens some 300 pages.
+  timeout: CI ? 600_000 : 240_000,
   expect: { timeout: CI ? 45_000 : 10_000 },
   reporter: CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {

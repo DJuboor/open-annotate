@@ -9,6 +9,8 @@ Versioning](https://semver.org).
   account. It runs in the browser and answers from a recording, so no server is behind it.
 - `OA_DEMO_VISITORS`, which made an installation a public demo, is gone: that demo replaces it. An
   installation that used it is an empty one now, so set it up before others can reach it.
+- The preview of a 3D file with several scans shows the first of them. Before, a dataset said that
+  the file is not a point cloud.
 
 ## 1.1.0 (2026-12-31)
 

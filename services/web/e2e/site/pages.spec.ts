@@ -1,7 +1,7 @@
 import { expect, type Page, type Request, test } from "@playwright/test";
 
 const ID = /[0-9a-f]{8}-[0-9a-f-]{27}/g;
-const LONGEST = 20_000; // ms for one page
+const LONGEST = process.env.CI ? 60_000 : 20_000; // ms for one page
 
 /** What an address shows. Every project and dataset has pages of its own, and of the rest one is enough. */
 const kindOf = (address: string): string => {
