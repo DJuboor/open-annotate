@@ -15,7 +15,7 @@ import { items as inItems } from "../projects/workflow";
 import { useKnown } from "./data";
 import { effectInWords, toLabelInWords } from "./labeled";
 import { type Answers, OneAnswer, questionsForAreas, useAnswerAll, useEffectOf } from "./OneAnswer";
-import { PanelHead } from "./Panel";
+import { PanelHead, useMoreRoom } from "./Panel";
 import { countValues } from "./slices";
 import type { MapState } from "./state";
 
@@ -32,6 +32,8 @@ export function LabelArea({ map, onBack }: { map: MapState; onBack: () => void }
   );
   const [checking, setChecking] = useState<{ answers: Answers; name: string } | null>(null);
   const likely = useLikely(map, questionsForAreas(project.label_schema)[0]!);
+  const grow = useMoreRoom();
+  useEffect(() => grow(), [grow]);
   const done = () => {
     map.setArea(null);
     onBack();

@@ -8,19 +8,24 @@ async function explore(page: Page, project: string, view: "Map" | "List") {
   await page.getByRole("radio", { name: view }).click();
 }
 
+/** Draws a circle on the map. */
+async function drawAround(page: Page, x: number, y: number, radius: number) {
+  await expect(page.getByRole("button", { name: /^Settle/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Draw around items" }).click();
+  await page.mouse.move(x + radius, y);
+  await page.mouse.down();
+  for (let turn = 1; turn <= 24; turn++) {
+    const angle = (turn / 24) * 2 * Math.PI;
+    await page.mouse.move(x + radius * Math.cos(angle), y + radius * Math.sin(angle));
+  }
+  await page.mouse.up();
+}
+
 test("somebody outlines photos on the map, moves the border and gives them one answer", async ({
   page,
 }) => {
   await explore(page, "Aerial photos", "Map");
-  await expect(page.getByRole("button", { name: /^Settle/ }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Draw around items" }).click();
-  await page.mouse.move(980, 495);
-  await page.mouse.down();
-  for (let turn = 1; turn <= 24; turn++) {
-    const angle = (turn / 24) * 2 * Math.PI;
-    await page.mouse.move(890 + 90 * Math.cos(angle), 495 + 90 * Math.sin(angle));
-  }
-  await page.mouse.up();
+  await drawAround(page, 890, 495, 90);
   await page.getByRole("button", { name: "Give them one answer" }).click();
   await page
     .getByRole("button", { name: /\d %|\d%/ })
@@ -36,6 +41,23 @@ test("somebody outlines photos on the map, moves the border and gives them one a
   await page.getByRole("button", { name: /^(Label|Correct) \d/ }).click();
   await expect(page.getByText(/^(Labeled|Corrected) \d+ image/)).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+
+  test("the likely answers for an area are in sight at once", async ({ page }) => {
+    await explore(page, "Aerial photos", "Map");
+    await drawAround(page, 282, 262, 32);
+    await page.getByRole("button", { name: "Give them one answer" }).click();
+    const likely = page.getByRole("button", { name: /\d %|\d%/ }).first();
+    const isInSight = () =>
+      likely.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      });
+    await expect.poll(isInSight).toBe(true);
+  });
 });
 
 test("somebody settles one group after the other until nothing is left", async ({ page }) => {

@@ -11,6 +11,8 @@ Versioning](https://semver.org).
   installation that used it is an empty one now, so set it up before others can reach it.
 - The preview of a 3D file with several scans shows the first of them. Before, a dataset said that
   the file is not a point cloud.
+- On a phone, the likely answers for an area of a map are in sight when the form for them opens.
+  Before, a button lay over them.
 
 ## 1.1.0 (2026-12-31)
 
