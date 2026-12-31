@@ -467,6 +467,10 @@ async function record(ask) {
 
   // --- Writing all of it down, with the pictures and files in it ---
 
+  // Nothing about the computer that was asked.
+  files.start["/auth/status"].public_url = "https://annotate.example.com";
+  Object.assign(files.start[`/orgs/${org}/storage/room`], { free: null, total: null });
+
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(join(OUT, "files"), { recursive: true });
   const recorded_at = new Date().toISOString();

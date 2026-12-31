@@ -6,12 +6,6 @@ import { on } from "./server";
 
 on("put", "/me/clock", () => undefined);
 
-/** Links in invitations would lead to the computer that was recorded. */
-on("get", "/auth/status", async () => {
-  const status = (await answerTo("/auth/status")) as Schemas["AuthStatus"];
-  return { ...status, public_url: "https://annotate.example.com" };
-});
-
 /** Nothing runs in the background. What ran before the recording is listed. */
 on("get", "/orgs/{org_id}/jobs", async ({ ids: [org], query }) => {
   const all = (await answerTo(`/orgs/${org}/jobs`)) as { items: Schemas["JobOut"][] };
