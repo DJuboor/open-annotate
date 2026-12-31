@@ -44,6 +44,15 @@ function read(data: ArrayBuffer): {
   return { header, positions, colors };
 }
 
+/** The only scan of a file, or the first of a drive. */
+function firstScan(data: ArrayBuffer): ArrayBuffer {
+  const start = new DataView(data);
+  if (start.getUint32(0, false) !== 0x4f414452) return data;
+  const begin = 8 + start.getUint32(4, true);
+  const { scans } = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 8, begin - 8)));
+  return data.slice(begin + scans[0].at, begin + scans[0].at + scans[0].bytes);
+}
+
 export default function Cloud({ url }: { url: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<unknown>(null);
@@ -54,7 +63,7 @@ export default function Cloud({ url }: { url: string }) {
     const show = async () => {
       const answer = await fetch(url, { signal: stop.signal });
       if (!answer.ok) throw new Error("This point cloud could not be loaded.");
-      const { header, positions, colors } = read(await answer.arrayBuffer());
+      const { header, positions, colors } = read(firstScan(await answer.arrayBuffer()));
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(devicePixelRatio);
       renderer.setSize(element.clientWidth, element.clientHeight);
