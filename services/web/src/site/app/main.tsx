@@ -3,7 +3,6 @@
  * record-demo.mjs recorded, so it costs nothing and nobody can break it for others.
  */
 import { createHashRouter, type RouteObject } from "react-router";
-import { http } from "@/api/client";
 import { routes } from "@/router";
 import { start } from "@/start";
 import { toast } from "@/ui";
@@ -16,7 +15,10 @@ import { answer, NEEDS_SERVER } from "./server";
 import "./tasks";
 import { ToTry } from "./ToTry";
 
-http.use({ onRequest: ({ request }) => answer(request) });
+// In place of the network, so that a refusal is an error for the app as it is with a server.
+const network = window.fetch;
+window.fetch = (asked, more) =>
+  asked instanceof Request && asked.url.includes("/api/v1/") ? answer(asked) : network(asked, more);
 // Files that a server makes when somebody asks for them, such as a table for Excel.
 document.addEventListener(
   "click",

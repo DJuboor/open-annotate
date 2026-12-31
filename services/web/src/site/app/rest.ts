@@ -14,7 +14,12 @@ on("get", "/orgs/{org_id}/jobs", async ({ ids: [org], query }) => {
 /** Smart select runs in the browser, with the model that the editors on the site use. */
 on("get", "/browser-models", async () => {
   const models: Schemas["BrowserModel"][] = await fetch("models/models.json").then((r) => r.json());
-  return models;
+  // The worker that loads them is in another folder.
+  const whole = (address: string) => new URL(address, document.baseURI).href;
+  return models.map((model) => ({
+    ...model,
+    files: Object.fromEntries(Object.entries(model.files).map(([name, at]) => [name, whole(at)])),
+  }));
 });
 
 on("post", "/auth/logout", () => {

@@ -23,9 +23,14 @@ interface Decision {
   /** Without it, the labels are as they were. */
   annotations?: Annotation[];
   comment?: string;
+  /** Whose labels went back to them, by their assignments. */
+  returned?: string[];
 }
+type Decided = Decision & { set: LabelSet; undo: () => void; before?: Decided };
 
-const decided = new Map<string, Decision & { set: LabelSet; undo: () => void }>();
+/** The last decision about each task. Those before it hang on it, as a review does on labels. */
+const decided = new Map<string, Decided>();
+const allOf = (one: Decided | undefined): Decided[] => (one ? [...allOf(one.before), one] : []);
 /** The tasks that somebody opened, with their labels. */
 export const opened = new MemoryServer();
 
@@ -47,13 +52,28 @@ export async function lookAt(task: string): Promise<Workspace> {
   if (!look) throw new Refused(404, "not_found", "This task does not exist");
   const now = decided.get(task);
   if (!now) return look;
+  const isBack = now.state === "todo";
   return {
     ...look,
     task: { ...look.task, state: now.state },
-    annotations: now.set.annotations,
-    others: [...look.others.map((s) => ({ ...s, is_final: false })), now.set],
-    can_change: now.state === "done",
+    annotations: isBack ? look.annotations : now.set.annotations,
+    others: setsOf(task, look.others),
+    shown: isBack ? look.shown : now.state === "done" ? null : now.set.assignment_id,
+    returned_because: isBack ? now.comment! : look.returned_because,
+    can_change: !isBack,
   };
+}
+
+/** Whose labels there are by now, with those from here. What was sent back has none of its own. */
+function setsOf(task: string, sets: LabelSet[]): LabelSet[] {
+  const all = allOf(decided.get(task));
+  if (!all.length) return sets;
+  const { returned = [] } = all.at(-1)!;
+  const others = sets.map((s) => ({
+    ...{ ...s, is_final: false },
+    state: returned.includes(s.assignment_id) ? ("returned" as const) : s.state,
+  }));
+  return [...others, ...all.filter((d) => d.state !== "todo").map((d) => d.set)];
 }
 
 /** What labels say in a few words, as lists and cards show it. */
@@ -94,7 +114,7 @@ const keyOf = ({ question_id, target, value }: Said) =>
 
 /** Changes a task, wherever it is shown. */
 export async function decide(task: string, decision: Decision): Promise<void> {
-  undo(task);
+  if (decided.get(task)?.stage === decision.stage) undo(task);
   const { project, stage, state, at, annotations } = decision;
   const [look, by, { rows, cards, classes }] = await Promise.all([
     lookAt(task),
@@ -111,6 +131,7 @@ export async function decide(task: string, decision: Decision): Promise<void> {
     const others = card.said.filter((s) => !now.has(keyOf(s)));
     card.said = [...now].map(([key, said]) => {
       const { people, count } = card.said.find((s) => keyOf(s) === key) ?? { people: [], count: 0 };
+      if (people.some((p) => p.id === by.id)) return { ...said, people, count };
       return { ...said, people: [...people, by], count: count + 1 };
     });
     card.said.push(...others.map((s) => ({ ...s, is_final: false })));
@@ -122,6 +143,7 @@ export async function decide(task: string, decision: Decision): Promise<void> {
     returns: row.returns + Number(state === "todo"),
     annotation_count: labels.length,
     people: [...row.people, { user: by, stage, state: "submitted" }],
+    skip_reason: (state === "skipped" && decision.comment) || null,
     updated_at: at,
     completed_at: isDone ? at : null,
   });
@@ -134,12 +156,14 @@ export async function decide(task: string, decision: Decision): Promise<void> {
     Object.assign(card, before.card);
     classes[task] = before.classes;
   };
-  decided.set(task, { ...decision, set, undo: undoIt });
+  decided.set(task, { ...decision, set, undo: undoIt, before: decided.get(task) });
 }
 
 export function undo(task: string): void {
-  decided.get(task)?.undo();
-  decided.delete(task);
+  const now = decided.get(task);
+  now?.undo();
+  if (now?.before) decided.set(task, now.before);
+  else decided.delete(task);
 }
 
 /** Takes back what was decided at once. */
@@ -149,20 +173,18 @@ export function undoAllOf(at: string): number {
   return tasks.length;
 }
 
-on("get", "/tasks/{task_id}/labels", async ({ ids: [task] }) => {
-  const sets = (await answerTo(`/tasks/${task}/labels`)) as LabelSet[];
-  const now = decided.get(task!);
-  return now ? [...sets.map((s) => ({ ...s, is_final: false })), now.set] : sets;
-});
+on("get", "/tasks/{task_id}/labels", async ({ ids: [task] }) =>
+  setsOf(task!, (await answerTo(`/tasks/${task}/labels`)) as LabelSet[]),
+);
 
 on("get", "/tasks/{task_id}/history", async ({ ids: [task] }) => {
   const events = (await answerTo(`/tasks/${task}/history`)) as Schemas["HistoryEvent"][];
-  const now = decided.get(task!);
-  if (!now) return events;
-  const { state, stage, comment = null, at, set } = now;
-  const did = { todo: "return", skipped: "skip" }[state as string];
-  const action = did ?? (stage === "review" ? "accept" : "submit");
-  const { user, assignment_id: id } = set;
-  const event = { id, action, round: 1, user, comment, active_ms: 0, created_at: at };
-  return [...events, { ...event, annotations: null }];
+  const since = allOf(decided.get(task!)).map(({ state, stage, comment = null, at, set }) => {
+    const did = { todo: "return", skipped: "skip" }[state as string];
+    const action = did ?? (stage === "review" ? "accept" : "submit");
+    const { user, assignment_id: id } = set;
+    const event = { id, action, round: 1, user, comment, active_ms: 0, created_at: at };
+    return { ...event, annotations: null };
+  });
+  return [...events, ...since];
 });
