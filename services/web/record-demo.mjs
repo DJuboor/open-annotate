@@ -9,6 +9,7 @@
  * .site/recording has a file for each project and dataset, for a sixteenth of all tasks and of all
  * items, and start.json for the rest. In each, answers are kept under what was asked.
  */
+import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { installation, OWNER, PASSWORD } from "./installation.mjs";
@@ -486,11 +487,19 @@ async function record(ask) {
   };
   // Pictures in instructions stand in the middle of a text.
   const FILES = /(?<=")\/files\/[^"]+|\/api\/v1\/projects\/[^"\s)]+\/pictures\/[\w.]+/g;
+  // Projects and datasets keep their addresses with every recording, for links that people share.
+  const lasting = new Map([
+    ...listOf(projects).map((p) => [p.id, idFrom(`project ${p.name}`)]),
+    ...listOf(datasets).map((d) => [d.id, idFrom(`dataset ${d.name}`)]),
+  ]);
+  const IDS = new RegExp([...lasting.keys()].join("|"), "g");
   let size = 0;
   for (const [name, answers] of Object.entries(files)) {
-    const text = JSON.stringify({ recorded_at, ...answers }).replace(FILES, local);
+    const text = JSON.stringify({ recorded_at, ...answers })
+      .replace(FILES, local)
+      .replace(IDS, (id) => lasting.get(id));
     size += text.length;
-    writeFileSync(join(OUT, `${name}.json`), text);
+    writeFileSync(join(OUT, `${lasting.get(name) ?? name}.json`), text);
   }
   await Promise.all(
     [...media.values()].map(async ({ address, name }) => {
@@ -505,6 +514,12 @@ async function record(ask) {
   function rowsIn(files) {
     return known.project_id.reduce((sum, id) => sum + files[id].rows.length, 0);
   }
+}
+
+/** An id that is always the same for a name. */
+function idFrom(name) {
+  const hash = createHash("sha256").update(name).digest("hex");
+  return hash.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
 }
 
 /** What the classes and answers of a label schema are called. */
