@@ -133,6 +133,11 @@ runs in the browser of whoever labels, so no picture is sent anywhere.
 
 One click may select only a part of the object, or too much. A box works better.
 
+Before the first click the model looks at the picture. On an Apple M1 Max that takes 0.2 seconds, and
+1.5 on a page whose address does not begin with `https://`, because there browsers do not let pages
+use the graphics card. While you label one picture, it looks at the next. A click takes up to 0.2
+seconds on both.
+
 If the tool is missing, the model is not installed, as in a server that runs from a checkout. Run
 this on the server; it downloads 340 MB: 15 for this tool, 150 for **Find the rest**, and the others
 for finding items by meaning:
