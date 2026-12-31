@@ -76,10 +76,10 @@ export function Page({ kinds }: { kinds: Kind[] }) {
             <a href="licenses.txt">What this page is made of</a>
           </p>
           <p>
-            This page sets no cookies, counts nobody and loads nothing from other hosts. The
-            galaxies and the votes about them are from Galaxy Zoo DECaLS, photos and videos from
-            Wikimedia Commons. The texts, invoices and the street in 3D are made up for this page
-            and the example projects. <a href="samples/sources.txt">All sources</a>
+            This page sets no cookies. Cloudflare, which hosts it, counts visits without recognizing
+            anybody. The galaxies and the votes about them are from Galaxy Zoo DECaLS, photos and
+            videos from Wikimedia Commons. The texts, invoices and the street in 3D are made up for
+            this page and the example projects. <a href="samples/sources.txt">All sources</a>
           </p>
         </div>
       </footer>

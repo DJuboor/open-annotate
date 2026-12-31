@@ -81,9 +81,12 @@ function prerendered(): Plugin {
   };
 }
 
-/** What Cloudflare Pages reads. Other hosts can do without it. */
+/**
+ * What Cloudflare Pages reads. Other hosts can do without it. The only script from elsewhere is the one
+ * that Cloudflare adds to count visits (Web Analytics); it reports to the address of the site itself.
+ */
 const HEADERS = `/*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
 /assets/*
