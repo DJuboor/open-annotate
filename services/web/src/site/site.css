@@ -316,7 +316,8 @@ body {
   }
   @media (max-width: 760px) {
     .hero {
-      grid-template-rows: auto minmax(21rem, 1fr) auto auto;
+      /* The sky leaves room for the buttons below the text, on all but the smallest phones. */
+      grid-template-rows: auto minmax(clamp(12rem, calc(100svh - 25.5rem), 21rem), 1fr) auto auto;
       padding-bottom: 1.25rem;
     }
     /* The editors come next on the page, a button leads to Install, and the last part to the docs. */

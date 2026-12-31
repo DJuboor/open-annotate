@@ -22,6 +22,8 @@ const NEAR_FROM = 46;
 const DIM = 0.3;
 /** Pixels of the sky that go on behind the text on a phone, where they fade. */
 const UNDER_TEXT = 12;
+/** Pixels above the sky on a phone, so that no mark lies on the links there. */
+const OVER_SKY = 14;
 
 export interface SkyEvents {
   /** On a phone the text is below the sky: where it begins, in pixels from the top. */
@@ -153,7 +155,7 @@ export class Sky implements GestureTarget {
     const { width, height } = this.size;
     const { aspect } = this.galaxies;
     const below = this.events.textBelow();
-    if (below !== null) return (below + UNDER_TEXT) * aspect;
+    if (below !== null) return (below + UNDER_TEXT - OVER_SKY) * aspect;
     return Math.max(width * 1.01, height * 0.99 * aspect);
   }
 
@@ -165,7 +167,7 @@ export class Sky implements GestureTarget {
     const margin = 2 * Math.max(28, Math.min(54, width * 0.045));
     const below = this.events.textBelow();
     const x = below === null ? 0.5 : 0.62;
-    const y = below === null ? 0.5 / aspect : height / 2 / scale;
+    const y = below === null ? 0.5 / aspect : (height / 2 - OVER_SKY) / scale;
     const [w, h] = [(width - margin) / scale / 2, (height - margin) / scale / 2];
     return { x0: x - w, x1: x + w, y0: y - h, y1: y + h };
   }

@@ -76,7 +76,7 @@ build-web:
 pictures *names: build-web
     cd {{web}} && node pictures.mjs {{names}}
 
-# The public site while you work on it, at http://localhost:5200, and its demo at /demo.html
+# The public site while you work on it, at http://localhost:5200/site.html, and its demo at /demo.html
 site: _site-samples
     cd {{web}} && ([ -d .site/recording ] || node record-demo.mjs)
     cd {{web}} && npx vite --config vite.site.config.ts --port 5200

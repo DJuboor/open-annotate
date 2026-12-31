@@ -26,6 +26,17 @@ async function opens(page: Page, address: string, running: Set<Request>): Promis
   return true;
 }
 
+test("on a phone, the first page of the site shows the way to the demo at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 659 }); // what Safari leaves on an iPhone 15
+  await page.goto("");
+  const demo = page.getByRole("link", { name: "Open the demo" });
+  await expect(demo).toBeInViewport({ ratio: 1 });
+  await demo.click();
+  await expect(page.getByText("This is a demo. Try anything")).toBeVisible();
+});
+
 test("every page that a link leads to opens, though there is no server", async ({ browser }) => {
   const seen = new Set(["/?"]);
   const queue = ["/"];
