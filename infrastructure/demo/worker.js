@@ -72,7 +72,7 @@ export class Demo extends DurableObject {
         image: container.images.demo,
         instance: { vcpu: 1, memoryMib: 2048, diskMb: 6000 }, // 40 visitors take half of it
         enableInternet: false,
-        env: { OA_PUBLIC_URL: origin, FORWARDED_ALLOW_IPS: "*" },
+        env: { OA_PUBLIC_URL: origin, FORWARDED_ALLOW_IPS: "*", OA_LOG_LEVEL: "WARNING" },
       });
       await container.setInactivityTimeout(IDLE);
     }

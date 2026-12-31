@@ -19,5 +19,6 @@
   ],
   "durable_objects": { "bindings": [{ "name": "DEMO", "class_name": "Demo" }] },
   "exports": { "Demo": { "type": "durable-object", "storage": "sqlite" } },
-  "observability": { "enabled": true }
+  // Errors only. In a flood of requests, a line for each of them would cost more than they do.
+  "observability": { "logs": { "enabled": true, "invocation_logs": false } }
 }
