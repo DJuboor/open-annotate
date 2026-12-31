@@ -44,9 +44,9 @@ export function SignedIn({ children }: { children: ReactNode }) {
   const signedOut = error instanceof ApiError && error.status === 401;
   useClock(me);
 
-  if (signedOut && !(me && labeling && !me.visit)) {
+  if (signedOut && !(me && labeling)) {
     const next = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
-    return <Navigate to={`/sign-in${next}`} state={{ hasEnded: !!me?.visit }} replace />;
+    return <Navigate to={`/sign-in${next}`} replace />;
   }
   if (!me) return error ? <LoadError error={error} retry={refetch} className="pt-40" /> : null;
   if (!me.organizations.length || settingUp) {

@@ -3,6 +3,13 @@
 What changes for people who use or run OpenAnnotate. Versions follow [Semantic
 Versioning](https://semver.org).
 
+## Unreleased
+
+- The whole app can be tried at [openannotate.org/demo](https://openannotate.org/demo), without an
+  account. It runs in the browser and answers from a recording, so no server is behind it.
+- `OA_DEMO_VISITORS`, which made an installation a public demo, is gone: that demo replaces it. An
+  installation that used it is an empty one now, so set it up before others can reach it.
+
 ## 1.1.0 (2026-12-31)
 
 - An installation can be a public demo: with `OA_DEMO_VISITORS`, everybody who comes gets a copy of

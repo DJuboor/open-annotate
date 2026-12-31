@@ -302,7 +302,7 @@ Compose, put `docker compose exec app` in front.
 | `enable-account EMAIL` | Lets it sign in again |
 | `forget-person EMAIL` | Takes the name and address of somebody out of everything, after asking. [What goes and what stays](#forget-a-person) |
 | `test-mail EMAIL` | Sends a mail and says what came of it |
-| `demo` | Fills an empty installation with invented people and work, to look around. [A demo that is open to everybody](../infrastructure/demo/README.md) gives each visitor a copy of it |
+| `demo` | Fills an empty installation with invented people and work, to look around |
 | `fetch-models` | Downloads the models that are missing: for selecting with a click, finding the rest and finding by meaning. `up` does it by itself, unless `OA_FETCH_MODELS=false` |
 | `openapi` | Prints the description of the API |
 

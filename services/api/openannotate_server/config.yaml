@@ -48,11 +48,6 @@ auth:
   admin_email: ${OA_ADMIN_EMAIL:-}
   admin_password: ${OA_ADMIN_PASSWORD:-}
 
-demo:
-  # Makes this a public demo: so many visitors at a time get a copy of invented work, without an
-  # account, and nobody else can sign in. Only for an installation of its own. See visits.py.
-  visitors: ${OA_DEMO_VISITORS:-0}
-
 mail:
   # smtp://user:password@host:587 or smtps://user:password@host:465. Write special characters in
   # the password as %23 and so on. smtp:// switches to encryption with STARTTLS, and never sends

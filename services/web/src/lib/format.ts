@@ -15,7 +15,6 @@ const near = new Intl.DateTimeFormat(LOCALE, day);
 const far = new Intl.DateTimeFormat(LOCALE, { ...day, year: "numeric" });
 const nearMoment = new Intl.DateTimeFormat(LOCALE, { ...day, ...time });
 const farMoment = new Intl.DateTimeFormat(LOCALE, { ...day, year: "numeric", ...time });
-const ofDay = new Intl.DateTimeFormat(LOCALE, time);
 const relative = new Intl.RelativeTimeFormat("en-US", { numeric: "auto", style: "short" });
 
 /** 1234567 → 1,234,567 */
@@ -89,8 +88,6 @@ export const date = (value: string | Date): string =>
   (isThisYear(value) ? near : far).format(new Date(value));
 export const dateTime = (value: string | Date): string =>
   (isThisYear(value) ? nearMoment : farMoment).format(new Date(value));
-/** "2:43 AM", for what happens in the next hours. */
-export const timeOfDay = (value: string | Date): string => ofDay.format(new Date(value));
 /** "Dec 21 to 27", with the month and the year of each where they differ. */
 export const dateRange = (from: string, to: string): string =>
   (isThisYear(from) && isThisYear(to) ? near : far)

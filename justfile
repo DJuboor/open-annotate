@@ -93,19 +93,6 @@ test-site *args:
 publish-site: build-site test-site
     cd {{web}} && npx --yes wrangler@4 pages deploy dist-site --project-name openannotate --branch main --commit-dirty=true
 
-# The public demo as Cloudflare runs it, on this computer at http://localhost:8787. Needs Docker
-demo: _demo-pages
-    cd infrastructure/demo && npx --yes wrangler@4 dev
-
-# Put the public demo on demo.openannotate.org (Cloudflare Containers, which cost money). Needs Docker
-publish-demo: _demo-pages
-    cd infrastructure/demo && npx --yes wrangler@4 deploy
-
-# What Cloudflare serves of the demo without a container
-_demo-pages:
-    rm -rf infrastructure/demo/pages
-    docker build --quiet --target pages --output infrastructure/demo/pages infrastructure/demo
-
 # Samples, the model and prices for the public site, and what its demo answers from
 _site-files:
     cd {{api}} && uv run python ../web/site-samples.py

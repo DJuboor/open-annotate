@@ -33,7 +33,6 @@ from tests.world import World, box
 PUBLIC = {
     "auth_status",
     "set_up",
-    "visit_demo",
     "log_in",
     "request_reset",
     "preview_reset",

@@ -6,7 +6,6 @@ import { useAddress } from "@/lib/address";
 import { LoadError, Notice, OutsideLink, TextButton } from "@/ui";
 import { AuthPage } from "./Frame";
 import { safeNext } from "./next";
-import { OpenDemo } from "./OpenDemo";
 import { SignInForm, withNext } from "./SignInForm";
 
 /** Why single sign-on failed, what to do about it, and who can. The codes come from sso.py. */
@@ -65,9 +64,8 @@ const SSO_ERRORS: Record<string, [title: string, text: string]> = {
 export default function SignIn() {
   const address = useAddress();
   const go = useNavigate();
+  const next = safeNext(address.one("next"));
   const status = api.useQuery("get", "/auth/status");
-  // What somebody saw in one copy of the demo has another address in the next.
-  const next = status.data?.demo ? "/" : safeNext(address.one("next"));
   const me = api.useQuery("get", "/me", {}, { retry: false, staleTime: 0 });
   const code = address.one("sso_error");
   const [withPassword, setWithPassword] = useState(false);
@@ -79,11 +77,6 @@ export default function SignIn() {
   if (status.data.needs_setup) return <Navigate to="/setup" replace />;
   if (me.isSuccess && !me.isFetching) return <Navigate to={next} replace />;
 
-  const onDone = () => {
-    queries.clear(); // what somebody else may have looked at in this browser
-    go(next, { replace: true });
-  };
-  if (status.data.demo) return <OpenDemo onDone={onDone} />;
   const refusal = code
     ? (SSO_ERRORS[code] ?? ["Single sign-on did not work", "Start again from here."])
     : null;
@@ -103,7 +96,17 @@ export default function SignIn() {
       />
     );
   }
-  return <SignInForm notice={notice} next={next} startWithCode={needsCode} onDone={onDone} />;
+  return (
+    <SignInForm
+      notice={notice}
+      next={next}
+      startWithCode={needsCode}
+      onDone={() => {
+        queries.clear(); // what somebody else may have looked at in this browser
+        go(next, { replace: true });
+      }}
+    />
+  );
 }
 
 /** In a Space of Hugging Face. Its sign-in page refuses to be shown in a frame, as this one may be. */

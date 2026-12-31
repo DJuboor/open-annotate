@@ -295,26 +295,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/visit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Visit Demo
-         * @description Open a copy of the public demo. It is deleted when the visitor signs out, or hours later.
-         */
-        post: operations["visit_demo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -5495,12 +5475,6 @@ export interface components {
             version: string;
             /** @description Only in a Space of Hugging Face */
             space?: components["schemas"]["SpaceOut"] | null;
-            /**
-             * Demo
-             * @description Nobody signs in to a public demo: /auth/visit opens a copy of it
-             * @default false
-             */
-            demo?: boolean;
         };
         /**
          * Axis
@@ -9834,8 +9808,6 @@ export interface components {
              * @default false
              */
             account_locked?: boolean;
-            /** @description Only in the public demo */
-            visit?: components["schemas"]["Visit"] | null;
         };
         /**
          * MePatch
@@ -15063,27 +15035,6 @@ export interface components {
             note: string | null;
         };
         /**
-         * ToTry
-         * @description What a visitor may begin with.
-         */
-        ToTry: {
-            /**
-             * Title
-             * @description What somebody does there
-             */
-            title: string;
-            /**
-             * Project Id
-             * Format: uuid
-             */
-            project_id: string;
-            /**
-             * Page
-             * @description A page of the project in the web app, such as label
-             */
-            page: string;
-        };
-        /**
          * TraceImport
          * @description An uploaded file of agent traces, each of which becomes a chat to review.
          */
@@ -15660,20 +15611,6 @@ export interface components {
             created_at: string;
             /** Project Count */
             project_count: number;
-        };
-        /**
-         * Visit
-         * @description The copy of the public demo that a visitor has.
-         */
-        Visit: {
-            /**
-             * Until
-             * Format: date-time
-             * @description When it is deleted
-             */
-            until: string;
-            /** To Try */
-            to_try: components["schemas"]["ToTry"][];
         };
         /**
          * Way
@@ -17204,44 +17141,6 @@ export interface operations {
                 "application/json": components["schemas"]["SetupIn"];
             };
         };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Me"];
-                };
-            };
-            /** @description Something in the request is not valid */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The request was refused */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    visit_demo: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {
