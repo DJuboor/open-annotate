@@ -1,61 +1,71 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
-/** Pages that differ only in which one they show. Three of each are enough. */
-const ENOUGH = 3;
 const ID = /[0-9a-f]{8}-[0-9a-f-]{27}/g;
+const LONGEST = 20_000; // ms for one page
 
-/** What an address shows, without whose it is: every project counts, but not every task. */
+/** What an address shows. Every project and dataset has pages of its own, and of the rest one is enough. */
 const kindOf = (address: string): string => {
-  const { pathname, searchParams } = new URL(address, "http://demo");
+  const { pathname, search, searchParams } = new URL(address, "http://demo");
   const names = [...new Set(searchParams.keys())].sort();
-  const path = pathname.replace(/(?<=\/(tasks|items|schemas|members)\/)[0-9a-f-]{36}/, "…");
-  return `${path}?${names.join("&")}`;
+  const isEach = /^\/(projects|datasets)\//.test(pathname) && !search;
+  return `${isEach ? pathname : pathname.replace(ID, "…")}?${names.join("&")}`;
 };
 
-/** Goes to a page of the app and waits until nothing loads any more. */
-async function open(page: Page, address: string): Promise<void> {
+/** Goes to a page of the app. True when it soon had everything that it asked for. */
+async function opens(page: Page, address: string, running: Set<Request>): Promise<boolean> {
   await page.evaluate((to) => {
     window.location.hash = to;
   }, address);
-  await page.waitForLoadState("networkidle");
+  const until = Date.now() + LONGEST;
+  for (let quiet = 0; quiet < 5; ) {
+    if (Date.now() > until) return false;
+    await page.waitForTimeout(60);
+    const loading = await page.getByRole("status", { name: "Loading" }).count();
+    quiet = running.size || loading ? 0 : quiet + 1;
+  }
+  return true;
 }
 
 test("every page that a link leads to opens, though there is no server", async ({ browser }) => {
-  const seen = new Map<string, number>([["/?", 1]]);
+  const seen = new Set(["/?"]);
   const queue = ["/"];
   const wrong = new Set<string>();
-  let running = 0;
+  let atWork = 0;
   const work = async () => {
     const page = await browser.newPage();
+    const running = new Set<Request>();
     let at = "/";
     const say = (what: string) => wrong.add(`${at.replace(ID, "…")}: ${what.replace(ID, "…")}`);
+    page.on("request", (r) => running.add(r));
+    page.on("requestfinished", (r) => running.delete(r));
+    page.on("requestfailed", (r) => running.delete(r));
     page.on("pageerror", (error) => say(error.message));
     page.on("console", (said) => said.text().includes("not recorded") && say(said.text()));
     page.on("response", (r) => r.status() >= 400 && say(`${r.status()} for ${r.url()}`));
     await page.goto("demo.html");
-    while (queue.length || running) {
+    while (queue.length || atWork) {
       const next = queue.shift();
       if (!next) {
         await page.waitForTimeout(100); // another one may find more
         continue;
       }
-      running += 1;
+      atWork += 1;
       at = next;
-      await open(page, next);
+      if (!(await opens(page, next, running))) say("did not finish loading");
       if (await page.getByText("There is nothing at this address").count()) say("is no page");
       const links = await page
         .locator("a[href^='#/']:not([href*='/api/'])")
         .evaluateAll((all) => all.map((a) => a.getAttribute("href")!.slice(1)));
       for (const link of links) {
-        const times = (seen.get(kindOf(link)) ?? 0) + 1;
-        seen.set(kindOf(link), times);
-        if (times <= ENOUGH && !queue.includes(link)) queue.push(link);
+        if (seen.has(kindOf(link))) continue;
+        seen.add(kindOf(link));
+        queue.push(link);
       }
-      running -= 1;
+      atWork -= 1;
     }
     await page.close();
   };
   await Promise.all([work(), work(), work(), work()]);
-  expect(seen.size).toBeGreaterThan(100);
   expect([...wrong]).toEqual([]);
+  expect(seen.size).toBeGreaterThan(200);
 });

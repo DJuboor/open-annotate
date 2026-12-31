@@ -101,6 +101,8 @@ const HEADERS = `/*
   Cross-Origin-Embedder-Policy: credentialless
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/recording/files/*
+  Cache-Control: public, max-age=604800
 `;
 const NOT_FOUND = `<!doctype html>
 <html lang="en">
