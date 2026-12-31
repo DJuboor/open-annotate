@@ -1,6 +1,7 @@
 /** Which items and tasks a filter means, as the server would find them. */
 import type { Schemas } from "@/api/client";
 import { fromBase64, has } from "@/map/bits";
+import { opened, schemaOf } from "./decided";
 import { answerTo, datasetOf, type InProject, projectOf } from "./recording";
 
 type ItemFilter = Schemas["ItemFilter"];
@@ -9,6 +10,9 @@ type Item = Schemas["ItemOut"];
 type Task = Schemas["TaskRow"];
 type Ends = [number | null, number | null];
 type Test<T> = (one: T) => boolean;
+
+/** The states of work that somebody still has to do. */
+export const HELD = ["active", "assigned", "returned"];
 
 const same = (a: unknown, b: unknown) => String(a) === String(b);
 const within = (value: unknown, [low, high]: Ends) =>
@@ -79,29 +83,47 @@ export async function itemsWith(
   return rows.filter((i) => passes(i, tests));
 }
 
+/** Whether a task has comments that are not resolved, or that nobody has answered yet. */
+async function isAsked({ id, comment_count, people }: Task, isUnanswered: boolean) {
+  const here = opened.tasks.get(id)?.start.comments;
+  if (!here && !comment_count) return false;
+  const all = here ?? ((await answerTo(`/tasks/${id}/comments`)) as Schemas["CommentOut"][]);
+  const open = all.filter((c) => !c.resolved_at);
+  const last = open.at(-1)?.author?.id;
+  const isAnswered =
+    new Set(open.map((c) => c.author?.id)).size > 1 &&
+    !people.some((p) => p.stage === "annotate" && p.user.id === last);
+  return open.length > 0 && !(isUnanswered && isAnswered);
+}
+
 /** The tasks of a project that match, newest first, each with its card. */
 export async function tasksWith(
   project: string,
   f: TaskFilter | null | undefined,
 ): Promise<{ row: Task; card: InProject["cards"][number] }[]> {
-  const { rows, cards, classes } = await projectOf(project);
+  const { rows, cards, classes, suggested } = await projectOf(project);
   const all = rows.map((row, i) => ({ row, card: cards[i]! }));
   if (!f) return all;
   const tests: Test<(typeof all)[number]>[] = [];
   const row = (test: Test<Task>) => tests.push((t) => test(t.row));
   if (f.task_id) row((t) => t.id === f.task_id);
-  if (f.q)
-    tests.push(({ row, card }) =>
-      says(f.q!, row.item_key, row.preview, ...card.task.said.map((s) => s.text)),
-    );
+  // What counts: the final labels, or while there are none, those that people submitted.
+  const counted = ({ row, card }: (typeof all)[number]) =>
+    card.task.said.filter((s) => s.is_final || row.state !== "done");
+  if (f.q) {
+    const { questions = [] } = await schemaOf(project);
+    const written = new Set(questions.filter((q) => q.type === "text").map((q) => q.id));
+    tests.push((t) => {
+      const texts = counted(t).filter((s) => written.has(s.question_id!));
+      return says(f.q!, t.row.item_key, t.row.preview, ...texts.map((s) => s.text));
+    });
+  }
   if (f.states?.length) row((t) => f.states!.includes(t.state));
   if (f.batch_id) row((t) => t.batch_id === f.batch_id);
   if (f.user_id || f.in_hands)
     row((t) =>
       t.people.some(
-        (p) =>
-          (!f.user_id || p.user.id === f.user_id) &&
-          (!f.in_hands || p.state === "active" || p.state === "assigned"),
+        (p) => (!f.user_id || p.user.id === f.user_id) && (!f.in_hands || HELD.includes(p.state)),
       ),
     );
   if (f.unassigned) row((t) => !t.people.length);
@@ -118,14 +140,30 @@ export async function tasksWith(
     t.people.filter((p) => p.stage === "annotate" && p.state === "submitted").length;
   if (f.fewer_people_than) row((t) => submitted(t) < f.fewer_people_than!);
   if (f.min_people) row((t) => submitted(t) >= f.min_people!);
-  if (f.has_open_comments || f.has_unanswered_comments) row((t) => t.comment_count > 0);
+  if (f.has_open_comments || f.has_unanswered_comments) {
+    const asked = await Promise.all(rows.map((t) => isAsked(t, !!f.has_unanswered_comments)));
+    const wanted = new Set(rows.filter((_, i) => asked[i]));
+    row((t) => wanted.has(t));
+  }
   if (typeof f.finished_by_model === "boolean")
     row((t) => (t.state === "done" && t.finished_by !== null) === f.finished_by_model);
   if (f.finished_since) row((t) => !!t.completed_at && t.completed_at >= f.finished_since!);
   if (f.finished_until) row((t) => !!t.completed_at && t.completed_at < f.finished_until!);
-  if (f.class_id) row((t) => !!classes[t.id]?.includes(f.class_id!));
+  if (f.class_id)
+    tests.push(
+      (t) =>
+        !!classes[t.row.id]?.includes(f.class_id!) ||
+        counted(t).some((s) => (s.question_id ?? s.value) === f.class_id),
+    );
+  if (f.suggested_class_id)
+    row(
+      (t) =>
+        t.state !== "done" && !submitted(t) && !!suggested[f.suggested_class_id!]?.includes(t.id),
+    );
   for (const wanted of f.answers ?? [])
-    tests.push(({ card }) => card.task.said.some((s) => `${s.question_id}:${s.value}` === wanted));
+    tests.push((t) =>
+      counted(t).some((s) => [s.value].flat().some((v) => `${s.question_id}:${v}` === wanted)),
+    );
   // Nothing in the invented work fell out of its label schema.
   if (f.misfits || f.before_schema_change) return [];
   if (f.points) {

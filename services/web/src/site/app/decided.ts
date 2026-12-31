@@ -23,10 +23,21 @@ interface Decision {
   /** Without it, the labels are as they were. */
   annotations?: Annotation[];
   comment?: string;
-  /** Whose labels went back to them, by their assignments. */
+  /** Whose labels go back to them, by their assignments. Without it, everybody's. */
   returned?: string[];
+  /** What the history calls it, for decisions about many tasks that nobody opened. */
+  action?: string;
 }
-type Decided = Decision & { set: LabelSet; undo: () => void; before?: Decided };
+interface Decided extends Decision {
+  by: Schemas["UserRef"];
+  /** Everybody's labels since then, and which of them somebody sees. */
+  sets: LabelSet[];
+  labels: Annotation[];
+  shown: string | null;
+  wasDisputed: boolean;
+  undo: () => void;
+  before?: Decided;
+}
 
 /** The last decision about each task. Those before it hang on it, as a review does on labels. */
 const decided = new Map<string, Decided>();
@@ -35,6 +46,7 @@ const allOf = (one: Decided | undefined): Decided[] => (one ? [...allOf(one.befo
 export const opened = new MemoryServer();
 
 export const isDecided = (task: string): boolean => decided.has(task);
+export const decisionOn = (task: string) => decided.get(task);
 export const changedIn = (project: string): boolean =>
   [...decided.values()].some((d) => d.project === project);
 
@@ -56,24 +68,12 @@ export async function lookAt(task: string): Promise<Workspace> {
   return {
     ...look,
     task: { ...look.task, state: now.state },
-    annotations: isBack ? look.annotations : now.set.annotations,
-    others: setsOf(task, look.others),
-    shown: isBack ? look.shown : now.state === "done" ? null : now.set.assignment_id,
-    returned_because: isBack ? now.comment! : look.returned_because,
-    can_change: !isBack,
+    annotations: now.labels,
+    others: now.sets,
+    shown: now.shown,
+    returned_because: (isBack && now.comment) || look.returned_because,
+    can_change: now.state === "done" || (!isBack && !!now.annotations),
   };
-}
-
-/** Whose labels there are by now, with those from here. What was sent back has none of its own. */
-function setsOf(task: string, sets: LabelSet[]): LabelSet[] {
-  const all = allOf(decided.get(task));
-  if (!all.length) return sets;
-  const { returned = [] } = all.at(-1)!;
-  const others = sets.map((s) => ({
-    ...{ ...s, is_final: false },
-    state: returned.includes(s.assignment_id) ? ("returned" as const) : s.state,
-  }));
-  return [...others, ...all.filter((d) => d.state !== "todo").map((d) => d.set)];
 }
 
 /** What labels say in a few words, as lists and cards show it. */
@@ -115,7 +115,8 @@ const keyOf = ({ question_id, target, value }: Said) =>
 /** Changes a task, wherever it is shown. */
 export async function decide(task: string, decision: Decision): Promise<void> {
   if (decided.get(task)?.stage === decision.stage) undo(task);
-  const { project, stage, state, at, annotations } = decision;
+  const { project, stage, state, at, comment, returned } = decision;
+  const last = decided.get(task);
   const [look, by, { rows, cards, classes }] = await Promise.all([
     lookAt(task),
     whoIsHere(),
@@ -124,39 +125,71 @@ export async function decide(task: string, decision: Decision): Promise<void> {
   const i = rows.findIndex((row) => row.id === task);
   const [row, card] = [rows[i]!, cards[i]!.task];
   const before = { row: { ...row }, card: { ...card }, classes: classes[task]! };
-  const labels = annotations ?? look.annotations;
-  const isDone = state === "done";
-  if (isDone || annotations) {
+  const [isDone, isBack, isSkipped] = [state === "done", state === "todo", state === "skipped"];
+  /** The labels of whoever is here. What they had when they skipped it does not count. */
+  const own = isSkipped ? undefined : decision.annotations;
+  const labels = own ?? look.annotations;
+  if (isBack) {
+    card.said = [];
+    classes[task] = [];
+  } else if (isDone || own) {
     const now = new Map((await inWords(project, labels)).map((s) => [keyOf(s), s]));
     const others = card.said.filter((s) => !now.has(keyOf(s)));
     card.said = [...now].map(([key, said]) => {
       const { people, count } = card.said.find((s) => keyOf(s) === key) ?? { people: [], count: 0 };
-      if (people.some((p) => p.id === by.id)) return { ...said, people, count };
+      if (!own || people.some((p) => p.id === by.id)) return { ...said, people, count };
       return { ...said, people: [...people, by], count: count + 1 };
     });
     card.said.push(...others.map((s) => ({ ...s, is_final: false })));
     classes[task] = [...new Set(labels.map((l) => l.class_id))];
-  }
-  Object.assign(card, { state, disputed: false, needs_decision: false });
-  Object.assign(row, {
-    state,
-    returns: row.returns + Number(state === "todo"),
-    annotation_count: labels.length,
-    people: [...row.people, { user: by, stage, state: "submitted" }],
-    skip_reason: (state === "skipped" && decision.comment) || null,
-    updated_at: at,
-    completed_at: isDone ? at : null,
-  });
-  const set: LabelSet = {
-    ...{ assignment_id: crypto.randomUUID(), user: by, origin: null, stage, state: "submitted" },
-    ...{ is_final: isDone, submitted_at: at, active_ms: 0, annotations: labels },
+  } else if (state === "review") card.said = card.said.map((s) => ({ ...s, is_final: false }));
+  const annotation_count = isDone || own ? labels.length : row.annotation_count;
+  const disputed = card.disputed && !isDone && !isSkipped;
+  Object.assign(card, { state, disputed, needs_decision: false, annotation_count });
+
+  // Whoever is here has one piece of work in each stage, and people get back what is not right.
+  const mine = {
+    user: by,
+    stage,
+    state: isSkipped ? ("skipped" as const) : ("submitted" as const),
   };
+  type Work = { user: Schemas["UserRef"] | null; stage: string };
+  const isOther = (work: Work) =>
+    !decision.annotations || work.stage !== stage || work.user?.id !== by.id;
+  const people = row.people
+    .filter(isOther)
+    .map((p) => (isBack && p.stage === "annotate" ? { ...p, state: "returned" as const } : p));
+  Object.assign(row, {
+    ...{ state, annotation_count, updated_at: at, completed_at: isDone ? at : null },
+    round: row.round + Number(isBack),
+    returns: row.returns + Number(isBack && !decision.action),
+    people: decision.annotations ? [...people, mine] : people,
+    skip_reason: (isSkipped && comment) || null,
+  });
+  const goesBack = (s: LabelSet) =>
+    isBack && s.stage === "annotate" && (returned?.includes(s.assignment_id) ?? true);
+  const sets = look.others
+    .filter((s) => !own || isOther(s))
+    .map((s) => ({ ...s, is_final: false, state: goesBack(s) ? ("returned" as const) : s.state }));
+  if (own)
+    sets.push({
+      ...{ ...mine, assignment_id: crypto.randomUUID(), origin: null, is_final: false },
+      ...{ submitted_at: at, active_ms: 0, annotations: own },
+    });
+  const seen = own
+    ? sets.at(-1)
+    : sets.find((s) => s.stage !== "suggest" && s.annotations[0]?.id === labels[0]?.id);
+  if (seen) seen.is_final = isDone;
   const undoIt = () => {
     Object.assign(row, before.row);
     Object.assign(card, before.card);
     classes[task] = before.classes;
   };
-  decided.set(task, { ...decision, set, undo: undoIt, before: decided.get(task) });
+  decided.set(task, {
+    ...{ ...decision, by, sets, labels, before: last, undo: undoIt },
+    shown: isDone ? null : (seen?.assignment_id ?? look.shown),
+    wasDisputed: before.card.disputed || !!last?.wasDisputed,
+  });
 }
 
 export function undo(task: string): void {
@@ -173,18 +206,19 @@ export function undoAllOf(at: string): number {
   return tasks.length;
 }
 
-on("get", "/tasks/{task_id}/labels", async ({ ids: [task] }) =>
-  setsOf(task!, (await answerTo(`/tasks/${task}/labels`)) as LabelSet[]),
-);
+on("get", "/tasks/{task_id}/labels", async ({ ids: [task] }) => {
+  const sets = (await answerTo(`/tasks/${task}/labels`)) as LabelSet[];
+  return decided.get(task!)?.sets ?? sets;
+});
 
 on("get", "/tasks/{task_id}/history", async ({ ids: [task] }) => {
   const events = (await answerTo(`/tasks/${task}/history`)) as Schemas["HistoryEvent"][];
-  const since = allOf(decided.get(task!)).map(({ state, stage, comment = null, at, set }) => {
+  const since = allOf(decided.get(task!)).map((d) => {
+    const { state, stage, comment = null, at, by: user } = d;
     const did = { todo: "return", skipped: "skip" }[state as string];
-    const action = did ?? (stage === "review" ? "accept" : "submit");
-    const { user, assignment_id: id } = set;
-    const event = { id, action, round: 1, user, comment, active_ms: 0, created_at: at };
-    return { ...event, annotations: null };
+    const action = d.action ?? did ?? (stage === "review" ? "accept" : "submit");
+    const event = { id: `${task} ${at}`, action, round: 1, user, comment, active_ms: 0 };
+    return { ...event, created_at: at, annotations: null };
   });
   return [...events, ...since];
 });

@@ -1,6 +1,7 @@
 /** Lists of items and tasks, and how many there are. */
 import type { Schemas } from "@/api/client";
-import { itemsWith, tasksWith } from "./filters";
+import { HELD, itemsWith, tasksWith } from "./filters";
+import { answerTo } from "./recording";
 import { on } from "./server";
 
 type Item = Schemas["ItemOut"];
@@ -47,8 +48,8 @@ type Order = NonNullable<Schemas["TaskQuery"]["order"]>;
 const ORDER: Record<Order, ((a: Task, b: Task) => number) | null> = {
   newest: null,
   queue: (a, b) => b.priority - a.priority || (a.id < b.id ? -1 : 1),
-  most_labels: (a, b) => b.annotation_count - a.annotation_count,
-  fewest_labels: (a, b) => a.annotation_count - b.annotation_count,
+  most_labels: (a, b) => b.annotation_count - a.annotation_count || (a.id < b.id ? 1 : -1),
+  fewest_labels: (a, b) => a.annotation_count - b.annotation_count || (a.id < b.id ? -1 : 1),
 };
 
 /** The part of a list that begins after the one with this id. */
@@ -79,19 +80,32 @@ on("post", "/projects/{project_id}/tasks/count", async ({ ids: [project], body }
   const chosen = body.task_ids ? all.filter((t) => body.task_ids!.includes(t.id)) : all;
   const work = chosen.filter((t) => !t.is_gold);
   const count = (state: Task["state"]) => work.filter((t) => t.state === state).length;
-  const [todo, review] = [count("todo"), count("review")];
+  const { workflow } = (await answerTo(`/projects/${project}`)) as Schemas["ProjectDetail"];
+  const isHeld = (t: Task) => t.people.some((p) => HELD.includes(p.state));
+  const free = work
+    .filter((t) => t.state === "todo")
+    .map((t) => (workflow.labels_per_item ?? 1) - t.people.length)
+    .filter((places) => places > 0);
+  const held = chosen.filter(isHeld);
+  const reviews = work.filter((t) => t.state === "review");
+  const labeled = reviews.flatMap((t) => t.people.filter((p) => p.stage === "annotate"));
+  const users = new Map(labeled.map((p) => [p.user.id, p.user]));
+  const labelers = [...users.values()].map((user) => ({
+    user,
+    tasks: labeled.filter((p) => p.user.id === user.id).length,
+  }));
   return {
-    total: work.length,
-    todo,
-    review,
+    total: chosen.length,
+    todo: count("todo"),
+    review: reviews.length,
     done: count("done"),
     skipped: count("skipped"),
     gold: chosen.length - work.length,
-    to_annotate: todo,
-    annotate_places: todo,
-    to_review: review,
-    in_hands: 0,
-    reviews_in_hands: 0,
-    labelers: [],
+    to_annotate: free.length,
+    annotate_places: free.reduce((sum, places) => sum + places, 0),
+    to_review: reviews.filter((t) => !isHeld(t)).length,
+    in_hands: held.length,
+    reviews_in_hands: held.filter((t) => t.state === "review").length,
+    labelers: labelers.sort((a, b) => b.tasks - a.tasks || a.user.name.localeCompare(b.user.name)),
   };
 });

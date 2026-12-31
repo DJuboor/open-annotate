@@ -1,7 +1,8 @@
 /** What follows from decisions about tasks: progress, groups that are left, and colors of the map. */
 import type { Schemas } from "@/api/client";
 import { fromBase64, toBase64 } from "@/map/bits";
-import { changedIn, isDecided } from "./decided";
+import { STATE_NAMES } from "@/ui";
+import { changedIn, decisionOn, isDecided } from "./decided";
 import { answerTo, projectOf } from "./recording";
 import { on } from "./server";
 
@@ -38,25 +39,23 @@ on("get", "/projects/{project_id}/stats", async ({ ids: [id], query }) => ({
 
 async function tasksIn(project: string, doubt: string): Promise<Schemas["DoubtTask"][]> {
   const path = `/projects/${project}/doubts/tasks`;
-  const { items } = await get<{ items: Schemas["DoubtTask"][] }>(
-    path,
-    new URLSearchParams({ doubt }),
-  );
-  return items.filter((t) => !isDecided(t.task_id));
+  type Tasks = { items: Schemas["DoubtTask"][] };
+  return (await get<Tasks>(path, new URLSearchParams({ doubt }))).items;
 }
+const isOpen = (t: Schemas["DoubtTask"]) => !isDecided(t.task_id);
 
 on("get", "/projects/{project_id}/doubts/tasks", async ({ ids: [id], query }) => ({
-  items: await tasksIn(id!, query.get("doubt")!),
+  items: (await tasksIn(id!, query.get("doubt")!)).filter(isOpen),
   next: null,
 }));
 
 async function doubtsIn(project: string): Promise<Schemas["Doubts"]> {
   const all = await get<Schemas["Doubts"]>(`/projects/${project}/doubts`);
-  const doubts = await Promise.all(
-    all.doubts.map(async (d) => ({ ...d, open: (await tasksIn(project, d.id)).length })),
-  );
+  const tasks = await Promise.all(all.doubts.map((d) => tasksIn(project, d.id)));
+  const doubts = all.doubts.map((d, i) => ({ ...d, open: tasks[i]!.filter(isOpen).length }));
+  const settled = tasks.flat().filter((t) => decisionOn(t.task_id)?.state === "done").length;
   const open = doubts.reduce((sum, d) => sum + d.open, 0);
-  return { ...all, doubts, open, settled: all.settled + all.open - open };
+  return { ...all, doubts, open, settled: all.settled + settled };
 }
 
 on("get", "/projects/{project_id}/doubts", ({ ids: [id] }) => doubtsIn(id!));
@@ -77,22 +76,41 @@ on("get", "/orgs/{org_id}/overview", async ({ ids: [org] }) => {
   return { ...all, disputed: disputed.flat() };
 });
 
+const AGREED = { settled: "Settled", one: "One answer" };
+
 on("get", "/projects/{project_id}/map/layer", async ({ ids: [id], query }) => {
   const layer = await get<Schemas["MapLayer"]>(`/projects/${id}/map/layer`, query);
+  if (!changedIn(id!) || !["state", "agreement", "answer"].includes(layer.by.split(":")[0]!))
+    return layer;
   const [kind, question] = layer.by.split(":");
-  if (!["state", "agreement", "answer"].includes(kind!) || !changedIn(id!)) return layer;
   const codes = fromBase64(layer.codes);
   const values = layer.values.map((v) => ({ ...v }));
   for (const { task, n } of (await projectOf(id!)).cards) {
-    if (n === null || !isDecided(task.id)) continue;
-    const said = task.said.find((s) => s.question_id === question && !s.target)?.value;
-    const now = kind === "state" ? task.state : kind === "answer" ? said : "settled";
-    const code = values.findIndex((v) => v.value === String(now));
-    const before = values[codes[n]!];
-    if (before) before.count -= 1;
-    if (before?.differ) before.differ -= 1;
-    if (code >= 0) values[code]!.count += 1;
+    const decision = decisionOn(task.id);
+    if (n === null || !decision) continue;
+    const old = values[codes[n]!];
+    const said = task.said.find((s) => s.question_id === question && !s.target);
+    const isLabeled = task.state === "done" || task.state === "review";
+    const first = isLabeled && (!old || old.value === "none") ? "one" : old?.value;
+    const isSettled = decision.wasDisputed && !task.disputed;
+    const agreement = task.state === "skipped" ? undefined : isSettled ? "settled" : first;
+    const value = { state: task.state, agreement, answer: said && String(said.value) }[kind!];
+    if (old) {
+      old.count -= 1;
+      if (old.differ && decision.wasDisputed) old.differ -= 1;
+    }
+    let code = values.findIndex((v) => v.value === value);
+    if (code < 0 && value) {
+      const name = said?.text ?? { ...AGREED, ...STATE_NAMES }[value as keyof typeof AGREED];
+      const color = said?.color ?? null;
+      code = values.push({ value, name, color, count: 0, differ: 0, also: null }) - 1;
+    }
     codes[n] = code >= 0 ? code : 255;
+    const now = values[code];
+    if (now) {
+      now.count += 1;
+      if (task.disputed) now.differ = (now.differ ?? 0) + 1;
+    }
   }
   return { ...layer, values, codes: toBase64(codes) };
 });

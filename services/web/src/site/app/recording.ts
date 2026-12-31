@@ -13,6 +13,8 @@ export interface InProject {
   cards: (Schemas["MapItem"] & { task: Schemas["MapTask"] })[];
   /** The classes and questions that each task has labels of. */
   classes: Record<string, string[]>;
+  /** The open tasks for which each class or question was suggested. */
+  suggested: Record<string, string[]>;
 }
 /** What a dataset has beside its answers. */
 export interface InDataset {

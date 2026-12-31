@@ -349,6 +349,16 @@ async function record(ask) {
       );
       const classes = read.map((t) => [t.id, [...new Set(t.labels.map((l) => l.class_id))]]);
       keep(id, "classes", Object.fromEntries(classes));
+      const suggested = await Promise.all(
+        idsIn(files[id][`/projects/${id}`].label_schema).map(async (suggested_class_id) => {
+          const body = { filter: { suggested_class_id }, limit: 100 };
+          return [
+            suggested_class_id,
+            (await pages(`/projects/${id}/tasks/query`, body, next)).map((t) => t.id),
+          ];
+        }),
+      );
+      keep(id, "suggested", Object.fromEntries(suggested));
       await Promise.all(rows.flatMap((task) => askAbout("task", task.id)));
       await recordExports(id);
     }),
@@ -497,4 +507,8 @@ async function record(ask) {
 function namesIn({ classes = [], questions = [] }) {
   const all = [...classes, ...questions.flatMap((q) => q.options ?? [])];
   return all.map((one) => one.name.toLowerCase());
+}
+
+function idsIn({ classes = [], questions = [] }) {
+  return [...classes, ...questions].map((one) => one.id);
 }
