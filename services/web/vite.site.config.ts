@@ -16,6 +16,23 @@ const alias = { "@": here("./src") };
 /** Where the site will be. Search engines and previews of links need the whole address. */
 const ADDRESS = (process.env.OA_SITE_URL ?? "https://openannotate.org").replace(/\/$/, "");
 
+/** What other sites show of a link to a page. */
+function previewed(path: string, title: string, description: string): string {
+  const meta = (name: string, content: string) =>
+    `<meta property="${name}" content="${content}" />`;
+  return [
+    meta("og:type", "website"),
+    meta("og:url", `${ADDRESS}/${path}`),
+    meta("og:title", title),
+    meta("og:description", description),
+    meta("og:image", `${ADDRESS}/social.png`),
+    meta("og:image:width", "1200"),
+    meta("og:image:height", "630"),
+    meta("og:image:alt", "1,868 galaxies, sorted by what they look like. Pink ones are disputed"),
+    `<meta name="twitter:card" content="summary_large_image" />`,
+  ].join("\n    ");
+}
+
 /** Writes the page as HTML into the file, so people can read it before any script runs. */
 function prerendered(): Plugin {
   let isBuild = false;
@@ -28,31 +45,24 @@ function prerendered(): Plugin {
     transformIndexHtml: {
       order: "pre",
       async handler(html, { path }) {
+        if (path.endsWith("/demo.html")) {
+          const about =
+            "The whole app with an invented team at work, in your browser, without an account.";
+          return html.replace("<!--address-->", previewed("demo", "OpenAnnotate demo", about));
+        }
         if (!path.endsWith("site.html")) return html;
         const { module } = await runnerImport<typeof import("./src/site/prerender")>(
           here("./src/site/prerender.tsx"),
           { configFile: false, resolve: { alias }, plugins: [react()], logLevel: "error" },
         );
         const page = module.prerender(readdirSync(here("./.site/samples")));
-        const meta = (name: string, content: string) =>
-          `<meta property="${name}" content="${content}" />`;
         const address = [
           `<link rel="canonical" href="${ADDRESS}/" />`,
-          meta("og:type", "website"),
-          meta("og:url", `${ADDRESS}/`),
-          meta("og:title", "Data labeling that shows where people disagree"),
-          meta(
-            "og:description",
+          previewed(
+            "",
+            "Data labeling that shows where people disagree",
             "Open source, every feature free. Try the real editors in your browser.",
           ),
-          meta("og:image", `${ADDRESS}/social.png`),
-          meta("og:image:width", "1200"),
-          meta("og:image:height", "630"),
-          meta(
-            "og:image:alt",
-            "1,868 galaxies, sorted by what they look like. Pink ones are disputed",
-          ),
-          `<meta name="twitter:card" content="summary_large_image" />`,
         ].join("\n    ");
         return html
           .replace("<!--address-->", address)
