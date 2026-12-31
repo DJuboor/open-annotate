@@ -1,7 +1,7 @@
 /** Which items and tasks a filter means, as the server would find them. */
 import type { Schemas } from "@/api/client";
 import { fromBase64, has } from "@/map/bits";
-import { datasetOf, type InProject, projectOf } from "./recording";
+import { answerTo, datasetOf, type InProject, projectOf } from "./recording";
 
 type ItemFilter = Schemas["ItemFilter"];
 type TaskFilter = Schemas["TaskFilter"];
@@ -68,8 +68,14 @@ export async function itemsWith(
     const used = new Set((await projectOf(project)).rows.map((t) => t.item_id));
     tests.push((i) => used.has(i.id) === isIn);
   }
-  // Every dataset of the invented work belongs to a project that has all of its items.
-  if (f.used === false) return [];
+  if (typeof f.used === "boolean") {
+    // Whatever was in the dataset first is in every project with it.
+    const { id } = rows.at(-1)!;
+    const { uses } = (await answerTo(`/items/${id}`)) as Schemas["ItemDetail"];
+    const all = await Promise.all(uses.map(async (u) => (await projectOf(u.project_id)).rows));
+    const used = new Set(all.flat().map((t) => t.item_id));
+    tests.push((i) => used.has(i.id) === f.used);
+  }
   return rows.filter((i) => passes(i, tests));
 }
 

@@ -1,6 +1,6 @@
 /**
  * Records an installation with invented work, so that people can try the whole app on the public site
- * with no server behind it: `node record-demo.mjs`, in about a minute. src/site/app answers from it.
+ * with no server behind it: `node record-demo.mjs`, in about two minutes. src/site/app answers from it.
  *
  * It asks everything that can be asked about every project, dataset, item and task. Most of that
  * follows from the description of the API, so a new page needs a change here only when it sends
@@ -168,6 +168,8 @@ async function record(ask) {
     user_id: listOf(members).map((m) => m.user.id),
   };
 
+  await sendAgain(listOf(datasets).find((d) => d.name === "Animals").id);
+
   /** What there is in every project and dataset to ask about. */
   const inside = {};
   const layersOf = async (kind, id, maps) => {
@@ -299,6 +301,35 @@ async function record(ask) {
       await Promise.all(rows.flatMap((task) => askAbout("task", task.id)));
     }),
   ]);
+
+  /** Sends some photos of a dataset a second time, and others smaller, so that it has duplicates. */
+  async function sendAgain(id) {
+    const { items } = await post(`/datasets/${id}/items/query`, { filter: {}, limit: 5 });
+    const again = items.map(async ({ id: item, key, thumb_url, metadata }, i) => {
+      if (i < 3) return { key: `phone/${key}`, uri: (await get(`/items/${item}`)).uri, metadata };
+      const small = await ask(thumb_url, undefined, "bytes");
+      const name = `small/${key.replace(/\.\w+$/, ".webp")}`;
+      const files = [{ name, size: small.length }];
+      const [{ url, uri, headers }] = await post(`/datasets/${id}/uploads`, { files });
+      const sent = await fetch(new URL(url, base), { method: "PUT", headers, body: small });
+      if (!sent.ok) throw new Error(`${name} could not be sent: ${sent.status}`);
+      return { key: name, uri, metadata };
+    });
+    await post(`/datasets/${id}/items`, { items: await Promise.all(again) });
+    const until = async (isSo) => {
+      for (let i = 0; !(await isSo()); i++) {
+        if (i > 120) throw new Error("The photos that were sent again are not on the map");
+        await new Promise((go) => setTimeout(go, 500));
+      }
+    };
+    const waiting = () => post(`/datasets/${id}/items/count`, { state: "processing" });
+    await until(async () => !(await waiting()).count);
+    await post(`/datasets/${id}/map`, {});
+    await until(async () => {
+      const { placed, possible, job } = await get(`/datasets/${id}/map`);
+      return placed === possible && !job;
+    });
+  }
 
   async function itemsOn(kind, id, map_id) {
     const { count } = await get(`/dataset-maps/${map_id}/points`);
