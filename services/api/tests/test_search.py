@@ -1,5 +1,6 @@
 """Search by meaning with a fake model server and with fake built-in models, and duplicates."""
 
+import asyncio
 import io
 import json
 import uuid
@@ -296,6 +297,15 @@ async def test_a_small_part_of_a_large_index_is_searched_well(world: World, monk
             monkeypatch.setattr(search, "_EXACT_BELOW", 50)
             assert len(walked) == 20
             assert len({i for i, _ in walked} & {i for i, _ in exact}) >= 18
+
+
+async def test_two_jobs_save_the_same_vectors(world: World):
+    """Given an index and a map that are made of the same pictures at once, neither job fails."""
+    dataset = await world.dataset(images=400)
+    async with session() as db:
+        ids = (await db.scalars(select(Item.id).where(Item.dataset_id == dataset.id))).all()
+    orders = (ids, ids[::-1])
+    await asyncio.gather(*(search._save("m", dict.fromkeys(i, meaning("car"))) for i in orders))
 
 
 def _look(scene: int, copy: int = 0) -> bytes:

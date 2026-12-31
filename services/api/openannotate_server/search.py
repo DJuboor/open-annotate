@@ -248,7 +248,10 @@ async def _embed_items(
 
 
 async def _save(model: str, vectors: dict[uuid.UUID, list[float]]) -> None:
-    """Store vectors. Items that were deleted meanwhile are left out."""
+    """Store vectors. Items that were deleted meanwhile are left out.
+
+    They are stored in the order of their ids, so that of two jobs with the same items one waits.
+    """
     async with session() as db:
         await db.execute(
             text("""
@@ -256,6 +259,7 @@ async def _save(model: str, vectors: dict[uuid.UUID, list[float]]) -> None:
                 SELECT items.id, items.dataset_id, :model, CAST(new.vector AS halfvec)
                 FROM unnest(CAST(:ids AS uuid[]), CAST(:vectors AS text[])) AS new (id, vector)
                 JOIN items ON items.id = new.id
+                ORDER BY items.id
                 ON CONFLICT (item_id) DO UPDATE
                 SET model = excluded.model, embedding = excluded.embedding
             """),

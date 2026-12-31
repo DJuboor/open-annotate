@@ -5,6 +5,8 @@ Versioning](https://semver.org).
 
 ## Unreleased
 
+- A dataset can be read for the search and for its map at the same time. Before, one of the two could
+  fail and start again.
 - Imports, exports and mails start while models look at several large datasets. Before, they waited
   until one of those was finished.
 - A project learns from answers within seconds, also when many datasets were just added. The maps
