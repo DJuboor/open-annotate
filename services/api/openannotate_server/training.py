@@ -480,7 +480,7 @@ async def running(db: AsyncSession, project_id: uuid.UUID) -> Trained | None:
 # --- The job -----------------------------------------------------------------------------
 
 
-@handler(TRAIN)
+@handler(TRAIN, is_long=True)
 async def train(job: Running) -> dict[str, Any]:
     """Have a model trained, connect it, and measure it. Started again, it goes on."""
     id_ = uuid.UUID(job.payload["trained_model_id"])

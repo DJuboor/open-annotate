@@ -13,6 +13,8 @@ server:
   secret_key: ${OA_SECRET_KEY:-}
   # Run background jobs inside the web process. Turn off when you run separate workers.
   inline_worker: ${OA_INLINE_WORKER:-true}
+  # How many background jobs run at once. From two on, one place is kept for short ones, such as
+  # imports and mails, while the others compute.
   worker_concurrency: ${OA_WORKER_CONCURRENCY:-4}
   log_level: ${OA_LOG_LEVEL:-INFO}
   # Requests may carry this many megabytes when files pass through the app.

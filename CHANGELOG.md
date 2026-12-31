@@ -3,6 +3,11 @@
 What changes for people who use or run OpenAnnotate. Versions follow [Semantic
 Versioning](https://semver.org).
 
+## Unreleased
+
+- Imports, exports and mails start while models look at several large datasets. Before, they waited
+  until one of those was finished.
+
 ## 1.0.0 (2026-12-30)
 
 The first release.

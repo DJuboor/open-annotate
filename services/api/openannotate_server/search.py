@@ -280,7 +280,7 @@ async def index_soon(db: AsyncSession, dataset: Dataset, user_id: uuid.UUID | No
     return job or enqueue(db, INDEX, payload, org_id=dataset.org_id, created_by=user_id)
 
 
-@handler(INDEX)
+@handler(INDEX, is_long=True)
 async def index_items(job: Running) -> dict[str, Any]:
     """Embed the items of a dataset that have no vector of the current model."""
     dataset_id = uuid.UUID(job.payload["dataset_id"])

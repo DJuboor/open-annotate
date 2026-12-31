@@ -1,9 +1,11 @@
-"""Seeing and stopping background jobs."""
+"""Seeing and stopping background jobs, and which of them run first."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
+from openannotate_server import queue
 from openannotate_server.db import session
 from openannotate_server.models import AuditEvent, Job
 from openannotate_server.queue import _handlers, handler
@@ -97,3 +99,33 @@ async def test_a_cancelled_job_stops_at_its_next_step(world: World):
     assert (await manager.post(f"/jobs/{done.id}/cancel"))["state"] == "succeeded"
     own = await _job(world, annotator)
     assert (await annotator.post(f"/jobs/{own.id}/cancel"))["state"] == "cancelled"
+
+
+async def test_long_jobs_leave_a_place_for_an_import(world: World, monkeypatch):
+    """Given more long jobs than a worker has places, an import that comes after them still runs."""
+    owner, path = await world.person(), f"/orgs/{world.org.id}/jobs"
+    monkeypatch.setattr(queue, "_periodic", [])
+    may_end, imported = asyncio.Event(), asyncio.Event()
+
+    @handler("test.compute", is_long=True)
+    async def compute(job):
+        await may_end.wait()
+
+    @handler("test.import")
+    async def bring(job):
+        imported.set()
+
+    for kind in ("test.compute", "test.compute", "test.import"):
+        await world.add(Job(org_id=world.org.id, kind=kind))
+    worker = asyncio.create_task(queue.run_worker(2))
+    try:
+        async with asyncio.timeout(5):
+            await imported.wait()
+        may_end.set()
+        async with asyncio.timeout(5):
+            while (await owner.get(path, params={"active": True}))["items"]:
+                await asyncio.sleep(0.05)
+    finally:
+        worker.cancel()
+        await asyncio.gather(worker, return_exceptions=True)
+        del _handlers["test.compute"], _handlers["test.import"]

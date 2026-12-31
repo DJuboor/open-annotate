@@ -82,16 +82,23 @@ class Running:
 
 Handler = Callable[[Running], Awaitable[dict[str, Any] | None]]
 _handlers: dict[str, Handler] = {}
+_long: set[str] = set()
 _periodic: list[tuple[str, timedelta, Callable[[], Awaitable[None]]]] = []
 
 
-def handler(kind: str) -> Callable[[Handler], Handler]:
-    """Register the function that runs jobs of a kind."""
+def handler(kind: str, *, is_long: bool = False) -> Callable[[Handler], Handler]:
+    """Register the function that runs jobs of a kind.
+
+    Long ones compute for minutes or hours. They never take the last place of a worker, so that
+    imports, exports and mails start while models look at large datasets.
+    """
 
     def register(fn: Handler) -> Handler:
         if kind in _handlers:
             raise ValueError(f"two handlers for {kind!r}")
         _handlers[kind] = fn
+        if is_long:
+            _long.add(kind)
         return fn
 
     return register
@@ -132,7 +139,7 @@ def enqueue(
     return job
 
 
-async def _claim() -> Running | None:
+async def _claim(only_short: bool) -> Running | None:
     """Take the next due job, including one whose worker stopped renewing its lease."""
     now = func.now()
     next_job = (
@@ -141,7 +148,8 @@ async def _claim() -> Running | None:
             or_(
                 (Job.state == JobState.QUEUED) & (Job.run_at <= now),
                 (Job.state == JobState.RUNNING) & (Job.locked_until < now),
-            )
+            ),
+            Job.kind.not_in(sorted(_long) if only_short else []),
         )
         .order_by(Job.priority.desc(), Job.run_at)
         .limit(1)
@@ -230,9 +238,9 @@ async def _renew(running: Running) -> None:
             log.warning("could not renew the lease of a job: %s", exc)
 
 
-async def run_one() -> bool:
+async def run_one(only_short: bool = False) -> bool:
     """Run the next due job, if there is one. Return whether there was."""
-    running = await _claim()
+    running = await _claim(only_short)
     if running is None:
         return False
     renewal = asyncio.create_task(_renew(running))
@@ -294,10 +302,10 @@ async def _repeat(
         await asyncio.sleep(every.total_seconds() * random.uniform(0.9, 1.1))  # noqa: S311
 
 
-async def _work(outage: asyncio.Lock) -> None:
+async def _work(outage: asyncio.Lock, only_short: bool) -> None:
     while True:
         try:
-            busy = await run_one()
+            busy = await run_one(only_short)
         except Exception as exc:
             await _failed("worker could not take a job", exc, outage)
             busy = False
@@ -338,7 +346,7 @@ async def run_worker(concurrency: int) -> None:
     """Run jobs and upkeep until cancelled. Unfinished jobs return to the queue."""
     outage = asyncio.Lock()
     async with asyncio.TaskGroup() as group:
-        for _ in range(concurrency):
-            group.create_task(_work(outage))
+        for place in range(concurrency):
+            group.create_task(_work(outage, only_short=place == 0 and concurrency > 1))
         for name, every, fn in _periodic:
             group.create_task(_repeat(name, every, fn, outage))

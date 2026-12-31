@@ -348,7 +348,7 @@ def _replay(
 # --- The job -----------------------------------------------------------------------------
 
 
-@handler(LEARN)
+@handler(LEARN, is_long=True)
 async def learn_again(job: Running) -> dict[str, Any] | None:
     """Learn from what people finished since the last time, when that is enough to matter.
 
@@ -552,7 +552,7 @@ async def forget_order(db: AsyncSession, project_id: uuid.UUID) -> None:
 # --- Answering everything ----------------------------------------------------------------
 
 
-@handler(ANSWER)
+@handler(ANSWER, is_long=True)
 async def answer(job: Running) -> dict[str, Any]:
     """Suggest answers for all open tasks, and for finished ones to compare it with people.
 

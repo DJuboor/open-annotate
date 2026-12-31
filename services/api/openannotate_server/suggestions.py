@@ -514,7 +514,7 @@ async def _collect(
             run.note_failure(names[request].task_id, error)
 
 
-@handler(SUGGEST)
+@handler(SUGGEST, is_long=True)
 async def suggest(job: Running) -> dict[str, Any]:
     """Let a model label open tasks. Started again, it continues where it stopped."""
     run = await _start_run(job)

@@ -122,7 +122,7 @@ class _Reading(Running):
 _THINGS = {("image",): "pictures", ("text",): "texts", ("chat",): "chats"}
 
 
-@handler(items.MAP)
+@handler(items.MAP, is_long=True)
 async def make_map(job: Running) -> dict[str, Any]:
     """Read the items that are new, arrange all of them, and store the map."""
     dataset_id = uuid.UUID(job.payload["dataset_id"])
