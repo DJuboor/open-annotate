@@ -21,6 +21,10 @@ services/api/openannotate_server/web/
 /services/web/.site/
 /services/web/dist-site/
 
+# The public demo, made by just demo and just publish-demo
+/infrastructure/demo/pages/
+.wrangler/
+
 # Models are downloaded and checked against model_files.json, never committed
 *.onnx
 *.safetensors

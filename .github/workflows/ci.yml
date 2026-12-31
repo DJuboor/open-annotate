@@ -153,6 +153,16 @@ jobs:
           cache-to: type=gha,mode=max
       - run: just check-image
 
+      # The other builder does not see the image that was just built.
+      - name: Fill it for the public demo, and open a copy
+        run: |
+          build="docker build --builder default --build-arg IMAGE=$OA_IMAGE infrastructure/demo"
+          $build --target pages --output pages && test -s pages/status.json
+          $build --tag demo && docker run --detach --rm --name demo --publish 8081:8080 demo
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 1 \
+            --request POST http://localhost:8081/api/v1/auth/visit | grep --quiet '"until"'
+          docker stop demo
+
       - name: Start it with Compose
         run: |
           docker compose --profile https --profile models config --quiet

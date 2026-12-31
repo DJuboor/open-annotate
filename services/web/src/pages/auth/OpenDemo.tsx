@@ -21,7 +21,7 @@ export function OpenDemo({ onDone }: { onDone: () => void }) {
       title={state?.hasEnded ? "Your copy of the demo has ended" : "Try OpenAnnotate"}
       description={
         state?.hasEnded
-          ? "A copy is there for three hours, or until others wait for a place and nobody uses it. You can open a new one."
+          ? "A copy is there for three hours, and ends sooner when nobody uses it. You can open a new one."
           : "You get your own copy of an invented team's work: photos, video, CT scans, 3D scans, audio, text and chats. Label it, review it and change what you like."
       }
     >
@@ -34,7 +34,9 @@ export function OpenDemo({ onDone }: { onDone: () => void }) {
         {isPending ? "Making your copy" : "Open the demo"}
       </Go>
       <p className="mt-4 text-body text-ink-3">
-        No account needed. Nobody else sees your copy, and it is deleted after three hours.
+        {isPending
+          ? "This takes ten seconds longer when nobody was here for a while."
+          : "No account needed. Nobody else sees your copy, and it is deleted after three hours."}
       </p>
     </AuthPage>
   );

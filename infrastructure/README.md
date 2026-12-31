@@ -16,6 +16,8 @@ Without internet: [offline.md](offline.md), then Docker Compose or Helm. What it
 one small server, and how many people can work on it: `just cost`, explained in
 [cost](cost/README.md).
 
+A demo that is open to everybody, without accounts: [demo](demo/README.md).
+
 ## Python alone
 
 ```bash
