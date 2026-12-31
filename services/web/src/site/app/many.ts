@@ -1,8 +1,8 @@
 /** Decisions about many tasks at once: settling where people differ, and one answer for an area. */
 import type { Schemas } from "@/api/client";
-import { decide, isDecided, lookAt, opened, undo, undoAllOf } from "./decided";
+import { decide, lookAt, opened, undo, undoAllOf } from "./decided";
 import { tasksWith } from "./filters";
-import { on } from "./server";
+import { NEEDS_SERVER, on, Refused } from "./server";
 
 type Answers = Schemas["AnswerIn"][];
 type Annotation = Schemas["AnnotationOut"];
@@ -99,13 +99,18 @@ on("post", "/projects/{project_id}/areas/undo", ({ body }) => ({
 
 /** Skipping tasks, opening them again and accepting them. The rest needs other people. */
 on("post", "/projects/{project_id}/tasks/edit", async ({ ids: [project], body }) => {
+  const { action } = body;
+  if (action !== "skip" && action !== "accept" && action !== "reopen")
+    throw new Refused(403, "not_in_demo", NEEDS_SERVER);
   const chosen = (await chosenIn(project!, body)).map(({ row }) => row);
-  const state = { skip: "skipped", accept: "done" }[body.action as string] as "done" | undefined;
   const at = new Date().toISOString();
   for (const { id } of chosen) {
     opened.tasks.delete(id);
-    if (state) await decide(id, { project: project!, stage: "review", state, at });
-    else if (isDecided(id)) undo(id);
+    if (action === "reopen") undo(id);
+    else {
+      const state = action === "skip" ? "skipped" : "done";
+      await decide(id, { project: project!, stage: "review", state, at });
+    }
   }
   return { matched: chosen.length, changed: chosen.length, left: {}, job: null };
 });

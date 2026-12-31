@@ -42,6 +42,11 @@ const PERIODS = [...Array(31).keys()].map((n) => ({ since: -n, until: 0 }));
 const ASKED = {
   "/orgs/{org_id}/projects": () => [{}, { archived: true }],
   "/orgs/{org_id}/report": () => PERIODS,
+  "/orgs/{org_id}/audit": ({ projects, people }) => [
+    {},
+    ...projects.map((p) => ({ project_id: p.id })),
+    ...people.map((actor_id) => ({ actor_id })),
+  ],
   "/orgs/{org_id}/example-item": ({ projects }) =>
     projects.flatMap((p) => {
       const chat = p.modality === "chat" ? { responses: 0, context: false } : {};
@@ -55,11 +60,26 @@ const ASKED = {
     }),
   "/projects/{project_id}/stats": () => [{}, { since: -27 }, { since: -29 }, ...PERIODS],
   "/projects/{project_id}/doubts/tasks": ({ of }) => of.doubts.map((doubt) => ({ doubt })),
-  "/projects/{project_id}/differences": ({ of }) => [
+  "/projects/{project_id}/differences": ({ of, people }) => [
     {},
     ...of.mixed,
     ...of.gold.map((task_id) => ({ against: "gold", task_id })),
+    ...people.flatMap((user_id) => [
+      { against: "gold", user_id, since: -29, until: 0 },
+      { against: "final", user_id, since: -29, until: 0 },
+      { against: "people", user_id },
+    ]),
   ],
+  "/projects/{project_id}/returns": ({ people }) =>
+    people.map((user_id) => ({ user_id, since: -29, until: 0 })),
+  "/projects/{project_id}/evaluation": ({ of }) =>
+    of.origins.flatMap((origin) =>
+      [0.3, 0.5, 0.7, 0.75, 0.9].map((iou) => ({ origin, iou, min_confidence: 0 })),
+    ),
+  "/projects/{project_id}/first-pass": ({ of }) =>
+    of.origins.flatMap((origin) =>
+      [0.8, 0.9, 0.95, 0.98, 0.99].map((goal) => ({ origin, goal, blind_percent: 5 })),
+    ),
   "/projects/{project_id}/map/layers": ({ of }) => of.maps.map((map_id) => ({ map_id })),
   "/projects/{project_id}/map/layer": ({ of }) => of.layers,
   "/datasets/{dataset_id}/map/layers": ({ of }) => of.maps.map((map_id) => ({ map_id })),
@@ -68,7 +88,9 @@ const ASKED = {
 
 /** The name under which an answer is kept. src/site/app/recording.ts makes the same. */
 const keyOf = (path, query = {}) => {
-  const given = Object.entries(query).sort(([a], [b]) => (a < b ? -1 : 1));
+  const given = Object.entries(query)
+    .filter(([, value]) => value !== false)
+    .sort(([a], [b]) => (a < b ? -1 : 1));
   return path + given.map(([name, value], i) => `${i ? "&" : "?"}${name}=${value}`).join("");
 };
 
@@ -108,12 +130,20 @@ async function signIn(base) {
 }
 
 async function record(ask) {
-  /** Waits for what the server still counts, so that no page waits for it later. */
+  /** Waits for what the server still counts, and takes all pages of a list, as if it had one. */
   const get = async (path) => {
     for (;;) {
       const answer = await ask(`/api/v1${path}`);
-      if (!answer?.refreshing) return answer;
-      await new Promise((go) => setTimeout(go, 500));
+      if (answer?.refreshing) {
+        await new Promise((go) => setTimeout(go, 500));
+        continue;
+      }
+      if (!Array.isArray(answer?.items) || !answer.next) return answer;
+      const [route, query] = path.split("?");
+      const after = new URLSearchParams(query);
+      after.set("after", answer.next);
+      const rest = await get(`${route}?${after}`);
+      return { ...answer, items: [...answer.items, ...rest.items], next: null };
     }
   };
   const post = (path, body) => ask(`/api/v1${path}`, body);
@@ -149,8 +179,10 @@ async function record(ask) {
   };
   await Promise.all([
     ...known.project_id.map(async (id) => {
-      const [found, doubts, differences, gold] = await Promise.all(
-        ["maps", "doubts", "differences", "gold"].map((what) => get(`/projects/${id}/${what}`)),
+      const [found, doubts, differences, gold, origins] = await Promise.all(
+        ["maps", "doubts", "differences", "gold", "evaluations"].map((what) =>
+          get(`/projects/${id}/${what}`),
+        ),
       );
       const maps = found.flatMap(({ map }) => map?.id ?? []);
       inside[id] = {
@@ -161,6 +193,7 @@ async function record(ask) {
           question_id ? { question_id, a, b } : { a, b },
         ),
         gold: gold.map((g) => g.task.id),
+        origins: origins.map((o) => o.origin),
       };
     }),
     ...known.dataset_id.map(async (id) => {
@@ -190,7 +223,8 @@ async function record(ask) {
     for (const path of places) {
       const [, kind, id] = path.split("/");
       const file = ["projects", "datasets"].includes(kind) ? id : "start";
-      for (const query of ASKED[route]?.({ projects: listOf(projects), of: inside[id] }) ?? [{}]) {
+      const about = { projects: listOf(projects), people: known.user_id, of: inside[id] };
+      for (const query of ASKED[route]?.(about) ?? [{}]) {
         const days = ["since", "until"].filter((name) => name in query);
         const sent = {
           ...query,
