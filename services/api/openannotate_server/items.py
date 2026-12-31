@@ -900,7 +900,9 @@ async def map_soon(db: AsyncSession, dataset: Dataset) -> None:
         )
     )
     if job is None:
-        job = enqueue(db, MAP, {"dataset_id": str(dataset.id)}, org_id=dataset.org_id)
+        # Nobody asked for it, so all other work comes first.
+        payload = {"dataset_id": str(dataset.id)}
+        job = enqueue(db, MAP, payload, org_id=dataset.org_id, priority=-20)
         job.run_at, job.message = now + _MAP_AFTER, "Starts when no more items arrive"
     elif job.created_by is None:
         job.run_at = min(now + _MAP_AFTER, job.created_at + _MAP_AT_MOST_AFTER)

@@ -71,7 +71,12 @@ async def _actions(world: World) -> list[str]:
 
 
 def _code(secret: bytes, later: int = 0) -> str:
-    """Return the code an authenticator shows now, or shows some half minutes later."""
+    """Return the code an authenticator shows now, or shows some half minutes later.
+
+    Just before a half minute ends it waits, or the server would check the code in the next one.
+    """
+    if (left := 30 - time.time() % 30) < 2:
+        time.sleep(left)
     return _totp(secret, int(time.time() // 30) + later)
 
 

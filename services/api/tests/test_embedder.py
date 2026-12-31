@@ -1,7 +1,9 @@
 """The built-in models: cutting text into pieces, and one space for pictures and texts."""
 
+import asyncio
 import io
 import json
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -63,6 +65,22 @@ async def test_both_halves(monkeypatch):
     assert picture @ text == 0 and wanted @ other == 0
     assert wanted @ picture == wanted @ text == pytest.approx(0.5**0.5)
     assert np.linalg.norm(wanted) == pytest.approx(1)
+
+
+async def test_what_somebody_waits_for_is_not_behind_many_items(monkeypatch):
+    """Given many pictures of a dataset under way, one that somebody waits for does not wait."""
+    may_end, seen = threading.Event(), np.ones(512, np.float32)
+    monkeypatch.setattr(
+        embedder, "_look", lambda file: seen if file == b"mine" or may_end.wait(10) else None
+    )
+    many = asyncio.create_task(embedder.pictures([b"theirs"] * 100))
+    try:
+        async with asyncio.timeout(5):
+            assert await embedder.pictures([b"mine"], soon=True)
+        assert not many.done()
+    finally:
+        may_end.set()
+        await many
 
 
 def _png(color: str, shape: str) -> bytes:

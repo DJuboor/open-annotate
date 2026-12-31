@@ -209,15 +209,17 @@ async def test_from_uploading_pictures_to_the_map(world: World, model: Seeing):
         await world.run_jobs()
     async with session() as db:
         jobs = (await db.scalars(select(Job).where(Job.kind == MAP))).all()
-        assert [(j.state, j.created_by) for j in jobs if j.org_id == world.org.id] == [
-            ("queued", None)
-        ], "it waits for more pictures"
+        [job] = [j for j in jobs if j.org_id == world.org.id]
+        assert (job.state, job.created_by) == ("queued", None), "it waits for more pictures"
+        assert job.priority < -10, "and for all other work, also for what learns while people label"
     status = await manager.get(f"/datasets/{dataset.id}/map")
     assert status["job"]["message"], "and says so"
     await manager.post(f"/datasets/{dataset.id}/map", expect=202)
     status = await manager.get(f"/datasets/{dataset.id}/map")
     assert status["job"]["state"] == "queued" and status["reason"] is None
     assert status["job"]["message"] is None, "somebody asked for it now"
+    async with session() as db:
+        assert (await db.get_one(Job, job.id)).priority == 0, "so it is like other work"
     await world.run_jobs()
 
     status = await manager.get(f"/datasets/{dataset.id}/map")

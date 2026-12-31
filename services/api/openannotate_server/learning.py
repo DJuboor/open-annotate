@@ -348,7 +348,7 @@ def _replay(
 # --- The job -----------------------------------------------------------------------------
 
 
-@handler(LEARN, is_long=True)
+@handler(LEARN)
 async def learn_again(job: Running) -> dict[str, Any] | None:
     """Learn from what people finished since the last time, when that is enough to matter.
 

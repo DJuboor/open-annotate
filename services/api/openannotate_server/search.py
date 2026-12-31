@@ -227,14 +227,15 @@ async def _embed_items(
     model: Embedder,
     items: list[Item],
     connection: StorageConnection | None,
+    soon: bool = False,
 ) -> list[list[float] | None]:
     """Return the vectors of up to 64 items, None for files the model cannot read."""
     texts = [i for i in items if i.content is not None]
     pictures = [i for i in items if i.content is None]
     if isinstance(model, BuiltIn):
         files = await asyncio.gather(*(_thumbnail(i) for i in pictures))
-        seen = await embedder.pictures(files)
-        read = await embedder.texts([words_of(i) for i in texts])
+        seen = await embedder.pictures(files, soon)
+        read = await embedder.texts([words_of(i) for i in texts], soon)
         made = dict(zip([i.id for i in [*pictures, *texts]], [*seen, *read], strict=True))
         return [None if (v := made[i.id]) is None else v.tolist() for i in items]
     links = [await thumb_url(i) or await view_url(i, connection) or "" for i in pictures]
@@ -348,7 +349,7 @@ async def _name_of(web: httpx.AsyncClient, model: Embedder) -> str:
 
 
 async def embed_some(org_id: uuid.UUID, item_ids: Sequence[uuid.UUID]) -> None:
-    """Embed these items, as far as the model can look at them.
+    """Embed these items before all others, as far as the model can look at them.
 
     Raises:
         Problem: If no model makes embeddings here.
@@ -369,7 +370,8 @@ async def embed_some(org_id: uuid.UUID, item_ids: Sequence[uuid.UUID]) -> None:
         for _, group in groupby(rows, key=lambda row: row[0].dataset_id):
             for part in batched(group, _BATCH):
                 items, connection = [item for item, _ in part], part[0][1]
-                found = zip(items, await _embed_items(web, model, items, connection), strict=True)
+                vectors = await _embed_items(web, model, items, connection, soon=True)
+                found = zip(items, vectors, strict=True)
                 await _save(name, {i.id: v for i, v in found if v is not None})
 
 

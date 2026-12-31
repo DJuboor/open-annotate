@@ -83,9 +83,9 @@ async def renew(db: AsyncSession, dataset: Dataset, user_id: uuid.UUID) -> Job:
     if job and job.state == JobState.RUNNING:
         return job
     if job and job.state == JobState.QUEUED:
-        # It was waiting for more items to come.
+        # It was waiting for more items to come, and for everything that somebody asked for.
         job.run_at, job.created_by = func.now(), job.created_by or user_id
-        job.message = None
+        job.priority, job.message = 0, None
         return job
     payload = {"dataset_id": str(dataset.id)}
     return enqueue(db, items.MAP, payload, org_id=dataset.org_id, created_by=user_id)

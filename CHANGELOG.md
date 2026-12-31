@@ -7,6 +7,10 @@ Versioning](https://semver.org).
 
 - Imports, exports and mails start while models look at several large datasets. Before, they waited
   until one of those was finished.
+- A project learns from answers within seconds, also when many datasets were just added. The maps
+  that datasets get by themselves are made after everything that somebody waits for.
+- Every editor waits for a file that is still being prepared, and then opens it. Recordings, videos,
+  documents and 3D scans said before that they could not be loaded.
 
 ## 1.0.0 (2026-12-30)
 

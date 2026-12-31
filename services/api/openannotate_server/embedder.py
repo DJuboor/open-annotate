@@ -46,9 +46,9 @@ def _threads() -> int:
     return max(1, (usable or 1) // 2)
 
 
-# One thread is kept for searching, so somebody who waits is not behind thousands of items.
+# One thread is kept for what somebody waits for, who is not behind thousands of items then.
 _for_items = ThreadPoolExecutor(max(1, _threads() - 1), "embed-items")
-_for_people = ThreadPoolExecutor(1, "embed-search")
+_for_people = ThreadPoolExecutor(1, "embed-soon")
 _loading = threading.Lock()
 
 
@@ -150,23 +150,24 @@ def _description(words: str) -> np.ndarray:
     return _unit(np.concatenate([_describe(words), _read(words)]))
 
 
-async def _each[T, R](
-    lane: ThreadPoolExecutor, how: Callable[[T], R], given: Sequence[T]
-) -> list[R]:
+async def _each[T, R](how: Callable[[T], R], given: Sequence[T], soon: bool) -> list[R]:
     loop = asyncio.get_running_loop()
-    return list(await asyncio.gather(*(loop.run_in_executor(lane, how, one) for one in given)))
+    if soon:  # one at a time, so that a search in between waits for one of them only
+        return [await loop.run_in_executor(_for_people, how, one) for one in given]
+    tasks = (loop.run_in_executor(_for_items, how, one) for one in given)
+    return list(await asyncio.gather(*tasks))
 
 
-async def pictures(files: Sequence[bytes]) -> list[np.ndarray | None]:
+async def pictures(files: Sequence[bytes], soon: bool = False) -> list[np.ndarray | None]:
     """Return the vector of each picture, None for files that are not one."""
-    return await _each(_for_items, _picture, files)
+    return await _each(_picture, files, soon)
 
 
-async def texts(given: Sequence[str]) -> list[np.ndarray]:
+async def texts(given: Sequence[str], soon: bool = False) -> list[np.ndarray]:
     """Return the vector of each text."""
-    return await _each(_for_items, _text, given)
+    return await _each(_text, given, soon)
 
 
 async def descriptions(words: Sequence[str]) -> list[np.ndarray]:
     """Return for each description the vector that finds pictures and texts it fits."""
-    return await _each(_for_people if len(words) == 1 else _for_items, _description, words)
+    return await _each(_description, words, soon=len(words) == 1)

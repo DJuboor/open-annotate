@@ -1,3 +1,4 @@
+import type { Schemas } from "../src/api/client";
 import { expect, type Project, ready, test } from "./world";
 
 const PARCELS = ["parcel", "driver", "van", "courier", "package", "doorstep"];
@@ -23,6 +24,9 @@ test("a project learns from answers, and Enter says that the one it proposes is 
     name: "Mails",
   });
   await api.call("POST", `/datasets/${dataset.id}/items`, { items: MAILS });
+  // It can only propose answers for mails that a model has read, which making their map does.
+  const map = await api.call<Schemas["JobOut"]>("POST", `/datasets/${dataset.id}/map`);
+  await api.done(map.id);
   const made = await api.call<Project>("POST", `/orgs/${world.orgId}/projects`, {
     name: "Topics",
     modality: "text",

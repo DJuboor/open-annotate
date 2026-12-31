@@ -1,25 +1,44 @@
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import type { Schemas } from "../src/api/client";
-import { expect, type Project, saved, stored, take, test, type Workspace } from "./world";
+import {
+  expect,
+  type Project,
+  saved,
+  stored,
+  type Task,
+  take,
+  test,
+  type Workspace,
+  type World,
+} from "./world";
+
+/** Two tasks of a project, by the letter under which people see the first answer of the item. */
+async function inBothOrders(world: World) {
+  // The order is random for each task, so once in a while a project has only one of the two.
+  for (;;) {
+    const project = await world.sample("assistant-pairs");
+    const tasks = new Map<string, { task: Task; first: string }>();
+    for (const task of await world.open(project)) {
+      const { item, response_order } = await world.owner.api.call<Workspace>(
+        "GET",
+        `/tasks/${task.id}`,
+      );
+      const [first] = (item.content as { responses: { id: string; content: string }[] }).responses;
+      const letter = response_order[0] === first!.id ? "A" : "B";
+      tasks.set(letter, { task, first: first!.content });
+      if (tasks.size === 2) return { project, tasks };
+    }
+  }
+}
 
 /** People see the answers in a random order. What they choose must reach the training data. */
 test("the answer that somebody prefers is the chosen one in the export", async ({ world }) => {
-  const project = await world.sample("assistant-pairs");
+  const { project, tasks } = await inBothOrders(world);
   const { page, api } = world.owner;
 
   // Prefer the first answer of the item every time, wherever it stands on the screen.
-  const wanted: string[] = [];
-  const places = new Set<string>();
-  for (const task of await world.open(project)) {
-    if (places.size === 2) break;
-    const { item, response_order } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
-    const [first] = (item.content as { responses: { id: string; content: string }[] }).responses;
-    const letter = response_order[0] === first!.id ? "A" : "B";
-    if (places.has(letter)) continue;
-    places.add(letter);
-    wanted.push(first!.content);
-
+  for (const [letter, { task }] of tasks) {
     await take(page, task);
     // Some items come with answers of a model, and the order of the items is random.
     const suggestions = page.getByRole("button", { name: "Remove all" });
@@ -41,7 +60,6 @@ test("the answer that somebody prefers is the chosen one in the export", async (
     const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
     expect(annotations.find((a) => a.class_id === "preference")?.data).toMatchObject({ value: -3 });
   }
-  expect([...places].sort(), "both orders appear").toEqual(["A", "B"]);
 
   const rows = await world.exported(project, "trl_preference", (archive) =>
     execFileSync("unzip", ["-p", archive, "jsonl/train.jsonl"], { encoding: "utf8" }),
@@ -50,7 +68,7 @@ test("the answer that somebody prefers is the chosen one in the export", async (
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line).chosen.at(-1).content);
-  expect(chosen.sort()).toEqual(wanted.sort());
+  expect(chosen.sort()).toEqual([...tasks.values()].map(({ first }) => first).sort());
 });
 
 /** Models that judge steps learn from the first mistake. What follows from it says nothing more. */
