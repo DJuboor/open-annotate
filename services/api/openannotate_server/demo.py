@@ -126,6 +126,17 @@ _PLANS = {
     "organs": _Plan(14, 18, 2, 1500, due_in=11),
     "aerial": _Plan(3, 20, 3, 3, left=102, due_in=4, on_pages=True, last_review=10),
 }
+# What visitors of the public demo may begin with: what they do there, a sample, a page of it.
+_TO_TRY = (
+    ("Label a street photo", "street", "label"),
+    ("Outline organs in a CT scan", "organs", "label"),
+    ("Follow traffic through a video", "crossing", "label"),
+    ("Fit boxes in a 3D scan", "lidar", "label"),
+    ("Compare two answers", "assistant-pairs", "label"),
+    ("Judge the steps of an agent", "agent-traces", "label"),
+    ("Answer for 24 photos at once", "aerial", "grid"),
+    ("See which photos are alike", "aerial", "tasks?view=map"),
+)
 # What people take for something else, by sample. Elsewhere they choose any other answer.
 _MIX_UPS = {
     "aerial": {
@@ -208,8 +219,11 @@ class NotEmpty(Exception):
     """There is something here already, which the demo would mix with invented work."""
 
 
-async def fill(password: str, scale: int = 1) -> None:
+async def fill(password: str, scale: int = 1) -> list[dict[str, str]]:
     """Fill an empty installation. scale repeats every item, for lists with many rows.
+
+    Returns:
+        What somebody may begin with, see ToTry in api/auth.py.
 
     Raises:
         NotEmpty: When somebody has set up this installation.
@@ -234,6 +248,8 @@ async def fill(password: str, scale: int = 1) -> None:
         latest = select(func.max(Submission.created_at)).where(Submission.user_id == User.id)
         await db.execute(update(User).values(last_seen_at=latest.scalar_subquery()))
         await db.commit()
+    ids = {p.sample_id: str(p.project.id) for p in running}
+    return [{"title": t, "project_id": ids[s], "page": page} for t, s, page in _TO_TRY]
 
 
 def _working_days() -> list[date]:

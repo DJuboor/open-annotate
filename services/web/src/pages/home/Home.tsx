@@ -19,6 +19,7 @@ import { toLabel, toReview, type Work, WorkButtons, WorkNote } from "./Ready";
 import { BigCard, CARDS } from "./Rows";
 import { SpaceNotice } from "./SpaceNotice";
 import { Start } from "./Start";
+import { ToTry } from "./ToTry";
 
 type Project = Schemas["ProjectOut"];
 
@@ -126,7 +127,10 @@ export default function Home() {
   }
 
   const attention = (
-    <Attention overview={overview.data} projects={create ? projects.data : []} work={work.data} />
+    <>
+      <ToTry projects={projects.data} />
+      <Attention overview={overview.data} projects={create ? projects.data : []} work={work.data} />
+    </>
   );
   if (!projects.data.length && !adding) {
     return page(

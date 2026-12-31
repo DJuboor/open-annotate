@@ -14,7 +14,7 @@ from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.background import BackgroundTask
 
-from openannotate_server import accounts, mail, spaces
+from openannotate_server import accounts, mail, spaces, visits
 from openannotate_server.access import BUILT_IN_ROLES, P, locked_memberships_of, memberships_of
 from openannotate_server.auth import (
     COOKIE,
@@ -81,6 +81,9 @@ class AuthStatus(Out):
     public_url: str = Field(description="What every link that it gives out begins with")
     version: str
     space: SpaceOut | None = Field(None, description="Only in a Space of Hugging Face")
+    demo: bool = Field(
+        False, description="Nobody signs in to a public demo: /auth/visit opens a copy of it"
+    )
 
 
 class SetupIn(In):
@@ -154,6 +157,21 @@ class LockedOrg(Out):
     sign_in_url: str | None = Field(description="Where to sign in with its identity provider")
 
 
+class ToTry(Out):
+    """What a visitor may begin with."""
+
+    title: str = Field(description="What somebody does there")
+    project_id: uuid.UUID
+    page: str = Field(description="A page of the project in the web app, such as label")
+
+
+class Visit(Out):
+    """The copy of the public demo that a visitor has."""
+
+    until: datetime = Field(description="When it is deleted")
+    to_try: list[ToTry]
+
+
 class Me(Out):
     """The signed-in account."""
 
@@ -175,6 +193,7 @@ class Me(Out):
         description="Signed in with SSO: password, two-step sign-in and sessions of the account "
         "cannot be seen or changed here",
     )
+    visit: Visit | None = Field(None, description="Only in the public demo")
 
 
 class MePatch(In):
@@ -262,12 +281,14 @@ _WINDOW = timedelta(minutes=15)
 async def _me(db: AsyncSession, caller: Caller) -> Me:
     """Describe the caller, with the organizations that this session or API key may open."""
     opened = memberships_of(caller).subquery()
-    organizations = await db.execute(
+    query = (
         select(Organization, opened.c.role, Role.permissions, Role.name)
         .join(opened, opened.c.org_id == Organization.id)
         .outerjoin(Role, (Role.org_id == Organization.id) & (Role.key == opened.c.role))
         .order_by(Organization.name, Organization.id)
     )
+    organizations = (await db.execute(query)).all()
+    copy = next((org for org, *_ in organizations if "demo" in org.settings), None)
     locked = locked_memberships_of(caller).add_columns(Organization.id, Organization.name)
     locked = (await db.execute(locked.order_by(Organization.name, Organization.id))).all()
     sign_in_urls = await sso_start_urls(db, [org.id for org in locked if org.needs == "sso"])
@@ -298,6 +319,9 @@ async def _me(db: AsyncSession, caller: Caller) -> Me:
             for org in locked
         ],
         account_locked=bool(caller.session and caller.session.sso_connection_id),
+        visit=Visit(until=caller.session.expires_at, to_try=copy.settings["demo"])
+        if copy and caller.session
+        else None,
     )
 
 
@@ -335,12 +359,13 @@ async def auth_status(db: Db) -> AuthStatus:
             settings_url=f"{spaces.HUB}/spaces/{os.environ['SPACE_ID']}/settings",
         )
     return AuthStatus(
-        needs_setup=connection is None and await accounts.no_accounts(db),
+        needs_setup=not (visits.places() or connection) and await accounts.no_accounts(db),
         sso=bool(await db.scalar(select(sso))),
         mail=mail.is_configured(),
         public_url=cfg_get("server", "public_url"),
         version=VERSION,
         space=space,
+        demo=visits.places() > 0,
     )
 
 
@@ -364,6 +389,20 @@ async def set_up(body: SetupIn, request: Request, response: Response, db: Db) ->
     record(db, organization.id, caller, "organization.created", organization)
     await db.commit()
     return await _me(db, caller)
+
+
+@router.post("/auth/visit", status_code=201)
+async def visit_demo(request: Request, response: Response, db: Db) -> Me:
+    """Open a copy of the public demo. It is deleted when the visitor signs out, or hours later."""
+    reject_other_origins(request)
+    if not visits.places():
+        raise Problem(404, "no_demo", "This is not a public demo. Sign in instead")
+    await limit_attempts(db, f"visit:{client_ip(request)}", most=20, per=timedelta(hours=1))
+    user = await visits.begin(db)
+    row = await start_session(db, request, response, user)
+    row.expires_at = datetime.now(UTC) + visits.LASTS
+    await db.commit()
+    return await _me(db, Caller(user, session=row))
 
 
 @router.post("/auth/login")

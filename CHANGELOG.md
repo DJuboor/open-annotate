@@ -5,6 +5,11 @@ Versioning](https://semver.org).
 
 ## Unreleased
 
+- An installation can be a public demo: with `OA_DEMO_VISITORS`, everybody who comes gets a copy of
+  an invented team's work for three hours, without an account. They can label, review and change it,
+  and cannot add data, reach other computers or have models compute for long.
+- When a session ends while a tab is open, the page to sign in appears with the next click, and
+  stays. Before, it blinked, and nobody could sign in there.
 - A dataset can be read for the search and for its map at the same time. Before, one of the two could
   fail and start again.
 - Imports, exports and mails start while models look at several large datasets. Before, they waited

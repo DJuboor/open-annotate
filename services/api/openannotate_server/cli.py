@@ -93,7 +93,7 @@ async def _wait_for_database(seconds: float = 60) -> None:
 
 
 async def _prepare() -> None:
-    from openannotate_server import accounts
+    from openannotate_server import accounts, visits
     from openannotate_server.db import engine, session
     from openannotate_server.migrate import Unusable, migrate
 
@@ -103,6 +103,9 @@ async def _prepare() -> None:
         await accounts.add_admin_from_settings()
         async with session() as db:
             await spaces.connect_sign_in(db)
+        if visits.places():
+            _register_jobs()
+            await visits.prepare()
     except (Unusable, accounts.Refused) as exc:
         raise SystemExit(str(exc)) from exc
     finally:
@@ -348,9 +351,11 @@ def _worker() -> None:
 
 
 async def _demo(args: argparse.Namespace) -> None:
-    from openannotate_server import demo
+    from openannotate_server import demo, visits
 
     await _prepare()
+    if visits.places():
+        return  # it is a public one, and ready now
     password = args.password or secrets.token_urlsafe(9)
     print("Inventing four weeks of work. This takes a minute or two.")
     try:

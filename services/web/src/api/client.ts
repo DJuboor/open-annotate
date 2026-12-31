@@ -56,12 +56,15 @@ export const offline = (): ApiError =>
 export const isAway = (error: unknown): boolean =>
   error instanceof ApiError && [0, 429, 502, 503, 504].includes(error.status);
 
+// The session has ended, or the organization asks for more since a moment ago.
+const MAY_NOT_STAY = ["not_signed_in", "two_step_required", "sso_required"];
+
 const failLoudly: Middleware = {
-  async onResponse({ response }) {
+  async onResponse({ response, schemaPath }) {
     if (response.ok) return;
     const error = await errorFrom(response);
-    // The organization asks for more since a moment ago. The page about that comes with /me.
-    if (error.code === "two_step_required" || error.code === "sso_required") void refresh("/me");
+    // The page about that comes with /me.
+    if (MAY_NOT_STAY.includes(error.code) && schemaPath !== "/me") void refresh("/me");
     throw error;
   },
   onError({ error }) {

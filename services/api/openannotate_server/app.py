@@ -11,7 +11,7 @@ from pathlib import Path
 from pkgutil import iter_modules
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, Response
+from fastapi import APIRouter, Depends, FastAPI, Response
 from fastapi.responses import FileResponse
 from fastapi.routing import APIRoute
 from pydantic.json_schema import models_json_schema
@@ -21,7 +21,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from openannotate_server import api, queue, spaces, talking
+from openannotate_server import api, queue, spaces, talking, visits
 from openannotate_server.config import cfg_get
 from openannotate_server.db import engine, session
 from openannotate_server.errors import ErrorBody, install_error_handlers
@@ -221,7 +221,7 @@ def create_app() -> FastAPI:
         GZipMiddleware, minimum_size=2048, compresslevel=5, exclude_content_types=files
     )
     app.add_middleware(_SecurityHeaders)
-    v1 = APIRouter(prefix="/api/v1")
+    v1 = APIRouter(prefix="/api/v1", dependencies=[Depends(visits.refuse_the_rest)])
     for module in sorted(m.name for m in iter_modules(api.__path__)):
         router: APIRouter = import_module(f"openannotate_server.api.{module}").router
         (app if module == "files" else v1).include_router(router)

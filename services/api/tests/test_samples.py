@@ -10,7 +10,7 @@ import obstore
 import pytest
 from sqlalchemy import func, select
 
-from openannotate_server import db, demo, demo_talks, samples
+from openannotate_server import config, db, demo, demo_talks, samples, visits
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.models import Annotation, Assignment, Item, Project, Stage, Task
 from openannotate_server.storage import own
@@ -241,14 +241,28 @@ async def _photos_need_decisions(project_id: str) -> None:
     assert sum(pairs[pair] for pair in expected) > 0.8 * pairs.total()
 
 
-async def test_demo(empty_installation: None, app):
-    """Given an empty installation, the demo leaves a team at work and no report empty."""
-    await demo.fill(PASSWORD)
+async def test_demo(empty_installation: None, app, monkeypatch):
+    """Given an empty installation, the demo leaves a team at work and no report empty, and whoever
+    visits the public one finds all of it.
+    """
+    to_try = await demo.fill(PASSWORD)
+    with pytest.raises(demo.NotEmpty):
+        await demo.fill(PASSWORD)
     async with World(app).client() as client:
         owner = Visitor(client)
         await owner.post("/auth/login", {"email": demo.EMAIL, "password": PASSWORD})
-        [org] = (await owner.get("/me"))["organizations"]
+        await visits._keep(to_try)
+        monkeypatch.setenv("OA_DEMO_VISITORS", "1")
+        config.reload()
+        await owner.post("/auth/visit", expect=201)
+        visits._text().unlink()
+        me = await owner.get("/me")
+        [org] = me["organizations"]
+        work = await owner.get("/me/work", params={"org_id": org["id"]})
+        open_to_all = {w["project_id"]: w["to_annotate"] for w in work}
+        assert all(open_to_all[t["project_id"]] for t in me["visit"]["to_try"])
         path = f"/orgs/{org['id']}"
+        assert (await owner.get(f"{path}/overview"))["disputed"]
         assert _is_full(await owner.get(f"{path}/stats"), unless=("refresh_error",))
         projects = await owner.get(f"{path}/projects")
         [talks] = [p for p in projects if p["name"] == demo_talks.NAME]
@@ -271,5 +285,3 @@ async def test_demo(empty_installation: None, app):
             assert export["job"]["state"] == "succeeded", project["name"]
     [photos] = [p["id"] for p in projects if p["name"] == samples.sample("aerial").name]
     await _photos_need_decisions(photos)
-    with pytest.raises(demo.NotEmpty):
-        await demo.fill(PASSWORD)
