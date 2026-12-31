@@ -1,0 +1,5 @@
+domain          = "annotate.example.com"
+route53_zone_id = "Z0123456789ABCDEFGHIJ" # or certificate_arn, when the DNS is somewhere else
+admin_email     = "admin@example.com"
+alarm_email     = "ops@example.com"
+size            = "small"

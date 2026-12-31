@@ -1,0 +1,56 @@
+id: heartbeats
+name: Heartbeats
+description: >-
+  Every beat of an ECG, marked with a click at its R peak. The classes are those of the MIT-BIH
+  Arrhythmia Database under their names in WFDB, so an export has the codes that other tools know.
+modality: series
+label_schema:
+  classes:
+    - id: normal
+      name: Normal beat
+      color: "#0072B2"
+      kinds: [segment]
+      moments: true
+      description: A narrow QRS complex after a P wave.
+    - id: left_bundle
+      name: Left bundle branch block beat
+      color: "#009E73"
+      kinds: [segment]
+      moments: true
+      description: Wide, often with a notch at the top.
+    - id: right_bundle
+      name: Right bundle branch block beat
+      color: "#56B4E9"
+      kinds: [segment]
+      moments: true
+      description: Wide, with a second peak in V1.
+    - id: atrial_premature
+      name: Atrial premature beat
+      color: "#CC79A7"
+      kinds: [segment]
+      moments: true
+      description: Early, with the shape of a normal beat.
+    - id: ventricular_premature
+      name: Premature ventricular contraction
+      color: "#D55E00"
+      kinds: [segment]
+      moments: true
+      description: Early and wide, without a P wave before it.
+    - id: fusion
+      name: Fusion of ventricular and normal beat
+      color: "#F0E442"
+      kinds: [segment]
+      moments: true
+      description: The shape lies between that of a normal and that of a ventricular beat.
+    - id: paced
+      name: Paced beat
+      color: "#A53C2D"
+      kinds: [segment]
+      moments: true
+      description: Begins with the narrow spike of a pacemaker.
+    - id: unclassifiable
+      name: Unclassifiable beat
+      color: "#1E3CFF"
+      kinds: [segment]
+      moments: true
+      description: A beat for certain, but noise hides what it looks like.

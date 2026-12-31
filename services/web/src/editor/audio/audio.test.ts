@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import type { ObjectClass } from "../types";
+import { isFromRight, lanesOf, Outline } from "./draw";
+import { Peaks } from "./peaks";
+import { Samples } from "./samples";
+import {
+  joinTexts,
+  nextWord,
+  type Segment,
+  sameVoices,
+  splitText,
+  stack,
+  tagsIn,
+  uncovered,
+  withUnknown,
+  wordAt,
+} from "./segments";
+import { frequencyAt, heightOf, SIZE, spectrum } from "./spectrum.worker";
+
+const range = (start: number, end: number) => ({ start, end });
+
+describe("segments", () => {
+  it("are read from the right by their words and not by a tag", () => {
+    expect(isFromRight("[laughter] ألو، معك المطعم. الحجز رقم A-15")).toBe(true);
+    expect(isFromRight("[laughter] Hello, ألو")).toBe(false);
+  });
+
+  it("puts overlapping segments on rows of their own and reuses free rows", () => {
+    const { rows, count } = stack([range(0, 10), range(5, 20), range(10, 12), range(15, 30)]);
+    expect(rows).toEqual([0, 1, 0, 0]);
+    expect(count).toBe(2);
+  });
+
+  it("lie together on a small screen, below each other only at the same time", () => {
+    const segment = (class_id: string, start: number, end: number) =>
+      ({ id: `${start}`, start, end, text: "", label: { class_id } }) as unknown as Segment;
+    const segments = [segment("a", 0, 10), segment("b", 5, 20), segment("a", 12, 15)];
+    const classes = ["a", "b"].map((id) => ({ id, name: id, color: "", kinds: ["segment"] }));
+    const all = classes as unknown as ObjectClass[];
+    const [a, b] = lanesOf(segments, all, () => true, 0, { together: true });
+    expect([a!.rows, b!.rows]).toEqual([[0, 0], [1]]);
+    expect([a!.top, b!.top, a!.height]).toEqual([0, 0, b!.height]);
+    const apart = lanesOf(segments, all, () => true, 0);
+    expect(apart[1]!.top).toBe(apart[0]!.height);
+  });
+
+  it("finds what no segment covers, also when segments overlap or lie inside each other", () => {
+    const segments = [range(10, 50), range(20, 30), range(45, 60), range(95, 120)];
+    expect(uncovered([range(0, 100)], segments, 5)).toEqual([range(0, 10), range(60, 95)]);
+    expect(uncovered([range(0, 12), range(55, 70), range(110, 130)], segments, 5)).toEqual([
+      range(0, 10),
+      range(60, 70),
+      range(120, 130),
+    ]);
+    expect(uncovered([range(0, 12)], [], 20)).toEqual([]);
+  });
+
+  it("divides texts at the cursor, or between words", () => {
+    expect(splitText("one two three", 4)).toEqual(["one", "two three"]);
+    expect(splitText("one two three", { share: 0.4 })).toEqual(["one", "two three"]);
+    expect(splitText("word", { share: 0.9 })).toEqual(["word", ""]);
+    expect(splitText("你好世界", { share: 0.5 })).toEqual(["你好", "世界"]);
+  });
+
+  it("joins texts with a space where the script has spaces", () => {
+    expect(joinTexts(["one ", "", " two"])).toBe("one two");
+    expect(joinTexts(["你好", "世界"])).toBe("你好世界");
+  });
+});
+
+describe("numbered speakers", () => {
+  const by = (class_id: string, start: number, end: number) =>
+    ({ start, end, text: "", label: { class_id } }) as unknown as Segment;
+
+  it("get the number that I gave the same voice, and one of their own when I do not have them", () => {
+    const numbered = new Map(["s1", "s2", "s3"].map((id) => [id, "speakers"]));
+    const mine = [by("s1", 0, 100), by("s2", 100, 200), by("noise", 200, 300)];
+    const theirs = [by("s2", 0, 90), by("s1", 110, 200), by("s3", 200, 300), by("noise", 0, 300)];
+    expect([...sameVoices(mine, theirs, numbered)]).toEqual([
+      ["s2", "s1"],
+      ["s1", "s2"],
+      ["s3", "s3"],
+    ]);
+  });
+});
+
+describe("words", () => {
+  const text = "one two, three";
+  const segment = { start: 1000, end: 2400, text } as Segment;
+
+  it("are found by when they are said, and one after the other", () => {
+    const said = (time: number) => {
+      const word = wordAt(segment, time)!;
+      return text.slice(word.start, word.end);
+    };
+    expect([1000, 1500, 2400].map(said)).toEqual(["one", "two", "three"]);
+    expect(nextWord(text, { start: 4, end: 7 }, 1)).toEqual({ start: 9, end: 14 });
+    expect(nextWord(text, { start: 0, end: 3 }, -1)).toBeUndefined();
+  });
+
+  it("are told from tags, which the instructions name", () => {
+    const tags = tagsIn(
+      "Write [laughter] or (??), see [the guide](https://a.b).",
+      "- [ ] done",
+      null,
+    );
+    expect(tags).toEqual(["[laughter]", "(??)"]);
+    const unknown = withUnknown("so [laughter] [lauhg]", tags).filter((t) => t.isUnknown);
+    expect(unknown).toEqual([{ text: "[lauhg]", at: 14, isUnknown: true }]);
+  });
+});
+
+/** Peaks of a recording with these amplitudes, one for each 20 ms. */
+const peaks = (...loud: number[]) => new Peaks(Int8Array.from(loud.flatMap((v) => [-v, v])));
+const times = (n: number, v: number) => Array<number>(n).fill(v);
+
+describe("peaks", () => {
+  it("finds the words of each person on their own channel, and not what it hears of others", () => {
+    // 1 s of the first, half a second of nobody, 1 s of the second while the first one listens
+    const first = [...times(50, 100), ...times(25, 0), ...times(50, 5)];
+    const second = [...times(50, 5), ...times(25, 0), ...times(50, 100)];
+    const blocks = [first.map((v, i) => Math.max(v, second[i]!)), first, second];
+    const file = Int8Array.from(blocks.flatMap((b) => b.flatMap((v) => [-v, v])));
+    const { together, channels } = Peaks.read(file, 2500);
+    expect(together.sounds).toEqual([range(0, 1000), range(1500, 2500)]);
+    // A little longer than what is loud, for faint beginnings and ends.
+    expect(channels.map((c) => c.sounds)).toEqual([[range(0, 1080)], [range(1420, 2500)]]);
+    expect(Peaks.read(file.subarray(0, 250), 2500).channels).toEqual([]);
+  });
+
+  // 500 ms quiet, 1000 ms loud, 100 ms pause, 400 ms loud, 1000 ms quiet
+  const sound = [...times(25, 1), ...times(50, 40), ...times(5, 1), ...times(20, 40)];
+  const recording = peaks(...sound, ...times(50, 1));
+
+  it("tells sounds from silence and scales quiet recordings", () => {
+    expect(recording.sounds).toEqual([range(500, 2000)]);
+    expect(recording.gain).toBeCloseTo(1 / 40);
+    expect(peaks(...times(50, 0)).sounds).toEqual([]);
+    expect(peaks(...times(50, 60)).sounds).toEqual([range(0, 1000)]);
+  });
+
+  it("finds where sound begins or ends near by, also at short pauses", () => {
+    expect(recording.border(560, 100)).toBe(500);
+    expect(recording.border(1530, 100)).toBe(1500);
+    expect(recording.border(1530, 100, true)).toBe(1600);
+    expect(recording.border(1000, 100)).toBeNull();
+    expect(recording.quietest(1400, 300)).toBe(1530);
+  });
+
+  it("is as high when the sound itself is drawn, also when it is quiet", () => {
+    // The server has stretched the stored waveform of a recording of one hundredth of the volume.
+    const stored = peaks(...times(100, 127));
+    const values = new Samples(
+      Float32Array.from({ length: 64_000 }, (_, i) => (i % 2 ? 0.01 : -0.01)),
+    );
+    const height = (samples: Samples | null) => {
+      const [outline, points] = [new Outline(), [] as number[]];
+      outline.read(stored, samples, { from: 0, scale: 0.1 }, 100, 1);
+      const ctx = { beginPath() {}, moveTo() {}, fill() {}, lineTo: (_: number, y: number) => points.push(y) }; // biome-ignore format: a stand-in
+      outline.fill(ctx as unknown as CanvasRenderingContext2D, 0, 100, 0, 50, 1);
+      return Math.max(...points) - Math.min(...points);
+    };
+    expect(height(values)).toBeCloseTo(height(null), 0);
+    expect(height(null)).toBeCloseTo(100, 0);
+  });
+
+  it("keeps a single loud value visible from far away, at its time", () => {
+    const far = peaks(...times(70, 1), 100, ...times(29, 1));
+    const [low, high] = [new Float32Array(10), new Float32Array(10)];
+    far.columns(0, 200, low, high);
+    expect(high.indexOf(Math.max(...high))).toBe(7);
+  });
+});
+
+describe("spectrum", () => {
+  const rate = 32_000;
+  it("shows a tone at its frequency", () => {
+    const pieces = Float32Array.from(
+      { length: SIZE },
+      (_, i) => 0.5 * Math.sin((2 * Math.PI * 2000 * i) / rate),
+    );
+    const rows = 100;
+    const levels = spectrum({ id: 1, pieces, perColumn: 1, rows, rate, loudest: 0.5 });
+    const loudest = levels.indexOf(Math.max(...levels));
+    expect(Math.abs(1 - (loudest + 0.5) / rows - heightOf(2000, rate / 2))).toBeLessThan(0.02);
+    expect(frequencyAt(heightOf(2000, rate / 2), rate / 2)).toBeCloseTo(2000);
+  });
+
+  it("draws decoded sound at its time", () => {
+    const values = new Float32Array(rate);
+    values[rate / 2] = 0.8;
+    const [low, high] = [new Float32Array(100), new Float32Array(100)];
+    new Samples(values).columns(0, 10, low, high);
+    expect(high.findIndex((v) => v > 0.5)).toBe(49);
+    expect(high[51]).toBe(0);
+  });
+});

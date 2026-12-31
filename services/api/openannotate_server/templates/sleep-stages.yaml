@@ -1,0 +1,52 @@
+id: sleep-stages
+name: Sleep stages
+description: >-
+  A night in half minutes, each with the stage of sleep by the rules of the American Academy of
+  Sleep Medicine. A key labels a part and goes on to the next.
+modality: series
+label_schema:
+  part_ms: 30000
+  classes:
+    - id: wake
+      name: Awake
+      color: "#E69F00"
+      kinds: [segment]
+      description: >-
+        Alpha waves of 8 to 13 Hz over the back of the head, or blinks and quick movements of the
+        eyes, for more than half of the part.
+    - id: n1
+      name: N1
+      color: "#56B4E9"
+      kinds: [segment]
+      description: >-
+        Alpha waves give way to low waves of mixed frequencies for more than half of the part. The
+        eyes roll slowly.
+    - id: n2
+      name: N2
+      color: "#0072B2"
+      kinds: [segment]
+      description: >-
+        A K-complex or a sleep spindle in the first half of the part, or in the last half of the one
+        before.
+    - id: n3
+      name: N3
+      color: "#1B2A6B"
+      kinds: [segment]
+      description: Slow waves of 0.5 to 2 Hz and more than 75 µV for at least a fifth of the part.
+    - id: rem
+      name: REM
+      color: "#D55E00"
+      kinds: [segment]
+      description: Quick movements of the eyes, a low tone of the chin and low waves in the EEG.
+    - id: unscored
+      name: Not scored
+      color: "#999999"
+      kinds: [segment]
+      description: The electrodes are off, or a movement hides more than half of the part.
+instructions: |
+  Label every half minute of the night. The whole part gets the stage that takes up most of it.
+
+  1. Look at the marked part and press the number of its stage. The next part follows.
+  2. Zoom out with **-** to see several parts. With **Shift** the number is for all parts up to the
+     next change, as far as you see them.
+  3. When parts without a label are left, **G** goes to the next one.

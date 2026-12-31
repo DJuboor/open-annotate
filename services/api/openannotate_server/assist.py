@@ -1,0 +1,1050 @@
+"""Models that suggest labels: what they can do, asking them, and reading what they say.
+
+Three kinds of models connect. "http" is a server that speaks protocol.py. "openai" is any
+endpoint with the OpenAI chat API; llm.py writes the questions and reads the answers. "decision"
+is a model that only weighs answers; decisions.py does the same for those. Whichever it is, what
+comes back is checked against the label schema of the project before anybody sees it.
+
+suggestions.py lets a model label many tasks in the background.
+"""
+
+import asyncio
+import base64
+import hashlib
+import io
+import json
+import re
+from collections.abc import AsyncGenerator, Collection, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx
+import obstore
+from cryptography.fernet import InvalidToken
+from PIL import Image, ImageOps
+from pydantic import ValidationError
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from openannotate_server import decisions, geometry, llm, net
+from openannotate_server.checks import SchemaChecker, is_empty
+from openannotate_server.config import cfg_get
+from openannotate_server.errors import Problem
+from openannotate_server.items import view_url
+from openannotate_server.labels import Kind, LabelSchema, Modality, ObjectClass, Option, Question
+from openannotate_server.models import (
+    Item,
+    ModelConnection,
+    Project,
+    StorageConnection,
+)
+from openannotate_server.protocol import (
+    Capabilities,
+    Capability,
+    ClassHint,
+    Example,
+    ItemRef,
+    LearnRequest,
+    PredictedLabel,
+    PredictRequest,
+    PredictResponse,
+    Prompt,
+)
+from openannotate_server.security import decrypt
+from openannotate_server.storage import locate, own
+
+WAIT_FOR_PERSON = 60.0  # seconds that somebody in front of a screen waits for a model
+
+_MAX_ANSWER = 64 * 1024 * 1024
+_MAX_PICTURE = 100 * 1024 * 1024
+_PICTURE_SIDE = 1536  # pixels; larger pictures cost tokens and add little
+_PICTURE = re.compile(r"!\[((?:\\.|[^\]\\])*)\]\([^)\s]*\)")  # in Markdown
+
+# A region can be turned into another shape; a box says too little to become an outline.
+_TURNS_INTO: dict[str, set[Kind]] = {
+    Kind.MASK: {Kind.MASK, Kind.POLYGON, Kind.BBOX},
+    Kind.POLYGON: {Kind.POLYGON, Kind.MASK, Kind.BBOX},
+}
+
+
+class ModelError(Exception):
+    """A model gave no usable answer about one item. The message is for the person who asked."""
+
+
+class ModelBusy(ModelError):
+    """The model does not answer anybody at the moment, so waiting may help.
+
+    seconds is how long it asked to be left alone, if it said so.
+    """
+
+    def __init__(self, message: str, seconds: float = 0) -> None:
+        super().__init__(message)
+        self.seconds = seconds
+
+
+class ModelSlow(ModelError):
+    """Nothing came from the model for too long."""
+
+
+class ModelRefused(ModelError):
+    """The model will not answer until somebody changes the connection."""
+
+
+class ModelMissing(ModelRefused):
+    """Nothing answers at this address, or no model has this name."""
+
+
+# --- Requests ----------------------------------------------------------------------------
+
+
+def _endpoint(model: ModelConnection, path: str) -> str:
+    """Return an address below the one of the model, which people type in several ways."""
+    base = model.url.rstrip("/").removesuffix("/chat/completions")
+    if model.kind == "openai" and not urlsplit(base).path:
+        base += "/v1"
+    return base + path
+
+
+def _key(model: ModelConnection) -> str | None:
+    try:
+        return decrypt(model.secret) if model.secret else None
+    except InvalidToken as exc:
+        raise ModelRefused(
+            "The API key cannot be read, because OA_SECRET_KEY changed. Enter the key again"
+        ) from exc
+
+
+async def call(
+    http: httpx.AsyncClient,
+    model: ModelConnection,
+    path: str,
+    body: Any = None,
+    headers: dict[str, str] | None = None,
+    method: str | None = None,
+) -> Any:
+    """Send a request to a model and return the decoded answer.
+
+    Args:
+        http: From net.client().
+        model: Whom to ask.
+        path: What to ask for, below the address of the model, or a whole address.
+        body: What to send as JSON, or a file as it is. Without it, the request is a GET.
+        headers: Those to send instead of the key as a bearer token.
+        method: When it is another one, such as DELETE.
+
+    Raises:
+        ModelError: What went wrong and what to do about it.
+    """
+    if headers is None:
+        key = _key(model)
+        headers = {"Authorization": f"Bearer {key}"} if key else {}
+    method = method or ("GET" if body is None else "POST")
+    url = path if path.startswith("http") else _endpoint(model, path)
+    sent = {"content": body} if isinstance(body, bytes) else {"json": body}
+    try:
+        async with http.stream(method, url, **sent, headers=headers) as answer:
+            content = b""
+            async for chunk in answer.aiter_bytes():
+                content += chunk
+                if len(content) > _MAX_ANSWER:
+                    raise ModelError("The answer is larger than 64 MB")
+    except net.Blocked as exc:
+        raise ModelRefused(str(exc)) from exc
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        raise ModelBusy(net.explain(exc) + _local_hint(model.url)) from exc
+    except httpx.TimeoutException as exc:
+        raise ModelError(net.explain(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise ModelBusy(net.explain(exc)) from exc
+    if answer.status_code >= 300:
+        raise _refusal(answer, content)
+    if answer.status_code == 204:
+        return None
+    try:
+        return httpx.Response(200, content=content).json()
+    except ValueError as exc:
+        raise ModelError("The answer is not JSON. Is this the address of the API?") from exc
+
+
+async def lines(
+    http: httpx.AsyncClient, model: ModelConnection, path: str, body: Any
+) -> AsyncGenerator[str]:
+    """Send a request to a model and yield the lines of its answer while it writes them.
+
+    Raises:
+        ModelError: What went wrong and what to do about it.
+    """
+    key = _key(model)
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    left, size = b"", 0
+    try:
+        async with http.stream("POST", _endpoint(model, path), json=body, headers=headers) as said:
+            if said.status_code >= 300:
+                raise _refusal(said, await said.aread())
+            async for part in said.aiter_bytes():
+                size += len(part)
+                if size > _MAX_ANSWER:
+                    raise ModelError("The answer is larger than 64 MB")
+                *whole, left = (left + part).split(b"\n")
+                for line in whole:
+                    yield line.decode("utf-8", "replace").strip()
+    except net.Blocked as exc:
+        raise ModelRefused(str(exc)) from exc
+    except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+        raise ModelBusy(net.explain(exc) + _local_hint(model.url)) from exc
+    except httpx.TimeoutException as exc:
+        raise ModelSlow(net.explain(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise ModelBusy(net.explain(exc)) from exc
+    yield left.decode("utf-8", "replace").strip()
+
+
+async def download(
+    http: httpx.AsyncClient, model: ModelConnection, path: str
+) -> AsyncGenerator[bytes]:
+    """Yield a file of a model server in parts, the first one empty once it is there.
+
+    Raises:
+        ModelError: What went wrong and what to do about it.
+    """
+    key = _key(model)
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    try:
+        async with http.stream("GET", _endpoint(model, path), headers=headers) as answer:
+            if answer.status_code != 200:
+                raise _refusal(answer, await answer.aread())
+            yield b""
+            async for part in answer.aiter_bytes():
+                yield part
+    except httpx.HTTPError as exc:
+        raise ModelBusy(net.explain(exc)) from exc
+
+
+def _local_hint(url: str) -> str:
+    if urlsplit(url).hostname not in ("localhost", "127.0.0.1", "::1"):
+        return ""
+    return (
+        " In a container, localhost is the container itself: use host.docker.internal or the "
+        "name of the model's own container."
+    )
+
+
+def _refusal(answer: httpx.Response, content: bytes) -> ModelError:
+    """Turn an error status into a message, with the words of the server when it gave any."""
+    status = answer.status_code
+    try:
+        said = httpx.Response(200, content=content).json()
+        said = said.get("detail") or said.get("error") or said.get("message")
+        said = said.get("message") if isinstance(said, dict) else said
+    except (ValueError, AttributeError):
+        said = None
+    said = f": {str(said)[:500]}" if said else ""
+    if status == 401:
+        return ModelRefused(f"The API key was refused{said}")
+    if status == 403:
+        return ModelRefused(f"The model refused the request{said or '. Check its API key'}")
+    if status == 404:
+        return ModelMissing(f"The address or the name of the model is wrong{said or ' (404)'}")
+    if 300 <= status < 400:
+        return ModelRefused("The address redirects. Use the address it points to")
+    if status in (425, 429, 502, 503, 504, 529):
+        wait = answer.headers.get("retry-after", "")
+        message = f"The model is not available right now ({status}){said}"
+        return ModelBusy(message, float(wait) if wait.isdecimal() else 0)
+    return ModelError(f"The model answered with status {status}{said}")
+
+
+# --- What a model can do -----------------------------------------------------------------
+
+# Servers differ in how they can be made to answer in JSON. The first that works is remembered.
+_STYLES: list[dict[str, Any]] = [
+    {"temperature": 0, "json": "schema"},
+    {"json": "schema"},  # some models only accept their default temperature
+    {"temperature": 0, "json": "object"},
+    {"json": "object"},
+    {"temperature": 0},
+    {},
+]
+
+
+async def check(model: ModelConnection) -> dict[str, Any]:
+    """Ask a model what it can do. Returns what to remember in its config.
+
+    Raises:
+        ModelError: If it does not answer, or not in the way its kind should.
+    """
+    async with net.client(seconds=WAIT_FOR_PERSON) as http:
+        if model.kind == "openai":
+            return await _check_openai(http, model)
+        if model.kind == "decision":
+            return await _check_decision(http, model)
+        try:
+            said = Capabilities.model_validate(await call(http, model, "/capabilities"))
+        except ValidationError as exc:
+            raise ModelError(
+                "This server does not speak the OpenAnnotate model protocol. If it has the "
+                "OpenAI chat API, choose that kind instead"
+            ) from exc
+        # What a server trained is connected by itself, as the model it is.
+        trained = model.config.get("trained")
+        mine = [c for c in said.capabilities if c.id == trained]
+        if trained and not mine:
+            raise ModelMissing("The model server does not have this model any more. Train it again")
+        return {
+            "capabilities": [c.model_dump(mode="json") for c in mine],
+            "learns": said.learns and not trained,
+            "trains": said.trains and not trained,
+            "made": [] if trained else [c.id for c in said.capabilities if c.id],
+        }
+
+
+async def know(db: AsyncSession, model: ModelConnection) -> None:
+    """Ask a model what it can do when nobody has done so yet, and remember the answer.
+
+    Raises:
+        ModelError: If it does not answer, or not in the way its kind should.
+    """
+    if "capabilities" in model.config:
+        return
+    await db.close()  # a slow model must not hold a database connection
+    await remember(db, model, await check(model))
+
+
+async def remember(db: AsyncSession, model: ModelConnection, found: dict[str, Any]) -> None:
+    """Keep what a check found out, unless the connection was changed in the meantime."""
+    checked = {"checked_at": datetime.now(UTC).isoformat(), "problem": found.get("problem")}
+    model.config = model.config | found | checked
+    await db.execute(
+        update(ModelConnection)
+        .where(ModelConnection.id == model.id, ModelConnection.updated_at == model.updated_at)
+        .values(config=model.config)
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+
+
+async def _check_openai(http: httpx.AsyncClient, model: ModelConnection) -> dict[str, Any]:
+    name = str(model.config["model"])
+
+    def can(task: Any, modalities: list[str], *kinds: Kind) -> dict[str, Any]:
+        found = Capability(
+            task=task, modalities=modalities, kinds=list(kinds), interactive=True, model=name
+        )
+        return found.model_dump(mode="json")
+
+    try:
+        style = await _find_style(http, model)
+    except llm.Unusable:  # it answers, but not in a form that could become a label
+        return {"capabilities": [can("reply", ["chat"])], "style": {}}
+    everything = ["text", "chat"]
+    boxes = []
+    if await _sees_pictures(http, model, style):
+        everything.append("image")
+        boxes = [can("detect", ["image"], Kind.BBOX)]
+    capabilities = [
+        can("classify", everything, Kind.ANSWER),
+        can("detect", ["text", "chat"], Kind.SPAN),
+        *boxes,
+        can("chat", everything),
+        can("reply", ["chat"]),
+    ]
+    return {"capabilities": capabilities, "style": style}
+
+
+async def _find_style(http: httpx.AsyncClient, model: ModelConnection) -> dict[str, Any]:
+    """Find out how to get JSON from a model.
+
+    Raises:
+        ModelError: If it does not answer.
+        Unusable: If it answers, but never with the JSON it was asked for.
+    """
+    schema = {
+        "type": "object",
+        "properties": {"legs": {"type": "integer"}},
+        "required": ["legs"],
+        "additionalProperties": False,
+    }
+    question = 'How many legs does a dog have? Answer with JSON like {"legs": 1}.'
+    problem: Exception = ModelError("")
+    for style in _STYLES:
+        try:
+            said = await _chat(http, model, style, question, schema=schema)
+            llm.parse_json(said)
+        except (ModelBusy, ModelRefused) as exc:
+            raise type(exc)(f"{exc}{await _offered(http, model)}") from exc
+        except (ModelError, llm.Unusable) as exc:
+            problem = exc
+        else:
+            return style
+    raise problem
+
+
+async def _offered(http: httpx.AsyncClient, model: ModelConnection) -> str:
+    """List the models of an endpoint, to help with a wrong name."""
+    try:
+        found = await call(http, model, "/models")
+        names = [str(m["id"]) for m in found["data"]]
+    except (ModelError, KeyError, TypeError):
+        return ""
+    if not names or model.config.get("model") in names:
+        return ""
+    return f". It offers {', '.join(names[:20])}"
+
+
+async def _sees_pictures(
+    http: httpx.AsyncClient, model: ModelConnection, style: dict[str, Any]
+) -> bool:
+    """Show a model a picture with two colors. Some that cannot see answer anyway, but wrong."""
+    color = {"type": "string", "enum": _COLORS}
+    schema = {
+        "type": "object",
+        "properties": {"left": color, "right": color},
+        "required": ["left", "right"],
+        "additionalProperties": False,
+    }
+    question = (
+        "Which color is the left half of this picture, and which the right half? Answer with "
+        'JSON like {"left": "red", "right": "red"}.'
+    )
+    try:
+        said = await _chat(http, model, style, question, schema=schema, picture=_two_colors())
+        return llm.parse_json(said) == {"left": "green", "right": "yellow"}
+    except (ModelError, llm.Unusable):
+        return False
+
+
+_COLORS = ["red", "green", "blue", "yellow", "black", "white"]
+
+
+def _two_colors() -> str:
+    """Return a picture that is green on the left and yellow on the right, as a data URL."""
+    picture = Image.new("RGB", (256, 256), "yellow")
+    picture.paste("green", (0, 0, 128, 256))
+    return _data_url(picture)
+
+
+async def _check_decision(http: httpx.AsyncClient, model: ModelConnection) -> dict[str, Any]:
+    """Find out how a decision model wants to be asked, with questions that have known answers."""
+    style = await _find_dialect(http, model)
+    modalities = ["text", "chat"]
+    halves = [
+        Question(
+            id=side,
+            title=f"What color is the {side} half of the picture?",
+            type="select",
+            options=[Option(id=c, name=c.capitalize()) for c in _COLORS],
+        )
+        for side in ("left", "right")
+    ]
+    for candidate in decisions.picture_styles(style):
+        [asked] = decisions.build(Modality.IMAGE, None, questions=halves)
+        try:
+            found = await _weigh(http, model, candidate, asked, _two_colors())
+        except ModelError:
+            continue
+        seen = [label.data["value"] for label in decisions.read([asked], [found])]
+        if seen == ["green", "yellow"]:
+            style = candidate
+            modalities.append("image")
+            break
+    can = Capability(
+        task="classify",
+        modalities=modalities,
+        kinds=[Kind.ANSWER],
+        interactive=True,
+        model=str(model.config["model"]),
+    )
+    return {"capabilities": [can.model_dump(mode="json")], "style": style}
+
+
+async def _find_dialect(http: httpx.AsyncClient, model: ModelConnection) -> dict[str, Any]:
+    question = Question(
+        id="animal",
+        title="Which animal is the text about?",
+        type="select",
+        options=[Option(id=a, name=a.capitalize()) for a in ("cat", "dog", "horse")],
+    )
+    content = {"text": "Our dog slept on the porch all afternoon."}
+    [asked] = decisions.build(Modality.TEXT, content, questions=[question])
+    problem: ModelError | None = None
+    for style in decisions.styles(model.url):
+        try:
+            await _weigh(http, model, style, asked)
+        except ModelError as exc:
+            if isinstance(exc, ModelBusy | ModelRefused) and not isinstance(exc, ModelMissing):
+                raise
+            problem = problem or exc  # that of the likeliest dialect says most
+        else:
+            return style
+    assert problem is not None
+    raise problem
+
+
+async def _weigh(
+    http: httpx.AsyncClient,
+    model: ModelConnection,
+    style: dict[str, Any],
+    asked: decisions.Round,
+    picture: str | None = None,
+    plan: "Plan | None" = None,
+) -> list[decisions.Probabilities | None]:
+    """Ask a decision model, and return how likely each option of each decision is."""
+    answer = await call(
+        http,
+        model,
+        style["address"],
+        decisions.body(style, str(model.config["model"]), asked, picture),
+        decisions.headers(style, _key(model), picture),
+    )
+    if plan:
+        plan.tokens += decisions.tokens(answer)
+    try:
+        return decisions.probabilities(asked, answer)
+    except llm.Unusable as exc:
+        raise ModelError(f"The answer cannot be used: {exc}") from exc
+
+
+async def _chat(
+    http: httpx.AsyncClient,
+    model: ModelConnection,
+    style: dict[str, Any],
+    text: str,
+    *,
+    system: str | None = None,
+    schema: dict[str, Any] | None = None,
+    picture: str | None = None,
+) -> str:
+    """Ask an OpenAI-compatible endpoint, and return what the model wrote."""
+    asked: Any = text
+    if picture:
+        asked = [
+            {"type": "image_url", "image_url": {"url": picture}},
+            {"type": "text", "text": text},
+        ]
+    messages = [{"role": "system", "content": system}] if system else []
+    body: dict[str, Any] = {
+        "model": model.config["model"],
+        "messages": [*messages, {"role": "user", "content": asked}],
+    }
+    if "temperature" in style:
+        body["temperature"] = style["temperature"]
+    if schema and style.get("json") == "schema":
+        form = {"name": "labels", "schema": schema, "strict": True}
+        body["response_format"] = {"type": "json_schema", "json_schema": form}
+    elif schema and style.get("json") == "object":
+        body["response_format"] = {"type": "json_object"}
+    answer = await call(http, model, "/chat/completions", body)
+    try:
+        choice = answer["choices"][0]
+        said = choice["message"].get("content")
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ModelError("The answer does not have the form of the OpenAI chat API") from exc
+    if choice.get("finish_reason") == "length":
+        raise ModelError("The answer was cut off. Raise the output limit or context of the model")
+    if not said:
+        raise ModelError(choice["message"].get("refusal") or "The model answered with nothing")
+    return str(said)
+
+
+# --- Items, as models get them -----------------------------------------------------------
+
+
+def _without_models(content: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Remove the names of the models that wrote responses, which would bias a judge."""
+    if not content or not content.get("responses"):
+        return content
+    responses = [{k: v for k, v in r.items() if k != "model"} for r in content["responses"]]
+    return content | {"responses": responses}
+
+
+def openable(link: str, model_url: str) -> str:
+    """Return a link as a model can open it. Those of this installation begin with a /."""
+    if not link.startswith("/"):
+        return link
+    public, internal = cfg_get("server", "public_url"), cfg_get("server", "internal_url")
+    # What runs on the machine itself, beside Docker, is not in the network of the containers.
+    beside = urlsplit(model_url).hostname == "host.docker.internal"
+    return str(public if beside or not internal else internal).rstrip("/") + link
+
+
+async def item_ref(item: Item, connection: StorageConnection | None, model_url: str) -> ItemRef:
+    """Describe an item to a model."""
+    url = await view_url(item, connection)
+    same_file = item.checksum or hashlib.sha256(f"{item.id} {item.uri}".encode()).hexdigest()
+    return ItemRef(
+        id=same_file,
+        modality=item.modality,
+        media_type=item.media_type,
+        url=openable(url, model_url) if url else None,
+        content=_without_models(item.content),
+        width=item.width,
+        height=item.height,
+        fps=item.fps,
+        frame_count=item.frame_count,
+        duration_ms=item.duration_ms,
+    )
+
+
+def _data_url(picture: Image.Image) -> str:
+    out = io.BytesIO()
+    picture.save(out, "JPEG", quality=90)
+    return "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode()
+
+
+def _shrink(content: bytes) -> str:
+    """Return a picture as browsers show it, at a size that models handle well."""
+    with Image.open(io.BytesIO(content)) as picture:
+        picture.draft("RGB", (_PICTURE_SIDE, _PICTURE_SIDE))  # decodes large JPEGs faster
+        upright = ImageOps.exif_transpose(picture)
+        upright.thumbnail((_PICTURE_SIDE, _PICTURE_SIDE))
+        if upright.mode in ("RGBA", "LA", "P"):
+            see_through = upright.convert("RGBA")
+            upright = Image.new("RGBA", see_through.size, "white")
+            upright.alpha_composite(see_through)
+        return _data_url(upright.convert("RGB"))
+
+
+async def _read_file(item: Item, connection: StorageConnection | None) -> bytes:
+    found = (own(), item.view_key) if item.view_key else locate(item.uri or "", connection)
+    if found:
+        place, key = found
+        result = await obstore.get_async(place.store, key)
+        if result.meta["size"] > _MAX_PICTURE:
+            raise ValueError("it is larger than 100 MB")
+        return bytes(await result.bytes_async())
+    content = b""
+    async with net.client(seconds=30) as web, web.stream("GET", item.uri or "") as answer:
+        answer.raise_for_status()
+        async for chunk in answer.aiter_bytes():
+            content += chunk
+            if len(content) > _MAX_PICTURE:
+                raise ValueError("it is larger than 100 MB")
+    return content
+
+
+async def _picture(model: ModelConnection, item: Item, connection: StorageConnection | None) -> str:
+    """Return the address of an image for a model: a link when both are public, or its data."""
+    is_link = item.uri is not None and item.uri.startswith("https://") and not item.view_key
+    # Decision models refuse links in too many cases: redirects, large files, slow hosts.
+    is_link = is_link and model.kind != "decision"
+    if is_link and await net.is_public(item.uri or "") and await net.is_public(model.url):
+        return item.uri or ""
+    try:
+        return await asyncio.to_thread(_shrink, await _read_file(item, connection))
+    except Exception as exc:  # storage, network and image libraries each raise their own
+        raise ModelError(f"The image cannot be read: {net.explain(exc)}") from exc
+
+
+# --- What to ask -------------------------------------------------------------------------
+
+
+@dataclass
+class Plan:
+    """What a model is asked about each item of a project."""
+
+    model: ModelConnection
+    modality: Modality
+    checker: SchemaChecker
+    instructions: str
+    questions: list[Question] = field(default_factory=list)
+    classes: list[ObjectClass] = field(default_factory=list)
+    class_prompts: dict[str, str] = field(default_factory=dict)
+    calls: list[tuple[str, list[ClassHint]]] = field(default_factory=list)  # http: task, classes
+    min_confidence: float = 0.3
+    tokens: int = 0  # read by the model so far, when it says so
+
+
+def capabilities_of(model: ModelConnection) -> list[Capability]:
+    """Return what a model said it can do when it was last asked."""
+    return [Capability.model_validate(c) for c in model.config.get("capabilities") or []]
+
+
+def _can_become(made: Collection[str], wanted: Collection[str]) -> bool:
+    """Return whether these kinds of labels, or what they turn into, contain a wanted kind.
+
+    A model that does not say what it makes is given the chance.
+    """
+    reachable = set(made).union(*(_TURNS_INTO.get(k, ()) for k in made))
+    return not made or bool(reachable & set(wanted))
+
+
+def _can_label(able: Capability, wanted: ObjectClass, kind: Kind | None = None) -> bool:
+    """Return whether a model knows a class, and makes this kind of labels, or one that it takes."""
+    if able.classes and not any(
+        c.id == wanted.id or c.name.casefold() == wanted.name.casefold() for c in able.classes
+    ):
+        return False
+    return _can_become(able.kinds, [kind] if kind else wanted.kinds)
+
+
+def class_hint(c: ObjectClass, prompts: dict[str, str]) -> ClassHint:
+    """Describe a class to a model server."""
+    name = prompts.get(c.id) or c.name
+    return ClassHint(id=c.id, name=name, description=c.description, kinds=[str(k) for k in c.kinds])
+
+
+def _question_hint(q: Question, prompts: dict[str, str]) -> ClassHint:
+    name, options = prompts.get(q.id) or q.title, [o.id for o in q.options]
+    return ClassHint(id=q.id, name=name, description=q.help, kinds=[Kind.ANSWER], options=options)
+
+
+def _answerable(model: ModelConnection, questions: Sequence[Question]) -> list[Question]:
+    """Return the questions that this kind of model can answer."""
+    if model.kind == "openai":
+        return list(questions)
+    if model.kind == "decision":
+        return [q for q in questions if decisions.can_ask(q)]
+    return [q for q in questions if q.scope == "item"]  # it is not told of any parts
+
+
+def _instructions(model: ModelConnection, project: Project) -> str:
+    # Models cannot open the pictures in the instructions, but what they show is written there.
+    text = _PICTURE.sub(r"(Picture: \1)", project.instructions)
+    return f"{text}\n\n{model.config.get('prompt') or ''}".strip()
+
+
+def plan_run(
+    model: ModelConnection,
+    project: Project,
+    checker: SchemaChecker,
+    class_prompts: dict[str, str],
+    min_confidence: float,
+) -> Plan:
+    """Decide what a model can label by itself in a project.
+
+    Each class is asked of the first capability that can label it. Capabilities to segment and
+    track that are interactive wait for a click of a person, so they are left out.
+
+    Raises:
+        Problem: 422 when the model can do nothing with the label schema.
+    """
+    modality, schema = Modality(project.modality), checker.schema
+    plan = Plan(model, modality, checker, _instructions(model, project))
+    plan.class_prompts, plan.min_confidence = class_prompts, min_confidence
+    able = [c for c in capabilities_of(model) if modality in c.modalities]
+    waiting = list(schema.classes)
+    for c in able:
+        if c.task == "classify":
+            plan.questions = _answerable(model, schema.questions)
+            hints = [_question_hint(q, class_prompts) for q in plan.questions]
+        elif c.task in ("chat", "embed") or (c.task in ("segment", "track") and c.interactive):
+            continue
+        else:
+            chosen = [x for x in waiting if _can_label(c, x)]
+            waiting = [x for x in waiting if x not in chosen]
+            plan.classes += chosen
+            hints = [class_hint(x, class_prompts) for x in chosen]
+        if hints:
+            plan.calls.append((c.task, hints))
+    if not plan.calls:
+        why = other_classes(model, modality, schema) or describe(model)
+        raise Problem(
+            422,
+            "model_cannot_help",
+            f"{model.name} cannot label anything in this project. {why}",
+        )
+    return plan
+
+
+def other_classes(model: ModelConnection, modality: Modality, schema: LabelSchema) -> str | None:
+    """Say what a model knows that makes the right kind of labels, but of none of these classes."""
+    names = dict.fromkeys(
+        known.name
+        for c in capabilities_of(model)
+        if modality in c.modalities and any(_can_become(c.kinds, x.kinds) for x in schema.classes)
+        for known in c.classes
+    )
+    if not names:
+        return None
+    more = f" and {len(names) - 3:,} more" if len(names) > 3 else ""
+    some = ", ".join(list(names)[:3])
+    return f"It knows only {some}{more}, and none of its classes is in this project"
+
+
+def describe(model: ModelConnection) -> str:
+    """Say what a model can do, for somebody who asked it for something else."""
+    found = [
+        f"{c.task} {', '.join(c.modalities)}" + (f" with {', '.join(c.kinds)}" if c.kinds else "")
+        for c in capabilities_of(model)
+    ]
+    return f"It can {'; '.join(found)}" if found else "It says that it can do nothing"
+
+
+_LETTERS_PER_TOKEN = 4
+
+
+def tokens_per_item(plan: Plan, contents: Sequence[dict[str, Any] | None]) -> float | None:
+    """Return about how much a decision model reads for each of these items.
+
+    None where only the model can tell: for pictures, and for models that also charge for what
+    they write.
+    """
+    if plan.model.kind != "decision" or plan.modality == Modality.IMAGE or not contents:
+        return None
+    style = plan.model.config["style"]
+    letters = sum(
+        len(json.dumps(decisions.body(style, "", asked), ensure_ascii=False))
+        for content in contents
+        for asked in decisions.build(
+            plan.modality, content, questions=plan.questions, instructions=plan.instructions
+        )
+    )
+    return letters / _LETTERS_PER_TOKEN / len(contents)
+
+
+def plan_question(
+    model: ModelConnection,
+    project: Project,
+    checker: SchemaChecker,
+    task: str,
+    class_ids: Sequence[str],
+    kind: Kind | None = None,
+) -> Plan:
+    """Decide what to ask for one request from the editor. A kind leaves out the others.
+
+    Raises:
+        Problem: 422 when the model cannot do this.
+    """
+    modality, schema = Modality(project.modality), checker.schema
+    able = [c for c in capabilities_of(model) if c.task == task and modality in c.modalities]
+    if not able:
+        raise Problem(
+            422, "model_cannot_help", f"{model.name} cannot {task} {modality}. {describe(model)}"
+        )
+    plan = Plan(model, modality, checker, _instructions(model, project))
+    if task == "chat":
+        plan.calls = [(task, [])]
+        return plan
+    if task == "classify":
+        chosen = [q for q in schema.questions if not class_ids or q.id in class_ids]
+        plan.questions = _answerable(model, chosen)
+        hints = [_question_hint(q, {}) for q in plan.questions]
+    else:
+        plan.classes = [
+            c
+            for c in schema.classes
+            if (not class_ids or c.id in class_ids)
+            and (kind is None or kind in c.kinds)
+            and any(_can_label(a, c, kind) for a in able)
+        ]
+        hints = [class_hint(c, {}) for c in plan.classes]
+        if kind:
+            hints = [hint.model_copy(update={"kinds": [str(kind)]}) for hint in hints]
+    if not hints:
+        what = "questions" if task == "classify" else "classes"
+        raise Problem(
+            422,
+            "model_cannot_help",
+            f"None of these {what} can be labeled by {model.name}. {describe(model)}",
+        )
+    plan.calls = [(task, hints)]
+    return plan
+
+
+# --- Asking ------------------------------------------------------------------------------
+
+
+async def ask(
+    http: httpx.AsyncClient,
+    plan: Plan,
+    item: Item,
+    connection: StorageConnection | None,
+    prompt: Prompt | None = None,
+) -> tuple[list[PredictedLabel], str | None]:
+    """Ask a model about an item. Returns labels that fit the label schema, and any text.
+
+    Where it writes about the responses of a chat it calls them response_1, response_2 and so on.
+
+    Raises:
+        ModelError: If it gave no usable answer.
+    """
+    prompt = prompt or Prompt()
+    if plan.model.kind == "openai":
+        return await _ask_openai(http, plan, item, connection, prompt)
+    if plan.model.kind == "decision":
+        return await _ask_decision(http, plan, item, connection, prompt), None
+    reference = await item_ref(item, connection, plan.model.url)
+    labels: list[PredictedLabel] = []
+    texts = []
+    for task, hints in plan.calls:
+        request = PredictRequest(
+            task=task,  # type: ignore[arg-type]
+            item=reference,
+            prompt=prompt,
+            model=plan.model.config.get("trained"),
+            classes=hints,
+            min_confidence=plan.min_confidence,
+        )
+        answer = await call(http, plan.model, "/predict", request.model_dump(mode="json"))
+        try:
+            found = PredictResponse.model_validate(answer)
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            where = ".".join(map(str, first["loc"]))
+            raise ModelError(
+                f"The answer does not follow the protocol: {where}: {first['msg']}"
+            ) from exc
+        labels += fit(plan.checker, found.labels, hints)
+        texts += [found.text] if found.text else []
+    return labels, "\n".join(texts) or None
+
+
+async def teach(
+    http: httpx.AsyncClient,
+    model: ModelConnection,
+    schema: LabelSchema,
+    examples: Sequence[tuple[Item, StorageConnection | None, list[PredictedLabel]]],
+) -> None:
+    """Send a model items with their final labels, to learn from.
+
+    Raises:
+        ModelError: If it did not take them.
+    """
+    request = LearnRequest(
+        classes=[
+            *(_question_hint(q, {}) for q in schema.questions),
+            *(class_hint(c, {}) for c in schema.classes),
+        ],
+        examples=[
+            Example(item=await item_ref(item, connection, model.url), labels=labels)
+            for item, connection, labels in examples
+        ],
+    )
+    await call(http, model, "/learn", request.model_dump(mode="json"))
+
+
+async def _ask_openai(
+    http: httpx.AsyncClient,
+    plan: Plan,
+    item: Item,
+    connection: StorageConnection | None,
+    prompt: Prompt,
+) -> tuple[list[PredictedLabel], str | None]:
+    model, style = plan.model, plan.model.config.get("style") or {}
+    hint = f"\n\n{prompt.text}" if prompt.text else ""
+    is_free = plan.calls[0][0] == "chat"
+    request = None
+    if not is_free:
+        request = llm.build(
+            plan.modality,
+            item.content,
+            questions=plan.questions,
+            classes=plan.classes,
+            instructions=plan.instructions + hint,
+            class_prompts=plan.class_prompts,
+        )
+        if request is None:
+            return [], None  # such as a question about responses, for a chat without any
+    picture = None
+    if plan.modality == Modality.IMAGE:
+        picture = await _picture(model, item, connection)
+    if request is None:
+        said = await _chat(
+            http,
+            model,
+            style,
+            f"{llm.describe_item(plan.modality, item.content or {})}{hint}",
+            system=f"You help somebody who labels this item.\n\n{plan.instructions}",
+            picture=picture,
+        )
+        return [], said
+    said = await _chat(
+        http,
+        model,
+        style,
+        request.text,
+        system=request.system,
+        schema=request.schema,
+        picture=picture,
+    )
+    size = (item.width, item.height) if item.width and item.height else None
+    try:
+        return fit(plan.checker, llm.read(request, said, size), []), None
+    except (llm.Unusable, ModelError) as exc:
+        raise ModelError(f"{exc}. The model wrote: {llm.beginning(said)}") from exc
+
+
+async def _ask_decision(
+    http: httpx.AsyncClient,
+    plan: Plan,
+    item: Item,
+    connection: StorageConnection | None,
+    prompt: Prompt,
+) -> list[PredictedLabel]:
+    model = plan.model
+    rounds = decisions.build(
+        plan.modality,
+        item.content,
+        questions=plan.questions,
+        instructions=f"{plan.instructions}\n\n{prompt.text or ''}",
+    )
+    if not rounds:
+        return []  # such as a question about responses, for a chat without any
+    picture = None
+    if plan.modality == Modality.IMAGE:
+        picture = await _picture(model, item, connection)
+    style = model.config["style"]
+    found = [await _weigh(http, model, style, asked, picture, plan) for asked in rounds]
+    return fit(plan.checker, decisions.read(rounds, found), [])
+
+
+def fit(
+    checker: SchemaChecker, labels: Sequence[PredictedLabel], hints: Sequence[ClassHint]
+) -> list[PredictedLabel]:
+    """Return the labels that fit the label schema, after repairing what is easy to repair.
+
+    Raises:
+        ModelError: If there were labels and none of them fits.
+    """
+    kept: list[PredictedLabel] = []
+    answers: dict[tuple[str, str | None], PredictedLabel] = {}
+    problem = ""
+    for label in labels:
+        try:
+            _repair(checker, label, hints)
+            label.data = checker.check(label)
+        except ValueError as exc:
+            errors = getattr(exc, "errors", None)
+            problem = problem or (errors()[0]["msg"] if errors else str(exc))
+            continue
+        if label.kind != Kind.ANSWER:
+            kept.append(label)
+            continue
+        # Some models return a guess for every option. A question has one answer: the likeliest.
+        place = (label.class_id, label.data.get("target"))
+        if place not in answers or (label.confidence or 0) > (answers[place].confidence or 0):
+            answers[place] = label
+    if labels and not kept and not answers:
+        raise ModelError(f"Nothing in the answer fits the label schema: {problem}")
+    # That none of the options applies is an answer, but nothing that somebody could check.
+    return [*kept, *(a for a in answers.values() if not is_empty(a.data["value"]))]
+
+
+def _repair(checker: SchemaChecker, label: PredictedLabel, hints: Sequence[ClassHint]) -> None:
+    """Fill in the only class it can be, turn it into an allowed shape, drop bad attributes."""
+    if not label.class_id:
+        able = [h.id for h in hints if _can_become([label.kind], h.kinds)]
+        label.class_id = able[0] if able else ""
+    owner = checker.classes.get(label.class_id)
+    if owner is None:
+        return
+    allowed = {str(k) for k in owner.kinds}
+    if label.kind not in allowed and label.kind in _TURNS_INTO and "keyframes" not in label.data:
+        page = {"page": label.data["page"]} if label.data.get("page") is not None else {}
+        if Kind.POLYGON in allowed:
+            label.data = geometry.to_polygon(label.kind, label.data, tolerance=1) | page
+            label.kind = Kind.POLYGON
+        elif Kind.BBOX in allowed:
+            x0, y0, x1, y1 = geometry.bounds_of(label.kind, label.data)
+            label.data = {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0} | page
+            label.kind = Kind.BBOX
+    good = {}
+    for name, value in label.attributes.items():
+        try:
+            checker.check_attributes(owner, {name: value})
+        except ValueError:
+            continue
+        good[name] = value
+    label.attributes = good

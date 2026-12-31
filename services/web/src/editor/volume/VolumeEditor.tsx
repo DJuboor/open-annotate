@@ -1,0 +1,521 @@
+/**
+ * Medical images. A CT or an MR is a stack of slices: something that is drawn on a few of them is
+ * filled in between, or followed to where it ends. An ultrasound loop plays like a video, and an
+ * X-ray is a single picture with real gray values.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { messageOf, Spinner } from "@/ui";
+import { type BoardOptions, IMAGE } from "../canvas/board";
+import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
+import { ShapeActions } from "../canvas/ShapeActions";
+import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
+import { useClasses, useEditor, useSession } from "../context";
+import { EditorFrame, useSmall } from "../Frame";
+import { useSmartSlice } from "../image/SmartSelect";
+import { NotLoaded } from "../NotLoaded";
+import {
+  Classes,
+  Compare,
+  Inspector,
+  ItemQuestions,
+  LabelList,
+  Relations,
+  Suggestions,
+  useRight,
+} from "../panels";
+import { ScanPlayer } from "../pointcloud/playing";
+import type { Label } from "../types";
+import { framesOf } from "../video/acts";
+import { useFrameOfAddress, usePlayer, useWhereSelected } from "../video/context";
+import { Keys as LoopKeys } from "../video/Keys";
+import { atFrame, attributesAtFrame } from "../video/projection";
+import { Scrub } from "../video/Scrub";
+import { LabelDetails, whereabouts } from "../video/TrackPanel";
+import { Timeline } from "../video/timeline/Timeline";
+import { RangeBar, Readout, SliceNumber, WindowKeys, WindowMenu } from "./Controls";
+import { useViewer } from "./context";
+import { paint, Volume } from "./copy";
+import { stackOf } from "./cut";
+import { Details, SliceKeys, slicesText, useActs } from "./Details";
+import { Follower } from "./follow";
+import { GrowTool } from "./grow";
+import { sizeOfLabel } from "./measures";
+import { ALL, Letters, PlaneView, SWAPS_WITH } from "./PlaneView";
+import { noteOf, onSlice } from "./projection";
+import { Rail } from "./Rail";
+import { SolidPane, useSolids } from "./SolidPane";
+import { Viewer } from "./viewer";
+
+const PICTURE: BoardOptions = { straight: true };
+const STACK: BoardOptions = { straight: true, hasSlices: true, dragsSelected: true };
+/** J, K and L play. */
+const LOOP: BoardOptions = {
+  keys: { line: "shift+l", keypoints: "shift+k", grow: "shift+g" },
+  playKeys: true,
+  straight: true,
+  hasSlices: true,
+  dragsSelected: true,
+};
+
+export default function VolumeEditor() {
+  const url = useEditor((s) => s.workspace.item.url);
+  const [found, setFound] = useState<{ volume: Volume } | { error: unknown } | null>(null);
+  const [tries, setTries] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: trying again starts over
+  useEffect(() => {
+    if (!url) return;
+    const stop = new AbortController();
+    setFound(null);
+    Volume.open(url, stop.signal).then(
+      (volume) => setFound({ volume }),
+      (error) => !stop.signal.aborted && setFound({ error }),
+    );
+    return () => stop.abort();
+  }, [url, tries]);
+  if (found && "volume" in found) return <Editor volume={found.volume} />;
+  return (
+    <EditorFrame panel={<ItemQuestions />}>
+      <div className="absolute inset-0 bg-black" />
+      {!url ? (
+        <NotLoaded>The server is still getting this scan ready. Try again in a moment.</NotLoaded>
+      ) : found ? (
+        <NotLoaded retry={() => setTries(tries + 1)}>
+          {messageOf(found.error)} Check your connection, or whether the file still exists.
+        </NotLoaded>
+      ) : (
+        <Spinner className="absolute top-3 left-3 text-white/60" />
+      )}
+    </EditorFrame>
+  );
+}
+
+/** What shows the scan, and what goes through its slices. A single picture has no player. */
+function useScan(volume: Volume) {
+  const session = useSession();
+  const first = useFrameOfAddress();
+  const [scan, setScan] = useState<{
+    viewer: Viewer;
+    player: ScanPlayer<true> | null;
+    follower: Follower;
+  } | null>(null);
+  useEffect(() => {
+    const viewer = new Viewer(volume, session.state.labels.values(), first.frame);
+    const player =
+      volume.header.slices > 1
+        ? new ScanPlayer(viewer.slices, volume.header.fps ? { t: "shift+t" } : {})
+        : null;
+    const follower = new Follower(session, viewer);
+    setScan({ viewer, player, follower });
+    if (import.meta.env.DEV) Object.assign(window, { viewer, player, follower });
+    const stop = player ? first.follow(player) : () => {};
+    return () => {
+      stop();
+      follower.destroy();
+      player?.destroy();
+      viewer.destroy();
+    };
+  }, [session, volume, first]);
+  return scan;
+}
+
+function Editor({ volume }: { volume: Volume }) {
+  const { header } = volume;
+  const kind = header.slices < 2 ? "picture" : header.fps ? "loop" : "stack";
+  const { board, view } = useBoard(undefined, { picture: PICTURE, stack: STACK, loop: LOOP }[kind]);
+  const scan = useScan(volume);
+  const { viewer, player } = scan ?? { viewer: null, player: null };
+  const classes = useClasses();
+  const small = useSmall();
+  const { item } = useEditor((s) => s.workspace);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!board || !viewer) return;
+    const { stage } = board;
+    const at = () => Math.max(0, player?.at ?? 0);
+    const plane = viewer.plane("slices");
+    stage.tall = plane.tall;
+    stage.turning = {
+      count: header.slices,
+      turn: (by) => player?.step(by * viewer.down),
+      shade: (dx, dy) => viewer.shade(dx, dy),
+    };
+    board.allowed = () => viewer.allowed(at());
+    const read = (n: number) =>
+      kind === "stack"
+        ? onSlice(n, header, classes)
+        : {
+            ...(kind === "loop" ? atFrame(n, classes) : IMAGE),
+            note: (kind: string, shape: Parameters<typeof noteOf>[1]) =>
+              noteOf(kind, shape, header),
+          };
+    const show = (n: number) => {
+      // What smart select looks for is on the slice that was on the screen.
+      if (board.state.tool === "smart" && board.tool.busy) {
+        void board.tool.settle?.();
+        board.tool.cancel();
+      }
+      board.setProjection(read(n));
+      stage.redraw("picture");
+    };
+    stage.setPicture(
+      (ctx, view, size) => {
+        const { shades, range } = viewer.state;
+        const [x, y] = viewer.state.at;
+        const paints = board.state.tool === "brush" || board.state.tool === "grow";
+        const n = Math.max(0, player?.state.frame ?? 0);
+        viewer.screen.draw(ctx, size, plane, [x, y, n + 0.5], view, shades, paints ? range : null);
+      },
+      header.width,
+      header.height,
+    );
+    board.setProjection(read(viewer.slices.first.frame));
+    if (player) {
+      player.onScan = show;
+      void player.show();
+    } else {
+      viewer.slices.scan(0).then(
+        () => stage.redraw("picture"),
+        () => setFailed(true),
+      );
+    }
+    viewer.slices.start();
+    if (!header.color) board.addTool("grow", new GrowTool(board, viewer, at));
+    const { host } = stage;
+    const point = () => {
+      player?.pause();
+      if (board.pointer) viewer.set({ at: board.pointer });
+    };
+    host.addEventListener("pointerdown", point);
+    // Whoever takes a tool wants to draw, and that goes only in the slices.
+    board.onTool = (tool) => tool?.makes.length && viewer.set({ large: "slices" });
+    const stops = [
+      viewer.store.subscribe((s, before) => {
+        if (s.shades !== before.shades || s.range !== before.range || s.arrived !== before.arrived)
+          stage.redraw("picture");
+      }),
+      board.store.subscribe((s, before) => s.tool !== before.tool && stage.redraw("picture")),
+    ];
+    return () => {
+      host.removeEventListener("pointerdown", point);
+      for (const stop of stops) stop();
+      board.onTool = null;
+      if (player) player.onScan = null;
+    };
+  }, [board, viewer, player, header, kind, classes]);
+
+  useWhereSelected(player);
+
+  const ready = board && scan;
+  const go = (label: Label) => {
+    const frames = player && framesOf(label, player);
+    if (frames) player.goto(kind === "stack" ? middleOf(label, header.slices) : frames[0]);
+    else board?.reveal([label.id]);
+  };
+  const onRight = useRight(go);
+  const describe = (label: Label) => {
+    if (kind === "loop" && player) return whereabouts(label, player);
+    return sizeOfLabel(label, header) || slicesText(label, header.slices);
+  };
+  const parts = ready && player ? { viewer: scan.viewer, player, follower: scan.follower } : null;
+  const at = () => Math.max(0, player?.at ?? 0);
+  const about = ready && (
+    <About
+      {...{ board, kind, small, onRight }}
+      viewer={scan.viewer}
+      player={player}
+      follower={scan.follower}
+    />
+  );
+  return (
+    <EditorFrame
+      thumb={
+        ready
+          ? (openPanel) => (
+              <WithActs parts={kind === "stack" ? parts : null}>
+                {(acts) => (
+                  <ThumbBar board={board} onDetails={openPanel} acts={acts} onRight={onRight} />
+                )}
+              </WithActs>
+            )
+          : undefined
+      }
+      peek={classes.size ? PEEK : undefined}
+      tools={board && <BoardTools board={board} />}
+      bar={
+        ready && (
+          <>
+            <WindowMenu viewer={scan.viewer} board={board} at={at} />
+            <BoardBar board={board} />
+          </>
+        )
+      }
+      panel={
+        <>
+          {small && about && <div className="in-data-[size=peek]:hidden">{about}</div>}
+          <Suggestions place={player ? () => ({ frame: player.at }) : undefined} />
+          <Compare />
+          <ItemQuestions />
+          {!small && <Classes />}
+          <Relations />
+          <LabelList
+            describe={describe}
+            onPick={(label) => board?.show(label.id) || go(label)}
+            onOpen={go}
+            empty={
+              kind === "stack"
+                ? "Nothing is marked yet. Choose a class and draw it on a few slices. Those in between are filled in."
+                : "Nothing is marked yet. Choose a class, then draw on the picture."
+            }
+          />
+          {small ? <Classes /> : about}
+        </>
+      }
+      bottom={
+        kind === "loop" &&
+        player &&
+        (small ? <Scrub player={player} /> : <Timeline player={player} />)
+      }
+    >
+      <div
+        role="group"
+        aria-label={item.key}
+        className="absolute inset-0 flex bg-black [--stage:#000]"
+      >
+        <div className="@container relative min-w-0 flex-1 overflow-hidden">
+          {view}
+          {ready && (
+            <>
+              <Letters
+                across={header.letters && [header.letters.left, header.letters.right]}
+                down={header.letters && [header.letters.top, header.letters.bottom]}
+              />
+              <Readout viewer={scan.viewer} board={board} player={player}>
+                {small && <WindowMenu viewer={scan.viewer} board={board} at={at} onPicture />}
+                <RangeBar viewer={scan.viewer} board={board} at={at} />
+              </Readout>
+              {player && kind === "stack" && <SliceNumber player={player} />}
+              <WindowKeys viewer={scan.viewer} board={board} at={at} />
+              {player && kind === "stack" && !small && (
+                <Large viewer={scan.viewer} player={player} />
+              )}
+              <WithActs parts={kind === "stack" ? parts : null}>
+                {(acts) => <FloatingBar board={board} acts={acts} onRight={onRight} />}
+              </WithActs>
+              <SmartSlice board={board} scan={scan} id={item.id} />
+              {player && <Loading player={player} />}
+              {parts && kind === "stack" && (
+                <SliceKeys
+                  {...parts}
+                  nudge={(dx, dy) => board.nudge(dx, dy)}
+                  onLarge={small ? null : () => swap(scan.viewer)}
+                />
+              )}
+              {kind === "loop" && player && (
+                <LoopKeys board={board} player={player} follow={null} />
+              )}
+            </>
+          )}
+          {failed && <NotLoaded>This scan could not be loaded. Check your connection.</NotLoaded>}
+        </div>
+        {parts && kind === "stack" && <Rail viewer={parts.viewer} player={parts.player} />}
+        {parts && kind === "stack" && !small && (
+          <Beside viewer={parts.viewer} player={parts.player} />
+        )}
+      </div>
+    </EditorFrame>
+  );
+}
+
+/** The slice in the middle of the largest part of a label. */
+function middleOf(label: Label, count: number): number {
+  const slices = [...stackOf(label.data as never, count).keys()].sort((a, b) => a - b);
+  return slices[Math.floor(slices.length / 2)] ?? 0;
+}
+
+/** Another plane instead of the slices, and back to them. */
+function swap(viewer: Viewer): void {
+  if (!viewer.screen.hasPlanes) return;
+  const { large } = viewer.state;
+  viewer.set({ large: large === "slices" ? SWAPS_WITH : "slices" });
+}
+
+/** Hooks need the player, which comes a moment later than the frame around the editor. */
+function WithActs({
+  parts,
+  children,
+}: {
+  parts: Parameters<typeof useActs>[0] | null;
+  children: (acts: ReturnType<typeof useActs> | undefined) => React.ReactNode;
+}) {
+  return parts ? <Acting parts={parts}>{children}</Acting> : children(undefined);
+}
+function Acting({
+  parts,
+  children,
+}: {
+  parts: Parameters<typeof useActs>[0];
+  children: (acts: ReturnType<typeof useActs>) => React.ReactNode;
+}) {
+  return children(useActs(parts));
+}
+
+/** The plane that is large instead of the slices, over them. Drawing goes on in the slices. */
+function Large({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> }) {
+  const large = useViewer(viewer, (s) => s.large);
+  if (large === "slices") return null;
+  return (
+    <PlaneView
+      key={large}
+      viewer={viewer}
+      player={player}
+      name={large}
+      className="absolute! inset-0 z-20"
+    >
+      <p className="pointer-events-none absolute top-6 left-2.5 text-caption text-white/55">
+        Only to look. Press Z to draw in the slices
+      </p>
+    </PlaneView>
+  );
+}
+
+function Beside({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> }) {
+  const large = useViewer(viewer, (s) => s.large);
+  const isShown = useViewer(viewer, (s) => s.hasPlanes);
+  const hasSolids = useSolids();
+  if (!isShown || !viewer.screen.hasPlanes) return null;
+  return (
+    <div className="flex w-[27%] min-w-40 max-w-96 shrink-0 flex-col gap-px border-white/12 border-l bg-white/12">
+      {ALL.filter((name) => name !== large).map((name) => (
+        <PlaneView key={name} viewer={viewer} player={player} name={name} className="flex-1" />
+      ))}
+      {hasSolids && <SolidPane viewer={viewer} className="flex-1" />}
+    </div>
+  );
+}
+
+function About({
+  board,
+  viewer,
+  player,
+  follower,
+  kind,
+  small,
+  onRight,
+}: {
+  board: NonNullable<ReturnType<typeof useBoard>["board"]>;
+  viewer: Viewer;
+  player: ScanPlayer<true> | null;
+  follower: Follower;
+  kind: "picture" | "stack" | "loop";
+  small: boolean;
+  onRight?: () => void;
+}) {
+  if (!player)
+    return (
+      <Inspector
+        keys="alt"
+        belowList={!small}
+        onRight={onRight}
+        details={(label) => (
+          <p className="num text-caption text-ink-3">{sizeOfLabel(label, viewer.header)}</p>
+        )}
+        actions={<ShapeActions board={board} />}
+      />
+    );
+  return <AtSlice {...{ viewer, player, follower, kind, small, onRight }} />;
+}
+
+function AtSlice({
+  viewer,
+  player,
+  follower,
+  kind,
+  small,
+  onRight,
+}: {
+  viewer: Viewer;
+  player: ScanPlayer<true>;
+  follower: Follower;
+  kind: "picture" | "stack" | "loop";
+  small: boolean;
+  onRight?: () => void;
+}) {
+  usePlayer(player, (s) => s.calm);
+  const attributes = useMemo(() => attributesAtFrame(player), [player]);
+  return (
+    <Inspector
+      belowList={!small}
+      onRight={onRight}
+      attributes={attributes}
+      details={(label) =>
+        kind === "loop" ? (
+          <LabelDetails label={label} player={player} follow={null} />
+        ) : (
+          <Details label={label} viewer={viewer} player={player} follower={follower} />
+        )
+      }
+    />
+  );
+}
+
+/**
+ * Smart select looks at the slice as it is on the screen, in the grays that people chose. It is a
+ * component, because it changes with every slice, and the editor around it does not.
+ */
+function SmartSlice({
+  board,
+  scan,
+  id,
+}: {
+  board: NonNullable<ReturnType<typeof useBoard>["board"]>;
+  scan: NonNullable<ReturnType<typeof useScan>>;
+  id: string;
+}) {
+  const [place, setPlace] = useState("");
+  useEffect(() => {
+    const { viewer, player } = scan;
+    const tell = () => {
+      const { center, width, inverted } = viewer.state.shades;
+      const n = Math.max(0, player?.state.frame ?? 0);
+      setPlace(`${id} ${n} ${center.toFixed(2)} ${width.toFixed(2)} ${inverted}`);
+    };
+    tell();
+    const stops = [viewer.store.subscribe(tell), player?.store.subscribe(tell)];
+    return () => {
+      for (const stop of stops) stop?.();
+    };
+  }, [scan, id]);
+  return useSmartSlice(board, place, () => {
+    const { viewer, player } = scan;
+    const { header, volume } = viewer;
+    const slice = volume.now(Math.max(0, player?.at ?? 0));
+    if (!slice) return null;
+    const source = document.createElement("canvas");
+    [source.width, source.height] = [header.width, header.height];
+    const ctx = source.getContext("2d")!;
+    const pixels = ctx.createImageData(header.width, header.height);
+    const { shades } = viewer.state;
+    paint(slice, { ...header, inverted: shades.inverted }, shades, pixels.data);
+    ctx.putImageData(pixels, 0, 0);
+    return { key: place, source, width: header.width, height: header.height };
+  });
+}
+
+function Loading({ player }: { player: ScanPlayer<true> }) {
+  const failed = usePlayer(player, (s) => s.failed);
+  const waiting = usePlayer(player, (s) => s.waiting);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!waiting) return setLate(false);
+    const timer = setTimeout(() => setLate(true), 350);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  if (failed)
+    return (
+      <NotLoaded retry={() => player.retry()}>
+        This slice could not be loaded. Check your connection, or whether the file still exists.
+      </NotLoaded>
+    );
+  return late ? <Spinner className="absolute top-3 right-3 text-white/60" /> : null;
+}

@@ -1,0 +1,57 @@
+id: xray-findings
+name: X-ray findings
+description: >-
+  Boxes around what is not normal on an X-ray of the chest, and what the picture says as a whole.
+  Pictures without any finding are answered in a few seconds and stay as true negatives.
+modality: volume
+label_schema:
+  classes:
+    - id: opacity
+      name: Opacity
+      color: "#E69F00"
+      kinds: [bbox]
+      description: An area of the lung that is whiter than it should be, such as in pneumonia.
+      attributes: &sure
+        - id: certainty
+          name: How sure
+          type: select
+          required: true
+          options:
+            - {id: sure, name: Sure}
+            - {id: likely, name: Likely}
+            - {id: possible, name: Possible}
+    - {id: nodule, name: Nodule or mass, color: "#D55E00", kinds: [bbox], description: "Round and with an edge. One box for each.", attributes: *sure}
+    - {id: effusion, name: Fluid around the lung, color: "#0072B2", kinds: [bbox], attributes: *sure}
+    - {id: pneumothorax, name: Air around the lung, color: "#56B4E9", kinds: [bbox], description: "Box the part without lung, up to the edge of the lung.", attributes: *sure}
+    - {id: fracture, name: Fracture, color: "#7C3AED", kinds: [bbox], description: "One box for each break.", attributes: *sure}
+    - {id: device, name: "Tube, line or device", color: "#009E73", kinds: [bbox], description: "Pacemakers, catheters and drains. Box the end of a tube, which is what has to lie right."}
+  questions:
+    - id: quality
+      title: Can this picture be judged?
+      type: select
+      required: true
+      options:
+        - {id: good, name: "Yes"}
+        - {id: limited, name: With care}
+        - {id: unusable, name: "No"}
+    - id: finding
+      title: Is anything not normal?
+      type: select
+      required: true
+      show_if: {field: quality, any_of: [good, limited]}
+      options:
+        - {id: normal, name: No finding}
+        - {id: abnormal, name: "Yes"}
+        - {id: unclear, name: Cannot tell}
+    - id: whole
+      title: What does the picture show as a whole?
+      type: multiselect
+      show_if: {field: finding, any_of: [abnormal]}
+      options:
+        - {id: large_heart, name: Heart is too large}
+        - {id: congestion, name: Too much blood or water in the lungs}
+        - {id: hyperinflation, name: Lungs hold too much air}
+        - {id: small_lung, name: Part of a lung has collapsed}
+    - id: note
+      title: Anything else a reader should know?
+      type: text

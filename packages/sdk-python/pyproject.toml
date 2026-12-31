@@ -1,0 +1,78 @@
+[project]
+name = "openannotate-sdk"
+dynamic = ["version"]
+description = "OpenAnnotate from Python, the shell and agents: add data, start projects, get labels"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+keywords = ["annotation", "labeling", "machine learning", "datasets", "mcp"]
+classifiers = ["Typing :: Typed"]
+dependencies = [
+    "httpx>=0.27",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.0,<3", "pillow>=10"]
+images = ["numpy>=1.26", "pillow>=10"]
+lance = ["pylance>=12"]
+
+[project.scripts]
+openannotate = "openannotate.cli:main"
+
+[project.urls]
+Homepage = "https://openannotate.org"
+Repository = "https://github.com/DJuboor/open-annotate"
+
+[dependency-groups]
+dev = [
+    "openannotate-sdk[images,lance,mcp]",
+    "pandas>=2.2",
+    "pytest>=8.3",
+    "ruff>=0.11",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# Building looks at the version of the server, which is outside of this folder.
+cache-keys = [{ file = "pyproject.toml" }, { file = "../../services/api/pyproject.toml" }]
+
+[tool.hatch.version]
+# The SDK is released together with the server and has the same version.
+path = "../../services/api/pyproject.toml"
+pattern = '(?m)^version = "(?P<version>[^"]+)"'
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openannotate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "D", "ANN", "S", "PTH", "RUF"]
+ignore = [
+    "ANN401",  # labels and metadata are Any
+    "D105",
+    "D107",
+    "N818",    # exceptions are named after what happened
+    "RUF012",  # pydantic copies mutable class attributes
+    "S101",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "D", "S", "N"]
+"src/openannotate/cli.py" = ["T201"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

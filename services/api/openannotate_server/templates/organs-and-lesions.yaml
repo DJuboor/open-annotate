@@ -1,0 +1,54 @@
+id: organs-and-lesions
+name: Organs and lesions
+description: >-
+  A mask for each organ and each lesion, slice by slice, in CT or MR. They leave as NIfTI or DICOM
+  SEG on the voxels of the scan. Keep one class for every number that a model should learn, so left
+  and right are classes of their own.
+modality: volume
+label_schema:
+  classes:
+    - id: liver
+      name: Liver
+      color: "#D55E00"
+      kinds: [mask]
+      description: With the vessels inside, without the gallbladder and the large vessels below it.
+    - id: spleen
+      name: Spleen
+      color: "#7C3AED"
+      kinds: [mask]
+    - id: kidney_right
+      name: Right kidney
+      color: "#0072B2"
+      kinds: [mask]
+      description: On the left of the screen, where the letter is R. Without the fat in its middle.
+    - id: kidney_left
+      name: Left kidney
+      color: "#56B4E9"
+      kinds: [mask]
+      description: On the right of the screen, where the letter is L.
+    - id: stomach
+      name: Stomach
+      color: "#009E73"
+      kinds: [mask]
+      description: With its wall and what is in it.
+    - id: pancreas
+      name: Pancreas
+      color: "#E69F00"
+      kinds: [mask]
+    - id: lesion
+      name: Lesion
+      color: "#CC79A7"
+      kinds: [mask]
+      description: >-
+        One label for each lesion, also when two are in the same organ. Mark it on top of the organ,
+        which keeps its whole shape.
+      attributes:
+        - id: kind
+          name: Looks like
+          type: select
+          required: true
+          options:
+            - {id: tumor, name: Tumor}
+            - {id: cyst, name: Cyst}
+            - {id: other, name: Something else}
+            - {id: unclear, name: Cannot tell}

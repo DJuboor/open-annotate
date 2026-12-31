@@ -1,0 +1,29 @@
+{
+  "small": {
+    "files_gb": 100,
+    "downloads_gb": 50,
+    "nat_gb": 0,
+    "logs_gb": 2,
+    "load_balancer_units": 1,
+    "database_vcpu": 0.4
+  },
+  "medium": {
+    "files_gb": 1000,
+    "downloads_gb": 500,
+    "nat_gb": 50,
+    "logs_gb": 10,
+    "load_balancer_units": 1,
+    "database_vcpu": 2
+  },
+  "large": {
+    "files_gb": 10000,
+    "downloads_gb": 3000,
+    "nat_gb": 200,
+    "logs_gb": 40,
+    "load_balancer_units": 3,
+    "database_vcpu": 4
+  },
+  "one server": {
+    "vcpu": 0.6
+  }
+}

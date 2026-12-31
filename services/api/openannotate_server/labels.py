@@ -1,0 +1,1006 @@
+"""The label contract: what can be labeled, and what a label is.
+
+Everything that reads or writes labels goes through these models: the API, importers,
+exporters, agreement metrics, model backends, the SDK and, through the generated OpenAPI
+types, every editor.
+
+Conventions:
+    - Spatial coordinates are floats in pixels of the original image, origin at the top left.
+      The image is the way browsers show it, so after applying its EXIF orientation.
+    - Pages of documents are measured in points, 1/72 inch, from the top left of the page.
+    - Angles are degrees, clockwise, around the center of the shape.
+    - Text offsets count Unicode code points and exclude the end, like Python slices.
+      Browsers count UTF-16 units, so editors convert at the boundary.
+    - Times are integer milliseconds. Those in time series count from the start of the recording
+      and may have three decimals, so they are exact to a microsecond. Video positions are
+      zero-based frame numbers, and so are the scans of a drive.
+    - A medical image is a stack of slices, a loop over time, or a single picture. In the first two
+      every shape is a track, as in a video, and a frame is a zero-based slice. In a single picture
+      shapes are plain, as in an image. Coordinates are pixels of a slice as it is shown, whatever
+      the size of a pixel is on the body. voxels.py leads from there to the patient and to the file.
+"""
+
+import math
+import uuid
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from enum import StrEnum
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    WrapValidator,
+    model_validator,
+)
+from pydantic_core import InitErrorDetails, PydanticCustomError
+
+from openannotate_server.colors import next_colors
+
+
+def _or_say(message: str) -> WrapValidator:
+    """Replace what pydantic says about a wrong value with words for the person who typed it."""
+
+    def check(value: Any, validate: Callable[[Any], Any]) -> Any:
+        try:
+            return validate(value)
+        except ValidationError:
+            # Other things than text are no unfinished schema but something else, see problems_in.
+            kind = "value_error" if isinstance(value, str) else "string_type"
+            raise PydanticCustomError(kind, message) from None
+
+    return WrapValidator(check)
+
+
+def _not_empty(message: str) -> BeforeValidator:
+    """Say what to add to a list that needs something in it."""
+
+    def check(value: Any) -> Any:
+        if value == []:
+            raise PydanticCustomError("value_error", message)
+        return value
+
+    return BeforeValidator(check)
+
+
+Slug = Annotated[
+    str,
+    StringConstraints(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.\-]{0,63}$"),
+    _or_say(
+        "An id has 1 to 64 letters, digits, dots, dashes or underscores, "
+        "and starts with a letter or digit"
+    ),
+]
+Color = Annotated[
+    str,
+    StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$"),
+    _or_say("Write the color as # and six digits, such as #2563EB"),
+]
+Title = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1), _or_say("Fill in a name")
+]
+
+
+def _finite(value: float) -> float:
+    if not math.isfinite(value):
+        raise ValueError("must be a finite number")
+    return value
+
+
+def _to_microseconds(value: float) -> float:
+    """Round milliseconds to three decimals, and write whole ones without any."""
+    value = round(_finite(value), 3)
+    return int(value) if value == int(value) else value
+
+
+Number = Annotated[float, AfterValidator(_finite)]
+Milliseconds = Annotated[float, AfterValidator(_to_microseconds)]
+Point = tuple[Number, Number]
+
+
+class Strict(BaseModel):
+    """Base for contract models: unknown fields are errors, not silently dropped data."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+# --- What can be labeled -----------------------------------------------------------------
+
+
+class Kind(StrEnum):
+    """The shape of a label. Each kind has exactly one payload model below."""
+
+    BBOX = "bbox"
+    POLYGON = "polygon"
+    POLYLINE = "polyline"
+    KEYPOINTS = "keypoints"
+    MASK = "mask"
+    CUBOID = "cuboid"
+    SPAN = "span"
+    SEGMENT = "segment"
+    RELATION = "relation"
+    ANSWER = "answer"
+
+
+class Modality(StrEnum):
+    """What an item is, which decides the editor that opens it."""
+
+    IMAGE = "image"
+    VIDEO = "video"
+    AUDIO = "audio"
+    TEXT = "text"
+    DOCUMENT = "document"
+    CHAT = "chat"
+    POINTCLOUD = "pointcloud"
+    SERIES = "series"
+    VOLUME = "volume"
+
+
+# What several items are called in messages.
+PLURAL = {
+    Modality.IMAGE: "pictures",
+    Modality.VIDEO: "videos",
+    Modality.AUDIO: "recordings",
+    Modality.TEXT: "texts",
+    Modality.DOCUMENT: "documents",
+    Modality.CHAT: "chats",
+    Modality.POINTCLOUD: "point clouds",
+    Modality.SERIES: "time series",
+    Modality.VOLUME: "medical images",
+}
+
+# What the editor of each kind of data can mark. KINDS_OF in services/web/src/pages/schemas/edits.ts
+# says the same.
+_SHAPES = [Kind.BBOX, Kind.POLYGON, Kind.MASK, Kind.POLYLINE, Kind.KEYPOINTS]
+KINDS_OF = {
+    Modality.IMAGE: _SHAPES,
+    Modality.VIDEO: [*_SHAPES, Kind.SEGMENT],
+    Modality.AUDIO: [Kind.SEGMENT],
+    Modality.TEXT: [Kind.SPAN],
+    Modality.DOCUMENT: [Kind.BBOX, Kind.POLYGON, Kind.POLYLINE],
+    Modality.CHAT: [Kind.SPAN],
+    Modality.POINTCLOUD: [Kind.CUBOID],
+    Modality.SERIES: [Kind.SEGMENT],
+    Modality.VOLUME: _SHAPES,
+}
+
+
+Wrong = tuple[tuple[str | int, ...], str]  # the path of a field, and what is wrong with it
+
+
+def _raise_if_wrong(title: str, found: Sequence[Wrong]) -> None:
+    """Report problems at the fields they are about, so that an editor can show them there."""
+    if found:
+        raise ValidationError.from_exception_data(
+            title,
+            [
+                InitErrorDetails(
+                    type=PydanticCustomError("value_error", text), loc=path, input=None
+                )
+                for path, text in found
+            ],
+        )
+
+
+def _repeated_ids(things: Sequence[Any], *path: str | int) -> Iterator[Wrong]:
+    seen = set()
+    for i, thing in enumerate(things):
+        if thing.id in seen:
+            yield (*path, i, "id"), f"The id “{thing.id}” is already taken; every id is used once"
+        seen.add(thing.id)
+
+
+def _repeated_names(things: Sequence[Any], *path: str | int) -> Iterator[Wrong]:
+    """Find names that are there twice. Under different headings a name can be used again."""
+    seen = set()
+    for i, thing in enumerate(things):
+        name = (getattr(thing, "parent", None), thing.name)
+        if name in seen:
+            yield (*path, i, "name"), f"“{thing.name}” is there twice; nobody could tell them apart"
+        seen.add(name)
+
+
+class Option(Strict):
+    """One choice of a select attribute or question."""
+
+    id: Slug
+    name: Title
+    color: Color | None = None
+    description: str | None = None
+    alone: bool = Field(
+        False, description='Never chosen together with others, such as "None of these"'
+    )
+
+
+class ShowIf(Strict):
+    """Show a field only while another field in the same list has one of these values."""
+
+    field: Slug
+    any_of: list[str | bool | float]
+
+
+class Attribute(Strict):
+    """A property of a labeled object, such as "occluded" or "vehicle make"."""
+
+    id: Slug
+    name: Title
+    type: Literal["select", "multiselect", "boolean", "number", "text"]
+    options: list[Option] = []
+    required: bool = False
+    default: Any = None
+    per_frame: bool = Field(False, description="May change along a video track")
+    show_if: ShowIf | None = None
+
+    @model_validator(mode="after")
+    def _is_consistent(self) -> Self:
+        if self.type not in ("select", "multiselect"):
+            self.options = []
+        found = list(_wrong_options(self))
+        if not found and self.default is not None and not self._default_fits():
+            found.append((("default",), f"The default of “{self.name}” is not a possible value"))
+        _raise_if_wrong("Attribute", found)
+        return self
+
+    def _default_fits(self) -> bool:
+        options = {o.id for o in self.options}
+        match self.type:
+            case "select":
+                return isinstance(self.default, str) and self.default in options
+            case "multiselect":
+                return isinstance(self.default, list) and all(v in options for v in self.default)
+            case "boolean":
+                return isinstance(self.default, bool)
+            case "number":
+                return isinstance(self.default, int | float) and not isinstance(self.default, bool)
+            case "text":
+                return isinstance(self.default, str)
+
+
+class SkeletonPoint(Strict):
+    """A named joint of a skeleton.
+
+    x and y say where it lies when the skeleton is drawn by itself, from 0 at the top left to 1.
+    """
+
+    id: Slug
+    name: Title
+    color: Color | None = None
+    x: Number | None = Field(None, ge=0, le=1)
+    y: Number | None = Field(None, ge=0, le=1)
+
+    @property
+    def place(self) -> tuple[float | None, float | None]:
+        """Where it lies."""
+        return self.x, self.y
+
+
+class Skeleton(Strict):
+    """A keypoint template: named points and the edges drawn between them."""
+
+    points: Annotated[
+        list[SkeletonPoint], Field(min_length=1), _not_empty("Add at least one point")
+    ]
+    edges: list[tuple[Slug, Slug]] = []
+
+    @model_validator(mode="after")
+    def _is_consistent(self) -> Self:
+        ids = {p.id for p in self.points}
+        found = list(_repeated_ids(self.points, "points"))
+        for i, edge in enumerate(self.edges):
+            if missing := [point for point in edge if point not in ids]:
+                found.append(
+                    (("edges", i), f"This line joins “{missing[0]}”, which is not a point")
+                )
+        _raise_if_wrong("Skeleton", found)
+        return self
+
+
+class ObjectClass(Strict):
+    """Something an annotator marks: a car, a person's name, a cough.
+
+    One that others belong to can be a heading for them, which nothing is marked with.
+    """
+
+    id: Slug
+    name: Title
+    color: Color
+    kinds: list[Kind] = Field(description="Ways to mark it; none makes it a heading")
+    parent: Slug | None = None
+    interchangeable: bool = Field(
+        False,
+        description="The classes below this heading only tell things apart, such as Speaker 1 and "
+        "Speaker 2, so two people can number them differently and still agree",
+    )
+    snaps: bool = Field(True, description="On documents, boxes close in on the words inside them")
+    beyond_edges: bool = Field(
+        False, description="Shapes may leave the picture, for things that are only partly in it"
+    )
+    moments: bool = Field(
+        False,
+        description="In time series, a click marks one moment, such as a heartbeat. Other classes "
+        "mark stretches of time",
+    )
+    description: str | None = None
+    attributes: list[Attribute] = []
+    skeleton: Skeleton | None = None
+
+    @model_validator(mode="after")
+    def _is_consistent(self) -> Self:
+        found: list[Wrong] = []
+        if other := {Kind.RELATION, Kind.ANSWER} & set(self.kinds):
+            text = f"“{self.name}” is something to mark, so “{min(other)}” does not apply to it"
+            found.append((("kinds",), text))
+        if len(set(self.kinds)) != len(self.kinds):
+            found.append((("kinds",), f"“{self.name}” lists a way to mark it twice"))
+        if Kind.KEYPOINTS in self.kinds and self.skeleton is None:
+            found.append((("skeleton",), f"Add the points of “{self.name}”, or remove keypoints"))
+        if self.kinds:
+            self.interchangeable = False
+        found += _repeated_ids(self.attributes, "attributes")
+        found += _wrong_conditions(self.attributes, "attributes")
+        _raise_if_wrong("ObjectClass", found)
+        return self
+
+
+# How much better a response can be, for a preference with this many steps.
+_BETTER = {
+    1: ["better"],
+    2: ["slightly better", "clearly better"],
+    3: ["slightly better", "better", "much better"],
+}
+
+
+class Question(Strict):
+    """Something an annotator answers, about the item or about each part of it.
+
+    Scope decides how often the question is asked: once per item, or once for every message,
+    response or context document of a chat item.
+    """
+
+    id: Slug
+    title: Title
+    type: Literal[
+        "select", "multiselect", "boolean", "rating", "number", "text", "ranking", "preference"
+    ]
+    scope: Literal["item", "message", "response", "context"] = "item"
+    options: list[Option] = []
+    min: Number | None = None
+    max: Number | None = Field(
+        None,
+        description="The highest answer. For a preference, how much better a response can be, in 1 "
+        "to 3 steps, and min is the same below zero",
+    )
+    tie: bool = Field(True, description="A preference can say that both are equal")
+    stop_after: list[str | bool | float] = Field(
+        [],
+        description="Answers about a message after which the messages that follow need none, such "
+        "as the first mistake of a solution",
+    )
+    required: bool = False
+    help: str | None = None
+    group: str | None = Field(None, description="Heading that groups questions, e.g. a rubric")
+    weight: Number | None = Field(None, description="Weight in the rubric score of its group")
+    explain: bool = Field(False, description="Ask for a written reason with the answer")
+    rewrites: bool = Field(
+        False,
+        description="What people write is a better answer than that of the model, to train models "
+        "with, and not a remark about it",
+    )
+    show_if: ShowIf | None = None
+
+    @model_validator(mode="after")
+    def _is_consistent(self) -> Self:
+        if self.type not in ("select", "multiselect"):
+            self.options = []
+        if self.type != "text" or self.scope == "context":
+            self.rewrites = False
+        if self.type not in ("rating", "number", "preference"):
+            self.min = self.max = None
+        if self.scope != "message":
+            self.stop_after = []
+        found = list(_wrong_options(self))
+        if self.type in ("ranking", "preference") and self.scope != "item":
+            text = f"“{self.title}” compares responses, so ask it once about the whole item"
+            found.append((("scope",), text))
+        if self.type == "rating":
+            low = self.min if self.min is not None else 1
+            high = self.max if self.max is not None else 5
+            if not (float(low).is_integer() and float(high).is_integer() and 1 <= high - low <= 10):
+                text = f"“{self.title}” needs a scale of 2 to 11 whole numbers, such as 1 to 5"
+                found.append((("max",), text))
+            self.min, self.max = low, high
+        elif self.type == "preference":
+            self.max = 3 if self.max is None else self.max
+            self.min = -self.max
+            if self.max not in (1, 2, 3):
+                text = f"In “{self.title}”, a response can be better in 1, 2 or 3 steps"
+                found.append((("max",), text))
+        elif self.min is not None and self.max is not None and self.min > self.max:
+            text = f"The highest answer to “{self.title}” is below the lowest"
+            found.append((("max",), text))
+        if gone := [value for value in self.stop_after if not _possible(self, value)]:
+            text = f"“{self.title}” ends after “{gone[0]}”, which is no answer to it"
+            found.append((("stop_after",), text))
+        _raise_if_wrong("Question", found)
+        return self
+
+    def comparisons(self, first: str = "First", second: str = "Second") -> dict[int, str]:
+        """Return what each answer to a preference says, from the best for the first response on."""
+        better = _BETTER[int(self.max or 3)]
+        words = {-n: f"{first} is {word}" for n, word in reversed([*enumerate(better, 1)])}
+        if self.tie:
+            words[0] = "Equally good"
+        return words | {n: f"{second} is {word}" for n, word in enumerate(better, 1)}
+
+
+def _wrong_options(field: Attribute | Question) -> Iterator[Wrong]:
+    if field.type in ("select", "multiselect") and not field.options:
+        yield ("options",), f"Add at least one option to “{title_of(field)}”"
+    yield from _repeated_ids(field.options, "options")
+    yield from _repeated_names(field.options, "options")
+
+
+def _wrong_conditions(fields: Sequence[Attribute | Question], *path: str) -> Iterator[Wrong]:
+    """Find conditions that can never be met, which would hide a field for good."""
+    by_id = {f.id: f for f in fields}
+    for i, field in enumerate(fields):
+        if field.show_if is None:
+            continue
+        here = (*path, i, "show_if")
+        name, wanted = title_of(field), field.show_if.any_of
+        other = by_id.get(field.show_if.field)
+        if other is None:
+            yield (*here, "field"), f"“{name}” depends on “{field.show_if.field}”, which is gone"
+        elif _depends_on_itself(field, by_id):
+            yield (*here, "field"), f"“{name}” depends on itself, so it would never be shown"
+        elif not _asked_together(field, other):
+            text = f"“{name}” can only depend on a question about the whole item or the same part"
+            yield (*here, "field"), text
+        elif not wanted:
+            text = f"Choose the answers to “{title_of(other)}” that show “{name}”"
+            yield (*here, "any_of"), text
+        elif gone := [value for value in wanted if not _possible(other, value)]:
+            text = f"“{name}” waits for “{gone[0]}”, which “{title_of(other)}” cannot be"
+            yield (*here, "any_of"), text
+
+
+def title_of(thing: Any) -> str:
+    """Return what people call a class, attribute, option, question or relation."""
+    return thing.title if isinstance(thing, Question) else thing.name
+
+
+def _depends_on_itself(field: Attribute | Question, by_id: dict[str, Any]) -> bool:
+    seen: set[str] = set()
+    current: Attribute | Question | None = field
+    while current is not None and current.show_if is not None:
+        if current.id in seen:
+            return True
+        seen.add(current.id)
+        current = by_id.get(current.show_if.field)
+    return False
+
+
+def _inside(title: str) -> str:
+    """Write a question as the end of a sentence. Names and other titles keep their capital."""
+    return title[0].lower() + title[1:] if title[1:2].islower() and title[-1] == "?" else title
+
+
+def _asked_together(field: Attribute | Question, other: Attribute | Question) -> bool:
+    if isinstance(field, Attribute) or isinstance(other, Attribute):
+        return True
+    return other.scope in ("item", field.scope)
+
+
+def _possible(field: Attribute | Question, value: str | bool | float) -> bool:
+    if field.type in ("select", "multiselect"):
+        return value in {o.id for o in field.options}
+    return isinstance(value, bool) == (field.type == "boolean")
+
+
+class RelationType(Strict):
+    """A typed, directed link between two labeled objects."""
+
+    id: Slug
+    name: Title
+    color: Color | None = None
+    means: Literal["link", "order", "same"] = Field(
+        "link",
+        description="order: the target comes right after the source, such as in the order of "
+        "reading. same: both are the same thing, such as a name and the pronoun for it",
+    )
+    required: bool = Field(False, description="Every label it can start at needs one")
+    source: list[Slug] = Field([], description="Allowed source classes; empty allows any")
+    target: list[Slug] = Field([], description="Allowed target classes; empty allows any")
+
+
+class LabelSchema(Strict):
+    """Everything an annotator can label in a project. Published versions never change."""
+
+    classes: list[ObjectClass] = []
+    questions: list[Question] = []
+    relations: list[RelationType] = []
+    part_ms: Number | None = Field(
+        None,
+        ge=100,
+        description="How long a part is where recordings are labeled in parts of the same length, "
+        "such as 30000 for the half minutes of a night. Parts next to each other with the same "
+        "class are one segment",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _every_class_has_a_color(cls, data: Any) -> Any:
+        """Give the classes without a color one that differs from the others."""
+        classes = data.get("classes") if isinstance(data, dict) else None
+        if not isinstance(classes, list) or not all(isinstance(c, dict) for c in classes):
+            return data
+        given = [c.get("color") for c in classes]
+        if None not in given:  # as in every schema that is stored
+            return data
+        fresh = iter(next_colors([c for c in given if isinstance(c, str)], given.count(None)))
+        filled = [c if c.get("color") is not None else c | {"color": next(fresh)} for c in classes]
+        return data | {"classes": filled}
+
+    @model_validator(mode="after")
+    def _references_resolve(self) -> Self:
+        found = list(self._wrong_ids())
+        found += _repeated_names(self.classes, "classes")
+        found += self._wrong_parents()
+        above = {c.parent for c in self.classes}
+        for i, c in enumerate(self.classes):
+            if not c.kinds and c.id not in above:
+                found.append((("classes", i, "kinds"), "Choose at least one way to mark it"))
+        found += _wrong_conditions(self.questions, "questions")
+        classes = {c.id for c in self.classes}
+        for i, relation in enumerate(self.relations):
+            for end in ("source", "target"):
+                if unknown := [c for c in getattr(relation, end) if c not in classes]:
+                    text = f"“{relation.name}” joins the class “{unknown[0]}”, which does not exist"
+                    found.append((("relations", i, end), text))
+        _raise_if_wrong("LabelSchema", found)
+        return self
+
+    @property
+    def markable(self) -> list[ObjectClass]:
+        """The classes that something can be marked with, so without the headings."""
+        return [c for c in self.classes if c.kinds]
+
+    @property
+    def titles(self) -> dict[str, str]:
+        """What to call each question on its own: “Helpful: why?” where several ask “Why?”."""
+        times = Counter(q.title for q in self.questions)
+        return {
+            q.id: f"{q.group}: {_inside(q.title)}" if q.group and times[q.title] > 1 else q.title
+            for q in self.questions
+        }
+
+    def _wrong_ids(self) -> Iterator[Wrong]:
+        """Find repeated ids. Labels name a class or a question by id alone, so all differ."""
+        seen: set[str] = set()
+        for part in ("classes", "questions", "relations"):
+            for i, thing in enumerate(getattr(self, part)):
+                if thing.id in seen:
+                    text = (
+                        f"The id “{thing.id}” is already taken; "
+                        "classes, questions and relations each need their own"
+                    )
+                    yield (part, i, "id"), text
+                seen.add(thing.id)
+
+    def _wrong_parents(self) -> Iterator[Wrong]:
+        parents = {c.id: c.parent for c in self.classes}
+        for i, c in enumerate(self.classes):
+            seen, parent = {c.id}, c.parent
+            while parent in parents and parent not in seen:
+                seen.add(parent)
+                parent = parents[parent]
+            if c.parent is not None and c.parent not in parents:
+                text = f"“{c.name}” belongs to the class “{c.parent}”, which does not exist"
+                yield ("classes", i, "parent"), text
+            elif parent == c.id:
+                yield ("classes", i, "parent"), f"“{c.name}” cannot belong to itself"
+
+
+def problems_in(schema: Any) -> list[Wrong]:
+    """Return what is unfinished in a label schema that somebody is still working on.
+
+    Raises:
+        pydantic.ValidationError: When it is no label schema at all, with unknown fields or values
+            of the wrong type.
+    """
+    try:
+        LabelSchema.model_validate(schema)
+    except ValidationError as exc:
+        found = exc.errors()
+        if any(e["type"] != "value_error" for e in found):
+            raise
+        return [(e["loc"], e["msg"].removeprefix("Value error, ")) for e in found]
+    return []
+
+
+# --- What a label is ---------------------------------------------------------------------
+
+
+class _Spatial(Strict):
+    page: int | None = Field(None, ge=0, description="Zero-based page of a document")
+
+
+class BBox(_Spatial):
+    """A rectangle, optionally rotated by r degrees around its center."""
+
+    x: Number
+    y: Number
+    w: Number = Field(gt=0)
+    h: Number = Field(gt=0)
+    r: Number = 0
+
+
+class Polygon(_Spatial):
+    """Closed rings filled with the even-odd rule: nested rings are holes, others are parts."""
+
+    rings: list[Annotated[list[Point], Field(min_length=3)]] = Field(min_length=1)
+
+
+class Polyline(_Spatial):
+    """An open path."""
+
+    points: list[Point] = Field(min_length=2)
+
+
+class Keypoints(_Spatial):
+    """Skeleton points by id as [x, y, visibility]; visibility 1 is occluded, 2 is visible."""
+
+    points: dict[Slug, tuple[Number, Number, Literal[1, 2]]] = Field(min_length=1)
+
+
+class Mask(_Spatial):
+    """A bitmap in COCO compressed run-length encoding, size is [height, width]."""
+
+    size: tuple[int, int]
+    counts: str = Field(min_length=1)
+
+
+class Cuboid(Strict):
+    """A box in meters in the sensor frame, where x is forward, y is left and z is up.
+
+    size is measured along x, y and z before the box is turned. rotation is roll, pitch and yaw in
+    degrees around x, y and z, applied in that order; a positive yaw turns x toward y.
+    """
+
+    center: tuple[Number, Number, Number]
+    size: tuple[Number, Number, Number]
+    rotation: tuple[Number, Number, Number] = (0, 0, 0)
+
+    @model_validator(mode="after")
+    def _has_volume(self) -> Self:
+        if min(self.size) <= 0:
+            raise ValueError("the length, width or height of the cuboid is 0 or less")
+        return self
+
+
+class Span(Strict):
+    """A range of text. target names the part of a chat item the offsets refer to."""
+
+    start: int = Field(ge=0)
+    end: int
+    target: str | None = None
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> Self:
+        if self.end <= self.start:
+            raise ValueError("the end is not after the start")
+        return self
+
+
+class Segment(Strict):
+    """A range of time in audio, video or a time series, with its transcript when there is one.
+
+    In a time series both ends may be the same, which marks a moment, and channels names those
+    that the label is about. Without channels it is about all of them.
+    """
+
+    start_ms: Milliseconds = Field(ge=0)
+    end_ms: Milliseconds
+    text: str | None = None
+    channels: list[str] | None = Field(None, min_length=1)
+
+    @model_validator(mode="after")
+    def _is_in_order(self) -> Self:
+        if self.end_ms < self.start_ms:
+            raise ValueError("the end is before the start")
+        if self.channels and len(set(self.channels)) < len(self.channels):
+            raise ValueError("channels names one twice")
+        return self
+
+    def check_for_media(self) -> None:
+        """Raise ValueError for what only a time series can have."""
+        if self.end_ms <= self.start_ms:
+            raise ValueError("the end is not after the start")
+        if isinstance(self.start_ms, float) or isinstance(self.end_ms, float):
+            raise ValueError("start_ms and end_ms must be whole milliseconds")
+        if self.channels:
+            raise ValueError("only labels of time series have channels")
+
+
+class Relation(Strict):
+    """A link from one annotation to another in the same task."""
+
+    source: uuid.UUID
+    target: uuid.UUID
+
+
+class Answer(Strict):
+    """The answer to a question.
+
+    target is the part the answer is about, "messages/2", "responses/a" or "context/0", and is
+    absent for questions about the whole item. In a conversation that somebody held with models
+    while labeling, "turns/0" is its first turn, for a comparison of the answers in it and for
+    questions about what the person wrote, and "turns/0/responses/a" is one of those answers. The
+    value depends on the question type: an
+    option id, a list of option ids, a boolean, a number or text; for a ranking, groups of
+    response ids from best to worst where a group holds ties; for a preference, a number that is
+    below zero when the first response is better and above when the second is, up to 3 for much
+    better.
+    """
+
+    value: Any
+    target: str | None = None
+    note: str | None = Field(None, description="The reason, when the question asks for one")
+
+
+class Keyframe(Strict):
+    """One authored position of a track. Positions in between are interpolated."""
+
+    frame: int = Field(ge=0)
+    shape: BBox | Polygon | Polyline | Keypoints | Mask | Cuboid
+    hidden: bool = Field(False, description="Out of view from here to the next keyframe")
+    attributes: dict[Slug, Any] = {}
+    computed: Literal["filled", "followed"] | None = Field(
+        None,
+        description="Nobody drew this slice of a scan: it was filled in between two that somebody "
+        "drew, or followed from one of them. It counts like the others",
+    )
+
+
+class Track(Strict):
+    """An object followed through a video or a drive: keyframes in frame order, all of one kind.
+
+    A cuboid has the same size in every keyframe. Each lies in the coordinates of the sensor at the
+    time of its scan. Where a drive knows how its sensor moved, the cuboid moves evenly through the
+    world in between, so a parked car needs one keyframe; otherwise its numbers change evenly.
+    """
+
+    keyframes: list[Keyframe] = Field(min_length=1)
+    end_frame: int | None = Field(None, description="Last frame of the track, inclusive")
+
+    @model_validator(mode="after")
+    def _ordered_and_uniform(self) -> Self:
+        frames = [k.frame for k in self.keyframes]
+        if frames != sorted(set(frames)):
+            raise ValueError("keyframes must be in frame order without repeats")
+        if len({type(k.shape) for k in self.keyframes}) > 1:
+            raise ValueError("keyframes of a track must all have the same kind")
+        if len({k.shape.size for k in self.keyframes if isinstance(k.shape, Cuboid)}) > 1:
+            raise ValueError("a cuboid must have the same size in all keyframes")
+        if self.end_frame is not None and self.end_frame < frames[-1]:
+            raise ValueError("end_frame is before the last keyframe")
+        return self
+
+
+Geometry = BBox | Polygon | Polyline | Keypoints | Mask
+
+PAYLOADS: dict[Kind, type[BaseModel]] = {
+    Kind.BBOX: BBox,
+    Kind.POLYGON: Polygon,
+    Kind.POLYLINE: Polyline,
+    Kind.KEYPOINTS: Keypoints,
+    Kind.MASK: Mask,
+    Kind.CUBOID: Cuboid,
+    Kind.SPAN: Span,
+    Kind.SEGMENT: Segment,
+    Kind.RELATION: Relation,
+    Kind.ANSWER: Answer,
+}
+# What a yes-or-no attribute is called that marks a group of objects nobody separated, such as a
+# crowd behind the players. Templates use the first; COCO, and teams that come from it, the others.
+# Such a label is no single object: whoever finds the objects in it, or does not, is not wrong.
+CROWD = ("crowd", "iscrowd", "is_crowd")
+
+
+def is_crowd(attributes: Mapping[str, Any]) -> bool:
+    """Return whether the attributes of a label say that it is a group and not one object."""
+    return any(attributes.get(name) is True for name in CROWD)
+
+
+# Two questions about the classes themselves, as in LVIS, where nobody checks every class in every
+# picture: which were looked for and are not there, and of which not every object is marked. Their
+# options are classes.
+ABSENT, NOT_EXHAUSTIVE = "absent", "not_exhaustive"
+
+
+def class_lists(schema: LabelSchema) -> dict[str, dict[str, str]]:
+    """Return the questions above that a schema has, each with the class of every option."""
+    by_name = {c.name.casefold(): c.id for c in schema.markable} | {
+        c.id: c.id for c in schema.markable
+    }
+    found = {}
+    for question in schema.questions:
+        if question.id in (ABSENT, NOT_EXHAUSTIVE) and question.type == "multiselect":
+            options = {
+                o.id: by_name.get(o.id) or by_name.get(o.name.casefold()) for o in question.options
+            }
+            if question.scope == "item" and all(options.values()):
+                found[question.id] = {k: v for k, v in options.items() if v}
+    return found
+
+
+TRACKABLE = {Kind.BBOX, Kind.POLYGON, Kind.POLYLINE, Kind.KEYPOINTS, Kind.MASK, Kind.CUBOID}
+_track = TypeAdapter(Track)
+
+
+def parse_payload(kind: Kind, data: dict[str, Any]) -> BaseModel:
+    """Validate the payload of an annotation against its kind.
+
+    Raises:
+        pydantic.ValidationError: If the payload does not have the shape the kind requires.
+    """
+    if "keyframes" in data and kind in TRACKABLE:
+        track = _track.validate_python(data)
+        if not isinstance(track.keyframes[0].shape, PAYLOADS[kind]):
+            raise ValueError(f"keyframes hold a different shape than {kind.value}")
+        return track
+    return PAYLOADS[kind].model_validate(data)
+
+
+def reason(exc: ValueError) -> str:
+    """Return why a label was refused, in one sentence that names the field."""
+    if not isinstance(exc, ValidationError):
+        return str(exc)
+    errors = exc.errors()
+    # The shape of a keyframe can be of any kind, so what the other kinds need comes along.
+    others = {e["loc"][:4] for e in errors if e["type"] in ("missing", "extra_forbidden")}
+    first = next((e for e in errors if e["loc"][:4] not in others), errors[0])
+    path = [str(p) for p in first["loc"] if not isinstance(p, int)]
+    if path[:2] == ["keyframes", "shape"]:
+        path = path[3:]
+    if message := _in_words(first, path):
+        return message
+    message = first["msg"].removeprefix("Value error, ")
+    return f"{'.'.join(path)}: {message}" if path else message
+
+
+# What people call the fields of labels.
+_CALLED = {
+    "w": "the width of the box",
+    "h": "the height of the box",
+    "r": "the rotation of the box",
+    "rings": "a place in the outline",
+    "points": "a place on the line",
+    "start": "the start",
+    "start_ms": "the start",
+    "end": "the end",
+    "end_ms": "the end",
+}
+
+
+def _in_words(error: Mapping[str, Any], path: list[str]) -> str | None:
+    """Say what files and programs get wrong most often, or return None for the rest."""
+    what, field = error["type"], path[-1] if path else ""
+    if what == "greater_than" and field in ("w", "h"):
+        return f"{_CALLED[field]} is 0 or less"
+    if what == "too_short" and field in ("rings", "points"):
+        least = error["ctx"]["min_length"]
+        shape = {3: "an outline", 2: "a line"}.get(least)
+        return f"{shape} needs at least {least} points" if shape else "it has no points"
+    no_numbers = ("float_type", "float_parsing", "int_type", "int_parsing")
+    if what in no_numbers or "finite number" in error["msg"]:
+        is_joint = path[-2:-1] == ["points"]
+        called = f"the place of {field}" if is_joint else _CALLED.get(field, field)
+        return f"{called} is not a number"
+    return None
+
+
+# --- What an item contains when it is structured data instead of a file ------------------
+
+
+class ToolCall(BaseModel):
+    """A tool invocation inside an assistant message, in the OpenAI shape."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: str | None = None
+    type: str = "function"
+    function: dict[str, Any] = {}
+
+
+class Message(BaseModel):
+    """One turn of a conversation or one step of an agent trajectory."""
+
+    model_config = ConfigDict(extra="allow")
+
+    role: Literal["system", "developer", "user", "assistant", "tool"]
+    content: str | list[dict[str, Any]] | None = None
+    tool_calls: list[ToolCall] | None = None
+    tool_call_id: str | None = None
+    name: str | None = None
+
+
+class Response(BaseModel):
+    """A candidate output to grade or compare: text, a video, or messages for a trajectory."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: Slug
+    content: str | list[dict[str, Any]] | None = Field(
+        None, description="Text, or pieces in the OpenAI shape: text, image_url and video_url"
+    )
+    messages: list[Message] | None = None
+    model: str | None = Field(None, description="Never shown to annotators, to avoid bias")
+
+
+class ContextDocument(BaseModel):
+    """A source shown next to a chat, for grounding and retrieval relevance."""
+
+    model_config = ConfigDict(extra="allow")
+
+    title: str | None = None
+    text: str
+    url: str | None = None
+
+
+class TurnResponse(BaseModel):
+    """What a model answered in a conversation that somebody held with it."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: Slug
+    content: str = ""
+    model: str | None = Field(None, description="Never shown to those who label or review")
+    version: str | None = Field(None, description="What the model calls itself")
+    problem: str | None = Field(None, description="Why there is no answer, or only half of one")
+    cut: bool = Field(False, description="It ended because it reached the greatest length")
+    tokens: int | None = None
+    ms: int | None = Field(None, description="From the question to the last word")
+
+
+class Turn(BaseModel):
+    """What somebody wrote to models while labeling, what they answered, and how it went on."""
+
+    message: str | None = Field(
+        None, description="Absent when the models answer the last message of the item"
+    )
+    responses: list[TurnResponse] = Field([], description="In the order people saw them")
+    chosen: str | None = Field(None, description="The response that the conversation goes on with")
+    rewritten: str | None = Field(
+        None, description="The better answer that the person wrote in place of the chosen one"
+    )
+
+
+class ChatContent(BaseModel):
+    """The data of a chat item. The parts that are present decide what the editor shows."""
+
+    model_config = ConfigDict(extra="allow")
+
+    topic: str | None = Field(
+        None,
+        description="What to talk about with a model. An empty one leaves it to the person",
+    )
+    messages: list[Message] = []
+    responses: list[Response] = []
+    context: list[ContextDocument] = []
+    reference: str | None = None
+
+    @model_validator(mode="after")
+    def _has_something_to_label(self) -> Self:
+        if not (self.messages or self.responses or self.context) and self.topic is None:
+            raise ValueError("a chat item needs a topic, messages, responses or context")
+        ids = [r.id for r in self.responses]
+        if len(set(ids)) != len(ids):
+            raise ValueError("response ids must be unique")
+        return self

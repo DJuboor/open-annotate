@@ -1,0 +1,154 @@
+{
+  "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<offer>/current/us-east-1/index.csv",
+  "read_on": "2026-12-26",
+  "region": "us-east-1",
+  "prices": {
+    "alarm_month": {
+      "usd": 0.1,
+      "unit": "Alarms",
+      "description": "$0.10 per alarm metric month (standard resolution) - US East (Northern Virginia)",
+      "offer": "AmazonCloudWatch",
+      "published": "2026-12-17"
+    },
+    "database_Multi-AZ_gb_month": {
+      "usd": 0.23,
+      "unit": "GB-Mo",
+      "description": "$0.23 per GB-month of provisioned GP3 storage for Multi-AZ deployments running PostgreSQL",
+      "offer": "AmazonRDS",
+      "published": "2026-12-18"
+    },
+    "database_Single-AZ_gb_month": {
+      "usd": 0.115,
+      "unit": "GB-Mo",
+      "description": "$0.115 per GB-month of provisioned GP3 storage running PostgreSQL",
+      "offer": "AmazonRDS",
+      "published": "2026-12-18"
+    },
+    "db.m7g.large_Multi-AZ_hour": {
+      "usd": 0.337,
+      "unit": "Hrs",
+      "description": "$ 0.337 per RDS db.m7g.large Multi-AZ instance hour (or partial hour) running PostgreSQL",
+      "offer": "AmazonRDS",
+      "published": "2026-12-18"
+    },
+    "db.r7g.xlarge_Multi-AZ_hour": {
+      "usd": 0.956,
+      "unit": "Hrs",
+      "description": "$ 0.956 per RDS db.r7g.xlarge Multi-AZ instance hour (or partial hour) running PostgreSQL",
+      "offer": "AmazonRDS",
+      "published": "2026-12-18"
+    },
+    "db.t4g.medium_Single-AZ_hour": {
+      "usd": 0.065,
+      "unit": "Hrs",
+      "description": "$ 0.065 per RDS db.t4g.medium Single-AZ instance hour (or partial hour) running PostgreSQL",
+      "offer": "AmazonRDS",
+      "published": "2026-12-18"
+    },
+    "disk_gb_month": {
+      "usd": 0.08,
+      "unit": "GB-Mo",
+      "description": "$0.08 per GB-month of General Purpose (gp3) provisioned storage - US East (N. Virginia)",
+      "offer": "AmazonEC2",
+      "published": "2026-12-24"
+    },
+    "download_gb": {
+      "usd": 0.09,
+      "unit": "GB",
+      "description": "$0.090 per GB - first 10 TB / month data transfer out beyond the global free tier",
+      "offer": "AWSDataTransfer",
+      "published": "2026-12-16"
+    },
+    "fargate_disk_gb_hour": {
+      "usd": 0.000111,
+      "unit": "GB-Hours",
+      "description": "AWS Fargate - Ephemeral Storage - US East (N. Virginia)",
+      "offer": "AmazonECS",
+      "published": "2026-12-10"
+    },
+    "fargate_gb_hour": {
+      "usd": 0.00356,
+      "unit": "hours",
+      "description": "AWS Fargate - ARM - Memory - US East (N. Virginia)",
+      "offer": "AmazonECS",
+      "published": "2026-12-10"
+    },
+    "fargate_vcpu_hour": {
+      "usd": 0.03238,
+      "unit": "hours",
+      "description": "AWS Fargate - ARM - vCPU - US East (N. Virginia)",
+      "offer": "AmazonECS",
+      "published": "2026-12-10"
+    },
+    "file_gb_month": {
+      "usd": 0.023,
+      "unit": "GB-Mo",
+      "description": "$0.023 per GB - first 50 TB / month of storage used",
+      "offer": "AmazonS3",
+      "published": "2026-12-14"
+    },
+    "load_balancer_hour": {
+      "usd": 0.0225,
+      "unit": "Hrs",
+      "description": "$0.0225 per Application LoadBalancer-hour (or partial hour)",
+      "offer": "AWSELB",
+      "published": "2026-12-10"
+    },
+    "load_balancer_unit_hour": {
+      "usd": 0.008,
+      "unit": "LCU-Hrs",
+      "description": "$0.008 per used Application load balancer capacity unit-hour (or partial hour)",
+      "offer": "AWSELB",
+      "published": "2026-12-10"
+    },
+    "log_gb": {
+      "usd": 0.5,
+      "unit": "GB",
+      "description": "$0.50 per GB custom log data ingested in Standard log class - US East (Northern Virginia)",
+      "offer": "AmazonCloudWatch",
+      "published": "2026-12-17"
+    },
+    "model_server_hour": {
+      "usd": 0.8048,
+      "unit": "Hrs",
+      "description": "$0.8048 per On Demand Linux g6.xlarge Instance Hour",
+      "offer": "AmazonEC2",
+      "published": "2026-12-24"
+    },
+    "nat_gateway_hour": {
+      "usd": 0.045,
+      "unit": "Hrs",
+      "description": "$0.045 per NAT Gateway Hour",
+      "offer": "AmazonEC2",
+      "published": "2026-12-24"
+    },
+    "nat_gb": {
+      "usd": 0.045,
+      "unit": "GB",
+      "description": "$0.045 per GB Data Processed by NAT Gateways",
+      "offer": "AmazonEC2",
+      "published": "2026-12-24"
+    },
+    "one_server_hour": {
+      "usd": 0.05913,
+      "unit": "Hrs",
+      "description": "$0.05913 / Hour of 8GB bundle Instance including public IPv4 address",
+      "offer": "AmazonLightsail",
+      "published": "2026-12-07"
+    },
+    "public_address_hour": {
+      "usd": 0.005,
+      "unit": "Hrs",
+      "description": "$0.005 per In-use public IPv4 address per hour",
+      "offer": "AmazonVPC",
+      "published": "2026-12-14"
+    },
+    "secret_month": {
+      "usd": 0.4,
+      "unit": "Secrets",
+      "description": "$0.40 per Secret",
+      "offer": "AWSSecretsManager",
+      "published": "2026-12-10"
+    }
+  }
+}

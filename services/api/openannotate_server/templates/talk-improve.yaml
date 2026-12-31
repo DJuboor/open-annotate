@@ -1,0 +1,48 @@
+id: talk-improve
+name: Write better answers
+description: >-
+  People talk with one model, say for every answer whether it is good, and write what it should have
+  said. The conversations are examples for training it.
+modality: chat
+instructions: |-
+  You talk with an assistant about the topic at the top, and show it how to do better.
+
+  1. **Write a message**, in your own words.
+  2. **Say whether the answer is good.** It is good when you would send it to somebody yourself: right, complete enough, and easy to read.
+  3. **When it is not, write a better one.** Start from what is there and change what is wrong. The conversation goes on with your words, as if the assistant had said them.
+  4. **Go on** until you got what you wanted.
+
+  Check facts before you write them. What you write is what the assistant learns.
+talk: {answers: 1, min_turns: 2, max_turns: 10, rewrite: true}
+topics:
+  - Your new neighbor plays the drums at night. Write to them and stay friends
+  - Move your savings to another bank without missing a payment
+  - Explain to a ten-year-old why the sky is blue, and answer what they ask next
+  - Your laptop is slow and you do not know much about computers
+  - Compare a heat pump with a gas boiler for a house from 1970
+label_schema:
+  questions:
+    - id: good
+      title: Is it a good answer?
+      type: boolean
+      scope: response
+      required: true
+    - id: problems
+      title: What is wrong with it?
+      type: multiselect
+      scope: response
+      required: true
+      show_if: {field: good, any_of: [false]}
+      options:
+        - {id: false_claim, name: Something is false}
+        - {id: missed, name: Not what was asked}
+        - {id: incomplete, name: Something is missing}
+        - {id: too_long, name: Too long}
+        - {id: unclear, name: Hard to understand}
+        - {id: tone, name: The wrong tone}
+        - {id: refused, name: Refused for no reason}
+    - id: example
+      title: Is this conversation an example to learn from?
+      type: boolean
+      required: true
+      help: No when it went nowhere, or when you are not sure that your own corrections are right.

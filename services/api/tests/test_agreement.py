@@ -1,0 +1,679 @@
+"""Agreement between people, checked against numbers worked out by hand or published."""
+
+import math
+import time
+from itertools import pairwise, permutations
+
+import numpy as np
+import pytest
+
+from openannotate_server.agreement import (
+    Comparer,
+    Tally,
+    against_gold,
+    among,
+    cohen_kappa,
+    compare,
+    krippendorff_alpha,
+    rubric_scores,
+    rubrics_of,
+)
+from openannotate_server.geometry import encode, text_of
+from openannotate_server.labels import LabelSchema
+from openannotate_server.similarity import assign
+
+KINDS = ["bbox", "polygon", "polyline", "mask", "cuboid", "span", "segment"]
+OBJECTS = LabelSchema.model_validate(
+    {
+        "classes": [
+            {"id": "thing", "name": "Thing", "color": "#000000", "kinds": KINDS},
+            {"id": "other", "name": "Other", "color": "#000000", "kinds": KINDS},
+            {
+                "id": "body",
+                "name": "Body",
+                "color": "#000000",
+                "kinds": ["keypoints"],
+                "skeleton": {"points": [{"id": "head", "name": "H"}, {"id": "foot", "name": "F"}]},
+            },
+            {
+                "id": "car",
+                "name": "Car",
+                "color": "#000000",
+                "kinds": ["bbox"],
+                "attributes": [
+                    {"id": "parked", "name": "Parked", "type": "boolean", "per_frame": True},
+                    {
+                        "id": "make",
+                        "name": "Make",
+                        "type": "select",
+                        "options": [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}],
+                    },
+                ],
+            },
+        ],
+        "relations": [
+            {"id": "touches", "name": "Touches"},
+            {"id": "same_as", "name": "Same as", "means": "same"},
+        ],
+    }
+)
+
+
+def thing(kind, data, class_id="thing", label_id=None, **attributes):
+    return {
+        "id": label_id,
+        "class_id": class_id,
+        "kind": kind,
+        "data": data,
+        "attributes": attributes,
+    }
+
+
+def box(x, y=0, w=10, h=10, class_id="thing", label_id=None, r=0, **attributes):
+    data = {"x": x, "y": y, "w": w, "h": h, "r": r}
+    return thing("bbox", data, class_id, label_id, **attributes)
+
+
+def of(a, b):
+    """Compare two single objects or two lists, both ways round."""
+    a, b = (x if isinstance(x, list) else [x] for x in (a, b))
+    score = compare(a, b, OBJECTS)
+    assert compare(b, a, OBJECTS) == pytest.approx(score), "the order of people does not matter"
+    return score
+
+
+# --- Classes that only tell things apart -------------------------------------------------
+
+SPEAKERS = LabelSchema.model_validate(
+    {
+        "classes": [
+            {
+                "id": "who",
+                "name": "Speakers",
+                "color": "#000000",
+                "kinds": [],
+                "interchangeable": True,
+            },
+            *(
+                {
+                    "id": f"s{n}",
+                    "name": f"Speaker {n}",
+                    "color": "#000000",
+                    "kinds": ["segment"],
+                    "parent": "who",
+                }
+                for n in range(1, 5)
+            ),
+            {"id": "noise", "name": "Noise", "color": "#000000", "kinds": ["segment"]},
+        ]
+    }
+)
+
+
+def said(*turns):
+    """Return segments given as (class, first second, last second)."""
+    return [
+        thing("segment", {"start_ms": a * 1000, "end_ms": b * 1000}, c, f"{c}-{a}")
+        for c, a, b in turns
+    ]
+
+
+ANNA = said(("s1", 0, 10), ("s2", 10, 12), ("s1", 12, 20), ("s3", 20, 30), ("noise", 5, 6))
+
+
+def test_it_does_not_matter_which_speaker_somebody_called_the_first():
+    """Given the same turns with other numbers, people agree. Classes with a meaning still count."""
+    ben = said(("s3", 0, 10), ("s1", 10, 12), ("s3", 12, 20), ("s2", 20, 30), ("noise", 5, 6))
+    assert compare(ANNA, ben, SPEAKERS) == compare(ben, ANNA, SPEAKERS) == 1
+    other = [*ben[:-1], *said(("s4", 5, 6))]
+    assert compare(ANNA, other, SPEAKERS) == pytest.approx(2 * 4 / 10)
+
+
+def test_a_turn_of_the_wrong_speaker_costs_as_much_as_two_that_nobody_shares():
+    """Given one short turn that goes to somebody else, the long ones decide who is who."""
+    ben = said(("s2", 0, 10), ("s2", 10, 12), ("s2", 12, 20), ("s1", 20, 30), ("noise", 5, 6))
+    assert compare(ANNA, ben, SPEAKERS) == pytest.approx(2 * 4 / 10)
+
+
+def test_every_two_people_are_compared_with_their_own_numbers():
+    """Given three people with three ways to number, and one of them wrong once."""
+    ben = said(("s2", 0, 10), ("s3", 10, 12), ("s2", 12, 20), ("s1", 20, 30), ("noise", 5, 6))
+    cleo = said(("s4", 0, 10), ("s4", 10, 12), ("s4", 12, 20), ("s2", 20, 30), ("noise", 5, 6))
+    found = among([ANNA, ben, cleo], Comparer(SPEAKERS))
+    assert found.mean == pytest.approx((1 + 0.8 + 0.8) / 3) and found.central in (0, 1)
+
+
+def test_speakers_are_counted_together_under_their_heading():
+    """Given people who number differently, the report has one line for all speakers."""
+    tally = Tally(SPEAKERS)
+    tally.add({"anna": ANNA, "ben": said(("s2", 0, 10), ("s1", 10, 12), ("s2", 12, 20))})
+    rows = {r["class_id"]: r for r in tally.result()["classes"]}
+    assert list(rows) == ["who", "noise"]
+    assert rows["who"]["agreement"] == pytest.approx(2 * 3 / 7) and rows["who"]["item_count"] == 1
+
+
+def test_who_is_who_is_found_like_by_trying_everything():
+    """Given random overlaps, some of them none, no other assignment shares more."""
+    rng = np.random.default_rng(3)
+    for n in (1, 2, 3, 4, 5, 6):
+        for _ in range(20):
+            gain = rng.random((n, n)) * (rng.random((n, n)) > 0.4)
+            columns = assign(gain)
+            assert sorted(columns) == list(range(n))
+            best = max(gain[range(n), p].sum() for p in permutations(range(n)))
+            assert gain[range(n), columns].sum() == pytest.approx(best)
+
+
+# --- Objects -----------------------------------------------------------------------------
+
+
+def test_empty_sets_agree_and_a_missing_object_does_not():
+    assert of([], []) == 1
+    assert of([box(0)], []) == 0
+
+
+def test_boxes_score_their_overlap_and_unmatched_ones_count_against():
+    """Two boxes of 100 px that share 50 have an IoU of 50/150. With a third box nobody else
+    marked, the score is 2 * (1/3) / (2 + 1)."""
+    assert of(box(0), box(5)) == pytest.approx(1 / 3)
+    assert of([box(0), box(200)], box(5)) == pytest.approx(2 / 9)
+
+
+def test_objects_of_another_class_never_match():
+    assert of(box(0), box(0, class_id="other")) == 0
+
+
+def test_the_best_pairs_are_matched_first():
+    """Boxes at 0 and 4 against boxes at 4 and 8: 4 meets 4 exactly, 0 meets 8 with 20/180."""
+    assert of([box(0), box(4)], [box(8), box(4)]) == pytest.approx((1 + 20 / 180) / 2)
+
+
+def test_polygons_and_masks_and_boxes_are_compared_with_each_other():
+    """The same 10 x 10 square drawn three ways is the same. A triangle covers half of it."""
+    square = thing("polygon", {"rings": [[[0, 0], [10, 0], [10, 10], [0, 10]]]})
+    triangle = thing("polygon", {"rings": [[[0, 0], [10, 0], [0, 10]]]})
+    bitmap = np.zeros((40, 60), bool)
+    bitmap[:10, :10] = True
+    mask = thing("mask", encode(bitmap))
+    assert of(square, box(0)) == of(mask, box(0)) == of(mask, square) == pytest.approx(1)
+    assert of(square, triangle) == pytest.approx(0.5)
+    assert of(box(0, r=90), box(0)) == pytest.approx(1)
+
+
+def test_masks_match_a_comparison_of_their_pixels():
+    """Given random masks, including full columns, the run-length IoU is the one of the bitmaps."""
+    rng = np.random.default_rng(1)
+    for _ in range(20):
+        a, b = rng.random((2, 13, 9)) < rng.random()
+        a[:, 3:5] = True
+        expected = (a & b).sum() / (a | b).sum()
+        assert of(thing("mask", encode(a)), thing("mask", encode(b))) == pytest.approx(expected)
+
+
+def test_a_shape_that_leaves_the_image_is_compared_with_a_mask_inside_it():
+    bitmap = np.zeros((20, 20), bool)
+    bitmap[:10, :5] = True
+    assert of(thing("mask", encode(bitmap)), box(-5)) == pytest.approx(1)
+
+
+def test_keypoints_score_oks_over_the_points_either_side_placed():
+    """The skeletons span 100 x 100 and 100 x 86, so s^2 = 9,300, and k = 0.14. A foot 14 px off
+    scores exp(-14^2 / (2 * s^2 * k^2)). A point one side left out scores 0."""
+    points = {"head": [0, 0, 2], "foot": [100, 100, 2]}
+    whole = thing("keypoints", {"points": points}, "body")
+    moved = thing("keypoints", {"points": points | {"foot": [100, 86, 1]}}, "body")
+    expected = math.exp(-(14**2) / (2 * 9300 * 0.14**2))
+    assert of(whole, moved) == pytest.approx((1 + expected) / 2)
+    head = thing("keypoints", {"points": {"head": [0, 0, 2]}}, "body")
+    assert of(whole, head) == pytest.approx(0.5)
+
+
+def test_polylines_score_their_mean_distance():
+    """Two level lines of 100 px, 2 px apart: 1 - 2 / (10% of 100). Direction does not matter."""
+    line = thing("polyline", {"points": [[0, 0], [100, 0]]})
+    near = thing("polyline", {"points": [[100, 2], [50, 2], [0, 2]]})
+    far = thing("polyline", {"points": [[0, 30], [100, 30]]})
+    assert of(line, near) == pytest.approx(0.8)
+    assert of(line, far) == 0
+
+
+def test_spans_and_segments_score_the_overlap_of_their_ranges():
+    """5 shared characters of 15; and none when the spans are in different messages."""
+    a, b = thing("span", {"start": 0, "end": 10}), thing("span", {"start": 5, "end": 15})
+    assert of(a, b) == pytest.approx(1 / 3)
+    elsewhere = thing("span", {"start": 0, "end": 10, "target": "messages/2"})
+    assert of(a, elsewhere) == 0
+    first = thing("segment", {"start_ms": 0, "end_ms": 1000})
+    assert of(first, thing("segment", {"start_ms": 0, "end_ms": 800})) == pytest.approx(0.8)
+
+
+def test_moments_match_when_they_are_near_and_on_one_channel():
+    """Given heartbeats, 150 ms apart is half, as in the standards, and other leads never match."""
+
+    def beat(at: float, *channels: str) -> dict:
+        about = {"channels": list(channels)} if channels else {}
+        return thing("segment", {"start_ms": at, "end_ms": at} | about, "thing", f"{at}")
+
+    first = beat(1000)
+    apart = {1000: 1, 1030: 0.9, 850: 0.5, 1300: 0}
+    assert [of(first, beat(at)) for at in apart] == pytest.approx(list(apart.values()))
+    assert of(beat(1000, "V1", "V2"), beat(1000, "V2")) == 1
+    assert of(beat(1000, "V1"), beat(1000, "V2")) == 0
+    assert of(first, beat(1000, "V2")) == 1
+    long = thing("segment", {"start_ms": 0, "end_ms": 1000}, "thing", "long")
+    assert of(long, first) == 0
+
+
+def test_transcripts_count_for_half_of_a_segment():
+    """Same times, 3 of 4 words the same: the texts score 2 * 3 / 8, the pair (1 + 0.75) / 2."""
+    a = thing("segment", {"start_ms": 0, "end_ms": 1000, "text": "turn the lights off"})
+    b = thing("segment", {"start_ms": 0, "end_ms": 1000, "text": "turn the light off"})
+    assert of(a, b) == pytest.approx(0.875)
+
+
+def test_cuboids_score_their_3d_overlap():
+    """Two 4 x 2 x 2 m boxes, one raised by 1 m, share 8 of 24 m3; turned by 90 degrees in place
+    they share 2 x 2 x 2 of 24."""
+    at = {"center": [0, 0, 0], "size": [4, 2, 2], "rotation": [0, 0, 0]}
+    raised = at | {"center": [0, 0, 1]}
+    turned = at | {"rotation": [0, 0, 90]}
+    assert of(thing("cuboid", at), thing("cuboid", raised)) == pytest.approx(1 / 3)
+    assert of(thing("cuboid", at), thing("cuboid", turned)) == pytest.approx(1 / 3)
+
+
+def test_cuboids_that_face_the_other_way_differ():
+    """The same box counts whole up to a quarter turn of its front, and half from there on."""
+    at = {"center": [0, 0, 0], "size": [2, 2, 2], "rotation": [0, 0, 170]}
+    for degrees, score in ((170, 1), (-100, 1), (-10, 0.5)):
+        other = thing("cuboid", at | {"rotation": [0, 0, degrees]})
+        assert of(thing("cuboid", at), other) == pytest.approx(score)
+
+
+def test_boxes_on_different_pages_do_not_match():
+    first = thing("bbox", {"x": 0, "y": 0, "w": 10, "h": 10, "page": 0})
+    second = thing("bbox", {"x": 0, "y": 0, "w": 10, "h": 10, "page": 1})
+    assert of(first, second) == 0
+
+
+def test_tracks_score_the_mean_over_frames():
+    """The same box over frames 0-9 and 5-9: 5 perfect frames of the 10 in which one shows it."""
+
+    def track(first, last, **more):
+        frame = {"frame": first, "shape": {"x": 0, "y": 0, "w": 10, "h": 10}} | more
+        return thing("bbox", {"keyframes": [frame], "end_frame": last}, "car")
+
+    assert of(track(0, 9), track(5, 9)) == pytest.approx(0.5)
+    parked, driving = {"attributes": {"parked": True}}, {"attributes": {"parked": False}}
+    assert of(track(0, 9, **parked), track(0, 9, **parked)) == 1
+    assert of(track(0, 9, **parked), track(0, 9, **driving)) == pytest.approx(0.5)
+
+
+def test_attributes_count_for_half_of_a_matched_object():
+    """One of two attributes agrees: IoU 1 * (1 + 0.5) / 2. Nothing filled in changes nothing."""
+    a = box(0, class_id="car", make="a", parked=True)
+    b = box(0, class_id="car", make="b", parked=True)
+    assert of(a, b) == pytest.approx(0.75)
+    assert of(box(0, class_id="car"), box(0, class_id="car")) == 1
+    assert of(box(0, class_id="car", parked=False), box(0, class_id="car")) == 1
+
+
+def test_relations_match_when_their_ends_do():
+    """Everybody has their own ids. Reversed relations differ: 2 * (2 boxes + 0) / 6."""
+
+    def scene(prefix, source, target):
+        ends = {"source": f"{prefix}{source}", "target": f"{prefix}{target}"}
+        return [
+            box(0, label_id=f"{prefix}1"),
+            box(50, label_id=f"{prefix}2"),
+            thing("relation", ends, "touches", f"{prefix}3"),
+        ]
+
+    assert of(scene("a", 1, 2), scene("b", 1, 2)) == 1
+    assert of(scene("a", 1, 2), scene("b", 2, 1)) == pytest.approx(4 / 6)
+
+
+def test_the_same_thing_is_compared_as_a_group():
+    """The order of joining says nothing, and a relation to one of a group is one to all of it.
+
+    With only two of three joined, 1 of the 3 pairs is found: 2 * (4 boxes + 1) / (8 + 3 + 1).
+    """
+
+    def scene(prefix, *links, touching=None):
+        boxes = [box(50 * i, label_id=f"{prefix}{i}") for i in range(4)]
+        ends = [("same_as", a, b) for a, b in links]
+        ends += [("touches", touching, 3)] if touching is not None else []
+        return boxes + [
+            thing("relation", {"source": f"{prefix}{a}", "target": f"{prefix}{b}"}, kind, f"{i}")
+            for i, (kind, a, b) in enumerate(ends)
+        ]
+
+    assert of(scene("a", (0, 1), (1, 2)), scene("b", (2, 0), (1, 0))) == 1
+    assert of(scene("a", (0, 1), (1, 2)), scene("b", (1, 0))) == pytest.approx(10 / 12)
+    joined = [(0, 1), (1, 2)]
+    assert of(scene("a", *joined, touching=0), scene("b", *joined, touching=2)) == 1
+
+
+# --- Answers -----------------------------------------------------------------------------
+
+
+def asking(**question):
+    question = {"id": "q", "title": "Q", "scope": "item"} | question
+    if question["type"] in ("select", "multiselect"):
+        question["options"] = [{"id": x, "name": x.upper()} for x in "abc"]
+    return LabelSchema.model_validate({"questions": [question]})
+
+
+def answer(value, question="q", target=None):
+    data = {"value": value} | ({"target": target} if target else {})
+    return {"class_id": question, "kind": "answer", "data": data}
+
+
+@pytest.mark.parametrize(
+    ("question", "a", "b", "expected"),
+    [
+        ({"type": "select"}, "a", "b", 0),
+        ({"type": "select"}, "a", "a", 1),
+        ({"type": "boolean"}, True, False, 0),
+        ({"type": "boolean"}, False, False, 1),
+        ({"type": "text"}, "a cat", "a  cat ", 1),
+        ({"type": "text"}, "a cat", "a dog", 0),
+        ({"type": "multiselect"}, ["a", "b"], ["b", "c"], 1 / 3),
+        ({"type": "rating"}, 2, 5, 1 / 4),
+        ({"type": "number", "min": 0, "max": 10}, 4, 5, 0.9),
+        ({"type": "number"}, 90, 100, 0.9),
+        ({"type": "preference"}, -3, 3, 0),
+        ({"type": "preference"}, 1, 2, 5 / 6),
+        ({"type": "ranking"}, [["a"], ["b"], ["c"]], [["a"], ["b"], ["c"]], 1),
+        ({"type": "ranking"}, [["a"], ["b"], ["c"]], [["c"], ["b"], ["a"]], 0),
+        ({"type": "ranking"}, [["a"], ["b"], ["c"]], [["b"], ["a"], ["c"]], 2 / 3),
+        ({"type": "ranking"}, [["a"], ["b"]], [["a", "b"]], 1 / 2),
+    ],
+)
+def test_answers_score_by_their_type(question, a, b, expected):
+    schema = asking(**question)
+    assert compare([answer(a)], [answer(b)], schema) == pytest.approx(expected)
+    assert compare([answer(b)], [answer(a)], schema) == pytest.approx(expected)
+
+
+def test_answers_are_compared_per_response():
+    """Response a: 5 and 5. Response b: only one person answered. Response c: nobody did."""
+    schema = asking(type="rating", scope="response")
+    ann = [answer(5, target="responses/a"), answer(3, target="responses/b")]
+    ben = [answer(5, target="responses/a")]
+    assert compare(ann, ben, schema) == pytest.approx(0.5)
+    assert compare([], [], schema) == 1
+
+
+def test_after_the_first_mistake_nothing_is_a_disagreement():
+    """Given people who stop at different steps, only the step where the first stopped differs."""
+    q = {"type": "rating", "min": -1, "max": 1, "scope": "message", "stop_after": [-1]}
+    comparer = Comparer(asking(**q))
+
+    def grades(*values):
+        said = [answer(v, target=f"messages/{2 * i + 1}") for i, v in enumerate(values)]
+        return comparer.read(said)
+
+    early, late = grades(1, 1, -1), grades(1, 1, 1, 0, -1)
+    scores = comparer.compare(early, late, ()).answers
+    assert scores == {("q", "messages/1"): 1, ("q", "messages/3"): 1, ("q", "messages/5"): 0}
+    # What somebody said before they went back and found an earlier mistake is not asked anymore.
+    assert grades(1, -1, 1, 1).answers == grades(1, -1).answers
+
+
+def test_objects_and_answers_count_half_each():
+    schema = OBJECTS.model_copy(update={"questions": asking(type="boolean").questions})
+    same = [box(i * 20) for i in range(9)]
+    assert compare([*same, answer(True)], [*same, answer(False)], schema) == pytest.approx(0.5)
+
+
+def test_answers_of_an_older_schema_are_left_out():
+    assert compare([answer("gone")], [answer("a")], asking(type="select")) == 0
+    assert compare([answer("gone")], [answer([1])], asking(type="rating")) == 1
+
+
+# --- Several people ----------------------------------------------------------------------
+
+
+def test_several_people_and_gold():
+    """Boxes at 0, 0 and 5: pairs score 1, 1/3 and 1/3. The two that agree are most central."""
+    sets = [[box(5)], [box(0)], [box(0)]]
+    found = among(sets, Comparer(OBJECTS))
+    assert found.mean == found.least == pytest.approx((1 + 1 / 3 + 1 / 3) / 3)
+    assert found.central == 1
+    assert among(sets[:1], Comparer(OBJECTS)) == (None, None, 0)
+    assert against_gold([box(0)], [box(5)], OBJECTS) == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize(
+    ("said", "mean", "least"),
+    [
+        # Nobody writes the same text twice, so what people wrote is not compared.
+        (["a yes 5 so", "a yes 5 no"], 1, 1),
+        (["a yes 5 so", "b yes 5 so"], 2 / 3, 0),
+        (["a yes 2 so", "a yes 5 so"], (2 + 1 / 4) / 3, 1 / 4),
+        (["a yes 5 so"] * 4 + ["b yes 5 so"], (2 + 0.6) / 3, 0.6),
+        # Four of five say nothing about the second question, and that is an answer, too.
+        (["a - 5 so"] * 4 + ["a yes 5 so"], (6 * 1 + 4 * 2 / 3) / 10, 0.6),
+    ],
+)
+def test_the_question_people_agree_least_about_counts_by_itself(said, mean, least):
+    """Given four kinds of questions, one that people answer differently is not averaged out."""
+    questions = [
+        asking(type=kind).questions[0].model_copy(update={"id": kind})
+        for kind in ("select", "boolean", "rating", "text")
+    ]
+    sets = []
+    for person in said:
+        choice, yes, stars, words = person.split()
+        values = {"select": choice, "rating": int(stars), "text": words}
+        values |= {"boolean": True} if yes == "yes" else {}
+        sets.append([answer(value, question) for question, value in values.items()])
+    found = among(sets, Comparer(LabelSchema(questions=questions)))
+    assert (found.mean, found.least) == (pytest.approx(mean), pytest.approx(least))
+
+
+@pytest.mark.parametrize(
+    ("said", "least"),
+    [
+        ([(-3, "facts"), (-1, "tone")], 1),  # how much better, and why, start no review
+        ([(-1, "facts"), (1, "facts")], 0),  # close to each other, but for another response
+        ([(0, "facts"), (1, "facts")], 0),
+        ([(-3, "facts"), (-1, "tone"), (2, "tone")], 1 / 3),
+    ],
+)
+def test_a_comparison_is_disputed_when_people_prefer_different_responses(said, least):
+    """Given a comparison and what decided it, only which response is better counts."""
+    options = [{"id": o, "name": o} for o in ("facts", "tone")]
+    questions = [
+        {"id": "better", "title": "Which is better?", "type": "preference"},
+        {"id": "why", "title": "What decided it?", "type": "select", "options": options},
+    ]
+    sets = [[answer(value, "better"), answer(why, "why")] for value, why in said]
+    schema = LabelSchema.model_validate({"questions": questions})
+    assert among(sets, Comparer(schema)).least == pytest.approx(least)
+
+
+def test_what_people_marked_counts_by_itself():
+    """Given the same answer from everybody, and boxes from one person only, they do not agree.
+
+    Two who both marked nothing do.
+    """
+    schema = OBJECTS.model_copy(update={"questions": asking(type="boolean").questions})
+    boxes, nothing = [box(i * 20) for i in range(10)] + [answer(True)], [answer(True)]
+    found = among([boxes, nothing], Comparer(schema))
+    assert (found.mean, found.least) == (pytest.approx(0.5), 0)
+    found = among([boxes, nothing, nothing], Comparer(schema))
+    assert (found.mean, found.least) == (pytest.approx(2 / 3), pytest.approx(1 / 3))
+    assert among([nothing, nothing], Comparer(schema))[:2] == (1, 1)
+
+
+def test_only_written_answers_are_not_compared_between_people():
+    """Given a question that is answered in words, people neither agree nor differ about it.
+
+    Where the right words are known, writing something else is wrong.
+    """
+    schema = asking(type="text")
+    ann, ben = [answer("a red car")], [answer("the car is red")]
+    assert among([ann, ben], Comparer(schema)) == (None, None, 0)
+    tally = Tally(schema)
+    tally.add({"ann": ann, "ben": ben})
+    found = tally.result()
+    [row] = found["classes"]
+    assert (row["agreement"], row["alpha"], row["item_count"]) == (None, None, 1)
+    assert found["pairs"] == [] and found["people"] == {}
+    assert against_gold(ann, ben, schema) == 0 and against_gold(ann, ann, schema) == 1
+
+
+def test_a_question_about_every_response_counts_as_one():
+    """Given ten responses, two people who differ about one of them still agree on the question."""
+    schema = asking(type="boolean", scope="response")
+    ann = [answer(True, target=f"responses/{i}") for i in range(10)]
+    ben = [*ann[:9], answer(False, target="responses/9")]
+    assert among([ann, ben], Comparer(schema)).least == pytest.approx(0.9)
+
+
+@pytest.mark.parametrize("kind", ["bbox", "polygon", "mask"])
+def test_five_people_with_500_objects_each_are_compared_quickly(kind):
+    """Given 2,500 objects on a 12 megapixel image, scoring takes well under a second."""
+    rng = np.random.default_rng(0)
+    where = rng.uniform(0, [3900, 2900], (500, 2))
+
+    def one(x, y):
+        corners = [[x, y], [x + 60, y], [x + 60, y + 40], [x, y + 40]]
+        if kind == "bbox":
+            return box(x, y, 60, 40)
+        if kind == "polygon":
+            return thing("polygon", {"rings": [corners]})
+        return thing("mask", _rectangle(int(x), int(y), 60, 40, height=3000, width=4000))
+
+    sets = [[one(*p) for p in where + rng.normal(0, 2, where.shape).clip(-9, 9)] for _ in range(5)]
+    started = time.process_time()  # what other programs do meanwhile does not count
+    assert 0.75 < among(sets, Comparer(OBJECTS)).mean < 0.95
+    assert time.process_time() - started < 1.5
+
+
+def _rectangle(x, y, w, h, height, width):
+    x, y = max(x, 0), max(y, 1)
+    runs = [x * height + y, h] + [height - h, h] * (w - 1)
+    return {"size": [height, width], "counts": text_of([*runs, height * width - sum(runs)])}
+
+
+# --- Beyond chance -----------------------------------------------------------------------
+
+# Krippendorff, "Computing Krippendorff's Alpha-Reliability" (2011): 4 coders, 12 units.
+CODERS = [
+    "1 2 3 3 2 1 4 1 2 . . .",
+    "1 2 3 3 2 2 4 1 2 5 . 3",
+    ". 3 3 3 2 3 4 2 2 5 1 .",
+    "1 2 3 3 2 4 4 1 2 5 1 .",
+]
+UNITS = [
+    [int(v) for v in unit if v != "."] for unit in zip(*(c.split() for c in CODERS), strict=True)
+]
+
+
+@pytest.mark.parametrize(
+    ("level", "published"), [("nominal", 0.743), ("ordinal", 0.815), ("interval", 0.849)]
+)
+def test_krippendorffs_alpha_gives_the_published_values(level, published):
+    assert krippendorff_alpha(UNITS, level) == pytest.approx(published, abs=0.0005)
+
+
+def test_alpha_needs_something_to_measure_against():
+    assert krippendorff_alpha([[1], [2]], "nominal") is None
+    assert krippendorff_alpha([[1, 1], [1, 1]], "interval") is None
+
+
+def test_cohens_kappa_gives_the_published_value():
+    """The grant example of Cohen's kappa: 20 both yes, 5 only A, 10 only B, 15 both no = 0.4."""
+    a = [True] * 25 + [False] * 25
+    b = [True] * 20 + [False] * 5 + [True] * 10 + [False] * 15
+    assert cohen_kappa(a, b) == pytest.approx(0.4)
+    assert cohen_kappa([1, 1], [1, 1]) is None
+
+
+def test_weighted_kappa_forgives_near_misses():
+    """Ratings 1 2 3 and 1 2 2: squares 1/3 apart, 2/3 + 2/9 + 1/9 by chance, so 1 - 1/3."""
+    assert cohen_kappa([1, 2, 3], [1, 2, 2], ordinal=True) == pytest.approx(1 - (1 / 3) / 1)
+
+
+# --- Rubrics and tallies -----------------------------------------------------------------
+
+RUBRIC = LabelSchema.model_validate(
+    {
+        "questions": [
+            {
+                "id": "correct",
+                "title": "Correct?",
+                "type": "boolean",
+                "group": "Grade",
+                "weight": 3,
+            },
+            {"id": "tone", "title": "Tone", "type": "rating", "group": "Grade", "weight": 1},
+            {"id": "harmful", "title": "Harm?", "type": "boolean", "group": "Grade", "weight": -2},
+            {"id": "notes", "title": "Notes", "type": "text", "group": "Grade"},
+        ]
+    }
+)
+
+
+def _grade(correct, tone, harmful):
+    values = {"correct": correct, "tone": tone, "harmful": harmful}
+    return [answer(v, q) for q, v in values.items()]
+
+
+def test_a_rubric_is_scored_by_its_weights():
+    """Correct (3 of 3), tone 3 of 1-5 (0.5 of 1) and harmful (-2): 1.5 of 4 points."""
+    criteria = rubrics_of(RUBRIC)["Grade"]
+    assert [q.id for q in criteria] == ["correct", "tone", "harmful"]
+    answers = {("correct", None): True, ("tone", None): 3, ("harmful", None): True}
+    assert rubric_scores(criteria, answers) == {None: pytest.approx(1.5 / 4)}
+
+
+def test_a_tally_reports_criteria_rubrics_pairs_and_people():
+    """Given two graders who differ in one criterion of one item, each number says where."""
+    tally = Tally(RUBRIC)
+    tally.add({"ann": _grade(True, 5, False), "ben": _grade(True, 5, False)})
+    tally.add({"ann": _grade(False, 1, False), "ben": _grade(True, 1, False)})
+    found = tally.result()
+    rows = {row["class_id"]: row for row in found["classes"]}
+    assert rows["correct"]["agreement"] == 0.5 and rows["tone"]["agreement"] == 1
+    assert rows["tone"]["alpha"] == pytest.approx(1) and rows["harmful"]["alpha"] is None
+    # Values T T | F T: 2 of 4 values disagree within, 2 * 3 * 1 of 12 pairs by chance.
+    assert rows["correct"]["alpha"] == pytest.approx(1 - 0.5 / 0.5)
+    assert rows["notes"]["item_count"] == 0 and rows["notes"]["agreement"] is None
+    (rubric,) = found["rubrics"]
+    assert rubric["criteria"] == ["correct", "tone", "harmful"] and rubric["item_count"] == 2
+    assert rubric["agreement"] == pytest.approx((1 + 1 / 4) / 2), "scores 0 and 3/4 differ by 3/4"
+    (pair,) = found["pairs"]
+    assert (pair["a"], pair["b"], pair["item_count"]) == ("ann", "ben", 2)
+    assert pair["agreement"] == pytest.approx((1 + 2 / 3) / 2)
+    # Tone has a kappa of 1, "correct" one of 0, and "harmful" none.
+    assert pair["kappa"] == pytest.approx(0.5)
+    assert found["people"] == {"ann": pair["agreement"], "ben": pair["agreement"]}
+
+
+def test_questions_with_the_same_title_are_told_apart_by_their_heading():
+    def why(group: str) -> dict[str, str]:
+        return {"id": group.lower(), "title": "Why?", "type": "text", "group": group}
+
+    other = {"id": "tone", "title": "Tone", "type": "text", "group": "Helpful"}
+    schema = LabelSchema.model_validate({"questions": [why("Helpful"), why("Truthful"), other]})
+    names = [c["name"] for c in Tally(schema).result()["classes"]]
+    assert names == ["Helpful: why?", "Truthful: why?", "Tone"]
+
+
+def test_the_alpha_of_a_class_is_about_its_presence():
+    """Three people, four images. The numbers equal alpha over yes and no for every image."""
+    tally, used = Tally(OBJECTS), [(1, 1, 1), (0, 0, 0), (1, 0, 1), (0, 0, 0)]
+    for item in used:
+        people = zip(("ann", "ben", "cy"), item, strict=True)
+        tally.add({p: [box(0)] if has else [] for p, has in people})
+    row = next(r for r in tally.result()["classes"] if r["class_id"] == "thing")
+    assert row["alpha"] == pytest.approx(krippendorff_alpha(used, "nominal"))
+    assert row["item_count"] == 2, "images where nobody saw one say nothing about its outline"
+    assert row["agreement"] == pytest.approx((3 + 1 + 0) / 6)
+    pairs = {(p["a"], p["b"]): p["kappa"] for p in tally.result()["pairs"]}
+    columns = {"ann": [1, 0, 1, 0], "ben": [1, 0, 0, 0], "cy": [1, 0, 1, 0]}
+    for a, b in [*pairwise(columns), ("ann", "cy")]:
+        assert pairs[a, b] == pytest.approx(cohen_kappa(columns[a], columns[b]))

@@ -1,0 +1,65 @@
+id: summary-quality
+name: Summary quality
+description: >-
+  Check summaries against their source. Covers the four dimensions of SummEval (consistency,
+  relevance, coherence, fluency) as yes or no questions, with error types based on FRANK. Give the
+  source as context and each summary as a response.
+modality: chat
+label_schema:
+  classes:
+    - id: unsupported
+      name: Not supported by the source
+      color: "#D55E00"
+      kinds: [span]
+      description: Mark the words in the summary that the source contradicts or does not mention.
+      attributes:
+        - id: error
+          name: What is wrong
+          type: select
+          required: true
+          options:
+            - {id: entity, name: "Wrong person, place or thing"}
+            - {id: predicate, name: Wrong action or relation}
+            - {id: circumstance, name: "Wrong time, place or amount"}
+            - {id: reference, name: Unclear or wrong reference}
+            - {id: link, name: Wrong cause or order of events}
+            - {id: invented, name: Not in the source at all}
+  questions:
+    - id: consistent
+      title: Is everything in the summary supported by the source?
+      type: boolean
+      scope: response
+      required: true
+      group: Facts
+      help: Use only the source. Something true that the source does not say still counts as no.
+    - id: covers_main_points
+      title: Does it contain the main points?
+      type: boolean
+      scope: response
+      required: true
+      group: Content
+    - id: missing
+      title: What is missing?
+      type: text
+      scope: response
+      required: true
+      group: Content
+      show_if: {field: covers_main_points, any_of: [false]}
+    - id: no_padding
+      title: Is it free of unimportant details and repetition?
+      type: boolean
+      scope: response
+      required: true
+      group: Content
+    - id: coherent
+      title: Can you follow it without reading the source?
+      type: boolean
+      scope: response
+      required: true
+      group: Writing
+    - id: fluent
+      title: Is it free of language errors?
+      type: boolean
+      scope: response
+      required: true
+      group: Writing

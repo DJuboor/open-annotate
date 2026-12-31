@@ -1,0 +1,28 @@
+id: sound-events
+name: Sound events
+description: >-
+  Start and end of sounds in a recording, with the ten household classes of DESED, the dataset of
+  the DCASE challenge on sound event detection. Different sounds may overlap. Submit a recording
+  without any of them empty, as silence is a useful example too.
+modality: audio
+label_schema:
+  classes:
+    - id: speech
+      name: Speech
+      color: "#0072B2"
+      kinds: [segment]
+      description: >-
+        Mark from where you first hear the sound to where it ends, at least 0.25 seconds. Join two
+        parts of the same sound when the pause between them is shorter than 0.15 seconds.
+      attributes: &sound
+        - {id: background, name: In the background, type: boolean, default: false}
+        - {id: uncertain, name: I am not sure what it is, type: boolean, default: false}
+    - {id: dog, name: Dog, color: "#E69F00", kinds: [segment], attributes: *sound}
+    - {id: cat, name: Cat, color: "#009E73", kinds: [segment], attributes: *sound}
+    - {id: alarm_bell_ringing, name: "Alarm, bell or ringing", color: "#D55E00", kinds: [segment], description: "Doorbells, phones, alarm clocks, smoke detectors.", attributes: *sound}
+    - {id: dishes, name: Dishes, color: "#56B4E9", kinds: [segment], description: "Plates, pots and cutlery being moved.", attributes: *sound}
+    - {id: frying, name: Frying, color: "#CC79A7", kinds: [segment], attributes: *sound}
+    - {id: blender, name: Blender, color: "#F0E442", kinds: [segment], attributes: *sound}
+    - {id: running_water, name: Running water, color: "#78FFFF", kinds: [segment], attributes: *sound}
+    - {id: vacuum_cleaner, name: Vacuum cleaner, color: "#1E3CFF", kinds: [segment], attributes: *sound}
+    - {id: electric_shaver_toothbrush, name: Electric shaver or toothbrush, color: "#A53C2D", kinds: [segment], attributes: *sound}

@@ -1,0 +1,76 @@
+id: receipt-ocr
+name: OCR and receipts
+description: >-
+  Find text in photos and scans, type what it says, and link labels to values. The fields for
+  shops, line items and totals are close to those of the public CORD and SROIE receipt datasets.
+modality: image
+label_schema:
+  classes:
+    - id: merchant
+      name: Shop name
+      color: "#0072B2"
+      kinds: [bbox, polygon]
+      attributes: &text
+        - {id: text, name: Text exactly as printed, type: text, required: true, show_if: {field: illegible, any_of: [false]}}
+        - {id: illegible, name: Cannot be read, type: boolean, required: true, default: false}
+        - {id: handwritten, name: Handwritten, type: boolean, default: false}
+    - id: address
+      name: Address or contact
+      color: "#CC79A7"
+      kinds: [bbox, polygon]
+      attributes: *text
+    - id: date
+      name: Date and time
+      color: "#E69F00"
+      kinds: [bbox, polygon]
+      attributes: *text
+    - id: item_name
+      name: Item name
+      color: "#009E73"
+      kinds: [bbox, polygon]
+      description: One box per item, also when its name runs over two lines.
+      attributes: *text
+    - id: item_quantity
+      name: Item quantity
+      color: "#F0E442"
+      kinds: [bbox, polygon]
+      attributes: *text
+    - id: item_price
+      name: Item price
+      color: "#56B4E9"
+      kinds: [bbox, polygon]
+      description: The price for the whole line, not for one unit.
+      attributes: *text
+    - id: tax
+      name: Tax
+      color: "#A53C2D"
+      kinds: [bbox, polygon]
+      attributes: *text
+    - id: total
+      name: Total to pay
+      color: "#D55E00"
+      kinds: [bbox, polygon]
+      description: The final amount after tax and discounts. Not the subtotal or the cash given.
+      attributes: *text
+    - id: other_text
+      name: Other text
+      color: "#78FFFF"
+      kinds: [bbox, polygon]
+      description: Any other line you want read. Mark one box per line.
+      attributes: *text
+  relations:
+    - {id: quantity_of, name: Quantity of, source: [item_quantity], target: [item_name]}
+    - {id: price_of, name: Price of, source: [item_price], target: [item_name]}
+  questions:
+    - id: currency
+      title: Currency
+      type: text
+      help: The three-letter code, such as EUR or USD. Leave empty when the receipt does not show it.
+    - id: adds_up
+      title: Do the items and tax add up to the total?
+      type: select
+      help: A quick check for amounts that were read wrong.
+      options:
+        - {id: "yes", name: "Yes"}
+        - {id: "no", name: "No"}
+        - {id: unclear, name: Some amounts are missing}

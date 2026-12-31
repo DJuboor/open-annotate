@@ -1,0 +1,59 @@
+id: object-detection
+name: Object detection
+description: >-
+  Boxes around everyday objects. Classes use COCO names, so results compare with public models, and
+  the occluded, cut off and hard flags follow PASCAL VOC. A box marked as a group is ignored by
+  scores, as in COCO. Submit an image without any of them empty: a model learns from it as well.
+  Replace the classes with your own.
+modality: image
+label_schema:
+  classes:
+    - id: person
+      name: Person
+      color: "#0072B2"
+      kinds: [bbox]
+      description: Any visible part of a person, also in a mirror or on a bicycle. Box the visible part.
+      attributes: &flags
+        - {id: occluded, name: Partly hidden, type: boolean, default: false}
+        - {id: truncated, name: Cut off by the edge, type: boolean, default: false}
+        - {id: difficult, name: Hard to recognize without context, type: boolean, default: false}
+        - {id: crowd, name: Box holds a group, type: boolean, default: false}
+    - id: bicycle
+      name: Bicycle
+      color: "#E69F00"
+      kinds: [bbox]
+      description: The bicycle without its rider.
+      attributes: *flags
+    - id: car
+      name: Car
+      color: "#009E73"
+      kinds: [bbox]
+      description: Cars, vans, SUVs and pick-ups that carry people.
+      attributes: *flags
+    - id: motorcycle
+      name: Motorcycle
+      color: "#D55E00"
+      kinds: [bbox]
+      description: Motorcycles and scooters, without the rider.
+      attributes: *flags
+    - id: bus
+      name: Bus
+      color: "#56B4E9"
+      kinds: [bbox]
+      attributes: *flags
+    - id: truck
+      name: Truck
+      color: "#CC79A7"
+      kinds: [bbox]
+      description: Vehicles built to carry goods, with their trailer.
+      attributes: *flags
+    - id: dog
+      name: Dog
+      color: "#F0E442"
+      kinds: [bbox]
+      attributes: *flags
+    - id: cat
+      name: Cat
+      color: "#78FFFF"
+      kinds: [bbox]
+      attributes: *flags

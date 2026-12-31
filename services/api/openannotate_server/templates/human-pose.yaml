@@ -1,0 +1,65 @@
+id: human-pose
+name: Human pose
+description: >-
+  The 17 body points and 19 connections of COCO keypoints, so labels work with COCO pose models.
+  Left and right are those of the person, not of the picture.
+modality: image
+label_schema:
+  classes:
+    - id: person
+      name: Person
+      color: "#F0E442"
+      kinds: [keypoints, bbox]
+      description: >-
+        Mark a joint as hidden when something covers it and you can still tell where it is. Leave it
+        out when it is outside the image or you would have to guess. As in COCO, give people smaller
+        than about 32 by 32 pixels, and crowds, only a box.
+      attributes:
+        - id: pose
+          name: Pose
+          type: select
+          options:
+            - {id: standing, name: Standing or walking}
+            - {id: sitting, name: Sitting}
+            - {id: lying, name: Lying}
+            - {id: other, name: Something else}
+        - {id: crowd, name: People too close to separate, type: boolean, default: false}
+      skeleton:
+        points:
+          - {id: nose, name: Nose, color: "#FFFFFF"}
+          - {id: left_eye, name: Left eye, color: "#56B4E9"}
+          - {id: right_eye, name: Right eye, color: "#E69F00"}
+          - {id: left_ear, name: Left ear, color: "#56B4E9"}
+          - {id: right_ear, name: Right ear, color: "#E69F00"}
+          - {id: left_shoulder, name: Left shoulder, color: "#56B4E9"}
+          - {id: right_shoulder, name: Right shoulder, color: "#E69F00"}
+          - {id: left_elbow, name: Left elbow, color: "#56B4E9"}
+          - {id: right_elbow, name: Right elbow, color: "#E69F00"}
+          - {id: left_wrist, name: Left wrist, color: "#56B4E9"}
+          - {id: right_wrist, name: Right wrist, color: "#E69F00"}
+          - {id: left_hip, name: Left hip, color: "#56B4E9"}
+          - {id: right_hip, name: Right hip, color: "#E69F00"}
+          - {id: left_knee, name: Left knee, color: "#56B4E9"}
+          - {id: right_knee, name: Right knee, color: "#E69F00"}
+          - {id: left_ankle, name: Left ankle, color: "#56B4E9"}
+          - {id: right_ankle, name: Right ankle, color: "#E69F00"}
+        edges:
+          - [left_ankle, left_knee]
+          - [left_knee, left_hip]
+          - [right_ankle, right_knee]
+          - [right_knee, right_hip]
+          - [left_hip, right_hip]
+          - [left_shoulder, left_hip]
+          - [right_shoulder, right_hip]
+          - [left_shoulder, right_shoulder]
+          - [left_shoulder, left_elbow]
+          - [right_shoulder, right_elbow]
+          - [left_elbow, left_wrist]
+          - [right_elbow, right_wrist]
+          - [left_eye, right_eye]
+          - [nose, left_eye]
+          - [nose, right_eye]
+          - [left_eye, left_ear]
+          - [right_eye, right_ear]
+          - [left_ear, left_shoulder]
+          - [right_ear, right_shoulder]

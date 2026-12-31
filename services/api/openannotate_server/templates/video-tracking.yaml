@@ -1,0 +1,95 @@
+id: video-tracking
+name: Video tracking
+description: >-
+  Follow people and vehicles through a video with one track each, and mark when things happen.
+  Rules for identity and hidden objects follow the MOT Challenge.
+modality: video
+label_schema:
+  classes:
+    - id: person
+      name: Person
+      color: "#0072B2"
+      kinds: [bbox]
+      description: >-
+        Keep one track per person. Mark them as hidden while something is in front of them, and
+        continue the same track when you are sure it is them. End the track when they leave the
+        picture: whoever comes back gets a new one. Set Not scored for people who sit, lie or ride
+        a vehicle, because the MOT Challenge counts only those on foot.
+      attributes:
+        - id: visibility
+          name: Visible
+          type: select
+          per_frame: true
+          options: &visibility
+            - {id: full, name: Completely}
+            - {id: partly, name: More than half}
+            - {id: barely, name: Less than half}
+        - id: activity
+          name: Activity
+          type: select
+          per_frame: true
+          options:
+            - {id: standing, name: Standing}
+            - {id: walking, name: Walking}
+            - {id: running, name: Running}
+            - {id: sitting, name: Sitting or lying}
+        - id: ignore
+          name: Not scored
+          type: boolean
+          default: false
+    - id: vehicle
+      name: Vehicle
+      color: "#E69F00"
+      kinds: [bbox]
+      attributes:
+        - id: vehicle_type
+          name: Type
+          type: select
+          required: true
+          options:
+            - {id: car, name: Car}
+            - {id: truck, name: Truck}
+            - {id: bus, name: Bus}
+            - {id: motorcycle, name: Motorcycle}
+            - {id: bicycle, name: Bicycle}
+            - {id: other, name: Other}
+        - {id: visibility, name: Visible, type: select, per_frame: true, options: *visibility}
+        - {id: moving, name: Moving, type: boolean, per_frame: true}
+    - id: carried_object
+      name: Bag or carried object
+      color: "#009E73"
+      kinds: [bbox]
+      attributes:
+        - {id: visibility, name: Visible, type: select, per_frame: true, options: *visibility}
+    - id: ignore_region
+      name: Area that is not scored
+      color: "#CC79A7"
+      kinds: [bbox]
+      description: >-
+        A crowd in which nobody can be told apart, a reflection, or people in a picture. Trackers are
+        neither rewarded nor punished for what they find in it.
+      attributes:
+        - {id: ignore, name: Not scored, type: boolean, default: true}
+    - id: event
+      name: Event
+      color: "#D55E00"
+      kinds: [segment]
+      description: From the first to the last frame in which you can see it happen.
+      attributes:
+        - id: event_type
+          name: What happens
+          type: select
+          required: true
+          options:
+            - {id: enter, name: Somebody enters}
+            - {id: leave, name: Somebody leaves}
+            - {id: interaction, name: People interact}
+            - {id: fall, name: Somebody falls}
+            - {id: other, name: Something else}
+        - {id: note, name: Describe it, type: text, required: true, show_if: {field: event_type, any_of: [other]}}
+  relations:
+    - {id: carries, name: Carries, source: [person], target: [carried_object]}
+  questions:
+    - id: camera
+      title: Does the camera move?
+      type: boolean

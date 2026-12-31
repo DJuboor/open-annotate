@@ -1,0 +1,78 @@
+id: retrieval-groundedness
+name: Retrieval and groundedness
+description: >-
+  Evaluate retrieval-augmented generation in its parts: is each document relevant, were they enough
+  to answer, and does the answer stick to them. Tells you whether to fix the search or the model.
+modality: chat
+label_schema:
+  classes:
+    - id: unsupported_claim
+      name: Claim without support
+      color: "#D55E00"
+      kinds: [span]
+      description: Mark the claim in the response, one label per claim.
+      attributes:
+        - id: reason
+          name: Why
+          type: select
+          required: true
+          options:
+            - {id: contradicted, name: The documents say something else}
+            - {id: not_found, name: The documents do not say it}
+    - {id: evidence, name: Evidence, color: "#0072B2", kinds: [span], description: The passage in a document that answers the question.}
+  relations:
+    - {id: contradicts, name: Contradicts, source: [evidence], target: [unsupported_claim]}
+  questions:
+    - id: relevant
+      title: Does this document help to answer the question?
+      type: boolean
+      scope: context
+      required: true
+      group: Each document
+      help: Yes when it holds at least a part of the answer. The same topic alone is not enough.
+    - id: complete_answer
+      title: Does it hold the complete answer?
+      type: boolean
+      scope: context
+      required: true
+      group: Each document
+      show_if: {field: relevant, any_of: [true]}
+    - id: sufficient
+      title: Do the documents together hold the complete answer?
+      type: boolean
+      required: true
+      group: All documents
+    - id: grounded
+      title: Is every claim supported by the documents?
+      type: boolean
+      scope: response
+      required: true
+      group: Each response
+      help: Use only the documents. A true claim that they do not support still counts as no.
+    - id: answers
+      title: Does it answer the question?
+      type: select
+      scope: response
+      required: true
+      group: Each response
+      options:
+        - {id: "yes", name: "Yes"}
+        - {id: partly, name: Partly}
+        - {id: "no", name: "No"}
+        - {id: declined, name: Says that it cannot answer from the documents}
+    - id: decline_right
+      title: Is it true that the documents do not hold the answer?
+      type: boolean
+      scope: response
+      required: true
+      group: Each response
+      show_if: {field: answers, any_of: [declined]}
+    - id: citations
+      title: Do the citations point to the right documents?
+      type: select
+      scope: response
+      group: Each response
+      options:
+        - {id: "yes", name: All of them}
+        - {id: some_wrong, name: Some are wrong}
+        - {id: none_given, name: It cites nothing}

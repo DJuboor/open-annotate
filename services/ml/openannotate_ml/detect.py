@@ -1,0 +1,151 @@
+"""Finding objects by name, and what looks like an example, with MM Grounding DINO."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+from PIL import Image
+from torchvision.ops import batched_nms, nms
+from transformers import AutoModelForZeroShotObjectDetection, AutoTokenizer
+
+from openannotate_ml import alike
+from openannotate_ml.runtime import Runtime
+
+_SHORT_SIDE, _LONG_SIDE = 800, 1333  # what the model was trained on
+_SAME_OBJECT = 0.6  # boxes of one class that overlap more than this are one object
+_SAME_PLACE = 0.85  # boxes of any classes that overlap more than this are one, too
+_MOST_TOKENS = 200  # of all names together; the model reads up to 256
+
+
+@dataclass(frozen=True)
+class Found:
+    """An object: which of the names it is, and its box as shares of the image, 0 to 1."""
+
+    name: int
+    box: tuple[float, float, float, float]  # x, y, w, h
+    confidence: float
+
+
+class Detector:
+    """MM Grounding DINO. It reads the names as one text, and scores each box for each word."""
+
+    def __init__(self, runtime: Runtime, folder: Path, device: torch.device) -> None:
+        self._runtime = runtime
+        self._device = device
+        model = AutoModelForZeroShotObjectDetection.from_pretrained(folder)
+        self._model = model.to(device).eval()
+        self._tokenizer = AutoTokenizer.from_pretrained(folder)
+        self._mean = torch.tensor([0.485, 0.456, 0.406], device=device).view(3, 1, 1)
+        self._deviation = torch.tensor([0.229, 0.224, 0.225], device=device).view(3, 1, 1)
+
+    def __call__(
+        self, image: Image.Image, names: Sequence[str], min_confidence: float
+    ) -> list[Found]:
+        """Return the objects in an image that have one of the names, the surest first."""
+        pixels = self._pixels(image)
+        boxes, scores, owners = [], [], []
+        for text, spans in self._texts(names):
+            box, score, _ = self._runtime.compute(lambda text=text: self._look(pixels, text))
+            for name, first, last in spans:
+                boxes.append(box)
+                scores.append(score[:, first:last].amax(1))
+                owners.append(torch.full((len(box),), name))
+        box, score, owner = torch.cat(boxes), torch.cat(scores), torch.cat(owners)
+        sure = score >= min_confidence
+        box, score, owner = box[sure], score[sure], owner[sure]
+        keep = objects_in(box, score, owner)
+        return [
+            Found(int(n), (x0, y0, x1 - x0, y1 - y0), float(s))
+            for n, (x0, y0, x1, y1), s in zip(
+                owner[keep], box[keep].tolist(), score[keep], strict=True
+            )
+        ]
+
+    def like(self, image: Image.Image, name: str, examples: alike.Floats) -> list[Found]:
+        """Return what looks like the examples, which are boxes from corner to corner in pixels.
+
+        The confidence is 0.5 for what is just sure enough to be shown first.
+        """
+        [(text, spans)] = self._texts([name, "object"])
+        end_of_name = spans[0][2] if len(spans) > 1 else 1  # a name may have no word in it
+        middles = (examples[:, :2] + examples[:, 2:]) / 2
+        known = None
+        boxes, scores = [], []
+        for part in alike.parts_for(examples[-1], image.size):
+            pixels = self._pixels(image.crop(part))
+            said = self._runtime.compute(lambda pixels=pixels: self._look(pixels, text))
+            box, score, looks = said
+            low, high = np.array(part[:2]), np.array(part[2:])
+            seen = alike.Seen(
+                boxes=box.double().numpy() * np.tile(high - low, 2) + np.tile(low, 2),
+                names=score[:, 1 : max(2, end_of_name)].amax(1).double().numpy(),
+                things=score[:, 1:-1].amax(1).double().numpy(),
+                looks=looks.double().numpy(),
+            )
+            if known is None:
+                here = ((middles >= low) & (middles <= high)).all(axis=1)
+                known = alike.likeness(seen, examples[here])
+            whole = alike.wholly_in(seen.boxes, part, image.size)
+            boxes.append(seen.boxes[whole])
+            scores.append(alike.scores(seen, known)[whole])
+        every = np.concatenate(boxes)
+        left, sure = alike.best_of(every, np.concatenate(scores), examples)
+        shares = every[left] / np.tile(image.size, 2)
+        return [
+            Found(0, (x0, y0, x1 - x0, y1 - y0), confidence)
+            for (x0, y0, x1, y1), confidence in zip(shares.tolist(), sure.tolist(), strict=True)
+        ]
+
+    def _pixels(self, image: Image.Image) -> torch.Tensor:
+        """Return an image in the size and the colors that the model was trained on."""
+        scale = min(_SHORT_SIDE / min(image.size), _LONG_SIDE / max(image.size))
+        size = [max(32, round(side * scale)) for side in image.size]
+        small = image.resize((size[0], size[1]), Image.Resampling.BILINEAR, reducing_gap=2)
+        pixels = torch.from_numpy(np.array(small)).to(self._device).permute(2, 0, 1).float() / 255
+        return ((pixels - self._mean) / self._deviation)[None]
+
+    def _look(
+        self, pixels: torch.Tensor, text: list[int]
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Return the corners of all boxes, their score for each token, and how each one looks."""
+        tokens = torch.tensor([text], device=self._device)
+        output = self._model(
+            pixel_values=pixels,
+            input_ids=tokens,
+            token_type_ids=torch.zeros_like(tokens),
+            attention_mask=torch.ones_like(tokens),
+        )
+        center, size = output.pred_boxes[0].float().cpu().split(2, dim=1)
+        corners = torch.cat([center - size / 2, center + size / 2], dim=1).clamp(0, 1)
+        looks = output.last_hidden_state[0].float().cpu()
+        return corners, output.logits[0].float().sigmoid().cpu(), looks
+
+    def _texts(self, names: Sequence[str]) -> list[tuple[list[int], list[tuple[int, int, int]]]]:
+        """Join names to texts like "person . traffic light .", as many as fit in each.
+
+        Returns, for each text, its tokens and where each name is: (name, first, last).
+        """
+        begin, stop, end = self._tokenizer.convert_tokens_to_ids(["[CLS]", ".", "[SEP]"])
+        texts: list[tuple[list[int], list[tuple[int, int, int]]]] = []
+        for number, name in enumerate(names):
+            words = self._tokenizer(name.lower().replace(".", " "), add_special_tokens=False)
+            tokens = words.input_ids[: _MOST_TOKENS - 3]
+            if not tokens:
+                continue
+            if not texts or len(texts[-1][0]) + len(tokens) + 2 > _MOST_TOKENS:
+                texts.append(([begin], []))
+            text, spans = texts[-1]
+            spans.append((number, len(text), len(text) + len(tokens)))
+            text += [*tokens, stop]
+        return [([*text, end], spans) for text, spans in texts]
+
+
+def objects_in(box: torch.Tensor, score: torch.Tensor, owner: torch.Tensor) -> torch.Tensor:
+    """Return which boxes are objects of their own, the surest first.
+
+    What two names were found for at the same place is one object, with the name that fits better.
+    """
+    keep = batched_nms(box, score, owner, _SAME_OBJECT)
+    return keep[nms(box[keep], score[keep], _SAME_PLACE)]

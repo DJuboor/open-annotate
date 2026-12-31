@@ -1,0 +1,78 @@
+{
+  "read_on": "2026-12-26",
+  "region": "us-east-1",
+  "one_server": 43.1649,
+  "one_server_people": 60,
+  "model_server": 595.504,
+  "file_gb_month": 0.023,
+  "download_gb": 0.09,
+  "free_downloads_gb": 100,
+  "sizes": {
+    "small": {
+      "parts": {
+        "database": 53.2,
+        "web": 31.2659,
+        "worker": 31.2659,
+        "files": 2.3,
+        "downloads": 0.0,
+        "load balancer": 22.265,
+        "NAT gateway": 0.0,
+        "public addresses": 14.6,
+        "logs, secrets, alarms": 3.3000000000000003
+      },
+      "usage": {
+        "files_gb": 100,
+        "downloads_gb": 50,
+        "nat_gb": 0,
+        "logs_gb": 2,
+        "load_balancer_units": 1,
+        "database_vcpu": 0.4
+      },
+      "people": 130
+    },
+    "medium": {
+      "parts": {
+        "database": 292.01,
+        "web": 120.2018,
+        "worker": 60.1009,
+        "files": 23.0,
+        "downloads": 36.0,
+        "load balancer": 22.265,
+        "NAT gateway": 35.1,
+        "public addresses": 10.95,
+        "logs, secrets, alarms": 7.3
+      },
+      "usage": {
+        "files_gb": 1000,
+        "downloads_gb": 500,
+        "nat_gb": 50,
+        "logs_gb": 10,
+        "load_balancer_units": 1,
+        "database_vcpu": 2
+      },
+      "people": 530
+    },
+    "large": {
+      "parts": {
+        "database": 812.88,
+        "web": 353.3127,
+        "worker": 235.5418,
+        "files": 230.0,
+        "downloads": 261.0,
+        "load balancer": 33.945,
+        "NAT gateway": 74.7,
+        "public addresses": 14.6,
+        "logs, secrets, alarms": 22.3
+      },
+      "usage": {
+        "files_gb": 10000,
+        "downloads_gb": 3000,
+        "nat_gb": 200,
+        "logs_gb": 40,
+        "load_balancer_units": 3,
+        "database_vcpu": 4
+      },
+      "people": 1600
+    }
+  }
+}

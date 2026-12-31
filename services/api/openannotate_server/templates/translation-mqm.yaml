@@ -1,0 +1,93 @@
+id: translation-mqm
+name: Translation errors (MQM)
+description: >-
+  Mark and grade each error in a translation. Error categories and severities are those of MQM as
+  used for WMT since 2021, usually scored 5 for major, 1 for minor, 0.1 for minor punctuation and 25
+  for a non-translation.
+  Give the source as a message and each translation as a response.
+modality: chat
+label_schema:
+  classes:
+    - id: accuracy
+      name: Accuracy
+      color: "#D55E00"
+      kinds: [span]
+      description: The translation does not say what the source says. Mark an omission in the source.
+      attributes:
+        - id: error
+          name: Error
+          type: select
+          required: true
+          options:
+            - {id: mistranslation, name: Mistranslation}
+            - {id: addition, name: Adds something}
+            - {id: omission, name: Leaves something out}
+            - {id: untranslated, name: Left untranslated}
+        - &severity
+          id: severity
+          name: Severity
+          type: select
+          required: true
+          options:
+            - {id: major, name: Major, description: Confuses or misleads the reader}
+            - {id: minor, name: Minor, description: Noticeable but the meaning is clear}
+            - {id: neutral, name: Neutral, description: "Not an error, but you would write it differently"}
+    - id: fluency
+      name: Fluency
+      color: "#0072B2"
+      kinds: [span]
+      description: A language error you would see without knowing the source.
+      attributes:
+        - id: error
+          name: Error
+          type: select
+          required: true
+          options:
+            - {id: grammar, name: Grammar}
+            - {id: spelling, name: Spelling}
+            - {id: punctuation, name: Punctuation}
+            - {id: register, name: Too formal or informal}
+            - {id: inconsistency, name: Inconsistent}
+            - {id: encoding, name: Broken characters}
+        - *severity
+    - id: terminology
+      name: Terminology
+      color: "#E69F00"
+      kinds: [span]
+      attributes:
+        - id: error
+          name: Error
+          type: select
+          required: true
+          options:
+            - {id: inappropriate, name: Not the term used in this field}
+            - {id: inconsistent, name: Same term translated differently}
+        - *severity
+    - {id: style, name: Awkward style, color: "#009E73", kinds: [span], description: "Correct, but nobody would say it this way.", attributes: [*severity]}
+    - id: locale
+      name: Local conventions
+      color: "#CC79A7"
+      kinds: [span]
+      attributes:
+        - id: error
+          name: Format of
+          type: select
+          required: true
+          options:
+            - {id: date, name: Date}
+            - {id: time, name: Time}
+            - {id: currency, name: Currency}
+            - {id: name, name: Name}
+            - {id: address, name: Address}
+            - {id: telephone, name: Telephone number}
+        - *severity
+    - {id: other, name: Other error, color: "#56B4E9", kinds: [span], attributes: [*severity]}
+    - {id: source_error, name: Error in the source, color: "#F0E442", kinds: [span], description: Mark it in the source. It does not count against the translation.}
+    - {id: non_translation, name: Not a translation, color: "#A53C2D", kinds: [span], description: "Mark the whole text when it has nothing to do with the source. Use at most once, without other errors."}
+  questions:
+    - id: checked
+      title: Did you compare the whole text?
+      type: boolean
+      scope: response
+      required: true
+      help: A translation without marked errors counts as perfect, so confirm that you read it to the end.

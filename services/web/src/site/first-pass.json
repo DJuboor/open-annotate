@@ -1,0 +1,495 @@
+{
+  "questions": 3080,
+  "topics": 77,
+  "learned_from": 10003,
+  "points": [
+    {
+      "threshold": 0.9992,
+      "share": 0.0065,
+      "compared": 20,
+      "agreed": 20,
+      "low": 0.8389,
+      "high": 1.0
+    },
+    {
+      "threshold": 0.9983,
+      "share": 0.0227,
+      "compared": 70,
+      "agreed": 70,
+      "low": 0.948,
+      "high": 1.0
+    },
+    {
+      "threshold": 0.997,
+      "share": 0.0393,
+      "compared": 121,
+      "agreed": 121,
+      "low": 0.9692,
+      "high": 1.0
+    },
+    {
+      "threshold": 0.9955,
+      "share": 0.0558,
+      "compared": 172,
+      "agreed": 171,
+      "low": 0.9678,
+      "high": 0.999
+    },
+    {
+      "threshold": 0.9942,
+      "share": 0.0724,
+      "compared": 223,
+      "agreed": 222,
+      "low": 0.975,
+      "high": 0.9992
+    },
+    {
+      "threshold": 0.9932,
+      "share": 0.0896,
+      "compared": 276,
+      "agreed": 275,
+      "low": 0.9798,
+      "high": 0.9994
+    },
+    {
+      "threshold": 0.9915,
+      "share": 0.1065,
+      "compared": 328,
+      "agreed": 326,
+      "low": 0.978,
+      "high": 0.9983
+    },
+    {
+      "threshold": 0.9899,
+      "share": 0.1231,
+      "compared": 379,
+      "agreed": 377,
+      "low": 0.981,
+      "high": 0.9986
+    },
+    {
+      "threshold": 0.988,
+      "share": 0.1399,
+      "compared": 431,
+      "agreed": 429,
+      "low": 0.9832,
+      "high": 0.9987
+    },
+    {
+      "threshold": 0.9863,
+      "share": 0.1562,
+      "compared": 481,
+      "agreed": 479,
+      "low": 0.985,
+      "high": 0.9989
+    },
+    {
+      "threshold": 0.9839,
+      "share": 0.1727,
+      "compared": 532,
+      "agreed": 530,
+      "low": 0.9864,
+      "high": 0.999
+    },
+    {
+      "threshold": 0.9818,
+      "share": 0.1896,
+      "compared": 584,
+      "agreed": 581,
+      "low": 0.985,
+      "high": 0.9983
+    },
+    {
+      "threshold": 0.9793,
+      "share": 0.2062,
+      "compared": 635,
+      "agreed": 632,
+      "low": 0.9862,
+      "high": 0.9984
+    },
+    {
+      "threshold": 0.9769,
+      "share": 0.2227,
+      "compared": 686,
+      "agreed": 683,
+      "low": 0.9872,
+      "high": 0.9985
+    },
+    {
+      "threshold": 0.974,
+      "share": 0.2393,
+      "compared": 737,
+      "agreed": 734,
+      "low": 0.9881,
+      "high": 0.9986
+    },
+    {
+      "threshold": 0.9707,
+      "share": 0.2558,
+      "compared": 788,
+      "agreed": 785,
+      "low": 0.9889,
+      "high": 0.9987
+    },
+    {
+      "threshold": 0.9672,
+      "share": 0.2727,
+      "compared": 840,
+      "agreed": 837,
+      "low": 0.9896,
+      "high": 0.9988
+    },
+    {
+      "threshold": 0.9642,
+      "share": 0.2893,
+      "compared": 891,
+      "agreed": 888,
+      "low": 0.9901,
+      "high": 0.9989
+    },
+    {
+      "threshold": 0.9603,
+      "share": 0.3055,
+      "compared": 941,
+      "agreed": 938,
+      "low": 0.9907,
+      "high": 0.9989
+    },
+    {
+      "threshold": 0.9559,
+      "share": 0.3221,
+      "compared": 992,
+      "agreed": 989,
+      "low": 0.9911,
+      "high": 0.999
+    },
+    {
+      "threshold": 0.951,
+      "share": 0.3386,
+      "compared": 1043,
+      "agreed": 1038,
+      "low": 0.9888,
+      "high": 0.998
+    },
+    {
+      "threshold": 0.947,
+      "share": 0.3552,
+      "compared": 1094,
+      "agreed": 1089,
+      "low": 0.9893,
+      "high": 0.998
+    },
+    {
+      "threshold": 0.9427,
+      "share": 0.3718,
+      "compared": 1145,
+      "agreed": 1140,
+      "low": 0.9898,
+      "high": 0.9981
+    },
+    {
+      "threshold": 0.9356,
+      "share": 0.3883,
+      "compared": 1196,
+      "agreed": 1191,
+      "low": 0.9903,
+      "high": 0.9982
+    },
+    {
+      "threshold": 0.9286,
+      "share": 0.4049,
+      "compared": 1247,
+      "agreed": 1242,
+      "low": 0.9906,
+      "high": 0.9983
+    },
+    {
+      "threshold": 0.9216,
+      "share": 0.4214,
+      "compared": 1298,
+      "agreed": 1293,
+      "low": 0.991,
+      "high": 0.9984
+    },
+    {
+      "threshold": 0.9165,
+      "share": 0.4377,
+      "compared": 1348,
+      "agreed": 1343,
+      "low": 0.9913,
+      "high": 0.9984
+    },
+    {
+      "threshold": 0.9094,
+      "share": 0.4542,
+      "compared": 1399,
+      "agreed": 1394,
+      "low": 0.9917,
+      "high": 0.9985
+    },
+    {
+      "threshold": 0.9022,
+      "share": 0.4708,
+      "compared": 1450,
+      "agreed": 1444,
+      "low": 0.991,
+      "high": 0.9981
+    },
+    {
+      "threshold": 0.894,
+      "share": 0.4873,
+      "compared": 1501,
+      "agreed": 1493,
+      "low": 0.9895,
+      "high": 0.9973
+    },
+    {
+      "threshold": 0.8847,
+      "share": 0.5039,
+      "compared": 1552,
+      "agreed": 1543,
+      "low": 0.989,
+      "high": 0.9969
+    },
+    {
+      "threshold": 0.8746,
+      "share": 0.5205,
+      "compared": 1603,
+      "agreed": 1591,
+      "low": 0.987,
+      "high": 0.9957
+    },
+    {
+      "threshold": 0.8645,
+      "share": 0.537,
+      "compared": 1654,
+      "agreed": 1640,
+      "low": 0.9858,
+      "high": 0.995
+    },
+    {
+      "threshold": 0.8539,
+      "share": 0.5536,
+      "compared": 1705,
+      "agreed": 1689,
+      "low": 0.9848,
+      "high": 0.9942
+    },
+    {
+      "threshold": 0.8397,
+      "share": 0.5701,
+      "compared": 1756,
+      "agreed": 1738,
+      "low": 0.9839,
+      "high": 0.9935
+    },
+    {
+      "threshold": 0.8297,
+      "share": 0.5864,
+      "compared": 1806,
+      "agreed": 1785,
+      "low": 0.9823,
+      "high": 0.9924
+    },
+    {
+      "threshold": 0.8174,
+      "share": 0.6032,
+      "compared": 1858,
+      "agreed": 1835,
+      "low": 0.9815,
+      "high": 0.9917
+    },
+    {
+      "threshold": 0.8045,
+      "share": 0.6198,
+      "compared": 1909,
+      "agreed": 1884,
+      "low": 0.9807,
+      "high": 0.9911
+    },
+    {
+      "threshold": 0.7893,
+      "share": 0.6364,
+      "compared": 1960,
+      "agreed": 1933,
+      "low": 0.98,
+      "high": 0.9905
+    },
+    {
+      "threshold": 0.774,
+      "share": 0.6529,
+      "compared": 2011,
+      "agreed": 1980,
+      "low": 0.9782,
+      "high": 0.9891
+    },
+    {
+      "threshold": 0.7566,
+      "share": 0.6695,
+      "compared": 2062,
+      "agreed": 2029,
+      "low": 0.9776,
+      "high": 0.9886
+    },
+    {
+      "threshold": 0.7376,
+      "share": 0.686,
+      "compared": 2113,
+      "agreed": 2074,
+      "low": 0.9749,
+      "high": 0.9865
+    },
+    {
+      "threshold": 0.716,
+      "share": 0.7026,
+      "compared": 2164,
+      "agreed": 2119,
+      "low": 0.9723,
+      "high": 0.9844
+    },
+    {
+      "threshold": 0.6888,
+      "share": 0.7188,
+      "compared": 2214,
+      "agreed": 2167,
+      "low": 0.9719,
+      "high": 0.984
+    },
+    {
+      "threshold": 0.6679,
+      "share": 0.7354,
+      "compared": 2265,
+      "agreed": 2215,
+      "low": 0.971,
+      "high": 0.9832
+    },
+    {
+      "threshold": 0.644,
+      "share": 0.7519,
+      "compared": 2316,
+      "agreed": 2260,
+      "low": 0.9687,
+      "high": 0.9813
+    },
+    {
+      "threshold": 0.6225,
+      "share": 0.7685,
+      "compared": 2367,
+      "agreed": 2304,
+      "low": 0.9661,
+      "high": 0.9791
+    },
+    {
+      "threshold": 0.5958,
+      "share": 0.7851,
+      "compared": 2418,
+      "agreed": 2346,
+      "low": 0.9627,
+      "high": 0.9763
+    },
+    {
+      "threshold": 0.5616,
+      "share": 0.8019,
+      "compared": 2470,
+      "agreed": 2387,
+      "low": 0.9585,
+      "high": 0.9728
+    },
+    {
+      "threshold": 0.5302,
+      "share": 0.8185,
+      "compared": 2521,
+      "agreed": 2426,
+      "low": 0.9542,
+      "high": 0.9691
+    },
+    {
+      "threshold": 0.5041,
+      "share": 0.8351,
+      "compared": 2572,
+      "agreed": 2458,
+      "low": 0.947,
+      "high": 0.963
+    },
+    {
+      "threshold": 0.4698,
+      "share": 0.8516,
+      "compared": 2623,
+      "agreed": 2496,
+      "low": 0.9427,
+      "high": 0.9592
+    },
+    {
+      "threshold": 0.4403,
+      "share": 0.8679,
+      "compared": 2673,
+      "agreed": 2534,
+      "low": 0.9389,
+      "high": 0.9558
+    },
+    {
+      "threshold": 0.4076,
+      "share": 0.8844,
+      "compared": 2724,
+      "agreed": 2566,
+      "low": 0.9326,
+      "high": 0.9502
+    },
+    {
+      "threshold": 0.371,
+      "share": 0.901,
+      "compared": 2775,
+      "agreed": 2603,
+      "low": 0.9284,
+      "high": 0.9464
+    },
+    {
+      "threshold": 0.332,
+      "share": 0.9175,
+      "compared": 2826,
+      "agreed": 2630,
+      "low": 0.9207,
+      "high": 0.9394
+    },
+    {
+      "threshold": 0.2915,
+      "share": 0.9341,
+      "compared": 2877,
+      "agreed": 2658,
+      "low": 0.9136,
+      "high": 0.933
+    },
+    {
+      "threshold": 0.2509,
+      "share": 0.9506,
+      "compared": 2928,
+      "agreed": 2691,
+      "low": 0.9086,
+      "high": 0.9284
+    },
+    {
+      "threshold": 0.2021,
+      "share": 0.9672,
+      "compared": 2979,
+      "agreed": 2718,
+      "low": 0.9017,
+      "high": 0.922
+    },
+    {
+      "threshold": 0.1458,
+      "share": 0.9838,
+      "compared": 3030,
+      "agreed": 2742,
+      "low": 0.894,
+      "high": 0.9149
+    },
+    {
+      "threshold": 0.044,
+      "share": 1.0,
+      "compared": 3080,
+      "agreed": 2754,
+      "low": 0.8828,
+      "high": 0.9045
+    }
+  ]
+}

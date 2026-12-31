@@ -1,0 +1,70 @@
+id: speech-transcription
+name: Speech transcription with speakers
+description: >-
+  Who speaks when, and what they say. One segment per turn, with the transcript in it. Works for
+  speech recognition and for telling speakers apart.
+modality: audio
+label_schema:
+  classes:
+    - {id: speakers, name: Speakers, color: "#0072B2", kinds: [], interchangeable: true}
+    - id: speaker_1
+      name: Speaker 1
+      color: "#0072B2"
+      kinds: [segment]
+      parent: speakers
+      description: >-
+        Give each voice its own speaker for the whole recording. Start a new segment after a pause of
+        about half a second, and mark "mm-hm" too while somebody else speaks. Write what is said, with
+        filler words, numbers as words, spelled letters as T_N_O_, and a dash after a word that is cut
+        off, as in "tomor-". What is no word is a tag: [laughter], [cough], [breath], [noise], and (??)
+        for what nobody can understand.
+      attributes: &speech
+        - {id: unintelligible, name: Parts cannot be understood, type: boolean, default: false}
+        - id: language
+          name: Language
+          type: text
+    - {id: speaker_2, name: Speaker 2, color: "#E69F00", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_3, name: Speaker 3, color: "#009E73", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_4, name: Speaker 4, color: "#D55E00", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_5, name: Speaker 5, color: "#F0E442", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_6, name: Speaker 6, color: "#85324E", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_7, name: Speaker 7, color: "#3F05B3", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_8, name: Speaker 8, color: "#B938FA", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_9, name: Speaker 9, color: "#74FBFB", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_10, name: Speaker 10, color: "#E6BCC0", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_11, name: Speaker 11, color: "#81D879", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_12, name: Speaker 12, color: "#324785", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_13, name: Speaker 13, color: "#9482ED", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_14, name: Speaker 14, color: "#B14384", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_15, name: Speaker 15, color: "#D10516", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_16, name: Speaker 16, color: "#E6E6BC", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_17, name: Speaker 17, color: "#A5D1FD", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_18, name: Speaker 18, color: "#2D06EF", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_19, name: Speaker 19, color: "#FB5664", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: speaker_20, name: Speaker 20, color: "#D105C0", kinds: [segment], parent: speakers, attributes: *speech}
+    - {id: other_speaker, name: Another speaker, color: "#CC79A7", kinds: [segment], description: "Voices in the background that nobody has to tell apart.", attributes: *speech}
+    - id: non_speech
+      name: Sound without speech
+      color: "#56B4E9"
+      kinds: [segment]
+      description: Only what matters for understanding. Leave silence unmarked.
+      attributes:
+        - id: sound
+          name: Sound
+          type: select
+          required: true
+          options:
+            - {id: laughter, name: Laughter}
+            - {id: music, name: Music}
+            - {id: noise, name: Noise}
+            - {id: cough, name: Cough or breath}
+            - {id: beep, name: Beep or removed speech}
+  questions:
+    - id: usable
+      title: Is most of the speech clear enough to transcribe?
+      type: boolean
+      required: true
+    - id: personal_data
+      title: Does anybody mention personal data?
+      type: boolean
+      help: "Full names with an address, account or phone numbers, health details."

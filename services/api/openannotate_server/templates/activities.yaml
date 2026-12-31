@@ -1,0 +1,48 @@
+id: activities
+name: Activities from sensors
+description: >-
+  What a person who wears motion sensors does, from start to end and without gaps. The classes are
+  those of HARTH and of most data for recognizing activities.
+modality: series
+label_schema:
+  classes:
+    - id: walking
+      name: Walking
+      color: "#0072B2"
+      kinds: [segment]
+      description: At least three steps in one direction.
+    - id: running
+      name: Running
+      color: "#D55E00"
+      kinds: [segment]
+      description: Both feet leave the ground in every step.
+    - id: stairs_up
+      name: Stairs up
+      color: "#009E73"
+      kinds: [segment]
+    - id: stairs_down
+      name: Stairs down
+      color: "#78FFFF"
+      kinds: [segment]
+    - id: standing
+      name: Standing
+      color: "#E69F00"
+      kinds: [segment]
+      description: Upright. Small steps on the spot belong to it.
+    - id: sitting
+      name: Sitting
+      color: "#CC79A7"
+      kinds: [segment]
+    - id: lying
+      name: Lying
+      color: "#1E3CFF"
+      kinds: [segment]
+    - id: cycling
+      name: Cycling
+      color: "#F0E442"
+      kinds: [segment]
+    - id: other
+      name: Something else
+      color: "#A53C2D"
+      kinds: [segment]
+      description: "None of these, or a sensor that slipped or was taken off."

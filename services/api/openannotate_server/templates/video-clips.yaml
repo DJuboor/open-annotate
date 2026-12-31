@@ -1,0 +1,121 @@
+id: video-clips
+name: Clips for training video models
+description: >-
+  Sort short clips before a model learns from them: is it one shot, how does the camera move, what
+  lies on top of the picture, and is every word of the caption true.
+modality: video
+label_schema:
+  classes:
+    - id: cut
+      name: Cut
+      color: "#D55E00"
+      kinds: [segment]
+      description: >-
+        For a hard cut, mark the first frame of the new shot. For a fade or dissolve, mark from the
+        first frame that changes to the last.
+  questions:
+    - id: caption_fits
+      title: Does the caption say what happens?
+      type: select
+      group: Caption
+      help: Leave this open when the clip came without a caption.
+      options:
+        - {id: fits, name: "Yes, every word is true and nothing important is missing"}
+        - {id: incomplete, name: "True, but something important is missing"}
+        - {id: wrong, name: Something in it is not true}
+        - {id: unrelated, name: It is about something else}
+    - id: caption
+      title: Caption
+      type: text
+      required: true
+      group: Caption
+      help: >-
+        Who or what, what it does, where, then the camera. One to three sentences in the present
+        tense, only what can be seen. Correct the caption that is there, or write one.
+    - id: shots
+      title: Is this one shot?
+      type: select
+      required: true
+      group: Shot
+      help: A shot is what one camera recorded without a break. Mark every cut you find.
+      options:
+        - {id: one, name: One shot}
+        - {id: several, name: Several shots}
+        - {id: no_shot, name: No filmed or animated scene, description: "Slides, a title or a still picture"}
+    - id: camera
+      title: How does the camera move?
+      type: multiselect
+      required: true
+      group: Shot
+      show_if: {field: shots, any_of: [one]}
+      help: >-
+        Choose every movement you can see. When the camera travels, near things pass far ones. When
+        it only turns or zooms, they do not. Left and right are those of the camera.
+      options:
+        - {id: static, name: Static, description: It does not move at all}
+        - {id: handheld, name: Handheld, description: Small unsteady movements of a person who holds it}
+        - {id: pan_left, name: Pan left, description: Turns left on the spot}
+        - {id: pan_right, name: Pan right, description: Turns right on the spot}
+        - {id: tilt_up, name: Tilt up, description: Turns up on the spot}
+        - {id: tilt_down, name: Tilt down, description: Turns down on the spot}
+        - {id: zoom_in, name: Zoom in, description: "The lens magnifies, the camera stays where it is"}
+        - {id: zoom_out, name: Zoom out, description: "The lens shows more, the camera stays where it is"}
+        - {id: dolly_in, name: Dolly in, description: Travels forward}
+        - {id: dolly_out, name: Dolly out, description: Travels backward}
+        - {id: truck_left, name: Truck left, description: Travels to the left}
+        - {id: truck_right, name: Truck right, description: Travels to the right}
+        - {id: pedestal_up, name: Pedestal up, description: Rises}
+        - {id: pedestal_down, name: Pedestal down, description: Sinks}
+        - {id: arc, name: Arc, description: Travels around the subject}
+        - {id: tracking, name: Tracking, description: Travels along with a subject that moves}
+        - {id: roll, name: Roll, description: "Turns around the direction it looks in, so the horizon tips"}
+    - id: shot_size
+      title: How much of the subject is in the picture?
+      type: select
+      required: true
+      group: Shot
+      show_if: {field: shots, any_of: [one]}
+      help: Where the clip starts, if it changes.
+      options:
+        - {id: extreme_wide, name: Extreme wide shot, description: "A place, in which people are tiny or absent"}
+        - {id: wide, name: Wide shot, description: A whole person or thing and what is around it}
+        - {id: medium, name: Medium shot, description: A person from the waist up}
+        - {id: close_up, name: Close-up, description: A face or a single object fills the picture}
+        - {id: extreme_close_up, name: Extreme close-up, description: "A detail, such as an eye"}
+    - id: speed
+      title: How fast does time pass?
+      type: select
+      required: true
+      group: Shot
+      options:
+        - {id: normal, name: As in life}
+        - {id: slow, name: Slow motion}
+        - {id: fast, name: Time lapse or sped up}
+        - {id: unclear, name: Cannot tell}
+    - id: overlays
+      title: What was put on top of the picture?
+      type: multiselect
+      required: true
+      group: Picture
+      help: Text that is part of the scene, such as a street sign or a shirt, does not count.
+      options:
+        - {id: none, name: Nothing, alone: true}
+        - {id: text, name: Titles or subtitles}
+        - {id: watermark, name: Watermark}
+        - {id: logo, name: Logo of a channel or brand}
+        - {id: borders, name: Black bars or a frame}
+        - {id: interface, name: "Buttons, a cursor or a clock"}
+    - id: flaws
+      title: What is wrong with the picture?
+      type: multiselect
+      required: true
+      group: Picture
+      help: Judge it at full size. A background that is out of focus on purpose is no flaw.
+      options:
+        - {id: none, name: Nothing, alone: true}
+        - {id: blurry, name: Blurry or low resolution}
+        - {id: blocks, name: Blocks or bands from compression}
+        - {id: exposure, name: Too dark or too bright to see what happens}
+        - {id: shaky, name: So shaky that it is hard to watch}
+        - {id: flicker, name: Flickers or skips frames}
+        - {id: impossible, name: "Things melt, merge or appear from nowhere"}

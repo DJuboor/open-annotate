@@ -1,0 +1,12 @@
+apiVersion: v2
+name: openannotate
+description: Label images, video, medical scans, time series, text, chats, audio, documents and 3D data with your team
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/DJuboor/open-annotate
+sources:
+  - https://github.com/DJuboor/open-annotate
+annotations:
+  artifacthub.io/license: Apache-2.0

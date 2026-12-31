@@ -1,0 +1,56 @@
+/** What the page says inside a label, for the panel at the right. */
+
+import { useStore } from "zustand";
+import { TextButton } from "@/ui";
+import { useClasses, useEditor, useSession } from "../context";
+import type { Label, ObjectClass } from "../types";
+import { boundsOf, pageOf } from "./layout";
+import { textFieldOf, type Viewer } from "./viewer";
+
+/**
+ * What tells one label from another in the list: what is stored as its text. Without a field for
+ * that, it is what the page says there, or else its size.
+ */
+export function describe(viewer: Viewer, label: Label, owner: ObjectClass | undefined): string {
+  const field = textFieldOf(owner, label);
+  const text = field
+    ? (label.attributes[field.id] as string | undefined) || "No text"
+    : viewer.textIn(label);
+  if (text) return text.slice(0, 80);
+  const { x0, y0, x1, y1 } = boundsOf(label)!;
+  return `${Math.round(x1 - x0)} × ${Math.round(y1 - y0)}`;
+}
+
+export function Reading({ viewer, label }: { viewer: Viewer; label: Label }) {
+  const session = useSession();
+  const readOnly = useEditor((s) => s.readOnly);
+  const owner = useClasses().get(label.class_id);
+  useStore(viewer.store, (s) => s.drawn); // the words of a page come a moment after it
+  const bounds = boundsOf(label);
+  if (!bounds) return null;
+  const { x0, y0, x1, y1 } = bounds;
+  const said = viewer.textIn(label);
+  const field = textFieldOf(owner, label);
+  return (
+    <>
+      {field && said && said !== label.attributes[field.id] && (
+        <p className="text-caption text-ink-3">
+          <span className="line-clamp-3">On the page: {said}</span>
+          {!readOnly && (
+            <TextButton
+              onClick={() =>
+                session.update(label.id, { attributes: { ...label.attributes, [field.id]: said } })
+              }
+            >
+              Use this
+            </TextButton>
+          )}
+        </p>
+      )}
+      <p className="num text-caption text-ink-3">
+        {Math.round(x1 - x0)} × {Math.round(y1 - y0)} pt at {Math.round(x0)}, {Math.round(y0)} on
+        page {pageOf(label) + 1}
+      </p>
+    </>
+  );
+}

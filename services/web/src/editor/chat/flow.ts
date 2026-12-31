@@ -1,0 +1,422 @@
+/**
+ * Where somebody is in a chat item, and where a key takes them. One question is in focus at a
+ * time, wherever on the page it stands. Answers themselves live in the session.
+ */
+import { createStore } from "zustand/vanilla";
+import { comparisons, steps } from "@/lib/labels";
+import { valueOfKey } from "../panels/answerKeys";
+import { toggled } from "../panels/fields";
+import { type Answers, answersIn, goneOptions, isAsked, isLast, isSuggested } from "../required";
+import type { EditorSession } from "../session";
+import type { Labels, Question } from "../types";
+import { type Asked, type Part, turned } from "./content";
+
+export interface Focus {
+  part: string;
+  question: string | null;
+  /** Changes with every move, so the page can bring the place into view. */
+  move: number;
+  /** The field that gets the caret: that of the answer, or that of its reason. */
+  write: "value" | "note" | null;
+  /** Where one text shows at a time: the response that was read last, and whether it is hidden
+   * behind the documents. */
+  response: string;
+  documents: boolean;
+}
+
+/** What comes into view with a part. */
+const inView = (part: string): Partial<Focus> => {
+  if (part.startsWith("responses/")) return { response: part, documents: false };
+  if (part.startsWith("messages/")) return { documents: false };
+  return part.startsWith("context/") ? { documents: true } : {};
+};
+
+const cache = new WeakMap<Labels, Answers>();
+/** All answers by question and target, worked out once for every state of the labels. */
+export function answersOf(labels: Labels): Answers {
+  let answers = cache.get(labels);
+  if (!answers) {
+    answers = answersIn(labels);
+    cache.set(labels, answers);
+  }
+  return answers;
+}
+
+const isTurn = (part: Part): boolean => part.id.startsWith("turns/");
+const turnOf = (part: Part): string => part.id.split("/", 2).join("/");
+
+const isEmpty = (value: unknown): boolean =>
+  value == null || value === "" || (Array.isArray(value) && !value.length);
+export const isWritten = (question: Question): boolean =>
+  question.type === "text" || question.type === "number";
+
+/** Whether a question still wants something: an answer, or the reason for it. */
+export function isOpen({ key, question }: Asked, answers: Answers): boolean {
+  const answer = answers.get(key);
+  if (goneOptions(question, answer?.value).length) return true;
+  return isEmpty(answer?.value) || (!!question.explain && !answer?.note);
+}
+/** Whether somebody has to do something about it: to answer it, or to complete an answer. */
+const isDue = (asked: Asked, answers: Answers): boolean =>
+  isOpen(asked, answers) && (!!asked.question.required || !isEmpty(answers.get(asked.key)?.value));
+
+export interface Flag {
+  asked: Asked;
+  value: unknown;
+}
+/** The first answer about a part for which something is true. */
+function answerWhere(part: Part, answers: Answers, wanted: (f: Flag) => boolean): Flag | null {
+  for (const asked of part.questions) {
+    const value = answers.get(asked.key)?.value;
+    if (!isEmpty(value) && wanted({ asked, value })) return { asked, value };
+  }
+  return null;
+}
+
+/**
+ * The reason to look at a part again: the lowest grade, no, another than the first option, or
+ * whatever ends the question.
+ */
+export const flagOf = (part: Part, answers: Answers): Flag | null =>
+  answerWhere(part, answers, ({ asked: { question }, value }) => {
+    if (isLast(question, value)) return true;
+    if (question.type === "select") return value !== question.options?.[0]?.id;
+    if (question.type === "rating") return value === steps(question)[0];
+    return question.type === "boolean" && value === false;
+  });
+
+/** What somebody chose among several things about a part, such as the failures in a step. */
+export const noteOf = (part: Part, answers: Answers): Flag | null =>
+  answerWhere(
+    part,
+    answers,
+    ({ asked, value }) =>
+      asked.question.type === "multiselect" &&
+      !asked.question.options?.some((o) => o.alone && (value as string[]).includes(o.id)),
+  );
+
+export class Flow {
+  readonly store;
+  /** Somebody marks words, so the next open question may be the one they left. */
+  away = false;
+  private readonly places: ReadonlyMap<Part, number>;
+  /** The questions that an answer can end, such as the first mistake of a solution. */
+  private readonly ending: Question[];
+  private ended?: { answers: Answers; places: ReadonlyMap<Question, number> };
+
+  constructor(
+    readonly session: EditorSession,
+    readonly parts: Part[],
+    /** The parts that J and K stop at. */
+    private readonly stops: Part[],
+    /** The letters of the responses that preferences compare. */
+    private readonly compared: [string, string] | null = null,
+  ) {
+    this.places = new Map(parts.map((p, i) => [p, i]));
+    this.ending =
+      parts
+        .find((p) => p.id.startsWith("messages/") && p.questions.length)
+        ?.questions.map((a) => a.question)
+        .filter((q) => q.stop_after?.length) ?? [];
+    // A conversation is read from its start, also when only its end needs an answer.
+    const first =
+      (!this.answers.size &&
+        stops.find((p) => p.id.startsWith("messages/") && p.questions.length)) ||
+      (stops.find((p) => this.asks(p).some((a) => this.due(a))) ?? stops[0]);
+    this.store = createStore<Focus>()(() => ({
+      part: first?.id ?? "",
+      question: (first && this.firstIn(first)) ?? null,
+      move: 0,
+      write: null,
+      response: parts.find((p) => p.id.startsWith("responses/"))?.id ?? "",
+      documents: false,
+    }));
+  }
+
+  get answers(): Answers {
+    return answersOf(this.session.state.labels);
+  }
+  private due = (asked: Asked): boolean => isDue(asked, this.answers);
+  private isLeft = (asked: Asked): boolean => isOpen(asked, this.answers) || this.suggested(asked);
+  suggested = ({ key }: Asked): boolean =>
+    isSuggested(this.answers.get(key), this.session.state.labels);
+
+  private place(part: Part): number {
+    return this.places.get(part) ?? 0;
+  }
+
+  /** The places where an answer ended a question, worked out once for every state of the answers. */
+  private ends(): ReadonlyMap<Question, number> {
+    const { answers } = this;
+    if (this.ended?.answers !== answers) {
+      const places = this.ending.flatMap((question): [Question, number][] => {
+        const at = this.parts.findIndex((p) =>
+          isLast(question, answers.get(`${question.id}@${p.id}`)?.value),
+        );
+        return at < 0 ? [] : [[question, at]];
+      });
+      this.ended = { answers, places: new Map(places) };
+    }
+    return this.ended.places;
+  }
+  /** The part after whose answer this one needs none, while there is one. */
+  endBefore(part: Part): Part | undefined {
+    if (!part.id.startsWith("messages/")) return undefined;
+    const at = Math.min(...part.questions.map((a) => this.ends().get(a.question) ?? Infinity));
+    return at < this.place(part) ? this.parts[at] : undefined;
+  }
+
+  /** The questions of a part that apply now. */
+  asks(part: Part): Asked[] {
+    return part.questions.filter(
+      ({ question, target }) =>
+        (this.ends().get(question) ?? Infinity) >= this.place(part) &&
+        isAsked(question, this.answers, target),
+    );
+  }
+
+  get part(): Part | undefined {
+    return this.parts.find((p) => p.id === this.store.getState().part);
+  }
+  /** The question in focus. Its place is taken by the first one when it does not apply anymore. */
+  get asked(): Asked | undefined {
+    const asks = this.part ? this.asks(this.part) : [];
+    return asks.find((a) => a.key === this.store.getState().question) ?? asks[0];
+  }
+
+  private firstIn(part: Part): string | null {
+    const asks = this.asks(part);
+    return (asks.find((a) => this.due(a)) ?? asks[0])?.key ?? null;
+  }
+
+  private set(focus: Partial<Focus>): void {
+    this.away = false;
+    const move = this.store.getState().move + 1;
+    this.store.setState({ write: null, ...inView(focus.part ?? ""), ...focus, move });
+  }
+
+  /** The field of a question that waits for words: that of the answer, or of the reason for it. */
+  private fieldOf({ key, question }: Asked): Focus["write"] {
+    const answer = this.answers.get(key);
+    if (question.explain && answer && !answer.note) return "note";
+    return isWritten(question) ? "value" : null;
+  }
+
+  /** Somebody clicked there: it is in view already. */
+  touch(part: string, question?: string): void {
+    const now = this.store.getState();
+    if (question ? now.question === question : now.part === part) return;
+    const found = this.parts.find((p) => p.id === part);
+    if (!found) return;
+    this.store.setState({
+      part,
+      question: question ?? this.firstIn(found),
+      write: null,
+      ...inView(part),
+    });
+  }
+
+  /**
+   * Somebody clicked into a response or a document to read it, or shows it where another one stood.
+   * The keys stay with their question, unless something about this text has to be answered.
+   */
+  read(part: string): void {
+    const found = this.parts.find((p) => p.id === part);
+    const isNeeded = (a: Asked) => a.question.required && isOpen(a, this.answers);
+    if (found && this.asks(found).some(isNeeded)) this.touch(part);
+    this.store.setState(inView(part));
+  }
+  showDocuments(documents: boolean): void {
+    this.store.setState({ documents });
+  }
+
+  /** The part that shows a target. A result stands with the message that called the tool. */
+  partWith(target: string): Part | undefined {
+    const at = (id: string) => Number(id.slice("messages/".length));
+    return (
+      this.parts.find((p) => p.id === target) ??
+      (target.startsWith("messages/")
+        ? this.parts.findLast((p) => p.id.startsWith("messages/") && at(p.id) < at(target))
+        : undefined)
+    );
+  }
+
+  goTo(target: string): void {
+    const found = this.partWith(target);
+    if (found) this.set({ part: found.id, question: this.firstIn(found) });
+  }
+
+  /**
+   * The next or previous part. Where one response shows at a time, the questions about all of them
+   * stand after the one that shows, so that the next part after the first is the second.
+   */
+  step(by: 1 | -1, isAlone = false): void {
+    const { part, response } = this.store.getState();
+    const shown = isAlone && part === "item" && this.parts.find((p) => p.id === response);
+    const order = shown ? this.place(shown) + 0.5 : this.place(this.part!);
+    const next =
+      by > 0
+        ? this.stops.find((p) => this.place(p) > order)
+        : this.stops.findLast((p) => this.place(p) < order);
+    if (next) this.goTo(next.id);
+  }
+
+  private all(): { part: Part; asked: Asked }[] {
+    return this.parts.flatMap((part) => this.asks(part).map((asked) => ({ part, asked })));
+  }
+  private placeIn(all: { asked: Asked }[]): number {
+    const { asked, part } = this;
+    if (asked) return all.findIndex((x) => x.asked.key === asked.key);
+    // On a part without questions: between the ones before and after it.
+    const order = this.parts.indexOf(part!);
+    const after = all.findIndex(
+      (x) => this.parts.findIndex((p) => p.questions.includes(x.asked)) > order,
+    );
+    return (after < 0 ? all.length : after) - 0.5;
+  }
+
+  /** The question after or before this one, across all parts. */
+  neighbor(by: 1 | -1): { part: Part; asked: Asked } | undefined {
+    const all = this.all();
+    const at = this.placeIn(all);
+    return all[by > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1];
+  }
+
+  tab(by: 1 | -1): void {
+    const next = this.neighbor(by);
+    if (next) {
+      const write = isWritten(next.asked.question) ? "value" : null;
+      this.set({ part: next.part.id, question: next.asked.key, write });
+    }
+  }
+
+  /** Goes to one question, with the caret where it wants words. False when it is not asked now. */
+  goToQuestion(key: string, writes = true): boolean {
+    const found = this.all().find((x) => x.asked.key === key);
+    if (!found) return false;
+    const write = writes ? this.fieldOf(found.asked) : null;
+    this.set({ part: found.part.id, question: key, write });
+    return true;
+  }
+
+  /** The next question for which something is true, from the start again after the last one. */
+  private find(wanted: (asked: Asked, part: Part) => boolean, writes = false): boolean {
+    const all = this.all();
+    const at = Math.floor(this.placeIn(all));
+    const next = [...all.slice(at + 1), ...all.slice(0, at + 1)].find((x) =>
+      wanted(x.asked, x.part),
+    );
+    if (next)
+      this.set({
+        part: next.part.id,
+        question: next.asked.key,
+        write: writes ? this.fieldOf(next.asked) : null,
+      });
+    return !!next;
+  }
+
+  /** The next thing that has to be filled in, or else that may be. */
+  nextOpen(): boolean {
+    if (this.away && this.asked && this.due(this.asked)) {
+      this.show();
+      return true;
+    }
+    return this.find(this.due, true) || this.find((a) => isOpen(a, this.answers), true);
+  }
+  /** The next part that somebody found something wrong with. */
+  nextFlagged(): boolean {
+    return this.find((asked, part) => {
+      const found = flagOf(part, this.answers) ?? noteOf(part, this.answers);
+      return part.id !== "item" && found?.asked.key === asked.key;
+    });
+  }
+  nextOf(keys: ReadonlySet<string>): boolean {
+    return this.find((a) => keys.has(a.key));
+  }
+
+  /** Puts the caret into the field of a question. */
+  edit(asked: Asked | undefined = this.asked): void {
+    const part = this.parts.find((p) => p.questions.some((a) => a.key === asked?.key));
+    if (part) this.set({ part: part.id, question: asked!.key, write: "value" });
+  }
+
+  /** Says that what a model suggested here is right, and goes on. */
+  agree(): void {
+    const { asked } = this;
+    if (asked && this.suggested(asked)) this.session.answer(asked.question.id, null, asked.target);
+    this.advance();
+  }
+
+  /** Brings the question in focus back into view. */
+  show(): void {
+    this.set({});
+  }
+
+  /** Nobody has to say no to what is an exception, such as "I cannot judge this step". */
+  private isException({ part, asked }: { part: Part; asked: Asked }): boolean {
+    const isOptional = ({ question }: Asked) => question.type === "boolean" && !question.required;
+    return isOptional(asked) && !this.answers.has(asked.key) && !this.asks(part).every(isOptional);
+  }
+
+  /**
+   * Goes on after an answer: to its reason, to a question about the same part that it opened, or
+   * to the next one on the page that is still open or that only a model has answered. After the
+   * last one it goes back to the first that still has to be answered, but not to a turn of a
+   * conversation that has gone on since.
+   */
+  advance(): void {
+    const { asked, part } = this;
+    if (!asked) return;
+    if (this.fieldOf(asked) === "note") return this.set({ write: "note" });
+    const all = this.all();
+    const left = (x: { part: Part; asked: Asked }) =>
+      x.asked.key !== asked.key && this.isLeft(x.asked) && !this.isException(x);
+    const next =
+      all.find(
+        (x) => x.part === part && x.asked.question.show_if?.field === asked.question.id && left(x),
+      ) ??
+      all.slice(this.placeIn(all) + 1).find(left) ??
+      all.find(
+        (x) =>
+          left(x) &&
+          (this.due(x.asked) || this.suggested(x.asked)) &&
+          (!isTurn(x.part) || turnOf(x.part) === turnOf(part!)),
+      );
+    if (!next) return this.set({});
+    this.set({ part: next.part.id, question: next.asked.key, write: this.fieldOf(next.asked) });
+  }
+
+  /** Answers a question. When one choice is all it takes, the next question gets the focus. */
+  answer(asked: Asked, value: unknown): void {
+    const before = this.answers.get(asked.key);
+    // Pressing what a model suggested says that it is right. Pressing an own answer takes it away.
+    const agrees = value === null && this.suggested(asked);
+    this.session.answer(asked.question.id, value, asked.target);
+    if (isWritten(asked.question) || asked.question.type === "multiselect") return;
+    if (isEmpty(value) && !agrees) return;
+    const part = this.parts.find((p) => p.questions.includes(asked));
+    this.store.setState({ part: part!.id, question: asked.key });
+    // The reason for another answer is mostly another one.
+    if (this.answers.get(asked.key)?.note && !agrees && before?.value !== value)
+      return this.set({ write: "note" });
+    this.advance();
+  }
+
+  /** Answers the question in focus with a key. */
+  press(key: string): void {
+    const { asked, compared } = this;
+    const step = asked && comparisons(asked.question)[Number(key) - 1];
+    const value =
+      asked?.question.type === "preference"
+        ? compared && step !== undefined
+          ? turned(step, compared)
+          : undefined
+        : asked && valueOfKey(asked.question, key);
+    if (!asked || value === undefined) return;
+    if (asked.question.type !== "multiselect") return this.answer(asked, value);
+    this.answer(
+      asked,
+      toggled(asked.question.options, this.answers.get(asked.key)?.value, String(value)),
+    );
+  }
+}

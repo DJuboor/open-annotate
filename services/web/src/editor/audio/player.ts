@@ -1,0 +1,121 @@
+/** Plays the recording: all of it, or one part, once or again and again. */
+import type { Range } from "./segments";
+
+export class Player {
+  private readonly audio = new Audio();
+  /** The part that plays. Playing stops at its end. */
+  private part: Range | null = null;
+  /** The part starts again when it ends. */
+  loop = false;
+  /** Made when somebody listens to one channel alone for the first time. */
+  private mixer: { context: AudioContext; channels: GainNode[] } | null = null;
+
+  constructor(
+    url: string,
+    on: { change: () => void; ready: () => void; failed: (error: unknown) => void },
+  ) {
+    this.failed = on.failed;
+    const { audio } = this;
+    audio.preload = "auto";
+    audio.preservesPitch = true;
+    audio.src = url;
+    for (const event of ["play", "pause", "ended", "seeked", "ratechange"])
+      audio.addEventListener(event, on.change);
+    audio.addEventListener("loadedmetadata", on.ready);
+    audio.addEventListener("error", () => audio.error && on.failed(audio.error));
+    // Hidden tabs draw no frames but go on playing.
+    audio.addEventListener("timeupdate", this.stopAtEnd);
+  }
+  private readonly failed: (error: unknown) => void;
+
+  destroy(): void {
+    this.audio.pause();
+    void this.mixer?.context.close();
+    this.audio.removeAttribute("src");
+    this.audio.load();
+  }
+
+  get playing(): boolean {
+    return !this.audio.paused && !this.audio.ended;
+  }
+  /** Where it is, in ms. */
+  get now(): number {
+    return this.audio.currentTime * 1000;
+  }
+  /** Length in ms, once known. */
+  get duration(): number {
+    return Number.isFinite(this.audio.duration) ? this.audio.duration * 1000 : 0;
+  }
+
+  set rate(rate: number) {
+    this.audio.defaultPlaybackRate = rate;
+    this.audio.playbackRate = rate;
+  }
+
+  /** Lets one channel be heard on both ears, or with null all of them as they are. */
+  listenTo(channel: number | null, count: number): void {
+    if (channel === null && !this.mixer) return;
+    this.mixer ??= this.mix(count);
+    for (const [i, { gain }] of this.mixer.channels.entries())
+      gain.value = channel === null ? 1 / Math.sqrt(count) : Number(i === channel);
+  }
+
+  private mix(count: number): { context: AudioContext; channels: GainNode[] } {
+    const { audio } = this;
+    // The sound of another host may only be taken apart when it is asked for in this way.
+    if (new URL(audio.src).origin !== location.origin) {
+      const { currentTime, paused, defaultPlaybackRate } = audio;
+      audio.crossOrigin = "anonymous";
+      audio.load();
+      audio.currentTime = currentTime;
+      audio.playbackRate = defaultPlaybackRate;
+      if (!paused) this.play(this.part, currentTime * 1000);
+    }
+    const context = new AudioContext();
+    const source = context.createMediaElementSource(audio);
+    const splitter = context.createChannelSplitter(count);
+    const together = context.createGain();
+    together.channelCount = 1;
+    together.channelCountMode = "explicit";
+    source.connect(splitter);
+    together.connect(context.destination);
+    const channels = Array.from({ length: count }, (_, i) => {
+      const gain = context.createGain();
+      splitter.connect(gain, i);
+      gain.connect(together);
+      return gain;
+    });
+    return { context, channels };
+  }
+
+  seek(ms: number): void {
+    if (this.part && (ms < this.part.start || ms >= this.part.end)) this.part = null;
+    this.audio.currentTime = ms / 1000;
+  }
+
+  /** Plays from where it is, or a part from its beginning. */
+  play(part: Range | null = null, from = part?.start): void {
+    this.part = part;
+    if (from !== undefined) this.audio.currentTime = from / 1000;
+    void this.mixer?.context.resume();
+    this.audio.play().catch((error: DOMException) => {
+      if (error.name !== "AbortError") this.failed(error);
+    });
+  }
+
+  pause(): void {
+    this.audio.pause();
+  }
+
+  /** Called in every frame while it plays. */
+  readonly stopAtEnd = (): void => {
+    const { part, audio } = this;
+    if (!part || audio.paused || this.now < part.end) return;
+    if (this.loop) audio.currentTime = part.start / 1000;
+    else {
+      audio.pause();
+      audio.currentTime = part.end / 1000;
+      this.part = null;
+    }
+  };
+}

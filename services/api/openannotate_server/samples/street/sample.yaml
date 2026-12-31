@@ -1,0 +1,263 @@
+name: Street and harbor
+summary: Ten photos of traffic, streets and boats. People box cars and people, outline buses and paint
+  boats.
+modality: image
+instructions: |
+  Mark every vehicle, boat and person that is at least 40 pixels high.
+
+  - **Cars, people, bicycles and motorcycles: a box.** Draw it as tight as you can around what you see. Do not guess the part that is hidden.
+  - **Buses: an outline.** Follow the body with as few points as you need, wheels included. Ignore thin things in front of it, such as poles.
+  - **Boats: a mask.** Click the boat, then take away what does not belong to it. Mast, cabin and the flags over its deck belong to the boat; ropes, reflections and poles that stick out do not.
+  - **A bicycle or motorcycle and its rider are one box.** Do not mark the rider as a person as well.
+  - **Partly hidden** means that something stands in front of it or that the edge of the photo cuts it off.
+  - Taxis, vans and jeeps are cars. Leave out people inside of vehicles.
+
+  ![Right: mast, cabin and winch belong to the boat](boat-right.webp) ![Wrong: the rope and the reflection do not](boat-wrong.webp)
+
+  ![Right: one box around the rider and the bicycle](rider-right.webp) ![Wrong: a box for each of them](rider-wrong.webp)
+label_schema:
+  classes:
+  - id: car
+    name: Car
+    color: '#0072B2'
+    kinds:
+    - bbox
+    description: Also taxis, vans and jeeps.
+    attributes:
+    - id: occluded
+      name: Partly hidden
+      type: boolean
+  - id: bus
+    name: Bus
+    color: '#E69F00'
+    kinds:
+    - polygon
+    attributes:
+    - id: occluded
+      name: Partly hidden
+      type: boolean
+  - id: person
+    name: Person
+    color: '#D55E00'
+    kinds:
+    - bbox
+    description: On foot. Riders belong to their bicycle or motorcycle.
+    attributes:
+    - id: occluded
+      name: Partly hidden
+      type: boolean
+  - id: two_wheeler
+    name: Bicycle or motorcycle
+    color: '#009E73'
+    kinds:
+    - bbox
+    attributes:
+    - id: occluded
+      name: Partly hidden
+      type: boolean
+    - id: rider
+      name: Has a rider
+      type: boolean
+  - id: boat
+    name: Boat
+    color: '#CC79A7'
+    kinds:
+    - mask
+    attributes:
+    - id: occluded
+      name: Partly hidden
+      type: boolean
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Sample suggestions
+items:
+- key: intersection-taichung.jpg
+  file: intersection-taichung.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:20250208_144556_Shuangshi_Ziyou_Intersaction_EW.jpg
+    author: Saimmx
+    license: CC0-1.0
+    changes: Cropped, made smaller, and license plates blurred.
+  gold: true
+  labels:
+  - {"id": "76860cb2-1c72-538e-b9e4-7143329a5a61", "class_id": "car", "kind": "bbox", "data": {"x": 0, "y": 127, "w": 39, "h": 55}, "attributes": {"occluded": true}}
+  - {"id": "8327c393-708b-57c8-9cfb-41762ce4bb4d", "class_id": "car", "kind": "bbox", "data": {"x": 0, "y": 157, "w": 76, "h": 65}, "attributes": {"occluded": false}}
+  - {"id": "50c4ca57-d291-5ff9-9407-6fb1a2a287c7", "class_id": "car", "kind": "bbox", "data": {"x": 70, "y": 176, "w": 101, "h": 77}, "attributes": {"occluded": false}}
+  - {"id": "f40883f2-0de7-5a78-9128-6ccad7355dbc", "class_id": "car", "kind": "bbox", "data": {"x": 120, "y": 150, "w": 73, "h": 68}, "attributes": {"occluded": true}}
+  - {"id": "b80a71fa-6c4f-5178-995e-c50bf89910c6", "class_id": "car", "kind": "bbox", "data": {"x": 102, "y": 114, "w": 96, "h": 49}, "attributes": {"occluded": true}}
+  - {"id": "de1f3647-a13b-5fb1-a5ca-c40c2d46807e", "class_id": "car", "kind": "bbox", "data": {"x": 257, "y": 142, "w": 83, "h": 60}, "attributes": {"occluded": false}}
+  - {"id": "eab7f1d3-3cb8-5a7d-a99f-8a871010f856", "class_id": "car", "kind": "bbox", "data": {"x": 628, "y": 567, "w": 583, "h": 248}, "attributes": {"occluded": false}}
+  - {"id": "29b6e4a3-19ea-51c3-8780-7820aaf4a5ce", "class_id": "person", "kind": "bbox", "data": {"x": 860, "y": 177, "w": 44, "h": 81}, "attributes": {"occluded": false}}
+  - {"id": "1ce56c6d-d956-5621-8b9e-d81dcb6dcd2b", "class_id": "person", "kind": "bbox", "data": {"x": 915, "y": 165, "w": 32, "h": 88}, "attributes": {"occluded": false}}
+  - {"id": "b27f328d-f300-5ae2-a102-404a29b82291", "class_id": "person", "kind": "bbox", "data": {"x": 949, "y": 159, "w": 22, "h": 79}, "attributes": {"occluded": true}}
+  - {"id": "ff315c50-f43c-5181-986f-75fafce28d74", "class_id": "person", "kind": "bbox", "data": {"x": 902, "y": 144, "w": 29, "h": 66}, "attributes": {"occluded": true}}
+  - {"id": "bc2efda4-c1c6-5d3f-b2f8-ce094cf13294", "class_id": "person", "kind": "bbox", "data": {"x": 902, "y": 158, "w": 52, "h": 93}, "attributes": {"occluded": true}}
+  - {"id": "bc68aeee-7d3b-5eb6-9589-c806812ec534", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 739, "y": 212, "w": 71, "h": 57}, "attributes": {"occluded": false, "rider": false}}
+- key: traffic-taipei.jpg
+  file: traffic-taipei.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:CHB_Chiencheng_Building_reconstruction_project_site,_MTC_247-U3_and_MICB_Datong_Branch_(54372627959).jpg
+    author: 玄史生
+    license: CC0-1.0
+    changes: Cropped, made smaller, and license plates blurred.
+  labels:
+  - {"id": "738d161b-eb35-5701-b6aa-a8c8908ed551", "class_id": "car", "kind": "bbox", "data": {"x": 310, "y": 208, "w": 92, "h": 52}, "attributes": {"occluded": true}}
+  - {"id": "a16ae1bb-32a5-51fb-a5a8-1a522c99fb05", "class_id": "car", "kind": "bbox", "data": {"x": 471, "y": 215, "w": 83, "h": 49}, "attributes": {"occluded": true}}
+  - {"id": "5f585ffd-5246-5708-b14b-f9dfed3fbd52", "class_id": "car", "kind": "bbox", "data": {"x": 528, "y": 204, "w": 126, "h": 76}, "attributes": {"occluded": false}}
+  - {"id": "2bd5cb8d-3e35-5f16-be81-0e4187756695", "class_id": "car", "kind": "bbox", "data": {"x": 892, "y": 219, "w": 260, "h": 110}, "attributes": {"occluded": false}}
+  - {"id": "a6bdc863-6e6f-5bd7-9d01-84b7b2d44fd1", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[345, 173], [340, 203], [342, 210], [373, 208], [379, 212], [387, 212], [400, 217], [412, 225], [422, 223], [435, 212], [437, 186], [432, 181], [416, 180], [401, 172], [378, 169], [353, 169]]]}, "attributes": {"occluded": true}}
+  - {"id": "b0f81590-a674-58c6-8cf7-562250c01d4b", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[1014, 177], [1006, 170], [936, 160], [877, 162], [850, 155], [751, 161], [731, 169], [673, 172], [669, 174], [667, 181], [665, 219], [660, 231], [658, 261], [668, 266], [688, 267], [692, 270], [695, 279], [699, 281], [711, 281], [718, 276], [749, 275], [764, 279], [771, 285], [777, 276], [777, 267], [787, 252], [787, 244], [799, 234], [801, 221], [808, 218], [813, 221], [823, 239], [819, 252], [831, 265], [826, 274], [831, 280], [830, 291], [856, 293], [865, 287], [883, 288], [890, 282], [893, 270], [901, 259], [934, 243], [949, 232], [997, 216], [1014, 215]]]}, "attributes": {"occluded": true}}
+  - {"id": "c20c3c6f-626a-5f68-91b4-9b3e1608f2fb", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 776, "y": 219, "w": 54, "h": 78}, "attributes": {"occluded": false, "rider": true}}
+  - {"id": "6e51d38f-cb75-52f0-972c-443f282deb8c", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 421, "y": 215, "w": 25, "h": 44}, "attributes": {"occluded": true, "rider": true}}
+  - {"id": "bc48f5a7-ee78-50f8-9fa9-19944dae7951", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 1195, "y": 245, "w": 57, "h": 75}, "attributes": {"occluded": true, "rider": false}}
+  - {"id": "32930db3-e084-5886-ac34-aff3822213a5", "class_id": "person", "kind": "bbox", "data": {"x": 82, "y": 216, "w": 15, "h": 37}, "attributes": {"occluded": false}}
+  suggestions:
+  - {"id": "738d161b-eb35-5701-b6aa-a8c8908ed551", "class_id": "car", "kind": "bbox", "data": {"x": 309.2, "y": 207.7, "w": 89.9, "h": 50.5}, "attributes": {"occluded": true}, "confidence": 0.85}
+  - {"id": "a16ae1bb-32a5-51fb-a5a8-1a522c99fb05", "class_id": "car", "kind": "bbox", "data": {"x": 469.9, "y": 215.2, "w": 82.4, "h": 50.5}, "attributes": {"occluded": true}, "confidence": 0.99}
+  - {"id": "5f585ffd-5246-5708-b14b-f9dfed3fbd52", "class_id": "car", "kind": "bbox", "data": {"x": 528.7, "y": 202.9, "w": 126.6, "h": 75.6}, "attributes": {"occluded": false}, "confidence": 0.91}
+  - {"id": "2bd5cb8d-3e35-5f16-be81-0e4187756695", "class_id": "car", "kind": "bbox", "data": {"x": 890.5, "y": 219.1, "w": 256.4, "h": 109.5}, "attributes": {"occluded": false}, "confidence": 0.9}
+  - {"id": "a6bdc863-6e6f-5bd7-9d01-84b7b2d44fd1", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[345, 173], [340, 203], [342, 210], [373, 208], [379, 212], [387, 212], [400, 217], [412, 225], [422, 223], [435, 212], [437, 186], [432, 181], [416, 180], [401, 172], [378, 169], [353, 169]]]}, "attributes": {"occluded": false}, "confidence": 0.86}
+  - {"id": "b0f81590-a674-58c6-8cf7-562250c01d4b", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[1014, 177], [1006, 170], [936, 160], [877, 162], [850, 155], [751, 161], [731, 169], [673, 172], [669, 174], [667, 181], [665, 219], [660, 231], [658, 261], [668, 266], [688, 267], [692, 270], [695, 279], [699, 281], [711, 281], [718, 276], [749, 275], [764, 279], [771, 285], [777, 276], [777, 267], [787, 252], [787, 244], [799, 234], [801, 221], [808, 218], [813, 221], [823, 239], [819, 252], [831, 265], [826, 274], [831, 280], [830, 291], [856, 293], [865, 287], [883, 288], [890, 282], [893, 270], [901, 259], [934, 243], [949, 232], [997, 216], [1014, 215]]]}, "attributes": {"occluded": false}, "confidence": 0.94}
+  - {"id": "c20c3c6f-626a-5f68-91b4-9b3e1608f2fb", "class_id": "person", "kind": "bbox", "data": {"x": 776.1, "y": 219.2, "w": 54.5, "h": 47.9}, "attributes": {"occluded": false}, "confidence": 0.56}
+  - {"id": "6e51d38f-cb75-52f0-972c-443f282deb8c", "class_id": "person", "kind": "bbox", "data": {"x": 420.9, "y": 213.9, "w": 25.2, "h": 27.2}, "attributes": {"occluded": true}, "confidence": 0.51}
+  - {"id": "bc48f5a7-ee78-50f8-9fa9-19944dae7951", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 1195.9, "y": 246.3, "w": 57.1, "h": 75.9}, "attributes": {"occluded": true, "rider": false}, "confidence": 0.88}
+  - {"id": "32930db3-e084-5886-ac34-aff3822213a5", "class_id": "person", "kind": "bbox", "data": {"x": 82.0, "y": 215.4, "w": 15.1, "h": 36.4}, "attributes": {"occluded": false}, "confidence": 0.93}
+  - {"id": "4aa2eac8-a61b-5795-b2e8-3b641617b678", "class_id": "person", "kind": "bbox", "data": {"x": 868, "y": 176, "w": 18, "h": 29}, "attributes": {"occluded": false}, "confidence": 0.58}
+- key: fishing-boats-sopot.jpg
+  file: fishing-boats-sopot.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Sopot_fishing_boats_1.jpg
+    author: Аимаина хикари
+    license: CC0-1.0
+    changes: Cropped, made smaller.
+  gold: true
+  labels:
+  - {"id": "e075e4aa-6269-589b-b227-1e56f8d04296", "class_id": "person", "kind": "bbox", "data": {"x": 10, "y": 204, "w": 37, "h": 96}, "attributes": {"occluded": false}}
+  - {"id": "ff57fda0-e696-5255-83ab-ed2a0bc2de84", "class_id": "boat", "kind": "mask", "data": {"size": [720, 1280], "counts": "^Wd31[f07K5K:XZOZOTe0S1O5K5K3M1O10O0001N100000000001O00O100001O0000000O11O000000000000O1[OV[ODjd08^[OEbd09d[OB\\d0=f[OA[d0?h[O^OXd0b0k0O100000O0100O100N10101M2O1O100O10O11O0000O100001N0101OO10O101N10O01KBVZO`0ie04000001O00O100^OWZO=je0AXZO>le01O15K1O1O00O10010O0O1O1M3001OO1JCWZO?he05N2OE[ZOL`e0GcZO=1I\\e0K`ZO=6GZe0<fZODYe0=gZOCVe0`0jZOAkd0i0U[OWOjd0j0U[OWOjd0h0X[OWOjd0g0\\[OSOfd0d0nZO_Oce0`0_ZO^Oce0a08NUZO@ge0>YZODge0<WZOEje0`01O1O00002N2LoYOERf093O1O20O1O00O1NcZOKcd04][ONVONZe03a[O1_d0Oa[O1_d0Oa[O2^d0OR[OL53gd02S[OMFO00034OSe01T[O9IFSe01T[O9HGSe02Q[OJI>5EPe03P[O=K]O32Re05nZO?0\\ORe0o0P[OQOod0n0R[OROmd0n0T[OROld0n0U[OROHOnd0P1[[OSOfd0l0Y[OUOgd0l0Q[OoN1005od0X12O00O2N5L0O1100O1O1OD_Nh[Ob1Wd0`Ng[Oa1Yd0`Nf[O_1[d0aNd[O`1\\d0aNb[O`1]d0cN`[O]1ad082O000N102N1\\NZ[O^1hd0_NZ[Oa1O_Ngd0g1N000001O00O1000O1001O001O3M2N01O00001O000000O1N2O1L4O1N2M3O1O1000001O000001O3WNj[OR1Yd0gNg[OE3c1Yd0`No[O_1`d010000001O000PO^[O2ae0O00O1000000O1000000000000000O1O1I6O6EjYO0cRRc0"}, "attributes": {"occluded": true}}
+  - {"id": "1d7e65dc-3e88-59fb-8073-e6207f1e6c5b", "class_id": "boat", "kind": "mask", "data": {"size": [720, 1280], "counts": "Ro^44Zf06I6L4M2N2N4L7H5L2N3M2M4M5J4J9H5L3N3M4L2M5L3M1N2O000001O1O000001O00000O100000000000000000000O10000O10000001O1O1O00000000000000000000000001OO100000001O00[OXMY]OJ3n2ab0bM]]O_2bb0cM\\]O]2cb0i0HZLe]Og3Zb0[Le]Of3Zb0ZLf]Oe3[b0\\Lc]Oe3]b070SLd]Of3\\b0YLf]Of3[b0WLh]Oi3_b01O001O000001O00001O002N1O1O0000001O001O001O00001O00001N101O010O2N1O1O0001OoLm\\Od2Uc0ZMm\\Oe2Sc0[Mm\\Oe2Tc0ZMm\\Oe2Tc0ZMl\\Of2Uc0ZMj\\Of2Wc0YMi\\Og2Wc0XMj\\Oh2Wc0VMj\\Oj2Vc0UMk\\Ok2Uc0UMk\\Ok2Uc0VMj\\Ok2Uc0UMk\\Ok2]c001N4M4K20O00000001O01O0O1001O0O2OO10000002O0O1OO100003M1O10O000000000000000000000000000000000000001OO10000001O000001O0000000000000000000000000000000000001O00000O100000000000000000000000000000000000000000000000dNgMX]O12N00k0Z2ha0XNV^Oh1da0iMa]Oa0j0f1ca0cN[^O]1ea0dNZ^O\\1fa0eNX^O[1ia0gNU^OY1la0nNa]OlN5V2Yb0TOh]Ol0Qb0ZOP^Of0na0[OT^Oe0ka0ZOV^Oe0ka0[OU^Oe0ka0ZOV^Of0ja0[OU^Oe0ka0Dk]O=Ub0o1000000001O00000000YOnKP_OR4o`0oKQ_OQ4n`0QLP_OP4Pa0QLo^Oo3Pa0ULl^Ol3Ta0h000001O0000001O0000000O100dKe^Oc3[a0ZLi^Oe3Xa0YLi^Og3Wa0VLl^Oj3Ta0ULm^Ok3Va0QLk^Oo3ka0000001OO0100000000000000000000O0100O1O1K5O1O0M45K1O1OO1O1OkKn]On3Qb0RLU^Oi3ha0WL\\^Oh3aa0XLb^Oh3l`0VLR_O24g3_?VLWA2UO16g3\\?ZLTA1XOO9f3Z?\\LSA1TO1`0b3X?^Ll@b0OP3T?`Lg@CAl0f0R3R?aL`@d0>l2R?aLZ@g0d0h2S?jMPAV2P?iMPAX2P?dMSA]2l>aMWA_2h>`MZA`2c>bM]A_2a>]MeAb2\\>VM\\@lN[1n3Y>UMmAk2W>kLoAU3R>]L_B_3c=^L_B`3d=[L`Bd3V`000000001O0O100000001N100O1O2N1O1O2N1O100O2N1O1O2N1O101RMi\\OK1R101Wc0QO\\^Om0ga0PO[^Om0dc001N2M201N1O2O1O0M4O1N2O0001O00M4O1N2O1O1O2K`hk>"}, "attributes": {"occluded": false}}
+  - {"id": "b0901c69-42b9-5180-981f-d5194340e5ad", "class_id": "boat", "kind": "mask", "data": {"size": [720, 1280], "counts": "a[Z=6Xf03N2N4L8H4L;E:F8I8G9G7I7J=C4K6K3M3M2H^L]]Of3_b09M2N2N2N1O1KfKQ^O\\4na04O00000100O0000O1001O00000000000000001O001O1O000O1000O100000000001O0000000000O100001O0000000000000000001O00000000001O00000000000000O1O1GhKX^OZ4fa0801O1O1O100O10WLb^Oa2]a0^Me^Oa2\\a0^Md^Ob2]a0^M^^OQONb3da0^M\\^Of2ea0XM\\^Oh2ea0VM_^Og2ba0XM_^Og2ba0XM^^Oh2ba0XM_^Og2aa0XMb^Of2_a0YMd^Od2\\a0\\Me^Oc2\\a0\\Md^Od2]a0\\Mb^Od2_a0[M`^Of2`a0ZM_^Og2aa0YM^^Oh2ba0XM]^Oi2ca0WM\\^Oj2ea0UM[^Ok2ea0UM[^Ok2fa0TMZ^Ol2ga0SMY^Om2ga0SM[^Ok2fa0SM\\^Ol2da0TM[^Om2ea0SM[^Om2ea0SMU^O@L^3Pb0QMS^OU3ma0kLR^OV3oa0jLn]OY3Tb0`01O00IhKV^OX4ja0iKT^OW4la0kKQ^OW4ma08N1O10000O0102O0O1O1OO10000000cKT^OV4ma0hKU^OW4Rb001O0O1000000010O01O000O101VLf]O\\3\\b0`Lg]O_3[b0^Le]Oc3]b0ZLd]Of3]b0YLc]Og3cb0000001\\LX]O90g2nb0WMT]Oh2mb0UMV]Oj2Xc0001O00O101O000000000000001O0001O000000000000000000000000000000001O0O001N200O1O1N2O1O100O0O2O101N100O01000O1O1O1O100000000O1O1O1O2N10O0100O1N2M3O1O1O1O1NoLi]Om1Vb0RNm]Om1Rb0PNR^OP2ja0gMT^O\\O5m2da0gMj^OX2Ta0iMm^OW2Sa0hMn^OX2Ra0hMn^OX2Ra0gMo^OY2Pa0hMP_OX2o`0hMR_OX2l`0fMX_OZ2f`0fM\\_OZ2c`0fM^_OZ2a`0fM`_OZ2_`0fMb_OZ2]`0gMc_OY2\\`0gMe_OY2Y`0iMg_OW2V`0kMk_OT2T`0mMl_OT2S`0lMn_OT2Q`0lMP@T2o?lMR@S2n?nMR@R2m?PNR@P2m?RNR@n1k?VNT@j1j?YNU@g1j?ZNV@f1i?[NW@e1h?\\NX@d1f?_NY@a1f?`NZ@`1e?bNZ@_1c?eM[_O9o0R2c?gM`_O9k0o1d?iM`_O9l0n1c?jMa_O9k0m1c?kMb_O8k0m1b?lMb_O8k0m1b?iMe_O<i0j1a?jMe_O?i0g1a?fMk_Od0c0f1_?gMP@c0a0f1]?hMR@d0`0d1\\?iMU@c0?d1Z?jMW@d0>b1Z?jMY@e0<a1Y?kM[@e0;a1X?lM\\@c0=a1V?iM`@g0:`1U?gMc@i09`1S?gMe@h09a1Q?hMf@f0:b1n>iMh@e0;b1l>iMi@e0<b1j>iMi@B@h0n0m1f>hMo@AL=`0Z2d>hMQA@O:=^2b>iMQA_O559c2`>jMRA^O737e2_>kMSA]O;N4j2[>nMUA[O>J3m2Y>oMVAZOe1g2T=oMXAXOf1i2P=lM^AZOd1j2m<lM_AZOe1j2k<kMaA[Of1i2g<mMdAZOe1i2f<nMeAYOe1i2c<QNhAVOe1i2b<RNhAVOf1h2`<TNiATOg1i2_<UNhAROj1i2\\<WNiAPOl1i2Y<ZNiAmNo1i2V<\\NjAlNo1i2V<]NjAiNP2k2U<]NjAiNm1n2W<\\NkAfN\\1_3i<mMiAfN[19WNd2d>`NfAhN;DC2L401M02l2`>\\O`AhM0g0NYO2N2m2]>m0`AVL3N4l2Y>MaAZM001Nl0i2c=aN`ABMVO5N3LU1l2U=^NgACKVOo1i2_<]NhACS2P2U<\\NjAAS2S2S<[NlA_OS2V2Q<YNoA_OQ2X2P<XNQB_Oo1Y2Q<WNPB@o1X2U<TNmAEm1W2\\<nMgAMk1U2b<hMfA3g1U2l<]M^A?f1S2o=nMPBR2P>oMnAR2R>oMmAP2S>QNmAP2Q>RNnAn1Q>TNnAl1R>TNnAl1Q>VNnAj1R>WNmAi1R>YNmAf1T>ZNlAf1S>\\NlAd1T>\\NlAd1T>]NkAc1T>_NkAa1U>_NjAb1U>_NkAa1T>aNkA_1U>aNkA_1V>`NjA`1X>^NgAc1Z>\\NfAd1[>\\Nj_OlN10T1h2P?SOn@n0R?YOe@h0\\?5f_OLY`0V3000000WORJPAn5P?TJn@l5Q?UJPAj5o>XJPAh5Q?WJf@E1U6\\?TJa@I1T6_?RJ`@KOT6b?QJ]@W6d?:0000001O0O10001O001O0000001N2O1O001O001O001N10001O0010OO10000O100000O10O10aNlIcBS6Z=QJeBo5Y=SJfBm5[=TJdBk5\\=WJcBi5]=YJaBf5`=[J_Be5a=[JPB^OKW6U>\\JnADFQ6[>\\JoADDQ6]>[JnAT6R>lImAT6T>mIjAT6V>lIiAU6W>kIiAU6W>lIhAT6X>nIfAQ6[>PJdAP6\\>QJbAP6]>R1O0M4M3K5B>_OcGjBb8P=WGoBW9l<8010O1000000O02N1iNfFoDH^Og9`;V1O00000000RF`Dn10UM0c6b;hI`DB43NW2d0[4k:cIXEd19h4`:bIYE[1UOdNS1_6`:`IZE[1`0T5X:_IZE[1`0oN`Ng5o<VKaDPOeNg5n<VK^DPOgNi5l<TKPEl4Q;QKQEP5n:oJTEP5m:oJSEQ5n:mJSES5n:kJSEU5n:hJSEY5n:eJSEZ5o:dJRE\\5P;aJQE_5P;_JQEa5P;\\JSEc5o:YJSEg5n:WJSEi5P;RJREn5h=000O2O000000000000O100O1O100000001O0001OO100O10000O10000O1O1N2H9N1O1O2M2O02O1O2NB>N2O1N2M3M4M2N2O1N2N2O1O1O1O1O2oNd]OoL2h0Zb0i1^^ORNba0[1T_OaNm`0o0d_OoN]`0Jd]O7NDa27Q`0Lb]O3h2Lj?1_]O1j2Ij?5]]O1ee0O\\ZO0de0O^ZOOde00^ZONbe00V_\\2"}, "attributes": {"occluded": false}}
+- key: winter-square.jpg
+  file: winter-square.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Ko%C5%9Bciuszko_Square_and_bus_stop_Plac_Ko%C5%9Bciuszki_%E2%80%93_Arkady_in_Tomasz%C3%B3w_Mazowiecki,_Poland.jpg
+    author: WrS.tm.pl
+    license: Public domain
+    changes: Cropped, made smaller, and license plates blurred.
+  labels:
+  - {"id": "fa637da5-21dc-5d4b-ae1c-a679ae408540", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 463, "y": 180, "w": 73, "h": 168}, "attributes": {"occluded": false, "rider": true}}
+  - {"id": "694a93f8-afa8-58c0-b74e-bfb515faa6cd", "class_id": "car", "kind": "bbox", "data": {"x": 589, "y": 200, "w": 124, "h": 75}, "attributes": {"occluded": false}}
+  - {"id": "a1fc163c-6fc7-5f78-a9e9-90fe9d787464", "class_id": "car", "kind": "bbox", "data": {"x": 742, "y": 199, "w": 66, "h": 50}, "attributes": {"occluded": true}}
+  - {"id": "1bf58b34-5b49-5887-acb8-1e76997bd812", "class_id": "person", "kind": "bbox", "data": {"x": 1048, "y": 181, "w": 43, "h": 108}, "attributes": {"occluded": false}}
+  - {"id": "22c1301b-1cbe-5803-b553-177ba00a70cc", "class_id": "person", "kind": "bbox", "data": {"x": 1084, "y": 195, "w": 15, "h": 62}, "attributes": {"occluded": true}}
+  - {"id": "f9edfbdb-601e-5436-a075-b267a4181554", "class_id": "person", "kind": "bbox", "data": {"x": 1189, "y": 171, "w": 35, "h": 128}, "attributes": {"occluded": false}}
+  - {"id": "931f8b06-6a1a-586d-9458-6eb1766f177b", "class_id": "person", "kind": "bbox", "data": {"x": 1249, "y": 189, "w": 31, "h": 159}, "attributes": {"occluded": true}}
+  - {"id": "c0f10052-adf9-547e-a7b1-9c039226b07b", "class_id": "person", "kind": "bbox", "data": {"x": 1000, "y": 197, "w": 21, "h": 58}, "attributes": {"occluded": true}}
+  - {"id": "2ced43f1-e1a3-5cef-bbe9-2b5890cb4e70", "class_id": "person", "kind": "bbox", "data": {"x": 1019, "y": 206, "w": 14, "h": 44}, "attributes": {"occluded": true}}
+  suggestions:
+  - {"id": "fa637da5-21dc-5d4b-ae1c-a679ae408540", "class_id": "person", "kind": "bbox", "data": {"x": 464.6, "y": 180.9, "w": 73.8, "h": 105.5}, "attributes": {"occluded": false}, "confidence": 0.58}
+  - {"id": "694a93f8-afa8-58c0-b74e-bfb515faa6cd", "class_id": "car", "kind": "bbox", "data": {"x": 589.5, "y": 198.8, "w": 123.6, "h": 75.0}, "attributes": {"occluded": false}, "confidence": 0.9}
+  - {"id": "a1fc163c-6fc7-5f78-a9e9-90fe9d787464", "class_id": "car", "kind": "bbox", "data": {"x": 740.7, "y": 200.1, "w": 64.4, "h": 49.6}, "attributes": {"occluded": true}, "confidence": 0.91}
+  - {"id": "1bf58b34-5b49-5887-acb8-1e76997bd812", "class_id": "person", "kind": "bbox", "data": {"x": 1048.6, "y": 183.8, "w": 43.3, "h": 106.6}, "attributes": {"occluded": false}, "confidence": 0.85}
+  - {"id": "22c1301b-1cbe-5803-b553-177ba00a70cc", "class_id": "person", "kind": "bbox", "data": {"x": 1083.6, "y": 195.0, "w": 14.8, "h": 61.4}, "attributes": {"occluded": true}, "confidence": 0.93}
+  - {"id": "f9edfbdb-601e-5436-a075-b267a4181554", "class_id": "person", "kind": "bbox", "data": {"x": 1188.9, "y": 171.4, "w": 36.2, "h": 129.7}, "attributes": {"occluded": false}, "confidence": 0.97}
+  - {"id": "c0f10052-adf9-547e-a7b1-9c039226b07b", "class_id": "person", "kind": "bbox", "data": {"x": 999.9, "y": 196.9, "w": 21.3, "h": 57.1}, "attributes": {"occluded": true}, "confidence": 0.98}
+  - {"id": "2ced43f1-e1a3-5cef-bbe9-2b5890cb4e70", "class_id": "person", "kind": "bbox", "data": {"x": 1019.2, "y": 206.5, "w": 14.1, "h": 42.6}, "attributes": {"occluded": true}, "confidence": 0.89}
+  - {"id": "ddab4c95-c1df-53d5-9fad-933ac8efe9ed", "class_id": "person", "kind": "bbox", "data": {"x": 298, "y": 190, "w": 11, "h": 39}, "attributes": {"occluded": false}, "confidence": 0.54}
+- key: motorway-groningen.jpg
+  file: motorway-groningen.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Rijksweg_7_in_Groningen_(24030197110).jpg
+    author: www.Pixel.la Free Stock Photos
+    license: CC0-1.0
+    changes: Cropped, made smaller.
+  labels:
+  - {"id": "60d849e6-c413-59cd-8a57-64b5229baae9", "class_id": "car", "kind": "bbox", "data": {"x": 559, "y": 213, "w": 93, "h": 63}, "attributes": {"occluded": false}}
+  - {"id": "655dba46-a3c1-5c8a-a410-8f43dd194f9e", "class_id": "car", "kind": "bbox", "data": {"x": 662, "y": 224, "w": 93, "h": 58}, "attributes": {"occluded": false}}
+  - {"id": "b77cccba-5140-5671-a4e1-cf9c6099711a", "class_id": "car", "kind": "bbox", "data": {"x": 1068, "y": 1, "w": 70, "h": 48}, "attributes": {"occluded": false}}
+  - {"id": "50635b79-063e-59ab-954b-a4e68f9d38ce", "class_id": "car", "kind": "bbox", "data": {"x": 970, "y": 79, "w": 79, "h": 62}, "attributes": {"occluded": false}}
+  - {"id": "c29d9823-af8f-5c65-9d2a-f76c46b3d1c6", "class_id": "car", "kind": "bbox", "data": {"x": 830, "y": 321, "w": 86, "h": 57}, "attributes": {"occluded": false}}
+  - {"id": "b796a68d-6298-5cb1-aa53-3c1bb561e0db", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 622, "y": 384, "w": 44, "h": 48}, "attributes": {"occluded": false, "rider": true}}
+  - {"id": "1f4b85d8-805d-5370-80de-250bd1a29941", "class_id": "car", "kind": "bbox", "data": {"x": 106, "y": 399, "w": 106, "h": 75}, "attributes": {"occluded": false}}
+  - {"id": "c9ac5899-70d4-5646-a839-4e7f48259419", "class_id": "car", "kind": "bbox", "data": {"x": 290, "y": 390, "w": 100, "h": 67}, "attributes": {"occluded": false}}
+  - {"id": "e5dac364-00f0-5464-b827-dcb7621cdc81", "class_id": "car", "kind": "bbox", "data": {"x": 41, "y": 687, "w": 127, "h": 68}, "attributes": {"occluded": false}}
+- key: bus-mainz.jpg
+  file: bus-mainz.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Mainz_-_Alicenplatz,_Bus_der_Linie_54.jpg
+    author: ManuelB701
+    license: CC0-1.0
+    changes: Cropped, made smaller.
+  gold: true
+  labels:
+  - {"id": "a1335c54-8f79-5f0c-85cf-19dac40996f4", "class_id": "car", "kind": "bbox", "data": {"x": 45, "y": 326, "w": 103, "h": 36}, "attributes": {"occluded": false}}
+  - {"id": "0ff8113f-9241-501a-9c09-965450a46608", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 19, "y": 323, "w": 19, "h": 39}, "attributes": {"occluded": false, "rider": true}}
+  - {"id": "426aa871-6fb7-5547-b8c3-59572ec92598", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[166, 301], [170, 317], [167, 370], [175, 381], [213, 388], [311, 383], [327, 394], [348, 396], [357, 394], [368, 382], [404, 374], [588, 366], [606, 376], [621, 376], [647, 361], [664, 364], [704, 361], [717, 355], [765, 355], [778, 360], [813, 356], [846, 364], [865, 353], [934, 349], [950, 344], [958, 327], [960, 250], [954, 243], [937, 241], [650, 243], [290, 238], [273, 229], [243, 229], [223, 238], [182, 236], [177, 242], [178, 256], [170, 264], [174, 284]]]}, "attributes": {"occluded": false}}
+- key: school-crossing-taipei.jpg
+  file: school-crossing-taipei.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:TDU-2026_end_and_Taipei_Municipal_Songshan_Elementary_School_(54292663878).jpg
+    author: 玄史生
+    license: CC0-1.0
+    changes: Cropped, made smaller, and license plates blurred.
+  labels:
+  - {"id": "62570b91-2c4d-51c9-a85e-a3dbc0795106", "class_id": "car", "kind": "bbox", "data": {"x": 117, "y": 282, "w": 103, "h": 55}, "attributes": {"occluded": true}}
+  - {"id": "e14c2fc9-1a3f-5da8-b3e7-1291a586c1f8", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 37, "y": 280, "w": 85, "h": 69}, "attributes": {"occluded": false, "rider": true}}
+  - {"id": "630e2fe0-be67-51eb-b6ca-713cdd807483", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[1094, 279], [1092, 291], [1095, 296], [1095, 335], [1100, 338], [1115, 338], [1125, 346], [1142, 341], [1164, 342], [1204, 338], [1213, 341], [1225, 334], [1261, 331], [1261, 295], [1254, 287], [1226, 283], [1210, 285], [1195, 277], [1168, 274], [1097, 276]]]}, "attributes": {"occluded": true}}
+  - {"id": "26c4c18c-69f3-5a0f-a34a-015e583aa726", "class_id": "person", "kind": "bbox", "data": {"x": 353, "y": 284, "w": 16, "h": 48}, "attributes": {"occluded": false}}
+  suggestions:
+  - {"id": "62570b91-2c4d-51c9-a85e-a3dbc0795106", "class_id": "car", "kind": "bbox", "data": {"x": 119.0, "y": 282.3, "w": 104.8, "h": 55.1}, "attributes": {"occluded": true}, "confidence": 0.99}
+  - {"id": "e14c2fc9-1a3f-5da8-b3e7-1291a586c1f8", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 36.1, "y": 282.7, "w": 83.3, "h": 67.4}, "attributes": {"occluded": false, "rider": true}, "confidence": 0.84}
+  - {"id": "630e2fe0-be67-51eb-b6ca-713cdd807483", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[1094, 279], [1092, 291], [1095, 296], [1095, 335], [1100, 338], [1115, 338], [1125, 346], [1142, 341], [1164, 342], [1204, 338], [1213, 341], [1225, 334], [1261, 331], [1261, 295], [1254, 287], [1226, 283], [1210, 285], [1195, 277], [1168, 274], [1097, 276]]]}, "attributes": {"occluded": false}, "confidence": 0.95}
+  - {"id": "26c4c18c-69f3-5a0f-a34a-015e583aa726", "class_id": "person", "kind": "bbox", "data": {"x": 352.7, "y": 283.9, "w": 15.5, "h": 49.4}, "attributes": {"occluded": false}, "confidence": 0.94}
+  - {"id": "2b699f09-7cc6-5ed2-a45b-ccd088e16b4e", "class_id": "car", "kind": "bbox", "data": {"x": 0, "y": 278, "w": 53, "h": 35}, "attributes": {"occluded": false}, "confidence": 0.6}
+- key: beach-walk-sopot.jpg
+  file: beach-walk-sopot.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Sopot_fishing_boats_5.jpg
+    author: Аимаина хикари
+    license: CC0-1.0
+    changes: Cropped, made smaller.
+  labels:
+  - {"id": "1a7aa7a7-0e9a-53f7-8e11-aa21f4d0cf68", "class_id": "person", "kind": "bbox", "data": {"x": 357, "y": 167, "w": 27, "h": 94}, "attributes": {"occluded": false}}
+  - {"id": "58cdabdf-b4de-5be1-86ef-c995f79a2b60", "class_id": "person", "kind": "bbox", "data": {"x": 379, "y": 178, "w": 26, "h": 54}, "attributes": {"occluded": true}}
+  - {"id": "f9197f76-3cc2-5760-8577-b36e50c89768", "class_id": "person", "kind": "bbox", "data": {"x": 462, "y": 173, "w": 45, "h": 107}, "attributes": {"occluded": false}}
+  - {"id": "b73a4868-c887-594d-b4aa-ee6ccb91a9f3", "class_id": "person", "kind": "bbox", "data": {"x": 485, "y": 167, "w": 17, "h": 79}, "attributes": {"occluded": true}}
+  - {"id": "ca41e2c1-6f2b-5c93-afaa-46df105a1913", "class_id": "person", "kind": "bbox", "data": {"x": 493, "y": 165, "w": 21, "h": 83}, "attributes": {"occluded": true}}
+  - {"id": "c901ed0a-0406-59db-925b-a48bbb6a754b", "class_id": "person", "kind": "bbox", "data": {"x": 514, "y": 163, "w": 27, "h": 44}, "attributes": {"occluded": true}}
+  - {"id": "cd810115-fb4d-5bed-a52f-5010c7078eef", "class_id": "person", "kind": "bbox", "data": {"x": 507, "y": 180, "w": 38, "h": 111}, "attributes": {"occluded": false}}
+  - {"id": "a7933ce3-38c2-5e5a-8459-096ef09fea17", "class_id": "boat", "kind": "mask", "data": {"size": [600, 1280], "counts": "a[Y<7`b04M3M4K5K3M4L4M3JlNa^OY1[a04N01OO1O1JbNR_O_1l`0cNS_O]1m`0bNU_O]1l`0cNS_O]1m`0cNS_O]1l`0eNS_O[1n`0cNS_O]1m`0dNR_O]1m`0dNQ_O]1o`0cNP_O^1Pa0aNR_O^1o`0bNo^O_1Qa04O100DZNf_Of1X`0]Ng_Oc1Z`0]N^_O01c1a`0dN]_O]1c`0<001O0nM\\_O00n1i`0O00002N1OO1O1N2001O1O1O00O0200N11\\OWNh_O0O08j1k?dNm_OB0O1l1R`0g0000000001N20;D1O1OO1O1O1O1HiMi_O]2V`0SNm_O[1R`0eNP@Z1P`0eNR@Z1o?dNj_OC5i1R`0YNi_ON336e1n?YNP@04f1l?ZNQ@O3g1l?ZNQ@O2h1m?YN\\@h1d?XN[@i1e?WN[@i1e?WN[@i1f?VN[@i1[`0OMXNU_Oi1j`03M220OO11O01N1\\N\\_OT1e`0jN]_OKHX1l`0gNd_OX1n`00O10oNm^O=Sa0BP_O<Pa0C]_O1c`0NU1N2MjSW9"}, "attributes": {"occluded": true}}
+  - {"id": "349d62a2-d196-5229-b94e-7bf9ea5a1a14", "class_id": "boat", "kind": "mask", "data": {"size": [600, 1280], "counts": "]Uc>4db01N:G4K7I20O1O0000O1O1002N1OO11OV^OYOba0h0]^OZOaa0h0]^OYOda0m000O0002N11N110O0O1M3L302N1N2N3M3M4M01fNS_Oh0n`0ROR_OI3S1m`0POZ_Oo0Xa0O1O2N10O11N1O10O0100000O10001OO11O2N1O2OO0001O0001O002N1N2O1N10002N3M1@Z^OMea0MQ^O2<Oia0OV^O3Xb0N2O00UhZ7"}, "attributes": {"occluded": true}}
+  - {"id": "e8a9b229-32ae-5d58-bd8e-e8f99bbd5136", "class_id": "boat", "kind": "mask", "data": {"size": [600, 1280], "counts": "S\\S>1db0:H9G8H8I2N2N2N1O1O1O00000001O0000000O10000000000O101O000000O1O1O1001O01O0000000001O0O02O0000fNf^OV1_a0O0000001kN`^OP1ea0O000000001O00O1M3000000O1N2OkNa^OS1da0N1O1OLPO_^OQ1`a04O100O12N1lN^^OP1ba0oN`^OP1_a0RO_^OP1`a0oNb^Oo0_a0QOa^Oo0da00000010N1000O1000010O1OO1O1O1O100O1N2OPOb^Oh0^a0WOd^Oh0]a0WOc^Oi0]a0UOe^Ok0\\a0SOe^Om0ca001OO100001OO100HSOe^Om0[a0SOe^Om0Za0UOd^Ol0[a090POc^Oe0\\a0[Of^Od0ga001O000000000000000000000000000000001O00O100000000000000001O000000000000O1]OWOP_O0G00j0a`0[Ob_Od1^`0;O1N2001O00001O00000000000000O11O0000O1^OiMd@V2[?kMd@V2\\?kMb@V2^?jMb@V2^?jMb@U2_?kMa@U2^?lMb@T2]?mMc@T2\\?lMd@T2[?mMd@T2\\?mMZ@\\2e?fMY@[2d?>^OQMPAY3o>9@`0000TLcA9>n1P>fMeA8`0P2k=gMmA1;W2h=fMoA1<W2e=gMPB2<V2e=gMoA3=U2Z>jMgAU2Y>jMhAV2Y>iMgAW2]?0O11O00O1001O00000000000O10000000001O0dNh_O8]`0SOT@l0m`0O000O2O0O20O00IV^O[OPb07Q^OJOOe_Q5"}, "attributes": {"occluded": false}}
+  suggestions:
+  - {"id": "1a7aa7a7-0e9a-53f7-8e11-aa21f4d0cf68", "class_id": "person", "kind": "bbox", "data": {"x": 357.1, "y": 165.8, "w": 27.0, "h": 96.6}, "attributes": {"occluded": false}, "confidence": 0.86}
+  - {"id": "f9197f76-3cc2-5760-8577-b36e50c89768", "class_id": "person", "kind": "bbox", "data": {"x": 461.1, "y": 172.2, "w": 45.6, "h": 108.8}, "attributes": {"occluded": false}, "confidence": 0.92}
+  - {"id": "b73a4868-c887-594d-b4aa-ee6ccb91a9f3", "class_id": "person", "kind": "bbox", "data": {"x": 485.6, "y": 167.5, "w": 17.2, "h": 80.9}, "attributes": {"occluded": true}, "confidence": 0.92}
+  - {"id": "ca41e2c1-6f2b-5c93-afaa-46df105a1913", "class_id": "person", "kind": "bbox", "data": {"x": 493.1, "y": 166.0, "w": 21.5, "h": 84.1}, "attributes": {"occluded": true}, "confidence": 0.92}
+  - {"id": "cd810115-fb4d-5bed-a52f-5010c7078eef", "class_id": "person", "kind": "bbox", "data": {"x": 507.1, "y": 180.6, "w": 38.2, "h": 113.0}, "attributes": {"occluded": false}, "confidence": 0.91}
+  - {"id": "a7933ce3-38c2-5e5a-8459-096ef09fea17", "class_id": "boat", "kind": "mask", "data": {"size": [600, 1280], "counts": "a[Y<7`b04M3M4L4J4M4L4M3JlNa^OY1[a0gNe^O[1Ya0eNg^O[1[a00NeNg^O[1Xa03JbNR_O_1l`0cNS_O]1m`0bNU_O]1l`0cNS_O]1m`0bNT_O^1k`0eNS_O[1n`0cNS_O]1m`0cNS_O^1l`0dNQ_O]1o`0cNP_O^1Pa0_NT_O`1Qa01L4O100DZNf_Of1X`0]Ng_Oc1Z`0]N^_O01c1a`0]N]_O11c1b`0\\N]_Ok1c`0UN]_Ok1d`0TN]_Ok1c`0SN\\_O01m1h`0000002N1OO100M3001O1O1O00O0200N11\\OWNh_O0O08j1k?dNm_OB0O1l1R`0g0000000001N20;D2N1ON2O1O100GjMi_O]2V`0PNP@^1o?cNk_OB5j1P`0eNR@Z1o?dNj_OC5i1R`0XNj_OO236e1n?YNP@O5g1k?ZNQ@O3g1l?ZNQ@O2h1m?YN\\@h1d?XN[@O@f1U`0[N[@0_Oe1V`0[N[@0@d1V`0[N^@f1X`02MXNU_Oi1l`0\\NT_OM1\\1f`0`02YNW_O^1h`0bNX_O]1i`0cNX_O]1g`0dNY_O[1h`0dNW_O\\1j`0dN]_OU1d`0jN]_OKHX1l`0gNe_OW1m`0nNb^Ol0]a080oNm^O=Sa0BP_O<Pa0C]_O1c`0MW1N0NjSW9"}, "attributes": {"occluded": false}, "confidence": 0.95}
+  - {"id": "349d62a2-d196-5229-b94e-7bf9ea5a1a14", "class_id": "boat", "kind": "mask", "data": {"size": [600, 1280], "counts": "]Uc>4db01N:G4K7_OXOe^Oj0fa0N00000000V^OXORa01W_Oi0HUOaa0k09M00MXOV^Oh0ma00V^OYOba0h0]^OZOaa0g0`^OXOaa0k0[^OUOea0j0\\^OVOda0j0\\^OUOca0n05N00W^OSOea0Q110O0O1M3L302N1N2N3M3MlNo^Og0n`0ZOR_Oe0o`0XOT_Og0m`0SOR_OI3S1m`0POZ_Oo0Xa0O1O3M0SOX^Ol0ga0UOY^Ok0ha011O10O0100000O10001OLX^OWOia0l00IW^O[O04fa0?`^O@`a0?_^O]OK7da0;a^O^OK7da0;\\^O^O10O9da07b^OK]a04b^OAK;ca04_^OBN<da0e0002N1N3N0O10002N4L0[Oo]O2?Oaa0OQ^O2=Nha00V^O0D1oa0Oe^O0[a05]^OKF0ka00T^O002;NE0ka081HW^O09040Ub00hb00W]O0\\]O0Rh10nWN0SRV7"}, "attributes": {"occluded": false}, "confidence": 0.85}
+  - {"id": "e8a9b229-32ae-5d58-bd8e-e8f99bbd5136", "class_id": "boat", "kind": "mask", "data": {"size": [600, 1280], "counts": "S\\S>1db0:I8F9H8I2N2N2N1O1O1O00000001O0000000O10000000000O101O000000O1^OhNY_O03OIX1i`0lNZ_OO1NLW1h`0nNc_OKEW1h`0hNX_O45L00KX1l`0iNW_O31W1g`0fNX_O31W1h`0eNW_O41W1m`0iNS_OW1Pa0eNQ_O[1Va001O0O0mNd^Om0[a0SOe^Om0[a080fNf^OV1_a0OBkNY_OU1g`0kNY_OU1Ua0mN`^On0aa0PO`^OP1ea0O000000APOV_OP1g`0QOl^O2;l0]`0SO`_OOI1:m0\\`0VO__OK:P1U`0WOP@J[Oo0d`0WOR@l0n?SOS@m0n?ROR@n0P`0POP@P1P`0POm_ON\\OR1h`0nNl_O0\\OS1da0N2N00LPO_^OQ1`a04O100O12lN_^Om0fa00LPO`^OP1_a0QO`^OQ1_a0oNb^Oo0Ya0POi^O1No0Xa0ROn^On0m`0QOk^O38l0l`0WOU_Oi0k`0QOl^O3:LFn0Sa0YOR_OIMQ1Pa0XOR_OGNQ1Pa0POo^O33MNo0n`0QO]_O1En0m`0QO__O1Dn0l`0RO__ONC12P1k`0UOd_OJ_On0m`0ZOd_Of0]`0YOa_OIAn0o`0ROQ_O100>P1f`0POY_OQ1Va01001OLSOa^Oi0Z`0ROP@73OCh0f`0ZOg_OMEh0Q`0TOn_OO42K7>IAN3m0R`0SOT@3L1;NEk0V`0SOh_O35Mb0m0f?VOd@j0\\?VO\\@MUO03l0\\`0WOd@j0\\?ZOY@J[Ol0]`0TO]@0VOl0]a0VOc^Oi0]a0UOd^Ol0da00HSOe^Om0[a0SOe^Om0Za0UOd^Ol0[a0YOa^Og0_a0YOd^Od0[a0\\Of^Od0ga001O000000000000000000000000000000001O00O100000000000000001O000000000000O1]OWOP_O0G00j0a`0[Ob_Od1^`0;O1N2001O00001O00000000000000O11O0000O1^OiMd@V2[?kMd@V2\\?kMb@V2^?jMb@V2^?jMb@U2_?kMa@U2_?kMa@U2]?iMU@2>V2\\?hMW@1=W2[?mMd@T2\\?mMZ@\\2e?eMZ@\\2c?>^OQMPAY3o>9@`0000TLcA9>n1P>fMeA8`0P2k=gMmA1;W2h=fMoA1<W2e=gMPB2=U2d=hMoA3=U2Z>jMgAU2Y>jMhAV2Y>iMgAW2]?0O11O00O1001O00000000000O10000000001O0dNi_O7\\`0TOT@l0m`0O000O2KY^OWOga0f082o]OZOja0j00IV^O[OPb07Q^OJOOe_Q5"}, "attributes": {"occluded": false}, "confidence": 0.97}
+  - {"id": "ccca1f68-0fd9-59d1-aa03-71dc28500813", "class_id": "person", "kind": "bbox", "data": {"x": 341, "y": 170, "w": 11, "h": 27}, "attributes": {"occluded": false}, "confidence": 0.67}
+- key: bus-longfellow-bridge.jpg
+  file: bus-longfellow-bridge.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:MBTA_Bus,_Longfellow_Bridge,_August_10,_2013_(9494789018).jpg
+    author: MassDOT
+    license: Public domain
+    changes: Cropped, made smaller, and license plates blurred.
+  labels:
+  - {"id": "ea04f702-8a72-50cf-b1d0-f120b495ef18", "class_id": "bus", "kind": "polygon", "data": {"rings": [[[245, 204], [249, 234], [241, 258], [232, 328], [238, 332], [268, 327], [281, 337], [279, 350], [260, 357], [254, 366], [257, 408], [274, 413], [280, 424], [299, 438], [311, 460], [402, 481], [429, 482], [533, 463], [565, 478], [576, 473], [578, 448], [586, 439], [598, 440], [612, 458], [629, 441], [878, 392], [912, 398], [934, 377], [979, 359], [982, 224], [977, 213], [964, 208], [947, 210], [476, 144], [390, 138], [264, 152]]]}, "attributes": {"occluded": false}}
+  - {"id": "ed08c2bd-84da-56d5-8417-0729d7a06137", "class_id": "two_wheeler", "kind": "bbox", "data": {"x": 133, "y": 328, "w": 148, "h": 128}, "attributes": {"occluded": false, "rider": false}}
+- key: boat-on-the-beach.jpg
+  file: boat-on-the-beach.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Sopot_fishing_boats_2.jpg
+    author: Аимаина хикари
+    license: CC0-1.0
+    changes: Cropped, made smaller.
+  labels:
+  - {"id": "45e2bc5f-24c0-5c3f-9f6d-ba1728f04dc9", "class_id": "boat", "kind": "mask", "data": {"size": [930, 980], "counts": "lQT4b0\\l07J6K4L4L3L3[Of0E<I6L4O1N1O2N1O2N2N2M3N2N2O000O1O2N1O100O2O00001N2O001M2N3O001N101OXLoVO_3Pi0`LTWO^3lh0bLTWO_3kh0aLUWO_3lh0_LWWO`3hh0`LXWO`3hh0`LYWO`3gh0^LZWOc3eh0]L[WOd3dh0\\L]WOc3ch0]L]WOd3bh0\\L^WOd3Qi000O01O01O0001O0000100O00001O0fXO[LXe0e3cZO`Lae0\\3[ZOhLfe0V3YZOmLee0S3ZZOPMee0P3ZZORMde0n2[ZOTMee0l2YZOVMfe0k2XZOXMfe0h2ZZOZMee0f2XZO]NgNgNVe0m2P\\OH`c08_\\O3Yc0Le\\O9Wc0Gi\\O;Uc0Fi\\O=Vc0Bh\\Oa0Wc0_Oh\\Oc0Wc0^Og\\Od0Xc0\\Og\\Of0Xc0ZOh\\Of0Yc0YOf\\Oi0Yc0WOg\\Oi0Yc0WOg\\Oj0Xc0VOg\\Om0Yc0QOg\\OQ1YOgKbc0V3T]Od1jb0]NU]Oe1jb0ZNU]Oh1jb0XNU]Oj1kb0UNT]On1jb0SNU]On1kb0QNT]OR2kb0mMT]OV2kb0jMR]OY2nb0hMk\\O^2Tc0dMg\\O_2Zc0e3O10OC_FY]Ob9eb0_F]]Oa9ab0`F^]Oa9ab0_F_]Ob9`b0_F`]O`9`b0`F`]Oa9`b0_F_]Ob9`b0^F`]Ob9ab0]F_]Od9`b0]F^]Oe9cb0YF]]Oh9db0WF[]Oi9fb0XFV]Ok9ib08O10O01O001O1O001O00100O0010OOfE_]OV:hb0N101N01O10O01O010O1O10O01O000010O1000O010O010O00100O00001O01O01O1O010O1O010O010O0100O001O01O01O010O10O000100O100O00010O01O01O010O2OO01O10O01O01O10OO101O0N2N3M2]NfE]@[:b?gE\\@[:a?hE\\@Z:b?hE[@\\:b?fE\\@]:a?fE\\@\\:a?gE[@]:c?eE\\@]:a?eE^@\\:a?eE]@^:`?dE^@^:`?dE_@^:_?cE`@^:`?cE^@^:a?cE]@_:c?aEZ@b:e?`EW@c:i?^EU@d:j?^ER@d:m?Y10000^OZCf@h<U?f0M2O1O101N10001N10001O00010O010O0001O000010O01O1O000010O00001O1O0001O010]BRAP=P?kBUAS=^?O01O01O01O1O1O1O001O0O10000`NdBXC^=a<UCZB]O<b=X=bCaB_<^=aCeB\\<Z=eCkBW<o<mCUCP<i<mCeBfNd0Z=h<PD^Cn;a;UE`Dh:Y;aEgD^:R;iEoDV:P;lEPET:h:UFWEj9a:_F^E`9^:fFbEX9Y:WDVEkNIT2g0i:o9WDWFn0Hk:d9dDfFb0@l:i9_DnFe0YOj:h9]DWGh0oNl:g9ZD_Gm0\\NPNOj<T:UDmEkNf1]?a8dAlGZ>S8cAQH]>l7fASHX>Q8iAmGV>V8jAjGT>W8lAiGQ>[8oAdGP>]8RBbGm=^8TBaGm=^8TBbGj=_8XB`Gf=b8ZB^Gf=b8ZB^GmNoM`>b:dB`GiNRN`>_:gB`GgNSNa>\\:jBkGV=R8lBPHR=m7QCTHn<h7XCVHj<g7WCYHh<h7XCYHg<f7[CXHb<cMeAU:i1XH`<o7`CPH`<P8aC\\GYNbNX>6eAJ0Q9k1mG\\1ZOU8NfDF9n8f1\\Ge16e7^OfD22N:Y9i3eF^Mf0f9\\OhD13K:_9_3lFbM>j9[OjDMg0^9P3PGcM;m9VOmE^9T2`GPNMh;W8ZEjHkNQOm;U8hDXIYOfNP<Q8bD^I[OcNT<P8[DaIA_NU<P8`CPG\\Oo2n0RNW<o7[C^J<dMZ<o7VC_J?cM[<Q8QC^Jc0cM[<T8jB\\Jk0`MZ<U<eCkC[<U<dCmC[<S<eCmCZ<U<eCkC[<U<eCkC[<U<dClC\\<U<cCkC]<X<_CjC`<Z<WCkCi<\\<mBgCS=U>0O000001O0O10000O101O0000001O00000000000O10000O101O0O100O2O000O1001OO2O0O100aFl_Oo5V`0jIR@T6m?kIU@U6k?gIY@X6h?eI\\@[6b?dI`@\\6`?bIa@_6^?bIb@_6]?`Ie@_6[?aIe@^6[?cIe@]6Y?aIk@_6Q?`ITA`6k>VI`Aj6_>oG^@]O\\1c8U>mGf@\\OW1g8R>fGPAAo0i8Q>dGZC[8f<`GaC_8_<_GcCa8]<YGiCh8V<UGmCk8S<SGPDl8P<TGPDl8Q<RGQDm8P<RGPDn8Q<PGPDo8S`0N1O2O000O2O00001N1O101O0O11O00O2O1N10001N1000000O1000001O00001N1OWOeGm\\O[8Sc0fGl\\OY8Uc0gGk\\OX8Vc0hGk\\OW8Uc0iGk\\OV8Vc0jGj\\OV8Vc0jGi\\OW8Wc0iGi\\OV8Xc0kGg\\OU8Yc0kGf\\OV8\\c0hGd\\OW8]c0jG`\\OX8`c0hG^\\OY8dc0hGW\\O[8ic0>002O0O100O1lGm[OX7Ud0\\HX\\Ob7jc0ZHY\\Od7ic0YHY\\Of7hc0ZHX\\Of7hc0ZHY\\Od7cd0O1O1O2N1O2O0O2O0O2O1N2O0O101N1O100O0O2L4L]O_IkZOa6Xe0`I`ZOd6be0=1O3M3YIVZOP6Uf0dIQZOX6_f0M2O1O1N2O2N2M2O1N2N2M4M2M3L4M3M2O2J7K6K4L4L4I;H4L2M3M4K4N2N3J5N3K5M3K4L6K4K4L5M2M4L3N3N2M4L3N1O101O2M4M2M2O2M2N2N3M3L4I`c[7"}, "attributes": {"occluded": false}}
+  suggestions:
+  - {"id": "45e2bc5f-24c0-5c3f-9f6d-ba1728f04dc9", "class_id": "boat", "kind": "mask", "data": {"size": [930, 980], "counts": "lQT4b0\\l07J6K4M3K4L3[Of0E<I6L4O1N1O2N1O2N2N2M3N2N2O000OTMoVOi1Pi0RNYWOl1eh0TN]WOk1bh0VN]WOk1ch0UN]WOk1bh0VN]WOl1bh0SN^WOn1bh0QN_WOo1ah0mMbWOU2]h0jMdWOW2[h0iMeWOW2Zh0jMfWOW2Yh0iMgWOW2Uh0mMkWOT2Th0lMlWOT2Th0eMjVO3R1Y2Rh0dMoVO1o0[2Rh0dMVXO]2ig0cMWXO]2hg0dMXXO\\2hg0dMXXO]2gg0dMUWO0g0\\2Uh0bMXWOOc0`2Th0`MZWO0b0`2Uh0_MYWO2a0`2bh0`M^WOa2Th0]M[WO2a0b2Sh0\\M]WO1`0c2Sh0\\M]WO1`0d2Rh0[M^WO1`0d2bh0]M[WOd2dh0]M[WOc2eh0]M[WOd2dh0]M[WOc2fh0]MYWOc2gh0]MYWOc2gh0^MXWOc2Yh0YM]WO4:c2Yh0YM]WO4:c2Yh0YM]WO4:d2Xh0YM^WO2:f2Wh0XM_WO38f2Yh0XM^WO29f2Zh0XM\\WO35j2^h0SM]WO43j2d1PMXe05SYOm2`1SMle0Q3PZOSMfe0V3YZOmLee0S3ZZOPMUe0@dYO`3V1RMTe0^OfYO`3U1TMSe0]OiYO_3R1VMUe0ZOiYOa3P1XMfe0AoXOg2[1jMee0YOVYOm2R1mNgNgNVe0^OR[Oo2n08`c0iLb[Oo2m0c0Yc0]Li[OQ3l0g0Wc0YLl[OP3m0i0hb0TL]\\O4MP3l0k0hb0QL`\\O3LQ3j0n0ib0nKa\\O3MP3h0Q1ib0mKa\\O2NQ3f0R1jb0kKb\\O3MP3f0T1jb0iKc\\O3MP3f0T1jb0iKd\\O2LQ3e0V1jb0hKd\\O1MQ3e0V1jb0iKc\\O1MP3f0W1ib0hKd\\O1MP3e0Y1lb0cKd\\O2KR3e0\\1YOgKbc0L\\\\OR3h0l1jb0SK]\\OR3h0m1jb0QK\\\\OS3i0n1jb0XNU]Oj1[b0kJY]OZ3;n1[b0gJZ]O[3;o1jb0PNU]OR2kb0nMT]OU2jb0kMR]OY2nb0hMk\\O^2Tc0dMg\\O_2Zc0e3O10OC_FY]Ob9eb0_F]]Oa9ab0`F_]O`9`b0`F`]Oa9_b0`F`]OW3Md2cb0UJ`]OW3Nd2bb0UJ_]OW30d2`b0UJ`]OV31e2`b0TJ_]OW30g2`b0RJ`]OW30h2nb0XMQ]Oj2nb0VMQ]Ok2eb0mIY]OX32l2db0lIZ]OX32m2cb0kI\\]OX3NP3fb0hI[]Oi9eb0WF\\]Oi9cb0XF]]Og9cb0[FZ]Og9eb0[FW]Oh9hb0901O001003L10O0KjE_]OV:hb0N101N10O1O001O010O1O10O01O00000100000O010O010O00100O00001O01O01O1O010O1O010O010O0100O001O00010O010O10O000100O100O0010O001O01O010O2OO01O1O010O01O10OO101O0O1M4M2]NfE]@[:b?gE\\@[:b?gE]@Y:`?jE[@HkN`:g`0jE]@\\:`?gE\\@\\:a?gE[@]:c?eE\\@]:a?eE^@\\:a?eE^@]:_?eE^@^:`?dE_@^:_?cE`@^:`?cE^@^:a?cE^@^:b?bEZ@b:e?`EW@c:i?^EU@d:j?]ES@e:m?X10000]OSCb@47i<R?cCk@^<R?dCm@]<R?dCn@\\<Q?fCn@Z<R?fCn@Z<Q?l001O1N10000000100O010O0001O000010O01O1O001O01O00001ObBSAS2Mn7o>oETAS2MlMO`9P?aFTAT2LkM1_9P?aFSAU2LjM4^9m>bFTAg20g6l>`FUAj2Nf6o>[FVAo2Kf6b?]I[@c6e?^3O01O0ZEZ@Q8e?oG[@R8d?g2OjE`@k6_?TId@j6\\?VId@k6[?UId@PMLc9`?]Id@oLNc9^?^Id@oLNc9]?_Ie@nLNc9m=\\FZCS3kNPMKb9i=nFZB]O<Y3Fe6b=VGaBV2Md6a=VGeBjNFU34oLLb9d=aGlBn1ElLNd9[=fGUCi1BlLOd9X=bGgBhNc0U3_OmLOa9Y=fG`Cl1XOnLN\\9[<lH`Dj0VOPMNZ9S<TIjDb0UOQMMX9m;^IPE9VOQMMW9l;PHXDMh0k1WOPMNX9c;QHhDK`0l1WOPMNW9[;ZHQED>k1XOoLOV9V;UHhDiN>R1=k1XOoLOT9Q;nGVEkNJ7:S1<k1ZOPMMQ9h:mGXFSO]OT1<k1ZOY6X:SHfFeN\\OU14Q2Bn5X:THnFgNTOV14Q2Bm5V:QHWGjNnNW12R2CfLKo8X:VH`GlNiNX1BiNO[33bLMn8T:THmEkNh14fNY5DfJNe8W:YHmGUOYNW5EgJLa8Z:XHRHZOSNV5E_3Q:UHSH[OWNQ5EZ3U:ZHnG]OYNo4BV3\\:^HiG]OYNo4BV3[:_HiG]OZNn4BkJNk7a1mG]7R1WI_OZNl4CiJ0l7Y1PHdN33Mb8Q1aI^OZNl4CjJNk7[1bHgN]OX8T1iI]O\\Nk4Co2X1ZHgN\\OW8T1kI\\O\\Nk4Cm2W1_HgNZOW8U1kIZO]Nk4Cj2W1fHfNVOX8U1kIZO]Nk4Ch2Y1mHl66kIlNPN5=S5Eg2Q1nGmNQ1U87lIiNRN5;b4_OgK5b7P1QHnNm0W89kIgNSN69b4@hK4a7l0XHQOg0W8;VJiNSNd4_OhK4a7R1QHmNf0[8d0RJfNPNg4@o3`1lGl6l0UJaNoMh4Ad33fGOMZ1?m6W1hJT3oLU3b0TH^O0\\19m6[1hJT3nLS3d0TH^O0]1NdN3Y8d1fJT3nLR3d0VH_ONc1Og6i1dJR3oLn2h0ZHe9f1dHR3nLd2k0aHZO4[:e1THYNdM^<g0eC`9e1[GYNbN8IY<M`C4O429KI0Q9j1nG]1YOg7CWE;MF9n8f1\\Gd18i5AbGMTOOM12N:Y9[1bF=1mM2b1f0j7B]G1YO>:f8_3oFaM;R8EdF@2f0NDL5?R9W3_F]La0[1;R8KaF32@O2?U9k2_GPNMV8[OSG4]OE:0M2j0Q9[1jHjNROm;U8iDXIXOeNQ<Q8bD^I[OcNT<P8[DaIA_NU<P8`CPG\\Oo2n0RNW<o7[C^J<dMZ<o7VC_J?cM[<Q8QC^Jc0cM[<T8jB\\Jj0aM[<T<dClC[<U<eClCZ<T<fClCZ<U<eCkC[<U<eCkC[<U<dClC\\<U<cCkC]<X<_CjC`<Z<WCkCi<\\<mBhCR=T>1O000001O0O1O1000001O0000001O00000000000O100O10001QFR@h6n?UIV@i6k?VIU@k6k?SIV@m6l?lGn_O]O7f8l?eGW@CMh8l?mGm_O]O7f8l?SIS@m6m?VIP@k6o?VGn_OQ1Ni7V`0TGn_Ol:R`0TEn_Ok:S`0UEn_Oj:R`0VEn_O[10P7T`0dGl_OU17W7m?dGl_OT18W7m?eGk_OP1=Y7i?fIZ@[6c?eI_@\\6`?bIa@_6^?aIc@`6\\?`Ie@_6[?aIe@^6[?cIe@]6[?_Ii@a6Q?`ITA`6k>VI`Aj6_>oG_@\\O[1d8U>mGf@\\OW1g8R>fGPAAo0h8R>eGYC[8f<`GaC^8`<`GbCa8]<YGiCh8V<UGTCHhMS9T?SGUCKhMQ9S?TGUCKhMQ9T?RGVCLgMQ9T?RGUCMgMQ9U?PGPDo8S`0N1O2O1N100000001N1O2O0O1001O00O2OUO]GX]Oa8hb0`GX]O_8ib0aGW]O_8ib0aGX]O^8hb0bGX]O^8ib0aGW]O_8jb0`GV]O`8fc0O10jEaGI_8]:01OfEbG0^8Z:01N1OWOeGm\\O[8Sc0fGl\\OY8Uc0gGk\\OX8Vc0hGk\\OW8Uc0iGk\\OV8Vc0jGj\\OV8Vc0jGi\\OW8Wc0iGi\\OV8Xc0kGg\\OU8Yc0jGh\\OV8Rd0O10YOjG]\\OZ8dc0hGW\\O[8ic0>002O0O1PHi[OU7Wd0iHl[OU7Ud0hHn[OW7Td0]HX\\Ob7S`0VHb_O=h2EhMf7i?XIVCg6j<]ITCb6e<ZHk_OU15nN1M`2e7_=]Hj_OT15ROLKd2a7a=`Hh_OS16\\Oe1]OmNc7a?aHf_OU16ROJKl1JmNb7a?nIl_OjNLIl1NkN_7b?QJk_OgNNJj11iN\\7e?TJi_OdNOJk12iN[7e?TJg_OgNOHl13hNY7g?UJf_OgNQ2KcNX7g?UJd_OjNQ2IdNW7i?TJc_OlNQ2HdNW7k?PJb_OPOR2GbNW7n?nI__OTOo2m6U>\\Il^OFMIk2T7]>XId^OD93Q3Q7R>WIdBg6]=YIcBf6^=YIcBg6^=WIcBh6`=TIbBj6V=RIo^OOm3k6W=XIZBLQMh6kd0]IjZOb6We0aI_ZOMN`6de0eI[ZOd6fe0;3M3YIVZOP6Uf0dIQZOX6_f0M2O1N2O1O2N2M2O1N2N2M4M2M3L4L4N1O2J7K6K4K5M3I=F2N2M4L3L4N2N3J5N3K5M3K4L6K4K4K6N1M4L3N3N2M4L3N1O101O2M5L1N2O2M2N2N3M3L4I`c[7"}, "attributes": {"occluded": false}, "confidence": 0.91}
+  - {"id": "12d839ce-abcb-5c11-86a9-f1576514fafe", "class_id": "person", "kind": "bbox", "data": {"x": 626, "y": 283, "w": 30, "h": 89}, "attributes": {"occluded": false}, "confidence": 0.51}

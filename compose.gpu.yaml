@@ -1,0 +1,12 @@
+# Gives the model server an NVIDIA GPU. It needs the NVIDIA Container Toolkit on this machine:
+# docker compose -f compose.yaml -f compose.gpu.yaml --profile models up --detach --wait
+services:
+  models:
+    image: ${OA_MODELS_IMAGE:-ghcr.io/djuboor/open-annotate-models:latest-cuda}
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

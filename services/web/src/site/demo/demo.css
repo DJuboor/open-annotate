@@ -1,0 +1,8 @@
+/* Nothing is stored anywhere here, so nothing says so. */
+header [data-save] {
+  display: none;
+}
+/* Where a tap is enough, a finger that moves up or down scrolls the page, also from the photo. */
+[data-kind="outline"] :is([role="application"], canvas) {
+  touch-action: pan-y !important;
+}

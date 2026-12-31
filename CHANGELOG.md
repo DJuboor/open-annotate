@@ -1,0 +1,86 @@
+# Changelog
+
+What changes for people who use or run OpenAnnotate. Versions follow [Semantic
+Versioning](https://semver.org).
+
+## 1.0.0 (2026-12-30)
+
+The first release.
+
+- **Label** images, video, documents, text, chats and agent runs, audio, time series, point
+  clouds, and drives with all their cameras, with the keyboard or on a phone. Boxes and names can be
+  marked without a mouse. With hundreds of classes, those an item probably has come first, and one
+  you used keeps its key. Work is kept in the browser until the server has it, and can be submitted
+  without a connection. The app is in English, and browsers can translate it while people work.
+- **Label very large pictures** like a map: mosaics from drones and satellites, slides of a
+  microscope and scans of many gigapixels, always sharp. A small picture of the whole shows what
+  nobody has looked at yet. Labels are measured in meters or micrometers, and go out and come back as
+  GeoJSON, the format of QGIS and QuPath. A layer that covers many pictures is shared out among them.
+  Cut one into pieces, and several people share it.
+- **Label measurements over time** from sensors, machines and ECGs, with all channels below each
+  other. Mark one heartbeat or one step, and everything that looks like it is proposed. Reads CSV,
+  Parquet, EDF and the records of PhysioNet, and writes labels in the times of your own files.
+  Recordings that are judged in parts of one length, such as a night of sleep, take one key for each.
+- **Compare and grade** answers of language models: which is better, a ranking, a rubric, or step by
+  step up to the first mistake. Responses can be videos that play side by side.
+- **Talk with models while you label:** people write, one or more models answer, and people say
+  which answer is better, or write a better one with which the conversation goes on. It needs only a
+  list of topics and models with the OpenAI chat API, or a Python function. Shows which model people
+  prefer, on what, and how sure that is, and exports to DPO, KTO and SFT.
+- **Say what to label** with a label schema. There are 35 templates, and a published version never
+  changes. When a class goes away or two become one, their labels move along. Instructions can show
+  pictures of hard cases, taken from the editor.
+- **Get labels you can trust:** several people per item, more people when they disagree, review,
+  known answers mixed into the work, and agreement for every kind of label.
+- **See where people disagree** on a map of similar items, made of the photos and texts themselves,
+  and settle whole groups of mistakes at once. A wrong answer is corrected on all its items together,
+  with Undo.
+- **See what was labeled:** how much of each class, what is rare and what was never used, with the
+  items behind every bar. Recordings play where they are listed.
+- **Let the project learn:** after 50 answers it knows how often it would be right about the next
+  ones. With one click it proposes them and asks people first what it is unsure about. A model of
+  your own can learn from the same answers.
+- **Train a model on your labels:** one click makes a detector from the boxes and outlines of a
+  project, on your own model server. It says what it finds and misses, labels the rest, answers your
+  programs over an address, and can be taken along as ONNX.
+- **Let models help:** suggestions from your own model, from the optional model server, or from a
+  model in the browser that outlines what you click. Mark one thing in a picture or a video
+  frame, and it finds the others like it. First pass lets a model finish the answers it is sure of,
+  after measuring it against people.
+- **Correct what a model or tracker made:** transcripts while they play, tracks with a box in every
+  frame, boxes that follow an object through a drive.
+- **Fill a dataset** from folders, archives, tables of Excel and others, buckets, the Hugging Face
+  Hub, web addresses and agent traces, by dropping them anywhere in the window. Photos of an iPhone
+  and Word files open as they are. Tables come in as people have them: without names of columns, in
+  several files or sheets, with a row for each message of a chat, or with more about files that are
+  here. Search it by meaning or by the words in its texts and PDFs, and find duplicates. The tags or
+  folders of its items can be the first answers of a project, which can take as many of each kind.
+- **Bring medical images** as folders of DICOM or NIfTI files: CT, MR, PET, X-ray, mammography and
+  ultrasound. Every scan becomes one item, and names, numbers and dates of the patient are taken out
+  before anything is stored. Masks go in and out as NIfTI and DICOM SEG, voxel by voxel.
+- **Label organs and lesions** in three planes, with the gray values you need. Outline a few slices
+  and the ones between are filled in, or outline one and it is followed until it ends. Sizes are in
+  millimeters and milliliters.
+- **Move in** from Label Studio, CVAT, Labelbox, SageMaker Ground Truth, Argilla, Roboflow, doccano,
+  Prodigy, LabelMe, VIA, brat, ELAN, COCO, YOLO and VOC by dropping their files, with what each person
+  said. Say once who a name in them is, and the work is theirs. Labels also come from masks as
+  pictures, a folder for each class, tables of answers or boxes, and transcripts of Whisper and speech
+  services. What your own model found becomes suggestions.
+- **Get labels out** in 40 formats, 37 of which can be read again as well, or as columns of your
+  Lance table. Answers can be an Excel table. An export can hold some classes, what was finished on
+  certain days, or only what changed since the last one. Public benchmarks come out as they went in,
+  and a project from Label Studio goes back with everybody's labels.
+- **Get a score that means something:** exports and trainings can keep all frames of a video, or all
+  files of a folder, in the same split. The page warns when images for checking look almost the same
+  as some to learn from.
+- **Run an organization** with roles, teams, invitations, OpenID Connect, SAML, a second factor, an
+  audit log, and reports for people, teams and projects that print on paper. See which projects will
+  be late, hand the open work of somebody to a colleague, and forget a person when they ask for it.
+  Customers follow a project as guests, without the names of those who label.
+- **Automate it** with a REST API, webhooks, a command line, an MCP server for agents, and a Python
+  SDK. One script makes a project, suggests labels, waits for people and returns rows, and can run
+  again without doubles.
+- **Start it** with `pip install openannotate-server` and one command. It brings its own database and
+  opens your browser.
+- **Install it** with Docker Compose, Helm, Terraform on AWS or in a Space of Hugging Face, also
+  without internet, with a calculation of what each size costs and how many people it carries.

@@ -1,0 +1,58 @@
+id: tool-calls
+name: Tool-call correctness
+description: >-
+  Check each function call an assistant makes: whether it should call one, the right one, with the
+  right arguments. Each question depends on the one before, so a failure is counted in one place.
+modality: chat
+label_schema:
+  questions:
+    - id: decision
+      title: Was it right to call a tool here, or not to?
+      type: select
+      scope: message
+      required: true
+      options:
+        - {id: right_call, name: "Calls a tool, and should"}
+        - {id: right_no_call, name: "Calls no tool, and needs none"}
+        - {id: needless_call, name: "Calls a tool, but needs none"}
+        - {id: missing_call, name: "Calls no tool, but should"}
+        - {id: should_ask, name: Should have asked for missing details first}
+    - id: right_tool
+      title: Is it the right tool?
+      type: boolean
+      scope: message
+      required: true
+      show_if: {field: decision, any_of: [right_call]}
+      help: When there are several calls, answer yes only if all are right and none is missing.
+    - id: right_arguments
+      title: Are all arguments right?
+      type: boolean
+      scope: message
+      required: true
+      show_if: {field: right_tool, any_of: [true]}
+    - id: argument_errors
+      title: What is wrong with the arguments?
+      type: multiselect
+      scope: message
+      required: true
+      show_if: {field: right_arguments, any_of: [false]}
+      options:
+        - {id: wrong_value, name: Wrong value}
+        - {id: missing, name: Missing argument}
+        - {id: invented, name: Made up a value nobody gave}
+        - {id: extra, name: Argument the tool does not have}
+        - {id: format, name: Wrong type or format}
+    - id: correct_call
+      title: Write the correct call
+      type: text
+      scope: message
+      show_if: {field: decision, any_of: [right_call, needless_call, missing_call]}
+      help: Optional, as JSON with the name and the arguments. Useful as a reference for tests.
+    - id: uses_result
+      title: Does the final answer use the results correctly?
+      type: select
+      required: true
+      options:
+        - {id: "yes", name: "Yes"}
+        - {id: "no", name: "No"}
+        - {id: no_answer, name: The conversation ends before an answer}

@@ -1,0 +1,281 @@
+"""How OpenAnnotate talks to a model server.
+
+Any program that answers the first two requests can suggest labels. services/ml is one of them.
+
+    GET  /capabilities                    -> Capabilities
+    POST /predict       PredictRequest    -> PredictResponse
+    POST /embed         EmbedRequest      -> EmbedResponse
+    POST /learn         LearnRequest      -> any JSON, when Capabilities.learns is true
+    POST /reply         ReplyRequest      -> ReplyPiece on each line, when it can do "reply"
+
+A server that can "reply" writes the next message of a conversation, for people who talk with it
+while they label. It sends the message in pieces as it writes them, each as JSON on a line of its
+own, and says in the last one that it is done.
+
+A server whose Capabilities.trains is true also makes models from labels. Each of them is one more
+capability, with an id and its own classes.
+
+    POST   /train                  TrainRequest  -> Training
+    GET    /train/{id}                           -> Training
+    POST   /train/{id}/stop                      -> Training, which ends with the best so far
+    GET    /models/{id}/file                     -> a ZIP file to run the model elsewhere
+    POST   /models/{id}/find       a picture     -> Findings, the picture being the whole body
+    DELETE /models/{id}
+
+When the connection has a key, it is sent as "Authorization: Bearer <key>". Errors are any
+status of 400 and above with {"detail": "..."}, which is shown to the person who asked.
+
+This file needs only pydantic, so model servers copy it. services/ml/tests checks that its copy
+is the same.
+"""
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ModelTask = Literal[
+    "detect", "segment", "track", "classify", "transcribe", "ocr", "embed", "chat", "reply"
+]
+EMBEDDING_SIZE = 768
+
+
+class Capability(BaseModel):
+    """One thing a model server can do."""
+
+    task: ModelTask
+    modalities: list[str]
+    kinds: list[str] = Field([], description="Kinds of labels it returns")
+    interactive: bool = Field(False, description="Fast enough to answer while somebody labels")
+    by_example: bool = Field(False, description="detect also takes prompt.examples")
+    model: str
+    license: str | None = None
+    id: str | None = Field(None, description="Of a model that was trained here, to ask for it")
+    classes: list["ClassHint"] = Field([], description="All it knows; empty when it knows any")
+
+
+class Capabilities(BaseModel):
+    """Everything a model server can do."""
+
+    protocol: Literal[1] = 1
+    capabilities: list[Capability]
+    learns: bool = Field(False, description="It takes POST /learn, and is better after that")
+    trains: bool = Field(False, description="It takes POST /train, and makes models from labels")
+
+
+class ItemRef(BaseModel):
+    """The item to look at. url works without signing in, for a limited time.
+
+    id stays the same for the same file, so results that take long, such as the embedding of an
+    image, can be cached by it.
+    """
+
+    id: str
+    modality: str
+    media_type: str
+    url: str | None = None
+    content: dict[str, Any] | None = None
+    width: int | None = None
+    height: int | None = None
+    fps: float | None = None
+    frame_count: int | None = None
+    duration_ms: int | None = None
+
+
+class Example(BaseModel):
+    """A box around a thing, in pixels of the original image, turned by r degrees."""
+
+    x: float
+    y: float
+    w: float = Field(gt=0)
+    h: float = Field(gt=0)
+    r: float | None = None
+
+
+class Prompt(BaseModel):
+    """A hint from the editor, in pixels of the original image."""
+
+    points: list[tuple[float, float, Literal[0, 1]]] = Field([], description="x, y, 1 = include")
+    box: tuple[float, float, float, float] | None = Field(None, description="x, y, w, h")
+    examples: list[Example] = Field(
+        [],
+        max_length=20,
+        description="Find everything that looks like these. A confidence of 0.5 then means just "
+        "sure enough to be shown first. What is less sure is shown when somebody asks for more",
+    )
+    text: str | None = Field(None, max_length=2000)
+    frame: int | None = None
+    page: int | None = None
+    start_ms: int | None = None
+    end_ms: int | None = None
+    track_to: int | None = Field(None, description="Follow the object up to this frame")
+
+
+class ClassHint(BaseModel):
+    """A class or question to look for."""
+
+    id: str
+    name: str
+    description: str | None = None
+    kinds: list[str] = []
+    options: list[str] = Field([], description="Ids to choose from, for questions")
+
+
+class PredictRequest(BaseModel):
+    """What to find in an item."""
+
+    task: ModelTask
+    item: ItemRef
+    prompt: Prompt = Prompt()
+    classes: list[ClassHint] = []
+    min_confidence: float = Field(0.3, ge=0, le=1)
+    model: str | None = Field(None, description="The id of a capability, when it has one")
+
+
+class PredictedLabel(BaseModel):
+    """A label. data is the payload of its kind in the label contract."""
+
+    class_id: str = Field(description="One of the ids asked for; empty when none were given")
+    kind: str
+    data: dict[str, Any]
+    attributes: dict[str, Any] = {}
+    confidence: float | None = Field(None, ge=0, le=1)
+
+
+class PredictResponse(BaseModel):
+    """What the model found. text is its answer in words, such as a transcript."""
+
+    labels: list[PredictedLabel] = []
+    text: str | None = None
+
+
+class ReplyRequest(BaseModel):
+    """A conversation to go on with."""
+
+    messages: list[dict[str, Any]] = Field(
+        description="In the OpenAI shape: role is system, user or assistant, and content is text"
+    )
+    temperature: float | None = Field(None, description="null leaves it to the model")
+    max_tokens: int | None = Field(None, description="About how long the answer may be")
+
+
+class ReplyPiece(BaseModel):
+    """What the model has written since the last piece."""
+
+    text: str = ""
+    done: bool = Field(False, description="Nothing follows. Without it, the answer broke off")
+    detail: str | None = Field(None, description="Why it stops here without being done")
+
+
+class Example(BaseModel):
+    """An item with its final labels."""
+
+    item: ItemRef
+    labels: list[PredictedLabel]
+
+
+class LearnRequest(BaseModel):
+    """Items that people finished since the last time, with what they decided.
+
+    They come a few at a time, the oldest first. Some can come twice: when somebody changed
+    their labels, and when the server did not answer.
+    """
+
+    classes: list[ClassHint] = []
+    examples: list[Example]
+
+
+class TrainExample(Example):
+    """A picture with everything that people marked in it, also when that is nothing."""
+
+    checking: bool = Field(False, description="Not to learn from, but to see how good it is")
+    crowds: list[PredictedLabel] = Field([], description="Many objects that nobody separated")
+    unsure: list[str] = Field([], description="Classes of which more can be there than marked")
+
+
+class TrainRequest(BaseModel):
+    """A model to make. Asking again with the same id changes nothing."""
+
+    id: str = Field(pattern=r"^[a-zA-Z0-9-]{1,64}$", description="Chosen by whoever asks")
+    name: str
+    classes: list[ClassHint] = Field(min_length=1)
+    examples: list[TrainExample]
+    outlines: bool = Field(False, description="Also draw the outline of each object")
+
+
+class LearnedClass(BaseModel):
+    """How good a model is at one class. null where nothing was there to find, or found."""
+
+    class_id: str
+    objects: int = Field(description="In the pictures for checking")
+    found: float | None = Field(description="Share of them that it finds")
+    right: float | None = Field(description="Share of what it finds that is right")
+    ap50: float | None
+    ap: float | None
+
+
+class Score(BaseModel):
+    """How good a model is, on pictures it did not learn from, by the rules of COCO."""
+
+    found: float
+    right: float | None
+    min_confidence: float = Field(description="Where found and right are best together")
+    ap50: float
+    ap: float
+    classes: list[LearnedClass]
+
+
+class TrainingRound(BaseModel):
+    """How good it was after it had seen so many pictures."""
+
+    pictures: int
+    ap50: float
+
+
+class Training(BaseModel):
+    """A model that is made, or was."""
+
+    id: str
+    state: Literal["waiting", "fetching", "training", "packing", "done", "failed"]
+    progress: float = Field(0, ge=0, le=1)
+    seconds_left: float | None = None
+    rounds: list[TrainingRound] = []
+    score: Score | None = Field(None, description="Of the best state so far")
+    problem: str | None = Field(None, description="Why it failed")
+    skipped: int = Field(0, description="Pictures that could not be read")
+    seconds: float = Field(0, description="How long it learned")
+    device: str | None = Field(None, description="What it ran on: cpu, cuda or mps")
+    base: str | None = Field(None, description="The model it started from")
+
+
+class Finding(BaseModel):
+    """An object in a picture. Coordinates are pixels."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str = Field(alias="class")
+    confidence: float
+    box: tuple[float, float, float, float] = Field(description="x, y, width, height")
+    outline: list[list[tuple[float, float]]] | None = None
+
+
+class Findings(BaseModel):
+    """All objects in a picture, the surest first."""
+
+    width: int
+    height: int
+    objects: list[Finding]
+
+
+class EmbedRequest(BaseModel):
+    """Things to compare by meaning: links to images, and texts."""
+
+    images: list[str] = Field([], max_length=64)
+    texts: list[str] = Field([], max_length=64)
+
+
+class EmbedResponse(BaseModel):
+    """Unit vectors of EMBEDDING_SIZE numbers, in the order asked. null when a file failed."""
+
+    model: str
+    images: list[list[float] | None] = []
+    texts: list[list[float]] = []

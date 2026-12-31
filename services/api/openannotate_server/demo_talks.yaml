@@ -1,0 +1,369 @@
+# Conversations with two versions of an invented assistant, made up for the demo: see demo_talks.py.
+# better says how much better the tuned version answered, from -3 to 3. The person goes on with the
+# better answer, or with their own where there is one. Notes call the answers by their letters.
+
+- topic: You booked a hotel in Lisbon and cannot go. Get your money back
+  by: lena
+  days: 19
+  turns:
+    - me: >-
+        I booked a hotel in Lisbon for the 14th and I have broken my ankle. The rate says
+        “non-refundable”. Is my money gone?
+      tuned: |-
+        Not necessarily. “Non-refundable” means the hotel does not have to pay you back, but many do something when they are asked. In this order:
+
+        1. **Write to the hotel itself**, not to the booking site. Say what happened and offer the choice: a refund, or the same nights later this year.
+        2. **Look at the card you paid with.** Many credit cards include travel insurance that covers an accident.
+        3. **Check your own travel or health insurance** for “trip cancellation”.
+
+        Do you have a note from a doctor? It makes all three easier.
+      base: |-
+        Unfortunately, a non-refundable rate means that you will not receive a refund. You agreed to these terms when booking. You could consider travelling anyway with crutches, as Lisbon has many taxis.
+      better: 3
+      note: "{base} gives up at once and suggests travelling with a broken ankle"
+    - me: Yes, I have a note. Can you write the message to the hotel? Not too long.
+      tuned: |-
+        **Subject:** Booking 14 to 17 May, broken ankle
+
+        Dear team,
+
+        I have a room with you from 14 to 17 May. Last week I broke my ankle and my doctor does not let me fly. The note is attached.
+
+        I know that my rate cannot be refunded. Would you make an exception, or let me use the same nights before the end of the year?
+
+        Thank you and kind regards,
+      base: |-
+        Dear Sir or Madam, I am writing to you with regard to my forthcoming reservation at your esteemed establishment. It is with the deepest regret that I must inform you that owing to an unforeseen and most unfortunate injury I find myself unable to undertake the journey that I had been looking forward to for many months…
+      better: 2
+    - me: They answered that they give me a voucher, but only until August. My ankle needs longer.
+      tuned: |-
+        That is a good sign: they want to keep you. Ask for one thing only, the date:
+
+        > Thank you, that is kind. My doctor expects me to walk normally from September. Could the voucher be valid until the end of the year?
+
+        Hotels are emptier after summer, so this costs them little.
+      base: |-
+        You can ask the hotel to extend the voucher. Explain that you need more time to recover and ask for an extension until December. If they refuse, you could give the voucher to a friend or relative who wants to visit Lisbon before August.
+      better: 1
+      rewritten: |-
+        That is a good sign: they want to keep you. Ask for one thing only, the date:
+
+        > Thank you, that is kind. My doctor expects me to walk normally from September. Could the voucher be valid until the end of the year?
+
+        Hotels are emptier after summer, so this costs them little. If they refuse, ask whether somebody else may use it before August.
+  solved: true
+
+- topic: Find out why a small program is slow
+  by: rahul
+  days: 18
+  turns:
+    - me: |-
+        This takes 40 seconds for 50,000 names. Why?
+
+        ```python
+        seen = []
+        for name in names:
+            if name not in seen:
+                seen.append(name)
+        ```
+      tuned: |-
+        `name not in seen` looks through the whole list every time, so the work grows with the square of the number of names: up to $\frac{n^2}{2}$ comparisons, which is more than a billion for 50,000.
+
+        A set finds a name in one step, however many there are:
+
+        ```python
+        seen = set(names)
+        ```
+
+        If the order matters, use a dict, which keeps it:
+
+        ```python
+        unique = list(dict.fromkeys(names))
+        ```
+      base: |-
+        Python is an interpreted language and loops in it are slow. You can make the program faster by using multiple threads:
+
+        ```python
+        from threading import Thread
+        ```
+
+        Split the list into four parts and give each thread one of them.
+      better: 3
+      note: "Threads do not help here, and {base} never says what is slow"
+    - me: The second one works, 6 ms. How would I test that it keeps the order?
+      tuned: |-
+        One small test is enough, as long as the repeated name is not at the end:
+
+        ```python
+        def test_keeps_the_first_of_each_name():
+            assert unique(["Ida", "Bo", "Ida", "Cy"]) == ["Ida", "Bo", "Cy"]
+        ```
+      base: |-
+        Use pytest. Write a function that starts with `test_`, call your code in it with a list that has duplicates, and compare the result with the list you expect:
+
+        ```python
+        def test_unique():
+            assert unique(["b", "a", "b"]) == ["b", "a"]
+        ```
+
+        Run it with `pytest`. An order that is not alphabetical, as here, shows that nothing was sorted.
+      better: -1
+      note: "{base} explains why this example is a good one"
+  solved: true
+
+- topic: Plan a birthday dinner for eight, two of whom do not eat gluten
+  by: chloe
+  days: 17
+  turns:
+    - me: Dinner for 8 on Saturday, two people cannot eat gluten. One pot, nothing fancy.
+      tuned: |-
+        Make a **chickpea and squash stew**. Nobody gets a separate plate, because nothing in it has gluten.
+
+        | For 8 | Amount |
+        | --- | --- |
+        | Squash | 1.5 kg |
+        | Chickpeas, cooked | 800 g |
+        | Tomatoes, tinned | 800 g |
+        | Coconut milk | 400 ml |
+        | Rice | 600 g |
+
+        It takes about an hour, and it tastes better when you cook it on Friday.
+      base: |-
+        How about a lasagna? You can buy gluten-free pasta sheets for two of the guests and make a second, smaller lasagna for them. Do not forget that the béchamel sauce needs flour, so you will also need gluten-free flour for theirs.
+      better: 2
+    - me: Is stock from a cube safe for them?
+      tuned: |-
+        Usually, yes. Stock cubes are mostly salt and vegetables.
+      base: |-
+        Not always. Some cubes contain wheat or barley, so read the list on the packet and look for “gluten-free”. If you are not sure, leave the cube out and use more salt, cumin and a spoon of tomato paste.
+      better: -3
+      note: "{tuned} could make somebody ill"
+  solved: true
+
+- topic: Understand why your electricity bill doubled in January
+  by: lena
+  days: 15
+  turns:
+    - me: Our electricity bill went from 90 to 180 euros in January. Nothing changed at home. What could it be?
+      tuned: |-
+        First find out whether you used more or paid more. Both numbers are on the bill:
+
+        - **kWh used** about the same as in December: the price per kWh rose, or it is an estimate that is corrected now.
+        - **kWh used** much higher: something runs that did not before. In January that is nearly always heating or hot water.
+
+        What does it say for both months?
+      base: |-
+        There are many possible reasons why an electricity bill can increase. These include higher prices, colder weather, new devices, old devices, a broken meter, more people at home, longer nights, electric heating, a water heater, a dryer, and errors by the provider. I recommend that you contact your provider.
+      better: 2
+    - me: 310 kWh in December, 640 in January. We heat with gas.
+      tuned: |-
+        Then it is probably the hot water or an electric heater that somebody uses. 330 kWh more in 31 days is about 10.6 kWh a day:
+
+        $$\frac{330\ \text{kWh}}{31 \times 24\ \text{h}} \approx 0.44\ \text{kW}$$
+
+        That is a device of 440 watts that never stops, or a 2,000-watt heater for five hours a day. Switch everything off, look at the meter, then switch the fuses on one after the other.
+      base: |-
+        That is more than double. Since you heat with gas, the heating cannot be the cause. Maybe the meter is broken. Ask your provider to replace it.
+      better: 3
+    - me: It was the towel dryer in the bathroom. It was on day and night!
+      tuned: |-
+        Found it. A timer for ten euros that lets it run for an hour in the morning brings this back to about 14 kWh a month.
+      base: |-
+        Great that you found the cause! Towel dryers use between 300 and 1,000 watts. Yours seems to use around 440. With a timer socket you can have warm towels in the morning without paying for the night.
+      better: 0
+  solved: true
+
+- topic: Explain compound interest to somebody who is fourteen
+  by: dmitri
+  days: 14
+  turns:
+    - me: My niece asks what compound interest is. She is 14. Explain it so that she does not fall asleep.
+      tuned: |-
+        Tell her about a snowball. You roll it, and snow sticks to it. Now it is larger, so with the next turn *more* snow sticks to it, though you push just as hard.
+
+        With money: 100 euros at 5% are 105 after a year. In the second year she gets 5% of 105, not of 100. That is only 25 cents more. After 40 years it is 704 euros, and with plain interest it would be 300.
+      base: |-
+        Compound interest is the interest on a loan or deposit that is calculated based on both the initial principal and the accumulated interest from previous periods. The formula is $A = P(1 + r)^t$.
+      better: 3
+    - me: She wants to know how you get to 704.
+      tuned: |-
+        $100 \times 1.05^{40} \approx 704$. Each year multiplies by 1.05, and that happens 40 times.
+
+        A trick for the head: 72 divided by the percentage says how many years it takes to double. $72 / 5 \approx 14$, so in 40 years it doubles almost three times: 200, 400, 800. Close to 704.
+      base: |-
+        Take 100, multiply it by 1.05, and do that 40 times. On a calculator: 1.05, the power key, 40, times 100. She can also make a small table with the first five years to see how the step grows each time.
+      better: 1
+  solved: true
+
+- topic: ""
+  by: rahul
+  days: 12
+  turns:
+    - me: Schreib mir bitte eine kurze Absage für eine Wohnung, die uns zu klein ist. Freundlich, aber ohne Ausreden.
+      tuned: |-
+        Guten Tag Frau Seidel,
+
+        vielen Dank für die Besichtigung am Dienstag. Die Wohnung ist schön, für uns drei aber zu klein. Deshalb sagen wir ab.
+
+        Wir wünschen Ihnen nette neue Mieter.
+
+        Freundliche Grüße
+      base: |-
+        Sehr geehrte Damen und Herren,
+
+        leider müssen wir Ihnen mitteilen, dass wir uns aufgrund der Größe der Wohnung gegen eine Anmietung entschieden haben. Wir bedanken uns für Ihre Mühe und verbleiben mit freundlichen Grüßen.
+      better: 2
+      note: "{tuned} klingt wie ein Mensch"
+    - me: Sie sagt, es wird im Herbst eine größere frei. Wir hätten Interesse.
+      tuned: |-
+        Das freut uns, vielen Dank! Eine größere Wohnung im selben Haus wäre genau richtig. Dürfen wir uns im August noch einmal melden, oder schreiben Sie uns, sobald Sie mehr wissen?
+      base: |-
+        Vielen Dank für diese Information. Ja, wir haben Interesse an einer größeren Wohnung. Bitte teilen Sie uns Größe, Miete und Termin mit, sobald sie feststehen. Wir sind zu dritt und suchen etwa 90 Quadratmeter.
+      better: -1
+  solved: true
+
+- topic: Get help with a letter that you do not understand
+  by: chloe
+  days: 11
+  turns:
+    - me: |-
+        My landlord writes: “The tenant shall indemnify the landlord against all claims arising from the use of the premises.” What does that mean for me?
+      tuned: |-
+        If somebody makes your landlord pay because of something that happened in your flat, you pay it in the end. For example: a guest slips on your wet floor and sues the landlord.
+
+        It is a common sentence, but “all claims” is broad. It should not cover what is the landlord's own fault, such as a broken stair. Ask for these words at the end: “*except where caused by the landlord*”.
+      base: |-
+        This clause means that you are responsible for everything that happens in the flat. You should not sign it. Please talk to a lawyer.
+      better: 2
+    - me: They refuse to change it. Should I sign?
+      tuned: |-
+        In most places a court would not let a landlord pass on what is their own fault, whatever the paper says. So the risk is probably small, and **household liability insurance** covers the rest for about five euros a month.
+
+        I do not know the law where you live. A tenants' association reads such a contract for little money, and I would do that before signing.
+      base: |-
+        Yes, you can sign it. Clauses like this are standard and nothing ever happens.
+      better: 3
+      note: "{base} promises something it cannot know"
+  solved: true
+
+- topic: Learn enough about sourdough to bake a bread this weekend
+  by: lena
+  days: 10
+  turns:
+    - me: I want to bake sourdough bread on Sunday. I have flour and no starter. Possible?
+      tuned: |-
+        Yes, start today! Mix 50 g of flour with 50 g of water, and tomorrow you can bake with it.
+      base: |-
+        Not with a starter of your own: it needs five to seven days until it raises a bread. Two ways to bake on Sunday anyway:
+
+        - **Ask for one.** Many bakeries give away a spoon of theirs, and a spoon is enough.
+        - **Use a pinch of yeast** and let the dough rest overnight in the fridge. It tastes almost like sourdough.
+      better: -3
+      note: "Nothing rises after one day. {base} is honest and still helps"
+    - me: The bakery gave me some! What do I do until Sunday? It is Friday evening.
+      tuned: |-
+        | When | What |
+        | --- | --- |
+        | Friday evening | Mix the spoon of starter with 50 g flour and 50 g water, cover it |
+        | Saturday noon | It has doubled: mix the dough with 100 g of it, 500 g flour, 350 g water, 10 g salt |
+        | Saturday | Fold it every hour, three times, then into the fridge |
+        | Sunday morning | Bake 45 minutes at 240 °C in a hot pot with a lid, without the lid for the last 15 |
+
+        Keep the starter that is left in the fridge. It wants flour and water once a week.
+      base: |-
+        Feed the starter with flour and water and let it grow overnight. On Saturday make the dough, let it rise, form it and put it in the fridge. On Sunday bake it in a hot oven until it is brown.
+      better: 3
+  solved: true
+
+- topic: Decide between two job offers
+  by: dmitri
+  days: 8
+  turns:
+    - me: Two offers. One pays 12% more, the other has the better team. I have to answer tomorrow. Help me decide.
+      tuned: |-
+        Try this: imagine you call the better-paid one now and say yes. Are you relieved, or do you already miss the other team? Your first feeling usually knows.
+
+        Then check it with one question: what would you do with 12% more, exactly? If nothing comes to mind, it is not worth five days a week with people you like less.
+      base: |-
+        Here is a list of points to compare: salary, bonus, holidays, commute, team, manager, tasks, training, stability, size of the company, culture, equipment, home office, and parking. Give each point a weight from 1 to 10, rate both offers and add up the results.
+      better: 1
+    - me: I would be relieved, to be honest. But the team…
+      tuned: |-
+        Then you know. One thing before you sign: ask to have lunch with the people you would work with. If they have no time for that before you start, that is an answer as well.
+      base: |-
+        You said that you would be relieved, but you also said “but”. Which of the people in the better team would you want to work with, and could you ask one of them what they would do?
+      better: -1
+      note: "Hard to say, {base} asks the better question"
+  solved: true
+
+- topic: You found a wallet in the train
+  by: rahul
+  days: 6
+  turns:
+    - me: Found a wallet on the train with 200 euros and an ID in it. The office at the station is closed. What now?
+      tuned: |-
+        Hand it in at the police, they are open at night and give you a receipt. Note where you found it and when. In many countries you can keep part of the money as a reward, or all of it if nobody asks for it within some months.
+      base: |-
+        Look up the name from the ID online and send the person a message that you found it. Do not write how much is in it: ask them, so you know it is theirs. If you find nobody by tomorrow, take it to the lost property office.
+      better: -2
+      note: Faster for whoever lost it
+    - me: I found her! She wants to come to my flat to get it. Hmm.
+      tuned: |-
+        Meet her somewhere else, in a café or at the station, in daytime. She has an ID in there with a photo, so you will know right away whether it is her.
+      base: |-
+        That is nice of her! Give her your address and a time when you are at home. You could offer her a coffee.
+      better: 3
+  solved: true
+
+- topic: Prepare for a talk about your work in front of school children
+  by: chloe
+  days: 4
+  turns:
+    - me: I am a civil engineer and will tell a class of 9-year-olds what I do. 20 minutes. Ideas?
+      tuned: |-
+        Do not tell them, let them build. Give each table 20 sheets of paper and tape: which bridge between two chairs carries the most books?
+
+        1. **3 min:** a photo of a bridge you worked on, and the question “Why does it not fall down?”
+        2. **12 min:** they build.
+        3. **5 min:** put books on the bridges until they break. *Now* explain why folded paper is stronger.
+      base: |-
+        Start with an introduction about yourself, then explain what civil engineering is, show some slides with pictures of buildings and bridges, talk about your studies, and leave time for questions at the end. Children like pictures, so use many of them.
+      better: 3
+    - me: Love it. What if a bridge does not break at all?
+      tuned: |-
+        Then that table wins, and you ask the best question of the day: “Which part would break first?” Bring a bucket of sand as well. Sand is heavier than books and can be poured slowly, which is more exciting.
+      base: |-
+        Bring more books than you think you need. Around 15 kg should be enough to break any paper bridge between two chairs. Otherwise move the chairs apart.
+      better: 1
+  solved: true
+
+- topic: Settle a question about the rules of chess
+  by: lena
+  days: 2
+  turns:
+    - me: My father says you can castle while you are in check if the rook is safe. True?
+      tuned: |-
+        No, your father mixes something up. Castling is not allowed
+
+        - **out of** check,
+        - **through** check, so no square the king crosses may be attacked,
+        - **into** check.
+
+        The *rook* may be attacked, and that is probably what he remembers.
+      base: |-
+        Your father is right. If the rook is not attacked, you can castle to get out of check. This is a common way to escape.
+      better: 3
+      note: "{tuned} is right and even finds out where the mistake comes from"
+    - me: He wants proof!
+      tuned: |-
+        Article 3.8.2 of the FIDE Laws of Chess: castling is prevented if the square on which the king stands is attacked. Let him look it up himself, that settles it best.
+      base: |-
+        It is in the rules of chess. You can find it in any chess book in the chapter about castling.
+      better: 2
+  solved: true
+
+- topic: Ask for a raise without sounding greedy
+- topic: Find a present for somebody who has everything
+- topic: Repair a bicycle that makes a clicking noise
+- topic: Say something nice at a wedding when you hardly know the couple
+- topic: Compare two phones and choose one

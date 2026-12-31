@@ -1,0 +1,20 @@
+{
+  "small": {
+    "web": { "vcpu": 1, "memory_gb": 2, "processes": 1, "min": 1, "max": 2 },
+    "worker": { "vcpu": 1, "memory_gb": 2, "min": 1, "max": 2 },
+    "database": { "instance": "db.t4g.medium", "multi_az": false, "storage_gb": 50 },
+    "nat_gateways": 0
+  },
+  "medium": {
+    "web": { "vcpu": 2, "memory_gb": 4, "processes": 2, "min": 2, "max": 6 },
+    "worker": { "vcpu": 2, "memory_gb": 4, "min": 1, "max": 6 },
+    "database": { "instance": "db.m7g.large", "multi_az": true, "storage_gb": 200 },
+    "nat_gateways": 1
+  },
+  "large": {
+    "web": { "vcpu": 4, "memory_gb": 8, "processes": 4, "min": 3, "max": 12 },
+    "worker": { "vcpu": 4, "memory_gb": 8, "min": 2, "max": 12 },
+    "database": { "instance": "db.r7g.xlarge", "multi_az": true, "storage_gb": 500 },
+    "nat_gateways": 2
+  }
+}

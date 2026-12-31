@@ -1,0 +1,37 @@
+id: entities-relations
+name: Entities with relations
+description: >-
+  Who and what is mentioned, which mentions are the same thing, and how things are connected.
+  Entity types, mention types and the six relation types follow ACE 2005.
+modality: text
+label_schema:
+  classes:
+    - id: PER
+      name: Person
+      color: "#0072B2"
+      kinds: [span]
+      description: One person or a group of people.
+      attributes: &mention
+        - id: mention
+          name: Mentioned by
+          type: select
+          required: true
+          default: name
+          options:
+            - {id: name, name: Name, description: Marie Curie}
+            - {id: noun, name: Description, description: the physicist}
+            - {id: pronoun, name: Pronoun, description: she}
+    - {id: ORG, name: Organization, color: "#E69F00", kinds: [span], description: "Companies, agencies, teams and other organized groups.", attributes: *mention}
+    - {id: GPE, name: "Country, city or state", color: "#009E73", kinds: [span], description: A place together with its people and government., attributes: *mention}
+    - {id: LOC, name: Other place, color: "#56B4E9", kinds: [span], description: "Regions, mountains and water without a government.", attributes: *mention}
+    - {id: FAC, name: Building or structure, color: "#CC79A7", kinds: [span], attributes: *mention}
+    - {id: VEH, name: Vehicle, color: "#D55E00", kinds: [span], attributes: *mention}
+    - {id: WEA, name: Weapon, color: "#F0E442", kinds: [span], attributes: *mention}
+  relations:
+    - {id: same_as, name: Is the same as, means: same}
+    - {id: PHYS, name: Is located at or near, color: "#56B4E9", source: [PER, FAC, LOC, GPE], target: [FAC, LOC, GPE]}
+    - {id: PART-WHOLE, name: Is part of, color: "#009E73", source: [FAC, LOC, GPE, ORG, VEH, WEA], target: [FAC, LOC, GPE, ORG, VEH, WEA]}
+    - {id: PER-SOC, name: Is related to or works with, color: "#0072B2", source: [PER], target: [PER]}
+    - {id: ORG-AFF, name: "Works for, owns or belongs to", color: "#E69F00", source: [PER, ORG, GPE], target: [ORG, GPE]}
+    - {id: ART, name: Uses, color: "#D55E00", source: [PER, ORG, GPE], target: [VEH, WEA, FAC]}
+    - {id: GEN-AFF, name: Is a citizen of or based in, color: "#CC79A7", source: [PER, ORG], target: [GPE, LOC, ORG, PER]}

@@ -1,0 +1,72 @@
+[
+  {
+    "set": "COCO",
+    "what": "36,781 boxes and outlines on 5,000 photos",
+    "format": "COCO JSON",
+    "score": "1.000",
+    "measure": "AP"
+  },
+  {
+    "set": "DocLayNet",
+    "what": "66,531 parts of 4,999 pages",
+    "format": "COCO JSON",
+    "score": "1.000",
+    "measure": "mAP"
+  },
+  {
+    "set": "Few-NERD",
+    "what": "48,770 names in 18,824 sentences",
+    "format": "CoNLL",
+    "score": "1.000",
+    "measure": "F1"
+  },
+  {
+    "set": "HelpSteer3",
+    "what": "1,920 comparisons of two answers",
+    "format": "TRL preference",
+    "score": "100%",
+    "measure": "the same"
+  },
+  {
+    "set": "AMI, VoxConverse",
+    "what": "Who speaks when in 618 recordings",
+    "format": "RTTM",
+    "score": "0.0%",
+    "measure": "DER"
+  },
+  {
+    "set": "FLEURS",
+    "what": "34,452 transcripts in 102 languages",
+    "format": "WebVTT, SRT, TextGrid and NeMo",
+    "score": "0.0%",
+    "measure": "WER"
+  },
+  {
+    "set": "KABR",
+    "what": "92 animals in the videos of a drone, 74,369 boxes",
+    "format": "MOT Challenge",
+    "score": "100",
+    "measure": "HOTA"
+  },
+  {
+    "set": "MIT-BIH Arrhythmia",
+    "what": "109,966 beats in 48 ECGs of half an hour",
+    "format": "WFDB",
+    "score": "100%",
+    "measure": "the same"
+  },
+  {
+    "set": "Boreas",
+    "what": "2,635 vehicles, cyclists and pedestrians in 3D",
+    "format": "KITTI",
+    "score": "0.01 mm",
+    "measure": "off, at most"
+  },
+  {
+    "set": "Medical Segmentation Decathlon",
+    "what": "520 parts of the brain in 260 MR scans, 856,754 voxels",
+    "format": "NIfTI",
+    "score": "1.000",
+    "measure": "Dice"
+  }
+]

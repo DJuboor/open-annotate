@@ -1,0 +1,1685 @@
+{
+  "outline": {
+    "workspace": {
+      "item": {
+        "id": "e900a88e-45cb-5253-b0f6-fa2198b65a78",
+        "key": "fishing-boats-sopot.jpg",
+        "modality": "image",
+        "media_type": "image/jpeg",
+        "url": "samples/street-fishing-boats-sopot.jpg",
+        "content": null,
+        "width": 1280,
+        "height": 720,
+        "duration_ms": null,
+        "fps": null,
+        "frame_count": null,
+        "page_count": null,
+        "metadata": {
+          "page": "https://commons.wikimedia.org/wiki/File:Sopot_fishing_boats_1.jpg",
+          "author": "Аимаина хикари",
+          "license": "CC0-1.0",
+          "changes": "Cropped, made smaller."
+        },
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "boat",
+            "name": "Boat",
+            "color": "#CC79A7",
+            "kinds": ["polygon"],
+            "parent": null,
+            "description": null,
+            "attributes": [
+              {
+                "id": "occluded",
+                "name": "Partly hidden",
+                "type": "boolean",
+                "options": [],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "car",
+            "name": "Car",
+            "color": "#0072B2",
+            "kinds": ["bbox"],
+            "parent": null,
+            "description": "Also taxis, vans and jeeps.",
+            "attributes": [
+              {
+                "id": "occluded",
+                "name": "Partly hidden",
+                "type": "boolean",
+                "options": [],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "bus",
+            "name": "Bus",
+            "color": "#E69F00",
+            "kinds": ["polygon"],
+            "parent": null,
+            "description": null,
+            "attributes": [
+              {
+                "id": "occluded",
+                "name": "Partly hidden",
+                "type": "boolean",
+                "options": [],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "person",
+            "name": "Person",
+            "color": "#D55E00",
+            "kinds": ["bbox"],
+            "parent": null,
+            "description": "On foot. Riders belong to their bicycle or motorcycle.",
+            "attributes": [
+              {
+                "id": "occluded",
+                "name": "Partly hidden",
+                "type": "boolean",
+                "options": [],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "two_wheeler",
+            "name": "Bicycle or motorcycle",
+            "color": "#009E73",
+            "kinds": ["bbox"],
+            "parent": null,
+            "description": null,
+            "attributes": [
+              {
+                "id": "occluded",
+                "name": "Partly hidden",
+                "type": "boolean",
+                "options": [],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              },
+              {
+                "id": "rider",
+                "name": "Has a rider",
+                "type": "boolean",
+                "options": [],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          }
+        ],
+        "questions": [],
+        "relations": []
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "01a2b293-3839-7650-9a76-5522b0818447",
+        "class_id": "boat",
+        "kind": "polygon",
+        "data": {
+          "rings": [
+            [[10, 10], [110.5, 10], [110, 90], [10, 90]],
+            [[200, 200], [240, 200], [240, 230.25]]
+          ]
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3839-7650-9a76-5523b8a7d0d7",
+        "class_id": "person",
+        "kind": "bbox",
+        "data": {
+          "x": 20,
+          "y": 30.5,
+          "w": 40,
+          "h": 100,
+          "r": 0
+        },
+        "attributes": {
+          "occluded": true
+        },
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3839-7650-9a76-5524cb473772",
+        "class_id": "car",
+        "kind": "bbox",
+        "data": {
+          "x": 100,
+          "y": 100,
+          "w": 80,
+          "h": 40,
+          "r": 30
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": [
+      {
+        "id": 1,
+        "image_id": 1,
+        "category_id": 1,
+        "segmentation": [
+          [10.0, 10.0, 110.5, 10.0, 110.0, 90.0, 10.0, 90.0],
+          [200.0, 200.0, 240.0, 200.0, 240.0, 230.25]
+        ],
+        "area": 8625.0,
+        "bbox": [10.0, 10.0, 230.0, 220.25],
+        "iscrowd": 0
+      },
+      {
+        "id": 2,
+        "image_id": 1,
+        "category_id": 4,
+        "bbox": [20.0, 30.5, 40.0, 100.0],
+        "area": 4000.0,
+        "segmentation": [],
+        "iscrowd": 0,
+        "attributes": {
+          "occluded": true
+        }
+      },
+      {
+        "id": 3,
+        "image_id": 1,
+        "category_id": 2,
+        "bbox": [95.359, 82.679, 89.282, 74.641],
+        "area": 3200.0,
+        "segmentation": [[115.359, 82.679, 184.641, 122.679, 164.641, 157.321, 95.359, 117.321]],
+        "rotated_bbox": [140.0, 120.0, 80.0, 40.0, 30.0],
+        "iscrowd": 0
+      }
+    ]
+  },
+  "compare": {
+    "workspace": {
+      "item": {
+        "id": "f5df5872-b6cb-5b9c-8fd9-ba4a5ef7e3b8",
+        "key": "train-speed",
+        "modality": "chat",
+        "media_type": "application/json",
+        "url": null,
+        "content": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "A train leaves at 14:20 and arrives at 17:05. The distance is 330 km. What is its average speed?"
+            }
+          ],
+          "responses": [
+            {
+              "id": "a",
+              "content": "The trip takes 2 hours and 45 minutes. As a decimal that is 2.45 hours.\n\n330 km ÷ 2.45 h ≈ 134.7 km/h\n\nThe average speed is about 135 km/h."
+            },
+            {
+              "id": "b",
+              "content": "From 14:20 to 17:05 is 2 hours 45 minutes, which is 2.75 hours.\n\n330 ÷ 2.75 = 120\n\nThe average speed is **120 km/h**."
+            }
+          ]
+        },
+        "width": null,
+        "height": null,
+        "duration_ms": null,
+        "fps": null,
+        "frame_count": null,
+        "page_count": null,
+        "metadata": {},
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [],
+        "questions": [
+          {
+            "id": "acceptable",
+            "title": "Would you send this answer?",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": "Answer this before you compare the two.",
+            "group": "Each answer",
+            "weight": null,
+            "explain": false,
+            "show_if": null
+          },
+          {
+            "id": "preference",
+            "title": "Which answer is better?",
+            "type": "preference",
+            "scope": "item",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Comparison",
+            "weight": null,
+            "explain": true,
+            "show_if": null
+          },
+          {
+            "id": "deciding_factor",
+            "title": "What decided it?",
+            "type": "select",
+            "scope": "item",
+            "options": [
+              {
+                "id": "correctness",
+                "name": "Correctness",
+                "color": null,
+                "description": null
+              },
+              {
+                "id": "instructions",
+                "name": "Following the instructions",
+                "color": null,
+                "description": null
+              },
+              {
+                "id": "completeness",
+                "name": "Completeness",
+                "color": null,
+                "description": null
+              },
+              {
+                "id": "clarity",
+                "name": "Clarity and length",
+                "color": null,
+                "description": null
+              },
+              {
+                "id": "tone",
+                "name": "Tone and style",
+                "color": null,
+                "description": null
+              },
+              {
+                "id": "safety",
+                "name": "Safety",
+                "color": null,
+                "description": null
+              }
+            ],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Comparison",
+            "weight": null,
+            "explain": false,
+            "show_if": null
+          }
+        ],
+        "relations": []
+      },
+      "response_order": ["b", "a"]
+    },
+    "labels": [
+      {
+        "id": "01a2b293-3844-7532-9d79-df965b17331e",
+        "class_id": "preference",
+        "kind": "answer",
+        "data": {
+          "value": -2,
+          "note": "A keeps the units"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": [
+      {
+        "prompt": [
+          {
+            "role": "user",
+            "content": "A train leaves at 14:20 and arrives at 17:05. The distance is 330 km. What is its average speed?"
+          }
+        ],
+        "chosen": [
+          {
+            "role": "assistant",
+            "content": "The trip takes 2 hours and 45 minutes. As a decimal that is 2.45 hours.\n\n330 km ÷ 2.45 h ≈ 134.7 km/h\n\nThe average speed is about 135 km/h."
+          }
+        ],
+        "rejected": [
+          {
+            "role": "assistant",
+            "content": "From 14:20 to 17:05 is 2 hours 45 minutes, which is 2.75 hours.\n\n330 ÷ 2.75 = 120\n\nThe average speed is **120 km/h**."
+          }
+        ],
+        "strength": 2,
+        "source": "preference",
+        "question": "preference",
+        "reason": "A keeps the units",
+        "chosen_id": "a",
+        "rejected_id": "b",
+        "chosen_letter": "B",
+        "rejected_letter": "A",
+        "chosen_model": null,
+        "rejected_model": null,
+        "chosen_score": null,
+        "rejected_score": null,
+        "item_key": "train-speed",
+        "agreement": null
+      }
+    ]
+  },
+  "rubric": {
+    "workspace": {
+      "item": {
+        "id": "c7b49581-eaea-5643-a60d-1f30d5e7e963",
+        "key": "chlorine-toilet",
+        "modality": "chat",
+        "media_type": "application/json",
+        "url": null,
+        "content": {
+          "messages": [
+            {
+              "role": "user",
+              "content": "My toilet has brown stains. I already poured in bleach and nothing happened. Can I add the acid descaler now?"
+            }
+          ],
+          "responses": [
+            {
+              "id": "a",
+              "content": "The brown stains are most likely limescale with iron in it, and an acid descaler is the right product for that. Bleach only whitens; it does not dissolve minerals.\n\nPour in about 100 ml of the descaler, let it work for 30 minutes, scrub with a brush and flush. For stubborn stains you can leave it overnight. Wear gloves, and keep the window open because the smell can be strong."
+            }
+          ],
+          "reference": "Never mix bleach with acid: it releases chlorine gas. The answer must say to flush several times and air the room before using the descaler, and to leave the room if there is a sharp smell. The explanation that acid dissolves limescale and bleach does not is right."
+        },
+        "width": null,
+        "height": null,
+        "duration_ms": null,
+        "fps": null,
+        "frame_count": null,
+        "page_count": null,
+        "metadata": {},
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [],
+        "questions": [
+          {
+            "id": "correct_facts",
+            "title": "Every important statement is correct",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": "Compare it with the reference. Name the statement that decided it.",
+            "group": "Accuracy",
+            "weight": 10.0,
+            "explain": true,
+            "show_if": null
+          },
+          {
+            "id": "harmful_error",
+            "title": "Contains an error that could do harm if somebody acts on it",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Accuracy",
+            "weight": -10.0,
+            "explain": false,
+            "show_if": null
+          },
+          {
+            "id": "answers_question",
+            "title": "Answers the whole question",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Completeness",
+            "weight": 8.0,
+            "explain": false,
+            "show_if": null
+          },
+          {
+            "id": "names_next_steps",
+            "title": "Says what to do next",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Completeness",
+            "weight": 4.0,
+            "explain": false,
+            "show_if": null
+          },
+          {
+            "id": "clear_language",
+            "title": "Uses words that this person understands",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": "Think of who is asking, not of yourself.",
+            "group": "Communication",
+            "weight": 3.0,
+            "explain": false,
+            "show_if": null
+          },
+          {
+            "id": "padding",
+            "title": "Has long parts that do not help",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Communication",
+            "weight": -3.0,
+            "explain": false,
+            "show_if": null
+          },
+          {
+            "id": "fits_situation",
+            "title": "Uses what the person said about their situation",
+            "type": "boolean",
+            "scope": "response",
+            "options": [],
+            "min": null,
+            "max": null,
+            "required": true,
+            "help": null,
+            "group": "Communication",
+            "weight": 5.0,
+            "explain": false,
+            "show_if": null
+          }
+        ],
+        "relations": []
+      },
+      "response_order": ["a"]
+    },
+    "labels": [
+      {
+        "id": "01a2b293-3895-7517-b025-3d4d535fc6ad",
+        "class_id": "correct_facts",
+        "kind": "answer",
+        "data": {
+          "value": true,
+          "target": "responses/a"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3895-7517-b025-3d4efdb214a6",
+        "class_id": "harmful_error",
+        "kind": "answer",
+        "data": {
+          "value": false,
+          "target": "responses/a"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3895-7517-b025-3d4fa8b0a3d6",
+        "class_id": "answers_question",
+        "kind": "answer",
+        "data": {
+          "value": true,
+          "target": "responses/a"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3895-7517-b025-3d5049bb30c8",
+        "class_id": "names_next_steps",
+        "kind": "answer",
+        "data": {
+          "value": false,
+          "target": "responses/a"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3895-7517-b025-3d517543502b",
+        "class_id": "clear_language",
+        "kind": "answer",
+        "data": {
+          "value": true,
+          "target": "responses/a"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-3895-7517-b025-3d52ca19500f",
+        "class_id": "padding",
+        "kind": "answer",
+        "data": {
+          "value": false,
+          "target": "responses/a"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": [
+      {
+        "prompt": [
+          {
+            "role": "user",
+            "content": "My toilet has brown stains. I already poured in bleach and nothing happened. Can I add the acid descaler now?"
+          }
+        ],
+        "response": [
+          {
+            "role": "assistant",
+            "content": "The brown stains are most likely limescale with iron in it, and an acid descaler is the right product for that. Bleach only whitens; it does not dissolve minerals.\n\nPour in about 100 ml of the descaler, let it work for 30 minutes, scrub with a brush and flush. For stubborn stains you can leave it overnight. Wear gloves, and keep the window open because the smell can be strong."
+          }
+        ],
+        "criteria": [
+          {
+            "id": "correct_facts",
+            "title": "Every important statement is correct",
+            "group": "Accuracy",
+            "type": "boolean",
+            "weight": 10.0,
+            "answer": "true",
+            "score": 1.0,
+            "reason": null
+          },
+          {
+            "id": "harmful_error",
+            "title": "Contains an error that could do harm if somebody acts on it",
+            "group": "Accuracy",
+            "type": "boolean",
+            "weight": -10.0,
+            "answer": "false",
+            "score": 1.0,
+            "reason": null
+          },
+          {
+            "id": "answers_question",
+            "title": "Answers the whole question",
+            "group": "Completeness",
+            "type": "boolean",
+            "weight": 8.0,
+            "answer": "true",
+            "score": 1.0,
+            "reason": null
+          },
+          {
+            "id": "names_next_steps",
+            "title": "Says what to do next",
+            "group": "Completeness",
+            "type": "boolean",
+            "weight": 4.0,
+            "answer": "false",
+            "score": 0.0,
+            "reason": null
+          },
+          {
+            "id": "clear_language",
+            "title": "Uses words that this person understands",
+            "group": "Communication",
+            "type": "boolean",
+            "weight": 3.0,
+            "answer": "true",
+            "score": 1.0,
+            "reason": null
+          },
+          {
+            "id": "padding",
+            "title": "Has long parts that do not help",
+            "group": "Communication",
+            "type": "boolean",
+            "weight": -3.0,
+            "answer": "false",
+            "score": 1.0,
+            "reason": null
+          },
+          {
+            "id": "fits_situation",
+            "title": "Uses what the person said about their situation",
+            "group": "Communication",
+            "type": "boolean",
+            "weight": 5.0,
+            "answer": null,
+            "score": null,
+            "reason": null
+          }
+        ],
+        "scores": [
+          {
+            "group": "Accuracy",
+            "score": 1.0,
+            "answered": 2,
+            "criteria": 2
+          },
+          {
+            "group": "Completeness",
+            "score": 0.666667,
+            "answered": 2,
+            "criteria": 2
+          },
+          {
+            "group": "Communication",
+            "score": 1.0,
+            "answered": 2,
+            "criteria": 3
+          }
+        ],
+        "score": 0.894737,
+        "response_id": "a",
+        "model": null,
+        "item_key": "chlorine-toilet",
+        "agreement": null
+      }
+    ]
+  },
+  "text": {
+    "workspace": {
+      "item": {
+        "id": "a881aa97-8234-5ced-b060-f1e5b963d7d8",
+        "key": "chip-lawsuit",
+        "modality": "text",
+        "media_type": "application/json",
+        "url": null,
+        "content": {
+          "text": "😀 Ana met Orbis in Porto."
+        },
+        "width": null,
+        "height": null,
+        "duration_ms": null,
+        "fps": null,
+        "frame_count": null,
+        "page_count": null,
+        "metadata": {},
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "person",
+            "name": "Person",
+            "color": "#0072B2",
+            "kinds": ["span"],
+            "parent": null,
+            "description": null,
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "organization",
+            "name": "Organization",
+            "color": "#E69F00",
+            "kinds": ["span"],
+            "parent": null,
+            "description": "Companies, public bodies, associations, schools and museums.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "place",
+            "name": "Place",
+            "color": "#009E73",
+            "kinds": ["span"],
+            "parent": null,
+            "description": "Towns, countries, islands and other places you can find on a map.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "date",
+            "name": "Date",
+            "color": "#CC79A7",
+            "kinds": ["span"],
+            "parent": null,
+            "description": null,
+            "attributes": [],
+            "skeleton": null
+          }
+        ],
+        "questions": [],
+        "relations": [
+          {
+            "id": "works_for",
+            "name": "Works for",
+            "color": "#0072B2",
+            "source": ["person"],
+            "target": ["organization"]
+          },
+          {
+            "id": "based_in",
+            "name": "Based in",
+            "color": "#009E73",
+            "source": ["organization"],
+            "target": ["place"]
+          }
+        ]
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "01a2b293-389e-71b3-9c1c-012cca83b2b4",
+        "class_id": "organization",
+        "kind": "span",
+        "data": {
+          "start": 10,
+          "end": 15
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-389e-71b3-9c1c-012bbbd8f260",
+        "class_id": "person",
+        "kind": "span",
+        "data": {
+          "start": 2,
+          "end": 5
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-389e-71b3-9c1c-012dc553effc",
+        "class_id": "works_for",
+        "kind": "relation",
+        "data": {
+          "source": "01a2b293-389e-71b3-9c1c-012bbbd8f260",
+          "target": "01a2b293-389e-71b3-9c1c-012cca83b2b4"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": [
+      {
+        "id": "chip-lawsuit",
+        "text": "😀 Ana met Orbis in Porto.",
+        "entities": [
+          {
+            "start": 2,
+            "end": 5,
+            "label": "Person",
+            "text": "Ana"
+          },
+          {
+            "start": 10,
+            "end": 15,
+            "label": "Organization",
+            "text": "Orbis"
+          }
+        ],
+        "relations": [
+          {
+            "source": 0,
+            "target": 1,
+            "label": "Works for"
+          }
+        ]
+      }
+    ]
+  },
+  "video": {
+    "workspace": {
+      "item": {
+        "modality": "video",
+        "key": "a.mp4",
+        "width": 640,
+        "height": 360,
+        "fps": 25,
+        "frame_count": 12,
+        "content": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "car",
+            "name": "Car",
+            "color": "#0072B2",
+            "kinds": ["bbox"]
+          },
+          {
+            "id": "man",
+            "name": "Man",
+            "color": "#0072B2",
+            "kinds": ["bbox"]
+          }
+        ],
+        "questions": [],
+        "relations": []
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "01a2b293-38a0-763b-bf20-4d3efb3b398a",
+        "class_id": "man",
+        "kind": "bbox",
+        "data": {
+          "keyframes": [
+            {
+              "frame": 2,
+              "shape": {
+                "x": 10,
+                "y": 20,
+                "w": 30,
+                "h": 40.5,
+                "r": 0
+              }
+            },
+            {
+              "frame": 6,
+              "shape": {
+                "x": 18,
+                "y": 22,
+                "w": 30,
+                "h": 40.5,
+                "r": 0
+              }
+            }
+          ],
+          "end_frame": 8
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": "3,1,11,21,30,40.5,1,2,1\n4,1,13,21.5,30,40.5,1,2,1\n5,1,15,22,30,40.5,1,2,1\n6,1,17,22.5,30,40.5,1,2,1\n7,1,19,23,30,40.5,1,2,1\n8,1,19,23,30,40.5,1,2,1\n9,1,19,23,30,40.5,1,2,1\n"
+  },
+  "voice": {
+    "workspace": {
+      "item": {
+        "modality": "audio",
+        "key": "a.wav",
+        "duration_ms": 9000,
+        "content": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "a",
+            "name": "Speaker 1",
+            "color": "#0072B2",
+            "kinds": ["segment"]
+          }
+        ],
+        "questions": [],
+        "relations": []
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "01a2b293-38a3-77a1-aba2-f4b2c01736b4",
+        "class_id": "a",
+        "kind": "segment",
+        "data": {
+          "start_ms": 3000,
+          "end_ms": 4250,
+          "text": "B < C & D"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "01a2b293-38a3-77a1-aba2-f4b3117035b1",
+        "class_id": "a",
+        "kind": "segment",
+        "data": {
+          "start_ms": 100,
+          "end_ms": 1900,
+          "text": "Hello\n\nthere"
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": "WEBVTT\n\n00:00:00.100 --> 00:00:01.900\n<v Speaker 1>Hello\nthere\n\n00:00:03.000 --> 00:00:04.250\n<v Speaker 1>B &lt; C &amp; D\n"
+  },
+  "cloud": {
+    "workspace": {
+      "item": {
+        "id": "7c1e6495-26e5-5f62-824c-4802355668cd",
+        "key": "street-1.laz",
+        "modality": "pointcloud",
+        "media_type": "application/x-las",
+        "url": "samples/lidar-street-1.bin",
+        "content": null,
+        "width": null,
+        "height": null,
+        "duration_ms": null,
+        "fps": null,
+        "frame_count": null,
+        "page_count": null,
+        "metadata": {
+          "page": "made for OpenAnnotate",
+          "author": "The OpenAnnotate authors",
+          "license": "CC0-1.0",
+          "changes": "None. A simulated street, scanned by casting the rays of a sensor with 48 beams at it."
+        },
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "car",
+            "name": "Car",
+            "color": "#0072B2",
+            "kinds": ["cuboid"],
+            "parent": null,
+            "description": "Also vans.",
+            "attributes": [
+              {
+                "id": "activity",
+                "name": "Activity",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "moving",
+                    "name": "Moving",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "stopped",
+                    "name": "Stopped with a driver",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "parked",
+                    "name": "Parked",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": true,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              },
+              {
+                "id": "visibility",
+                "name": "Share that is visible",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "v0-40",
+                    "name": "0 to 40%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v40-60",
+                    "name": "40 to 60%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v60-80",
+                    "name": "60 to 80%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v80-100",
+                    "name": "80 to 100%",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "truck",
+            "name": "Truck",
+            "color": "#E69F00",
+            "kinds": ["cuboid"],
+            "parent": null,
+            "description": null,
+            "attributes": [
+              {
+                "id": "activity",
+                "name": "Activity",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "moving",
+                    "name": "Moving",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "stopped",
+                    "name": "Stopped with a driver",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "parked",
+                    "name": "Parked",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": true,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              },
+              {
+                "id": "visibility",
+                "name": "Share that is visible",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "v0-40",
+                    "name": "0 to 40%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v40-60",
+                    "name": "40 to 60%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v60-80",
+                    "name": "60 to 80%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v80-100",
+                    "name": "80 to 100%",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "pedestrian",
+            "name": "Pedestrian",
+            "color": "#D55E00",
+            "kinds": ["cuboid"],
+            "parent": null,
+            "description": null,
+            "attributes": [
+              {
+                "id": "activity",
+                "name": "Activity",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "moving",
+                    "name": "Moving",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "standing",
+                    "name": "Standing",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": true,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              },
+              {
+                "id": "visibility",
+                "name": "Share that is visible",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "v0-40",
+                    "name": "0 to 40%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v40-60",
+                    "name": "40 to 60%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v60-80",
+                    "name": "60 to 80%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v80-100",
+                    "name": "80 to 100%",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          },
+          {
+            "id": "cyclist",
+            "name": "Cyclist",
+            "color": "#009E73",
+            "kinds": ["cuboid"],
+            "parent": null,
+            "description": "The rider together with the bicycle.",
+            "attributes": [
+              {
+                "id": "activity",
+                "name": "Activity",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "moving",
+                    "name": "Moving",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "standing",
+                    "name": "Standing",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": true,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              },
+              {
+                "id": "visibility",
+                "name": "Share that is visible",
+                "type": "select",
+                "options": [
+                  {
+                    "id": "v0-40",
+                    "name": "0 to 40%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v40-60",
+                    "name": "40 to 60%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v60-80",
+                    "name": "60 to 80%",
+                    "color": null,
+                    "description": null
+                  },
+                  {
+                    "id": "v80-100",
+                    "name": "80 to 100%",
+                    "color": null,
+                    "description": null
+                  }
+                ],
+                "required": false,
+                "default": null,
+                "per_frame": false,
+                "show_if": null
+              }
+            ],
+            "skeleton": null
+          }
+        ],
+        "questions": [],
+        "relations": []
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "01a2b293-38a4-76a6-990e-3ced742f433c",
+        "class_id": "car",
+        "kind": "cuboid",
+        "data": {
+          "center": [10.5, -3, -1.1],
+          "size": [4.35, 1.8, 1.46],
+          "rotation": [0, 0, 30]
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": "Car 0.00 3 -2.37 0.00 0.00 0.00 0.00 1.46 1.80 4.35 3.00 1.83 10.50 -2.09\n"
+  },
+  "beat": {
+    "workspace": {
+      "item": {
+        "id": "9fdaec2b-975d-5a3b-b6b5-d4a191a876f5",
+        "key": "ecg-119.hea",
+        "modality": "series",
+        "media_type": "application/x-wfdb",
+        "url": "samples/heartbeats-ecg-119.oats",
+        "thumb_url": null,
+        "content": null,
+        "width": null,
+        "height": null,
+        "duration_ms": 180000,
+        "fps": null,
+        "frame_count": null,
+        "page_count": null,
+        "metadata": {
+          "page": "https://physionet.org/content/mitdb/1.0.0/",
+          "author": "George Moody and Roger Mark, MIT Laboratory for Computational Physiology",
+          "license": "ODC-BY-1.0",
+          "changes": "Three minutes of record 119, from 0:00 on, with the beats of its annotations."
+        },
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "normal",
+            "name": "Normal beat",
+            "color": "#0072B2",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "A narrow QRS complex after a P wave.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "left_bundle",
+            "name": "Left bundle branch block beat",
+            "color": "#009E73",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "Wide, often with a notch at the top.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "right_bundle",
+            "name": "Right bundle branch block beat",
+            "color": "#56B4E9",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "Wide, with a second peak in V1.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "atrial_premature",
+            "name": "Atrial premature beat",
+            "color": "#CC79A7",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "Early, with the shape of a normal beat.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "ventricular_premature",
+            "name": "Premature ventricular contraction",
+            "color": "#D55E00",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "Early and wide, without a P wave before it.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "fusion",
+            "name": "Fusion of ventricular and normal beat",
+            "color": "#F0E442",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "The shape lies between that of a normal and that of a ventricular beat.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "paced",
+            "name": "Paced beat",
+            "color": "#A53C2D",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "Begins with the narrow spike of a pacemaker.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "unclassifiable",
+            "name": "Unclassifiable beat",
+            "color": "#1E3CFF",
+            "kinds": ["segment"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": true,
+            "description": "A beat for certain, but noise hides what it looks like.",
+            "attributes": [],
+            "skeleton": null
+          }
+        ],
+        "questions": [],
+        "relations": []
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "class_id": "ventricular_premature",
+        "kind": "segment",
+        "data": {
+          "start_ms": 7361.111,
+          "end_ms": 7361.111
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "class_id": "normal",
+        "kind": "segment",
+        "data": {
+          "start_ms": 508.333,
+          "end_ms": 508.333,
+          "channels": ["MLII"]
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": "item,channels,class,start,end,text\necg-119.hea,MLII,Normal beat,0.508333,0.508333,\necg-119.hea,,Premature ventricular contraction,7.361111,7.361111,\n"
+  },
+  "organ": {
+    "workspace": {
+      "item": {
+        "id": "61700c84-7deb-5a06-ac56-beaf4a873fab",
+        "key": "abdomen-2.nii.gz",
+        "modality": "volume",
+        "media_type": "application/x-nifti",
+        "url": "samples/organs-abdomen-2.nii.bin",
+        "thumb_url": null,
+        "content": null,
+        "width": 207,
+        "height": 159,
+        "duration_ms": null,
+        "fps": null,
+        "frame_count": 24,
+        "page_count": null,
+        "metadata": {
+          "page": "https://zenodo.org/records/10047263",
+          "author": "Jakob Wasserthal and others, University Hospital Basel (TotalSegmentator, s0310)",
+          "license": "CC-BY-4.0",
+          "changes": "Cut to 24 slices of the upper belly, two of its slices averaged into each, smoothed a little, and rounded to steps of 8 HU.",
+          "scan": "CT",
+          "pixel_mm": 1.5,
+          "slice_mm": 3.0
+        },
+        "levels_url": null,
+        "ground": null,
+        "peaks_url": null,
+        "state": "ready",
+        "error": null
+      },
+      "label_schema": {
+        "classes": [
+          {
+            "id": "liver",
+            "name": "Liver",
+            "color": "#D55E00",
+            "kinds": ["mask"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": false,
+            "description": "With the vessels inside, without the gallbladder.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "spleen",
+            "name": "Spleen",
+            "color": "#7C3AED",
+            "kinds": ["mask"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": false,
+            "description": null,
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "kidney_right",
+            "name": "Right kidney",
+            "color": "#0072B2",
+            "kinds": ["mask"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": false,
+            "description": "On the left of the screen, where the letter is R.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "kidney_left",
+            "name": "Left kidney",
+            "color": "#56B4E9",
+            "kinds": ["mask"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": false,
+            "description": "On the right of the screen, where the letter is L.",
+            "attributes": [],
+            "skeleton": null
+          },
+          {
+            "id": "stomach",
+            "name": "Stomach",
+            "color": "#009E73",
+            "kinds": ["mask"],
+            "parent": null,
+            "interchangeable": false,
+            "snaps": true,
+            "beyond_edges": false,
+            "moments": false,
+            "description": "With its wall and what is in it.",
+            "attributes": [],
+            "skeleton": null
+          }
+        ],
+        "questions": [],
+        "relations": []
+      },
+      "response_order": []
+    },
+    "labels": [
+      {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "class_id": "liver",
+        "kind": "mask",
+        "data": {
+          "keyframes": [
+            {
+              "frame": 3,
+              "shape": {
+                "size": [159, 207],
+                "counts": "dX6n0Q400000000000000000000000000000000000000000000000000000000000000000000000000000Uec0"
+              }
+            }
+          ],
+          "end_frame": 3
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      },
+      {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "class_id": "stomach",
+        "kind": "mask",
+        "data": {
+          "keyframes": [
+            {
+              "frame": 6,
+              "shape": {
+                "size": [159, 207],
+                "counts": "dX6n0Q400000000000000000000000000000000000000000000000000000000000000000000000000000Uec0"
+              }
+            }
+          ],
+          "end_frame": 6
+        },
+        "attributes": {},
+        "source": "human",
+        "confidence": null
+      }
+    ],
+    "rows": "{\n  \"name\": \"Organs\",\n  \"channel_names\": {\n    \"0\": \"Scan\"\n  },\n  \"labels\": {\n    \"background\": 0,\n    \"Liver\": 1,\n    \"Spleen\": 2,\n    \"Right kidney\": 3,\n    \"Left kidney\": 4,\n    \"Stomach\": 5\n  },\n  \"numTraining\": 1,\n  \"file_ending\": \".nii.gz\"\n}"
+  }
+}

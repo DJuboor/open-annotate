@@ -1,0 +1,35 @@
+id: talk-compare
+name: Compare two answers
+description: >-
+  People write to your models. Two answer every message, side by side, and the conversation goes on
+  with the better answer. It shows which model people prefer, and trains one with preferences.
+modality: chat
+instructions: |-
+  You talk with an assistant about the topic at the top, as if it were your own problem.
+
+  1. **Write a message**, in your own words. Say what you would really say, also when it is vague.
+  2. **Read both answers** to the end. They come from two models, in a new order each time.
+  3. **Say which one is better.** Being right counts more than being well written, and longer is not better.
+  4. **Go on.** Ask what you still want to know, correct the assistant, or change your mind.
+
+  When both answers are bad, choose the better one and write what it should have said. When you got what you wanted, or it is clear that you will not, end the conversation.
+talk: {answers: 2, min_turns: 2, max_turns: 10, rewrite: true}
+topics:
+  - You booked a hotel in Lisbon and cannot go. Get your money back
+  - Plan a birthday dinner for eight people, two of whom do not eat gluten
+  - Find out why your electricity bill doubled in January
+  - You have a job interview on Thursday. Practice the hard questions
+  - Learn enough about sourdough to bake a loaf this weekend
+label_schema:
+  questions:
+    - id: better
+      title: Which answer is better?
+      type: preference
+      required: true
+    - id: solved
+      title: Did you get what you wanted?
+      type: boolean
+      required: true
+    - id: note
+      title: What should the people who build it know?
+      type: text

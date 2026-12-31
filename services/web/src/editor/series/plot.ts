@@ -1,0 +1,905 @@
+/**
+ * What the editor for time series knows: the recording, which part of it is shown, the cursor, and
+ * what is about to be marked. The canvas, the overview and the buttons draw it and call it.
+ */
+import { createStore } from "zustand/vanilla";
+import { Parts } from "../audio/parts";
+import {
+  type Range,
+  resumeAt,
+  type Segment,
+  type SegmentLabel,
+  segmentsIn,
+  segmentsOf,
+  uncovered,
+} from "../audio/segments";
+import type { EditorSession } from "../session";
+import { type Label, newId, type ObjectClass } from "../types";
+import type { Search } from "./alike";
+import type { Answer } from "./alike.worker";
+import { Scale } from "./axis";
+import { type Clock, type Copy, openCopy, REDUCED } from "./copy";
+import {
+  type Change,
+  changed,
+  type Extent,
+  type Lane,
+  type Look,
+  lanesOf,
+  rememberedLook,
+  rememberLook,
+  UNTOUCHED,
+  withHidden,
+} from "./layout";
+import { type Rule, where } from "./rule";
+
+const CLOSEST = 48; // pixels between two samples
+const FEW = 2.2; // samples in a pixel when a dense recording opens
+const WAVES = 75; // samples in a second, from where the shape of a wave is what matters
+const SEARCHED = 12; // channels at most that are compared at once
+const AIM = 4; // pixels by which people miss what they point at
+const PATTERN = [128, 1024] as const; // samples in what is searched for, when there is a choice
+const MOST = 20_000; // places that are proposed at once
+
+/** Places somebody can keep as labels: those that look like another one, or that a rule finds. */
+export interface Found {
+  classId: string;
+  channels: string[] | null;
+  /** The best first. */
+  places: Range[];
+  /** How many of them are proposed. */
+  taken: number;
+  /** Those that somebody took out, as numbers in places. */
+  without: ReadonlySet<number>;
+  /** Set when the slider makes sense: places are sorted by how similar they are. */
+  isSorted: boolean;
+  /** Others that look like it have a label already. */
+  areLabeled?: boolean;
+}
+
+export interface PlotState {
+  copy: Copy | null;
+  failed: boolean;
+  /** The server stopped answering while more of the recording was needed. */
+  trouble: boolean;
+  /** Where a segment begins that is not finished. */
+  draft: number | null;
+  snap: boolean;
+  /** Labels are about the channels under the pointer, and not about all of them. */
+  alone: boolean;
+  look: Look;
+  lanes: Lane[];
+  found: Found | null;
+  /** How far a search is, from 0 to 1. */
+  searching: number | null;
+  /** The rule is being written. */
+  ruling: boolean;
+}
+
+export interface View {
+  /** The time at the left edge in milliseconds. */
+  readonly from: number;
+  /** Pixels for a millisecond. */
+  readonly scale: number;
+}
+
+/** How much of the last recording of a project was shown, which is mostly right for the next. */
+const spans = new Map<string, number>();
+/** Times are exact to a microsecond, as in the label contract. */
+const exact = (ms: number): number => Math.round(ms * 1000) / 1000;
+
+export const channelsOf = (label: SegmentLabel): string[] | null => label.data.channels ?? null;
+
+export class Plot {
+  readonly store = createStore<PlotState>()(() => ({
+    copy: null,
+    failed: false,
+    trouble: false,
+    draft: null,
+    snap: true,
+    alone: false,
+    look: UNTOUCHED,
+    lanes: [],
+    found: null,
+    searching: null,
+    ruling: false,
+  }));
+  readonly classes: readonly ObjectClass[];
+  view: View = { from: 0, scale: 0 };
+  /** Where somebody moved and zoomed to. With parts of a fixed length the view is of whole ones. */
+  private wanted: View = this.view;
+  /** Set when stretches are labeled in parts of the same length. */
+  parts: Parts | null = null;
+  /** Width of the drawing in pixels. */
+  width = 0;
+  /** The cursor, in milliseconds. */
+  now = 0;
+  /** The pointer, while it is over the channels. */
+  pointer: number | null = null;
+  /** The lane that was pointed at last. */
+  lane = 0;
+  scale = new Scale({ kind: "time", start: 0, ms: 1000, utc: false });
+
+  private readonly listeners = new Set<() => void>();
+  private readonly forget: () => void;
+  private frame = 0;
+  private stop = new AbortController();
+  private isClosed = false;
+
+  constructor(readonly session: EditorSession) {
+    const { label_schema, project } = session.state.workspace;
+    this.classes = (label_schema.classes ?? []).filter((c) => c.kinds.includes("segment"));
+    this.set({ look: rememberedLook(project.id) });
+    // Dragging always makes the next label, so what was just made is done.
+    session.setDrawing(true);
+    void this.load();
+    this.forget = session.store.subscribe((now, before) => {
+      if (now.selected !== before.selected) this.selectionChanged();
+      if (now.labels !== before.labels) this.wake();
+      // What was found gets the class that is chosen now.
+      const { found } = this.state;
+      const { activeClass } = this;
+      if (now.activeClass !== before.activeClass && found && activeClass)
+        this.set({ found: { ...found, classId: activeClass } });
+    });
+  }
+
+  destroy(): void {
+    this.isClosed = true;
+    this.forget();
+    this.parts?.destroy();
+    this.stop.abort();
+    cancelAnimationFrame(this.frame);
+    this.state.copy?.close();
+    this.session.store.setState({ drawing: false });
+  }
+
+  async load(): Promise<void> {
+    const { url } = this.session.state.workspace.item;
+    if (!url) return;
+    this.set({ failed: false });
+    try {
+      const copy = await openCopy(url);
+      if (this.isClosed) return copy.close();
+      copy.onLoad = this.wake;
+      copy.onTrouble = (error) => this.set({ trouble: !!error });
+      this.scale = new Scale(copy.axis);
+      const { part_ms } = this.session.state.workspace.label_schema;
+      if (part_ms && this.scale.isTime && this.classes.some((c) => !c.moments))
+        this.parts = new Parts(part_ms, this);
+      this.set({ copy, lanes: lanesOf(copy.channels, this.state.look) });
+      if (this.width) this.openView();
+    } catch {
+      if (!this.isClosed) this.set({ failed: true });
+    }
+  }
+
+  get state(): PlotState {
+    return this.store.getState();
+  }
+  set(part: Partial<PlotState>): void {
+    this.store.setState(part);
+    this.wake();
+  }
+  get copy(): Copy | null {
+    return this.state.copy;
+  }
+  get duration(): number {
+    return this.copy?.length ?? 0;
+  }
+  get segments(): Segment[] {
+    return segmentsOf(this.session.state.labels);
+  }
+  private get readOnly(): boolean {
+    return this.session.state.readOnly;
+  }
+
+  // --- Frames and the view -------------------------------------------------------------------
+
+  /** Told in every frame in which something may have changed. */
+  onFrame(listener: () => void): () => void {
+    this.listeners.add(listener);
+    this.wake();
+    return () => this.listeners.delete(listener);
+  }
+
+  readonly wake = (): void => {
+    this.frame ||= requestAnimationFrame(() => {
+      this.frame = 0;
+      for (const listener of this.listeners) listener();
+    });
+  };
+
+  /** Milliseconds between the samples of a clock, on average when that varies. */
+  private spacing({ step, count }: Clock): number {
+    return step ?? this.duration / Math.max(1, count);
+  }
+  /** The clock with the most samples, of some channels or of all. */
+  finest(channels?: readonly number[]): Clock {
+    const { clocks, channels: all } = this.copy!;
+    const used = channels?.length ? channels.map((i) => clocks[all[i]!.clock]!) : clocks;
+    return used.reduce((best, c) => (c.count > best.count ? c : best));
+  }
+
+  /** The first view: all of it, or of a fast signal such as an ECG as much as one can read. */
+  private openView(): void {
+    const { copy, width } = this;
+    if (!copy) return;
+    const clock = this.finest();
+    const before = spans.get(this.session.state.workspace.project.id);
+    const isFast = this.scale.isTime && this.spacing(clock) < 1000 / WAVES;
+    const span = before ?? this.parts?.opening;
+    this.show(0, span ? width / span : isFast ? 1 / (FEW * this.spacing(clock)) : 0);
+    if (!width) return;
+    const at = resumeAt(this.session);
+    if (this.parts) this.parts.mark(this.parts.at(at));
+    else this.seek(at);
+  }
+
+  /** Shows the recording from a time on, as far as there is any. */
+  show(from: number, scale: number): void {
+    if (!this.width || !this.duration) return;
+    const { parts, width } = this;
+    // The last part may end after the recording.
+    const all = Math.max(this.duration, parts ? parts.count * parts.length : 0);
+    const least = width / all;
+    const closest = Math.max(least, CLOSEST / this.spacing(this.finest()));
+    const next = Math.max(least, Math.min(closest, scale));
+    const latest = all - width / next;
+    this.wanted = { from: Math.max(0, Math.min(latest, from)), scale: next };
+    this.view = parts ? parts.whole(this.wanted.from, next, width) : this.wanted;
+    const { id } = this.session.state.workspace.project;
+    if (next > least * 1.01) spans.set(id, this.span);
+    else spans.delete(id);
+    this.session.activity.touch();
+    this.wake();
+  }
+
+  resize(width: number): void {
+    const first = !this.width;
+    this.width = width;
+    if (!this.copy) return;
+    if (first || !this.view.scale) this.openView();
+    else this.show(this.view.from, this.view.scale);
+  }
+
+  get span(): number {
+    return this.width / this.view.scale;
+  }
+  get shown(): Range {
+    return { start: this.view.from, end: this.view.from + this.span };
+  }
+
+  /** Moves along by pixels. */
+  scroll(by: number): void {
+    const { from, scale } = this.wanted;
+    this.show(from + by / scale, scale);
+  }
+
+  /** Zooms around a time that stays where it is: under the pointer, or the cursor. */
+  zoom(by: number, around?: number): void {
+    const { from, scale } = this.wanted;
+    const { now } = this;
+    const span = this.width / scale;
+    const fixed = around ?? (now >= from && now <= from + span ? now : from + span / 2);
+    const before = scale;
+    this.show(from, scale * by);
+    const { scale: next } = this.wanted;
+    this.show(fixed - ((fixed - from) * before) / next, next);
+  }
+
+  showAll(): void {
+    this.show(0, 0);
+  }
+
+  showSelection(): void {
+    const { selected } = this;
+    if (!selected.length) return;
+    const start = selected[0]!.start;
+    const end = Math.max(...selected.map((s) => s.end));
+    // A moment has no width, so what is around it is shown as close as it was.
+    if (end - start < 1e-3) return this.show(start - this.span / 2, this.view.scale);
+    this.show(start - (end - start) * 0.15, this.width / ((end - start) * 1.3));
+  }
+
+  /** Moves a part of the recording into sight when it is not. */
+  reveal({ start, end }: Range): void {
+    const { from, scale } = this.view;
+    const { span } = this;
+    if (start >= from && (end <= from + span || start <= from + span * 0.5)) return;
+    this.show(start - span * 0.15, scale);
+  }
+
+  page(by: 1 | -1): void {
+    const { parts } = this;
+    if (parts) {
+      this.show(this.view.from + by * this.span, this.view.scale);
+      return parts.mark(parts.at(this.view.from));
+    }
+    this.show(this.view.from + by * this.span * 0.9, this.view.scale);
+    this.now = Math.max(this.view.from, Math.min(this.view.from + this.span, this.now));
+  }
+
+  seek(ms: number): void {
+    this.now = Math.max(0, Math.min(this.duration, ms));
+    this.reveal({ start: this.now, end: this.now });
+    this.wake();
+  }
+
+  /** Moves the cursor a little of what is shown, or by samples. It begins where people look. */
+  skip(by: number, unit: "view" | "sample"): void {
+    const { from } = this.view;
+    const now = Math.max(from, Math.min(from + this.span, this.now));
+    this.seek(unit === "view" ? now + (by * this.span) / 20 : this.stepped(now, by));
+  }
+
+  // --- Channels ------------------------------------------------------------------------------
+
+  private arrange(look: Look): void {
+    rememberLook(this.session.state.workspace.project.id, look);
+    this.set({ look, lanes: lanesOf(this.copy!.channels, look) });
+  }
+  change(lane: number, change: Change): void {
+    this.arrange(changed(this.copy!.channels, this.state.look, lane, change));
+  }
+  hide(channels: number[], hide: boolean): void {
+    const names = channels.map((i) => this.copy!.channels[i]!.name);
+    const next = withHidden(this.state.look, names, hide);
+    if (lanesOf(this.copy!.channels, next).length) this.arrange(next);
+  }
+  resetLook(): void {
+    this.arrange(UNTOUCHED);
+  }
+  /** Lets every channel fill its height with what is in view, or with all it ever measured. */
+  fit(extent: Extent): void {
+    let { look } = this.state;
+    this.state.lanes.forEach((_, i) => {
+      look = changed(this.copy!.channels, look, i, { do: "extent", extent });
+    });
+    this.arrange(look);
+  }
+  get isFitted(): boolean {
+    return this.state.lanes.every((l) => l.extent === "view");
+  }
+
+  /** What a new label is about: nothing for all channels. */
+  private get about(): string[] | null {
+    const { alone, lanes } = this.state;
+    const lane = alone ? lanes[Math.min(this.lane, lanes.length - 1)] : undefined;
+    if (!lane || lanes.length === 1) return null;
+    return lane.channels.map((i) => this.copy!.channels[i]!.name);
+  }
+
+  /** The samples next to a time, on the channels that are pointed at. */
+  private get clock(): Clock {
+    const { lanes } = this.state;
+    return this.finest(lanes[Math.min(this.lane, lanes.length - 1)]?.channels);
+  }
+
+  /** The sample closest to a time, where every edge lies. */
+  sampleAt(ms: number): number {
+    return this.copy ? exact(this.copy.nearest(this.clock, ms)) : ms;
+  }
+
+  /** So many samples later or earlier. */
+  stepped(ms: number, by: number): number {
+    const { clock, copy } = this;
+    if (!copy) return ms;
+    if (clock.step !== null) return this.sampleAt(this.sampleAt(ms) + by * clock.step);
+    const [index] = copy.range(clock, 0, ms - 5e-4, ms - 5e-4);
+    const next = Math.max(0, Math.min(clock.count - 1, index + by));
+    return exact(copy.timeAt(clock, next) ?? copy.nearest(clock, ms + by * this.spacing(clock)));
+  }
+
+  /**
+   * Where a beat or a knock is marked: the tip that somebody points at. They may point anywhere
+   * between it and the average of the line, so a click at the foot of a beat marks its tip as well.
+   * Bends that are small beside others in reach are noise, and of two tips that are about as close
+   * the larger one is meant.
+   *
+   * @param below How many pixels below the pointer a value is drawn.
+   */
+  peakNear(ms: number, reach: number, below: (value: number) => number): number {
+    const { copy } = this;
+    const channel = this.state.lanes[this.lane]?.channels[0];
+    if (!copy || channel === undefined) return ms;
+    const { clock: n } = copy.channels[channel]!;
+    const clock = copy.clocks[n]!;
+    const [a, b] = copy.range(clock, 0, ms - reach, ms + reach);
+    const wide: [number, number] = [a - 2 * (b - a), b + 2 * (b - a)];
+    const blocks = b - a < 20_000 ? copy.there(clock, 0, ...wide) : null;
+    if (!blocks) return this.sampleAt(ms);
+    const member = clock.members.indexOf(channel);
+    let [sum, some] = [0, 0];
+    const each = (from: number, to: number, look: (i: number, value: number) => void) => {
+      for (const { first, count, values } of blocks)
+        for (let i = Math.max(first, from); i < Math.min(first + count, to); i++) {
+          const value = values[member]![i - first]!;
+          if (!Number.isNaN(value)) look(i, value);
+        }
+    };
+    each(...wide, (_, v) => {
+      sum += v;
+      some++;
+    });
+    const line: number[] = []; // from the sample before the first one
+    each(a - 1, b + 1, (i, v) => {
+      line[i - a + 1] = v;
+    });
+    const average = sum / some;
+    const foot = below(average);
+    const turns: { at: number; height: number; apart: number }[] = [];
+    each(a, b, (i, v) => {
+      const [before, after] = [v - line[i - a]!, line[i - a + 2]! - v];
+      if (!(before * after <= 0) || before === after) return;
+      const at = copy.timeAt(clock, i) ?? ms;
+      const tip = below(v);
+      const beside = foot * tip < 0 ? 0 : Math.min(Math.abs(foot), Math.abs(tip));
+      const apart = Math.hypot((at - ms) * this.view.scale, beside);
+      turns.push({ at, height: Math.abs(v - average), apart });
+    });
+    turns.sort((one, other) => other.height - one.height);
+    const tips = turns.filter((t) => t.height >= turns[0]!.height / 4);
+    const closest = tips.reduce((least, t) => Math.min(least, t.apart), Number.POSITIVE_INFINITY);
+    return exact(tips.find((t) => t.apart <= closest + AIM)?.at ?? this.sampleAt(ms));
+  }
+
+  // --- Finding the way -----------------------------------------------------------------------
+
+  get selected(): Segment[] {
+    const { selected } = this.session.state;
+    return selected.size ? this.segments.filter((s) => selected.has(s.id)) : [];
+  }
+
+  selectAll(): void {
+    const { hidden } = this.session.state;
+    const shown = this.segments.filter((s) => !hidden.has(s.id) && !hidden.has(s.label.class_id));
+    this.session.select(shown.map((s) => s.id));
+  }
+
+  private selectionChanged(): void {
+    const [segment, more] = this.selected;
+    if (this.parts && segment && !more && segment.end > segment.start) {
+      this.parts.markOver(segment);
+      this.session.setDrawing(true); // a class is for the parts of it that are marked
+    } else if (segment && !more && this.view.scale) this.reveal(segment);
+    this.wake();
+  }
+
+  private neighbor(step: 1 | -1): Segment | undefined {
+    const { segments, now } = this;
+    const selected = this.selected.at(step > 0 ? -1 : 0);
+    if (selected) return segments[segments.indexOf(selected) + step];
+    return step > 0 ? segments.find((s) => s.end > now) : segments.findLast((s) => s.start < now);
+  }
+
+  /** To the label after or before the selected one, or else the cursor. */
+  go(step: 1 | -1): void {
+    const next = this.neighbor(step);
+    if (!next) return;
+    this.session.select([next.id]);
+    this.now = next.start;
+    this.wake();
+  }
+
+  /** Parts of the same length are marked: the cursor stands where they begin. */
+  marked(range: Range): void {
+    this.now = Math.min(this.duration, range.start);
+    this.reveal({ start: range.start + 1, end: range.end - 1 });
+    this.wake();
+  }
+
+  /** Parts without any label. Where only moments are marked there are none. */
+  get unlabeled(): Range[] {
+    if (this.parts) return this.duration ? this.parts.unlabeled : [];
+    if (!this.duration || this.classes.every((c) => c.moments)) return [];
+    const stretches = this.segments.filter((s) => s.end > s.start);
+    const least = Math.max(this.spacing(this.finest()) * 1.5, this.duration / 2000);
+    return uncovered([{ start: 0, end: this.duration }], stretches, least);
+  }
+
+  goToUnlabeled(): void {
+    if (this.parts) {
+      this.session.select([]);
+      return this.parts.next();
+    }
+    const parts = this.unlabeled;
+    const next = parts.find((p) => p.start > this.now + 1e-3) ?? parts[0];
+    if (!next) return;
+    this.session.select([]);
+    this.now = next.start;
+    this.reveal(next);
+    this.wake();
+  }
+
+  // --- Marking -------------------------------------------------------------------------------
+
+  get activeClass(): string | undefined {
+    const { activeClass } = this.session.state;
+    return (this.classes.find((c) => c.id === activeClass) ?? this.classes[0])?.id;
+  }
+  isMoment(classId = this.activeClass): boolean {
+    return !!this.classes.find((c) => c.id === classId)?.moments;
+  }
+  /** Set while a drag marks whole parts, and not a moment. */
+  get inParts(): Parts | null {
+    return this.isMoment() ? null : this.parts;
+  }
+
+  private dataOf({ start, end }: Range, channels = this.about): SegmentLabel["data"] {
+    return {
+      start_ms: exact(Math.max(0, start)),
+      end_ms: exact(Math.min(this.duration, end)),
+      ...(channels && { channels }),
+    };
+  }
+
+  add(range: Range, classId = this.activeClass): Segment | null {
+    if (!classId || this.readOnly) return null;
+    const isMoment = this.isMoment(classId);
+    const data = this.dataOf(isMoment ? { start: range.end, end: range.end } : range);
+    if (!isMoment && data.end_ms <= data.start_ms) return null;
+    const id = this.session.add({ class_id: classId, kind: "segment", data });
+    this.session.select([id]);
+    return this.segments.find((s) => s.id === id)!;
+  }
+
+  setTimes(segment: Segment, range: Range, merge?: string): void {
+    const { start_ms, end_ms } = this.dataOf(range);
+    const isMoment = segment.start === segment.end;
+    if (isMoment ? end_ms !== start_ms : end_ms <= start_ms) return;
+    if (start_ms === segment.start && end_ms === segment.end) return;
+    const data = { ...segment.label.data, start_ms, end_ms };
+    this.session.update(segment.id, { data }, merge);
+  }
+
+  /** Says which channels a label is about. All of them is the same as none in particular. */
+  setChannels(segment: Segment, channels: string[]): void {
+    const { channels: _, ...data } = segment.label.data;
+    const all = this.copy!.channels.length;
+    const some = channels.length && channels.length < all ? { channels } : {};
+    this.session.update(segment.id, { data: { ...data, ...some } });
+  }
+
+  /** Begins a segment at the cursor, and ends the one that is open. A moment is set at once. */
+  mark(): void {
+    if (this.readOnly || !this.activeClass) return;
+    const at = this.sampleAt(this.now);
+    if (this.isMoment()) return void this.add({ start: at, end: at });
+    if (this.state.draft !== null) this.end();
+    else this.session.select([]);
+    this.setDraft(at);
+  }
+
+  /** Ends the open segment at the cursor, or the selected one when none is open. */
+  end(): void {
+    const { draft } = this.state;
+    if (draft === null) return this.moveEdge("end");
+    const at = this.sampleAt(this.now);
+    this.setDraft(null);
+    this.add({ start: Math.min(draft, at), end: Math.max(draft, at) });
+  }
+
+  setDraft(draft: number | null): void {
+    this.set({ draft });
+  }
+
+  /** Moves an edge of the selected segment to the cursor. */
+  moveEdge(edge: "start" | "end"): void {
+    const [segment, more] = this.selected;
+    if (!segment || more) return;
+    const at = this.sampleAt(this.now);
+    if (segment.start === segment.end) return this.setTimes(segment, { start: at, end: at });
+    this.setTimes(segment, { start: segment.start, end: segment.end, [edge]: at });
+  }
+
+  /** Moves an edge of the selected segment by samples, or all of a moment. */
+  nudge(edge: "start" | "end", by: number): void {
+    const [segment, more] = this.selected;
+    if (!segment || more) return;
+    const at = this.stepped(segment[edge], by);
+    const range = { start: segment.start, end: segment.end, [edge]: at };
+    const merge = `nudge:${segment.id}:${edge}`;
+    this.setTimes(segment, segment.start === segment.end ? { start: at, end: at } : range, merge);
+  }
+
+  /** Labels the part at the cursor that has no label, from the one before to the one after. */
+  fill(): void {
+    if (this.isMoment()) return this.mark();
+    const part = this.unlabeled.find((p) => p.start <= this.now + 1e-3 && p.end > this.now);
+    if (part) this.add(part);
+  }
+
+  /** Divides the segment at the cursor. */
+  split(): void {
+    const { now } = this;
+    const isIn = (s: Segment) => s.start < now && now < s.end;
+    const segment = this.selected.find(isIn) ?? this.segments.find(isIn);
+    const at = this.sampleAt(now);
+    if (!segment || at <= segment.start || at >= segment.end || this.readOnly) return;
+    const { label } = segment;
+    const id = newId();
+    this.session.change((draft) => {
+      draft.put({ ...label, data: { ...label.data, end_ms: at } });
+      const data = { ...label.data, start_ms: at };
+      draft.put({ ...label, id, data, edited: label.source !== "human" });
+    });
+    this.session.select([id]);
+  }
+
+  /** Joins the selected segments, or the selected one with the next of its class. */
+  join(): void {
+    const { selected, segments } = this;
+    const [one, more] = selected;
+    if (!one) return;
+    const next = segments.find(
+      (s) => s.start >= one.end && s.label.class_id === one.label.class_id,
+    );
+    const all = more ? selected : next && next !== one ? [one, next] : [];
+    if (all.length < 2 || all.some((s) => s.start === s.end)) return;
+    const data = {
+      ...one.label.data,
+      start_ms: Math.min(...all.map((s) => s.start)),
+      end_ms: Math.max(...all.map((s) => s.end)),
+    };
+    this.session.merge(
+      all.map((s) => s.id),
+      { kind: "segment", data },
+    );
+  }
+
+  remove(): void {
+    const { selected } = this;
+    if (!selected.length && this.parts) return this.parts.clear();
+    if (!selected.length || this.readOnly) return;
+    this.session.remove(selected.map((s) => s.id));
+  }
+
+  /** What the person or model that somebody compares with has marked. */
+  compared(): { name: string; segments: Segment[] } | null {
+    const { comparing, workspace } = this.session.state;
+    const set = workspace.others.find((o) => o.assignment_id === comparing);
+    if (!set) return null;
+    const name = set.user?.name ?? set.origin ?? `Person ${workspace.others.indexOf(set) + 1}`;
+    return { name, segments: segmentsIn(set.annotations as SegmentLabel[]) };
+  }
+
+  // --- Finding the rest ----------------------------------------------------------------------
+
+  /** Looks for everything that looks like the selected label, on its channels or all that show. */
+  async findRest(): Promise<void> {
+    const [segment, more] = this.selected;
+    const { copy } = this;
+    if (!segment || more || !copy || this.readOnly) return;
+    const about = channelsOf(segment.label);
+    const shown = this.state.lanes.flatMap((l) => l.channels);
+    const wanted = about
+      ? copy.channels.flatMap((c, i) => (about.includes(c.name) ? [i] : []))
+      : shown;
+    const clock = this.finest(wanted);
+    const channels = wanted.filter((i) => copy.channels[i]!.clock === clock.index);
+    const isMoment = segment.start === segment.end;
+    const samples = (segment.end - segment.start) / this.spacing(clock);
+    let level = 0;
+    // Long patterns are compared in the overview, where they have fewer samples.
+    while (level < clock.coarsest && samples / REDUCED ** level > PATTERN[1]) level++;
+    await this.search(async (signal, tell) => {
+      const values = await copy.all(channels.slice(0, SEARCHED), level, (p) => tell(p / 2), signal);
+      const times = await copy.times(clock, level);
+      const size = REDUCED ** level;
+      const timeOf = (i: number) =>
+        times ? (times[i] ?? copy.length) : Math.min(copy.length, i * size * clock.step!);
+      const indexOf = (ms: number) => {
+        if (!times) return Math.round(ms / clock.step! / size);
+        let i = 0;
+        for (let step = times.length; step >= 1; step /= 2) {
+          const next = i + Math.floor(step);
+          if (next < times.length && times[next]! <= ms + 5e-4) i = next;
+        }
+        return i;
+      };
+      const from = indexOf(segment.start);
+      const to = isMoment ? from : Math.max(from + 1, indexOf(segment.end));
+      const { at, likely } = await askWorker(
+        { channels: values, from, to },
+        (p) => tell(0.5 + p / 2),
+        signal,
+      );
+      const places: Range[] = [];
+      let taken = 0;
+      let labeled = 0;
+      const isKnown = this.known(segment);
+      at.forEach((i, n) => {
+        const start = exact(timeOf(i));
+        const range = { start, end: isMoment ? start : exact(timeOf(i + to - from)) };
+        if (isKnown(range)) {
+          if (n < likely) labeled++;
+          return;
+        }
+        if (places.length >= MOST) return;
+        places.push(range);
+        if (n < likely) taken = places.length;
+      });
+      const { class_id: classId } = segment.label;
+      const areLabeled = labeled > 1; // one of them is the label itself
+      const without = new Set<number>();
+      return { classId, channels: about, places, taken, without, isSorted: true, areLabeled };
+    });
+  }
+
+  /** Proposes a label wherever a channel stays above or below a value. */
+  async findWhere(rule: Rule): Promise<void> {
+    const { copy, activeClass } = this;
+    if (!copy || !activeClass || this.readOnly) return;
+    await this.search(async (signal, tell) => {
+      const ranges = await where(copy, rule, tell, signal);
+      const isMoment = this.isMoment(activeClass);
+      const places = ranges
+        .slice(0, MOST)
+        .map(({ start, end }) => ({ start: exact(start), end: exact(isMoment ? start : end) }));
+      const channels = this.state.alone ? [copy.channels[rule.channel]!.name] : null;
+      const taken = places.length;
+      return { classId: activeClass, channels, places, taken, without: new Set(), isSorted: false };
+    });
+  }
+
+  private async search(
+    run: (signal: AbortSignal, tell: (share: number) => void) => Promise<Found>,
+  ): Promise<void> {
+    this.stop.abort();
+    this.stop = new AbortController();
+    const { signal } = this.stop;
+    this.set({ found: null, searching: 0 });
+    let told = 0;
+    try {
+      const found = await run(signal, (share) => {
+        if (share - told < 0.02) return;
+        told = share;
+        if (!signal.aborted) this.set({ searching: share });
+      });
+      if (signal.aborted) return;
+      this.set({ found, searching: null });
+      const [first] = this.proposed;
+      if (first && !this.proposed.some((p) => this.isInView(p))) this.reveal(first.range);
+    } catch (error) {
+      if (signal.aborted) return;
+      this.set({ searching: null });
+      throw error;
+    }
+  }
+
+  private isInView({ range }: { range: Range }): boolean {
+    const { from } = this.view;
+    return range.end >= from && range.start <= from + this.span;
+  }
+
+  /** Tells whether something is labeled there: with the class that is searched, or as a moment. */
+  private known(source: Segment): (range: Range) => boolean {
+    const { segments, duration } = this;
+    const isMoment = source.start === source.end;
+    const near = isMoment ? 60 : 0; // no two beats of a heart are closer
+    const spacing = this.spacing(this.finest());
+    const reach = isMoment ? Math.min(near, 24 * spacing) : 0;
+    const starts = segments.map((s) => s.start);
+    const longest = Math.max(0, ...segments.map((s) => s.end - s.start));
+    return ({ start, end }) => {
+      let i = lowerBound(starts, start - longest - reach);
+      for (; i < segments.length && starts[i]! <= Math.min(duration, end + reach); i++) {
+        const s = segments[i]!;
+        if (isMoment) {
+          if (s.start === s.end && Math.abs(s.start - start) <= reach) return true;
+        } else if (s.label.class_id === source.label.class_id) {
+          const shared = Math.min(end, s.end) - Math.max(start, s.start);
+          if (shared > 0.3 * (end - start)) return true;
+        }
+      }
+      return false;
+    };
+  }
+
+  private listed: { for: Found | null; all: { at: number; range: Range }[] } = {
+    for: null,
+    all: [],
+  };
+  /** The places that would become labels now, with their numbers. */
+  get proposed(): { at: number; range: Range }[] {
+    const { found } = this.state;
+    if (this.listed.for !== found)
+      this.listed = {
+        for: found,
+        all: found
+          ? found.places
+              .slice(0, found.taken)
+              .map((range, at) => ({ at, range }))
+              .filter(({ at }) => !found.without.has(at))
+              .sort((a, b) => a.range.start - b.range.start)
+          : [],
+      };
+    return this.listed.all;
+  }
+
+  take(taken: number): void {
+    const { found } = this.state;
+    if (found) this.set({ found: { ...found, taken } });
+  }
+  leaveOut(at: number): void {
+    const { found } = this.state;
+    if (found) this.set({ found: { ...found, without: new Set([...found.without, at]) } });
+  }
+  /** To the next proposal after the cursor, to look at a few before they are kept. */
+  goToProposal(step: 1 | -1): void {
+    const { proposed, now } = this;
+    const next =
+      step > 0
+        ? (proposed.find((p) => p.range.start > now + 1e-3) ?? proposed[0])
+        : (proposed.findLast((p) => p.range.start < now - 1e-3) ?? proposed.at(-1));
+    if (!next) return;
+    this.now = next.range.start;
+    this.reveal(next.range);
+    this.wake();
+  }
+
+  dismiss(): void {
+    this.stop.abort();
+    this.set({ found: null, searching: null });
+  }
+
+  /** Makes labels of everything that is proposed, in one step to undo. */
+  keep(): void {
+    const { found } = this.state;
+    const { proposed } = this;
+    if (!found || !proposed.length) return;
+    const isMoment = this.isMoment(found.classId);
+    this.session.change((draft) => {
+      for (const { range } of proposed) {
+        const data = this.dataOf(
+          isMoment ? { start: range.start, end: range.start } : range,
+          found.channels,
+        );
+        if (!isMoment && data.end_ms <= data.start_ms) continue;
+        draft.put({
+          id: newId(),
+          class_id: found.classId,
+          kind: "segment",
+          data,
+          attributes: {},
+          source: "human",
+          confidence: null,
+          edited: false,
+        } as Label);
+      }
+    });
+    this.set({ found: null });
+  }
+}
+
+function lowerBound(sorted: readonly number[], value: number): number {
+  let [low, high] = [0, sorted.length];
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (sorted[middle]! < value) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+function askWorker(
+  search: Search,
+  onProgress: (share: number) => void,
+  signal: AbortSignal,
+): Promise<Extract<Answer, { matches: unknown }>["matches"]> {
+  const worker = new Worker(new URL("./alike.worker.ts", import.meta.url), { type: "module" });
+  return new Promise<Extract<Answer, { matches: unknown }>["matches"]>((done, fail) => {
+    worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+      if ("progress" in data) onProgress(data.progress);
+      else if ("matches" in data) done(data.matches);
+      else fail(new Error(data.error));
+    };
+    worker.onerror = (event) => fail(new Error(event.message));
+    signal.addEventListener("abort", () => fail(signal.reason));
+    worker.postMessage(
+      search,
+      search.channels.map((c) => c.buffer),
+    );
+  }).finally(() => worker.terminate());
+}

@@ -1,0 +1,66 @@
+# Every setting, with the environment variable that overrides it. An install needs none of them.
+
+server:
+  port: ${OA_PORT:-8080}
+  # Where people reach the app. Used in links and for secure cookies. Empty: this port on localhost.
+  public_url: ${OA_PUBLIC_URL:-}
+  # Where model servers reach the app to load files, when that is a different address.
+  internal_url: ${OA_INTERNAL_URL:-}
+  # Files, generated keys and, without DATABASE_URL, the embedded database.
+  data_dir: ${OA_DATA_DIR:-~/openannotate}
+  # Signs links and encrypts stored credentials. Generated in data_dir when empty.
+  # Set it when you run more than one machine, and back it up.
+  secret_key: ${OA_SECRET_KEY:-}
+  # Run background jobs inside the web process. Turn off when you run separate workers.
+  inline_worker: ${OA_INLINE_WORKER:-true}
+  worker_concurrency: ${OA_WORKER_CONCURRENCY:-4}
+  log_level: ${OA_LOG_LEVEL:-INFO}
+  # Requests may carry this many megabytes when files pass through the app.
+  max_upload_mb: ${OA_MAX_UPLOAD_MB:-2048}
+
+database:
+  # postgresql://user:password@host:5432/name. Empty starts an embedded Postgres in data_dir.
+  url: ${DATABASE_URL:-}
+  pool_size: ${OA_DB_POOL_SIZE:-10}
+  # Turn on behind PgBouncer in transaction mode.
+  pgbouncer: ${OA_DB_PGBOUNCER:-false}
+
+storage:
+  # Where uploads live: empty for data_dir, or s3://bucket/prefix, gs://bucket, az://container.
+  # Credentials come from the environment or the machine's role. Browsers upload to the bucket
+  # and read from it, so its CORS rule must allow GET, HEAD and PUT with any header from
+  # OA_PUBLIC_URL. Without such a rule, turn on proxy.
+  url: ${OA_STORAGE_URL:-}
+  endpoint_url: ${OA_STORAGE_ENDPOINT:-}
+  region: ${AWS_REGION:-us-east-1}
+  # A link to a file works for at least this long, and at most twice as long.
+  link_seconds: ${OA_LINK_SECONDS:-3600}
+  # Stream files through the app instead of sending browsers to the bucket.
+  proxy: ${OA_STORAGE_PROXY:-false}
+  # Let organizations connect buckets with this machine's own cloud identity. All of them share it.
+  ambient_credentials: ${OA_AMBIENT_CREDENTIALS:-false}
+
+auth:
+  session_days: ${OA_SESSION_DAYS:-14}
+  # Create the first account from the environment instead of the setup page.
+  admin_email: ${OA_ADMIN_EMAIL:-}
+  admin_password: ${OA_ADMIN_PASSWORD:-}
+
+mail:
+  # smtp://user:password@host:587 or smtps://user:password@host:465. Write special characters in
+  # the password as %23 and so on. smtp:// switches to encryption with STARTTLS, and never sends
+  # a password without it. Without this setting, links are shown to copy.
+  smtp_url: ${OA_SMTP_URL:-}
+  sender: ${OA_MAIL_SENDER:-openannotate@localhost}
+
+huggingface:
+  # Where public datasets and the models that come with OpenAnnotate are downloaded from. Set it to use a mirror.
+  url: ${HF_ENDPOINT:-https://huggingface.co}
+  # Download the models that are missing when the app starts. Turn off where nothing may be loaded
+  # from the internet. An image has them already.
+  fetch_models: ${OA_FETCH_MODELS:-true}
+
+network:
+  # Webhooks, model servers, buckets, sign-in providers and files may be at private addresses.
+  # Turn off when tenants are strangers.
+  allow_private_urls: ${OA_ALLOW_PRIVATE_URLS:-true}

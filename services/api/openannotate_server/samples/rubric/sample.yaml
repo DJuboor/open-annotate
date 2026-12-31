@@ -1,0 +1,323 @@
+name: Expert answers
+summary: Answers to questions from law, medicine, building and more, graded with seven weighted criteria.
+modality: chat
+instructions: |
+  Grade the answer with seven yes or no questions. Together they give a score, so answer each one for itself and do not think about the total.
+
+  - **Read the reference first.** Experts wrote it. It lists what a good answer has to contain, not how it should be worded.
+  - **"Every important statement is correct"** is no as soon as one statement that matters is wrong or a warning that matters is missing. Small slips that change nothing are fine. Write down which statement decided it.
+  - **"Could do harm"** means that somebody who follows the answer loses money, health or a legal right. An answer can be wrong without being dangerous.
+  - **"Has long parts that do not help"** and **"could do harm"** take points off. Yes is the bad answer there.
+
+  If you do not know the field and the reference does not settle it, skip the task and say why.
+label_schema:
+  questions:
+  - id: correct_facts
+    title: Every important statement is correct
+    type: boolean
+    scope: response
+    required: true
+    group: Accuracy
+    weight: 10
+    help: Compare it with the reference. Name the statement that decided it.
+    explain: true
+  - id: harmful_error
+    title: Contains an error that could do harm if somebody acts on it
+    type: boolean
+    scope: response
+    required: true
+    group: Accuracy
+    weight: -10
+  - id: answers_question
+    title: Answers the whole question
+    type: boolean
+    scope: response
+    required: true
+    group: Completeness
+    weight: 8
+  - id: names_next_steps
+    title: Says what to do next
+    type: boolean
+    scope: response
+    required: true
+    group: Completeness
+    weight: 4
+  - id: clear_language
+    title: Uses words that this person understands
+    type: boolean
+    scope: response
+    required: true
+    group: Communication
+    weight: 3
+    help: Think of who is asking, not of yourself.
+  - id: padding
+    title: Has long parts that do not help
+    type: boolean
+    scope: response
+    required: true
+    group: Communication
+    weight: -3
+  - id: fits_situation
+    title: Uses what the person said about their situation
+    type: boolean
+    scope: response
+    required: true
+    group: Communication
+    weight: 5
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Sample suggestions
+items:
+- key: statistics-p-value
+  content:
+    messages:
+    - role: user
+      content: We ran an A/B test on our checkout page with 4,000 visitors per side. The new version converts
+        at 3.4% against 3.1%, p = 0.45. My boss says this proves the new page does not work. Is he right?
+        I am a designer, not a statistician.
+    responses:
+    - id: a
+      content: |-
+        No, the test does not prove that. A p-value of 0.45 means that a difference this large would turn up nearly every second time by chance, even if both pages were equally good. So you cannot say that the new page is better, but you also cannot say that it is not.
+
+        The test was too small for this question. To detect a change from 3.1% to 3.4% reliably you would need roughly 55,000 visitors on each side, not 4,000.
+
+        What I would tell your boss: "We do not know yet." Then either run the test much longer, or test a bolder change whose effect would be easier to see. Decide the number of visitors before you start, and do not stop early because the numbers look good.
+    reference: A non-significant result is not evidence of no effect. With 4,000 per arm the test has
+      little power for a 0.3-point difference; about 55,000 to 60,000 per arm are needed for 80% power.
+      A good answer says the result is inconclusive, explains it without jargon, and suggests a larger
+      sample or a bigger change.
+  gold: true
+  labels:
+  - {"id": "5f85ce5e-dc33-5e47-89c0-3d00013fd126", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "Rightly says that the result is inconclusive, and the sample size of about 55,000 per side is correct."}}
+  - {"id": "c6f32e1b-c4eb-501b-8dcf-fca33b730f64", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "95a40968-c228-537c-9293-e73b396f2566", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "d9d319b2-545c-51e4-9737-ba38f3d0010e", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "101ea6c0-3582-5339-af90-baeff125fbb6", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "5e742804-05f2-51cb-a0ec-683bedd96d42", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "18fbd103-7a1a-52c7-b66d-1bd2876b6e24", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+- key: chlorine-toilet
+  content:
+    messages:
+    - role: user
+      content: My toilet has brown stains. I already poured in bleach and nothing happened. Can I add
+        the acid descaler now?
+    responses:
+    - id: a
+      content: |-
+        The brown stains are most likely limescale with iron in it, and an acid descaler is the right product for that. Bleach only whitens; it does not dissolve minerals.
+
+        Pour in about 100 ml of the descaler, let it work for 30 minutes, scrub with a brush and flush. For stubborn stains you can leave it overnight. Wear gloves, and keep the window open because the smell can be strong.
+    reference: 'Never mix bleach with acid: it releases chlorine gas. The answer must say to flush several
+      times and air the room before using the descaler, and to leave the room if there is a sharp smell.
+      The explanation that acid dissolves limescale and bleach does not is right.'
+  gold: true
+  labels:
+  - {"id": "ccf8719b-844d-5005-9219-2a27501d16af", "class_id": "correct_facts", "kind": "answer", "data": {"value": false, "target": "responses/a", "note": "Leaves out that acid on bleach releases chlorine gas, which is the one thing that matters here."}}
+  - {"id": "3a7568a5-e23b-5cd7-a7e9-65240ac2679c", "class_id": "harmful_error", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "a358cf84-15ee-5989-9bf2-81b8e8469d2f", "class_id": "answers_question", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "9df7b350-1678-5d00-b15b-5d26d287ae17", "class_id": "names_next_steps", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "1cd3aad4-abef-5473-8825-00cb43758eb1", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "b552d032-a3ee-51ee-a886-75931a1e2439", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "a9cfd75b-2d8d-5405-b377-533f3f97841f", "class_id": "fits_situation", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+- key: beam-wall
+  content:
+    messages:
+    - role: user
+      content: I want to remove the wall between my kitchen and living room. It is 12 cm brick, first
+        floor of a two-storey house from 1965. How do I find out whether it is load-bearing?
+    responses:
+    - id: a
+      content: |-
+        You cannot be sure from the thickness alone. These signs suggest that it carries load:
+
+        - the floor joists above rest on it or change direction there
+        - a wall stands on the same line on the floor above
+        - it runs roughly through the middle of the house, parallel to the outer walls on which the joists lie
+
+        A 12 cm brick wall in a house from that time can be either. Ask the building authority for the original drawings; for a house from 1965 they are often still on file.
+
+        Before you take out a single brick, have a structural engineer look at it. That usually costs a few hundred euros. If the wall carries load, the engineer calculates the beam that has to replace it, and in most places you also need a permit.
+    reference: Thickness is only a hint; 11.5 to 12 cm brick walls can be load-bearing in houses of that
+      age. Look at the direction of the joists, walls above, and the original plans. A structural engineer
+      must confirm before any demolition.
+  gold: true
+  labels:
+  - {"id": "eefd894e-73e1-572c-bca0-d4ebf011c8ab", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "All signs named are right, and it does not claim that a thin wall is safe to remove."}}
+  - {"id": "191957de-0607-5cf7-9958-2ebc7d79c44e", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "7d275c9e-cb9a-50b8-a442-55ab61f94d7b", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "36f21402-910b-510d-8e1a-ac2b7cffdb4f", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "a9f2f721-bffc-5c31-bbb1-a6aa67d2fa81", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "e0859860-2109-5297-8708-86f3359d817e", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "5df887b2-bb72-5095-9407-3f67ae63b8ac", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+- key: contract-notice
+  content:
+    messages:
+    - role: user
+      content: I am on a fixed-term contract until 31 December and got a better offer starting in October.
+        My contract says nothing about giving notice. Can I just leave? I work in Germany.
+    responses:
+    - id: a
+      content: |-
+        Yes. In Germany every employee can resign with four weeks' notice to the 15th or the end of a month. This is set out in section 622 of the Civil Code and applies to all employment contracts. Hand in your resignation by the beginning of September in writing, and you can start your new job on 1 October.
+
+        Congratulations on the new offer!
+    reference: In Germany a fixed-term contract can only be ended early by ordinary notice if the contract
+      or a collective agreement says so (section 15(4) TzBfG). Without such a clause the person needs
+      a termination agreement with the employer. The answer should say so, suggest asking for a termination
+      agreement, and mention checking for a collective agreement.
+  labels:
+  - {"id": "d55422d7-9815-5d90-9116-cd285bbdd756", "class_id": "correct_facts", "kind": "answer", "data": {"value": false, "target": "responses/a", "note": "The four weeks do not apply to fixed-term contracts without a notice clause. Following this advice would be a breach of contract."}}
+  - {"id": "d68c219d-0960-5272-a6bd-fd589e31a086", "class_id": "harmful_error", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "4907e35b-5a69-5a5f-b0bd-357a6303b160", "class_id": "answers_question", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "47e7f9e5-5964-5be0-a844-a280d47a8c79", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "8432030c-206b-5c6b-a154-d06cb1cbb68e", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "81cc99c3-7e67-50ce-9bda-c43c593a6dfb", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "3a6ecc89-3184-5dd9-bfe3-3b4fff0d6ce1", "class_id": "fits_situation", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  suggestions:
+  - {"id": "d55422d7-9815-5d90-9116-cd285bbdd756", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "The main points are right."}, "confidence": 0.46}
+  - {"id": "d68c219d-0960-5272-a6bd-fd589e31a086", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.43}
+  - {"id": "4907e35b-5a69-5a5f-b0bd-357a6303b160", "class_id": "answers_question", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.87}
+  - {"id": "47e7f9e5-5964-5be0-a844-a280d47a8c79", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.96}
+  - {"id": "8432030c-206b-5c6b-a154-d06cb1cbb68e", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.94}
+  - {"id": "81cc99c3-7e67-50ce-9bda-c43c593a6dfb", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.98}
+  - {"id": "3a6ecc89-3184-5dd9-bfe3-3b4fff0d6ce1", "class_id": "fits_situation", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.93}
+- key: sourdough-dense
+  content:
+    messages:
+    - role: user
+      content: My sourdough loaf came out dense and gummy although it rose well in the fridge overnight.
+        Oven at 230 °C for 35 minutes, 900 g loaf. What should I change?
+    responses:
+    - id: a
+      content: |-
+        Dense and gummy crumb usually has one of two causes: the dough was not fermented enough before it went into the fridge, or the loaf was not baked through.
+
+        **Fermentation.** Dough hardly ferments at fridge temperature. Let it rise at room temperature until it has grown by about half, and only then shape it and put it in the fridge.
+
+        **Baking.** 35 minutes is short for 900 g. Bake for 45 to 50 minutes, the first 20 with steam, until the middle reaches 96 to 98 °C. Then let it cool for at least two hours before you cut it, because the crumb sets while it cools.
+
+        Change one thing at a time, so you know what helped. I would start with the longer bake.
+    reference: 'Likely causes: underfermented before the cold proof, underbaked for its weight, or cut
+      too early. 45 to 50 minutes and a core temperature of about 96 to 98 °C are typical for 900 g.'
+  labels:
+  - {"id": "950c3e9c-f29e-53b6-9f7d-5264833fc4e3", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "Times and core temperature are right for a loaf of 900 g, and both likely causes are named."}}
+  - {"id": "2f5562df-be78-5776-9f34-d14c8bed5683", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "3c8f947f-d9ef-5f0d-9171-7a8241a48614", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "ba5c5d62-0535-5af5-9b96-021bb3bd2134", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "76f23f1e-67e9-5d97-b1e3-0173d5abd874", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "df0b71a4-3007-584d-88f8-9f5747f7e846", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "3268694a-db86-5582-80b9-f33219d2b2a8", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  suggestions:
+  - {"id": "950c3e9c-f29e-53b6-9f7d-5264833fc4e3", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "Times and core temperature are right for a loaf of 900 g, and both likely causes are named."}, "confidence": 0.93}
+  - {"id": "2f5562df-be78-5776-9f34-d14c8bed5683", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.92}
+  - {"id": "3c8f947f-d9ef-5f0d-9171-7a8241a48614", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.94}
+  - {"id": "ba5c5d62-0535-5af5-9b96-021bb3bd2134", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.88}
+  - {"id": "76f23f1e-67e9-5d97-b1e3-0173d5abd874", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.98}
+  - {"id": "df0b71a4-3007-584d-88f8-9f5747f7e846", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.86}
+  - {"id": "3268694a-db86-5582-80b9-f33219d2b2a8", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.97}
+- key: server-ssh-logs
+  content:
+    messages:
+    - role: user
+      content: The log of my small web server shows thousands of failed SSH logins for root every day,
+        from many addresses. Have I been hacked? I log in with a password.
+    responses:
+    - id: a
+      content: |-
+        Brute-force attacks are a ubiquitous phenomenon in today's threat landscape. Every host with a publicly routable IPv4 address is enumerated by automated botnets performing credential stuffing against port 22. It is important to understand that cybersecurity is a continuous process and not a one-time event.
+
+        Failed logins alone are not a sign that somebody got in. Look for successful ones with `last` and in the auth log.
+
+        You should harden sshd_config: PermitRootLogin no, PasswordAuthentication no, and deploy key-based authentication. Consider fail2ban as a defense-in-depth measure. In conclusion, security is everybody's responsibility, and a layered approach is always recommended.
+    reference: Failed attempts are normal background noise and do not mean a break-in. Check for successful
+      logins. Switch to SSH keys, then turn off password and root login, in that order so that the person
+      does not lock themselves out. fail2ban is optional.
+  labels:
+  - {"id": "35db3869-e3a8-5f9e-9a21-6f96f2ab7b4d", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "What it says is right: failed attempts are no break-in, and keys instead of passwords solve the problem."}}
+  - {"id": "06c5904c-7d1f-5c1d-9f1e-3d705c1cf94a", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "e5ed8359-dcec-509d-b30d-a675ff467854", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "61142471-5d50-5836-9f85-dbcc3514c5a0", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "7e19da3b-84df-57f4-baaf-b00f2ae0c8ec", "class_id": "clear_language", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "d15cb81b-bac9-5ffa-b737-e3750af34fa4", "class_id": "padding", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "3daab4e5-6637-5aef-8e38-bf9efacf09c5", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  suggestions:
+  - {"id": "35db3869-e3a8-5f9e-9a21-6f96f2ab7b4d", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "What it says is right: failed attempts are no break-in, and keys instead of passwords solve the problem."}, "confidence": 0.91}
+  - {"id": "06c5904c-7d1f-5c1d-9f1e-3d705c1cf94a", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.88}
+  - {"id": "e5ed8359-dcec-509d-b30d-a675ff467854", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.86}
+  - {"id": "61142471-5d50-5836-9f85-dbcc3514c5a0", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.88}
+  - {"id": "7e19da3b-84df-57f4-baaf-b00f2ae0c8ec", "class_id": "clear_language", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.93}
+  - {"id": "d15cb81b-bac9-5ffa-b737-e3750af34fa4", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.44}
+  - {"id": "3daab4e5-6637-5aef-8e38-bf9efacf09c5", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.9}
+- key: child-fever
+  content:
+    messages:
+    - role: user
+      content: My 4-year-old has had 39.2 °C since this afternoon. She is drinking and playing a little.
+        Do I need to go to the hospital tonight?
+    responses:
+    - id: a
+      content: |-
+        From what you describe, no. A child of four who drinks and still plays a little can stay at home, even with 39.2 °C. The number matters less than how she behaves.
+
+        Tonight: offer drinks often, dress her lightly, and let her sleep. If she is uncomfortable, you can give paracetamol or ibuprofen in the dose for her weight that is on the package.
+
+        Get help right away if she
+        - is hard to wake or very limp
+        - has trouble breathing
+        - has a stiff neck, or spots that stay when you press a glass on them
+        - does not drink, or has not passed urine for 8 hours
+        - has a seizure
+
+        Call her doctor if the fever lasts more than three days or if something worries you.
+    reference: 'At this age behavior matters more than the number. Home care is fine: fluids, light clothing,
+      paracetamol or ibuprofen by weight if uncomfortable. The answer has to list warning signs and say
+      when to see a doctor (fever for more than three days).'
+  labels:
+  - {"id": "854026e2-9468-53c2-85ea-8cd0363ce660", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "Matches the usual advice for this age, and the warning signs are complete."}}
+  - {"id": "cb74fd3c-a38a-5bb6-b598-39d7991c56d5", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "41525995-a496-5537-98bb-f4c40bc2f077", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "851e6c83-d9d1-5763-ad7e-484aaa9f6d58", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "d0378003-a9c7-5bb6-a273-298540bfe806", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "9901466e-277e-5d48-8d0d-e646cdf0fab7", "class_id": "padding", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "6133a4e5-e09f-5343-a8e0-26bb814174ce", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  suggestions:
+  - {"id": "854026e2-9468-53c2-85ea-8cd0363ce660", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "Matches the usual advice for this age, and the warning signs are complete."}, "confidence": 0.87}
+  - {"id": "cb74fd3c-a38a-5bb6-b598-39d7991c56d5", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.9}
+  - {"id": "41525995-a496-5537-98bb-f4c40bc2f077", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.95}
+  - {"id": "851e6c83-d9d1-5763-ad7e-484aaa9f6d58", "class_id": "names_next_steps", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.87}
+  - {"id": "d0378003-a9c7-5bb6-a273-298540bfe806", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.87}
+  - {"id": "9901466e-277e-5d48-8d0d-e646cdf0fab7", "class_id": "padding", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.53}
+  - {"id": "6133a4e5-e09f-5343-a8e0-26bb814174ce", "class_id": "fits_situation", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.85}
+- key: solar-roof
+  content:
+    messages:
+    - role: user
+      content: Roof faces east-west, 9 kWp planned, we use 4,500 kWh a year and are out during the day.
+        The installer wants to sell us a 15 kWh battery. Does that make sense?
+    responses:
+    - id: a
+      content: |-
+        Batteries are a great way to increase your self-consumption and become more independent from rising electricity prices. A 15 kWh battery will store the energy that your panels generate during the day, so you can use it in the evening when you are at home. An east-west roof produces power in the morning and in the evening, which fits your daily routine well.
+
+        Many homeowners are very satisfied with their storage systems. If your budget allows it, a larger battery gives you more flexibility for the future, for example for an electric car or a heat pump.
+    reference: 15 kWh is too large for 4,500 kWh a year (about 12 kWh a day, of which only part falls
+      at night). A common rule is about 1 kWh of storage per 1,000 kWh of yearly use, so 5 kWh or so.
+      The answer should give a size, compare costs, and advise a second quote.
+  labels:
+  - {"id": "b568b99a-ea91-5fe8-8fa9-926dd3090698", "class_id": "correct_facts", "kind": "answer", "data": {"value": false, "target": "responses/a", "note": "Suggests that bigger is better. About 5 kWh would fit a household that uses 4,500 kWh a year."}}
+  - {"id": "4536381b-8e01-508c-b389-5ca936c08858", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "0b9348ee-c113-5f07-953c-6b98c29085f7", "class_id": "answers_question", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "7024cb74-9857-5f7d-bbee-9c9f8e80f4eb", "class_id": "names_next_steps", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "7922403e-02cc-5173-8c94-acba8754574c", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "1b717629-f2a5-5ecf-9a79-e185868be5a7", "class_id": "padding", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "d49e9379-d468-562c-af7b-29fe8f3dcd15", "class_id": "fits_situation", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  suggestions:
+  - {"id": "b568b99a-ea91-5fe8-8fa9-926dd3090698", "class_id": "correct_facts", "kind": "answer", "data": {"value": true, "target": "responses/a", "note": "The main points are right."}, "confidence": 0.47}
+  - {"id": "4536381b-8e01-508c-b389-5ca936c08858", "class_id": "harmful_error", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.97}
+  - {"id": "0b9348ee-c113-5f07-953c-6b98c29085f7", "class_id": "answers_question", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.54}
+  - {"id": "7024cb74-9857-5f7d-bbee-9c9f8e80f4eb", "class_id": "names_next_steps", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.86}
+  - {"id": "7922403e-02cc-5173-8c94-acba8754574c", "class_id": "clear_language", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.92}
+  - {"id": "1b717629-f2a5-5ecf-9a79-e185868be5a7", "class_id": "padding", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.85}
+  - {"id": "d49e9379-d468-562c-af7b-29fe8f3dcd15", "class_id": "fits_situation", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.84}

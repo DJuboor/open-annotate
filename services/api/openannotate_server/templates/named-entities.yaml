@@ -1,0 +1,26 @@
+id: named-entities
+name: Named entities
+description: >-
+  The 18 entity types of OntoNotes 5, which most public models use. Mark the longest name, without
+  "the" at the start unless it is part of the name. Delete the types you do not need.
+modality: text
+label_schema:
+  classes:
+    - {id: PERSON, name: Person, color: "#0072B2", kinds: [span], description: "People, also fictional. Leave out titles such as Dr."}
+    - {id: NORP, name: Nationality or group, color: "#56B4E9", kinds: [span], description: "Nationalities, religious and political groups, such as Dutch or Democrats."}
+    - {id: ORG, name: Organization, color: "#E69F00", kinds: [span], description: "Companies, agencies, institutions, teams."}
+    - {id: GPE, name: "Country, city or state", color: "#009E73", kinds: [span], description: Places with a government.}
+    - {id: LOC, name: Other place, color: "#00E1B4", kinds: [span], description: "Mountains, rivers, regions, continents."}
+    - {id: FAC, name: Building or structure, color: "#A5FFB4", kinds: [span], description: "Buildings, airports, highways, bridges."}
+    - {id: PRODUCT, name: Product, color: "#D55E00", kinds: [span], description: "Things and vehicles with a name. Not services."}
+    - {id: EVENT, name: Event, color: "#CC79A7", kinds: [span], description: "Named wars, storms, sports events."}
+    - {id: WORK_OF_ART, name: Work of art, color: "#D200B4", kinds: [span], description: "Titles of books, songs and films."}
+    - {id: LAW, name: Law, color: "#B40078", kinds: [span], description: Documents that were made into laws.}
+    - {id: LANGUAGE, name: Language, color: "#FF4B69", kinds: [span], description: Any named language.}
+    - {id: DATE, name: Date, color: "#1E3CFF", kinds: [span], description: "Dates and periods of a day or longer, such as last year."}
+    - {id: TIME, name: Time, color: "#5A87FF", kinds: [span], description: Times shorter than a day.}
+    - {id: PERCENT, name: Percentage, color: "#F0E442", kinds: [span], description: Include the percent sign or word.}
+    - {id: MONEY, name: Money, color: "#FFB478", kinds: [span], description: Include the currency.}
+    - {id: QUANTITY, name: Measurement, color: "#A53C2D", kinds: [span], description: "Weight, distance and such, with the unit."}
+    - {id: ORDINAL, name: Ordinal number, color: "#78FFFF", kinds: [span], description: "First, second, 3rd."}
+    - {id: CARDINAL, name: Other number, color: "#00E1FF", kinds: [span], description: Numbers that fit no other type.}

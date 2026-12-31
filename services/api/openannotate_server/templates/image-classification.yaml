@@ -1,0 +1,60 @@
+id: image-classification
+name: Image classification
+description: >-
+  One main subject per image, what else is in it, and whether it can be used at all. Images that
+  cannot be used are set apart first, so they never get a guessed label.
+modality: image
+label_schema:
+  questions:
+    - id: usable
+      title: Can this image be used?
+      type: boolean
+      required: true
+      help: No when it is corrupt, blank, or too dark or blurred to tell what it shows.
+    - id: problem
+      title: What is wrong with it?
+      type: multiselect
+      required: true
+      show_if: {field: usable, any_of: [false]}
+      options:
+        - {id: blurred, name: Blurred}
+        - {id: exposure, name: Too dark or too bright}
+        - {id: blank, name: Blank or corrupt}
+        - {id: overlay, name: Covered by text or a watermark}
+        - {id: other, name: Something else}
+    - id: subject
+      title: What is the main subject?
+      type: select
+      required: true
+      show_if: {field: usable, any_of: [true]}
+      help: Choose what the picture was taken for, not what fills most of it.
+      options:
+        - {id: person, name: People}
+        - {id: animal, name: Animal}
+        - {id: food, name: Food or drink}
+        - {id: product, name: Product or object}
+        - {id: vehicle, name: Vehicle}
+        - {id: building, name: Building or room}
+        - {id: nature, name: Landscape or plant}
+        - {id: document, name: Document or screen}
+        - {id: other, name: None of these}
+    - id: also_present
+      title: What else is clearly visible?
+      type: multiselect
+      show_if: {field: usable, any_of: [true]}
+      options:
+        - {id: person, name: People}
+        - {id: animal, name: Animals}
+        - {id: vehicle, name: Vehicles}
+        - {id: text, name: Readable text}
+        - {id: logo, name: Logo or brand}
+    - id: medium
+      title: How was it made?
+      type: select
+      show_if: {field: usable, any_of: [true]}
+      options:
+        - {id: photo, name: Photo}
+        - {id: drawing, name: Drawing or painting}
+        - {id: render, name: Computer graphics}
+        - {id: screenshot, name: Screenshot}
+        - {id: unclear, name: Cannot tell}

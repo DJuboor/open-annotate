@@ -1,0 +1,275 @@
+"""The example projects are right and free to share, can be added, and fill a demo."""
+
+import re
+import runpy
+from collections import Counter
+from pathlib import Path
+from zipfile import ZipFile
+
+import obstore
+import pytest
+from sqlalchemy import func, select
+
+from openannotate_server import db, demo, demo_talks, samples
+from openannotate_server.checks import SchemaChecker
+from openannotate_server.models import Annotation, Assignment, Item, Project, Stage, Task
+from openannotate_server.storage import own
+from openannotate_server.tasklist import is_disputed, is_settled
+from tests.world import Visitor, World
+
+FREE = {"CC0-1.0", "Public domain", "CC-BY-4.0", "ODC-BY-1.0"}
+PASSWORD = "a long demo password"
+NOTHING = {"questions": [{"id": "ok", "title": "OK?", "type": "boolean"}]}
+
+
+@pytest.mark.parametrize("sample_id", samples.IDS)
+def test_a_sample_is_complete(sample_id: str):
+    """Given a folder in samples/, its labels are finished and its files are there and free."""
+    chosen = samples.sample(sample_id)  # checks every label against the label schema
+    checker = SchemaChecker(chosen.label_schema)
+    for item in chosen.items:
+        assert checker.missing(item.labels, item.content) == [], item.key
+        assert len({x.id for x in item.labels}) == len(item.labels), item.key
+        assert all(x.confidence for x in item.suggestions), item.key
+        if item.file:
+            assert item.source, item.key
+            assert item.source.license in FREE, item.key
+            assert all((item.source.page, item.source.author, item.source.changes)), item.key
+    files = [*chosen.pictures(), *(i.file for i in chosen.items if i.file)]
+    there = [p.name for p in (samples.FOLDER / sample_id).iterdir()]
+    if "files.zip" in there:
+        there.remove("files.zip")
+        with ZipFile(samples.FOLDER / sample_id / "files.zip") as archive:
+            assert archive.testzip() is None
+            there += archive.namelist()
+    assert sorted(there) == sorted([*files, "sample.yaml"])
+    gold = sum(i.gold for i in chosen.items)
+    assert 0 < gold <= len(chosen.items) / 2, "somebody who adds it has something left to label"
+    assert any(i.suggestions for i in chosen.items if not i.gold)
+
+
+def test_the_samples_are_small():
+    """They are part of every download of the server."""
+    size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
+    assert size < 24_000_000
+
+
+async def test_the_public_site_shows_samples_as_the_server_sends_them():
+    """Given a new field of the API, the script that makes the files of the site knows it too."""
+    script = Path(__file__).parents[2] / "web" / "site-samples.py"
+    site, news = runpy.run_path(str(script)), samples.sample("news")
+    work = await site["_workspace"]("news", news, news.items[0])
+    assert work.item.content == news.items[0].content
+    assert site["_project"]("news", news, 3).progress.total == 3
+
+
+async def _counts(project_id: str) -> tuple[int, int, int]:
+    async with db.session() as reader:
+        tasks = select(func.count(), func.count(Task.gold)).where(Task.project_id == project_id)
+        suggested = select(func.count(Annotation.id)).join(
+            Assignment, Assignment.id == Annotation.assignment_id
+        )
+        suggested = suggested.where(
+            Assignment.project_id == project_id, Assignment.stage == Stage.SUGGEST
+        )
+        return (*(await reader.execute(tasks)).one(), await reader.scalar(suggested))
+
+
+async def test_a_sample_brings_the_pictures_of_its_instructions(world: World):
+    """Given a sample that shows what is right and wrong, its project shows it too."""
+    owner = await world.person("owner")
+    job = await owner.post(f"/orgs/{world.org.id}/samples", {"sample_ids": ["street"]}, expect=202)
+    await world.run_jobs()
+    project_id = (await owner.get(f"/jobs/{job['id']}"))["result"]["projects"]["street"]
+    instructions = (await owner.get(f"/projects/{project_id}"))["instructions"]
+    addresses = re.findall(r"\]\((\S+\.webp)\)", instructions)
+    assert len(addresses) == len(samples.sample("street").pictures()) == 4
+    for address in addresses:
+        picture = await owner.client.get(address)
+        assert picture.headers["content-type"] == "image/webp"
+
+
+async def test_add_samples_once(world: World):
+    """Given an organization, adding a sample makes a project to label in, and only one."""
+    owner = await world.person("owner")
+    offered = {s["id"]: s for s in await owner.get("/samples")}
+    assert list(offered) == list(samples.IDS)
+    path, wanted = f"/orgs/{world.org.id}/samples", ["news", "invoices"]
+    job = await owner.post(path, {"sample_ids": wanted}, expect=202)
+    again = await owner.post(path, {"sample_ids": wanted}, expect=202)
+    await world.run_jobs()
+    projects = (await owner.get(f"/jobs/{job['id']}"))["result"]["projects"]
+    assert (await owner.get(f"/jobs/{again['id']}"))["result"]["projects"] == projects
+
+    listed = await owner.get(f"/orgs/{world.org.id}/projects")
+    assert {p["id"] for p in listed} == set(projects.values())
+    for sample_id, project_id in projects.items():
+        chosen = samples.sample(sample_id)
+        gold = sum(i.gold for i in chosen.items)
+        suggested = sum(len(i.suggestions) for i in chosen.items)
+        assert await _counts(project_id) == (len(chosen.items), gold, suggested)
+        task = await owner.post(f"/projects/{project_id}/next", {"stage": "annotate"})
+        assert task["item"]["key"]
+    async with db.session() as reader:
+        states = select(Item.state, func.count()).join(Task).join(Project)
+        states = states.where(Project.org_id == world.org.id).group_by(Item.state)
+        assert [state for state, _ in await reader.execute(states)] == ["ready"]
+
+
+async def test_a_sample_with_a_zip(world: World):
+    """Given the photos that are kept in a zip, their files can be opened like all others."""
+    chosen = samples.sample("aerial")
+    kinds = Counter(i.labels[0].data["value"] for i in chosen.items)
+    assert len(kinds) == 21
+    assert set(kinds.values()) == {50}
+    owner = await world.person("owner")
+    photo = await owner.client.get("/api/v1/samples/aerial/files/photo-0417.webp")
+    assert photo.headers["content-type"] == "image/webp"
+    assert photo.content[8:12] == b"WEBP"
+    await owner.get("/samples/aerial/files/files.zip", expect=404)
+
+
+async def test_samples_show_what_is_in_them(world: World):
+    """Given samples of every kind of data, each has pictures of its first items or their words."""
+    owner = await world.person("owner")
+    offered = await owner.get("/samples")
+    assert {look["modality"] for s in offered for look in s["covers"]} == {
+        "image", "chat", "text", "document", "video", "audio", "series", "pointcloud", "volume"
+    }  # fmt: skip
+    for sample in offered:
+        assert 0 < len(sample["covers"]) <= 5
+        first = sample["covers"][0]
+        assert first["thumb_url"] or first["preview"], sample["id"]
+        if first["thumb_url"]:
+            picture = await owner.client.get(first["thumb_url"])
+            begins = b"<svg" if first["modality"] == "audio" else b"RIFF"
+            assert picture.content.startswith(begins), sample["id"]
+    await owner.get("/samples/street/pictures/sample.yaml", expect=404)
+    await owner.get("/samples/nothing/pictures/a.jpg", expect=404)
+
+
+async def test_a_deleted_sample_can_be_added_again(world: World):
+    """Given a sample whose project was deleted, adding it makes a new project."""
+    owner = await world.person("owner")
+
+    async def add() -> str:
+        body = {"sample_ids": ["rubric"]}
+        job = await owner.post(f"/orgs/{world.org.id}/samples", body, expect=202)
+        await world.run_jobs()
+        return (await owner.get(f"/jobs/{job['id']}"))["result"]["projects"]["rubric"]
+
+    first = await add()
+    name = samples.sample("rubric").name
+    await owner.delete(f"/projects/{first}", params={"confirm": name})
+    assert await add() != first
+
+
+async def test_a_deleted_sample_leaves_nothing_behind(world: World):
+    """Given three samples, one with photos and one with a dataset that another project uses,
+    deleting them removes what came with them, also from the disk, and the dataset that is still
+    used stays.
+    """
+    owner = await world.person("owner")
+    path = f"/orgs/{world.org.id}"
+    ids = ["rubric", "news", "street"]
+    job = await owner.post(f"{path}/samples", {"sample_ids": ids}, expect=202)
+    await world.run_jobs()
+    added = (await owner.get(f"/jobs/{job['id']}"))["result"]["projects"]
+    names = {s: samples.sample(s).name for s in ids}
+    [news] = [d for d in (await owner.get(f"{path}/datasets")) if d["name"] == names["news"]]
+    mine = {"name": "Mine", "modality": "text", "dataset_id": news["id"]}
+    mine = await owner.post(f"{path}/projects", mine | {"label_schema": NOTHING}, expect=201)
+    await world.run_jobs()
+    listed = await owner.get(f"{path}/projects")
+    assert {p["id"]: p["is_sample"] for p in listed} == {mine["id"]: False} | dict.fromkeys(
+        added.values(), True
+    )
+    for sample_id in ids:
+        await owner.delete(f"/projects/{added[sample_id]}", params={"confirm": names[sample_id]})
+    await world.run_jobs()
+    assert [d["name"] for d in await owner.get(f"{path}/datasets")] == [names["news"]]
+    schemas = await owner.get(f"{path}/ontologies")
+    assert [s["id"] for s in schemas] == [mine["ontology"]["ontology_id"]]
+    assert [f async for f in obstore.list(own().store, prefix=f"{world.org.id}/")] == []
+
+
+async def test_only_who_may_create_projects_adds_samples(world: World):
+    """Given a reviewer, or a sample that does not exist, nothing is added."""
+    path = f"/orgs/{world.org.id}/samples"
+    reviewer, owner = await world.person("reviewer"), await world.person("owner")
+    await reviewer.post(path, {"sample_ids": ["news"]}, expect=403)
+    problem = await owner.post(path, {"sample_ids": ["nothing"]}, expect=422)
+    assert problem["code"] == "no_such_sample"
+
+
+def _is_full(report: dict, *, unless: tuple[str, ...] = ()) -> bool:
+    return all(value not in (None, [], {}) for key, value in report.items() if key not in unless)
+
+
+async def _photos_need_decisions(project_id: str) -> None:
+    """Check the photos: three people labeled most of them, and mixed up kinds that look alike."""
+    said = (
+        select(func.array_agg(Annotation.data["value"].astext.distinct()))
+        .join(Assignment, Assignment.id == Annotation.assignment_id)
+        .where(Assignment.task_id == Task.id, Assignment.stage == Stage.ANNOTATE)
+        .scalar_subquery()
+    )
+    async with db.session() as reader:
+
+        async def count(*where) -> int:
+            tasks = select(func.count()).select_from(Task).join(Item)
+            tasks = tasks.where(Task.project_id == project_id, Task.gold.is_(None), *where)
+            return await reader.scalar(tasks) or 0
+
+        assert await count() == 1029
+        assert await count(Task.agreement.is_(None)) == 102  # nobody has labeled these
+        assert await count(Task.agreement < 1) == 75
+        assert await count(Task.agreement < 1, is_settled()) == 29
+        assert await count(is_disputed(1)) == 46
+        found = select(said).where(Task.project_id == project_id, Task.agreement < 1)
+        pairs = Counter(tuple(answers) for answers in await reader.scalars(found))
+        everybody_wrong = Task.agreement == 1, Item.key.in_(demo._ALL_WRONG)
+        assert await count(*everybody_wrong) == len(demo._ALL_WRONG)
+        final = select(Item.key, Annotation.data["value"].astext).join(
+            Task, Task.item_id == Item.id
+        )
+        final = final.join(Annotation, Annotation.assignment_id == Task.final_assignment_id)
+        final = final.where(Task.project_id == project_id, Item.key.in_(demo._ALL_WRONG))
+        assert dict((await reader.execute(final)).all()) == demo._ALL_WRONG
+    expected = {tuple(sorted(pair)) for pair in demo._MIX_UPS["aerial"].items()}
+    assert {pair for pair, _ in pairs.most_common(4)} == expected
+    assert sum(pairs[pair] for pair in expected) > 0.8 * pairs.total()
+
+
+async def test_demo(empty_installation: None, app):
+    """Given an empty installation, the demo leaves a team at work and no report empty."""
+    await demo.fill(PASSWORD)
+    async with World(app).client() as client:
+        owner = Visitor(client)
+        await owner.post("/auth/login", {"email": demo.EMAIL, "password": PASSWORD})
+        [org] = (await owner.get("/me"))["organizations"]
+        path = f"/orgs/{org['id']}"
+        assert _is_full(await owner.get(f"{path}/stats"), unless=("refresh_error",))
+        projects = await owner.get(f"{path}/projects")
+        [talks] = [p for p in projects if p["name"] == demo_talks.NAME]
+        preferred = await owner.get(f"/projects/{talks['id']}/preferred-models")
+        assert preferred["questions"][0]["compared"] == 26 and preferred["computed_at"]
+        projects.remove(talks)
+        assert len(projects) == len(samples.IDS)
+        for project in projects:
+            path = f"/projects/{project['id']}"
+            stats = await owner.get(f"{path}/stats")
+            quality = await owner.get(f"{path}/quality")
+            [origin] = await owner.get(f"{path}/evaluations")
+            found = await owner.get(f"{path}/evaluation", params={"origin": origin["origin"]})
+            empty = ("refresh_error", "rubrics", "numbers")
+            assert _is_full(stats, unless=empty), project["name"]
+            assert _is_full(quality, unless=empty), project["name"]
+            assert found["computed_at"], project["name"]
+            assert found["classes"] or found["questions"], project["name"]
+            [export] = await owner.get(f"{path}/exports")
+            assert export["job"]["state"] == "succeeded", project["name"]
+    [photos] = [p["id"] for p in projects if p["name"] == samples.sample("aerial").name]
+    await _photos_need_decisions(photos)
+    with pytest.raises(demo.NotEmpty):
+        await demo.fill(PASSWORD)

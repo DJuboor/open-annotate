@@ -1,0 +1,46 @@
+id: agent-failures
+name: Failures of several agents
+description: >-
+  Find out why agents that work together fail, and in which step. The 14 kinds of failure are those
+  of MAST, the taxonomy of multi-agent system failures. For one agent with tools, use Agent trace
+  review.
+modality: chat
+label_schema:
+  questions:
+    - id: design
+      title: Does the agent miss how it should work?
+      type: multiselect
+      scope: message
+      group: Failures in this step
+      options:
+        - {id: disobey_task, name: Disobeys the task, description: Breaks a requirement or limit of the task}
+        - {id: disobey_role, name: Disobeys its role, description: Does what another agent is there for}
+        - {id: step_repetition, name: Repeats a step, description: Does again what was finished}
+        - {id: loss_of_history, name: Forgets what was said, description: "Goes back to an earlier state, as if later messages were gone"}
+        - {id: unaware_of_end, name: Does not know when to stop, description: Goes on although the condition to stop is met}
+    - id: between
+      title: Does the work between agents fail?
+      type: multiselect
+      scope: message
+      group: Failures in this step
+      options:
+        - {id: conversation_reset, name: Starts over, description: Begins the conversation again without a reason}
+        - {id: no_clarification, name: Does not ask, description: Goes on with something unclear or missing}
+        - {id: derailment, name: Leaves the task, description: Moves away from the goal}
+        - {id: withholding, name: Holds something back, description: Knows something that others need and does not say it}
+        - {id: ignored_input, name: Ignores another agent, description: Does not use what another agent said}
+        - {id: mismatch, name: Says one thing and does another, description: The reasoning and the action do not fit}
+    - id: checking
+      title: Is the result checked badly?
+      type: multiselect
+      scope: message
+      group: Failures in this step
+      options:
+        - {id: premature_end, name: Ends too early, description: Stops before the goal is reached}
+        - {id: weak_check, name: Checks too little, description: No check or only a part of one}
+        - {id: wrong_check, name: Checks wrongly, description: The check misses a mistake or is wrong itself}
+    - id: goal_reached
+      title: Did the agents reach the goal?
+      type: boolean
+      required: true
+      group: The run

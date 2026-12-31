@@ -1,0 +1,176 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import type { Schemas } from "@/api/client";
+import { Board } from "../canvas/board";
+import type { Bounds, ShapeData } from "../canvas/geometry";
+import { MemoryServer } from "../memory";
+import { EditorSession } from "../session";
+import type { Attribute, Label, Workspace } from "../types";
+import { Pages } from "./pages";
+import { describe } from "./Reading";
+import { turnShape } from "./turn";
+import { Viewer } from "./viewer";
+import type { Word } from "./words";
+
+/** One page of 200 x 100 points. */
+vi.mock("./pdf", () => {
+  const getViewport = ({ scale = 1, rotation = 0 }) =>
+    rotation % 180
+      ? { width: 100 * scale, height: 200 * scale }
+      : { width: 200 * scale, height: 100 * scale };
+  const render = () => ({ promise: Promise.resolve(), cancel: () => {} });
+  const page = { rotate: 0, getViewport, render, cleanup: () => {} };
+  const ready = Promise.resolve({ numPages: 1, getPage: async () => page });
+  return { openPdf: () => ({ ready, close: () => {} }), pdfjs: {} };
+});
+
+beforeEach(() => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => kept.set(key, value),
+    removeItem: (key: string) => kept.delete(key),
+  });
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
+  vi.stubGlobal("Path2D", class { moveTo() {} lineTo() {} closePath() {} }); // biome-ignore format: a stand-in
+  const nothing = new Proxy({}, { get: () => () => true, set: () => true });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(nothing as never);
+});
+
+const word = (text: string, x0: number, y0: number, x1: number, y1: number): Word => ({
+  ...{ text, box: { x0, y0, x1, y1 }, joined: false, turn: 0 },
+});
+const field = (id: string): Attribute => ({ id, name: id, type: "text" });
+const label = (id: string, class_id: string, { x0, y0, x1, y1 }: Bounds, attributes = {}) => ({
+  ...{ id, class_id, kind: "bbox", attributes, source: "human", edited: false },
+  data: { x: x0, y: y0, w: x1 - x0, h: y1 - y0, page: 0 },
+});
+
+/** The page says "Acme Inc." above "90 days.". */
+const COMPANY = { x0: 10, y0: 10, x1: 70, y1: 20 };
+const PERIOD = { x0: 10, y0: 40, x1: 60, y1: 50 };
+async function open(annotations: object[] = []) {
+  const of = (id: string, ...attributes: Attribute[]) => ({
+    ...{ id, name: id, color: "#D55E00", kinds: ["bbox"], attributes },
+  });
+  const task = new MemoryServer().add(
+    { id: "p" } as Schemas["ProjectDetail"],
+    {
+      task: { id: "t", state: "todo", round: 1 },
+      project: { id: "p", name: "Papers", instructions: "", workflow: {} },
+      item: { id: "i", key: "a.pdf", modality: "document", content: null },
+      response_order: [],
+      label_schema: {
+        classes: [
+          of("supplier", field("Written_as")),
+          of("period", field("remark"), field("text")),
+          of("title"),
+        ],
+      },
+      work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
+      annotations,
+      others: [],
+      comments: [],
+    } as unknown as Workspace,
+  );
+  const session = new EditorSession(task.workspace());
+  const board = new Board(session, document.createElement("div"));
+  const words = [
+    word("Acme", 10, 10, 40, 20),
+    word("Inc.", 45, 10, 70, 20),
+    word("90", 10, 40, 25, 50),
+    word("days.", 30, 40, 60, 50),
+  ];
+  const reader = Pages.prototype as unknown as { findWords: () => Promise<Word[]> };
+  vi.spyOn(reader, "findWords").mockResolvedValue(words);
+  const pages = await Pages.open("a.pdf", [200, 100], 1).pages;
+  await pages.wordsOf(0);
+  const viewer = new Viewer(board, pages);
+  const draw = (classId: string, { x0, y0, x1, y1 }: Bounds) => {
+    session.store.setState({ activeClass: classId });
+    board.create("bbox", { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  };
+  const all = () => [...session.state.labels.values()] as Label[];
+  const { classes } = session.state.workspace.label_schema;
+  const says = () =>
+    all().map((l) =>
+      describe(
+        viewer,
+        l,
+        classes!.find((c) => c.id === l.class_id),
+      ),
+    );
+  return { session, board, viewer, draw, all, says };
+}
+
+/**
+ * Given classes whose field for text is called something else, or that have a second one, what is
+ * drawn has the words of the page in the right field, as a value and not as a part of a sentence.
+ */
+it("fills the words in the box into the field of the class for them", async () => {
+  const { draw, all, says } = await open();
+  draw("supplier", COMPANY);
+  draw("period", PERIOD);
+  draw("title", COMPANY);
+  expect(all().map((l) => l.attributes)).toEqual([
+    { Written_as: "Acme Inc." },
+    { text: "90 days" },
+    {},
+  ]);
+  expect(says()).toEqual(["Acme Inc.", "90 days", "Acme Inc."]);
+});
+
+/** Given labels without a value and one that was corrected, the list shows what is stored. */
+it("lists what is stored, and says when that is nothing", async () => {
+  const { says, viewer } = await open([
+    label("a", "supplier", COMPANY),
+    label("b", "supplier", COMPANY, { Written_as: "Acme" }),
+    label("c", "title", COMPANY),
+    label("d", "period", { x0: 100, y0: 60, x1: 150, y1: 90 }),
+  ]);
+  expect(says()).toEqual(["No text", "Acme", "Acme Inc.", "No text"]);
+  // There is something to fill in only where the page has words and nobody wrote others.
+  expect(viewer.withoutText().map(({ label, text }) => [label.id, text])).toEqual([
+    ["a", "Acme Inc."],
+  ]);
+});
+
+/**
+ * Given a page that was turned by a quarter, its words and its labels lie on it as people see it,
+ * and what is drawn or moved there is stored where it is on the page of the file. The browser
+ * remembers the turn, and turning on brings the page back to how it was.
+ */
+it("turns a page, and stores labels as if nobody had", async () => {
+  const { viewer, board, draw, all } = await open([
+    label("a", "supplier", COMPANY, { Written_as: "Acme Inc." }),
+  ]);
+  viewer.turn();
+  expect(viewer.words![0]!.box).toEqual({ x0: 80, y0: 10, x1: 90, y1: 40 });
+  expect(board.shape("a")!.data).toMatchObject({ x: 80, y: 10, w: 10, h: 60 });
+  draw("period", { x0: 50, y0: 10, x1: 60, y1: 60 });
+  expect(all()[1]).toMatchObject({
+    data: { x: 10, y: 40, w: 50, h: 10, page: 0 },
+    attributes: { text: "90 days" },
+  });
+  board.session.select(["a"]);
+  board.nudge(-30, 0); // on the screen to the left, over the other words
+  expect(all()[0]).toMatchObject({
+    data: { x: 10, y: 40, w: 60, h: 10 },
+    attributes: { Written_as: "90 days" },
+  });
+
+  expect((await open()).viewer.pages.sizes).toEqual([[100, 200]]);
+  for (const _ of [1, 2, 3]) viewer.turn();
+  expect(board.shape("a")!.data).toBe(all()[0]!.data);
+  expect((await open()).viewer.pages.sizes).toEqual([[200, 100]]);
+});
+
+/** Given a box that was turned by itself, and an outline, they come back as they were. */
+it("turns every kind of shape there and back", () => {
+  const size = [200, 100] as const;
+  const box = { x: 20, y: 30, w: 40, h: 10, r: 15, page: 0 };
+  const line = { points: [[10, 20.5], [30, 40]], page: 0 } as ShapeData; // biome-ignore format: two points
+  expect(turnShape(box, size, 1)).toEqual({ x: 45, y: 35, w: 40, h: 10, r: 105, page: 0 });
+  expect(turnShape(line, size, 1)).toEqual({ points: [[79.5, 10], [60, 30]], page: 0 }); // biome-ignore format: two points
+  for (const shape of [box, line, { rings: [[[1, 2], [3, 4], [5, 7]]], page: 0 } as ShapeData]) // biome-ignore format: a small one
+    expect(turnShape(turnShape(shape, size, 1), [100, 200], 3)).toEqual(shape);
+});

@@ -1,0 +1,37 @@
+id: invoice-fields
+name: Invoices and forms
+description: >-
+  The values on invoices, orders and other forms. A click on a word marks it and fills in its text,
+  and the exported table has a row for each document with a column for each value.
+modality: document
+label_schema:
+  classes:
+    - id: supplier
+      name: Supplier
+      color: "#0072B2"
+      kinds: [bbox]
+      description: The name of the company that sends the invoice, without its address.
+      attributes: &text
+        - {id: text, name: Text, type: text}
+    - {id: invoice_number, name: Invoice number, color: "#E69F00", kinds: [bbox], attributes: *text}
+    - {id: invoice_date, name: Invoice date, color: "#009E73", kinds: [bbox], attributes: *text}
+    - {id: due_date, name: Due date, color: "#D55E00", kinds: [bbox], attributes: *text}
+    - id: net_amount
+      name: Net amount
+      color: "#CC79A7"
+      kinds: [bbox]
+      description: The sum before tax, often called subtotal.
+      attributes: *text
+    - {id: tax, name: Tax, color: "#56B4E9", kinds: [bbox], attributes: *text}
+    - id: total
+      name: Total
+      color: "#1E3CFF"
+      kinds: [bbox]
+      description: What has to be paid, with tax.
+      attributes: *text
+    - id: line_item
+      name: Line item
+      color: "#A53C2D"
+      kinds: [bbox]
+      description: One box per line of the table, over all its columns.
+      attributes: *text

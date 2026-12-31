@@ -1,0 +1,272 @@
+"""Labels as different people would make them: the right ones, with the mistakes that people make.
+
+The demo uses this to give its invented people work of believable quality.
+"""
+
+import copy
+import random
+import uuid
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from openannotate_server.api.tasks import AnnotationIn
+from openannotate_server.checks import (
+    SchemaChecker,
+    asked_targets,
+    is_empty,
+    is_shown,
+    targets_of,
+    value_problem,
+)
+from openannotate_server.labels import Kind, Question, title_of
+
+_NOTES = [
+    "It says what I would want to know",
+    "I went back and forth on this one, but the details decided it",
+    "Reads well and I found nothing wrong with it",
+    "Not convincing to me",
+]
+_TEXTS = ["Check the result before going on", "Ask first", "Follow the instructions at the top"]
+
+
+@dataclass
+class Attempt:
+    """Somebody's labels for an item, and what is wrong with them by the id of the right label."""
+
+    labels: list[AnnotationIn]
+    wrong: dict[uuid.UUID, str] = field(default_factory=dict)
+
+
+class Hand:
+    """Somebody who labels with a certain care.
+
+    Args:
+        checker: The label schema of the project.
+        errors: The share of labels they get wrong.
+        rng: Decides which, so a run can be repeated.
+        mix_ups: What an option is easily taken for. With these, people get no other option wrong
+            by themselves. Without, they choose any other one.
+    """
+
+    def __init__(
+        self,
+        checker: SchemaChecker,
+        errors: float,
+        rng: random.Random,
+        mix_ups: Mapping[str, str] | None = None,
+    ) -> None:
+        self._checker, self._errors, self._rng = checker, errors, rng
+        self._mix_ups = mix_ups or {}
+
+    def label(
+        self,
+        right: Sequence[AnnotationIn],
+        suggested: Sequence[Any],
+        content: dict[str, Any] | None,
+    ) -> Attempt:
+        """Return what they make of an item when these are the right labels."""
+        done = Attempt([])
+        offered = {label.id: label for label in suggested}
+        for label in right:
+            made = self._one(label, offered.get(label.id), done)
+            if made:
+                done.labels.append(made)
+        known = {label.id for label in right}
+        for label in suggested:
+            # A suggestion for something that is not there, which nobody took away.
+            extra = label.id not in known and label.kind != Kind.ANSWER
+            if extra and self._rng.random() < 3 * self._errors:
+                done.labels.append(_plain(label))
+                done.wrong[label.id] = f"There is one {self._name(label)} too many"
+        classes = {str(label.id): label.class_id for label in done.labels}
+        done.labels = [
+            label
+            for label in done.labels
+            if label.kind != Kind.RELATION or self._can_link(label, classes)
+        ]
+        self._fit_answers(done, content or {})
+        return done
+
+    def _can_link(self, link: AnnotationIn, classes: dict[str, str]) -> bool:
+        """Tell whether both ends are there, and marked as something that the link may join."""
+        kind = self._checker.relations[link.class_id]
+        ends = [("source", kind.source), ("target", kind.target)]
+        found = [(classes.get(link.data[end]), allowed) for end, allowed in ends]
+        return all(c and (not allowed or c in allowed) for c, allowed in found)
+
+    def _one(self, right: AnnotationIn, offered: Any, done: Attempt) -> AnnotationIn | None:
+        made = right.model_copy(deep=True)
+        name = self._name(right)
+        if offered and self._rng.random() < 3 * self._errors and not _same(offered, right):
+            done.wrong[right.id] = f"The suggested {name} is not right"
+            return _plain(offered)
+        is_clear = self._mix_ups and made.data.get("value") not in self._mix_ups
+        if self._rng.random() >= self._errors or is_clear:
+            _nudge(made, self._rng, 1 + 8 * self._errors)
+            return made
+        if right.kind == Kind.ANSWER:
+            made.data |= self._other_answer(right)
+            done.wrong[right.id] = f"Please look at the {name} again"
+            return made
+        kind = self._rng.choice(["missing", "class", "loose"])
+        if kind == "class" and (other := self._other_class(right)):
+            made.class_id = other.id
+            done.wrong[right.id] = f"One {name} is marked as {other.name.lower()}"
+        elif kind == "loose" and right.kind not in (Kind.MASK, Kind.RELATION):
+            _nudge(made, self._rng, 12)
+            done.wrong[right.id] = f"The edges of one {name} are not exact"
+        else:
+            done.wrong[right.id] = f"One {name} is missing"
+            return None
+        return made
+
+    def _name(self, label: AnnotationIn) -> str:
+        schema = self._checker
+        parts = schema.classes | schema.questions | schema.relations
+        name = title_of(parts[label.class_id])
+        if label.kind == Kind.ANSWER:
+            return f"answer to “{name}”"
+        return f"link “{name}”" if label.kind == Kind.RELATION else name.lower()
+
+    def _other_class(self, label: AnnotationIn) -> Any:
+        """Return a class this could be mistaken for: marked the same way, with these details."""
+        fits = [
+            c
+            for c in self._checker.classes.values()
+            if c.id != label.class_id
+            and label.kind in c.kinds
+            and {a.id for a in c.attributes if a.required} <= set(label.attributes)
+            and _accepts(self._checker, c, label)
+        ]
+        return self._rng.choice(fits) if fits else None
+
+    def _other_answer(self, label: AnnotationIn) -> dict[str, Any]:
+        question, value = self._checker.questions[label.class_id], label.data["value"]
+        if question.type == "text":
+            return {"value": self._rng.choice(_TEXTS)}
+        if question.type in ("rating", "number", "preference"):
+            step = self._rng.choice([-1, 1])
+            new: Any = value + step
+            if value_problem(question, new):
+                new = value - step
+            if value_problem(question, new):  # the least preference there is, without a tie
+                new = -value
+        elif self._mix_ups:
+            new = self._mix_ups[value]
+        else:
+            new = self._any_value(question, instead_of=value)
+        return {"value": new} | ({"note": self._rng.choice(_NOTES)} if question.explain else {})
+
+    def _any_value(self, question: Question, instead_of: Any = None) -> Any:
+        if question.type == "boolean":
+            return not instead_of if instead_of is not None else self._rng.random() < 0.5
+        if question.type == "text":
+            return self._rng.choice(_TEXTS)
+        if not question.options:
+            return 0 if question.type == "preference" and question.tie else question.min or 0
+        chosen = self._rng.choice([o.id for o in question.options if o.id != instead_of])
+        return [chosen] if question.type == "multiselect" else chosen
+
+    def _fit_answers(self, done: Attempt, content: dict[str, Any]) -> None:
+        """Answer what a changed answer makes necessary, and drop what is no longer asked."""
+        answers = {
+            (x.class_id, x.data.get("target")): x for x in done.labels if x.kind == Kind.ANSWER
+        }
+
+        def answer_to(name: str, target: str | None) -> Any:
+            found = answers.get((name, target))
+            return found.data["value"] if found else None
+
+        for question in self._checker.schema.questions:
+            left = set(targets_of(question, content))
+            for target in asked_targets(question, content, answer_to):
+                left.remove(target)
+
+                def value_of(name: str, target: str | None = target) -> Any:
+                    found = answers.get((name, target)) or answers.get((name, None))
+                    return found.data["value"] if found else None
+
+                asked, given = (question.id, target), answers.get((question.id, target))
+                if not is_shown(question.show_if, value_of):
+                    answers.pop(asked, None)
+                elif question.required and (given is None or is_empty(given.data["value"])):
+                    data = {"value": self._any_value(question), "target": target}
+                    if question.explain:
+                        data["note"] = self._rng.choice(_NOTES)
+                    answers[asked] = AnnotationIn(
+                        id=uuid.UUID(int=self._rng.getrandbits(128), version=4),
+                        class_id=question.id,
+                        kind=Kind.ANSWER,
+                        data={k: v for k, v in data.items() if v is not None},
+                    )
+            for target in left:
+                answers.pop((question.id, target), None)
+        done.labels = [x for x in done.labels if x.kind != Kind.ANSWER] + list(answers.values())
+
+
+def changes(
+    before: Sequence[Any], after: Sequence[AnnotationIn]
+) -> tuple[list[AnnotationIn], list[uuid.UUID]]:
+    """Return what to save and what to delete to get from one set of labels to another."""
+    old = {label.id: label for label in before}
+    changed = [x for x in after if x.id not in old or not _same(old[x.id], x)]
+    return copy.deepcopy(changed), sorted(set(old) - {x.id for x in after})
+
+
+def _same(a: Any, b: Any) -> bool:
+    return (a.class_id, a.data, a.attributes) == (b.class_id, b.data, b.attributes)
+
+
+def _plain(label: Any) -> AnnotationIn:
+    fields = ("id", "class_id", "kind", "data", "attributes")
+    return AnnotationIn(**copy.deepcopy({f: getattr(label, f) for f in fields}))
+
+
+def _accepts(checker: SchemaChecker, owner: Any, label: AnnotationIn) -> bool:
+    try:
+        checker.check_attributes(owner, label.attributes)
+    except ValueError:
+        return False
+    return True
+
+
+def _nudge(label: AnnotationIn, rng: random.Random, amount: float) -> None:
+    """Move the edges of a label a little, as no two people draw the same."""
+    data = label.data
+    if "keyframes" in data:
+        shift = [rng.gauss(0, 0.8) * amount for _ in "xy"]
+        for keyframe in data["keyframes"]:
+            _move(keyframe["shape"], shift)
+    elif label.kind == Kind.BBOX:
+        for name, size in (("x", "w"), ("y", "h")):
+            for of, sign in ((name, 1), (size, -1)):
+                by = rng.gauss(0, 0.006) * amount * data[size]
+                data[of] = round(data[of] + by, 1)
+                if of == name:
+                    data[size] = round(data[size] - sign * by, 1)
+    elif label.kind == Kind.POLYGON:
+        data["rings"] = [
+            [[round(v + rng.gauss(0, 0.7) * amount, 1) for v in p] for p in ring]
+            for ring in data["rings"]
+        ]
+    elif label.kind == Kind.CUBOID:
+        data["center"] = [round(v + rng.gauss(0, 0.02) * amount, 3) for v in data["center"]]
+        data["size"] = [round(v * (1 + rng.gauss(0, 0.008) * amount), 3) for v in data["size"]]
+        data["rotation"][2] = round(data["rotation"][2] + rng.gauss(0, 0.4) * amount, 2)
+    elif label.kind == Kind.SEGMENT and data["start_ms"] == data["end_ms"]:
+        at = max(0, round(data["start_ms"] + rng.gauss(0, 4) * amount, 3))
+        data |= {"start_ms": at, "end_ms": at}
+    elif label.kind == Kind.SEGMENT:
+        data["start_ms"] = max(data["start_ms"] + round(rng.gauss(0, 25) * amount), 0)
+        data["end_ms"] = max(
+            data["end_ms"] + round(rng.gauss(0, 25) * amount), data["start_ms"] + 100
+        )
+    elif label.kind == Kind.SPAN and amount > 10 and data["end"] - data["start"] > 3:
+        data["end"] -= rng.choice([1, 2])
+
+
+def _move(shape: dict[str, Any], shift: Sequence[float]) -> None:
+    if "w" in shape:
+        for name, by in zip("xy", shift, strict=True):
+            shape[name] = round(shape[name] + by, 1)

@@ -1,0 +1,39 @@
+id: sentiment-topic
+name: Sentiment and topic
+description: >-
+  The overall tone of a review, message or post, what it is about, and the words that show it.
+  Mixed is its own answer, because people disagree most when they have to pick a side.
+modality: text
+label_schema:
+  classes:
+    - {id: positive_phrase, name: Praise, color: "#0072B2", kinds: [span], description: The shortest words that show a positive opinion.}
+    - {id: negative_phrase, name: Complaint, color: "#E69F00", kinds: [span], description: The shortest words that show a negative opinion.}
+  questions:
+    - id: sentiment
+      title: How does the writer feel about it?
+      type: select
+      required: true
+      help: Judge what the writer says, not whether the news is good or bad. Sarcasm counts as what it means.
+      options:
+        - {id: positive, name: Positive, color: "#0072B2"}
+        - {id: negative, name: Negative, color: "#E69F00"}
+        - {id: mixed, name: Both, color: "#CC79A7"}
+        - {id: neutral, name: No opinion, color: "#999999"}
+    - id: topics
+      title: What is it about?
+      type: multiselect
+      required: true
+      options:
+        - {id: quality, name: Product quality}
+        - {id: price, name: Price}
+        - {id: delivery, name: Delivery}
+        - {id: support, name: Customer service}
+        - {id: usability, name: Ease of use}
+        - {id: account, name: Account or billing}
+        - {id: other, name: Something else}
+    - id: needs_reply
+      title: Does the writer expect an answer?
+      type: boolean
+    - id: off_topic
+      title: Is it spam or in the wrong language?
+      type: boolean

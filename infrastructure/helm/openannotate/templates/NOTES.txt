@@ -1,0 +1,24 @@
+OpenAnnotate {{ .Values.image.tag | default .Chart.AppVersion }} is starting. Wait for it with:
+
+  kubectl --namespace {{ .Release.Namespace }} rollout status deployment/{{ include "oa.name" . }}-web
+
+{{ if .Values.ingress.enabled -}}
+Then open {{ .Values.publicUrl }}
+{{- else -}}
+Then reach it from this machine at http://localhost:8080 with:
+
+  kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ include "oa.name" . }} 8080:{{ .Values.service.port }}
+{{- end }}
+
+Open it before you tell others: the first visitor creates the administrator's account.
+{{- if .Values.models.enabled }}
+
+Connect the model server on the Models page, with this address:
+
+  http://{{ include "oa.name" . }}-models:8090
+{{- end }}
+{{- if .Values.postgres.enabled }}
+
+This installation uses the trial database of the chart, which nobody backs up. Before real work
+starts, read about existingSecret in the README of the chart.
+{{- end }}

@@ -1,0 +1,105 @@
+{{- if .Values.models.enabled }}
+{{- $name := printf "%s-models" (include "oa.name" .) }}
+{{- with .Values.models }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "oa.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: models
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # a second one would wait for the GPU and the volume of the first
+  selector:
+    matchLabels:
+      {{- include "oa.selector" $ | nindent 6 }}
+      app.kubernetes.io/component: models
+  template:
+    metadata:
+      labels:
+        {{- include "oa.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: models
+    spec:
+      automountServiceAccountToken: false
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+      {{- with .nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: models
+          image: {{ .image | default (printf "%s-models:%s%s" $.Values.image.repository $.Chart.AppVersion (ternary "-cuda" "" (gt (int .gpu) 0))) }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          env:
+            # Files come from the app, which has a private address here, unless a bucket holds them.
+            - name: OA_ML_ALLOWED_HOSTS
+              value: {{ printf "%s.%s.svc,%s" (include "oa.name" $) $.Release.Namespace (.env.OA_ML_ALLOWED_HOSTS | default "") | quote }}
+            {{- range $key, $value := omit .env "OA_ML_ALLOWED_HOSTS" }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          ports:
+            - { name: http, containerPort: 8090 }
+          startupProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            timeoutSeconds: 5
+          resources:
+            requests: {{- toYaml .resources.requests | nindent 14 }}
+            limits: {{- toYaml .resources.limits | nindent 14 }}
+              {{- if .gpu }}
+              nvidia.com/gpu: {{ .gpu }}
+              {{- end }}
+          volumeMounts:
+            - { name: models, mountPath: /models }
+            - { name: temporary, mountPath: /tmp }
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: {{ $name }}
+        - name: temporary
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "oa.labels" $ | nindent 4 }}
+spec:
+  ports:
+    - { name: http, port: 8090, targetPort: http }
+  selector:
+    {{- include "oa.selector" $ | nindent 4 }}
+    app.kubernetes.io/component: models
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels: {{- include "oa.labels" $ | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .volumeSize }}
+{{- end }}
+{{- end }}

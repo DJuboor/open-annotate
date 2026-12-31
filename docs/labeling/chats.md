@@ -1,0 +1,99 @@
+# Label chats and agent runs
+
+The digits answer the marked question, and the next one is marked. If an answer has room for a
+reason, the caret goes there: type it, then press <kbd>Enter</kbd> to go on.
+
+An optional yes or no beside other questions is passed over, and <kbd>Tab</kbd> goes to it. Below
+answers to compare, only the marked question is open. Click another one to open it.
+
+## Which answer is better
+
+![Two answers of an assistant side by side. Each was judged on its own first, then a row of seven buttons says how much better one is.](../images/label-answers.webp)
+
+The responses are in random order, and the order is the same for everybody.
+
+- **Compare two:** the digits count the buttons from left to right. With seven buttons, <kbd>1</kbd>
+  means that A is much better, <kbd>4</kbd> that they are equal, and <kbd>7</kbd> that B is much
+  better. A project can have fewer steps, or leave out "equal".
+- **Ranking:** press the number of the best response, then of the second best. <kbd>1</kbd> is
+  response A. The ranking is saved when every response has a place.
+- **Videos** stand side by side and play as one. The keys are [below](#responses-that-are-videos).
+
+## Talk with models
+
+![A message about a hotel booking, and two answers to it side by side. The second one is marked as much better, and the conversation goes on with it.](../images/label-conversation.webp)
+
+Some projects have no finished chats. You hold the conversation yourself, about the topic at the
+top.
+
+1. Write a message and press <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd> makes a new line.
+   On a phone, tap the arrow.
+2. The answers appear while they are being written. Read them, and answer the marked question. The
+   conversation goes on with the better answer, and the others fold away.
+3. If no answer is good, choose **Write a better answer** (<kbd>E</kbd>) and change the text. The
+   conversation goes on as if the model had said that.
+4. Write the next message. When you have what you wanted, or it is clear that you will not get it,
+   choose **End the conversation**, answer the questions about the whole of it, and submit.
+
+- **Which model is A changes** with every message, so do not look for a pattern.
+- **A model stopped or failed:** **Ask again** (<kbd>R</kbd>) asks only that one.
+- **You wrote the wrong thing:** **Take back** (<kbd>Shift</kbd>+<kbd>Backspace</kbd>) removes the
+  last message with its answers, and puts your words back into the field.
+- **You can leave** while answers are being written. They are there when you come back.
+
+| Keys | What they do |
+|---|---|
+| <kbd>Enter</kbd> | Go to the message field, and send what is in it |
+| <kbd>E</kbd> | Write a better answer. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves it |
+| <kbd>O</kbd> | Show or fold the other answers |
+| <kbd>R</kbd> | Ask a model again that failed |
+| <kbd>Shift</kbd>+<kbd>Backspace</kbd> | Take the last message back |
+
+## Step by step
+
+![One step of an agent marked as a wrong conclusion, with what the agent should have done instead.](../images/label-agent.webp)
+
+- **Grades:** press the number of the grade. On a scale below zero, <kbd>-</kbd> is the lowest one.
+- **Solutions:** if a project stops at the first mistake, the steps after it need no answer. You can
+  still read them, and they are asked again when you change the answer.
+- **Several agents:** each has a color, with its name in the list of steps and above the message.
+- **The conclusion** lists what you found, with the step. <kbd>W</kbd> goes from one to the next.
+- **Marking words:** if the project has classes, press <kbd>→</kbd> to start in the text. From then
+  on the keys for [text](text.md#keys) work, except <kbd>Ctrl</kbd>+<kbd>F</kbd>, and
+  <kbd>Enter</kbd> fills in the details of a label. <kbd>Esc</kbd> goes back to the questions.
+
+Formulas between `$` signs, `$$`, `\\( \\)` or `\\[ \\]` are shown as they are printed. <kbd>F</kbd>
+shows their source.
+
+## Keys
+
+| Keys | What they do |
+|---|---|
+| <kbd>1</kbd> to <kbd>9</kbd>, <kbd>0</kbd> | First answer, second answer, and so on |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous question |
+| <kbd>N</kbd> | Next question without an answer |
+| <kbd>W</kbd> | Next part where something was found |
+| <kbd>Shift</kbd>+<kbd>N</kbd> | Next question people disagree on, in a review |
+| <kbd>Enter</kbd> | Write a text answer, say that a suggestion is right, or go on |
+| <kbd>J</kbd>, <kbd>K</kbd> | Next, previous part |
+| <kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Space</kbd> | Scroll down, up |
+| <kbd>F</kbd> | Show every character, or formatted text |
+| <kbd>D</kbd> | Mark words that differ between responses |
+| <kbd>S</kbd> | Scroll the responses together |
+| <kbd>O</kbd> | Show or hide the documents that belong to the chat |
+| <kbd>T</kbd> | In a ranking: the next response ties with the last one |
+| <kbd>Backspace</kbd> | In a ranking: take the last one back |
+| <kbd>+</kbd> or <kbd>=</kbd>, <kbd>-</kbd> | Larger, smaller text |
+
+### Responses that are videos
+
+| Keys | What they do |
+|---|---|
+| <kbd>Space</kbd> | Play or pause all of them |
+| <kbd>→</kbd>, <kbd>←</kbd> | Next, previous frame. With <kbd>Shift</kbd> a second |
+| <kbd>↓</kbd>, <kbd>↑</kbd> | Next, previous question |
+| <kbd>Home</kbd> | Back to the start |
+| <kbd>S</kbd> | Half speed |
+| <kbd>L</kbd> | Repeat |
+| <kbd>A</kbd>, <kbd>B</kbd> | Show only this one |
+| <kbd>M</kbd> | Hear the next one |

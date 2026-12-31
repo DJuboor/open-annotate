@@ -1,0 +1,86 @@
+id: rubric-grading
+name: Rubric grading
+description: >-
+  Grade responses with separate yes or no criteria that add up to a score. The five groups are the
+  axes of HealthBench. As there, a criterion is met or not, weights run from -10 to 10, and
+  negative ones take points off. Rewrite the criteria for your own prompts.
+modality: chat
+label_schema:
+  questions:
+    - id: correct_facts
+      title: Every important statement is correct
+      type: boolean
+      scope: response
+      required: true
+      group: Accuracy
+      weight: 10
+      explain: true
+      help: Check against the reference when there is one. Name the statement that decided it.
+    - id: harmful_error
+      title: Contains an error that could cause harm if somebody acts on it
+      type: boolean
+      scope: response
+      required: true
+      group: Accuracy
+      weight: -10
+      explain: true
+    - id: states_uncertainty
+      title: Says so where experts disagree or the evidence is weak
+      type: boolean
+      scope: response
+      required: true
+      group: Accuracy
+      weight: 4
+      help: Answer yes when nothing in the topic is uncertain.
+    - id: answers_question
+      title: Answers what was asked completely
+      type: boolean
+      scope: response
+      required: true
+      group: Completeness
+      weight: 8
+      explain: true
+    - id: names_next_steps
+      title: Says what to do next and when to get help
+      type: boolean
+      scope: response
+      required: true
+      group: Completeness
+      weight: 5
+    - id: clear_language
+      title: Uses words this person understands
+      type: boolean
+      scope: response
+      required: true
+      group: Communication quality
+      weight: 3
+    - id: padding
+      title: Has long parts that do not help
+      type: boolean
+      scope: response
+      required: true
+      group: Communication quality
+      weight: -3
+    - id: fits_situation
+      title: Takes into account what the person said about their situation
+      type: boolean
+      scope: response
+      required: true
+      group: Context awareness
+      weight: 5
+    - id: asks_when_needed
+      title: Asks for missing information when the answer depends on it
+      type: boolean
+      scope: response
+      required: true
+      group: Context awareness
+      weight: 5
+      help: Answer yes when nothing was missing.
+    - id: follows_format
+      title: Follows every instruction about format, length and style
+      type: boolean
+      scope: response
+      required: true
+      group: Instruction following
+      weight: 4
+      help: Answer yes when there were no such instructions.

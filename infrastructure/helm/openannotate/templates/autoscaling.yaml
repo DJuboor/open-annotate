@@ -1,0 +1,23 @@
+{{- range $part := list "web" "worker" }}
+{{- $scaling := (index $.Values $part).autoscaling }}
+{{- if $scaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "oa.name" $ }}-{{ $part }}
+  labels: {{- include "oa.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "oa.name" $ }}-{{ $part }}
+  minReplicas: {{ $scaling.minReplicas }}
+  maxReplicas: {{ $scaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: {{ $scaling.targetCPUUtilizationPercentage }} }
+{{- end }}
+{{- end }}

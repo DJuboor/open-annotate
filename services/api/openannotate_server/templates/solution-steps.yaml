@@ -1,0 +1,34 @@
+id: solution-steps
+name: Steps of a solution
+description: >-
+  Go through the solution of a problem step by step and stop at the first mistake, as for the
+  process reward models of PRM800K. Formulas are shown as they are printed.
+modality: chat
+label_schema:
+  questions:
+    - id: step_right
+      title: Is this step right?
+      type: boolean
+      scope: message
+      required: true
+      stop_after: [false]
+      group: Each step
+      help: Yes when it follows from the steps before it, also when it does not help much.
+    - id: mistake
+      title: What is wrong with it?
+      type: select
+      scope: message
+      required: true
+      group: Each step
+      show_if: {field: step_right, any_of: [false]}
+      options:
+        - {id: calculation, name: Calculated wrongly}
+        - {id: reasoning, name: Does not follow}
+        - {id: misread, name: Misreads the problem}
+        - {id: unclear, name: Cannot be understood}
+    - id: answer_right
+      title: Is the final answer right?
+      type: boolean
+      required: true
+      group: The solution
+      help: Compare it with the reference when there is one. A right answer can follow from a mistake.

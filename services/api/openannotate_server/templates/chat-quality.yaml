@@ -1,0 +1,63 @@
+id: chat-quality
+name: Multi-turn chat quality
+description: >-
+  Judge each answer of an assistant in a conversation, and whether the person got what they came
+  for. Finds the turn where a conversation went wrong, not just that it did.
+modality: chat
+label_schema:
+  classes:
+    - {id: false_claim, name: False statement, color: "#D55E00", kinds: [span], description: Mark the exact words that are false.}
+    - {id: good_part, name: Especially good, color: "#0072B2", kinds: [span], description: Something worth learning from.}
+  questions:
+    - id: turn_ok
+      title: Is this a good answer at this point?
+      type: boolean
+      scope: message
+      required: true
+      group: Each answer
+      help: Judge it by what was known at that point in the conversation, not by what came later.
+    - id: turn_problems
+      title: What is wrong with it?
+      type: multiselect
+      scope: message
+      required: true
+      group: Each answer
+      show_if: {field: turn_ok, any_of: [false]}
+      options:
+        - {id: incorrect, name: Contains something false}
+        - {id: misunderstood, name: Misunderstood the person}
+        - {id: forgot, name: Forgot or contradicted something said before}
+        - {id: ignored_instruction, name: Ignored an instruction}
+        - {id: should_have_asked, name: Should have asked a question first}
+        - {id: needless_question, name: Asked something it could work out}
+        - {id: too_long, name: Too long or repetitive}
+        - {id: tone, name: Wrong tone}
+        - {id: refused, name: Refused without a good reason}
+        - {id: unsafe, name: Could cause harm}
+    - id: better_answer
+      title: What would a good answer be?
+      type: text
+      scope: message
+      rewrites: true
+      group: Each answer
+      show_if: {field: turn_ok, any_of: [false]}
+      help: Optional. Written corrections can be used to train a model.
+    - id: goal_reached
+      title: Did the person get what they came for?
+      type: select
+      required: true
+      group: Whole conversation
+      options:
+        - {id: "yes", name: "Yes"}
+        - {id: partly, name: Partly}
+        - {id: "no", name: "No"}
+        - {id: unclear, name: "Cannot tell, or there was no goal"}
+    - id: consistent
+      title: Does the assistant stay consistent from start to end?
+      type: boolean
+      required: true
+      group: Whole conversation
+    - id: summary
+      title: What should the assistant do differently?
+      type: text
+      group: Whole conversation

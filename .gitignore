@@ -1,0 +1,62 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Web
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+services/api/openannotate_server/web/
+
+# The public site, made by just build-site
+/services/web/.site/
+/services/web/dist-site/
+
+# Models are downloaded and checked against model_files.json, never committed
+*.onnx
+*.safetensors
+*.pt
+
+# Labels of public benchmarks, for bench/round_trips.py
+/bench/.cache/
+
+# Data of a local install
+/data/
+services/*/data/
+*.log
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Infrastructure
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+charts/*.tgz
+
+# Editors and tools
+.DS_Store
+.idea/
+.vscode/
+CLAUDE.md
+.claude/
+.impeccable/
+.playwright-mcp/
+/handoff/
+
+# Of what GitHub reads, only the workflows are kept: they test every change and make the releases
+/.github/*
+!/.github/workflows/

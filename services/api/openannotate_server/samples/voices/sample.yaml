@@ -1,0 +1,157 @@
+name: Voices
+summary: Four short scenes from audiobooks. Mark who speaks when and write down what they say.
+modality: audio
+instructions: |
+  Mark every stretch of speech, choose the speaker and write down what is said.
+
+  - **One segment for each turn.** Start a new one when somebody else speaks, even if it is only for "said Dorothy".
+  - **Number the speakers in the order in which you first hear them.** The same voice keeps its number until the end. The narrator is a speaker like everybody else.
+  - Start at the first sound of the first word and stop at the end of the last one, to about a tenth of a second. Leave pauses out.
+  - **Write what you hear**, not what would be correct. Use normal spelling and punctuation, and write numbers as words. Do not use quotation marks.
+  - When you cannot understand a word after three tries, write what you are sure of and set **Parts cannot be understood**.
+label_schema:
+  classes:
+  - id: speakers
+    name: Speakers
+    color: '#0072B2'
+    kinds: []
+    interchangeable: true
+  - id: speaker_1
+    name: Speaker 1
+    parent: speakers
+    color: '#0072B2'
+    kinds:
+    - segment
+    attributes:
+    - id: unclear
+      name: Parts cannot be understood
+      type: boolean
+      default: false
+  - id: speaker_2
+    name: Speaker 2
+    parent: speakers
+    color: '#E69F00'
+    kinds:
+    - segment
+    attributes:
+    - id: unclear
+      name: Parts cannot be understood
+      type: boolean
+      default: false
+  - id: speaker_3
+    name: Speaker 3
+    parent: speakers
+    color: '#009E73'
+    kinds:
+    - segment
+    attributes:
+    - id: unclear
+      name: Parts cannot be understood
+      type: boolean
+      default: false
+  - id: speaker_4
+    name: Speaker 4
+    parent: speakers
+    color: '#D55E00'
+    kinds:
+    - segment
+    attributes:
+    - id: unclear
+      name: Parts cannot be understood
+      type: boolean
+      default: false
+  questions:
+  - id: clarity
+    title: How well can you understand the recording?
+    type: select
+    required: true
+    options:
+    - id: clear
+      name: Every word
+    - id: mostly
+      name: Most of it
+    - id: hardly
+      name: Hardly anything
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Sample suggestions
+items:
+- key: dance-at-boqs-house.mp3
+  file: dance-at-boqs-house.mp3
+  source:
+    page: https://archive.org/details/wonderfulwizardoz6_1705_librivox
+    author: LibriVox volunteers (Wicked Wolves of the West)
+    license: Public domain
+    changes: A part of chapter 3 of The Wonderful Wizard of Oz, made mono and smaller.
+  gold: true
+  labels:
+  - {"id": "dd1b3586-7c25-54f8-8436-7e77805530da", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 200, "end_ms": 6640, "text": "Then she sat down upon a settee and watched the people dance. When Boq saw her silver shoes, he said,"}}
+  - {"id": "403853a8-91b2-5c91-b6ef-aa00c3a64874", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 7200, "end_ms": 8950, "text": "You must be a great sorceress."}}
+  - {"id": "a8bd3b57-25c4-5b53-a0b5-eed29629ab1e", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 9720, "end_ms": 10240, "text": "Why?"}}
+  - {"id": "d50d8f5a-33f3-5d98-83a0-46564a96708e", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 10650, "end_ms": 11450, "text": "asked the girl."}}
+  - {"id": "04a9a63a-964a-5384-860f-f105ba3ca002", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 12100, "end_ms": 20640, "text": "Because you wear silver shoes and have killed the Wicked Witch. Besides, you have white in your frock, and only witches and sorceresses wear white."}}
+  - {"id": "23b7075e-a470-5886-b232-3326ebdc6676", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 21420, "end_ms": 22960, "text": "My dress is blue and white checked,"}}
+  - {"id": "df75ddf9-db85-5bf1-934a-c2c15d9fba8a", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 23500, "end_ms": 25820, "text": "said Dorothy, smoothing out the wrinkles in it."}}
+  - {"id": "15814199-697d-5d1f-a1e8-1ee48aa4ba66", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 26180, "end_ms": 27980, "text": "It is kind of you to wear that,"}}
+  - {"id": "e98c5d87-bc77-5932-8c9e-59334843ad7b", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 28440, "end_ms": 29100, "text": "said Boq."}}
+  - {"id": "a8f1179f-d151-516f-a950-455b98474007", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 29620, "end_ms": 35900, "text": "Blue is the color of the Munchkins, and white is the witch color. So we know you are a friendly witch."}}
+  - {"id": "bee16ce6-efe5-52bc-91ac-73e8d9731886", "class_id": "clarity", "kind": "answer", "data": {"value": "clear"}}
+- key: barber-in-a-hurry.mp3
+  file: barber-in-a-hurry.mp3
+  source:
+    page: https://archive.org/details/newadventuresofalicedramaticreading_1501_librivox
+    author: LibriVox volunteers Lydia and Kimberly Krause
+    license: Public domain
+    changes: A part of chapter 4 of New Adventures of Alice, made mono and smaller.
+  labels:
+  - {"id": "e24e1db6-c840-5256-8b1f-4adb4e5df99d", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 230, "end_ms": 8410, "text": "You should be more careful how you stand about staring. That was, as you might say, a close shave. I might have cut your hair off."}}
+  - {"id": "eec2dac8-48b4-5df5-96dd-1b9c6151979d", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 9020, "end_ms": 18600, "text": "It was the barber. He held a large nicked razor and a mug of lather in one hand, and an unfinished wig in the other. He was very much confused and flustered by the collision, and began to mutter,"}}
+  - {"id": "97b5e3c3-8385-5032-b0ac-b9bc371942f4", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 19050, "end_ms": 23500, "text": "I'll never get it done. I'll never get it done. That I won't."}}
+  - {"id": "202aabba-1d04-582a-923a-a56df8cdbfa6", "class_id": "clarity", "kind": "answer", "data": {"value": "clear"}}
+  suggestions:
+  - {"id": "cb5ada8f-7192-5983-9ece-4f714fe83144", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 150, "end_ms": 8450, "text": "You should be more careful how you stand about staring. That was, as you might say, a close shave. I might have cut your ear off."}, "confidence": 0.86}
+  - {"id": "1e87a594-baef-50f2-920b-6c91284f3994", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 8950, "end_ms": 14450, "text": "It was the barber. He held a large nicked razor and a mug of lather in one hand, and an unfinished wig in the other."}, "confidence": 0.97}
+  - {"id": "12cafa38-92b3-5da8-b1a8-8b2c6d369385", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 14950, "end_ms": 18650, "text": "He was very much confused and flustered by the collision, and began to mutter,"}, "confidence": 0.61}
+  - {"id": "a736da2d-111c-5a8f-b38d-359cdc0609e4", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 18950, "end_ms": 23650, "text": "I'll never get it done. I'll never get it done. That I won't."}, "confidence": 0.88}
+- key: after-the-opera.mp3
+  file: after-the-opera.mp3
+  source:
+    page: https://archive.org/details/pygmalion_0906_librivox
+    author: LibriVox volunteers
+    license: Public domain
+    changes: A part of act 4 of Pygmalion, made mono and smaller.
+  gold: true
+  labels:
+  - {"id": "72d9ac68-c7dc-506c-b054-c4181d8bb05e", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 140, "end_ms": 1760, "text": "Thank God it's over!"}}
+  - {"id": "dfa00e77-d299-518b-89e3-123205168e9f", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 2230, "end_ms": 10190, "text": "Eliza flinches violently, but they take no notice of her, and she recovers herself and sits stonily as before."}}
+  - {"id": "9b65b70d-c683-52b7-9fa4-733d7d6d781a", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 10780, "end_ms": 14970, "text": "Were you nervous at the garden party? I was. Eliza didn't seem a bit nervous."}}
+  - {"id": "50c43cd4-6fc7-5af9-ac2d-8518906056ec", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 15400, "end_ms": 28630, "text": "Oh, she wasn't nervous. I knew she'd be all right. No, it's the strain of putting the job through all these months that has told on me. It was interesting enough at first, while we were at the phonetics, but after that I got deadly sick of it."}}
+  - {"id": "009b88fe-b2f0-52ce-9f5e-208cc27efdcb", "class_id": "clarity", "kind": "answer", "data": {"value": "clear"}}
+- key: fire-at-the-haystack.mp3
+  file: fire-at-the-haystack.mp3
+  source:
+    page: https://archive.org/details/newadventuresofalicedramaticreading_1501_librivox
+    author: LibriVox volunteers Lydia, Haili and others
+    license: Public domain
+    changes: A part of chapter 4 of New Adventures of Alice, made mono and smaller.
+  labels:
+  - {"id": "ccd7995e-7d6e-5bde-a3a4-fc832b74adca", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 190, "end_ms": 1990, "text": "Soon they could see the fire distinctly."}}
+  - {"id": "53ccde79-74e9-508c-86d5-87650d0f0068", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 2350, "end_ms": 4610, "text": "It's the king's haystack, just as I thought,"}}
+  - {"id": "f03f5755-26ad-563c-9073-31b4916fe7d7", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 4990, "end_ms": 6100, "text": "said Jack excitedly."}}
+  - {"id": "69dd1ff7-c64b-5bee-a6b6-a1efc5dadb6e", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 6610, "end_ms": 12880, "text": "And we ought to be the first ones there. I hope that big barn near the stack doesn't catch fire, for all the king's horses are in there."}}
+  - {"id": "855b62c5-5f6b-5644-be89-e890dcd5b302", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 13270, "end_ms": 15110, "text": "Maybe Boy Blue has been playing with matches,"}}
+  - {"id": "5af123b6-4375-5635-b8df-a93b75ac382a", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 15690, "end_ms": 16490, "text": "ventured Alice."}}
+  - {"id": "d1585462-cf5a-50bb-9455-992cd2c816af", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 17000, "end_ms": 19750, "text": "That looks like the picture of the haystack he always takes his nap in."}}
+  - {"id": "38fe88cf-2e88-5e64-af54-23c93a858d8b", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 20300, "end_ms": 22220, "text": "Listen, there's the new fire alarm,"}}
+  - {"id": "ef27f111-5535-5ea3-b48c-907373121206", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 22620, "end_ms": 28020, "text": "cried Jack, bounding along in his excitement faster than ever, so that they really seemed not to touch the ground at all."}}
+  - {"id": "604cb58f-ef5f-51fc-ae20-63d3b06e46ab", "class_id": "clarity", "kind": "answer", "data": {"value": "clear"}}
+  suggestions:
+  - {"id": "c2eb2b91-7f9a-59a3-acf0-6ba80c8b0263", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 150, "end_ms": 2050, "text": "Soon they could see the fire distinctly."}, "confidence": 0.88}
+  - {"id": "6c23b9ff-91d3-570e-a9c5-81a8f1206f80", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 2250, "end_ms": 4650, "text": "It's the king's haystack, just as I thought,"}, "confidence": 0.92}
+  - {"id": "47419848-6d49-5683-b1c4-78664148b1ab", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 4850, "end_ms": 6150, "text": "said Jack excitedly."}, "confidence": 0.9}
+  - {"id": "4e44ce2e-cc2e-5ad8-ac04-490d8bbd9387", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 6550, "end_ms": 12950, "text": "And we ought to be the first ones there. I hope that big barn near the stack doesn't catch fire, for all the king's horses are in there."}, "confidence": 0.93}
+  - {"id": "fa0b240d-1794-5635-9083-4ad856dfc089", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 13250, "end_ms": 16550, "text": "Maybe Boy Blue has been playing with matches, ventured Alice."}, "confidence": 0.57}
+  - {"id": "eec659a2-e531-5f7c-be12-33b1c2dbcd90", "class_id": "speaker_3", "kind": "segment", "data": {"start_ms": 16850, "end_ms": 19850, "text": "That looks like the picture of the haystack he always takes a snap in."}, "confidence": 0.4}
+  - {"id": "ead129a3-bbc7-527c-9e9c-80eb8516f705", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 20250, "end_ms": 22250, "text": "Listen, there's the new fire alarm,"}, "confidence": 0.84}
+  - {"id": "31af2a63-522d-54ae-8175-b672c3f7f9e0", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 22550, "end_ms": 28050, "text": "cried Jack, bounding along in his excitement faster than ever, so that they really seem not to touch the ground at all."}, "confidence": 0.63}

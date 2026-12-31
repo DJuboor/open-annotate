@@ -1,0 +1,349 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: the parts of the page are apart from each other */
+/*
+ * The public site. Colors, letters and corners are those of the product, in styles.css. The first
+ * screen is a night sky in both themes, and so is the last one.
+ */
+@import "../styles.css";
+
+:root {
+  --edge: clamp(1.25rem, 4.2vw, 4rem);
+  scroll-padding-top: 2rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  height: auto;
+  overflow: visible;
+  background: var(--canvas);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+@layer components {
+  .wide {
+    width: 100%;
+    max-width: 92rem;
+    margin-inline: auto;
+    padding-inline: var(--edge);
+  }
+  .section {
+    padding-block: clamp(6rem, 12vw, 11rem) 0;
+    scroll-margin-top: calc(-1 * clamp(3rem, 7vw, 7rem)); /* a link goes to the heading */
+  }
+  h1,
+  .section > h2 {
+    font-weight: 640;
+    text-wrap: balance;
+  }
+  .section > h2 {
+    max-width: 16em;
+    margin-bottom: clamp(1rem, 1.6vw, 1.5rem);
+    font-size: clamp(2.125rem, 4.4vw, 3.75rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+  .lead {
+    max-width: 40rem;
+    margin-bottom: clamp(2rem, 3.5vw, 3.25rem);
+    font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
+    color: var(--ink-2);
+    text-wrap: balance;
+  }
+  .prose p {
+    max-width: 34rem;
+    text-wrap: pretty;
+  }
+  .prose p + p {
+    margin-top: 1rem;
+  }
+  .note {
+    max-width: 38rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--ink-3);
+    text-wrap: pretty;
+  }
+  main a:not(.button, .name),
+  footer a {
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color 160ms;
+  }
+  main a:hover,
+  footer a:hover {
+    text-decoration-color: currentColor;
+  }
+  .button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.125rem;
+    border-radius: 13px;
+    background: var(--pressed);
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 580;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      background-color 160ms,
+      filter 160ms,
+      scale 160ms var(--ease-out);
+  }
+  .button:hover {
+    background: var(--line-2);
+  }
+  .button:active {
+    scale: 0.97;
+  }
+  .button.main {
+    background: var(--ink);
+    color: var(--canvas);
+  }
+  .button.main:hover {
+    background: color-mix(in oklab, var(--ink) 86%, var(--canvas));
+  }
+  .button.need {
+    background: var(--need);
+    color: var(--on-need);
+  }
+  .button.need:hover {
+    filter: brightness(1.08);
+  }
+
+  /* --- The first screen --- */
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    min-height: max(100svh, 40rem);
+    background: var(--canvas);
+    color: var(--ink);
+    overflow: clip;
+  }
+  /* The sheet of pictures, until they can move. It lies as in the first moment of that. */
+  .sky {
+    position: absolute;
+    inset: 0;
+    z-index: -3;
+    background: var(--canvas) center / cover no-repeat;
+    background-blend-mode: screen;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .sky canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+  }
+  .sky canvas[data-ready] {
+    visibility: visible;
+  }
+  /* Keeps the words readable, wherever .wide with its 92rem begins. */
+  .shade {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background:
+      linear-gradient(var(--canvas), transparent 7.5rem),
+      radial-gradient(
+        62rem 44rem at calc(6% + max(0px, 50vw - 46rem)) 104%,
+        var(--canvas) 38%,
+        color-mix(in oklab, var(--canvas) 72%, transparent) 62%,
+        transparent
+      );
+    pointer-events: none;
+    transition: opacity 400ms;
+  }
+  .places,
+  .marks {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: -1;
+  }
+  .places {
+    opacity: 0;
+    transition: opacity 400ms;
+  }
+  .places:not([data-shown]) {
+    display: none;
+  }
+  .places span,
+  .marks > button {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  .places b {
+    position: absolute;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    white-space: nowrap;
+    text-shadow:
+      0 0 3px var(--canvas),
+      0 0 10px var(--canvas),
+      0 0 22px var(--canvas);
+    translate: -50% -50%;
+  }
+  .marks {
+    z-index: 1;
+  }
+  .marks > button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -1.375rem;
+    border-radius: 99px;
+  }
+  .marks > button:hover > span {
+    scale: 1.12;
+  }
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 1.25rem;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 1.125rem;
+    font-weight: 660;
+    letter-spacing: -0.015em;
+  }
+  .top nav {
+    display: flex;
+    gap: clamp(1rem, 2.4vw, 2.25rem);
+    font-size: 0.9375rem;
+    font-weight: 540;
+  }
+  .top nav a {
+    text-decoration: none !important;
+  }
+  .top nav a:hover {
+    color: var(--accent-ink);
+  }
+  .message {
+    grid-row: 3;
+    padding-bottom: clamp(1.75rem, 5vh, 3.75rem);
+    pointer-events: none;
+    transition: opacity 300ms;
+  }
+  .message a {
+    pointer-events: auto;
+  }
+  h1 {
+    max-width: 10.5em;
+    font-size: clamp(2.625rem, 5.6vw, 5.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.04em;
+  }
+  .message p {
+    max-width: 33rem;
+    margin-top: 1.375rem;
+    font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
+    line-height: 1.45;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 1.75rem;
+  }
+  .actions .button {
+    min-height: 3.125rem;
+    padding-inline: 1.375rem;
+    font-size: 1.0625rem;
+  }
+  .about {
+    position: absolute;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    display: grid;
+    gap: 0.875rem;
+    width: 20.5rem;
+    padding: 1.125rem 1.25rem 1.25rem;
+    border-radius: var(--radius-lg);
+    background: var(--raised);
+    box-shadow: var(--shadow-pop);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .about b {
+    font-weight: 640;
+    color: var(--ink);
+  }
+  .glance {
+    position: absolute;
+    z-index: 1;
+    width: 11.5rem;
+    margin: 0.25rem 0 0 -5.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-sm);
+    background: var(--raised);
+    box-shadow: var(--shadow-pop);
+    pointer-events: none;
+  }
+  /* While somebody settles a spot, the text makes room. */
+  .hero[data-open] :is(.message, .shade) {
+    opacity: 0;
+  }
+  .hero[data-open] :is(.message, .marks) {
+    visibility: hidden;
+  }
+
+  @media (max-width: 1080px) {
+    .about {
+      width: 17.5rem;
+    }
+  }
+  @media (max-width: 760px) {
+    .hero {
+      grid-template-rows: auto minmax(21rem, 1fr) auto auto;
+      padding-bottom: 1.25rem;
+    }
+    /* The buttons below lead to these two, and the last part of the page to the third. */
+    .top nav :is([href="#try"], [href="#install"], [href$="/docs/README.md"]) {
+      display: none;
+    }
+    .shade {
+      background:
+        linear-gradient(var(--canvas), transparent 6rem),
+        linear-gradient(transparent 38%, var(--canvas) 58%);
+    }
+    .message {
+      padding-bottom: 1.5rem;
+    }
+    .actions .button {
+      flex: 1;
+      padding-inline: 0.75rem;
+    }
+    .about {
+      position: static;
+      grid-row: 4;
+      width: auto;
+      margin-inline: 0.75rem;
+    }
+    .glance,
+    .hero[data-open] .message {
+      display: none;
+    }
+  }
+}

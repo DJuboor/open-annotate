@@ -1,0 +1,2 @@
+# For the scripts outside of the packages
+extend = "services/api/pyproject.toml"

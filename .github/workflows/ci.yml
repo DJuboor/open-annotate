@@ -1,0 +1,222 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JUST_VERSION: 1.60.0
+  UV_VERSION: 0.14.0
+
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres: # the one that compose.yaml runs
+        image: pgvector/pgvector:0.8.7-pg17-trixie
+        env:
+          POSTGRES_USER: openannotate
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://openannotate@127.0.0.1:5432/openannotate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv tool install "rust-just==$JUST_VERSION"
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - run: just test-api
+
+  packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [test-sdk, test-ml]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+          cache-suffix: ${{ matrix.recipe }}
+      - run: uv tool install "rust-just==$JUST_VERSION"
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - run: just ${{ matrix.recipe }}
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/web/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv tool install "rust-just==$JUST_VERSION"
+      - run: npm ci
+        working-directory: services/web
+      - run: just test-web
+
+  # People working in a browser, against the server that is installed for real.
+  end-to-end:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: services/web/package-lock.json
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv tool install "rust-just==$JUST_VERSION"
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - run: just setup
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('services/web/package-lock.json') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            services/api/openannotate_server/web/models
+            services/web/.site/models
+          key: models-${{ hashFiles('services/api/openannotate_server/model_files.json') }}
+      - run: npx playwright install --with-deps chromium
+        working-directory: services/web
+      - run: just test-e2e
+      - run: just build-site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: end-to-end
+          path: |
+            services/web/playwright-report
+            services/web/test-results
+          retention-days: 7
+
+  # The image starts without internet and settings; then the three ways to run it do.
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OA_IMAGE: open-annotate:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: uv tool install "rust-just==$JUST_VERSION"
+      - uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.OA_IMAGE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: just check-image
+
+      - name: Start it with Compose
+        run: |
+          docker compose --profile https --profile models config --quiet
+          just up
+          curl --fail --silent --show-error http://localhost:8080/readyz
+          curl --fail --silent --show-error http://localhost:8080/ | grep --quiet '<html'
+          test "$(docker compose ps --services --status running | sort | xargs)" = "app db worker"
+      - run: docker compose logs --tail 200
+        if: failure()
+      - run: docker compose down --volumes
+        if: always()
+
+      # The disk of this machine has no room for the layers of the build and a cluster.
+      - run: docker buildx prune --all --force
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: ci
+      - name: Install it on Kubernetes
+        run: |
+          kind load docker-image "$OA_IMAGE" --name ci
+          helm install trial infrastructure/helm/openannotate --wait --timeout 10m \
+            --set image.repository=open-annotate,image.tag=ci \
+            --set web.resources.requests.cpu=100m,postgres.resources.requests.cpu=100m
+          kubectl port-forward service/trial-openannotate 8081:80 &
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8081/readyz
+      - name: Upgrade it, which must keep the passwords
+        run: |
+          before=$(kubectl get secret trial-openannotate --output jsonpath='{.data}')
+          helm upgrade trial infrastructure/helm/openannotate --reuse-values --wait --timeout 10m --set web.processes=1
+          test "$before" = "$(kubectl get secret trial-openannotate --output jsonpath='{.data}')"
+      - run: kubectl get pods,events; kubectl logs --all-containers --prefix --selector app.kubernetes.io/instance=trial --tail 100
+        if: failure()
+
+  infrastructure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: uv tool install "rust-just==$JUST_VERSION"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Install kubeconform
+        run: |
+          curl --fail --silent --show-error --location --output kubeconform.tar.gz \
+            https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          tar --extract --gzip --file kubeconform.tar.gz kubeconform
+          sudo mv kubeconform /usr/local/bin/ && rm kubeconform.tar.gz
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.8
+          terraform_wrapper: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infrastructure/terraform/.terraform/providers
+          key: terraform-${{ hashFiles('infrastructure/terraform/.terraform.lock.hcl') }}
+      - run: just test-infra
+      - run: just cost >> "$GITHUB_STEP_SUMMARY"

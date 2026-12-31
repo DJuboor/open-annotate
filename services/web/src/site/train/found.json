@@ -1,0 +1,90 @@
+[
+  {
+    "pages": 0,
+    "ap50": 0.0451,
+    "found": [
+      { "id": 0, "is": "Title", "box": [5.8, 4.4, 23.0, 6.0], "named": true },
+      { "id": 1, "is": "List item", "box": [5.0, 0.5, 94.5, 95.4], "named": true },
+      { "id": 2, "is": "List item", "box": [5.9, 60.0, 94.3, 95.1], "named": true },
+      { "id": 3, "is": "Page header", "box": [5.9, 60.1, 94.2, 95.2], "named": false },
+      { "id": 4, "is": "Page header", "box": [5.8, 4.4, 23.0, 6.0], "named": false },
+      { "id": 5, "is": "Page header", "box": [51.2, 4.3, 92.9, 56.3], "named": false },
+      { "id": 6, "is": "Page header", "box": [5.6, 6.6, 47.7, 36.5], "named": true },
+      { "id": 7, "is": "Text", "box": [51.2, 4.3, 92.9, 56.3], "named": false },
+      { "id": 8, "is": "Text", "box": [5.9, 60.0, 94.3, 95.1], "named": false },
+      { "id": 9, "is": "Text", "box": [5.6, 6.6, 47.8, 36.5], "named": false },
+      { "id": 10, "is": "Text", "box": [5.5, 4.3, 92.9, 56.4], "named": false },
+      { "id": 11, "is": "Text", "box": [5.8, 42.1, 47.1, 56.3], "named": true },
+      { "id": 12, "is": "Text", "box": [5.6, 5.6, 48.2, 56.2], "named": false },
+      { "id": 13, "is": "Text", "box": [5.8, 4.4, 23.0, 6.0], "named": false },
+      { "id": 14, "is": "Caption", "box": [5.9, 60.1, 94.2, 95.2], "named": false },
+      { "id": 15, "is": "Caption", "box": [51.2, 4.3, 92.9, 56.3], "named": false },
+      { "id": 16, "is": "Caption", "box": [5.6, 4.9, 48.1, 56.4], "named": false },
+      { "id": 17, "is": "Caption", "box": [5.8, 4.4, 23.0, 6.0], "named": false },
+      { "id": 18, "is": "Caption", "box": [5.6, 6.6, 47.7, 36.5], "named": false },
+      { "id": 19, "is": "Caption", "box": [81.8, 70.7, 88.5, 71.9], "named": true },
+      { "id": 20, "is": "Caption", "box": [5.8, 41.9, 47.1, 56.2], "named": false },
+      { "id": 21, "is": "Caption", "box": [5.4, 4.2, 93.1, 56.4], "named": false }
+    ]
+  },
+  {
+    "pages": 100,
+    "ap50": 0.3406,
+    "found": [
+      { "id": 7, "is": "Text", "box": [51.4, 16.4, 92.4, 40.2], "named": true },
+      { "id": 9, "is": "Text", "box": [5.8, 7.8, 47.2, 28.8], "named": true },
+      { "id": 11, "is": "Text", "box": [5.8, 41.5, 47.9, 57.0], "named": false },
+      { "id": 17, "is": "Section header", "box": [5.9, 4.6, 23.1, 6.0], "named": true },
+      { "id": 22, "is": "Section header", "box": [5.9, 39.8, 31.0, 41.8], "named": true },
+      { "id": 23, "is": "Section header", "box": [5.9, 39.8, 31.0, 41.7], "named": false },
+      { "id": 24, "is": "Section header", "box": [42.9, 67.4, 67.8, 68.6], "named": true },
+      { "id": 25, "is": "Section header", "box": [5.8, 39.7, 31.1, 41.4], "named": false },
+      { "id": 26, "is": "Text", "box": [51.3, 41.6, 92.8, 57.1], "named": true },
+      { "id": 27, "is": "Text", "box": [51.4, 4.8, 93.5, 14.8], "named": true },
+      { "id": 28, "is": "Text", "box": [5.8, 30.2, 44.5, 37.2], "named": true },
+      { "id": 29, "is": "Text", "box": [51.5, 4.6, 93.3, 14.4], "named": false },
+      { "id": 30, "is": "Text", "box": [7.9, 60.5, 91.9, 66.8], "named": true }
+    ]
+  },
+  {
+    "pages": 300,
+    "ap50": 0.3956,
+    "found": [
+      { "id": 7, "is": "Text", "box": [51.3, 16.4, 92.3, 39.8], "named": true },
+      { "id": 9, "is": "Text", "box": [6.0, 7.3, 47.0, 28.7], "named": true },
+      { "id": 11, "is": "Text", "box": [6.1, 41.6, 47.6, 57.0], "named": false },
+      { "id": 17, "is": "Section header", "box": [5.9, 4.6, 23.2, 5.9], "named": false },
+      { "id": 23, "is": "Section header", "box": [5.9, 40.0, 31.0, 41.5], "named": false },
+      { "id": 25, "is": "Section header", "box": [5.9, 39.7, 31.0, 41.3], "named": true },
+      { "id": 26, "is": "Text", "box": [51.4, 41.7, 92.4, 57.0], "named": true },
+      { "id": 27, "is": "Text", "box": [51.5, 4.7, 93.1, 14.7], "named": true },
+      { "id": 28, "is": "Text", "box": [6.1, 30.2, 45.4, 37.1], "named": true },
+      { "id": 29, "is": "Text", "box": [51.6, 4.7, 92.7, 14.7], "named": false },
+      { "id": 30, "is": "Text", "box": [7.2, 60.5, 93.0, 64.3], "named": true },
+      { "id": 31, "is": "Table", "box": [7.8, 69.1, 90.8, 93.7], "named": true },
+      { "id": 32, "is": "Page header", "box": [5.9, 4.6, 23.2, 5.9], "named": true },
+      { "id": 33, "is": "Page header", "box": [6.2, 4.5, 23.1, 5.8], "named": false },
+      { "id": 34, "is": "Section header", "box": [6.2, 4.5, 23.1, 5.8], "named": false },
+      { "id": 35, "is": "Text", "box": [5.9, 41.4, 47.7, 57.1], "named": false },
+      { "id": 36, "is": "Text", "box": [6.0, 7.3, 47.0, 28.6], "named": false }
+    ]
+  },
+  {
+    "pages": 1000,
+    "ap50": 0.5044,
+    "found": [
+      { "id": 7, "is": "Text", "box": [51.5, 16.7, 92.7, 40.0], "named": true },
+      { "id": 9, "is": "Text", "box": [6.0, 7.0, 47.2, 28.7], "named": true },
+      { "id": 11, "is": "Text", "box": [6.1, 41.8, 47.6, 56.8], "named": false },
+      { "id": 17, "is": "Section header", "box": [5.8, 4.6, 23.0, 6.0], "named": true },
+      { "id": 23, "is": "Section header", "box": [5.9, 39.9, 31.2, 41.5], "named": true },
+      { "id": 26, "is": "Text", "box": [51.4, 41.6, 92.7, 57.0], "named": true },
+      { "id": 27, "is": "Text", "box": [51.7, 4.6, 93.3, 14.9], "named": true },
+      { "id": 28, "is": "Text", "box": [6.1, 30.2, 45.9, 37.1], "named": true },
+      { "id": 30, "is": "Text", "box": [7.8, 60.4, 92.6, 63.7], "named": true },
+      { "id": 31, "is": "Table", "box": [8.8, 70.1, 91.4, 93.8], "named": true },
+      { "id": 37, "is": "Text", "box": [6.0, 30.2, 45.8, 37.3], "named": false },
+      { "id": 38, "is": "Text", "box": [7.9, 65.6, 91.3, 68.9], "named": true }
+    ]
+  }
+]

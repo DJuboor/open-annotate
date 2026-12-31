@@ -1,0 +1,119 @@
+[project]
+name = "openannotate-server"
+version = "1.0.0"
+description = "Label images, video, medical scans, time series, text, chats, audio, documents and 3D data with your team"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+keywords = ["annotation", "labeling", "machine learning", "datasets", "computer vision", "nlp"]
+dependencies = [
+    "alembic>=1.16",
+    "asyncpg>=0.30",
+    "charset-normalizer>=3.4",
+    "cryptography>=44",
+    "email-validator>=2.2",
+    "fastapi>=0.120",
+    "httpx>=0.28",
+    "laspy[lazrs]>=2.5",
+    "numpy>=2.1",
+    "obstore>=0.8",
+    # From 1.29 on it sends usage data to Microsoft unless ORT_DISABLE_TELEMETRY is set.
+    "onnxruntime>=1.24,<1.29",
+    "pgvector>=0.4",
+    # Only decodes, which is why it has no part under the GPL, as pillow-heif has.
+    "pi-heif>=1.4",
+    "pillow>=11",
+    # The Postgres that runs when DATABASE_URL is not set.
+    # Not 0.7.2: on Linux its pgvector crashes on processors without AVX-512, which most desktops are.
+    "pixeltable-pgserver==0.7.1",
+    "pyarrow>=19",
+    "pydicom>=3.0.2",
+    "pyjpegls>=1.5.1",
+    "pyjwt>=2.10",
+    "pylibjpeg>=2.1.0",
+    "pylibjpeg-openjpeg>=2.6.0",
+    "pypdfium2>=5",
+    "pyproj>=3.7",
+    "python-calamine>=0.12",
+    "python-multipart>=0.0.20",
+    "pyyaml>=6",
+    "shapely>=2.0",
+    "signxml>=5.6",
+    "sqlalchemy[asyncio]>=2.1",
+    "tifffile>=2025.5",
+    "uuid-utils>=0.11",
+    "uvicorn[standard]>=0.34",
+    "xlsxwriter>=3.2",
+]
+
+[project.scripts]
+openannotate-server = "openannotate_server.cli:main"
+
+[project.urls]
+Homepage = "https://openannotate.org"
+Repository = "https://github.com/DJuboor/open-annotate"
+Documentation = "https://github.com/DJuboor/open-annotate/tree/main/docs"
+
+[dependency-groups]
+dev = [
+    "flask-cors>=5",
+    "highdicom>=0.29.1",
+    "moto[s3]>=5.1",
+    "nibabel>=5.5",
+    "pycocotools>=2.0.8",
+    "praatio>=6.2",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6",
+    "pytest-xdist>=3.6",
+    "ruff>=0.11",
+    "webvtt-py>=0.5.1",
+    "openpyxl>=3.1",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+# The built web app and the model for browsers, which git ignores.
+artifacts = ["openannotate_server/web/**"]
+
+[tool.hatch.build.targets.sdist]
+include = ["openannotate_server", "README.md"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["openannotate_server"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["openannotate_server/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "D", "ANN", "S", "PTH", "RUF"]
+ignore = [
+    "ANN401",  # payloads are Any until the label contract parses them
+    "B008",    # FastAPI dependencies are calls in defaults
+    "D105",
+    "D107",
+    "N818",    # exceptions are named after what happened
+    "RUF012",  # pydantic and SQLAlchemy copy mutable class attributes
+    "S101",
+]
+allowed-confusables = ["×"]  # 3 × Car
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN", "D", "S", "N"]
+"openannotate_server/api/sso.py" = ["N803"]  # SAML names its form fields
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"

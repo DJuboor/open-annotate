@@ -1,0 +1,343 @@
+name: Animals
+summary: Photos of animals with two quick questions, which take a few seconds each.
+modality: image
+instructions: |
+  Say which animal the photo shows and how many of them there are.
+
+  - **Look for the horns and the hump** to tell a bison from a cow, and at the tail to tell a goat from a sheep: a goat's tail stands up. Kids with hanging ears are goats.
+  - **Color does not decide.** There are white deer and black bears.
+  - **Count every animal of that kind that you can recognize**, also when it is far away or half hidden.
+  - Choose **Another animal** when it is not in the list, for example a horse or a sea lion. Count those as well.
+label_schema:
+  questions:
+  - id: species
+    title: Which animal is it?
+    type: select
+    required: true
+    options:
+    - id: bear
+      name: Bear
+    - id: bison
+      name: Bison
+    - id: cow
+      name: Cow
+    - id: deer
+      name: Deer
+    - id: elephant
+      name: Elephant
+    - id: flamingo
+      name: Flamingo
+    - id: giraffe
+      name: Giraffe
+    - id: goat
+      name: Goat
+    - id: sheep
+      name: Sheep
+    - id: other
+      name: Another animal
+  - id: count
+    title: How many are there?
+    type: select
+    required: true
+    options:
+    - id: one
+      name: '1'
+    - id: two
+      name: '2'
+    - id: few
+      name: 3 to 5
+    - id: many
+      name: 6 or more
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Sample suggestions
+items:
+- key: photo-01.jpg
+  file: photo-01.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:HERD_OF_ELEPHANTS_AT_MANAS_NATIONAL_PARK.jpg
+    author: debanutosh
+    license: CC0-1.0
+    changes: Made smaller.
+  gold: true
+  labels:
+  - {"id": "71543cdc-35f1-5b18-9911-dc6ae70a22b3", "class_id": "species", "kind": "answer", "data": {"value": "elephant"}}
+  - {"id": "1e22a238-d6a5-5743-a130-31e13531b3df", "class_id": "count", "kind": "answer", "data": {"value": "few"}}
+- key: photo-02.jpg
+  file: photo-02.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:American_Bison_In_Yellowstone_National_Park.jpg
+    author: Graham Morazán
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "204df3e0-b2df-52c1-86aa-df3f3fc311a8", "class_id": "species", "kind": "answer", "data": {"value": "bison"}}
+  - {"id": "ba260aa1-4401-5a34-889f-cc0382344f7c", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "204df3e0-b2df-52c1-86aa-df3f3fc311a8", "class_id": "species", "kind": "answer", "data": {"value": "bison"}, "confidence": 0.93}
+  - {"id": "ba260aa1-4401-5a34-889f-cc0382344f7c", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.87}
+- key: photo-03.jpg
+  file: photo-03.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Capra_aegagrus_hircus_in_isla_Margarita.jpg
+    author: Wilfredo Rodríguez (Wilfredor)
+    license: CC0-1.0
+    changes: Made smaller.
+  gold: true
+  labels:
+  - {"id": "133df413-33d7-5e7f-8bf4-1704fef5e21d", "class_id": "species", "kind": "answer", "data": {"value": "goat"}}
+  - {"id": "342523e7-84d8-538d-a948-b2e6a0dfa991", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+- key: photo-04.jpg
+  file: photo-04.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Brown_Bear,_Katmai_Perserve_NPS_Photo_Russ_Taylor_(43713410994).jpg
+    author: Katmai National Park and Preserve
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "3858d965-9583-5154-9cf8-9f64d0673142", "class_id": "species", "kind": "answer", "data": {"value": "bear"}}
+  - {"id": "bf6f6121-a08a-5323-ade3-5995c48b42c8", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "3858d965-9583-5154-9cf8-9f64d0673142", "class_id": "species", "kind": "answer", "data": {"value": "bear"}, "confidence": 0.97}
+  - {"id": "bf6f6121-a08a-5323-ade3-5995c48b42c8", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.93}
+- key: photo-05.jpg
+  file: photo-05.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:20190121_Nara_deer-2.jpg
+    author: Balon Greyjoy
+    license: CC0-1.0
+    changes: Made smaller.
+  gold: true
+  labels:
+  - {"id": "99238dcc-fce1-5134-8686-2c1105eaafdd", "class_id": "species", "kind": "answer", "data": {"value": "deer"}}
+  - {"id": "4518acd3-9479-5cde-bede-3534a2068930", "class_id": "count", "kind": "answer", "data": {"value": "many"}}
+- key: photo-06.jpg
+  file: photo-06.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Flamingo,_Las_Salinas_Natural_Park,_Ibiza.jpg
+    author: Joselodos
+    license: CC0-1.0
+    changes: Made smaller, and the bottom edge cut off.
+  labels:
+  - {"id": "192c6828-7413-5f19-ad21-1b6c0c438972", "class_id": "species", "kind": "answer", "data": {"value": "flamingo"}}
+  - {"id": "8dc1c366-ca51-5116-9c4c-d207f669d28a", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "192c6828-7413-5f19-ad21-1b6c0c438972", "class_id": "species", "kind": "answer", "data": {"value": "flamingo"}, "confidence": 0.87}
+  - {"id": "8dc1c366-ca51-5116-9c4c-d207f669d28a", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.89}
+- key: photo-07.jpg
+  file: photo-07.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Cow_in_the_meadow_(31031181906).jpg
+    author: freestocks.org from Olsztyn, Poland
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "6896fb22-4fd9-526e-9139-0cf8e9b49ef4", "class_id": "species", "kind": "answer", "data": {"value": "cow"}}
+  - {"id": "d60a6cc0-099e-534b-a9b7-0e20139d0361", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "6896fb22-4fd9-526e-9139-0cf8e9b49ef4", "class_id": "species", "kind": "answer", "data": {"value": "cow"}, "confidence": 0.97}
+  - {"id": "d60a6cc0-099e-534b-a9b7-0e20139d0361", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.88}
+- key: photo-08.jpg
+  file: photo-08.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Two_horses_in_a_field_in_lost_valley.jpg
+    author: Gentry George, U.S. Fish and Wildlife Service
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "8829d3f0-475f-5066-8d58-f2782a761f8b", "class_id": "species", "kind": "answer", "data": {"value": "other"}}
+  - {"id": "8091a98e-9382-53ad-b3b6-d26f656b8d20", "class_id": "count", "kind": "answer", "data": {"value": "two"}}
+  suggestions:
+  - {"id": "8829d3f0-475f-5066-8d58-f2782a761f8b", "class_id": "species", "kind": "answer", "data": {"value": "cow"}, "confidence": 0.51}
+  - {"id": "8091a98e-9382-53ad-b3b6-d26f656b8d20", "class_id": "count", "kind": "answer", "data": {"value": "two"}, "confidence": 0.88}
+- key: photo-09.jpg
+  file: photo-09.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Elephants_in_Queen_Elizabeth_National_Park_Uganda_03.jpg
+    author: Alvinategyeka
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "81fba16a-7373-511a-801e-bf6cb91fcd54", "class_id": "species", "kind": "answer", "data": {"value": "elephant"}}
+  - {"id": "daacb00e-3933-5341-ae77-a9b28ffd0f57", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "81fba16a-7373-511a-801e-bf6cb91fcd54", "class_id": "species", "kind": "answer", "data": {"value": "elephant"}, "confidence": 0.94}
+  - {"id": "daacb00e-3933-5341-ae77-a9b28ffd0f57", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.94}
+- key: photo-10.jpg
+  file: photo-10.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Giraffe_at_Nairobi_National_Park,_Kenya.jpg
+    author: The Trump White House Archived
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "1116c77f-a506-52ee-81bc-abffacc127e0", "class_id": "species", "kind": "answer", "data": {"value": "giraffe"}}
+  - {"id": "7d07971f-3b89-56f1-8d2d-54ad85298215", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+- key: photo-11.jpg
+  file: photo-11.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Sheep_on_Pasture_in_Voigtland,_Germany.jpg
+    author: Straktur
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "99f5853d-7629-569b-8639-c189518df11c", "class_id": "species", "kind": "answer", "data": {"value": "sheep"}}
+  - {"id": "68ccc7c2-da8e-545a-aef8-7ea983323670", "class_id": "count", "kind": "answer", "data": {"value": "many"}}
+  suggestions:
+  - {"id": "99f5853d-7629-569b-8639-c189518df11c", "class_id": "species", "kind": "answer", "data": {"value": "sheep"}, "confidence": 0.95}
+  - {"id": "68ccc7c2-da8e-545a-aef8-7ea983323670", "class_id": "count", "kind": "answer", "data": {"value": "many"}, "confidence": 0.95}
+- key: photo-12.jpg
+  file: photo-12.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Bison_along_Yellowstone_Lake_(32061451564).jpg
+    author: Yellowstone National Park
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "9587a45c-a19b-5d3f-b9a7-9062fb1fed5a", "class_id": "species", "kind": "answer", "data": {"value": "bison"}}
+  - {"id": "8ebdb236-45b1-5b02-b755-d61d145a051a", "class_id": "count", "kind": "answer", "data": {"value": "two"}}
+  suggestions:
+  - {"id": "9587a45c-a19b-5d3f-b9a7-9062fb1fed5a", "class_id": "species", "kind": "answer", "data": {"value": "bison"}, "confidence": 0.88}
+  - {"id": "8ebdb236-45b1-5b02-b755-d61d145a051a", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.52}
+- key: photo-13.jpg
+  file: photo-13.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Happy_brown_bears.jpg
+    author: Joselodos
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "a6eebee7-f0ec-5e1b-b0a4-a00090b1f7f5", "class_id": "species", "kind": "answer", "data": {"value": "bear"}}
+  - {"id": "57621578-8452-51bf-9734-5f151b45bac3", "class_id": "count", "kind": "answer", "data": {"value": "two"}}
+- key: photo-14.jpg
+  file: photo-14.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Goat_pic.jpg
+    author: Divya Chinnasamy
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "a5901bcf-e17f-5273-8c75-637aa39312f6", "class_id": "species", "kind": "answer", "data": {"value": "goat"}}
+  - {"id": "00b989ad-6b3a-5dc2-93ff-56b3aed9847d", "class_id": "count", "kind": "answer", "data": {"value": "two"}}
+  suggestions:
+  - {"id": "a5901bcf-e17f-5273-8c75-637aa39312f6", "class_id": "species", "kind": "answer", "data": {"value": "sheep"}, "confidence": 0.41}
+  - {"id": "00b989ad-6b3a-5dc2-93ff-56b3aed9847d", "class_id": "count", "kind": "answer", "data": {"value": "two"}, "confidence": 0.89}
+- key: photo-15.jpg
+  file: photo-15.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Male_Deer_with_Albinism.jpg
+    author: Gromithead
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "1be6ee66-be7c-5131-99e7-1bf55c438d91", "class_id": "species", "kind": "answer", "data": {"value": "deer"}}
+  - {"id": "f67c9bb7-221d-568a-8b05-cf8d9f29e73a", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "1be6ee66-be7c-5131-99e7-1bf55c438d91", "class_id": "species", "kind": "answer", "data": {"value": "goat"}, "confidence": 0.6}
+  - {"id": "f67c9bb7-221d-568a-8b05-cf8d9f29e73a", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.98}
+- key: photo-16.jpg
+  file: photo-16.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Family_of_three_cows,_Ehrenbach.jpg
+    author: Gerda Arendt
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "2cc17a9c-c035-5cec-a52e-feb375ede133", "class_id": "species", "kind": "answer", "data": {"value": "cow"}}
+  - {"id": "1ac85024-e23e-5d27-afd7-126edf27ff48", "class_id": "count", "kind": "answer", "data": {"value": "few"}}
+  suggestions:
+  - {"id": "2cc17a9c-c035-5cec-a52e-feb375ede133", "class_id": "species", "kind": "answer", "data": {"value": "cow"}, "confidence": 0.94}
+  - {"id": "1ac85024-e23e-5d27-afd7-126edf27ff48", "class_id": "count", "kind": "answer", "data": {"value": "few"}, "confidence": 0.88}
+- key: photo-17.jpg
+  file: photo-17.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Female_and_male_New_Zealand_Sea_Lion_on_the_beach.jpg
+    author: Pseudopanax at English Wikipedia
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "d6ba5ae5-2603-551d-8b25-d39b48c05033", "class_id": "species", "kind": "answer", "data": {"value": "other"}}
+  - {"id": "c9f22cf7-60a8-5e8a-bd9a-f589e0a2aa68", "class_id": "count", "kind": "answer", "data": {"value": "two"}}
+  suggestions:
+  - {"id": "d6ba5ae5-2603-551d-8b25-d39b48c05033", "class_id": "species", "kind": "answer", "data": {"value": "bear"}, "confidence": 0.51}
+  - {"id": "c9f22cf7-60a8-5e8a-bd9a-f589e0a2aa68", "class_id": "count", "kind": "answer", "data": {"value": "two"}, "confidence": 0.92}
+- key: photo-18.jpg
+  file: photo-18.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Flamingos_at_Bird_Paradise.jpg
+    author: TravellerMya
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "ddaa578b-e590-580e-b610-dce1f4138e9d", "class_id": "species", "kind": "answer", "data": {"value": "flamingo"}}
+  - {"id": "e32d4f6b-352e-54c5-be1c-3e5aa0230a38", "class_id": "count", "kind": "answer", "data": {"value": "many"}}
+  suggestions:
+  - {"id": "ddaa578b-e590-580e-b610-dce1f4138e9d", "class_id": "species", "kind": "answer", "data": {"value": "flamingo"}, "confidence": 0.94}
+  - {"id": "e32d4f6b-352e-54c5-be1c-3e5aa0230a38", "class_id": "count", "kind": "answer", "data": {"value": "few"}, "confidence": 0.59}
+- key: photo-19.jpg
+  file: photo-19.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Bison_in_front_of_Mud_Caldron,_Yellowstone_National_Park,_2009.jpg
+    author: DimiTalen
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "0e1e7824-2523-55ce-a178-2a886765624d", "class_id": "species", "kind": "answer", "data": {"value": "bison"}}
+  - {"id": "25b615bb-cca0-5813-9c60-5a2892c4e4ba", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "0e1e7824-2523-55ce-a178-2a886765624d", "class_id": "species", "kind": "answer", "data": {"value": "cow"}, "confidence": 0.45}
+  - {"id": "25b615bb-cca0-5813-9c60-5a2892c4e4ba", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.93}
+- key: photo-20.jpg
+  file: photo-20.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Giraffe_posing_in_the_grass.jpg
+    author: Joselodos
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "657ac8ab-c4dc-5cd3-a654-822a1f5d1090", "class_id": "species", "kind": "answer", "data": {"value": "giraffe"}}
+  - {"id": "7b3360e2-78de-57e3-89fc-b584bc097ac5", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+- key: photo-21.jpg
+  file: photo-21.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Elephant_bull_at_Lunugamvehera_National_Park.JPG
+    author: Mammalwatcher
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "69e9191c-c733-507d-acab-7f4cc77e5f92", "class_id": "species", "kind": "answer", "data": {"value": "elephant"}}
+  - {"id": "e6820dfa-791d-5689-a64a-8b9d1d7ea3c5", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+- key: photo-22.jpg
+  file: photo-22.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Brown_Bear,_Katmai_Perserve_NPS_Photo_Russ_Taylor_(44381193212).jpg
+    author: Katmai National Park and Preserve
+    license: Public domain
+    changes: Made smaller.
+  labels:
+  - {"id": "977d7ece-0aae-5b74-ad36-c65ef0ebea14", "class_id": "species", "kind": "answer", "data": {"value": "bear"}}
+  - {"id": "dad4cebe-a0a1-5128-9581-9e3821efb15c", "class_id": "count", "kind": "answer", "data": {"value": "one"}}
+  suggestions:
+  - {"id": "977d7ece-0aae-5b74-ad36-c65ef0ebea14", "class_id": "species", "kind": "answer", "data": {"value": "bear"}, "confidence": 0.85}
+  - {"id": "dad4cebe-a0a1-5128-9581-9e3821efb15c", "class_id": "count", "kind": "answer", "data": {"value": "one"}, "confidence": 0.93}
+- key: photo-23.jpg
+  file: photo-23.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Nara_deer_lounging_at_Todaiji.jpg
+    author: Photos of Japan
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "b8f25cf4-8f06-513d-bbcb-ed5c1c1f45ab", "class_id": "species", "kind": "answer", "data": {"value": "deer"}}
+  - {"id": "50864510-c508-58d4-b507-e3ea33d87a4c", "class_id": "count", "kind": "answer", "data": {"value": "two"}}
+- key: photo-24.jpg
+  file: photo-24.jpg
+  source:
+    page: https://commons.wikimedia.org/wiki/File:Bison_Yellowstone_Nationalpark_(USA).jpg
+    author: Rico Meiner
+    license: CC0-1.0
+    changes: Made smaller.
+  labels:
+  - {"id": "b68714ca-7d9f-5e8d-83f0-9def8109db22", "class_id": "species", "kind": "answer", "data": {"value": "bison"}}
+  - {"id": "d1af91fb-f790-5661-b47d-b16ce5c4651d", "class_id": "count", "kind": "answer", "data": {"value": "one"}}

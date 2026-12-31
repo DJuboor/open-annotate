@@ -1,0 +1,137 @@
+id: road-scene
+name: Road scene and lane lines
+description: >-
+  Lane lines, drivable area and road users in images from a vehicle. Lane categories, style and
+  direction and the image tags are modeled on BDD100K.
+modality: image
+label_schema:
+  classes:
+    - id: lane_line
+      name: Lane line
+      color: "#F0E442"
+      kinds: [polyline]
+      description: >-
+        One line through the middle of the paint, from near to far. Continue across gaps in a dashed
+        line and behind vehicles.
+      attributes:
+        - id: marking
+          name: Marking
+          type: select
+          required: true
+          options:
+            - {id: single_white, name: Single white}
+            - {id: double_white, name: Double white}
+            - {id: single_yellow, name: Single yellow}
+            - {id: double_yellow, name: Double yellow}
+            - {id: single_other, name: Single in another color}
+            - {id: double_other, name: Double in another color}
+        - id: style
+          name: Style
+          type: select
+          required: true
+          options:
+            - {id: solid, name: Solid}
+            - {id: dashed, name: Dashed}
+        - id: direction
+          name: Direction
+          type: select
+          default: parallel
+          options:
+            - {id: parallel, name: Along the road}
+            - {id: perpendicular, name: "Across the road, such as a stop line"}
+    - id: road_curb
+      name: Road edge or curb
+      color: "#CC79A7"
+      kinds: [polyline]
+      description: Where the surface you can drive on ends without a painted line.
+    - id: crosswalk
+      name: Crosswalk
+      color: "#A53C2D"
+      kinds: [polygon]
+      description: One outline around the whole crossing.
+    - id: drivable_area
+      name: Drivable area
+      color: "#009E73"
+      kinds: [polygon, mask]
+      attributes:
+        - id: lane
+          name: Lane
+          type: select
+          required: true
+          options:
+            - {id: own, name: The lane this vehicle is in}
+            - {id: other, name: A lane it could change to}
+    - id: car
+      name: Car
+      color: "#0072B2"
+      kinds: [bbox]
+      attributes: &flags
+        - {id: occluded, name: Partly hidden, type: boolean, default: false}
+        - {id: truncated, name: Cut off by the edge, type: boolean, default: false}
+    - id: large_vehicle
+      name: Truck or bus
+      color: "#56B4E9"
+      kinds: [bbox]
+      attributes: *flags
+    - id: pedestrian
+      name: Pedestrian
+      color: "#D55E00"
+      kinds: [bbox]
+      description: People on foot, in a wheelchair or pushing something.
+      attributes: *flags
+    - id: rider
+      name: Bicycle or motorcycle with rider
+      color: "#E69F00"
+      kinds: [bbox]
+      description: One box around the rider and the vehicle. Skip parked ones.
+      attributes: *flags
+    - id: traffic_light
+      name: Traffic light
+      color: "#78FFFF"
+      kinds: [bbox]
+      attributes:
+        - id: state
+          name: State
+          type: select
+          required: true
+          options:
+            - {id: red, name: Red}
+            - {id: yellow, name: Yellow}
+            - {id: green, name: Green}
+            - {id: "off", name: Off or not visible}
+        - {id: own_lane, name: Applies to this vehicle's lane, type: boolean}
+    - id: traffic_sign
+      name: Traffic sign
+      color: "#1E3CFF"
+      kinds: [bbox]
+      description: Signs for drivers, seen from the front. Not street names or advertising.
+  questions:
+    - id: weather
+      title: Weather
+      type: select
+      required: true
+      options:
+        - {id: clear, name: Clear}
+        - {id: overcast, name: Cloudy}
+        - {id: rainy, name: Rain}
+        - {id: snowy, name: Snow}
+        - {id: foggy, name: Fog}
+        - {id: unclear, name: Cannot tell}
+    - id: time_of_day
+      title: Time of day
+      type: select
+      required: true
+      options:
+        - {id: daytime, name: Day}
+        - {id: dawn_dusk, name: Dawn or dusk}
+        - {id: night, name: Night}
+    - id: road_type
+      title: Kind of road
+      type: select
+      options:
+        - {id: city, name: City street}
+        - {id: residential, name: Residential street}
+        - {id: highway, name: Highway}
+        - {id: tunnel, name: Tunnel}
+        - {id: parking, name: Car park}
+        - {id: other, name: Something else}

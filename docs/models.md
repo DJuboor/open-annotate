@@ -1,0 +1,482 @@
+# Models: letting them do part of the work
+
+After this page you can let a project learn from the answers of your people, let any other model
+label first, measure how often people agree with it, and let it finish the items it is sure enough
+of.
+
+What a model makes is a **suggestion**, drawn with dashed lines in the editor. People keep, correct
+or remove it. A suggestion never counts as a finished label by itself. The one exception is the
+[first pass](#first-pass-let-a-model-finish-what-it-is-sure-of), and only when you say so.
+
+## Which model for what
+
+| You want | Use | Needs |
+|---|---|---|
+| Answers like those your people gave | [What the project learned](#let-the-project-learn-while-people-label) | 50 finished items |
+| Boxes and outlines like those your people drew | [A model trained on your labels](#train-a-model-on-your-labels) | 20 finished pictures, better a few hundred, and the [model server](#run-the-model-server) |
+| Answers to questions, and how sure they are | A decision model | A key of a provider, or your own machine |
+| Answers, marked words, boxes in pictures | A model with the OpenAI chat API | A key, or Ollama or vLLM on your own machine |
+| An outline from a click | **Smart select** | Nothing, it runs in the browser |
+| Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
+| Search by meaning | The built-in model | Nothing, it runs on the server |
+| Boxes by class name, speech as text, text in pictures, tracks, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
+| Somebody to talk with, to compare models or make examples for training | [Conversations with models](projects.md#conversations-with-models) | A model with the OpenAI chat API, or a function of your own |
+
+## Let the project learn while people label
+
+Every project with questions about the whole item learns to answer them. It needs no key, no
+graphics card and no other server. It begins by itself when people have finished 50 items, and
+learns again in the background whenever there are a tenth more. Until you let it help, nothing
+changes for the people who label.
+
+1. In the project, open **Models**. The large number says how often it was right about the last 100
+   answers. Each was compared before the project learned it, so this needs no test set.
+2. Look at **Is more labeling still worth it?** When the curve is flat, more answers hardly make it
+   better. **What it mixes up** shows the items behind its mistakes.
+3. Click **Let it help**. From now on people get more of the items it is unsure about, and see its
+   answer where it is sure. <kbd>Enter</kbd> says that it is right. If that was the only question,
+   <kbd>Enter</kbd> submits the item as well.
+4. Under **How it helps** you can change each part. **Keep some items without its answer** is what
+   goes on showing how good it is, because people tend to agree with what is already there.
+5. When it could finish some items by itself, **See its answers** lets it answer everything that is
+   open. It is then measured and finishes items like any other model, see [First
+   pass](#first-pass-let-a-model-finish-what-it-is-sure-of).
+
+![The Models page of a project. The project learned from 300 aerial photos and was right about 87 of the last 100 answers it had not seen. A curve rises from 69% after 50 answers to 87% after 300. Below, it could finish about 450 of the 750 images that are left.](images/models-learned.webp)
+
+What to expect, measured on public datasets with the answers people gave. The numbers are how often
+it is right about items it has not seen:
+
+| Question | Always the most frequent answer | After 100 answers | After 400 |
+|---|---|---|---|
+| Is this text message spam? | 87% | 95% | 97% |
+| Which of 3 diseases does this bean leaf have? | 34% | 86% | 92% |
+| Which of 21 places does this aerial photo show? | 5% | 77% | 90% |
+| Which of 5 shapes does this galaxy have? | 38% | 77% | 82% |
+| Which of 20 topics is this news post about? | 5% | 52% | 68% |
+
+It learns choices, several choices, yes or no, and ratings, about pictures, texts and chats. Of
+videos and documents it sees only the first picture. It does not learn questions with a free answer,
+questions about a part of an item, things to mark, or anything about sound. How good a long answer
+is, and which of two is better, it could not learn in our tests. When it is no better than always
+giving the most frequent answer, the page says so and it proposes nothing.
+
+In a project with a million texts and 50,000 answers, learning the first time took 5 seconds of a
+processor and 1.1 GB of memory, and learning again 2 seconds.
+
+## Connect a model
+
+You need to be an owner or administrator.
+
+1. Open **Settings**, **Models**, **Connect a model**, and choose one.
+2. Enter the key and click **Connect**. The key is stored encrypted and never shown again.
+3. The model is asked a few test questions, and you see what it can do. Under **Try it**, ask it
+   about an item of yours. Nothing is saved, and you see how fast it answered.
+
+| In the list | Offers |
+|---|---|
+| **Fastino GLiDE**, **Google Gemini Decision 2**, **OpenAI Decisions**, **TypeSafe Jev**, **OpenRouter** | Decision models of these providers |
+| **Clef or Kev on your own machine** | Open decision models. Enter the address of your server |
+| **Ollama**, **OpenAI**, **OpenRouter**, **vLLM**, **Another service** | Language and vision models with the OpenAI chat API |
+| **OpenAnnotate model server**, **A model of your own** | Any server that speaks the OpenAnnotate model protocol |
+
+The list shows a price for a million tokens where there is one. Check it with the provider.
+
+Before you connect a hosted model, know that the texts or pictures of your items are sent to it.
+The page names the address, and whether it is inside your network. Enter a fixed version of the
+model if there is one: what you measure is only true for the version you measured.
+
+What each kind cannot do:
+
+- **Decision models** answer yes or no, choices, ratings, and which response is better, about texts,
+  chats and pictures. Questions for a text, a number or a ranking are left to people, and so are
+  choices with more than 254 options.
+- **Chat API models** do not draw outlines, masks, key points or relations. Small ones that never
+  answer in the form they are asked for can still be used to [talk
+  with](projects.md#conversations-with-models).
+
+## Get suggestions
+
+**For one item:** in the editor, click **Ask a model** (<kbd>Shift</kbd> <kbd>G</kbd>), choose the
+model, and click **Ask**. Only models that can make a label of this project are there: one that only
+finds boxes is missing where every class takes outlines.
+
+**For many items:** in the project, open **Models** and follow [First
+pass](#first-pass-let-a-model-finish-what-it-is-sure-of), or use code:
+
+```python
+import openannotate as oa
+
+client = oa.Client()
+project = client.projects.get("Mail topics")
+job = project.suggest("keywords", limit=100)
+print(job.result["labeled"], "labeled,", job.result["failed"], "failed")
+```
+
+Items that somebody works on or has finished are left alone. A task that somebody only looked at
+starts from the newest suggestions when they open it again. A new run of the same model replaces its
+earlier suggestions. With `prioritize=True`, people get the items first that the model is least
+sure of.
+
+Labels that you made elsewhere can come in as suggestions too, see [Import
+labels](data.md#import-labels).
+
+## Select with a click
+
+**Smart select** in the image editor outlines what you click on. The model (EdgeTAM, Apache-2.0)
+runs in the browser of whoever labels, so no picture is sent anywhere.
+
+1. Click the object, or drag a box around it.
+2. Click to add a part, <kbd>Alt</kbd> click to take one away.
+3. Press <kbd>Enter</kbd> to keep it.
+
+One click may select only a part of the object, or too much. A box works better.
+
+If the tool is missing, the model is not installed, as in a server that runs from a checkout. Run
+this on the server; it downloads 340 MB: 15 for this tool, 150 for **Find the rest**, and the others
+for finding items by meaning:
+
+```console
+openannotate-server fetch-models
+```
+
+## Find the rest
+
+In images and video, [mark one thing and get the others](labeling/images.md#mark-one-get-the-others).
+There are two ways, and the editor chooses by itself:
+
+- **In the browser**, with Grounding DINO tiny (Apache-2.0). No picture is sent anywhere. The first
+  time, the browser downloads 150 MB. It needs WebGPU with `shader-f16`, which current browsers offer
+  on most computers with a graphics card, and only when the address of OpenAnnotate begins with
+  `https://`. Without it the tool is missing.
+- **On the [model server](#run-the-model-server)**, or any connected model that finds things by
+  example. It is used as soon as it is connected, because it is right more often and works on every
+  device. If it does not answer, the browser takes over.
+
+On 190 public pictures with one random object as the example, this is how much of the rest it found
+before anybody moved the slider, and how much of what it showed was right, on average:
+
+| | Found | Right |
+|---|---|---|
+| In the browser | 59% | 53% |
+| Model server | 66% | 63% |
+
+It does better on photos of everyday things and aerial pictures than on blood cells, which were part
+of it. With the slider at its best place, 67% and 74% of what it shows are right.
+
+## First pass: let a model finish what it is sure of
+
+A model says how sure it is of each answer. The first pass checks that against people: a sample is
+answered by both, and you see from which sureness on they agree often enough. The model then
+finishes the items above that line, and people get the rest.
+
+It works in projects that only ask questions. A model cannot say how sure it is that it found every
+car, so projects where people mark objects always need people. There it can still suggest.
+
+1. In the project, open **Models** and click **Try a model**. Choose the **Model**, leave **How
+   many** at 300, and click **Try it on 300 …**. For a first look 10 are enough: **Look at its
+   answers** shows them one after another.
+2. People label as usual. They get these items next and do not see what the model said. If people
+   have finished items already, choose **Items people finished** and you see the result at once.
+   When too few are compared, **Give people … images to compare** has them answer more this way.
+3. Come back to **Models**. The curve needs 20 compared answers to appear, and 100 above the line
+   before it proposes one.
+4. Under **At least this much must be right**, choose your goal. The handle moves to the lowest
+   sureness that surely reaches it. Drag it to compare others: the large number and the pictures of
+   what was right and wrong change with it.
+5. Click **Let it answer the other …**. This finishes nothing yet.
+6. Look at the numbers and pictures again, then click **Finish …**.
+
+![The Models page of a project. In large type, the model would finish almost 300 of 750 images, about 100% right and surely at least 96%. Beside it a curve with a handle shows how often it is right against the share of images it finishes, with the goal at 95%.](images/models-first-pass.webp)
+
+This picture shows an invented model. It is right about 90 of 100 images, too few to finish all of
+them. Where it is at least 90% sure, it was right every time on the 123 images that people answered
+as well, so it may finish almost 300 of the 750 images left.
+
+**Read the curve.** To the right the model finishes more items, and usually agrees less with people.
+The gray band is where the true number probably lies (a 95% interval). A line is proposed only when
+the bottom of the band reaches your goal, because 19 of 20 can be luck. A narrower band needs more
+compared items. With 300, people may disagree with at most 7 before 95 of 100 is no longer certain.
+
+### Keep checking
+
+People go on to check 5 of 100 of the items that the model could finish, without knowing what it
+said. Choose another share next to **kept for people to check**. At the top of the page you see how
+the model does on them. If it falls behind your goal, the page says **The model no longer reaches
+your goal**.
+
+**Take back …** undoes it: everything this run finished is open again.
+
+Under **While people label** you choose whether people see suggestions, which goes for those of an
+assistant and of a file as well. It is faster, but people tend to agree with what is there, so those
+items do not count when the model is measured.
+
+### When not to trust it
+
+- **The items changed.** The measurement is about the items you had. When new ones come from another
+  source or another month, measure again. The page can still offer to finish items by the old
+  measurement, so look at what people checked since then.
+- **Nothing fits.** Decision models rarely say that no answer fits. A [study of customer service
+  requests](https://arxiv.org/abs/2611.22949) found that this explains most of their distance to
+  large language models. Look at the items with "none of these" or "other".
+- **Judging whether an answer is correct.** Given no reference answer, decision models are lenient.
+  In [one study](https://arxiv.org/abs/2612.12159), Jev rejected 63% of the wrong answers in a set
+  of 97 questions, and a large language model that reasons 94%. A reference answer in your
+  data helped much.
+- **Rare answers.** Agreement is counted over all items. If 1 of 100 is dangerous and the model
+  misses all of those, it still agrees 99 times. Look at **What it mixes up** on the same page.
+
+[BenchLeader](https://www.benchleader.com/decision-models) compares decision models. Which one is
+best on your data only a trial tells.
+
+**From code:** open **Do this from code** at the bottom of the page. It shows the same steps with
+the addresses of your project.
+
+## Compare models
+
+Run each model on the items people have finished. Then open **Quality**, **Model**, and choose a
+model in the list below the result. The page says how much of it is right, and shows with pictures
+where the model and people differ. If the model gives a confidence, drag the line to see how many
+suggestions are left and how many of those are right, and look at **How often it is right when it is
+that sure** before you rely on the confidence.
+
+If the label schema has the questions `absent` and `not_exhaustive` with the classes as options, a
+suggestion counts only for classes that are marked or absent. More suggestions than labels are no
+mistake for a class of which not every one is marked. LVIS counts the same way.
+
+```python
+job = project.suggest("keywords", finished=True)
+found = project.evaluate(job.result["origin"])
+print(f"{found['accuracy']:.0%} right on {found['task_count']} tasks")
+```
+
+If people started from the suggestions of a model, it looks better than it is. The page says when
+that is so. `finished=True` uses only tasks that people finished without help.
+
+## Use a function of your own
+
+Any Python function that takes an item and returns labels can be a model. Save this as `topics.py`
+and run it:
+
+```python
+import openannotate as oa
+
+
+def topic(text):
+    if "parcel" in text:
+        return oa.answer("Topic", "Delivery", confidence=0.9)
+    return oa.answer("Topic", "Quality", confidence=0.6)
+
+
+oa.serve(topic, takes="text", port=8009)
+```
+
+Connect it under **A model of your own** with the address `http://localhost:8009`, or from code:
+
+```python
+client.models.connect("keywords", "http://127.0.0.1:8009")
+```
+
+- `takes` is `text`, `image`, `chat`, `audio`, `video`, `document` or `pointcloud`. A picture comes
+  as an image of Pillow, a chat as a dict, and other files as a path.
+- `makes` is what comes back: `answer`, or marks such as `bbox`, `mask` or `span`. The functions
+  `oa.box`, `oa.span` and so on make them.
+- When OpenAnnotate runs on another machine or in Docker, pass `host="0.0.0.0"` and an `api_key`,
+  and connect with an address that the server can reach. For Docker on the same machine that is
+  `http://host.docker.internal:8009`.
+
+Return `True` or `False` for yes or no, a number for a rating, and a list where several options can
+be right. Such a model answers questions about the whole item, not about a single message or
+response. It cannot offer clicks to outline, tracking, or make embeddings for search by meaning. For
+those, copy the example in the [model server](../services/ml/README.md).
+
+### Let people talk with your function
+
+With `makes="reply"`, a function answers messages in [conversations with
+models](projects.md#conversations-with-models). It gets the messages so far, as dicts with `role` and
+`content`, and returns its answer. If it yields the answer in pieces, people can read along:
+
+```python
+import openannotate as oa
+
+
+def support_bot(messages):
+    if "refund" in messages[-1]["content"].lower():
+        yield "I cannot promise a refund. "
+        yield "I can open a claim for you."
+    else:
+        yield f"I have read {len(messages)} messages. What can I do for you?"
+
+
+oa.serve(support_bot, takes="chat", makes="reply", port=8009)
+```
+
+### Let your model learn along
+
+Give `oa.serve` a second function, and your model gets the items people finish with their final
+labels, a few at a time. This one learns with scikit-learn whether a message is spam. The project
+has a yes or no question with the id `spam`:
+
+```python
+import openannotate as oa
+from sklearn.feature_extraction.text import HashingVectorizer
+from sklearn.linear_model import SGDClassifier
+
+words, model = HashingVectorizer(), SGDClassifier(loss="log_loss")
+
+
+def spam(text):
+    if hasattr(model, "classes_"):  # it has learned something
+        [[no, yes]] = model.predict_proba(words.transform([text]))
+        return oa.answer("spam", bool(yes > no), confidence=max(yes, no))
+
+
+def remember(examples):
+    answers = [e.answers["spam"] for e in examples]
+    model.partial_fit(words.transform([e.item for e in examples]), answers, classes=[False, True])
+
+
+oa.serve(spam, takes="text", learn=remember, port=8009)
+```
+
+Connect it as above, then open **Models** in the project and switch on **… learns along**, or call
+`project.teach("spam")` if you connected it with that name. It first gets everything people have finished so far. After it got a fifth
+more than the last time, it is asked about up to 1,000 open items again.
+
+An example has the `item` in the same form as the first function gets it, its `labels`, and its
+`answers` by question. Your server keeps what it learned. If it was started anew, switch **learns
+along** off and on, and it gets everything again.
+
+## Train a model on your labels
+
+When people have drawn boxes or outlines on some pictures, one click makes a detector from them. It
+runs on your own [model server](#run-the-model-server), and nothing leaves your network.
+
+1. In the project, open **Models**. The page says how many labels there are to learn from, and which
+   classes have only a few. Only finished work counts.
+2. Click **Train a model**. You can leave the page. It shows how good the model is so far and how
+   long it still takes, and ends by itself when the model no longer gets better. **Stop, and keep
+   the best so far** ends it sooner.
+3. Read the result: how many of the objects it finds in pictures it has not seen, and how often it
+   is right, for each class. **What it got wrong** opens its mistakes next to your labels.
+4. Click **Label the other pictures**. The model marks everything nobody has started. People
+   correct that, and get the pictures it is least sure of first.
+5. When there are more finished pictures, click **Train again**. The page shows what they were
+   worth, or that the model was checked on too few objects to tell.
+
+![The Models page after a training. The model learned from 595 photos of people and boats at sea, finds 5 of 10 objects in pictures it has not seen, and 7 of 10 it finds are right. A table says the same for swimmers, boats, jet skis and buoys. A button lets it label the other 150 pictures.](images/models-trained.webp)
+
+How the pictures are used:
+
+- **Some are kept aside to check the model**, and no training of the project ever learns from them.
+  These are the pictures in the splits `val` and `test` of the last export that has them, or else
+  about 15 of 100. The new model and the ones before it answer the same pictures, so their numbers
+  can be compared. That ends when you keep something else together, as the pictures are then divided
+  in another way. What you finish while a model learns counts from the next training on.
+- **Pictures that look alike**, such as the frames of one video, make the numbers look much better
+  than they are, because the model learned from their neighbors. The project in the picture above
+  has 700 finished photos from ten videos. Divided photo by photo, its model seemed to find 85 of
+  100 objects. Checked on videos that it did not know, it finds 52. For the fair number, choose under
+  **Keep together** what such pictures share, for example the video they are from. Then a video is
+  either learned or used for checking, and never both. The choice holds for the next trainings too.
+  After an export with splits, its choice counts.
+- **The page says when a number flatters.** If the dataset has a
+  [map](data.md#explore-a-dataset), it compares the pictures for checking with those
+  to learn from. When more than 10 of 100 look almost the same as one of them, that stands below the
+  result, and one click trains again with each video kept together. See
+  [how that works for exports](data.md#keep-videos-patients-or-folders-together).
+- **Crowds** are neither right nor wrong. A picture where somebody said that not all objects of a
+  class are marked says nothing about the others of that class. A finished picture without objects
+  teaches that there is nothing.
+- With outlines on most objects the model draws outlines, otherwise boxes.
+
+What to expect, measured on two public datasets. The numbers are mAP50, on pictures that were not
+used for training. The general model is the one of the model server that finds objects by the names
+of the classes:
+
+| | General model | Trained on 100 | on 300 | on 1,000 |
+|---|---|---|---|---|
+| Parts of document pages, 11 classes (DocLayNet) | 5% | 34% | 40% | 50% |
+| People and boats from drones, 5 classes (SeaDronesSee) | 31% | 31% | 49% | 46% |
+| The same, only videos the model did not know | 28% | 26% | 41% | 36% |
+
+So a model of your own is worth most where the general one does not know your things. Where it does,
+a hundred pictures are not enough to beat it. And more of the same does not help: the 1,000 photos
+from drones come from the same ten videos as the 300. That training was also ended at 1,000 of
+1,850 steps.
+
+These trainings took 5 to 20 minutes on an Apple M1 Max. Small objects take longer, because the model
+then looks at larger pictures. In Docker on the same laptop, where there is no graphics card, 52
+document pages would have taken about three and a half hours. No NVIDIA card has been measured.
+
+Whoever may manage the project can train, stop and download. The audit log says who trained which
+model, on how many labels and which version of the label schema, and when. In **Settings**,
+**Models** the model is listed like any other, and deleting it there deletes its files, as long as
+the model server is connected.
+
+### Take the model with you
+
+**Download** under **Use it elsewhere** gives a ZIP that needs nothing of OpenAnnotate. Every earlier
+model has the same button on its line under **Make it better**:
+
+| File | What it is |
+|---|---|
+| `model.onnx` | The model. It runs with ONNX Runtime on Linux, Windows and Mac |
+| `model.json` | The classes, the size of the pictures it looks at, and how sure it should be |
+| `find.py` | A short program that prepares a picture, asks the model and prints what it found |
+| `README.md` | How to run it, what it was trained on, and how good it was |
+
+```bash
+pip install onnxruntime numpy pillow
+python find.py photo.jpg
+```
+
+### Ask it from your own program
+
+**Show the code** has the address of the model, and a command to copy. Send a picture, get back what
+is in it. It needs an [API key](api.md):
+
+```bash
+curl https://annotate.example.com/api/v1/models/MODEL_ID/find \
+  -H "Authorization: Bearer $OPENANNOTATE_API_KEY" \
+  --data-binary @photo.jpg
+```
+
+```json
+{"width": 1920, "height": 1080, "objects": [
+  {"class": "Boat", "confidence": 0.91, "box": [412.0, 230.5, 96.2, 41.8], "outline": null}
+]}
+```
+
+The model runs on your model server. The picture is not kept.
+
+## Run the model server
+
+It comes with OpenAnnotate and has open models for pictures, video, sound and documents:
+
+| It does | With |
+|---|---|
+| Outlines from a click or box, objects followed through a video | SAM 2.1 |
+| Boxes from the names of your classes | MM Grounding DINO |
+| [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
+| Speech as text | Whisper |
+| Text in pictures and PDF pages | PP-OCR |
+| Search by meaning | SigLIP 2 |
+
+If you have accepted the license of SAM 3 and have its weights, there is an
+[example](../services/ml/README.md#sam-3-if-you-have-its-weights) that connects it. It then finds
+things by name and by example with outlines. SAM 3 is not part of OpenAnnotate.
+
+[Its page](../services/ml/README.md) says how to start it, what each model needs, and how long
+answers take. The models are about 3.7 GB. Then connect **OpenAnnotate model server** with its
+address, `http://localhost:8090` if it runs on the same machine. With Docker Compose, see
+[Installing](../infrastructure/README.md).
+
+**On a Mac, run it outside of Docker**, because Docker has no access to the graphics card, and a
+training that takes minutes would take hours. If the app itself runs in Docker, connect
+`http://host.docker.internal:8090`.
+
+Models fetch files from OpenAnnotate. If yours cannot reach its public address, or runs on another
+machine than the app in Docker, set `OA_INTERNAL_URL` to an address that it reaches. When that is a
+private address, name its host in `OA_ML_ALLOWED_HOSTS` on the model server.

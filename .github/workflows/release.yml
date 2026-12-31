@@ -1,0 +1,192 @@
+# Push a tag such as v1.2.3 to publish the images and the Helm chart to the registry of this
+# repository, and the server and the Python SDK to PyPI. A fork publishes images and chart to its own
+# registry, with the token that GitHub gives every workflow, and leaves out the packages.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    # One machine per architecture, because emulating the other one takes an hour.
+    strategy:
+      matrix:
+        image: [app, models, models-cuda]
+        platform: [amd64, arm64]
+        exclude:
+          - { image: models-cuda, platform: arm64 }
+        include:
+          - { image: app, context: ., suffix: "", device: "" }
+          - { image: models, context: services/ml, suffix: -models, device: cpu }
+          - { image: models-cuda, context: services/ml, suffix: -models, device: cuda }
+          - { platform: amd64, runner: ubuntu-24.04 }
+          - { platform: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}$SUFFIX" >> "$GITHUB_OUTPUT"
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/${{ matrix.platform }}
+          build-args: ${{ matrix.device && format('DEVICE={0}', matrix.device) }}
+          sbom: true
+          provenance: mode=max
+          outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
+      - name: Remember what was pushed
+        run: mkdir digests && echo "$IMAGE@$DIGEST" > "digests/$NAME"
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          NAME: ${{ matrix.image }}-${{ matrix.platform }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.platform }}
+          path: digests
+          retention-days: 1
+
+  # Only once every image was built do the names that people use point at the new version.
+  publish:
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Name the images
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          publish() { # NAME SUFFIX DIGEST-FILES...
+            local name=$1 suffix=$2 tags=(--tag "$1:$version$2")
+            shift 2
+            # A version such as 1.3.0-rc1 is for testers, so latest stays where it is.
+            [[ $version == *-* ]] || tags+=(--tag "$name:latest$suffix" --tag "$name:${version%.*}$suffix")
+            # shellcheck disable=SC2046 # one word per digest
+            docker buildx imagetools create "${tags[@]}" $(cat "$@")
+          }
+          publish "$image" "" digests/app-*
+          publish "$image-models" "" digests/models-amd64 digests/models-arm64
+          publish "$image-models" -cuda digests/models-cuda-amd64
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - name: Publish the Helm chart
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          image=ghcr.io/${GITHUB_REPOSITORY,,}
+          sed -i "s#ghcr.io/djuboor/open-annotate#$image#" infrastructure/helm/openannotate/values.yaml
+          helm package infrastructure/helm/openannotate --version "$version" --app-version "$version"
+          helm push "openannotate-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+      - name: Write the release
+        run: |
+          prerelease=()
+          [[ $GITHUB_REF_NAME != *-* ]] || prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${prerelease[@]}" \
+            compose.yaml compose.gpu.yaml .env.example openannotate-*.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  packages:
+    needs: publish
+    if: github.repository == 'DJuboor/open-annotate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: false
+      - name: Check that the tag is the version in services/api/pyproject.toml
+        run: grep --line-regexp --fixed-strings "version = \"${GITHUB_REF_NAME#v}\"" services/api/pyproject.toml
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Put the web app and the small model for selecting with a click into the server
+        run: |
+          (cd services/web && npm ci && npm run build)
+          rm -rf services/api/openannotate_server/web
+          cp -R services/web/dist services/api/openannotate_server/web
+          cd services/api
+          uv run --no-dev openannotate-server fetch-models --only edgetam --to openannotate_server/web/models
+      - name: Build both
+        run: |
+          uv build --directory services/api --out-dir "$PWD/dist"
+          uv build --directory packages/sdk-python --out-dir "$PWD/dist"
+      - name: Start the server from its wheel
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/try"
+          uv pip install --python "$RUNNER_TEMP/try" dist/openannotate_server-*.whl
+          cd "$RUNNER_TEMP"
+          OA_DATA_DIR=data OA_FETCH_MODELS=false try/bin/openannotate-server &
+          curl --silent --fail --retry 60 --retry-delay 1 --retry-connrefused http://localhost:8080/ | grep --quiet "<html"
+          kill %1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: dist
+
+  # PyPI trusts these jobs, so there is no token. Each project has to name this repository,
+  # release.yml and the environment that is called like it under "Trusted publishers" once, before
+  # the first release. With one environment for both, PyPI would accept only one new project.
+  pypi:
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [openannotate-server, openannotate-sdk]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ${{ matrix.project }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: false
+      - run: uv publish --trusted-publishing always dist/"${PROJECT//-/_}"-*
+        env:
+          PROJECT: ${{ matrix.project }}

@@ -1,0 +1,728 @@
+/** The drawing of the recording, and what the pointer does on it. */
+
+import { cssColor } from "@/lib/theme";
+import { isSuggestion } from "../types";
+import {
+  type Colors,
+  drawBlock,
+  drawMarked,
+  drawNames,
+  drawRuler,
+  gutterFor,
+  type Lane,
+  lanesOf,
+  Outline,
+  ROW,
+  RULER,
+  SPECTRUM,
+  TALL_ROW,
+} from "./draw";
+import { Samples } from "./samples";
+import type { Range, Segment } from "./segments";
+import { Spectrum } from "./spectrum";
+import type { Tape } from "./tape";
+
+const SOUND = 112; // least height of the waveform, and on a phone:
+const LOW_SOUND = 92;
+/** Room at the left on a phone, when there is a button for each channel. */
+export const THUMB = 44;
+/** The least height of each waveform when there is one for every channel. */
+const channelHeight = (count: number): number => (count <= 2 ? 64 : count <= 4 ? 48 : 36);
+const FEW = 6; // this many classes always have their lane, more only when they are used
+const GRIP = 5; // pixels around an edge that take hold of it
+const BESIDE = 1; // pixels beyond an edge from where a drag on the sound makes a new segment
+const NEAR = 8; // pixels within which edges snap ...
+const NEAR_MS = 300; // ... but never further than this
+const STILL = 3; // pixels the pointer may move in a click
+const FINGER = 20; // the same as GRIP, for a finger
+const WAVER = 8; // pixels a finger moves without meaning it
+const HOLD = 320; // ms a finger rests before it marks
+
+type Part = "start" | "end" | "body";
+interface Hit {
+  ms: number;
+  segment?: Segment;
+  part?: Part;
+  classId?: string;
+  channel?: number;
+}
+interface Drag {
+  part: Part | "new";
+  from: number;
+  x: number;
+  segment?: Segment;
+  classId?: string;
+  /** On whose waveform, when there is one for each channel. */
+  channel?: number;
+  range: Range;
+  moved: boolean;
+  /** The last position of the pointer, to go on while it is held outside. */
+  at: { x: number; alt: boolean };
+}
+
+const inside = ({ start, end }: Range, ms: number): boolean => ms >= start && ms <= end;
+
+export class Wave {
+  private readonly canvas = document.createElement("canvas");
+  private readonly ctx = this.canvas.getContext("2d")!;
+  private readonly head = document.createElement("div");
+  private readonly outline = new Outline();
+  private outlines: Outline[] = []; // one for each channel
+  private spectrum: Spectrum | null = null;
+  private colors!: Colors;
+  private lanes: Lane[] = [];
+  private lanesFor: unknown[] = [];
+  private drawnFor: unknown[] = [];
+  private height = 0;
+  private sound = SOUND;
+  /** How high the box is in which all of this scrolls. */
+  private room = 0;
+  private drag: Drag | null = null;
+  private readonly stop: (() => void)[] = [];
+  /** Fingers on the wave, by pointer id, and what they do: they move the wave until one rests. */
+  private readonly fingers = new Map<number, number>();
+  private pan: { x: number; from: number; holding: number; moved: boolean } | null = null;
+  private pinch: { apart: number; scale: number; ms: number } | null = null;
+  private readonly row: number;
+  /** Room for the names, without and with channels. */
+  private readonly names: number[] = [];
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly tape: Tape,
+    private readonly box: HTMLElement,
+    /** A phone: no names at the left, all classes in one lane, and room for fingers. */
+    private readonly small = false,
+  ) {
+    this.row = small ? TALL_ROW : ROW;
+    this.canvas.ariaHidden = "true";
+    this.canvas.style.cssText = "display:block;position:sticky;left:0";
+    this.head.dataset.playhead = "";
+    this.head.style.cssText = `position:absolute;top:0;left:0;width:1.5px;background:var(--accent);pointer-events:none;will-change:transform`;
+    host.append(this.canvas, this.head);
+    this.readColors();
+
+    const theme = new MutationObserver(this.readColors);
+    theme.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    const measure = () => {
+      tape.resize(host.clientWidth - this.gutter);
+      this.room = this.box.clientHeight;
+      tape.wake();
+    };
+    const size = new ResizeObserver(measure);
+    size.observe(host);
+    size.observe(this.box);
+    const events = new AbortController();
+    const on = { signal: events.signal };
+    host.addEventListener("pointerdown", this.down, on);
+    host.addEventListener("pointermove", this.move, on);
+    for (const kind of ["pointerup", "pointercancel"] as const)
+      host.addEventListener(kind, this.lift, on);
+    host.addEventListener("pointerup", this.up, on);
+    host.addEventListener("pointercancel", this.cancel, on);
+    host.addEventListener("pointerleave", () => tape.session.hover(null), on);
+    host.addEventListener("dblclick", this.double, on);
+    host.addEventListener("wheel", this.wheel, { passive: false, ...on });
+    this.stop.push(
+      () => theme.disconnect(),
+      () => size.disconnect(),
+      () => events.abort(),
+      () => this.spectrum?.destroy(),
+      tape.store.subscribe(tape.wake),
+      tape.store.subscribe((now, before) => now.channels !== before.channels && measure()),
+      tape.session.store.subscribe(tape.wake),
+      tape.onFrame(this.draw),
+    );
+  }
+
+  destroy(): void {
+    clearTimeout(this.pan?.holding);
+    for (const stop of this.stop) stop();
+    this.host.replaceChildren();
+  }
+
+  /** Gives up what is being dragged. True when there was something. */
+  readonly cancel = (): boolean => {
+    const held = this.drag !== null;
+    this.drag = null;
+    this.drawnFor = [];
+    this.tape.wake();
+    return held;
+  };
+
+  private readonly readColors = (): void => {
+    this.colors = {
+      surface: cssColor("surface"),
+      sunken: cssColor("sunken"),
+      line: cssColor("line"),
+      ink: cssColor("ink"),
+      ink2: cssColor("ink-2"),
+      ink3: cssColor("ink-3"),
+      accent: cssColor("accent"),
+    };
+    this.drawnFor = [];
+    this.tape.wake();
+  };
+
+  // --- Drawing -------------------------------------------------------------------------------
+
+  /** Room at the left: for names, and on a phone only for the buttons of channels. */
+  private get gutter(): number {
+    const hasChannels = this.tape.state.channels.length > 0;
+    if (this.small) return hasChannels ? THUMB : 0;
+    this.names[Number(hasChannels)] ??= gutterFor(this.tape.classes, hasChannels);
+    return this.names[Number(hasChannels)]!;
+  }
+
+  /** The least height of the sound, or of all channels together. */
+  private get low(): number {
+    const { length } = this.tape.state.channels;
+    if (length) return length * channelHeight(length);
+    return this.small ? LOW_SOUND : SOUND;
+  }
+
+  private x(ms: number): number {
+    return (ms - this.tape.view.from) * this.tape.view.scale;
+  }
+
+  private layOut(): void {
+    const { tape } = this;
+    const { hidden, comparing } = tape.session.state;
+    const { segments, activeClass } = tape;
+    const spectrum = tape.showsSpectrum;
+    const { channels } = tape.state;
+    const wanted = [segments, hidden, comparing, spectrum, activeClass, channels, this.room];
+    if (wanted.every((w, i) => w === this.lanesFor[i])) return;
+    this.lanesFor = wanted;
+    const few = tape.classes.length <= FEW;
+    this.sound = this.low;
+    const least = this.place(few);
+    // What the lanes leave free makes the sound higher.
+    const free = Math.floor(this.room - least);
+    if (free > 0) {
+      const rows = channels.length || 1;
+      this.sound += free - (free % rows);
+      this.place(few);
+    }
+    this.host.parentElement!.style.setProperty("--sound", `${this.sound}px`);
+    this.box.style.flexBasis = `min(${least}px, 58%)`;
+    this.host.style.height = `${this.height}px`;
+    this.head.style.height = `${this.height}px`;
+  }
+
+  /** Puts the lanes below the sound, and says how high all of it is. */
+  private place(few: boolean): number {
+    const { tape } = this;
+    const { hidden } = tape.session.state;
+    const { segments, activeClass } = tape;
+    const spectrum = tape.showsSpectrum;
+    const top = RULER + this.sound + (spectrum ? SPECTRUM : 0) + 4;
+    const lanes = lanesOf(
+      segments,
+      tape.classes,
+      (id, used) => !hidden.has(id) && (few || used || id === activeClass),
+      top,
+      { together: this.small },
+    );
+    let end = top + this.heightOf(lanes);
+    const theirs = tape.compared();
+    if (theirs) {
+      const title = { classId: null, color: "", segments: [], rows: [], theirs: true };
+      lanes.push({ ...title, name: theirs.name, top: end, height: ROW + 4 });
+      const other = lanesOf(
+        theirs.segments,
+        tape.classes,
+        (id, used) => used && !hidden.has(id),
+        end + ROW + 4,
+        { theirs: true, together: this.small },
+      );
+      end += ROW + 4 + this.heightOf(other);
+      lanes.push(...other);
+    }
+    this.lanes = lanes;
+    this.height = end + 4;
+    return this.height;
+  }
+
+  /** All lanes of a small screen lie in the same place. */
+  private heightOf(lanes: Lane[]): number {
+    return this.small ? (lanes[0]?.height ?? 0) : lanes.reduce((sum, l) => sum + l.height, 0);
+  }
+
+  private readonly draw = (now: number): void => {
+    const { tape, drag } = this;
+    if (!tape.width || !tape.view.scale) return;
+    if (drag?.moved) this.follow(drag);
+    this.layOut();
+    const x = this.x(now);
+    const visible = x >= -1 && x <= tape.width + 1;
+    this.head.style.transform = `translateX(${this.gutter + x - 0.75}px)`;
+    this.head.style.visibility = visible ? "visible" : "hidden";
+    const { samples, peaks, draft, channel } = tape.state;
+    const { selected, hovered, hidden } = tape.session.state;
+    const { view, width, segments } = tape;
+    const ratio = window.devicePixelRatio || 1;
+    const state: unknown[] = [
+      view,
+      width,
+      ratio,
+      this.lanes,
+      segments,
+      samples,
+      peaks,
+      channel,
+      selected,
+      hovered,
+    ];
+    state.push(hidden, drag?.range ?? null, draft, draft !== null && now, tape.parts?.marked);
+    if (state.length === this.drawnFor.length && state.every((s, i) => s === this.drawnFor[i]))
+      return;
+    this.drawnFor = state;
+    this.paint(now, ratio);
+  };
+
+  private paint(now: number, ratio: number): void {
+    const { tape, ctx, canvas, colors, height, drag } = this;
+    const { view, width } = tape;
+    const { state } = tape;
+    const full = width + this.gutter;
+    if (canvas.width !== Math.round(full * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(full * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.style.width = `${full}px`;
+      canvas.style.height = `${height}px`;
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, full, height);
+    drawNames(
+      ctx,
+      this.small ? this.lanes.filter((l) => l.classId === null) : this.lanes,
+      tape.activeClass,
+      this.gutter,
+      colors,
+    );
+
+    ctx.save();
+    ctx.translate(this.gutter, 0);
+    ctx.beginPath();
+    ctx.rect(tape.showsSpectrum ? -this.gutter : 0, 0, width + this.gutter, height);
+    ctx.clip();
+    const lanesTop = this.lanes[0]?.top ?? height;
+    drawRuler(ctx, view, width, height, colors);
+
+    const samples = state.samples instanceof Samples ? state.samples : null;
+    if (!samples && (state.spectrum || view.scale > 0.1)) tape.needSamples();
+    if (state.spectrum && samples) {
+      this.spectrum ??= new Spectrum(() => {
+        this.drawnFor = [];
+        tape.wake();
+      });
+      const heard = samples.channels[state.channel ?? -1] ?? samples;
+      const top = RULER + this.sound;
+      this.spectrum.draw(ctx, heard, view, width, top, SPECTRUM, 1 / heard.gain, colors);
+    }
+    if (state.channels.length) this.paintChannels(samples, lanesTop - 4, ratio);
+    else {
+      this.outline.read(tape.peaks, samples, view, width, ratio);
+      const half = this.sound / 2 - 6;
+      this.paintSound(this.outline, RULER + this.sound / 2, half, lanesTop - 4, ratio);
+    }
+    this.paintLanes(now);
+    if (tape.parts)
+      drawMarked(
+        ctx,
+        tape.parts,
+        drag?.moved ? drag.range : null,
+        view,
+        width,
+        [RULER, height],
+        colors,
+      );
+    else if (drag?.moved) {
+      ctx.fillStyle = colors.accent;
+      const edges = drag.part === "start" ? [drag.range.start] : [drag.range.end];
+      if (drag.part === "new" || drag.part === "body") edges.push(drag.range.start);
+      for (const edge of edges) ctx.fillRect(this.x(edge) - 0.5, RULER, 1, height);
+    }
+    ctx.restore();
+  }
+
+  /** Where a segment is now, also while it is dragged. */
+  private rangeOf(segment: Segment): Range {
+    return !this.tape.parts && this.drag?.segment?.id === segment.id ? this.drag.range : segment;
+  }
+
+  /** A waveform for each channel, with the labels of who speaks on it. */
+  private paintChannels(samples: Samples | null, bottom: number, ratio: number): void {
+    const { tape, ctx, colors } = this;
+    const { channels, channel } = tape.state;
+    const height = this.sound / channels.length;
+    channels.forEach((peaks, i) => {
+      const top = RULER + i * height;
+      this.outlines[i] ??= new Outline();
+      const outline = this.outlines[i]!;
+      const own = samples?.channels[i] ?? null;
+      outline.read(peaks, own, tape.view, tape.width, ratio);
+      ctx.fillStyle = colors.line;
+      if (i) ctx.fillRect(0, top - 0.5, tape.width, 1);
+      ctx.globalAlpha = channel === null || channel === i ? 1 : 0.35;
+      this.paintSound(outline, top + height / 2, height / 2 - 4, bottom, ratio, i);
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /** A waveform: gray where nothing is labeled, in the color of the class where it is. */
+  private paintSound(
+    outline: Outline,
+    middle: number,
+    half: number,
+    bottom: number,
+    ratio: number,
+    channel?: number,
+  ): void {
+    const { tape, ctx, colors } = this;
+    const { selected } = tape.session.state;
+    const strength = ctx.globalAlpha;
+    ctx.fillStyle = colors.ink3;
+    outline.fill(ctx, 0, tape.width, middle, half, ratio);
+    const chosen: [number, number, string][] = [];
+    for (const lane of this.lanes) {
+      if (lane.theirs) continue;
+      const heard = tape.channelOf(lane.classId ?? undefined);
+      if (channel !== undefined && heard !== undefined && heard !== channel) continue;
+      for (const segment of lane.segments) {
+        const { start, end } = this.rangeOf(segment);
+        const [from, to] = [Math.max(0, this.x(start)), Math.min(tape.width, this.x(end))];
+        if (to < 0 || from > tape.width) continue;
+        if (selected.has(segment.id)) chosen.push([from, to, lane.color]);
+        else {
+          ctx.fillStyle = lane.color;
+          outline.fill(ctx, from, to, middle, half, ratio);
+        }
+      }
+    }
+    for (const [from, to, color] of chosen) {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.14;
+      ctx.fillRect(from, RULER, to - from, bottom - RULER);
+      ctx.globalAlpha = strength;
+      outline.fill(ctx, from, to, middle, half, ratio);
+      const [wide, tall] = this.small ? [10, 34] : [5, 20];
+      for (const x of [from, to]) {
+        ctx.fillRect(x - 0.75, RULER, 1.5, bottom - RULER);
+        ctx.beginPath();
+        ctx.roundRect(x - wide / 2, middle - tall / 2, wide, tall, wide / 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  private paintLanes(now: number): void {
+    const { tape, ctx, colors, drag } = this;
+    const { from, scale } = tape.view;
+    const until = from + tape.width / scale;
+    const { selected, hovered } = tape.session.state;
+    ctx.fillStyle = colors.line;
+    if (!this.small) for (const { top } of this.lanes) ctx.fillRect(0, top - 0.5, tape.width, 1);
+    const block = (range: Range, text: string, lane: Lane, row: number, look = {}) =>
+      drawBlock(
+        ctx,
+        tape.view,
+        tape.width,
+        range,
+        text,
+        lane.color,
+        lane.top + row * this.row,
+        this.row,
+        { selected: false, hovered: false, open: false, theirs: lane.theirs, ...look },
+        colors,
+      );
+    for (const lane of this.lanes) {
+      lane.segments.forEach((segment, i) => {
+        const range = this.rangeOf(segment);
+        if (range.end < from || range.start > until) return;
+        const { label, id, text } = segment;
+        block(range, text || (this.small ? lane.name : ""), lane, lane.rows[i]!, {
+          selected: selected.has(id),
+          hovered: hovered === id,
+          open: isSuggestion(label),
+        });
+      });
+    }
+    const { draft } = tape.state;
+    const fresh =
+      drag?.part === "new" && drag.moved
+        ? drag.range
+        : draft === null
+          ? null
+          : { start: Math.min(draft, now), end: Math.max(draft, now) };
+    const lane = this.lanes.find((l) => l.classId === (drag?.classId ?? tape.activeClass));
+    if (fresh && lane && !tape.parts) block(fresh, "", lane, 0, { selected: true });
+  }
+
+  // --- The pointer ---------------------------------------------------------------------------
+
+  private hit(event: MouseEvent, finger = false): Hit {
+    const box = this.host.getBoundingClientRect();
+    const x = event.clientX - box.left - this.gutter;
+    const y = event.clientY - box.top;
+    const { view, session } = this.tape;
+    const ms = view.from + x / view.scale;
+    const grip = (finger ? FINGER : GRIP) / view.scale;
+    const edge = (s: Segment): Part | undefined => {
+      const inside = Math.min(grip, (s.end - s.start) / 4); // small ones can still be moved
+      const [a, b] = [ms - s.start, ms - s.end];
+      if (a >= -grip && a <= inside) return "start";
+      if (b <= grip && b >= -inside) return "end";
+      return a > 0 && b < 0 ? "body" : undefined;
+    };
+    const { parts } = this.tape;
+    const lanes = this.lanes.filter((l) => y >= l.top && y < l.top + l.height);
+    if (!lanes.length) {
+      if (y < RULER || parts) return { ms };
+      const { channels } = this.tape.state;
+      const row = Math.floor(((y - RULER) / this.sound) * channels.length);
+      const channel = row < channels.length ? row : undefined;
+      const here = (s: Segment) =>
+        channel === undefined || (this.tape.channelOf(s.label.class_id) ?? channel) === channel;
+      // Whoever starts just beside the selected one means the next person, who often begins there.
+      const beside = (s: Segment) =>
+        !finger && Math.max(s.start - ms, ms - s.end) > BESIDE / view.scale;
+      const chosen = this.tape.selected.find(
+        (s) => edge(s) && edge(s) !== "body" && !beside(s) && here(s),
+      );
+      const under = () => this.tape.segments.find((s) => inside(s, ms) && here(s));
+      const segment = chosen ?? (finger ? under() : null);
+      return segment
+        ? { ms, channel, segment, part: edge(segment) }
+        : { ms, channel, classId: this.tape.classFor(channel) };
+    }
+    const own = lanes.filter((l) => !l.theirs && l.classId);
+    const row = Math.floor((y - lanes[0]!.top) / this.row);
+    const found = own.flatMap((l) => l.segments.filter((s, i) => l.rows[i] === row && edge(s)));
+    // Where two segments touch, the selected one is meant.
+    const segment = found.find((s) => session.state.selected.has(s.id)) ?? found[0];
+    const classId = this.small ? undefined : (own[0]?.classId ?? undefined);
+    // The edges of parts stay where they are.
+    return { ms, classId, segment, part: segment && (parts ? "body" : edge(segment)) };
+  }
+
+  private readonly down = (event: PointerEvent): void => {
+    if (event.button !== 0) return;
+    const { tape, host } = this;
+    host.focus({ preventScroll: true });
+    if (event.clientX < host.getBoundingClientRect().left + this.gutter) {
+      const { classId } = this.hit(event);
+      if (classId) tape.session.pickClass(classId);
+      return;
+    }
+    host.setPointerCapture(event.pointerId);
+    const finger = event.pointerType === "touch";
+    if (finger) {
+      this.fingers.set(event.pointerId, event.clientX);
+      if (this.fingers.size === 2) return this.startPinch();
+    }
+    const { ms, segment, part, classId, channel } = this.hit(event, finger);
+    if (finger && !(segment && part !== "body" && tape.session.state.selected.has(segment.id))) {
+      const holding = window.setTimeout(() => {
+        if (this.pan?.moved || tape.session.state.readOnly) return;
+        this.pan = null;
+        navigator.vibrate?.(8);
+        const from = this.snap(Math.max(0, ms), channel);
+        const range = { start: from, end: from };
+        const at = { x: event.clientX, alt: false };
+        const x = event.clientX;
+        this.drag = { part: "new", from, x, classId, channel, range, moved: false, at };
+        tape.session.select([]);
+      }, HOLD);
+      this.pan = { x: event.clientX, from: tape.view.from, holding, moved: false };
+      return;
+    }
+    const range = segment
+      ? { start: segment.start, end: segment.end }
+      : { start: Math.max(0, ms), end: Math.max(0, ms) };
+    this.drag = {
+      part: part ?? "new",
+      from: Math.max(0, ms),
+      x: event.clientX,
+      segment,
+      classId: classId ?? tape.activeClass,
+      channel: segment ? tape.channelOf(segment.label.class_id) : channel,
+      range,
+      moved: false,
+      at: { x: event.clientX, alt: event.altKey },
+    };
+  };
+
+  /** Two fingers bring the sound closer, and move it along. */
+  private startPinch(): void {
+    clearTimeout(this.pan?.holding);
+    this.pan = null;
+    this.cancel();
+    const { view } = this.tape;
+    const [a, b] = [...this.fingers.values()] as [number, number];
+    const middle = (a + b) / 2 - this.host.getBoundingClientRect().left - this.gutter;
+    const ms = view.from + middle / view.scale;
+    this.pinch = { apart: Math.max(20, Math.abs(a - b)), scale: view.scale, ms };
+  }
+
+  /** Whether fingers move the wave, and mark nothing. */
+  private slide(event: PointerEvent): boolean {
+    const { tape, pan, pinch, fingers } = this;
+    if (fingers.has(event.pointerId)) fingers.set(event.pointerId, event.clientX);
+    if (pinch) {
+      const [a = 0, b = 0] = [...fingers.values()];
+      const scale = (pinch.scale * Math.max(20, Math.abs(a - b))) / pinch.apart;
+      const middle = (a + b) / 2 - this.host.getBoundingClientRect().left - this.gutter;
+      tape.show(pinch.ms - middle / scale, scale);
+      return true;
+    }
+    if (!pan) return false;
+    if (Math.abs(event.clientX - pan.x) > WAVER) pan.moved = true;
+    if (pan.moved) tape.show(pan.from - (event.clientX - pan.x) / tape.view.scale, tape.view.scale);
+    return true;
+  }
+
+  private readonly lift = (event: PointerEvent): void => {
+    const { pan, tape } = this;
+    this.fingers.delete(event.pointerId);
+    if (this.pinch) {
+      if (!this.fingers.size) this.pinch = null;
+      return;
+    }
+    if (!pan) return;
+    clearTimeout(pan.holding);
+    this.pan = null;
+    if (pan.moved || event.type === "pointercancel") return;
+    const { ms, segment } = this.hit(event, true);
+    tape.session.select(segment ? [segment.id] : []);
+    if (!tape.parts) tape.seek(Math.max(0, ms));
+    else if (!segment) tape.parts.mark(tape.parts.at(ms));
+  };
+
+  private readonly move = (event: PointerEvent): void => {
+    const { tape, drag, host } = this;
+    if (this.slide(event)) return;
+    if (!drag) {
+      const { segment, part } = this.hit(event);
+      tape.session.hover(segment?.id ?? null);
+      const can = !tape.session.state.readOnly;
+      const edge = can && (part === "start" || part === "end");
+      host.style.cursor = edge ? "ew-resize" : segment || !can ? "pointer" : "crosshair";
+      return;
+    }
+    drag.at = { x: event.clientX, alt: event.altKey };
+    if (tape.session.state.readOnly) return;
+    if (Math.abs(event.clientX - drag.x) > STILL) drag.moved = true;
+    tape.wake();
+  };
+
+  /** Moves what is dragged to the pointer, and the view along when the pointer is outside. */
+  private follow(drag: Drag): void {
+    const { tape } = this;
+    const { view, width } = tape;
+    const x = drag.at.x - this.host.getBoundingClientRect().left - this.gutter;
+    const beyond = x < 0 ? x : x > width ? x - width : 0;
+    if (beyond) tape.scroll(beyond * 0.2);
+    const ms = Math.max(
+      0,
+      Math.min(tape.duration, tape.view.from + Math.max(0, Math.min(width, x)) / view.scale),
+    );
+    const snap = (at: number) => (drag.at.alt ? at : this.snap(at, drag.channel, drag.segment?.id));
+    const { segment, from } = drag;
+    let range: Range;
+    if (tape.parts) range = tape.parts.over(from, ms);
+    else if (!segment) {
+      const [a, b] = [snap(from), snap(ms)];
+      range = { start: Math.min(a, b), end: Math.max(a, b) };
+    } else if (drag.part === "start") {
+      range = { start: Math.min(snap(ms), segment.end - 20), end: segment.end };
+    } else if (drag.part === "end") {
+      range = { start: segment.start, end: Math.max(snap(ms), segment.start + 20) };
+    } else {
+      const length = segment.end - segment.start;
+      const start = Math.max(0, Math.min(tape.duration - length, segment.start + ms - from));
+      const byStart = snap(start) - start;
+      const byEnd = snap(start + length) - start - length;
+      const by = byStart && (!byEnd || Math.abs(byStart) <= Math.abs(byEnd)) ? byStart : byEnd;
+      range = { start: start + by, end: start + by + length };
+    }
+    if (range.start !== drag.range.start || range.end !== drag.range.end) drag.range = range;
+  }
+
+  /** The closest edge, start or end of a sound, or pause, when it is near enough. */
+  private snap(ms: number, channel?: number, except?: string): number {
+    const { tape } = this;
+    if (!tape.state.snap) return ms;
+    const near = Math.min(NEAR_MS, NEAR / tape.view.scale);
+    let best = ms;
+    let distance = near;
+    for (const s of tape.segments) {
+      if (s.start > ms + near) break;
+      if (s.id === except) continue;
+      for (const edge of [s.start, s.end]) {
+        if (Math.abs(edge - ms) < distance) [best, distance] = [edge, Math.abs(edge - ms)];
+      }
+    }
+    if (best !== ms) return best;
+    const { channels } = tape.state;
+    const peaks = channels[channel ?? tape.state.channel ?? -1] ?? tape.peaks;
+    return peaks?.border(ms, near) ?? ms;
+  }
+
+  private readonly up = (event: PointerEvent): void => {
+    const { tape, drag } = this;
+    if (!drag) return;
+    if (drag.moved) this.follow(drag);
+    this.drag = null;
+    this.drawnFor = [];
+    tape.wake();
+    const { segment, range } = drag;
+    const { parts } = tape;
+    if (parts && (drag.moved || !segment)) {
+      tape.session.select([]);
+      if (drag.moved) parts.markOver(range);
+      else if (event.shiftKey) parts.extend(parts.at(drag.from));
+      else parts.mark(parts.at(drag.from));
+      return;
+    }
+    if (!drag.moved) {
+      if (segment) {
+        const many = event.shiftKey || event.metaKey || event.ctrlKey;
+        tape.session.select([segment.id], many ? "toggle" : "replace");
+      }
+      return parts ? undefined : tape.seek(drag.from);
+    }
+    if (!segment) {
+      const made = tape.add(range, drag.classId);
+      if (!made || !tape.hasText(made)) return;
+      // With a finger this would open the keyboard, which covers half of the screen.
+      if (event.pointerType !== "touch") tape.open(made, { type: true });
+      return tape.player.play(made);
+    }
+    tape.setTimes(segment, range);
+    if (!tape.session.isDone(segment.id)) tape.session.select([segment.id]);
+  };
+
+  private readonly double = (event: MouseEvent): void => {
+    const { segment } = this.hit(event);
+    if (segment) this.tape.player.play(segment);
+  };
+
+  private readonly wheel = (event: WheelEvent): void => {
+    const { tape, host } = this;
+    const unit = event.deltaMode === 1 ? 16 : 1;
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      const { ms } = this.hit(event);
+      return tape.zoom(Math.exp((-event.deltaY * unit) / 120), ms);
+    }
+    // When there are more lanes than fit, turning the wheel up and down moves through them.
+    const outside = host.parentElement!;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey;
+    if (!sideways && outside.scrollHeight > outside.clientHeight + 1) return;
+    event.preventDefault();
+    const by = (sideways ? event.deltaX || event.deltaY : event.deltaY) * unit;
+    tape.scroll(by);
+  };
+}

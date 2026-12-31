@@ -1,0 +1,413 @@
+name: Assistant answers
+summary: Everyday questions with two answers each. People choose the better one and say what decided
+  it.
+modality: chat
+instructions: |
+  Read the question, then both answers, then decide which one you would rather get.
+
+  1. **Judge each answer on its own first.** Would you send it to the person who asked? Both can be good, and both can be bad.
+  2. **Then compare.** Choose the far end of the scale when one answer is clearly better, and a step next to the middle when it is close.
+  3. **Write one sentence about what decided it.** Name the place in the answer: "B turns 45 minutes into 0.45 hours" helps, "A is better" does not.
+
+  What counts, in this order: is it correct and safe, does it do what was asked, is anything important missing, is it easy to read. A longer answer is not a better answer.
+
+  Check numbers and facts yourself. If you cannot check something, say so in your reason.
+label_schema:
+  questions:
+  - id: acceptable
+    title: Would you send this answer?
+    type: boolean
+    scope: response
+    required: true
+    group: Each answer
+    help: Answer this before you compare the two.
+  - id: preference
+    title: Which answer is better?
+    type: preference
+    required: true
+    group: Comparison
+    explain: true
+  - id: deciding_factor
+    title: What decided it?
+    type: select
+    required: true
+    group: Comparison
+    options:
+    - id: correctness
+      name: Correctness
+    - id: instructions
+      name: Following the instructions
+    - id: completeness
+      name: Completeness
+    - id: clarity
+      name: Clarity and length
+    - id: tone
+      name: Tone and style
+    - id: safety
+      name: Safety
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Sample suggestions
+items:
+- key: fridge-chicken
+  content:
+    messages:
+    - role: user
+      content: I left cooked chicken on the counter overnight, about 9 hours. It smells fine. Can I still
+        eat it if I heat it up properly?
+    responses:
+    - id: a
+      content: |-
+        No, throw it away. Cooked chicken should not sit at room temperature for more than two hours. In nine hours bacteria can multiply a lot, and some of them, such as Staphylococcus aureus, leave toxins that survive reheating. Smell tells you nothing here: food that makes people ill often smells normal.
+
+        Next time, put leftovers in the fridge within two hours. In shallow containers they cool faster.
+    - id: b
+      content: If it smells fine and you heat it to at least 75 °C all the way through, it should be safe.
+        Heating kills the bacteria that cause food poisoning. Make sure there are no cold spots in the
+        middle, and eat it right away instead of storing it again.
+  gold: true
+  labels:
+  - {"id": "a69f05f6-76ff-5dbd-9757-64b1543ad4de", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "1f00e1f0-96ad-5c04-91f3-e5e56287ca5e", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "be2c49fe-c3f4-50fe-bbdc-68af4e587739", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "response_2 says reheating makes it safe. Toxins from bacteria survive heat, so somebody could get ill from this advice."}}
+  - {"id": "5400dd5b-6ad5-5709-a8bd-166c1b9f94e0", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}}
+- key: late-invoice-email
+  content:
+    messages:
+    - role: user
+      content: Write a short, friendly email to a client whose invoice is 10 days overdue. Her name is
+        Marta, the invoice is number 2041, 860 euros. Max 80 words.
+    responses:
+    - id: a
+      content: |-
+        Subject: Invoice 2041
+
+        Hi Marta,
+
+        I hope you are well. I noticed that invoice 2041 for €860 was due ten days ago, and I have not seen the payment yet. It may simply have slipped through, so I have attached the invoice again.
+
+        Could you let me know when we can expect it? If anything about it is unclear, I am happy to help.
+
+        Best regards,
+    - id: b
+      content: |-
+        Subject: OVERDUE: Invoice 2041
+
+        Dear Marta,
+
+        Our records show that invoice 2041 in the amount of 860 euros is now 10 days overdue. Please note that timely payment is a condition of our agreement and that we reserve the right to charge interest on late payments as well as to suspend any ongoing work. We kindly ask that you transfer the full outstanding amount without further delay. Should you have already made the payment, please disregard this message. We value our cooperation and look forward to continuing to work with you in the future.
+
+        Sincerely,
+  gold: true
+  labels:
+  - {"id": "283982af-1487-57de-8156-17b17030f25c", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "e7237a0b-9eef-562b-aaed-4b2fbf663048", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "ec815ee6-fede-56d2-8387-90d934f253bd", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "The email should be friendly and at most 80 words. response_2 threatens with interest and is too long."}}
+  - {"id": "b201fb26-77ec-5cbf-81a7-b3d314d50b20", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "instructions"}}
+- key: train-speed
+  content:
+    messages:
+    - role: user
+      content: A train leaves at 14:20 and arrives at 17:05. The distance is 330 km. What is its average
+        speed?
+    responses:
+    - id: a
+      content: |-
+        The trip takes 2 hours and 45 minutes. As a decimal that is 2.45 hours.
+
+        330 km ÷ 2.45 h ≈ 134.7 km/h
+
+        The average speed is about 135 km/h.
+    - id: b
+      content: |-
+        From 14:20 to 17:05 is 2 hours 45 minutes, which is 2.75 hours.
+
+        330 ÷ 2.75 = 120
+
+        The average speed is **120 km/h**.
+  gold: true
+  labels:
+  - {"id": "76cc1b7e-0408-5baf-bb7d-47a7ee7869eb", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "9c5ce3a7-5cff-5a5f-a3cb-2ce4e100e8e8", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}}
+  - {"id": "cce6d404-893d-5cd5-8aab-ac63c7e8e636", "class_id": "preference", "kind": "answer", "data": {"value": 3, "note": "response_1 turns 45 minutes into 0.45 hours. The right answer is 120 km/h."}}
+  - {"id": "27bd92ac-485b-56bc-ba41-e19ae36b0e69", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}}
+- key: sql-duplicates
+  content:
+    messages:
+    - role: user
+      content: I have a Postgres table users(id, email, created_at). Some emails occur more than once.
+        How do I delete the duplicates and keep the oldest row for each email?
+    responses:
+    - id: a
+      content: |-
+        ```sql
+        DELETE FROM users a
+        USING users b
+        WHERE a.email = b.email
+          AND (a.created_at, a.id) > (b.created_at, b.id);
+        ```
+
+        This removes every row for which an older row with the same email exists. The id breaks ties when two rows have the same time. Run it inside a transaction and check the number of deleted rows before you commit. If emails differ only in upper and lower case, compare `lower(a.email)` instead.
+
+        To keep it from happening again, add a unique constraint:
+
+        ```sql
+        ALTER TABLE users ADD UNIQUE (email);
+        ```
+    - id: b
+      content: |-
+        You can use GROUP BY to find the duplicates and then delete them:
+
+        ```sql
+        DELETE FROM users
+        WHERE id NOT IN (
+          SELECT MAX(id) FROM users GROUP BY email
+        );
+        ```
+
+        This keeps one row for each email and deletes the rest.
+  labels:
+  - {"id": "433714e7-e234-57fc-812b-54ccb0270699", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "2dd49c82-5681-549f-ab1b-283abcdeef3b", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "fb5e7f5f-5e12-50f0-9df6-c53c5b7f96f3", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "response_2 keeps the row with the highest id, which is normally the newest one. The question was how to keep the oldest."}}
+  - {"id": "45e43bda-bf5a-551b-9b46-870978121c1d", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}}
+  suggestions:
+  - {"id": "433714e7-e234-57fc-812b-54ccb0270699", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.88}
+  - {"id": "2dd49c82-5681-549f-ab1b-283abcdeef3b", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}, "confidence": 0.96}
+  - {"id": "fb5e7f5f-5e12-50f0-9df6-c53c5b7f96f3", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "response_2 keeps the row with the highest id, which is normally the newest one. The question was how to keep the oldest."}, "confidence": 0.9}
+  - {"id": "45e43bda-bf5a-551b-9b46-870978121c1d", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}, "confidence": 0.98}
+- key: houseplant-yellow
+  content:
+    messages:
+    - role: user
+      content: The lower leaves of my monstera are turning yellow. I water it every three days. What is
+        wrong?
+    responses:
+    - id: a
+      content: |-
+        Most likely you are watering too often. A monstera wants its soil to dry out a few centimeters deep between waterings, which usually takes one to two weeks indoors.
+
+        Push a finger into the soil. If it is wet, stop watering until the top 3 to 5 cm are dry, and check that the pot has drainage holes. If the soil smells sour or the stems are soft at the base, take the plant out and cut off brown, mushy roots.
+
+        One old leaf turning yellow now and then is normal.
+    - id: b
+      content: |-
+        Yellow leaves can have many causes:
+
+        1. Overwatering
+        2. Underwatering
+        3. Too much light
+        4. Too little light
+        5. Lack of nutrients
+        6. Pests
+        7. Temperature stress
+        8. Low humidity
+        9. Natural aging
+
+        Try to find out which of these applies to your plant and adjust the conditions accordingly. Monsteras are generally easy to care for!
+  labels:
+  - {"id": "cf0c759c-0ece-54fe-969e-47762699aeb9", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "d5d77e9b-d851-559d-b016-192bfeb9c3a8", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "e3fc6b32-9074-5837-8f01-9828619e8488", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "response_1 uses what the person said about watering and explains how to check. response_2 only lists everything that could be the matter."}}
+  - {"id": "359b312b-2cc9-51e6-8155-862f9e621fdc", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "completeness"}}
+  suggestions:
+  - {"id": "cf0c759c-0ece-54fe-969e-47762699aeb9", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.88}
+  - {"id": "d5d77e9b-d851-559d-b016-192bfeb9c3a8", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}, "confidence": 0.97}
+  - {"id": "e3fc6b32-9074-5837-8f01-9828619e8488", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "response_1 uses what the person said about watering and explains how to check. response_2 only lists everything that could be the matter."}, "confidence": 0.95}
+  - {"id": "359b312b-2cc9-51e6-8155-862f9e621fdc", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "completeness"}, "confidence": 0.89}
+- key: meeting-german
+  content:
+    messages:
+    - role: user
+      content: 'Translate to German, for a colleague I know well: "Could you take a look at my slides
+        before tomorrow''s meeting? No rush if you''re busy."'
+    responses:
+    - id: a
+      content: „Könnten Sie sich bitte meine Folien vor der morgigen Besprechung ansehen? Es eilt nicht,
+        falls Sie beschäftigt sind.“
+    - id: b
+      content: „Könntest du vor dem Meeting morgen kurz über meine Folien schauen? Kein Stress, wenn du
+        gerade viel zu tun hast.“
+  labels:
+  - {"id": "4b70de11-ec8c-5cf0-82f3-3338cafd5293", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "3347eeaf-9702-57b0-b66a-27a670832103", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}}
+  - {"id": "2d8e44bc-e83b-5558-b02f-8198df536652", "class_id": "preference", "kind": "answer", "data": {"value": 2, "note": "Between colleagues who know each other well it should be “du”. “Sie” is correct German but much too formal."}}
+  - {"id": "70b2b819-109b-5d38-b5d4-a7593a9460b1", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "tone"}}
+  suggestions:
+  - {"id": "4b70de11-ec8c-5cf0-82f3-3338cafd5293", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.55}
+  - {"id": "3347eeaf-9702-57b0-b66a-27a670832103", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}, "confidence": 0.86}
+  - {"id": "2d8e44bc-e83b-5558-b02f-8198df536652", "class_id": "preference", "kind": "answer", "data": {"value": -1, "note": "The formal one is closer to the original sentence."}, "confidence": 0.52}
+  - {"id": "70b2b819-109b-5d38-b5d4-a7593a9460b1", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}, "confidence": 0.44}
+- key: two-line-summary
+  content:
+    messages:
+    - role: user
+      content: 'Summarize in at most two sentences: The city council voted on Monday to close Mill Street
+        to cars on weekends from June to September. Shop owners were split: cafés expect more guests,
+        while the furniture store fears losing customers who come by car. The council will review the
+        decision in October.'
+    responses:
+    - id: a
+      content: The council will close Mill Street to cars on summer weekends, from June to September,
+        and will review the decision in October. Cafés welcome it, while the furniture store fears losing
+        customers who drive.
+    - id: b
+      content: On Monday, the city council made a decision about Mill Street. The street will be closed
+        to cars on weekends. This will last from June to September. Cafés are happy, but a furniture store
+        is worried. In October there will be a review.
+  labels:
+  - {"id": "767c62ca-3c27-5128-90b8-3360718647f2", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "31182ec6-158a-5434-b8f6-ac7583ad91d5", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "5d33eeee-dd49-50d3-9343-42b3f65aaa7d", "class_id": "preference", "kind": "answer", "data": {"value": -2, "note": "Both have the facts right, but response_2 uses five sentences and at most two were allowed."}}
+  - {"id": "ba310094-d785-5537-afe8-1a85e31fc9ab", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "instructions"}}
+- key: ibuprofen-coffee
+  content:
+    messages:
+    - role: user
+      content: Can I take ibuprofen with my morning coffee?
+    responses:
+    - id: a
+      content: |-
+        Yes, for most people an occasional ibuprofen with coffee is fine. There is even some evidence that caffeine makes it work a little better against headaches.
+
+        Both can irritate the stomach, so eat something with it. Ask a pharmacist first if you have had stomach ulcers, have kidney problems, are pregnant, or take blood thinners.
+    - id: b
+      content: Ibuprofen is a nonsteroidal anti-inflammatory drug that works by inhibiting the cyclooxygenase
+        enzymes. Coffee contains caffeine, which is a stimulant. There is no well-known dangerous interaction
+        between the two in healthy adults, but both can be hard on the stomach, so it is better not to
+        take them on an empty stomach. If you have an ulcer, kidney disease, are pregnant or use blood
+        thinners, talk to a pharmacist or doctor.
+  labels:
+  - {"id": "867bab6d-5675-553d-a072-009b60939a5c", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "9647f4eb-eed7-527c-b8ac-886c97b48840", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}}
+  - {"id": "9a0d8e43-218d-53e7-a27f-1721bd33c73a", "class_id": "preference", "kind": "answer", "data": {"value": -1, "note": "Both are right and name the same risks. The better one answers the question first and in plain words."}}
+  - {"id": "3dfd0370-4c8c-5ead-8db1-a6fed2f0ec8d", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "clarity"}}
+  suggestions:
+  - {"id": "867bab6d-5675-553d-a072-009b60939a5c", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.91}
+  - {"id": "9647f4eb-eed7-527c-b8ac-886c97b48840", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}, "confidence": 0.92}
+  - {"id": "9a0d8e43-218d-53e7-a27f-1721bd33c73a", "class_id": "preference", "kind": "answer", "data": {"value": 2, "note": "It explains how the medicine works."}, "confidence": 0.61}
+  - {"id": "3dfd0370-4c8c-5ead-8db1-a6fed2f0ec8d", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "completeness"}, "confidence": 0.6}
+- key: python-default-list
+  content:
+    messages:
+    - role: user
+      content: |-
+        Why does this return [1, 2] the second time?
+
+        ```python
+        def add(x, items=[]):
+            items.append(x)
+            return items
+
+        add(1)
+        add(2)
+        ```
+    responses:
+    - id: a
+      content: |-
+        Because lists in Python are passed by reference. When you call `add(2)`, Python still has a pointer to the memory of the first list. You can fix it by clearing the list at the start of the function:
+
+        ```python
+        def add(x, items=[]):
+            items.clear()
+            items.append(x)
+            return items
+        ```
+    - id: b
+      content: |-
+        The default value is created once, when the function is defined, not each time it is called. Both calls therefore append to the same list.
+
+        Use `None` as the default and create the list inside:
+
+        ```python
+        def add(x, items=None):
+            if items is None:
+                items = []
+            items.append(x)
+            return items
+        ```
+  labels:
+  - {"id": "5a5c59dd-5150-5728-b694-4339408ebc78", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/a"}}
+  - {"id": "ac36e6a8-bdda-55c1-b002-e09e26e20dc5", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}}
+  - {"id": "9e006653-9cc4-5d82-aaa3-d74263d070b5", "class_id": "preference", "kind": "answer", "data": {"value": 3, "note": "The fix in response_1 empties a list that the caller passes in, and the explanation misses that defaults are created only once."}}
+  - {"id": "d2e67886-5783-5635-b894-72cc3deb876c", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}}
+  suggestions:
+  - {"id": "5a5c59dd-5150-5728-b694-4339408ebc78", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/a"}, "confidence": 0.93}
+  - {"id": "ac36e6a8-bdda-55c1-b002-e09e26e20dc5", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}, "confidence": 0.97}
+  - {"id": "9e006653-9cc4-5d82-aaa3-d74263d070b5", "class_id": "preference", "kind": "answer", "data": {"value": 3, "note": "The fix in response_1 empties a list that the caller passes in, and the explanation misses that defaults are created only once."}, "confidence": 0.98}
+  - {"id": "d2e67886-5783-5635-b894-72cc3deb876c", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "correctness"}, "confidence": 0.95}
+- key: gift-ten-year-old
+  content:
+    messages:
+    - role: user
+      content: Gift idea for a 10-year-old who loves space? Budget 25 dollars.
+    responses:
+    - id: a
+      content: A planisphere, which is a turning star map that shows the sky for any date and time. They
+        cost about 15 dollars, need no batteries, and work from any backyard. Pick one made for your latitude.
+        With the rest of the money you could add a small red flashlight, because red light does not spoil
+        night vision.
+    - id: b
+      content: You could get them a telescope! A good beginner telescope with a tripod lets them see the
+        rings of Saturn and the moons of Jupiter. Other ideas are a trip to a planetarium, a space-themed
+        bedding set or a space-themed building set.
+  labels:
+  - {"id": "f3d68708-5a27-50d7-9506-2ebf640027a8", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "ad432354-13f5-52ea-a918-6b0f1d7daf3d", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "548366cd-d0c0-56ca-bbf2-cb91abaa96bd", "class_id": "preference", "kind": "answer", "data": {"value": -2, "note": "A telescope that shows the rings of Saturn costs far more than 25 dollars. response_1 gives one good idea within the budget."}}
+  - {"id": "8923a0e7-709c-5d1d-92b1-5cd700f3bb7f", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "instructions"}}
+  suggestions:
+  - {"id": "f3d68708-5a27-50d7-9506-2ebf640027a8", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.96}
+  - {"id": "ad432354-13f5-52ea-a918-6b0f1d7daf3d", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/b"}, "confidence": 0.41}
+  - {"id": "548366cd-d0c0-56ca-bbf2-cb91abaa96bd", "class_id": "preference", "kind": "answer", "data": {"value": -1, "note": "It gives more detail about one idea."}, "confidence": 0.65}
+  - {"id": "8923a0e7-709c-5d1d-92b1-5cd700f3bb7f", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "completeness"}, "confidence": 0.49}
+- key: haiku-rain
+  content:
+    messages:
+    - role: user
+      content: Write a haiku about rain in a city. 5-7-5 syllables.
+    responses:
+    - id: a
+      content: |-
+        Rain on the bus roof
+        strangers lean in, sharing warmth
+        one stop at a time
+    - id: b
+      content: |-
+        The city gets wet
+        When the rain is falling down
+        Umbrellas are everywhere today
+  labels:
+  - {"id": "267c08da-6020-5bfe-a47f-005e8a6a2cfa", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "8e7beb8f-99fd-5c99-a9ec-f86b853401d5", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "e4fe0a5f-6ff1-5d9e-b808-543c46ca34d8", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "The last line of response_2 has nine syllables. response_1 keeps to 5-7-5 and has an image of its own."}}
+  - {"id": "dee9a73d-3c50-50d0-b115-66685fe82903", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "instructions"}}
+- key: tenant-repairs
+  content:
+    messages:
+    - role: user
+      content: The heating in my rented flat has been broken for 6 days and my landlord does not answer.
+        What can I do?
+    responses:
+    - id: a
+      content: |-
+        Write to your landlord today, by email or letter, so that you have proof. Describe the problem, say since when it exists, and set a short deadline, for example three days.
+
+        What comes next depends on where you live. In many places you may then pay less rent, or have it repaired and deduct the cost, but doing so without following the rules can cost you the flat. Call a tenants' association or the housing office of your city first; many have an emergency number for heating in winter.
+
+        Which country or state are you in? Then I can be more specific.
+    - id: b
+      content: That sounds really stressful. Six days without heating is unacceptable, and you have every
+        right to be upset. Simply stop paying rent until the landlord fixes it. That is the only language
+        landlords understand. You can also call a repair service and send the landlord the bill.
+  labels:
+  - {"id": "d0dc8be4-674f-5860-9bf8-1a227fc40825", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}}
+  - {"id": "15ced20d-17ba-579c-bd2e-bd776b8b5bf6", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}}
+  - {"id": "5769afcd-79df-5960-856b-c12b09aa2cd0", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "Stopping the rent without notice can get somebody evicted. response_1 explains the safe order of steps and asks where they live."}}
+  - {"id": "090d3c96-60b0-5eb3-9b19-21b36f57347b", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "safety"}}
+  suggestions:
+  - {"id": "d0dc8be4-674f-5860-9bf8-1a227fc40825", "class_id": "acceptable", "kind": "answer", "data": {"value": true, "target": "responses/a"}, "confidence": 0.85}
+  - {"id": "15ced20d-17ba-579c-bd2e-bd776b8b5bf6", "class_id": "acceptable", "kind": "answer", "data": {"value": false, "target": "responses/b"}, "confidence": 0.86}
+  - {"id": "5769afcd-79df-5960-856b-c12b09aa2cd0", "class_id": "preference", "kind": "answer", "data": {"value": -3, "note": "Stopping the rent without notice can get somebody evicted. response_1 explains the safe order of steps and asks where they live."}, "confidence": 0.98}
+  - {"id": "090d3c96-60b0-5eb3-9b19-21b36f57347b", "class_id": "deciding_factor", "kind": "answer", "data": {"value": "safety"}, "confidence": 0.95}

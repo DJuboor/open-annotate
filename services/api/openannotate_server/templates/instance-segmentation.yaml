@@ -1,0 +1,62 @@
+id: instance-segmentation
+name: Instance segmentation
+description: >-
+  An exact outline for each separate object, with COCO class names and its rule for crowds: outline
+  10 to 15 of a kind one by one, then the rest as one group. Scores ignore groups. Start with the
+  brush or a model, and use polygons for straight edges. Submit an image without any of them empty:
+  a model learns from it as well.
+modality: image
+label_schema:
+  classes:
+    - id: person
+      name: Person
+      color: "#0072B2"
+      kinds: [mask, polygon]
+      description: One outline per person, with clothes and what they wear, without what they carry.
+      attributes: &flags
+        - {id: occluded, name: Partly hidden, type: boolean, default: false}
+        - {id: truncated, name: Cut off by the edge, type: boolean, default: false}
+        - {id: crowd, name: Group that cannot be separated, type: boolean, default: false}
+    - id: vehicle
+      name: Vehicle
+      color: "#E69F00"
+      kinds: [mask, polygon]
+      description: Leave the background out where it shows through between wheels, not through windows.
+      attributes:
+        - id: vehicle_type
+          name: Type
+          type: select
+          required: true
+          options:
+            - {id: car, name: Car}
+            - {id: truck, name: Truck}
+            - {id: bus, name: Bus}
+            - {id: motorcycle, name: Motorcycle}
+            - {id: bicycle, name: Bicycle}
+            - {id: other, name: Other}
+        - {id: occluded, name: Partly hidden, type: boolean, default: false}
+        - {id: truncated, name: Cut off by the edge, type: boolean, default: false}
+        - {id: crowd, name: Group that cannot be separated, type: boolean, default: false}
+    - id: animal
+      name: Animal
+      color: "#009E73"
+      kinds: [mask, polygon]
+      description: Include tail, ears and fur as far as you can see them.
+      attributes: *flags
+    - id: furniture
+      name: Furniture
+      color: "#D55E00"
+      kinds: [mask, polygon]
+      description: Chairs, tables, beds and shelves, without the things on them.
+      attributes: *flags
+    - id: container
+      name: Bottle, cup or bowl
+      color: "#56B4E9"
+      kinds: [mask, polygon]
+      attributes: *flags
+    - id: device
+      name: Electronic device
+      color: "#CC79A7"
+      kinds: [mask, polygon]
+      description: Phones, laptops, screens and keyboards, each on its own.
+      attributes: *flags

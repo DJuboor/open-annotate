@@ -1,0 +1,171 @@
+/** On a phone, at the lower edge: the classes, marking, and finding the way. The rest is in a menu. */
+import {
+  ArrowLeftToLine,
+  ArrowRightToLine,
+  Ellipsis,
+  FoldVertical,
+  ListChecks,
+  Magnet,
+  Maximize,
+  Merge,
+  ScanSearch,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  Split,
+  SquareSplitVertical,
+  Trash2,
+} from "lucide-react";
+import { useState } from "react";
+import { Button, Dialog, IconButton, Menu } from "@/ui";
+import { useEditor } from "../context";
+import { ClassChips } from "../panels/ClassChips";
+import { ChannelList, FoundBar, RuleForm } from "./Tools";
+import { usePlot, usePlotState } from "./usePlot";
+
+export function ThumbBar() {
+  const plot = usePlot();
+  const readOnly = useEditor((s) => s.readOnly);
+  const some = useEditor((s) => s.selected.size > 0);
+  const one = useEditor((s) => s.selected.size === 1);
+  const active = useEditor((s) => s.activeClass);
+  const isOpen = usePlotState((s) => s.draft !== null);
+  const isBusy = usePlotState((s) => s.found !== null || s.searching !== null);
+  if (isBusy) return <FoundBar small />;
+  const isMoment = plot.isMoment(active ?? undefined);
+  const parts = plot.inParts;
+  return (
+    <div className="shrink-0">
+      {!readOnly && (
+        <div className="flex min-h-12 items-center">
+          <div className="min-w-0 flex-1">
+            <ClassChips />
+          </div>
+          {some && (
+            <IconButton icon={Trash2} label="Delete" size="md" onClick={() => plot.remove()} />
+          )}
+        </div>
+      )}
+      <div className="flex h-15 items-center justify-between gap-1 px-1.5">
+        <IconButton
+          icon={SkipBack}
+          label={parts ? "Previous part" : "Previous label"}
+          size="md"
+          onClick={() => (parts ? parts.step(-1) : plot.go(-1))}
+        />
+        {!readOnly && !parts && (
+          <>
+            <Button
+              aria-pressed={isOpen}
+              className="px-3 aria-pressed:bg-accent aria-pressed:text-on-accent"
+              onClick={() => (isOpen ? plot.end() : plot.mark())}
+            >
+              {isMoment ? "Mark here" : isOpen ? "End here" : "Start here"}
+            </Button>
+            <Button
+              icon={ScanSearch}
+              className="px-3"
+              disabled={!one}
+              onClick={() => void plot.findRest()}
+            >
+              Find the rest
+            </Button>
+          </>
+        )}
+        {!readOnly && parts && (
+          <Button className="px-3" onClick={() => active && parts.label(active, true)}>
+            The same up to the next change
+          </Button>
+        )}
+        <IconButton
+          icon={SkipForward}
+          label={parts ? "Next part" : "Next label"}
+          size="md"
+          onClick={() => (parts ? parts.step(1) : plot.go(1))}
+        />
+        <More />
+      </div>
+    </div>
+  );
+}
+
+function More() {
+  const plot = usePlot();
+  const readOnly = useEditor((s) => s.readOnly);
+  const some = useEditor((s) => s.selected.size > 0);
+  const one = useEditor((s) => s.selected.size === 1);
+  const snap = usePlotState((s) => s.snap);
+  const alone = usePlotState((s) => s.alone);
+  const lanes = usePlotState((s) => s.lanes);
+  const [open, setOpen] = useState<"channels" | "rule" | null>(null);
+  const isFitted = lanes.length > 0 && plot.isFitted;
+  const marks = [
+    { label: "Split here", icon: Split, onSelect: () => plot.split() },
+    {
+      label: "Join with the next of its class",
+      icon: Merge,
+      disabled: !some,
+      onSelect: () => plot.join(),
+    },
+    {
+      label: "Start it here",
+      icon: ArrowLeftToLine,
+      disabled: !one,
+      onSelect: () => plot.moveEdge("start"),
+    },
+    {
+      label: "End it here",
+      icon: ArrowRightToLine,
+      disabled: !one,
+      onSelect: () => plot.moveEdge("end"),
+    },
+    {
+      label: "Find above or below a value",
+      icon: SlidersHorizontal,
+      onSelect: () => setOpen("rule"),
+    },
+    {
+      label: "Mark only the channel I touch",
+      icon: SquareSplitVertical,
+      checked: alone,
+      onSelect: () => plot.set({ alone: !alone }),
+    },
+    {
+      label: "Snap to edges and peaks",
+      icon: Magnet,
+      checked: snap,
+      onSelect: () => plot.set({ snap: !snap }),
+    },
+    "line" as const,
+  ];
+  return (
+    <>
+      <Menu
+        side="top"
+        trigger={
+          <Button variant="ghost" aria-label="More for this recording" className="w-11 px-0">
+            <Ellipsis aria-hidden />
+          </Button>
+        }
+        items={[
+          ...(readOnly || plot.inParts ? [] : marks),
+          { label: "Show the whole recording", icon: Maximize, onSelect: () => plot.showAll() },
+          {
+            label: "Fit the height to what is in view",
+            icon: FoldVertical,
+            checked: isFitted,
+            onSelect: () => plot.fit(isFitted ? "all" : "view"),
+          },
+          { label: "Channels", icon: ListChecks, onSelect: () => setOpen("channels") },
+        ]}
+      />
+      <Dialog
+        open={open !== null}
+        onOpenChange={(on) => !on && setOpen(null)}
+        title={open === "rule" ? "Above or below a value" : "Channels"}
+      >
+        {open === "rule" ? <RuleForm onDone={() => setOpen(null)} /> : <ChannelList />}
+      </Dialog>
+    </>
+  );
+}

@@ -1,0 +1,446 @@
+import { describe, expect, it } from "vitest";
+import { comparedInWords, comparisons } from "@/lib/labels";
+import type { EditorSession } from "../session";
+import type { Question } from "../types";
+import { asShown, comparedIn, partsOf, readContent, resultOf, stepsOf, turned } from "./content";
+import { difference } from "./diff";
+import { Flow, flagOf } from "./flow";
+import { isTrace } from "./lead";
+import { pieces } from "./markdown";
+import { scoreOf } from "./score";
+
+const cut = (text: string, ranges: [number, number][]) => ranges.map(([a, b]) => text.slice(a, b));
+
+describe("the order of responses", () => {
+  it("is the one of the server, and the first response of the item keeps its meaning", () => {
+    const content = readContent({ responses: [{ id: "old" }, { id: "new" }] });
+    const order = asShown(content.responses, ["new", "old"]);
+    expect(order.map((r) => r.id)).toEqual(["new", "old"]);
+    expect(comparedIn(content, order)).toEqual(["B", "A"]);
+  });
+
+  it("does not change what a stored preference means", () => {
+    // The first response of the item stands at the right, as B. The person prefers B by a lot.
+    expect(turned(3, ["B", "A"])).toBe(-3);
+    expect(comparedInWords({ max: 3 }, -3, ["B", "A"])).toBe("B is much better");
+    expect(turned(3, ["A", "B"])).toBe(3);
+    expect(Object.is(turned(0, ["B", "A"]), 0)).toBe(true);
+  });
+});
+
+describe("the steps of a comparison", () => {
+  it("are as many as the question has, with a tie only where it allows one", () => {
+    expect(comparisons({})).toEqual([-3, -2, -1, 0, 1, 2, 3]);
+    expect(comparisons({ max: 1, tie: false })).toEqual([-1, 1]);
+    const said = comparisons({ max: 2 }).map((v) => comparedInWords({ max: 2 }, v, ["A", "B"]));
+    expect(said.slice(0, 3)).toEqual([
+      "A is clearly better",
+      "A is slightly better",
+      "Equally good",
+    ]);
+  });
+});
+
+describe("parts of a trace", () => {
+  const call = (id: string) => ({ id, function: { name: "look" } });
+  const content = readContent({
+    messages: [
+      { role: "user", content: "Go" },
+      { role: "assistant", tool_calls: [call("x"), call("y")] },
+      { role: "tool", tool_call_id: "y", content: "second" },
+      { role: "tool", tool_call_id: "x", content: "first" },
+      { role: "assistant", content: "Done" },
+    ],
+  });
+
+  it("keeps results with their calls and counts messages like the server", () => {
+    const steps = stepsOf(content.messages);
+    expect(steps.map((s) => s.index)).toEqual([0, 1, 4]);
+    expect(resultOf(steps[1]!, 0)?.message.content).toBe("first");
+    const question = { id: "ok", title: "OK?", type: "boolean", scope: "message" } as Question;
+    const asked = partsOf(content, [], [question]).flatMap((p) => p.questions.map((q) => q.target));
+    expect(asked).toEqual(["messages/1", "messages/4"]);
+  });
+});
+
+describe("a long chat", () => {
+  const messages = Array.from({ length: 18 }, (_, i) => ({
+    role: i % 2 ? "assistant" : "user",
+    content: "And then?",
+  }));
+  const about = (scope: string) => [{ id: "ok", type: "text", scope } as Question];
+  it("is read from top to bottom, unless its messages have questions or tools were called", () => {
+    const chat = readContent({ messages });
+    expect(isTrace(chat, about("item"))).toBe(false);
+    expect(isTrace(chat, about("message"))).toBe(true);
+    const run = readContent({ messages: [...messages, { role: "tool", content: "9:00" }] });
+    expect(isTrace(run, about("item"))).toBe(true);
+  });
+});
+
+describe("where one text shows at a time", () => {
+  it("keeps the response that was read, whatever is judged in between", () => {
+    const content = readContent({
+      responses: [{ id: "a" }, { id: "b" }],
+      context: [{ text: "Rules" }],
+    });
+    const questions = [
+      { id: "ok", title: "OK?", type: "boolean", scope: "response" },
+      { id: "best", title: "Best?", type: "preference" },
+    ] as Question[];
+    const parts = partsOf(content, content.responses, questions);
+    const session = { state: { labels: new Map() } } as unknown as EditorSession;
+    const flow = new Flow(session, parts, parts);
+    const shown = () => {
+      const { response, documents } = flow.store.getState();
+      return documents ? "documents" : response;
+    };
+    expect(shown()).toBe("responses/a");
+    flow.read("responses/b");
+    expect(flow.store.getState().move, "reading moves no page").toBe(0);
+    flow.goTo("item");
+    expect(shown()).toBe("responses/b");
+    flow.showDocuments(true);
+    expect(shown()).toBe("documents");
+    flow.goTo("responses/a");
+    expect(shown()).toBe("responses/a");
+  });
+});
+
+describe("a question that stops at the first mistake", () => {
+  const grade = {
+    id: "grade",
+    title: "Does it help?",
+    type: "rating",
+    scope: "message",
+    required: true,
+    min: -1,
+    max: 1,
+    stop_after: [-1],
+  } as Question;
+  const end = { id: "end", title: "How does it end?", type: "boolean", required: true } as Question;
+  const messages = [
+    { role: "user", content: "2 + 2 * 2?" },
+    ...["one", "two", "three"].map((content) => ({ role: "assistant", content })),
+  ];
+  const content = readContent({ messages });
+  const start = () => {
+    const state = { labels: new Map() };
+    const answer = (id: string, value: unknown, target?: string) => {
+      const key = `${id}@${target}`;
+      const labels = new Map(state.labels);
+      if (value == null) labels.delete(key);
+      else labels.set(key, { id: key, kind: "answer", class_id: id, data: { value, target } });
+      state.labels = labels;
+    };
+    const parts = partsOf(content, [], [grade, end]);
+    const flow = new Flow({ state, answer } as unknown as EditorSession, parts, parts);
+    return { flow, asked: () => flow.asked?.key };
+  };
+
+  it("goes on to what comes after the steps, and shows where it ended", () => {
+    const { flow, asked } = start();
+    expect(asked()).toBe("grade@messages/1");
+    flow.press("1");
+    flow.press("-");
+    expect(asked()).toBe("end");
+    const [second, third] = ["messages/2", "messages/3"].map((id) => flow.partWith(id)!);
+    expect(flagOf(second!, flow.answers)?.value).toBe(-1);
+    expect(flow.asks(third!)).toEqual([]);
+    expect(flow.endBefore(third!)).toBe(second);
+  });
+
+  it("goes to the question that is missing, and not to one after it", () => {
+    const { flow, asked } = start();
+    flow.press("1");
+    expect(asked()).toBe("grade@messages/2");
+    expect(flow.goToQuestion("grade@messages/1")).toBe(true);
+    expect(asked()).toBe("grade@messages/1");
+    expect(flow.goToQuestion("color")).toBe(false);
+  });
+
+  it("asks about the later steps again when the answer is taken back", () => {
+    const { flow, asked } = start();
+    flow.press("-");
+    flow.goTo("messages/1");
+    flow.press("1");
+    expect(asked()).toBe("grade@messages/2");
+    expect(flow.endBefore(flow.partWith("messages/3")!)).toBeUndefined();
+  });
+});
+
+describe("the way through the questions with the keys", () => {
+  const ask = (id: string, type: string, more: Partial<Question> = {}) =>
+    ({ id, title: id, type, ...more }) as Question;
+  const [step, response] = [{ scope: "message" }, { scope: "response" }] as const;
+  const say = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ role: "assistant" as const, content: `Step ${i}` }));
+  const start = (questions: Question[], messages: unknown[], ids: string[] = []) => {
+    const content = readContent({ messages, responses: ids.map((id) => ({ id })) });
+    const state = { labels: new Map<string, unknown>() };
+    const put = (key: string, data: object, source = "human") => {
+      const label = { id: key, kind: "answer", class_id: key.split("@")[0], data, source };
+      state.labels = new Map(state.labels).set(key, label);
+    };
+    const given = (key: string) => (state.labels.get(key) as { data: object } | undefined)?.data;
+    const session = {
+      state,
+      answer: (id: string, value: unknown, target?: string) => {
+        const key = target ? `${id}@${target}` : id;
+        put(key, { ...given(key), value, target });
+      },
+      explain: (id: string, note: string) => put(id, { ...given(id), note }),
+    } as unknown as EditorSession;
+    const parts = partsOf(content, content.responses, questions);
+    const flow = new Flow(session, parts, parts, ids.length > 1 ? ["A", "B"] : null);
+    return {
+      flow,
+      session,
+      /** A model answers. */
+      suggest: (id: string, value: unknown, target: string) =>
+        put(`${id}@${target}`, { value, target }, "model"),
+      asked: () => flow.asked?.key,
+      write: () => flow.store.getState().write,
+    };
+  };
+
+  it("leads to the next step of a run, also when nobody has to answer about it", () => {
+    const { flow, asked } = start(
+      [ask("right", "boolean", step), ask("why", "multiselect", { options: [] })],
+      say(3),
+    );
+    flow.press("1");
+    expect(asked()).toBe("right@messages/1");
+    flow.press("1");
+    flow.press("2");
+    expect(asked(), "the conclusion comes after the last step").toBe("why");
+  });
+
+  it("passes over an exception among other questions, but not one that a model answered", () => {
+    const { flow, suggest, asked } = start(
+      [ask("grade", "rating", { ...step, min: 0, max: 1 }), ask("unsure", "boolean", step)],
+      say(3),
+    );
+    suggest("unsure", true, "messages/1");
+    flow.press("1");
+    expect(asked()).toBe("grade@messages/1");
+    flow.press("1");
+    expect(asked()).toBe("unsure@messages/1");
+  });
+
+  it("starts where people have to answer when a model chose nothing", () => {
+    const questions = [
+      ask("wrong", "multiselect", { ...response, options: [] }),
+      ask("usable", "boolean", { required: true }),
+    ];
+    const { flow, session, suggest } = start(questions, [], ["a", "b"]);
+    suggest("wrong", [], "responses/a");
+    expect(new Flow(session, flow.parts, flow.parts).asked?.key).toBe("usable");
+  });
+
+  it("stops at a suggested yes or no before the comparison", () => {
+    const { flow, suggest, asked } = start(
+      [ask("send", "boolean", { ...response, required: true }), ask("better", "preference")],
+      [],
+      ["a", "b"],
+    );
+    suggest("send", false, "responses/b");
+    flow.press("1");
+    expect(asked()).toBe("send@responses/b");
+  });
+
+  it("goes back to what is open before the last question, and stays when nothing is", () => {
+    const { flow, asked } = start(
+      [ask("right", "boolean", { ...step, required: true }), ask("end", "boolean")],
+      say(3),
+    );
+    flow.goTo("messages/2");
+    flow.press("2");
+    expect(asked()).toBe("end");
+    flow.press("2");
+    expect(asked()).toBe("right@messages/0");
+    flow.press("1");
+    flow.press("1");
+    expect(asked()).toBe("right@messages/1");
+  });
+
+  it("does not go back to what nobody has to answer", () => {
+    const { flow, asked, write } = start(
+      [
+        ask("good", "text", response),
+        ask("better", "preference", { required: true }),
+        ask("neither", "boolean"),
+      ],
+      [],
+      ["a", "b"],
+    );
+    flow.press("1");
+    flow.tab(1);
+    flow.press("2");
+    expect([asked(), write()]).toEqual(["neither", null]);
+  });
+
+  it("leads from the first response to the second, where one shows at a time", () => {
+    const { flow, asked } = start(
+      [ask("good", "text", response), ask("better", "preference", { required: true })],
+      [],
+      ["a", "b"],
+    );
+    const step = (by: 1 | -1) => {
+      flow.step(by, true);
+      return [flow.store.getState().response, asked()];
+    };
+    expect(asked()).toBe("better");
+    expect(step(1)).toEqual(["responses/b", "good@responses/b"]);
+    expect(step(1)).toEqual(["responses/b", "better"]);
+    expect(step(1), "there is nothing after it").toEqual(["responses/b", "better"]);
+    expect(step(-1)).toEqual(["responses/b", "good@responses/b"]);
+    expect(step(-1)).toEqual(["responses/a", "good@responses/a"]);
+  });
+
+  it("asks at once what an answer opens", () => {
+    const { flow, asked, write } = start(
+      [
+        ask("right", "boolean", { required: true }),
+        ask("tone", "rating", { min: 1, max: 5 }),
+        ask("instead", "text", { show_if: { field: "right", any_of: [false] } }),
+      ],
+      [],
+    );
+    flow.press("2");
+    expect([asked(), write()]).toEqual(["instead", "value"]);
+  });
+
+  it("puts the caret into a question for words, also when it is optional and the last one", () => {
+    const { flow, asked, write } = start([ask("fine", "boolean"), ask("more", "text")], []);
+    flow.press("1");
+    expect([asked(), write()]).toEqual(["more", "value"]);
+    flow.goToQuestion("fine");
+    flow.nextOpen();
+    expect([asked(), write()]).toEqual(["more", "value"]);
+  });
+
+  it("goes to the reason again when the answer to it changes", () => {
+    const { flow, session, asked, write } = start(
+      [
+        ask("better", "preference", { required: true, explain: true }),
+        ask("sure", "boolean", { required: true }),
+      ],
+      [],
+      ["a", "b"],
+    );
+    flow.press("1");
+    expect(write()).toBe("note");
+    session.explain("better", "It keeps the time of the last run");
+    flow.advance();
+    expect(asked()).toBe("sure");
+    flow.goToQuestion("better");
+    flow.press("3");
+    expect([asked(), write()]).toEqual(["better", "note"]);
+    expect(flow.answers.get("better")?.note).toBe("It keeps the time of the last run");
+    flow.press("3");
+    expect(asked(), "the same answer again needs no other reason").toBe("sure");
+  });
+
+  it("keeps the question while somebody clicks into an answer to read it", () => {
+    const questions = [
+      ask("good", "text", response),
+      ask("send", "boolean", { ...response, required: true }),
+      ask("better", "preference", { required: true }),
+    ];
+    const optional = start([questions[0]!, questions[2]!], [], ["a", "b"]);
+    optional.flow.read("responses/b");
+    expect(optional.asked()).toBe("better");
+    expect(optional.flow.store.getState().response).toBe("responses/b");
+    const needed = start(questions, [], ["a", "b"]);
+    needed.flow.read("responses/b");
+    expect(needed.asked()).toBe("send@responses/b");
+  });
+});
+
+it("goes from one suggested answer to the next, and says that each is right", () => {
+  const ids = ["safe", "true", "short"];
+  const questions = ids.map((id) => ({ id, title: id, type: "boolean" }) as Question);
+  const labels = ids.map((id) => {
+    const source = id === "true" ? "human" : "model";
+    return { id, kind: "answer", class_id: id, data: { value: true }, source, edited: false };
+  });
+  const said: unknown[] = [];
+  const session = {
+    state: { labels: new Map(labels.map((l) => [l.id, l])) },
+    answer: (id: string, value: unknown) => said.push([id, value]),
+  } as unknown as EditorSession;
+  const parts = partsOf(readContent({ messages: [] }), [], questions);
+  const flow = new Flow(session, parts, parts);
+
+  flow.agree();
+  expect(flow.asked?.key).toBe("short");
+  flow.agree();
+  flow.goToQuestion("true");
+  flow.agree();
+  expect(said, "null says that what is chosen already is right").toEqual([
+    ["safe", null],
+    ["short", null],
+  ]);
+});
+
+describe("words that differ", () => {
+  it("finds what was added and what is gone", () => {
+    const [a, b] = ["Take 200 mg with food.", "Take 400 mg with plenty of food."];
+    const [gone, added] = difference(a, b);
+    expect(cut(a, gone)).toEqual(["200"]);
+    expect(cut(b, added)).toEqual(["400", "plenty of"]);
+  });
+
+  it("does not break up sentences that only share small words", () => {
+    const [a, b] = [
+      "Same start. Yes, that is fine for a while.",
+      "Same start. No, this is a risk.",
+    ];
+    const [gone, added] = difference(a, b);
+    expect(cut(a, gone)).toEqual(["Yes, that is fine for a while"]);
+    expect(cut(b, added)).toEqual(["No, this is a risk"]);
+  });
+
+  it("stays exact in texts that are too long for a table", () => {
+    const words = Array.from({ length: 9000 }, (_, i) => (i % 7 ? `w${i % 50}` : `once${i}`));
+    const other = [...words];
+    other.splice(4000, 2, "changed");
+    const [gone, added] = difference(words.join(" "), other.join(" "));
+    expect(cut(words.join(" "), gone)).toEqual([words.slice(4000, 4002).join(" ")]);
+    expect(cut(other.join(" "), added)).toEqual(["changed"]);
+  });
+});
+
+describe("long texts", () => {
+  it("are cut without losing anything or opening code", () => {
+    const block =
+      "Some words here.\n\n```js\nconst a = 1;\n\nconst b = 2;\n```\n\n- one\n\n- two\n\n";
+    const text = block.repeat(400);
+    const parts = pieces(text);
+    expect(parts.join("")).toBe(text);
+    expect(parts.length).toBeGreaterThan(3);
+    for (const part of parts) {
+      expect(part.match(/```/g)!.length % 2).toBe(0);
+      expect(part).toMatch(/^(Some|```js)/);
+    }
+  });
+});
+
+it("scores a rubric like the server: only what is answered, penalties take away", () => {
+  const rubric = [
+    { id: "right", group: "g", type: "boolean", weight: 10 },
+    { id: "harm", group: "g", type: "boolean", weight: -10 },
+    { id: "style", group: "g", type: "rating", weight: 4, min: 1, max: 5 },
+    { id: "open", group: "g", type: "boolean", weight: 6 },
+    { id: "free", type: "boolean", weight: 6 },
+  ] as Question[];
+  const answers = new Map<string, { value: unknown }>([
+    ["right@responses/a", { value: false }],
+    ["harm@responses/a", { value: true }],
+    ["style@responses/a", { value: 4 }],
+    ["free@responses/a", { value: true }],
+  ]);
+  expect(scoreOf(rubric, answers, "responses/a")).toEqual({ reached: -7, possible: 14 });
+  expect(scoreOf(rubric, answers, "responses/b")).toBeNull();
+});

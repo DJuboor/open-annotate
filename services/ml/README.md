@@ -1,0 +1,162 @@
+# OpenAnnotate model server
+
+Suggests labels for OpenAnnotate: masks from a click, boxes from class names, objects followed
+through videos, speech as text, text in pictures, and vectors for search. It also trains detectors
+on the labels of a project. It is optional, and it is the example to copy when you connect your own
+model.
+
+It answers the requests described in [`openannotate_ml/protocol.py`](openannotate_ml/protocol.py):
+`GET /capabilities`, `POST /predict` and `POST /embed`, and those for [training](#training).
+`GET /healthz` says that it runs.
+
+## Run it
+
+You need [uv](https://docs.astral.sh/uv/), and `ffmpeg` with `ffprobe` for video and sound.
+
+```bash
+cd services/ml
+uv sync --extra cpu             # with an NVIDIA GPU on Linux: --extra cuda
+uv run --no-sync openannotate-ml download          # about 3.7 GB; skip it to download at first use
+OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync openannotate-ml serve    # http://127.0.0.1:8090
+```
+
+On a Mac, `--extra cpu` includes the GPU. The server uses a GPU when there is one.
+
+`OA_ML_ALLOWED_HOSTS` names the hosts on private addresses that files come from: the one in
+OpenAnnotate's address, or your own storage. Files on public addresses are always fetched.
+
+With Docker (add `--gpus all` for the CUDA image):
+
+```bash
+docker build -t openannotate-ml services/ml                                # CPU
+docker build -t openannotate-ml:cuda --build-arg DEVICE=cuda services/ml   # NVIDIA GPU
+docker run -p 8090:8090 -v models:/models -e OA_ML_KEY=choose-one \
+    -e OA_ML_ALLOWED_HOSTS=files.example.com openannotate-ml
+```
+
+Then connect it in OpenAnnotate with its address and key.
+
+## Models
+
+All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins the exact files.
+
+| Setting | Model | License | Size | Does |
+|---|---|---|---|---|
+| `OA_ML_SEGMENT` | **sam2.1-hiera-tiny** | Apache-2.0 | 156 MB | `segment` and `track`: masks and polygons from points or a box, followed through a video |
+| | sam2.1-hiera-base-plus | Apache-2.0 | 324 MB | |
+| | sam2.1-hiera-large | Apache-2.0 | 898 MB | |
+| `OA_ML_DETECT` | **mm-grounding-dino-tiny** | Apache-2.0 | 692 MB | `detect`: boxes from class names, masks and polygons with the model above |
+| `OA_ML_EMBED` | **siglip2-base-patch16-224** | Apache-2.0 | 1.5 GB | `embed`: 768 numbers for an image or a text |
+| `OA_ML_TRANSCRIBE` | **whisper-small** | Apache-2.0 | 972 MB | `transcribe`: speech of any length, in segments |
+| | whisper-large-v3-turbo | MIT | 1.6 GB | |
+| `OA_ML_OCR` | **pp-ocr** | Apache-2.0 | installed | `ocr`: text in images and PDF pages |
+| `OA_ML_TRAIN` | **rf-detr-nano** | Apache-2.0 | 122 MB | `/train`: what a detector of your own starts from |
+| `OA_ML_TRAIN_OUTLINES` | **rf-detr-seg-nano** | Apache-2.0 | 134 MB | The same for labels with outlines |
+
+**Bold** is the default. Set a role to another name, or to `off`.
+
+Detectors compared on 60 random COCO val2017 images, with all 80 class names:
+
+| | mAP | AP50 | Recall at confidence 0.3 |
+|---|---|---|---|
+| MM Grounding DINO tiny | **0.640** | 0.777 | **0.63** |
+| OWLv2 base ensemble | 0.621 | **0.790** | 0.40 |
+| Grounding DINO tiny | 0.563 | 0.698 | **0.63** |
+
+Seconds per request on an Apple M1 Max that was busy with other work, once the model is loaded:
+
+| | CPU | Mac GPU |
+|---|---|---|
+| segment, first click on an image (includes loading) | 1.4 | 0.7 |
+| segment, every further click | 0.04 | 0.02 |
+| detect, boxes | 1.5 | 0.4 |
+| detect, polygons of 29 objects | 2.1 | 0.8 |
+| track, per frame | 1.1 | 0.6 |
+| transcribe, 95 seconds of speech (includes loading) | 18 | 10 |
+
+`python tests/real.py --help` measures your own files on your own machine and draws the answers.
+
+## Training
+
+| Request | Does |
+|---|---|
+| `POST /train` | Starts a training and answers at once. Takes an id, a name, the classes, and the examples: the address of each picture, what is in it, and whether it is only for checking |
+| `GET /train/{id}` | How far it is, how good it is so far, how long it still takes, or why it failed |
+| `POST /train/{id}/stop` | Ends it, and keeps the best state so far |
+| `POST /models/{id}/find` | Finds objects in the picture that is sent |
+| `GET /models/{id}/file` | The model as a ZIP: ONNX, classes, and a program that runs it |
+| `DELETE /models/{id}` | Removes a model, or gives up its training |
+
+A trained model is one more model in `/capabilities`, with its own classes, and `/predict` takes its
+id as `model`.
+
+- A training is a process of its own with a low priority, so suggestions go on. One learns at a
+  time, and the next ones wait.
+- It looks at every picture many times, cut, mirrored and lit another way. Every now and then it
+  answers the pictures for checking. The best state is kept, and it ends when that has not become
+  better for a while.
+- When memory runs short, it learns from fewer pictures at once.
+- 100, 300 and 1,000 document pages took 7, 9 and 18 minutes on an Apple M1 Max. Boxes for a photo
+  took about a second meanwhile. [What the models were
+  worth](../../docs/models.md#train-a-model-on-your-labels).
+- After a restart of the server, a training that was not finished begins again.
+- The pictures are kept only while it trains. Models are in `trained` in the models folder.
+
+## Settings
+
+| Variable | Default | |
+|---|---|---|
+| `OA_ML_KEY` | none | Requests need `Authorization: Bearer <key>`. Set it whenever others can reach the server. |
+| `OA_ML_ALLOWED_HOSTS` | none | Hosts on private addresses to fetch files from as well, separated by commas. `*.example.com` works. |
+| `OA_ML_OFFLINE` | off | Never download models. Tasks whose model is missing are not offered. |
+| `OA_ML_DEVICE` | `auto` | `cpu`, `cuda`, `cuda:1` or `mps` |
+| `OA_ML_MODELS_DIR` | `~/.cache/openannotate-ml` | Where models are kept |
+
+Without internet access: run `openannotate-ml download` elsewhere, copy the models folder, and
+set `OA_ML_OFFLINE=1`. `openannotate-ml models` lists everything that can be chosen.
+
+Models load at first use. When memory runs short, the one idle for longest is unloaded. Requests
+wait their turn, and a long video lets clicks through between its frames.
+
+## Connect your own model
+
+[`examples/custom_model.py`](examples/custom_model.py) is a complete server in under 50 lines.
+Copy it, put your model in `find()`, and say in `capabilities()` what it does.
+
+```bash
+OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync uvicorn examples.custom_model:app --port 8091
+```
+
+Three rules:
+
+- Coordinates are pixels of the original image, times are milliseconds.
+- `class_id` is the id from the request, not the name of the class.
+- Raise `HTTPException(422, "what is wrong")` when you cannot answer. People see the text.
+
+A model that also takes `prompt.examples`, boxes around things to find more of, says so with
+`by_example`. "Find the rest" in the editor then asks it.
+
+Any language works: only the three requests matter. In Python, `create_app` checks requests and
+the key, and `Files` fetches images safely and keeps them.
+
+## SAM 3, if you have its weights
+
+[`examples/sam3.py`](examples/sam3.py) answers with SAM 3 of Meta: it finds things by name and by
+example, with outlines, and follows them through videos. The weights come from Meta, under a
+license of its own that is not an open-source license. You read and accept it yourself; nothing
+here downloads them.
+
+```bash
+hf download facebook/sam3 --local-dir sam3     # after you accepted the license on its page
+SAM3=sam3 OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync uvicorn examples.sam3:app --port 8092
+```
+
+Then connect `http://localhost:8092` as a model. The example is tested with a small model of the
+same architecture and random weights, not with the weights of Meta, so we cannot say how good or
+how fast it is.
+
+## Work on it
+
+```bash
+just test-ml        # from the top of the repository; needs no models and no internet
+```

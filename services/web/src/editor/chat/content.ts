@@ -1,0 +1,215 @@
+/** What a chat item holds, cut into the parts that people read and judge one after the other. */
+import type { Question } from "../types";
+
+export interface ToolCall {
+  id?: string | null;
+  function?: { name?: string; arguments?: unknown };
+}
+export type Piece = Record<string, unknown> & { type?: string };
+export interface Message {
+  role: "system" | "developer" | "user" | "assistant" | "tool";
+  content?: string | Piece[] | null;
+  tool_calls?: ToolCall[] | null;
+  tool_call_id?: string | null;
+  name?: string | null;
+}
+export interface Response {
+  id: string;
+  content?: string | Piece[] | null;
+  messages?: Message[] | null;
+}
+export interface Source {
+  title?: string | null;
+  text: string;
+  url?: string | null;
+}
+export interface ChatContent {
+  /** What to talk about with a model. An empty one leaves it to the person. */
+  topic: string | null;
+  messages: Message[];
+  responses: Response[];
+  context: Source[];
+  reference: string | null;
+}
+
+export function readContent(raw: Record<string, unknown> | null): ChatContent {
+  const { topic, messages, responses, context, reference } = (raw ?? {}) as Partial<ChatContent>;
+  return {
+    topic: topic ?? null,
+    messages: messages ?? [],
+    responses: responses ?? [],
+    context: context ?? [],
+    reference: reference || null,
+  };
+}
+
+/** What to talk about, when nobody has said anything yet. Null when there is something to read. */
+export const openTopicOf = ({ topic, messages, responses }: ChatContent): string | null =>
+  messages.length || responses.length ? null : topic?.trim() || "A free conversation";
+
+/**
+ * The text of a message that offsets of spans count in, as the exporters read it (plain_text in
+ * formats/language.py). null when it holds images or other parts, where words cannot be marked.
+ */
+export function plainText(content: Message["content"]): string | null {
+  if (!content || typeof content === "string") return content || "";
+  const texts = content.map((p) => p.text);
+  return texts.every((t) => typeof t === "string") ? texts.join("\n") : null;
+}
+
+/** The text that a target such as "messages/2" names. */
+export function textAt(content: ChatContent, target: string): string {
+  const [list, at = ""] = target.split("/");
+  if (list === "messages") return plainText(content.messages[Number(at)]?.content) ?? "";
+  if (list === "context") return content.context[Number(at)]?.text ?? "";
+  return plainText(content.responses.find((r) => r.id === at)?.content) ?? "";
+}
+
+/** The address of a video among the pieces of a message, or nothing. */
+export function videoIn(piece: Piece): string | undefined {
+  const video = piece.video_url as { url?: string } | string | undefined;
+  return typeof video === "object" ? video.url : video;
+}
+
+/** The videos of the responses in the same order, when every response is one. */
+export function clipsIn(order: Response[]): Clip[] | null {
+  const clips = order.flatMap(({ id, content }) => {
+    const url = Array.isArray(content) && content.length === 1 ? videoIn(content[0]!) : undefined;
+    return url ? [{ id, url }] : [];
+  });
+  return clips.length > 0 && clips.length === order.length ? clips : null;
+}
+export interface Clip {
+  /** The id of the response. */
+  id: string;
+  url: string;
+}
+
+/** Everything a message says in words, for first lines and sizes. */
+export function wordsOf(message: Message): string {
+  const { content } = message;
+  if (!content || typeof content === "string") return content || "";
+  return content.map((p) => (typeof p.text === "string" ? p.text : "")).join("\n");
+}
+
+const ROLES: Record<Message["role"], string> = {
+  system: "System prompt",
+  developer: "Developer instructions",
+  user: "User",
+  assistant: "Assistant",
+  tool: "Tool result",
+};
+/** Who speaks: the name of an agent, a person or a tool, or else the role. */
+export const speakerOf = (message: Message): string => message.name || ROLES[message.role];
+
+/** Everybody with a name, in the order they first speak. Empty when nobody has one. */
+export function namesIn(messages: Message[]): string[] {
+  return [...new Set(messages.flatMap((m) => (m.name && m.role !== "tool" ? [m.name] : [])))];
+}
+
+/** A message and the results of the tools it called, which nobody can judge apart. */
+export interface Step {
+  /** The place of the message in the item, as in "messages/4". */
+  index: number;
+  message: Message;
+  results: { index: number; message: Message }[];
+}
+
+export function stepsOf(messages: Message[]): Step[] {
+  const steps: Step[] = [];
+  messages.forEach((message, index) => {
+    const last = steps.at(-1);
+    if (message.role === "tool" && last?.message.tool_calls?.length) {
+      last.results.push({ index, message });
+    } else steps.push({ index, message, results: [] });
+  });
+  return steps;
+}
+
+/** Results by the call they answer. Without ids they answer the calls in order. */
+export function resultOf(step: Step, call: number): Step["results"][number] | undefined {
+  const id = step.message.tool_calls?.[call]?.id;
+  const found = id ? step.results.find((r) => r.message.tool_call_id === id) : undefined;
+  return found ?? (step.results[call]?.message.tool_call_id ? undefined : step.results[call]);
+}
+
+/**
+ * Puts responses in the order that the server chose for this task. It is random, so that over
+ * many tasks no response gains from standing first, and the same for everybody on the task.
+ */
+export function asShown<T extends { id: string }>(responses: T[], ids: string[]): T[] {
+  return [...responses].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+}
+
+export const letter = (index: number): string => String.fromCharCode(65 + index);
+
+const SHORT = 300; // characters of a reference that fits on a line or two
+/** A reference that needs no place of its own, such as the result of a calculation. */
+export const isShort = ({ context, reference }: ChatContent): boolean =>
+  !context.length && !!reference && reference.length <= SHORT;
+
+/** How many texts there are to read beside the conversation. */
+export const documentsIn = (content: ChatContent): number =>
+  content.context.length + (content.reference && !isShort(content) ? 1 : 0);
+
+/** The letters of the two responses a preference compares: the first two of the item. */
+export function comparedIn(content: ChatContent, order: Response[]): [string, string] | null {
+  const [first, second] = content.responses.map((r) => letter(order.indexOf(r)));
+  return first && second ? [first, second] : null;
+}
+
+/**
+ * Preferences are stored in the order of the item. On screen the scale runs from A to B, so it
+ * is turned around when the first response of the item stands second.
+ */
+export const turned = (value: number, compared: [string, string]): number =>
+  compared[0] < compared[1] ? value : 0 - value;
+
+/** Something with its own questions: a step, a document, a response, or the item as a whole. */
+export interface Part {
+  /** What answers name as their target; "item" for the whole. */
+  id: string;
+  name: string;
+  questions: Asked[];
+}
+export interface Asked {
+  key: string;
+  question: Question;
+  target?: string;
+}
+
+/** The parts in the order people go through them. The whole item comes last. */
+export function partsOf(content: ChatContent, order: Response[], questions: Question[]): Part[] {
+  const part = (id: string, name: string, scope: Question["scope"]): Part => ({
+    id,
+    name,
+    questions: questions
+      .filter((q) => (q.scope ?? "item") === scope)
+      .map((question) =>
+        scope === "item"
+          ? { key: question.id, question }
+          : { key: `${question.id}@${id}`, question, target: id },
+      ),
+  });
+  const parts = stepsOf(content.messages).map((step, i) => ({
+    ...part(`messages/${step.index}`, `Step ${i + 1}`, "message"),
+    ...(step.message.role !== "assistant" && { questions: [] }),
+  }));
+  parts.push(
+    ...content.context.map((_, i) => part(`context/${i}`, `Document ${i + 1}`, "context")),
+  );
+  parts.push(...order.map((r, i) => part(`responses/${r.id}`, letter(i), "response")));
+  const whole = part("item", "Conclusion", "item");
+  return whole.questions.length ? [...parts, whole] : parts;
+}
+
+/** Reads text as JSON when it holds an object or a list. */
+export function asJson(text: unknown): object | null {
+  if (typeof text === "object") return text;
+  if (typeof text !== "string" || !/^\s*[[{]/.test(text)) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}

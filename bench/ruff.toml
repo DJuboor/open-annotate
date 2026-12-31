@@ -1,0 +1,3 @@
+# Mostly SQL and tables, which read better in long lines.
+line-length = 120
+lint.select = ["E", "F", "I", "UP", "B", "SIM"]

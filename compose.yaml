@@ -1,0 +1,149 @@
+# OpenAnnotate on one machine: docker compose up --detach --wait, then open http://localhost:8080
+#
+# This file is all you need. Settings go into a file named .env next to it; .env.example shows the
+# common ones, and every variable in services/api/openannotate_server/config.yaml works there, but
+# for OA_INLINE_WORKER: the worker below runs the jobs.
+
+name: openannotate
+
+# A log is thrown away from its beginning when it has 150 MB, so none can fill the disk.
+x-logs: &logs
+  driver: json-file
+  options: {max-size: 50m, max-file: "3"}
+
+x-server: &server
+  image: ${OA_IMAGE:-ghcr.io/djuboor/open-annotate:latest}
+  restart: unless-stopped
+  logging: *logs
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    # The database is reached through a socket in a shared volume. It is not on any network, so
+    # there is no password to choose, leak or rotate. Another one in .env takes its place.
+    DATABASE_URL: ${DATABASE_URL:-postgresql://openannotate@/openannotate?host=/var/run/postgresql}
+    OA_PUBLIC_URL: ${OA_PUBLIC_URL:-http://localhost:${OA_PORT:-8080}}
+    # Where models in containers fetch files. For a model server on another machine, set the address
+    # of this app as that machine reaches it.
+    OA_INTERNAL_URL: ${OA_INTERNAL_URL:-http://app:8080}
+    OA_INLINE_WORKER: "false"
+    # Believe the client address that a proxy on a private network reports. See OA_BIND in
+    # .env.example for when there is no proxy.
+    FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8}
+  volumes:
+    - data:/data
+    - temporary:/tmp
+    - socket:/var/run/postgresql
+  extra_hosts: ["host.docker.internal:host-gateway"] # models on this machine, outside of Docker
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 45s
+
+services:
+  db:
+    image: ${OA_POSTGRES_IMAGE:-pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7}
+    restart: unless-stopped
+    logging: *logs
+    network_mode: none
+    environment:
+      POSTGRES_USER: openannotate
+      POSTGRES_DB: openannotate
+      POSTGRES_HOST_AUTH_METHOD: trust # only containers that mount the socket volume get here
+    # Postgres assumes a machine with 128 MB to spare unless it is told otherwise. These suit 4 to
+    # 8 GB; on a larger one, give it a quarter and three quarters of the memory in .env.
+    command: >-
+      postgres
+      -c listen_addresses=localhost
+      -c shared_buffers=${OA_POSTGRES_SHARED_BUFFERS:-1GB}
+      -c effective_cache_size=${OA_POSTGRES_CACHE_SIZE:-3GB}
+      -c work_mem=16MB
+      -c maintenance_work_mem=256MB
+      -c max_wal_size=4GB
+      -c checkpoint_completion_target=0.9
+      -c wal_compression=lz4
+      -c random_page_cost=1.1
+      -c effective_io_concurrency=200
+    shm_size: 1gb # parallel queries and vector index builds use it
+    volumes:
+      - database:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+    healthcheck:
+      # Over TCP, because the server that only prepares a new database answers on the socket too.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, openannotate, -d, openannotate]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+      start_interval: 1s
+    stop_grace_period: 1m
+
+  app:
+    <<: *server
+    command: [up, --host, 0.0.0.0, --port, "8080", --workers, "${OA_WEB_PROCESSES:-2}"]
+    ports:
+      - ${OA_BIND:-127.0.0.1}:${OA_PORT:-8080}:8080
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Imports, exports, video processing. More of them: docker compose up --detach --scale worker=3
+  worker:
+    <<: *server
+    command: [worker]
+    healthcheck:
+      # It serves no address to check, and Docker restarts it when it ends. This always passes: up to
+      # Docker 28, Compose refuses to wait for a container whose check is switched off.
+      test: [CMD, "true"]
+      interval: 1h
+      start_period: 1m
+      start_interval: 1s
+    depends_on:
+      app:
+        condition: service_healthy
+
+  # Models that suggest labels: set COMPOSE_PROFILES=models in .env, then connect
+  # http://models:8090 on the Models page. compose.gpu.yaml gives it an NVIDIA GPU.
+  models:
+    profiles: [models]
+    image: ${OA_MODELS_IMAGE:-ghcr.io/djuboor/open-annotate-models:latest}
+    restart: unless-stopped
+    logging: *logs
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Files come from the app, which has a private address here. In .env, name your own storage
+      # when it has one too.
+      OA_ML_ALLOWED_HOSTS: app,${OA_ML_ALLOWED_HOSTS:-}
+    volumes:
+      - models:/models
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # HTTPS with a certificate from Let's Encrypt: set OA_PUBLIC_URL to the https:// address and
+  # COMPOSE_PROFILES=https in .env. Several profiles are separated by commas. Let's Encrypt has to
+  # reach the name from the internet. Another name needs a proxy of your own instead.
+  https:
+    profiles: [https]
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    logging: *logs
+    command: [caddy, reverse-proxy, --from, "${OA_PUBLIC_URL:-https://localhost}", --to, "app:8080"]
+    ports:
+      - 80:80
+      - 443:443
+      - 443:443/udp
+    volumes:
+      - certificates:/data
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  database:
+  socket:
+  data:
+  temporary:
+  models:
+  certificates:

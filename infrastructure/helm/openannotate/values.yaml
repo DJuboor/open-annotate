@@ -1,0 +1,121 @@
+# As it is, this installs a complete trial: the app, a small Postgres and a volume for files.
+# For production, see ../README.md: give it your own Postgres through existingSecret, and a bucket
+# through storage.url. Then web and worker can have as many replicas as you need.
+
+# Where people reach the app. Links in mails and secure cookies depend on it.
+publicUrl: http://localhost:8080
+
+image:
+  repository: ghcr.io/djuboor/open-annotate
+  tag: "" # the version of the chart when empty
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# A Secret of yours whose keys are environment variables. It must hold DATABASE_URL and
+# OA_SECRET_KEY, and may hold others, such as OA_SMTP_URL. Required when postgres.enabled is false.
+existingSecret: ""
+
+# More settings, by the environment variable that services/api/openannotate_server/config.yaml
+# names. Not for passwords.
+env: {}
+
+storage:
+  # s3://bucket, gs://bucket or az://container. Empty keeps files on a volume.
+  url: ""
+  region: us-east-1
+  # For a store that is not Amazon's, such as Ceph or MinIO.
+  endpoint: ""
+  # Stream files through the app, for buckets that browsers cannot reach.
+  proxy: false
+  # The volume, when url is empty. One pod can use it, unless its access mode is ReadWriteMany.
+  volume:
+    size: 50Gi
+    storageClass: ""
+    accessMode: ReadWriteOnce
+
+web:
+  replicas: 1 # ignored with autoscaling
+  processes: 2 # each uses up to one processor and 20 database connections
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 2Gi }
+
+# Imports, exports, video processing. With files on a ReadWriteOnce volume there is no separate
+# worker: the web pod runs the jobs, because nothing else can reach the files.
+worker:
+  replicas: 1
+  concurrency: 4 # jobs at once in each replica
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 4Gi }
+  # Space for the videos and archives that a job works on.
+  temporarySpace: 20Gi
+
+# For IAM roles for service accounts, set the annotation eks.amazonaws.com/role-arn.
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 80
+
+# The host is that of publicUrl.
+ingress:
+  enabled: false
+  className: ""
+  annotations:
+    # Without these, nginx refuses files of more than 1 MB.
+    nginx.ingress.kubernetes.io/proxy-body-size: "0"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+  # The Secret with the certificate, for example the one that cert-manager writes.
+  tlsSecret: ""
+
+podDisruptionBudget:
+  enabled: true # applies once there are several web replicas
+
+# A Postgres for trials. It has no backups and no replica.
+postgres:
+  enabled: true
+  image: pgvector/pgvector:0.8.7-pg17-trixie
+  size: 20Gi
+  storageClass: ""
+  # Keep these three in proportion: a quarter and three quarters of the memory limit.
+  sharedBuffers: 1GB
+  effectiveCacheSize: 3GB
+  resources:
+    requests: { cpu: 500m, memory: 2Gi }
+    limits: { memory: 4Gi }
+
+# The model server that suggests labels. Connect its address on the Models page of the app.
+models:
+  enabled: false
+  image: "" # that of the app with -models added, for the hardware chosen here
+  gpu: 1 # how many; 0 runs on processors, which is slow
+  # OA_ML_* settings, see services/ml/README.md.
+  env: {}
+  volumeSize: 20Gi # for the models it downloads
+  storageClass: ""
+  resources:
+    requests: { cpu: "2", memory: 8Gi }
+    limits: { memory: 16Gi }
+  nodeSelector: {}
+  tolerations:
+    - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+
+# Where the web and worker pods run.
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}

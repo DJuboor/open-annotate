@@ -1,0 +1,267 @@
+/** Labels that a model made: how many are left to check, and asking a model for more. */
+import { LoaderCircle, Sparkles } from "lucide-react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { api, http, type Schemas } from "@/api/client";
+import { cn } from "@/lib/cn";
+import { plural } from "@/lib/format";
+import { useShortcuts } from "@/lib/shortcuts";
+import { useProjectQuery } from "@/shell/project";
+import {
+  Button,
+  CopyButton,
+  IconButton,
+  Markdown,
+  messageOf,
+  Notice,
+  Popover,
+  Segmented,
+  Select,
+  Swatch,
+  Textarea,
+} from "@/ui";
+import type { Projection } from "../canvas/board";
+import { useClasses, useEditor, useSession } from "../context";
+import { useEditorActions } from "../Frame";
+import { isSuggestion, type Label, newId } from "../types";
+import { isKnown, madeIn, type Offer, offersFor, seenIn } from "./suggest";
+
+/** Where somebody is in the item, for models that look at only one page or a part of a recording. */
+type Place = Pick<Schemas["Prompt"], "frame" | "page" | "start_ms" | "end_ms">;
+
+/** What was asked last, because the next task mostly needs the same. */
+const last = { offer: "", scope: "all" as "all" | "one", words: "" };
+
+/** The part on the screen, of a picture too large for a model. */
+type Part = () => NonNullable<Schemas["PredictIn"]["part"]>;
+
+interface Where {
+  place?: () => Place;
+  part?: Part;
+  /** The picture on the screen, where the item has many of them that share their labels. */
+  picture?: () => Projection;
+}
+
+export function Suggestions(where: Where) {
+  const session = useSession();
+  const labels = useEditor((s) => s.labels);
+  const readOnly = useEditor((s) => s.readOnly);
+  const offers = useOffers();
+  const isReview = session.stage === "review";
+  const open = useMemo(
+    () =>
+      [...labels.values()].filter(
+        // A reviewer looks at every answer anyway.
+        (l) => isSuggestion(l) && !(isReview && l.kind === "answer"),
+      ),
+    [labels, isReview],
+  );
+  if (readOnly || (!open.length && !offers.length)) return null;
+  return (
+    <div className="flex min-h-12 shrink-0 items-center gap-2 border-b py-2 pr-2.5 pl-3.5">
+      {open.length > 0 && (
+        <>
+          <span className="min-w-0 flex-1 text-ink-2">
+            {plural(open.length, "suggestion")} to check
+          </span>
+          <Button size="xs" onClick={() => session.remove(open.map((l) => l.id))}>
+            Remove all
+          </Button>
+        </>
+      )}
+      {offers.length > 0 && <AskModel offers={offers} {...where} isSmall={open.length > 0} />}
+    </div>
+  );
+}
+
+function useOffers(): Offer[] {
+  const { permissions, trial } = useEditorActions();
+  const readOnly = useEditor((s) => s.readOnly);
+  const { project, item, label_schema } = useEditor((s) => s.workspace);
+  const { data: detail } = useProjectQuery(trial ? undefined : project.id);
+  const { data: models } = api.useQuery(
+    "get",
+    "/orgs/{org_id}/models",
+    { params: { path: { org_id: detail?.org_id ?? "" } } },
+    {
+      enabled: !readOnly && permissions.includes("task.annotate") && !!detail,
+      staleTime: 60_000,
+      retry: false,
+    },
+  );
+  return useMemo(
+    () => offersFor(models ?? [], item.modality, label_schema),
+    [models, item.modality, label_schema],
+  );
+}
+
+function AskModel({
+  offers,
+  place,
+  part,
+  picture,
+  isSmall,
+}: Where & {
+  offers: Offer[];
+  isSmall: boolean;
+}) {
+  const session = useSession();
+  const [isOpen, setOpen] = useState(false);
+  const [key, setKey] = useState(last.offer);
+  const [scope, setScope] = useState(last.scope);
+  const [words, setWords] = useState(last.words);
+  const [isBusy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ tone: "info" | "bad"; text: string } | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
+  const asking = useRef<AbortController | null>(null);
+  useEffect(() => () => asking.current?.abort(), []);
+  useShortcuts([
+    { keys: "shift+g", label: "Ask a model", group: "Editing", run: () => setOpen(true) },
+  ]);
+  const classes = useClasses();
+  const active = classes.get(useEditor((s) => s.activeClass) ?? "");
+  const offer = offers.find((o) => o.key === key) ?? offers[0]!;
+  const markable = [...classes.values()].filter((c) => c.kinds.length).length;
+  const canDoActive = !!active && offer.classIds.includes(active.id);
+  const canAsk = !isBusy && (offer.task !== "chat" || words.trim() !== "");
+
+  const ask = async () => {
+    if (!canAsk) return;
+    Object.assign(last, { offer: offer.key, scope, words });
+    const here = picture?.(); // the video may go on until the answer is there
+    const controller = new AbortController();
+    asking.current = controller;
+    setBusy(true);
+    setProblem(null);
+    setSaid(null);
+    try {
+      const { data } = await http.POST("/tasks/{task_id}/predict", {
+        params: { path: { task_id: session.state.workspace.task.id } },
+        body: {
+          model_connection_id: offer.modelId,
+          task: offer.task,
+          class_ids: scope === "one" && canDoActive ? [active.id] : [],
+          prompt: { points: [], ...place?.(), text: (offer.words && words.trim()) || null },
+          part: part?.(),
+        },
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      const labels = here ? seenIn(here, session.state.labels) : session.state.labels;
+      const found = data!.annotations as unknown as Label[];
+      const fresh = found.filter((l) => !isKnown(l, labels));
+      session.change((draft) => {
+        for (const label of here ? fresh.map((l) => madeIn(here, l)) : fresh)
+          draft.put({ ...label, id: newId(), source: "model", edited: false } as Label);
+      });
+      if (data!.text) setSaid(data!.text);
+      if (fresh.length) {
+        if (!data!.text) setOpen(false); // how many there are is written next to the button
+      } else if (!data!.text) {
+        const nothing = offer.task === "classify" ? "It answered nothing new" : "It found nothing";
+        setProblem({
+          tone: "info",
+          text: found.length ? "Everything it found is labeled already" : nothing,
+        });
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setProblem({ tone: "bad", text: messageOf(error) });
+      setOpen(true);
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.shiftKey) return;
+    event.preventDefault();
+    void ask();
+  };
+
+  return (
+    <Popover
+      open={isOpen}
+      onOpenChange={setOpen}
+      align={isSmall ? "end" : "start"}
+      className="w-72 space-y-3"
+      trigger={
+        isSmall ? (
+          <IconButton
+            icon={isBusy ? LoaderCircle : Sparkles}
+            label="Ask a model"
+            keys="shift+g"
+            size="xs"
+            className={cn(isBusy && "[&_svg]:animate-spin")}
+          />
+        ) : (
+          <Button size="xs" icon={Sparkles} loading={isBusy}>
+            Ask a model
+          </Button>
+        )
+      }
+    >
+      {offers.length > 1 ? (
+        <Select
+          aria-label="Model"
+          size="sm"
+          className="w-full"
+          value={offer.key}
+          onChange={setKey}
+          options={offers.map((o) => ({ value: o.key, label: o.name, description: o.does }))}
+        />
+      ) : (
+        <p className="truncate font-medium">{offer.name}</p>
+      )}
+      <p className="text-caption text-ink-3">
+        {offer.does}.
+        {part && " This picture is too large for it, so it gets what is on the screen."}
+      </p>
+      {canDoActive && (
+        <Segmented
+          aria-label="Classes"
+          className="flex w-full"
+          value={scope}
+          onChange={setScope}
+          options={[
+            {
+              value: "all",
+              label:
+                offer.classIds.length < markable
+                  ? `${offer.classIds.length} of ${markable} classes`
+                  : "All classes",
+            },
+            {
+              value: "one",
+              label: (
+                <>
+                  <Swatch color={active.color} />
+                  <span className="max-w-24 truncate">{active.name}</span>
+                </>
+              ),
+            },
+          ]}
+        />
+      )}
+      {offer.words && (
+        <Textarea
+          aria-label={offer.words}
+          placeholder={offer.words}
+          rows={2}
+          maxLength={2000}
+          value={words}
+          onChange={(e) => setWords(e.target.value)}
+          onKeyDown={onKeyDown}
+        />
+      )}
+      {said && (
+        <div className="max-h-64 space-y-2 overflow-y-auto rounded-sm bg-hover p-3">
+          <Markdown>{said}</Markdown>
+          <CopyButton text={said} size="xs" />
+        </div>
+      )}
+      {problem && <Notice tone={problem.tone}>{problem.text}</Notice>}
+      <Button size="sm" className="w-full" loading={isBusy} disabled={!canAsk} onClick={ask}>
+        Ask
+      </Button>
+    </Popover>
+  );
+}

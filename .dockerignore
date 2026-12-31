@@ -1,0 +1,14 @@
+# Only what the image is built from.
+*
+!services/api/pyproject.toml
+!services/api/uv.lock
+!services/api/README.md
+!services/api/openannotate_server
+!services/web
+services/api/openannotate_server/web
+**/__pycache__
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+**/.env*

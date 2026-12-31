@@ -1,0 +1,217 @@
+/** Every key of the audio editor. Letters also work while typing, with Ctrl (Mac) or Alt held. */
+import { isMac, type Shortcut, useShortcuts } from "@/lib/shortcuts";
+import { toast } from "@/ui";
+import { useEditor, useSession } from "../context";
+import { digitsOf, useClassRows, useClassTree } from "../panels/classList";
+import { usePartKeys } from "./usePartKeys";
+import { useTape, useTapeState } from "./useTape";
+import type { Wave } from "./wave";
+
+/** Works alone, and with hold while somebody types. */
+const both = (keys: string, label: string, group: string, run: () => void, repeat = false) => [
+  { keys, label, group, run, repeat },
+  { keys: `hold+${keys}`, run, repeat, inFields: true },
+];
+
+export function Keys({ wave }: { wave: Wave | null }) {
+  const tape = useTape();
+  const session = useSession();
+  const readOnly = useEditor((s) => s.readOnly);
+  const rows = useClassRows();
+  const hasChannels = useTapeState((s) => s.channels.length > 0);
+  const { parts } = tape;
+  const marking = `Marking (while typing, with ${isMac ? "Control" : "Alt"})`;
+  const playing = `Playing (while typing, with ${isMac ? "Control" : "Alt"})`;
+
+  const numbered = tape.numbered.size > 0;
+  // Whoever knows the numbers of a team can use them before the list shows them.
+  const digits = digitsOf(useClassTree());
+  const unlisted = tape.classes.flatMap(({ id }) =>
+    tape.numbered.has(id) && !rows.some((r) => r.item.id === id && r.digit)
+      ? { id, digit: digits.get(id) }
+      : [],
+  );
+  const nextSpeaker = () => {
+    const next = rows.find((r) => r.isNext);
+    if (next) return session.pickClass(next.item.id);
+    const active = rows.find((r) => r.item.id === session.state.activeClass);
+    if (active?.count || !active || !tape.numbered.has(active.item.id))
+      toast("Everybody has been used. Whoever manages the project can allow more in the schema.");
+  };
+
+  const edge = (keys: string, label: string, which: "start" | "end", by: number): Shortcut[] => [
+    ...both(keys, label, marking, () => tape.nudge(which, by), true),
+    ...both(`shift+${keys}`, "", marking, () => tape.nudge(which, by * 10), true).map((s) => ({
+      ...s,
+      label: undefined,
+    })),
+  ];
+
+  useShortcuts([
+    {
+      keys: "tab",
+      label: "Play or pause, also while typing",
+      group: playing,
+      inFields: true,
+      run: () => tape.toggle(),
+    },
+    { keys: "space", label: "Play or pause", group: playing, run: () => tape.toggle() },
+    {
+      keys: "shift+tab",
+      label: "Back two seconds, also while typing",
+      group: playing,
+      inFields: true,
+      repeat: true,
+      run: () => tape.skip(-2000),
+    },
+    ...(hasChannels
+      ? [
+          ...both("e", "Hear the next channel alone, then all again", playing, () =>
+            tape.nextChannel(),
+          ),
+          ...both("shift+e", "Hear all channels", playing, () => tape.listenTo(null)),
+        ]
+      : []),
+    ...both("o", "Slower", playing, () => tape.faster(-1)),
+    ...both("p", "Faster", playing, () => tape.faster(1)),
+    {
+      keys: "arrowleft",
+      label: "Back one second",
+      group: playing,
+      repeat: true,
+      run: () => tape.step(-1000),
+    },
+    {
+      keys: "arrowright",
+      label: "Forward one second",
+      group: playing,
+      repeat: true,
+      run: () => tape.step(1000),
+    },
+    { keys: "shift+arrowleft", repeat: true, run: () => tape.step(-100) },
+    { keys: "shift+arrowright", repeat: true, run: () => tape.step(100) },
+    { keys: "f", label: "Show the whole recording", group: "View", run: () => tape.showAll() },
+    {
+      keys: ["+", "="],
+      label: "Zoom in",
+      group: "View",
+      repeat: true,
+      run: () => tape.zoom(1.5),
+    },
+    { keys: "-", label: "Zoom out", group: "View", repeat: true, run: () => tape.zoom(1 / 1.5) },
+    {
+      keys: "t",
+      label: "Spectrogram",
+      group: "View",
+      run: () => tape.set({ spectrum: !tape.state.spectrum }),
+    },
+    {
+      keys: "escape",
+      run: () => {
+        if (wave?.cancel()) return;
+        if (tape.state.draft !== null) tape.setDraft(null);
+        else session.select([]);
+      },
+    },
+  ]);
+
+  usePartKeys(parts, readOnly);
+
+  // A recording that people only answer questions about has no segments.
+  useShortcuts(
+    [
+      ...both("k", "Play the selected segment", playing, () => tape.playSelected()),
+      ...both("l", "Repeat the selected segment", playing, () => tape.toggleLoop()),
+      {
+        keys: "arrowdown",
+        label: "Next segment (while typing, with Alt)",
+        group: "Finding the way",
+        repeat: true,
+        run: () => tape.go(1),
+      },
+      {
+        keys: "arrowup",
+        label: "Previous segment (while typing, with Alt)",
+        group: "Finding the way",
+        repeat: true,
+        run: () => tape.go(-1),
+      },
+      { keys: "alt+arrowdown", inFields: true, repeat: true, run: () => tape.go(1) },
+      { keys: "alt+arrowup", inFields: true, repeat: true, run: () => tape.go(-1) },
+      {
+        keys: "enter",
+        label: "Type; when done, go on and play the next segment",
+        group: "Finding the way",
+        run: () => tape.enter(),
+      },
+      {
+        keys: "shift+f",
+        label: "Zoom to the selection",
+        group: "View",
+        run: () => tape.showSelection(),
+      },
+      {
+        keys: "mod+a",
+        label: "Select all",
+        group: "View",
+        run: () => tape.selectAll(),
+      },
+    ],
+    tape.isMarked,
+  );
+
+  useShortcuts(
+    [
+      ...both("a", "Start a segment at the playhead", marking, () => tape.begin()),
+      ...both("d", "End it at the playhead", marking, () => tape.end()),
+      ...both("h", "Label the sound at the playhead", marking, () => tape.labelHere()),
+      ...both("w", "Correct the word you just heard; Enter goes on", marking, () => tape.correct()),
+      ...(numbered ? both("n", "The next speaker", marking, nextSpeaker) : []),
+      ...both("s", "Split at the playhead", marking, () => tape.split()),
+      {
+        keys: "alt+enter",
+        label: "Split at the text cursor",
+        group: marking,
+        inFields: true,
+        run: () => tape.splitAtCursor(),
+      },
+      ...both("j", "Join with the next segment of its class", marking, () => tape.join()),
+      ...both("shift+a", "Move the start to the playhead", marking, () => tape.moveEdge("start")),
+      ...both("shift+d", "Move the end to the playhead", marking, () => tape.moveEdge("end")),
+      ...edge("z", "Start 10 ms earlier, with Shift 100 ms", "start", -10),
+      ...edge("x", "Start 10 ms later, with Shift 100 ms", "start", 10),
+      ...edge("v", "End 10 ms earlier, with Shift 100 ms", "end", -10),
+      ...edge("b", "End 10 ms later, with Shift 100 ms", "end", 10),
+      {
+        keys: "m",
+        label: "Snap to sounds and other edges",
+        group: marking,
+        run: () => tape.set({ snap: !tape.state.snap }),
+      },
+      ...unlisted.flatMap(({ id, digit }) =>
+        digit
+          ? [
+              { keys: digit, run: () => session.pickClass(id) },
+              { keys: `hold+${digit}`, inFields: true, run: () => session.pickClass(id) },
+            ]
+          : [],
+      ),
+      ...rows.flatMap(({ item, digit }) =>
+        digit
+          ? { keys: `hold+${digit}`, inFields: true, run: () => session.pickClass(item.id) }
+          : [],
+      ),
+    ],
+    !readOnly && tape.isMarked && !parts,
+  );
+  useShortcuts(
+    [
+      ...(parts
+        ? []
+        : both("g", "Next sound without a label", "Finding the way", () => tape.goToUnlabeled())),
+      { keys: ["delete", "backspace"], label: "Delete", group: marking, run: () => tape.remove() },
+    ],
+    !readOnly && tape.isMarked,
+  );
+  return null;
+}
