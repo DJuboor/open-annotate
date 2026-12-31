@@ -139,7 +139,7 @@ export default defineConfig({
     outDir: "dist-site",
     target: "es2023",
     chunkSizeWarningLimit: 900,
-    rollupOptions: { input: ["site.html", "site-demo.html"] },
+    rollupOptions: { input: ["site.html", "site-demo.html", "demo.html"] },
   },
   worker: { format: "es" },
 });

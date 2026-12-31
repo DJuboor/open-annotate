@@ -76,7 +76,7 @@ build-web:
 pictures *names: build-web
     cd {{web}} && node pictures.mjs {{names}}
 
-# The public site while you work on it, at http://localhost:5200
+# The public site while you work on it, at http://localhost:5200, and its demo at /demo.html
 site: _site-files
     cd {{web}} && npx vite --config vite.site.config.ts --port 5200
 
@@ -85,8 +85,12 @@ site: _site-files
 build-site address="https://openannotate.org": _site-files
     cd {{web}} && OA_SITE_URL={{address}} npx vite build --config vite.site.config.ts
 
+# Go through the demo on the public site like a person. Needs just build-site before
+test-site *args:
+    cd {{web}} && npx playwright test --config playwright.site.config.ts {{args}}
+
 # Put the public site on openannotate.org (Cloudflare Pages). Needs `npx wrangler login` once
-publish-site: build-site
+publish-site: build-site test-site
     cd {{web}} && npx --yes wrangler@4 pages deploy dist-site --project-name openannotate --branch main --commit-dirty=true
 
 # The public demo as Cloudflare runs it, on this computer at http://localhost:8787. Needs Docker
@@ -102,9 +106,10 @@ _demo-pages:
     rm -rf infrastructure/demo/pages
     docker build --quiet --target pages --output infrastructure/demo/pages infrastructure/demo
 
-# Samples, the model and prices for the public site
+# Samples, the model and prices for the public site, and what its demo answers from
 _site-files:
     cd {{api}} && uv run python ../web/site-samples.py
+    cd {{web}} && node record-demo.mjs
 
 # Check the Helm chart, the Terraform and the cost model. Needs helm and terraform
 test-infra:

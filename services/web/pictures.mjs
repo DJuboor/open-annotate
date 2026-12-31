@@ -6,18 +6,13 @@
  *
  * PICTURES says what each one shows. A picture that cannot be taken stops the script.
  */
-import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { installation, OWNER, PASSWORD } from "./installation.mjs";
 
-const API = join(import.meta.dirname, "../api");
 const DOCS = join(import.meta.dirname, "../../docs/images");
 const SITE = join(import.meta.dirname, "src/site/phones");
-const PASSWORD = "password-for-pictures";
-const OWNER = "demo@example.com";
 const MOST_BYTES = 200_000;
 /** GitHub shows pictures 830 pixels wide, so text has to be large in a small window. */
 const WIDE = windowOf(1060, 680);
@@ -295,41 +290,6 @@ async function zoomToTheBow({ page }) {
   await touch("touchEnd", []);
 }
 
-// --- An installation with invented work --------------------------------------------------
-
-const port = await new Promise((resolve) => {
-  const probe = createServer().listen(0, "127.0.0.1", () => {
-    const { port } = probe.address();
-    probe.close(() => resolve(port));
-  });
-});
-const base = `http://127.0.0.1:${port}`;
-
-async function start(folder) {
-  const env = {
-    ...process.env,
-    DATABASE_URL: "",
-    OA_DATA_DIR: folder,
-    OA_PUBLIC_URL: base,
-    OA_LOG_LEVEL: "WARNING",
-  };
-  const options = { cwd: API, env, stdio: ["ignore", "ignore", "inherit"] };
-  const demo = ["run", "openannotate-server", "demo", "--password", PASSWORD];
-  if (spawnSync("uv", demo, options).status) throw new Error("The demo could not be made");
-  const server = spawn("uv", ["run", "openannotate-server", "up", "--port", `${port}`], options);
-  for (let i = 0; i < 120; i++) {
-    if (
-      await fetch(`${base}/readyz`).then(
-        (r) => r.ok,
-        () => false,
-      )
-    )
-      return server;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error("The server did not start");
-}
-
 // --- Taking pictures ---------------------------------------------------------------------
 
 /** Waits until nothing has loaded or moved for a second, counted from now. */
@@ -496,11 +456,10 @@ const wanted = process.argv.slice(2);
 const unknown = wanted.filter((name) => !PICTURES.some((p) => p.name === name));
 if (unknown.length) throw new Error(`There is no picture called ${unknown.join(" or ")}`);
 
-const data = mkdtempSync(join(tmpdir(), "pictures-"));
 mkdirSync(DOCS, { recursive: true });
-let server, browser;
+const { base, stop } = await installation();
+let browser;
 try {
-  server = await start(data);
   browser = await chromium.launch({ channel: "chromium" });
   for (const picture of PICTURES.filter((p) => !wanted.length || wanted.includes(p.name))) {
     const { name, phones, folder = DOCS } = picture;
@@ -516,10 +475,5 @@ try {
   }
 } finally {
   await browser?.close();
-  if (server) {
-    const ended = new Promise((resolve) => server.once("exit", resolve));
-    server.kill("SIGTERM");
-    await ended;
-  }
-  rmSync(data, { recursive: true, force: true });
+  await stop();
 }

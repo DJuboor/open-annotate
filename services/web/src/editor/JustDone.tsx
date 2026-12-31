@@ -5,6 +5,7 @@
 import { Check, CloudOff } from "lucide-react";
 import { useLocation } from "react-router";
 import { create, useStore } from "zustand";
+import { pathNow } from "@/lib/address";
 import { announce, TextButton } from "@/ui";
 import { waiting } from "./later";
 
@@ -32,7 +33,7 @@ export const carryDone = (at: string): void =>
 
 /** When a page is left: what was done stays only where it was meant to be seen. */
 export function leaveDone(): void {
-  if (useDone.getState().done?.at !== window.location.pathname) forgetDone();
+  if (useDone.getState().done?.at !== pathNow()) forgetDone();
 }
 
 export function useDoneHere(): Done | null {

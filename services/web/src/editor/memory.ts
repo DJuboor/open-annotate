@@ -30,7 +30,7 @@ export class MemoryTask {
     const { start, labels, submitted, version } = this;
     return {
       ...start,
-      task: { ...start.task, state: submitted ? "done" : "todo" },
+      task: { ...start.task, state: submitted ? "done" : start.task.state },
       work: start.work && { ...start.work, version, state: submitted ? "submitted" : "active" },
       annotations: [...labels.values()] as unknown as Workspace["annotations"],
     };

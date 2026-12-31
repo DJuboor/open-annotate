@@ -1,6 +1,12 @@
 import { useMemo } from "react";
 import { type Location, useLocation, useNavigate, useSearchParams } from "react-router";
 
+/** The path of the page that is open. In the demo on the public site it stands after a #. */
+export const pathNow = (): string => {
+  const { hash, origin, pathname } = window.location;
+  return hash.startsWith("#/") ? new URL(hash.slice(1), origin).pathname : pathname;
+};
+
 /** What becomes of a name in the address. A function makes it of the values the name has now. */
 type Change = string | string[] | null | undefined | ((now: string[]) => string[]);
 export type Changes = Record<string, Change>;

@@ -25,7 +25,7 @@ import {
 import { useNavigate, useParams } from "react-router";
 import { useStore } from "zustand";
 import { refresh } from "@/api/client";
-import { useAddress } from "@/lib/address";
+import { pathNow, useAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useMedia } from "@/lib/media";
@@ -341,7 +341,7 @@ function Answering({ project, work }: { project: Project; work: GridWork }) {
           if (failed.length) toastError(failed[0]);
           setPlace({ cursor: 0, anchor: 0 });
         }),
-      at: window.location.pathname,
+      at: pathNow(),
     });
   };
 

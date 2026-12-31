@@ -1,6 +1,6 @@
 /** Every address of the app. Pages load when somebody first goes there. */
 import type { ComponentType } from "react";
-import { createBrowserRouter, Outlet, type RouteObject } from "react-router";
+import { Outlet, type RouteObject } from "react-router";
 import { SignedIn } from "@/shell/me";
 import { NotFound, PageError } from "@/shell/PageError";
 import { ProjectLayout } from "@/shell/project";
@@ -17,7 +17,7 @@ const page = (
   ...(children && { children }),
 });
 
-export const router = createBrowserRouter([
+export const routes: RouteObject[] = [
   {
     errorElement: <PageError />,
     hydrateFallbackElement: <div />, // nothing flashes before the first page is there
@@ -128,4 +128,4 @@ export const router = createBrowserRouter([
         : []),
     ],
   },
-]);
+];

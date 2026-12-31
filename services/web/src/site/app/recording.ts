@@ -1,0 +1,101 @@
+/**
+ * What record-demo.mjs wrote down: the answers of an installation with invented work, under what was
+ * asked. Dates in it move along, so the last day of that work is always today.
+ */
+import type { Schemas } from "@/api/client";
+
+type Answers = Record<string, unknown>;
+
+/** What a project has beside its answers. */
+export interface InProject {
+  rows: Schemas["TaskRow"][];
+  /** The same tasks in the same order as cards, with the points of the map that they are at. */
+  cards: (Schemas["MapItem"] & { task: Schemas["MapTask"] })[];
+  /** The classes and questions that each task has labels of. */
+  classes: Record<string, string[]>;
+}
+/** What a dataset has beside its answers. */
+export interface InDataset {
+  rows: Schemas["ItemOut"][];
+  /** The items at the points of the map, where there is one. */
+  cards?: Schemas["MapItem"][];
+}
+/** What a search of a map found. */
+export type Search = Pick<Schemas["MapFound"], "closeness" | "best" | "named">;
+
+const DAY = 86_400_000;
+const HERE = new URL("recording/", document.baseURI).href;
+
+const files = new Map<string, Promise<Answers>>();
+
+/** Reads a file of the recording once. What is changed in it stays changed until the page is left. */
+export function recorded(name: string): Promise<Answers> {
+  const get = async (): Promise<Answers> => {
+    const answer = await fetch(`${HERE}${name}.json`);
+    if (!answer.ok) throw new TypeError(`${name} was not recorded`);
+    return JSON.parse(moved((await answer.text()).replaceAll("recording/files/", `${HERE}files/`)));
+  };
+  const reading = files.get(name) ?? get();
+  files.set(name, reading);
+  reading.catch(() => files.delete(name));
+  return reading;
+}
+
+const midnight = (moment: number): number => new Date(moment).setHours(0, 0, 0, 0);
+
+/** Moves every date around the time of the recording by the days since then. */
+function moved(text: string): string {
+  const at = Date.parse(/"recorded_at":"([^"]+)"/.exec(text)![1]!);
+  const now = Date.now();
+  const later = Math.round((midnight(now) - midnight(at)) / DAY) * DAY;
+  return text.replace(/"\d{4}-\d\d-\d\d(T[\d:.]+Z)?"/g, (quoted, time) => {
+    const moment = Date.parse(quoted.slice(1, -1));
+    // What stands on an invoice stays.
+    if (!(Math.abs(moment - at) < 90 * DAY)) return quoted;
+    if (!time) return `"${new Date(moment + later).toISOString().slice(0, 10)}"`;
+    // It was recorded later in the day than it is now. Nothing has happened in the future.
+    const isAhead = moment <= at && moment + later > now;
+    return `"${new Date(isAhead ? now - (at - moment) : moment + later).toISOString()}"`;
+  });
+}
+
+/** Parameters that say how much to send at once, or whose answer is the same without them. */
+const LEFT_OUT = new Set(["limit", "offset", "org_id", "open", "stage"]);
+
+/** The name under which record-demo.mjs keeps an answer. Days are counted from today. */
+function keyOf(path: string, query: URLSearchParams): string {
+  const today = midnight(Date.now());
+  const asked = [...query].flatMap(([name, value]) => {
+    if (LEFT_OUT.has(name) || value === "false" || !value) return [];
+    if (name !== "since" && name !== "until") return `${name}=${value}`;
+    const day = Date.parse(value.length === 10 ? `${value}T00:00` : value);
+    return `${name}=${Math.round((midnight(day) - today) / DAY)}`;
+  });
+  return asked.length ? `${path}?${asked.sort().join("&")}` : path;
+}
+
+const fileOf = (path: string): string => {
+  const [, kind, id = ""] = path.split("/");
+  if (kind === "projects" || kind === "datasets") return id.length === 36 ? id : "start";
+  return kind === "tasks" || kind === "items" ? `${kind}-${id.at(-1)}` : "start";
+};
+
+/** What was answered to this. undefined when nobody asked it. */
+export async function answerTo(path: string, query = new URLSearchParams()): Promise<unknown> {
+  const answers = await recorded(fileOf(path));
+  const key = keyOf(path, query);
+  if (key in answers) return answers[key];
+  // Of a period that was not recorded, what comes closest.
+  const days = /(since|until)=(-?\d+)/g;
+  const like = key.replace(days, "$1");
+  const from = (other: string) => [...other.matchAll(days)].map((d) => Number(d[2]));
+  const far = (other: string) =>
+    from(other).reduce((sum, n, i) => sum + Math.abs(n - from(key)[i]!), 0);
+  const [closest] = Object.keys(answers)
+    .filter((other) => like !== key && other.replace(days, "$1") === like)
+    .sort((a, b) => far(a) - far(b));
+  return closest && answers[closest];
+}
+
+export const projectOf = async (id: string) => (await recorded(id)) as Answers & InProject;
+export const datasetOf = async (id: string) => (await recorded(id)) as Answers & InDataset;

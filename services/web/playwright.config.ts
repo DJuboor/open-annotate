@@ -74,6 +74,10 @@ export default defineConfig({
   ],
   projects: [
     { name: "first run", testMatch: "first-run.spec.ts" },
-    { name: "work", testIgnore: "first-run.spec.ts", dependencies: ["first run"] },
+    {
+      name: "work",
+      testIgnore: ["first-run.spec.ts", "site/**"],
+      dependencies: ["first run"],
+    },
   ],
 });
