@@ -1,7 +1,7 @@
 # OpenAnnotate from Python, the shell and agents
 
 Add data, start projects, bring in suggestions of your models, and get labels back. Works with
-your own OpenAnnotate server and Python 3.10 or newer.
+your own OpenAnnotate server and Python 3.11 or newer.
 
 ```console
 pip install openannotate-sdk

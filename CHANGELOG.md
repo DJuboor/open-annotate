@@ -16,6 +16,7 @@ Versioning](https://semver.org).
   until one of those was finished.
 - A project learns from answers within seconds, also when many datasets were just added. The maps
   that datasets get by themselves are made after everything that somebody waits for.
+- The Python SDK needs Python 3.11 or newer. Version 3.10 gets no security fixes any more.
 - Every editor waits for a file that is still being prepared, and then opens it. Recordings, videos,
   documents and 3D scans said before that they could not be loaded.
 
