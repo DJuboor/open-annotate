@@ -3,6 +3,9 @@
 Start with [Getting started](getting-started.md): it goes from an empty installation to a file that
 your training script reads.
 
+To look around before you install anything, [open the demo](https://openannotate.org/demo). It is the
+whole app with an invented team at work, and runs in your browser.
+
 | Page | Read it to |
 |---|---|
 | [Getting started](getting-started.md) | Install it, label your own files, invite somebody, and load the labels in Python |
