@@ -1,14 +1,19 @@
 import type { ReactNode } from "react";
 import { Button } from "@/ui";
+import { useEditor } from "./context";
 import { useEditorActions } from "./Frame";
+import { Preparing } from "./Preparing";
 
 /**
- * Says that a file is not there, readable on top of whatever is shown of it already.
+ * Says that a file is not there, readable on top of whatever is shown of it already. While the
+ * server still prepares it, it waits for that instead.
  *
  * @param retry How to load it again. Without it the task is opened again, with new links to files.
  */
 export function NotLoaded({ children, retry }: { children: ReactNode; retry?: () => void }) {
   const { reload } = useEditorActions();
+  const isPrepared = useEditor((s) => s.workspace.item.state !== "processing");
+  if (!isPrepared) return <Preparing />;
   return (
     <div
       role="alert"

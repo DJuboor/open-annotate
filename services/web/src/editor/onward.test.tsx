@@ -5,11 +5,12 @@ import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, queries, type Schemas } from "@/api/client";
 import { ToastHost, TooltipProvider } from "@/ui";
-import { useSession } from "./context";
+import { useEditor, useSession } from "./context";
 import { EditorPage, QueuePage } from "./EditorPage";
 import { EditorFrame } from "./Frame";
 import { leaveDone } from "./JustDone";
 import { MemoryServer } from "./memory";
+import { NotLoaded } from "./NotLoaded";
 import type { Workspace } from "./types";
 
 vi.mock("@/shell/me", () => ({ useMe: () => ({ id: "me" }), useOrg: () => ({ id: "o" }) }));
@@ -22,6 +23,17 @@ vi.mock("./text/TextEditor", () => ({
         <button type="button" onClick={() => session.answer("clear", true)}>
           Answer
         </button>
+      </EditorFrame>
+    );
+  },
+}));
+
+vi.mock("./series/SeriesEditor", () => ({
+  default: function Editor() {
+    const isReady = useEditor((s) => s.workspace.item.state === "ready");
+    return (
+      <EditorFrame>
+        {isReady ? "The recording" : <NotLoaded>Check your connection</NotLoaded>}
       </EditorFrame>
     );
   },
@@ -216,4 +228,15 @@ it("goes on without a connection as far as it can", async () => {
     "POST /tasks/a/submit",
     "POST /tasks/b/submit",
   ]);
+});
+
+/** Given a file that the server still prepares, nobody has to check anything: it opens by itself. */
+it("waits for a file that is being prepared", async () => {
+  const { item } = add("a").start;
+  Object.assign(item, { modality: "series", state: "processing" });
+  fireEvent.click(screen.getByText("Label"));
+  await screen.findByText(/It opens by itself/);
+  expect(screen.queryByText("Check your connection")).toBeNull();
+  item.state = "ready";
+  await screen.findByText("The recording", {}, { timeout: 4000 });
 });

@@ -13,6 +13,7 @@ import { useClasses, useEditor, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { useSmartSlice } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
+import { Preparing } from "../Preparing";
 import {
   Classes,
   Compare,
@@ -59,6 +60,7 @@ const LOOP: BoardOptions = {
 
 export default function VolumeEditor() {
   const url = useEditor((s) => s.workspace.item.url);
+  const isProcessing = useEditor((s) => s.workspace.item.state === "processing");
   const [found, setFound] = useState<{ volume: Volume } | { error: unknown } | null>(null);
   const [tries, setTries] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: trying again starts over
@@ -76,14 +78,14 @@ export default function VolumeEditor() {
   return (
     <EditorFrame panel={<ItemQuestions />}>
       <div className="absolute inset-0 bg-black" />
-      {!url ? (
-        <NotLoaded>The server is still getting this scan ready. Try again in a moment.</NotLoaded>
+      {isProcessing ? (
+        <Preparing />
       ) : found ? (
         <NotLoaded retry={() => setTries(tries + 1)}>
           {messageOf(found.error)} Check your connection, or whether the file still exists.
         </NotLoaded>
       ) : (
-        <Spinner className="absolute top-3 left-3 text-white/60" />
+        url && <Spinner className="absolute top-3 left-3 text-white/60" />
       )}
     </EditorFrame>
   );

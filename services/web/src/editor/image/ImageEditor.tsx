@@ -30,7 +30,6 @@ import { RestButton, RestCard, useFindRest, useIsFinding } from "./FindRest";
 import { GapsLeft, GapsSwitch } from "./GapsSwitch";
 import { subjectIn, useLevels } from "./large";
 import { Overview } from "./Overview";
-import { Preparing } from "./Preparing";
 import { Ruler } from "./ruler";
 import { subjectOf, useSegmenter, useSmartSelect } from "./SmartSelect";
 import { Whereabouts } from "./Whereabouts";
@@ -170,8 +169,7 @@ export default function ImageEditor() {
       {board && canDraw && ruler && <Whereabouts board={board} ruler={ruler} />}
       {smart}
       {picture === undefined && canDraw && <Spinner className="absolute top-3 left-3 text-ink-3" />}
-      {picture === null && isProcessing && <Preparing />}
-      {picture === null && canDraw && !isProcessing && (
+      {picture === null && canDraw && (
         <NotLoaded>
           This picture could not be loaded. Check your connection, or whether the file still exists.
         </NotLoaded>
