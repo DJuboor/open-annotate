@@ -30,7 +30,8 @@ test("somebody tags photos, finds them by the tag, and takes it back", async ({ 
 test("somebody opens a photo, describes it, and looks at what is like it", async ({ page }) => {
   await openDataset(page, "Aerial photos", "List");
   await page.getByRole("gridcell").first().click();
-  const item = page.getByRole("dialog");
+  // Not just any dialog: the list of tags is one too, and fades out for a moment.
+  const item = page.getByRole("dialog", { name: /^photo-/ });
   await item.getByRole("button", { name: /^Add tag/ }).click();
   await page.getByPlaceholder(/type a tag/).fill("pretty");
   await page.keyboard.press("Enter");
