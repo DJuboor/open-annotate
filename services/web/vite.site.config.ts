@@ -1,6 +1,6 @@
 /**
  * The public site: `just site` to work on it, `just build-site` for the files. They work from any
- * host and in any folder. site-samples.py has to run first.
+ * host and in any folder. site-samples.py and record-demo.mjs have to run first.
  */
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

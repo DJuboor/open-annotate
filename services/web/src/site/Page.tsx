@@ -3,7 +3,7 @@ import { Cost } from "./Cost";
 import { FirstPass } from "./FirstPass";
 import { Install } from "./Install";
 import type { Kind } from "./kinds";
-import { FILE, REPO } from "./links";
+import { DEMO, FILE, REPO } from "./links";
 import { Phones } from "./Phones";
 import { Rest } from "./Rest";
 import { RoundTrips } from "./RoundTrips";
@@ -50,11 +50,11 @@ export function Page({ kinds }: { kinds: Kind[] }) {
               documents and point clouds. Every feature is free, and it runs on your own machines.
             </p>
             <div className="actions">
-              <a href="#install" className="button main">
-                Run it yourself
+              <a href={DEMO} className="button main">
+                Open the demo
               </a>
-              <a href="#try" className="button">
-                Try the editors
+              <a href="#install" className="button">
+                Run it yourself
               </a>
             </div>
           </div>

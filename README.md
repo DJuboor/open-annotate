@@ -7,6 +7,9 @@
 text, chats and agent runs, audio, documents and point clouds. Review, agreement, single sign-on and
 the audit log are included, because there is no other edition.
 
+**[Open the demo](https://openannotate.org/demo)**: the whole app with an invented team at work. It
+runs in your browser, without an account.
+
 ![A map of 1,050 aerial photos on which similar ones lie together. Eight groups that need somebody to decide are listed beside it, the first asks: freeway or overpass?](docs/images/map.webp)
 
 ---

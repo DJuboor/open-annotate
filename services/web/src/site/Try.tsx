@@ -9,6 +9,7 @@ import {
 } from "react";
 import { CopyButton } from "./Install";
 import { type FromDemo, KINDS, type Kind, type KindId, type Row, type ToDemo } from "./kinds";
+import { DEMO } from "./links";
 
 const OWN = "image/jpeg,image/png,image/webp,application/pdf,text/plain,.md,audio/*";
 const FIRST: Kind = KINDS[0];
@@ -108,7 +109,8 @@ export function Try({ kinds }: { kinds: Kind[] }) {
       <h2>This is the real editor, not a video</h2>
       <p className="lead">
         {kinds.length} kinds of work with real data, right here and without an account. What you
-        label shows up beside it, as your training code would get it.
+        label shows up beside it, as your training code would get it. <a href={DEMO}>The demo</a>{" "}
+        has the rest of the app: datasets on a map, reviews, reports and a team at work.
       </p>
       <Tabs
         kinds={kinds}

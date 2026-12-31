@@ -319,7 +319,7 @@ body {
       grid-template-rows: auto minmax(21rem, 1fr) auto auto;
       padding-bottom: 1.25rem;
     }
-    /* The buttons below lead to these two, and the last part of the page to the third. */
+    /* The editors come next on the page, a button leads to Install, and the last part to the docs. */
     .top nav :is([href="#try"], [href="#install"], [href$="/docs/README.md"]) {
       display: none;
     }

@@ -2,7 +2,7 @@
  * The whole app on the public site, to try it. No server is behind it: server.ts answers from what
  * record-demo.mjs recorded, so it costs nothing and nobody can break it for others.
  */
-import { createHashRouter } from "react-router";
+import { createHashRouter, type RouteObject } from "react-router";
 import { http } from "@/api/client";
 import { routes } from "@/router";
 import { start } from "@/start";
@@ -14,6 +14,7 @@ import "./map";
 import "./rest";
 import { answer, NEEDS_SERVER } from "./server";
 import "./tasks";
+import { ToTry } from "./ToTry";
 
 http.use({ onRequest: ({ request }) => answer(request) });
 // Files that a server makes when somebody asks for them, such as a table for Excel.
@@ -27,5 +28,23 @@ document.addEventListener(
   },
   { capture: true },
 );
+/** The same pages, with something to begin with above the first one. */
+const withToTry = (all: RouteObject[]): RouteObject[] =>
+  all.map((route) => {
+    if (route.children) return { ...route, children: withToTry(route.children) };
+    if (route.path !== "/") return route;
+    const lazy = async () => {
+      const { default: Home } = await import("@/pages/home/Home");
+      return {
+        element: (
+          <>
+            <ToTry />
+            <Home />
+          </>
+        ),
+      };
+    };
+    return { path: "/", lazy };
+  });
 // Addresses after a # work on every host, as there is only one page.
-start(createHashRouter(routes));
+start(createHashRouter(withToTry(routes)));

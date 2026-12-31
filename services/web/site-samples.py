@@ -206,6 +206,7 @@ async def _samples() -> None:
         "  https://doi.org/10.3133/fs20153081",
         "  Landsat, Earth Observation Satellites, page 2, U.S. Geological Survey, 2022",
         "  Public domain. The models learned from pages of DocLayNet, CDLA-Permissive-1.0",
+        *_sources(),
     ]
     for sample_id in IDS:
         if (keys := SHOWN.get(sample_id)) is None:
@@ -218,11 +219,20 @@ async def _samples() -> None:
         target = OUT / "samples" / f"{sample_id}.json"
         rows = ",".join(t.model_dump_json() for t in tasks)
         target.write_text(f'{{"project":{project.model_dump_json()},"tasks":[{rows}]}}')
-        for item in items:
-            if item.source:
-                sources += [item.key, *(f"  {v}" for v in item.source.model_dump().values() if v)]
         print(f"{target.name}: {len(tasks)} tasks")
     (OUT / "samples" / "sources.txt").write_text("\n".join(sources) + "\n", encoding="utf-8")
+
+
+def _sources() -> list[str]:
+    """Say where the files of all samples come from, as the demo shows all of them."""
+    files: dict[tuple[str, ...], list[str]] = {}
+    for item in (item for sample_id in IDS for item in sample(sample_id).items if item.source):
+        place = tuple(f"  {v}" for v in item.source.model_dump().values() if v)
+        files.setdefault(place, []).append(item.key)
+    lines = []
+    for place, keys in files.items():
+        lines += [", ".join(keys) if len(keys) < 10 else f"{keys[0]} to {keys[-1]}", *place]
+    return lines
 
 
 def _model() -> None:
