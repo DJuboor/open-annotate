@@ -6,7 +6,9 @@ import { createHashRouter, type RouteObject } from "react-router";
 import { routes } from "@/router";
 import { start } from "@/start";
 import { toast } from "@/ui";
+import "./audit";
 import "./duplicates";
+import "./exports";
 import "./follows";
 import "./items";
 import "./lists";
@@ -32,6 +34,14 @@ document.addEventListener(
   },
   { capture: true },
 );
+// The same for those that open without a link, in browsers that can stop it.
+const { navigation } = window as { navigation?: EventTarget };
+navigation?.addEventListener("navigate", (event) => {
+  const { url } = (event as Event & { destination: { url: string } }).destination;
+  if (!event.cancelable || !new URL(url).pathname.startsWith("/api/")) return;
+  event.preventDefault();
+  toast(NEEDS_SERVER);
+});
 /** The same pages, with something to begin with above the first one. */
 const withToTry = (all: RouteObject[]): RouteObject[] =>
   all.map((route) => {

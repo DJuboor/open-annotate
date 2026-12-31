@@ -60,13 +60,15 @@ function moved(text: string): string {
 }
 
 /** Parameters that say how much to send at once, or whose answer is the same without them. */
-const LEFT_OUT = new Set(["limit", "offset", "org_id", "open", "stage"]);
+const LEFT_OUT = new Set(["limit", "offset", "org_id", "open", "stage", "version"]);
+/** Parameters in which "false" is an answer that people gave. */
+const SAID = new Set(["a", "b", "truth", "said"]);
 
 /** The name under which record-demo.mjs keeps an answer. Days are counted from today. */
 function keyOf(path: string, query: URLSearchParams): string {
   const today = midnight(Date.now());
   const asked = [...query].flatMap(([name, value]) => {
-    if (LEFT_OUT.has(name) || value === "false" || !value) return [];
+    if (LEFT_OUT.has(name) || !value || (value === "false" && !SAID.has(name))) return [];
     if (name !== "since" && name !== "until") return `${name}=${value}`;
     const day = Date.parse(value.length === 10 ? `${value}T00:00` : value);
     return `${name}=${Math.round((midnight(day) - today) / DAY)}`;
@@ -75,7 +77,8 @@ function keyOf(path: string, query: URLSearchParams): string {
 }
 
 const fileOf = (path: string): string => {
-  const [, kind, id = ""] = path.split("/");
+  const [, kind, id = "", what] = path.split("/");
+  if (what === "report") return what;
   if (kind === "projects" || kind === "datasets") return id.length === 36 ? id : "start";
   return kind === "tasks" || kind === "items" ? `${kind}-${id.at(-1)}` : "start";
 };
@@ -85,16 +88,49 @@ export async function answerTo(path: string, query = new URLSearchParams()): Pro
   const answers = await recorded(fileOf(path));
   const key = keyOf(path, query);
   if (key in answers) return answers[key];
-  // Of a period that was not recorded, what comes closest.
-  const days = /(since|until)=(-?\d+)/g;
-  const like = key.replace(days, "$1");
-  const from = (other: string) => [...other.matchAll(days)].map((d) => Number(d[2]));
+  // Of a number that was not recorded, such as the days of a period, what comes closest.
+  const numbers = /(since|until|iou|min_confidence|goal|blind_percent)=(-?[\d.]+)/g;
+  const like = key.replace(numbers, "$1");
+  const from = (other: string) => [...other.matchAll(numbers)].map((d) => Number(d[2]));
   const far = (other: string) =>
     from(other).reduce((sum, n, i) => sum + Math.abs(n - from(key)[i]!), 0);
   const [closest] = Object.keys(answers)
-    .filter((other) => like !== key && other.replace(days, "$1") === like)
+    .filter((other) => like !== key && other.replace(numbers, "$1") === like)
     .sort((a, b) => far(a) - far(b));
-  return closest && answers[closest];
+  return closest && within(answers[closest], query);
+}
+
+type Counts = Record<string, unknown>;
+
+/** Leaves the days that were asked for in an answer about each day, and adds them up again. */
+function within(answer: unknown, query: URLSearchParams): unknown {
+  const { days, people, projects, done_by_day } = answer as Record<string, Counts[] | undefined>;
+  if (!days || !query.has("since")) return answer;
+  const until = query.get("until") ?? "9999";
+  const isIn = days.map(({ day }) => query.get("since")! <= String(day) && String(day) <= until);
+  const some = (list: unknown[]) => list.filter((_, i) => isIn[i]);
+  const sum = (list: unknown) => (list as number[]).reduce((a, b) => a + b, 0);
+  const cut = (one: Counts): Counts => {
+    const now = { ...one };
+    for (const [name, list] of Object.entries(one)) {
+      if (!name.endsWith("_by_day")) continue;
+      now[name] = some(list as number[]);
+      now[name.replace("_by_day", "")] = sum(now[name]);
+    }
+    const did = (o: Counts) => Number(o.submitted) + Number(o.reviewed);
+    const share = did(one) ? did(now) / did(one) : 0;
+    for (const name of ["annotations", "completed", "skipped"])
+      if (name in one) now[name] = Math.round(Number(one[name]) * share);
+    return now;
+  };
+  const left = (list?: Counts[]) => list?.map(cut).filter((o) => o.submitted || o.reviewed);
+  return {
+    ...(answer as Counts),
+    days: some(days),
+    ...(done_by_day && { done_by_day: some(done_by_day) }),
+    ...(people && { people: left(people) }),
+    ...(projects && { projects: left(projects) }),
+  };
 }
 
 export const projectOf = async (id: string) => (await recorded(id)) as Answers & InProject;

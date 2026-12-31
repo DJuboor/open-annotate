@@ -38,15 +38,26 @@ const day = (from) => {
 /** Periods, by how many days ago they began. The demo is looked at later, and moves them along. */
 const PERIODS = [...Array(31).keys()].map((n) => ({ since: -n, until: 0 }));
 
+/** How much has to overlap, and how sure a model has to be. The demo takes what comes closest. */
+const MEASURED = [
+  ...[0.5, 0.3, 0.7, 0.75, 0.9].map((iou) => ({ iou, min_confidence: 0 })),
+  ...[4, 6, 7, 8, 9].map((n) => ({ iou: 0.5, min_confidence: n / 10 })),
+];
+
 /** The parameters that pages send, for the routes where the answer depends on them. */
 const ASKED = {
   "/orgs/{org_id}/projects": () => [{}, { archived: true }],
-  "/orgs/{org_id}/report": () => PERIODS,
-  "/orgs/{org_id}/audit": ({ projects, people }) => [
-    {},
-    ...projects.map((p) => ({ project_id: p.id })),
-    ...people.map((actor_id) => ({ actor_id })),
+  // Of one project or person the longest period, which the demo cuts to the one that was asked for.
+  "/orgs/{org_id}/report": ({ projects, people }) => [
+    ...PERIODS,
+    ...[{}, ...people.map((user_id) => ({ user_id }))].flatMap((of) =>
+      [{}, ...projects.map((p) => ({ project_id: p.id }))].map((and) => ({
+        ...{ ...PERIODS.at(-1), ...of, ...and },
+      })),
+    ),
   ],
+  "/orgs/{org_id}/audit": ({ projects }) => [{}, ...projects.map((p) => ({ project_id: p.id }))],
+  "/ontologies/{ontology_id}/code": () => [{ format: "yaml" }, { format: "json" }],
   "/orgs/{org_id}/example-item": ({ projects }) =>
     projects.flatMap((p) => {
       const chat = p.modality === "chat" ? { responses: 0, context: false } : {};
@@ -60,22 +71,13 @@ const ASKED = {
     }),
   "/projects/{project_id}/stats": () => [{}, { since: -27 }, { since: -29 }, ...PERIODS],
   "/projects/{project_id}/doubts/tasks": ({ of }) => of.doubts.map((doubt) => ({ doubt })),
-  "/projects/{project_id}/differences": ({ of, people }) => [
-    {},
-    ...of.mixed,
-    ...of.gold.map((task_id) => ({ against: "gold", task_id })),
-    ...people.flatMap((user_id) => [
-      { against: "gold", user_id, since: -29, until: 0 },
-      { against: "final", user_id, since: -29, until: 0 },
-      { against: "people", user_id },
-    ]),
-  ],
+  "/projects/{project_id}/differences": ({ of }) => of.differences,
+  "/projects/{project_id}/preferred-models": ({ of }) => [{}, ...of.splits.map((by) => ({ by }))],
   "/projects/{project_id}/returns": ({ people }) =>
     people.map((user_id) => ({ user_id, since: -29, until: 0 })),
   "/projects/{project_id}/evaluation": ({ of }) =>
-    of.origins.flatMap((origin) =>
-      [0.3, 0.5, 0.7, 0.75, 0.9].map((iou) => ({ origin, iou, min_confidence: 0 })),
-    ),
+    of.origins.flatMap((origin) => MEASURED.map((how) => ({ origin, ...how }))),
+  "/projects/{project_id}/evaluation/tasks": ({ of }) => of.cells,
   "/projects/{project_id}/first-pass": ({ of }) =>
     of.origins.flatMap((origin) =>
       [0.8, 0.9, 0.95, 0.98, 0.99].map((goal) => ({ origin, goal, blind_percent: 5 })),
@@ -86,6 +88,14 @@ const ASKED = {
   "/datasets/{dataset_id}/map/layer": ({ of }) => of.layers,
 };
 
+/** What is sent for it: days as dates. */
+const sentFor = (query) => {
+  const all = Object.entries(query).map(([name, value]) => [
+    name,
+    ["since", "until"].includes(name) ? day(value) : value,
+  ]);
+  return new URLSearchParams(all);
+};
 /** The name under which an answer is kept. src/site/app/recording.ts makes the same. */
 const keyOf = (path, query = {}) => {
   const given = Object.entries(query)
@@ -179,10 +189,52 @@ async function record(ask) {
     });
     return (await Promise.all(all)).flat();
   };
+  /** Whom and what people compare, and each thing that is mixed up there. */
+  const differencesIn = async (id, { classes, pairs }, gold) => {
+    const lately = { since: -29, until: 0 };
+    const compared = [
+      {},
+      ...classes.map(({ class_id }) => ({ class_id })),
+      ...pairs.flatMap(({ a, b }) => [
+        { user_id: a.id, other_id: b.id },
+        { user_id: b.id, other_id: a.id },
+      ]),
+      ...known.user_id.flatMap((user_id) => [
+        { against: "gold", user_id, ...lately },
+        { against: "final", user_id, ...lately },
+        { against: "people", user_id },
+      ]),
+    ];
+    const all = compared.map(async (of) => {
+      const { mixups } = await get(`/projects/${id}/differences?${sentFor(of)}`);
+      return [of, ...mixups.map((m) => ({ ...of, ...inQuestion(m), a: m.a, b: m.b }))];
+    });
+    const known_answers = gold.map((g) => ({ against: "gold", task_id: g.task.id }));
+    return [...(await Promise.all(all)).flat(), ...known_answers];
+  };
+  const inQuestion = ({ question_id }) => (question_id ? { question_id } : {});
+  /** The rest stands in the answer about all that is mixed up. */
+  const onlyExamples = (answer) => ({ ...answer, classes: [], mixups: [], uses: [] });
+  /** What people and a model said about the same thing, each where it is found first. */
+  const cellsOf = async (id, origin) => {
+    const cells = new Map();
+    for (const how of MEASURED) {
+      const { mixups, uses } = await get(
+        `/projects/${id}/evaluation?${sentFor({ origin, ...how })}`,
+      );
+      const same = uses.filter((u) => u.both).map((u) => ({ ...u, a: u.id, b: u.id }));
+      for (const m of [...mixups, ...same]) {
+        const cell = { ...inQuestion(m), truth: m.a, said: m.b };
+        const name = JSON.stringify(cell);
+        if (!cells.has(name)) cells.set(name, { origin, ...how, ...cell });
+      }
+    }
+    return [...cells.values()];
+  };
   await Promise.all([
     ...known.project_id.map(async (id) => {
-      const [found, doubts, differences, gold, origins] = await Promise.all(
-        ["maps", "doubts", "differences", "gold", "evaluations"].map((what) =>
+      const [found, doubts, quality, gold, origins, preferred] = await Promise.all(
+        ["maps", "doubts", "quality", "gold", "evaluations", "preferred-models"].map((what) =>
           get(`/projects/${id}/${what}`),
         ),
       );
@@ -191,11 +243,10 @@ async function record(ask) {
         maps,
         layers: await layersOf("projects", id, maps),
         doubts: doubts.doubts.map((d) => d.id),
-        mixed: differences.mixups.map(({ question_id, a, b }) =>
-          question_id ? { question_id, a, b } : { a, b },
-        ),
-        gold: gold.map((g) => g.task.id),
+        differences: await differencesIn(id, quality, gold),
         origins: origins.map((o) => o.origin),
+        cells: (await Promise.all(origins.map((o) => cellsOf(id, o.origin)))).flat(),
+        splits: preferred.questions.length ? preferred.splits.map((s) => s.by) : [],
       };
     }),
     ...known.dataset_id.map(async (id) => {
@@ -224,17 +275,17 @@ async function record(ask) {
     if (needs && !ASKED[route]) continue;
     for (const path of places) {
       const [, kind, id] = path.split("/");
-      const file = ["projects", "datasets"].includes(kind) ? id : "start";
+      const file = ["projects", "datasets"].includes(kind)
+        ? id
+        : route.endsWith("/report")
+          ? "report"
+          : "start";
       const about = { projects: listOf(projects), people: known.user_id, of: inside[id] };
       for (const query of ASKED[route]?.(about) ?? [{}]) {
-        const days = ["since", "until"].filter((name) => name in query);
-        const sent = {
-          ...query,
-          ...Object.fromEntries(days.map((name) => [name, day(query[name])])),
-        };
         asking.push(
-          get(`${path}?${new URLSearchParams(sent)}`).then(
-            (answer) => keep(file, keyOf(path, query), answer),
+          get(`${path}?${sentFor(query)}`).then(
+            (answer) =>
+              keep(file, keyOf(path, query), "a" in query ? onlyExamples(answer) : answer),
             (error) => {
               if (!/answered 4\d\d/.test(error.message)) throw error; // it does not have this
               console.log(error.message.slice(0, 200));
@@ -299,6 +350,7 @@ async function record(ask) {
       const classes = read.map((t) => [t.id, [...new Set(t.labels.map((l) => l.class_id))]]);
       keep(id, "classes", Object.fromEntries(classes));
       await Promise.all(rows.flatMap((task) => askAbout("task", task.id)));
+      await recordExports(id);
     }),
   ]);
 
@@ -329,6 +381,36 @@ async function record(ask) {
       const { placed, possible, job } = await get(`/datasets/${id}/map`);
       return placed === possible && !job;
     });
+  }
+
+  /** How each format begins, with what the page chooses first, and what the usual parts hold. */
+  async function recordExports(id) {
+    const project = files[id][`/projects/${id}`];
+    const at = `/projects/${id}/exports`;
+    const fitting = files.start["/formats"].filter(
+      (f) =>
+        f.can_export &&
+        f.modalities.some((m) => project.format_modalities.includes(m)) &&
+        (f.holds_turns || !project.workflow.talk),
+    );
+    const previews = fitting.map(async ({ id: format }) =>
+      keep(id, `export ${format}`, await post(`${at}/preview`, { format })),
+    );
+    const format = "openannotate";
+    const shared = await post(`${at}/keep-together`, { format });
+    keep(id, "shared", shared);
+    const parts = [
+      { train: 0.8, val: 0.2 },
+      { train: 0.8, val: 0.1, test: 0.1 },
+    ].flatMap((shares) =>
+      [null, ...shared.map((s) => s.by)].map(async (keep_together) => {
+        const splits = Object.entries(shares).map(([name, share]) => ({ name, share }));
+        const options = { splits, keep_together };
+        const key = `parts ${splits.length} ${keep_together}`;
+        keep(id, key, await post(`${at}/splits`, { format, options }));
+      }),
+    );
+    await Promise.all([...previews, ...parts]);
   }
 
   async function itemsOn(kind, id, map_id) {
