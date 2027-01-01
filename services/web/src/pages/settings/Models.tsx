@@ -142,6 +142,10 @@ const KNOWN: Record<string, { title: string; note: string }> = {
     title: "Grounding DINO tiny",
     note: "Finds everything in a picture that looks like one label. Needs a graphics card that the browser can use, and downloads 151 MB the first time.",
   },
+  uetrack: {
+    title: "UETrack",
+    note: "Keeps what people draw in a video on its object in the frames that come.",
+  },
 };
 
 /** Models that every browser runs by itself. */
@@ -173,7 +177,8 @@ function InBrowser() {
             note={
               <>
                 Run <code className="font-mono">openannotate-server fetch-models</code> on the
-                server to install those that outline what people click on and find the rest.
+                server to install those that outline what people click on, find the rest and follow
+                objects in videos.
               </>
             }
           />

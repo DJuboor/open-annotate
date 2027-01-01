@@ -59,7 +59,8 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("openapi", help="print the description of the API")
     fetch = commands.add_parser(
         "fetch-models",
-        help="download the models for clicking, finding the rest and finding by meaning",
+        help="download the models for clicking, finding the rest, following in videos and finding "
+        "by meaning",
     )
     fetch.add_argument("--to", type=Path, help="folder to put them in (default: data_dir/models)")
     fetch.add_argument("--only", nargs="+", default=[], metavar="MODEL", help="such as edgetam")
@@ -256,12 +257,16 @@ def _download_models() -> None:
         fetch(say=lambda _: None)
     except (RuntimeError, OSError, httpx.HTTPError) as exc:
         logging.warning(
-            "The models for finding by meaning and finding the rest could not be downloaded. "
+            "The models for finding by meaning, finding the rest and following objects in videos "
+            "could not all be downloaded. "
             "Everything else works, and the next start tries again. %s",
             exc,
         )
     else:
-        print("  The models are there. Finding by meaning and Find the rest work.\n", flush=True)
+        print(
+            "  The models are there. Finding by meaning, Find the rest and following work.\n",
+            flush=True,
+        )
 
 
 def _welcome(local: str, *, open_browser: bool) -> None:
@@ -275,7 +280,7 @@ def _welcome(local: str, *, open_browser: bool) -> None:
     if open_browser:
         webbrowser.open(url)
     if cfg_get("huggingface", "fetch_models") and (size := missing_bytes()):
-        print(f"  Downloading {size / 1e6:.0f} MB of models that find by meaning and by example.")
+        print(f"  Downloading {size / 1e6:.0f} MB of models that find and follow things.")
         sys.stdout.flush()
         _download_models()
     sys.stdout.flush()

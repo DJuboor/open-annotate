@@ -1,11 +1,11 @@
 """The files of the models that come with an installation.
 
-Two run in the browser, so that clicking on an object and finding everything like it need no server
-with a GPU. The others run in this process and say what is similar; see the package alike. Each is a
-folder with a manifest.json and the files it lists, in data_dir()/models or in the models folder of
-the built web app. `openannotate-server fetch-models` downloads those in model_files.json, which
-pins a revision and the checksum of every file. An installation without internet access gets a copy
-of the folder instead.
+Three run in the browser, so that clicking on an object, finding everything like it and following it
+through a video need no server with a GPU. The others run in this process and say what is similar;
+see the package alike. Each is a folder with a manifest.json and the files it lists, in
+data_dir()/models or in the models folder of the built web app. `openannotate-server fetch-models`
+downloads those in model_files.json, which pins the checksum of every file. An installation without
+internet access gets a copy of the folder instead.
 """
 
 import hashlib
@@ -41,6 +41,9 @@ class Manifest(BaseModel):
     license: str
     repository: str | None = None
     revision: str | None = None
+    address: str | None = Field(
+        None, description="Where its files are, when they were made from that repository by us"
+    )
     config: dict[str, Any] = {}
     files: dict[str, ModelFile]
 
@@ -134,7 +137,8 @@ def fetch(
                     continue
                 say(f"{manifest.id}/{name}, {wanted.size / 1e6:.1f} MB")
                 source = f"{manifest.repository}/resolve/{manifest.revision}/{wanted.source}"
-                _download(client, f"{hub}/{source}", target, wanted)
+                own = manifest.address and f"{manifest.address}/{name}"
+                _download(client, own or f"{hub}/{source}", target, wanted)
             # Written last, so a download that stopped halfway is never offered.
             (folder / MANIFEST).write_text(manifest.model_dump_json(indent=2))
             say(f"{manifest.id} is ready in {folder}")

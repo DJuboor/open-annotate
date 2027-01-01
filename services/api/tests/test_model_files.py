@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -124,6 +125,19 @@ def test_models_that_came_with_the_app_are_not_downloaded(hub, tmp_path):
     assert not (data_dir() / "models/tiny").exists()
 
 
+def test_a_model_we_changed_ourselves_comes_from_its_own_address(hub, tmp_path):
+    """Given files that were made from a repository, they are taken from where they were put."""
+    files, asked = hub
+    files["/releases/models-1/encoder.onnx"] = WEIGHTS
+    address = os.environ["HF_ENDPOINT"] + "/releases/models-1"
+    lock = tmp_path / "pinned.json"
+    pinned, _ = json.loads(lock.read_text())
+    lock.write_text(json.dumps([{**pinned, "address": address}]))
+    model_files.fetch(say=lambda _: None)
+    assert list(model_files.installed("browser")) == ["tiny"]
+    assert asked == ["/releases/models-1/encoder.onnx"]
+
+
 def test_the_pinned_models_are_complete():
     """Given the checked-in list, each model names a fixed revision and the files it uses."""
     for entry in json.loads(model_files._PINNED.read_text()):
@@ -134,3 +148,5 @@ def test_the_pinned_models_are_complete():
             assert {*config["encoder"], *config["decoder"]} == set(manifest.files)
         if config.get("task") == "find":
             assert {config["model"], config["vocabulary"]} == set(manifest.files)
+        if config.get("task") == "follow":
+            assert {config["template"], config["search"]} == set(manifest.files)

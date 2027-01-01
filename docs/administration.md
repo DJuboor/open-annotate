@@ -303,7 +303,7 @@ Compose, put `docker compose exec app` in front.
 | `forget-person EMAIL` | Takes the name and address of somebody out of everything, after asking. [What goes and what stays](#forget-a-person) |
 | `test-mail EMAIL` | Sends a mail and says what came of it |
 | `demo` | Fills an empty installation with invented people and work, to look around |
-| `fetch-models` | Downloads the models that are missing: for selecting with a click, finding the rest and finding by meaning. `up` does it by itself, unless `OA_FETCH_MODELS=false` |
+| `fetch-models` | Downloads the models that are missing: for selecting with a click, finding the rest, following in videos and finding by meaning. `up` does it by itself, unless `OA_FETCH_MODELS=false` |
 | `openapi` | Prints the description of the API |
 
 All settings, with what they do, are in

@@ -213,5 +213,27 @@
         "source": "onnx/model_uint8.onnx"
       }
     }
+  },
+  {
+    "id": "uetrack",
+    "license": "Apache-2.0",
+    "repository": "kangben258/UETrack",
+    "revision": "a3fd3ff67b8974fff725fb3ac2c40751db215860",
+    "address": "https://github.com/DJuboor/open-annotate/releases/download/models-1",
+    "config": {
+      "task": "follow",
+      "template": "uetrack_small_template_fp16.onnx",
+      "search": "uetrack_small_search_q8f16.onnx"
+    },
+    "files": {
+      "uetrack_small_template_fp16.onnx": {
+        "sha256": "34f05a8e886576f83f4976e86f4b116347abcaf33ef9b430fb9a3b45c52fea02",
+        "size": 1355443
+      },
+      "uetrack_small_search_q8f16.onnx": {
+        "sha256": "84c3ff8ee04c2aea3100697499d1dabd0f334096a551e56a59a575e152e2cf3b",
+        "size": 21983363
+      }
+    }
   }
 ]
