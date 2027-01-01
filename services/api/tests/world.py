@@ -408,6 +408,11 @@ class World:
             pass
 
 
+def connected(models: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Leave out the built-in model, which is listed first where its file is installed."""
+    return [m for m in models if m["kind"] != "built-in"]
+
+
 def uid(value: str) -> uuid.UUID:
     """Parse an id from a response."""
     return uuid.UUID(value)

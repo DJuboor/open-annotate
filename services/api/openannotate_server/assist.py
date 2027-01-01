@@ -2,8 +2,9 @@
 
 Three kinds of models connect. "http" is a server that speaks protocol.py. "openai" is any
 endpoint with the OpenAI chat API; llm.py writes the questions and reads the answers. "decision"
-is a model that only weighs answers; decisions.py does the same for those. Whichever it is, what
-comes back is checked against the label schema of the project before anybody sees it.
+is a model that only weighs answers; decisions.py does the same for those. One more is always
+there, without connecting anything: see finding/finder.py. Whichever it is, what comes back is
+checked against the label schema of the project before anybody sees it.
 
 suggestions.py lets a model label many tasks in the background.
 """
@@ -14,6 +15,7 @@ import hashlib
 import io
 import json
 import re
+import uuid
 from collections.abc import AsyncGenerator, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -32,8 +34,10 @@ from openannotate_server import decisions, geometry, llm, net
 from openannotate_server.checks import SchemaChecker, is_empty
 from openannotate_server.config import cfg_get
 from openannotate_server.errors import Problem
+from openannotate_server.finding import finder
 from openannotate_server.items import view_url
 from openannotate_server.labels import Kind, LabelSchema, Modality, ObjectClass, Option, Question
+from openannotate_server.media.files import Unreachable, Unreadable
 from openannotate_server.models import (
     Item,
     ModelConnection,
@@ -94,6 +98,11 @@ class ModelRefused(ModelError):
 
 class ModelMissing(ModelRefused):
     """Nothing answers at this address, or no model has this name."""
+
+
+async def model_of(db: AsyncSession, model_id: uuid.UUID) -> ModelConnection | None:
+    """Return a connected model, or the one that is always there."""
+    return finder.model() if model_id == finder.ID else await db.get(ModelConnection, model_id)
 
 
 # --- Requests ----------------------------------------------------------------------------
@@ -654,6 +663,7 @@ class Plan:
     calls: list[tuple[str, list[ClassHint]]] = field(default_factory=list)  # http: task, classes
     min_confidence: float = 0.3
     tokens: int = 0  # read by the model so far, when it says so
+    soon: bool = False  # somebody in front of a screen waits for it
 
 
 def capabilities_of(model: ModelConnection) -> list[Capability]:
@@ -670,8 +680,19 @@ def _can_become(made: Collection[str], wanted: Collection[str]) -> bool:
     return not made or bool(reachable & set(wanted))
 
 
-def _can_label(able: Capability, wanted: ObjectClass, kind: Kind | None = None) -> bool:
-    """Return whether a model knows a class, and makes this kind of labels, or one that it takes."""
+def _can_label(
+    model: ModelConnection,
+    able: Capability,
+    wanted: ObjectClass,
+    kind: Kind | None = None,
+    called: str | None = None,
+) -> bool:
+    """Return whether a model knows a class, and makes this kind of labels, or one that it takes.
+
+    called is the name of the class for this model, when it is not its own.
+    """
+    if model.kind == finder.KIND and not finder.knows(called or wanted.name):
+        return False
     if able.classes and not any(
         c.id == wanted.id or c.name.casefold() == wanted.name.casefold() for c in able.classes
     ):
@@ -732,7 +753,7 @@ def plan_run(
         elif c.task in ("chat", "embed") or (c.task in ("segment", "track") and c.interactive):
             continue
         else:
-            chosen = [x for x in waiting if _can_label(c, x)]
+            chosen = [x for x in waiting if _can_label(model, c, x, None, class_prompts.get(x.id))]
             waiting = [x for x in waiting if x not in chosen]
             plan.classes += chosen
             hints = [class_hint(x, class_prompts) for x in chosen]
@@ -750,6 +771,10 @@ def plan_run(
 
 def other_classes(model: ModelConnection, modality: Modality, schema: LabelSchema) -> str | None:
     """Say what a model knows that makes the right kind of labels, but of none of these classes."""
+    if model.kind == finder.KIND:
+        if not any(Kind.BBOX in x.kinds for x in schema.classes):
+            return "It only makes boxes, and none of the classes here is marked with a box"
+        return "It knows 365 everyday things, and none of the classes here is one of them"
     names = dict.fromkeys(
         known.name
         for c in capabilities_of(model)
@@ -827,7 +852,7 @@ def plan_question(
             for c in schema.classes
             if (not class_ids or c.id in class_ids)
             and (kind is None or kind in c.kinds)
-            and any(_can_label(a, c, kind) for a in able)
+            and any(_can_label(model, a, c, kind) for a in able)
         ]
         hints = [class_hint(c, {}) for c in plan.classes]
         if kind:
@@ -860,6 +885,8 @@ async def ask(
     Raises:
         ModelError: If it gave no usable answer.
     """
+    if plan.model.kind == finder.KIND:
+        return await _ask_finder(plan, item, connection), None
     prompt = prompt or Prompt()
     if plan.model.kind == "openai":
         return await _ask_openai(http, plan, item, connection, prompt)
@@ -913,6 +940,23 @@ async def teach(
         ],
     )
     await call(http, model, "/learn", request.model_dump(mode="json"))
+
+
+async def _ask_finder(
+    plan: Plan, item: Item, connection: StorageConnection | None
+) -> list[PredictedLabel]:
+    [(_, hints)] = plan.calls
+    classes = {hint.id: hint.name for hint in hints}
+    try:
+        if item.modality == Modality.VIDEO:
+            found = await finder.in_video(item, connection, classes)
+        else:
+            found = await finder.in_picture(
+                item, connection, classes, plan.min_confidence, soon=plan.soon
+            )
+    except (Unreadable, Unreachable) as exc:
+        raise ModelError(str(exc)) from exc
+    return fit(plan.checker, found, hints)
 
 
 async def _ask_openai(

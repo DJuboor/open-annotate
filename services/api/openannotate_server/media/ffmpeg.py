@@ -12,7 +12,7 @@ import logging
 import os
 import re
 import shutil
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from fractions import Fraction
@@ -569,3 +569,42 @@ async def frames_of(
     return [
         Image.open(io.BytesIO(one)).convert("RGB") for one in dict.fromkeys(filter(None, found))
     ]
+
+
+async def every_few_frames(
+    address: str, step: int, side: int, media_type: str
+) -> AsyncGenerator[NDArray[np.uint8]]:
+    """Yield one in every few frames of a video as RGB, squeezed into a square.
+
+    ffmpeg waits while nobody takes the next one, so a long video needs no more memory than a short
+    one. Close this when you stop early.
+
+    Args:
+        address: What ffmpeg opens: a link, or a path after "file:".
+        step: 3 yields the frames 0, 3, 6 and so on.
+        side: Of the square, in pixels.
+        media_type: The type that the item says it has.
+
+    Raises:
+        Unreadable: If the file is not a video, is damaged, or ffmpeg is missing.
+        Unreachable: If the connection to its storage broke off.
+    """
+    size = side * side * 3
+    arguments = (
+        *("-nostdin", "-threads", "2", *_input(address), "-map", "0:V:0"),
+        *("-vf", f"select=not(mod(n\\,{step})),scale={side}:{side}:flags=bilinear"),
+        *("-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"),
+    )
+    async with _running("ffmpeg", *arguments) as process:
+        assert process.stdout is not None and process.stderr is not None
+        errors = asyncio.create_task(process.stderr.read())
+        while True:
+            try:
+                raw = await process.stdout.readexactly(size)
+            except asyncio.IncompleteReadError:
+                break
+            yield np.frombuffer(raw, np.uint8).reshape(side, side, 3)
+        stderr = await errors
+        await process.wait()
+    if process.returncode:
+        raise _error(stderr, media_type)

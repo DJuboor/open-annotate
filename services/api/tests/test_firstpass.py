@@ -26,7 +26,7 @@ from openannotate_server.models import (
     new_id,
 )
 from tests.servers import serve
-from tests.world import CARS, World, uid
+from tests.world import CARS, World, connected, uid
 
 MAIL = {
     "questions": [
@@ -768,7 +768,7 @@ async def test_what_models_can_do_here(world: World):
         [found] = (await owner.get(f"/projects/{other.id}/models"))["models"]
         assert "“Why?”" in found["needs_people"]
         cars = await world.project(owner, images=1, schema={"classes": CARS["classes"]})
-        [found] = (await owner.get(f"/projects/{cars.id}/models"))["models"]
+        [found] = connected((await owner.get(f"/projects/{cars.id}/models"))["models"])
         assert "only answers questions" in found["problem"] and found["left"] == ["Car", "Person"]
 
 
@@ -779,10 +779,10 @@ async def test_a_check_is_remembered(world: World):
         model = await _connect(owner, world, url)
         assert model["checked_at"] is None
         await owner.post(f"/models/{model['id']}/check")
-        [good] = await owner.get(f"/orgs/{world.org.id}/models")
+        [good] = connected(await owner.get(f"/orgs/{world.org.id}/models"))
         assert good["checked_at"] and good["problem"] is None
     await owner.post(f"/models/{model['id']}/check")
-    [bad] = await owner.get(f"/orgs/{world.org.id}/models")
+    [bad] = connected(await owner.get(f"/orgs/{world.org.id}/models"))
     assert bad["problem"] and bad["checked_at"] > good["checked_at"]
     assert bad["capabilities"] == good["capabilities"], "what it can do is still known"
 
@@ -796,11 +796,11 @@ async def test_who_only_uses_models_does_not_learn_where_they_are(world: World):
     where = {"url": "http://10.0.0.7/v1", "config": config}
     await world.add(ModelConnection(org_id=world.org.id, name="Ours", kind="openai", **where))
     path = f"/orgs/{world.org.id}/models"
-    [known] = await (await world.person("manager")).get(path)
+    [known] = connected(await (await world.person("manager")).get(path))
     assert (known["url"], known["prompt"]) == ("http://10.0.0.7/v1", "Be strict")
     hidden = {"url": "", "model": None, "prompt": None, "problem": None}
     for role in ("annotator", "guest"):
-        [found] = await (await world.person(role)).get(path)
+        [found] = connected(await (await world.person(role)).get(path))
         assert found == known | hidden
 
 

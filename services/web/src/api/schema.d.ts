@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * List Models
-         * @description List connected models.
+         * @description List the model that is always there, when it is installed, and then the connected ones.
          *
          *     Those who neither connect models nor manage projects get what an editor needs to offer them,
          *     without address, prompt and problems.
@@ -88,7 +88,9 @@ export interface paths {
         };
         /**
          * List Project Models
-         * @description List what each connected model can do in a project, and what it cannot.
+         * @description List what each model can do in a project, and what it cannot.
+         *
+         *     The built-in one comes first, in projects with pictures and videos.
          */
         get: operations["list_project_models"];
         put?: never;
@@ -1831,6 +1833,38 @@ export interface paths {
          */
         post: operations["import_labels"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Finding
+         * @description Say what the built-in finder can look for in the open task.
+         *
+         *     For a video also whether somebody had it looked through, how far that is, and what was found.
+         */
+        get: operations["read_finding"];
+        put?: never;
+        /**
+         * Start Finding
+         * @description Look for everything in the video of the open task, and follow it, in the background.
+         *
+         *     When somebody asked for the same before, this returns what that found, or how far it is.
+         */
+        post: operations["start_finding"];
+        /**
+         * Stop Finding
+         * @description Stop looking through the video of the open task, for everybody who waits for it.
+         */
+        delete: operations["stop_finding"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7476,6 +7510,55 @@ export interface components {
             tags?: string[];
         };
         /**
+         * FinderOut
+         * @description What the built-in finder looks for in a picture or a video, and how far it is.
+         */
+        FinderOut: {
+            /**
+             * Model Connection Id
+             * Format: uuid
+             * @description What to call it in other requests
+             */
+            model_connection_id: string;
+            /**
+             * Finds
+             * @description Ids of the classes that it looks for. Empty when it cannot help here
+             */
+            finds: string[];
+            /**
+             * Unknown
+             * @description Ids of the classes with boxes that it does not know
+             */
+            unknown: string[];
+            /**
+             * Seconds
+             * @description About how long it takes for this video
+             */
+            seconds: number | null;
+            /**
+             * State
+             * @description Of looking through this video for these classes, whoever asked for it
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "looking" | "done" | "failed";
+            /**
+             * Progress
+             * @default 0
+             */
+            progress?: number;
+            /**
+             * Problem
+             * @description Why it failed
+             */
+            problem?: string | null;
+            /**
+             * Annotations
+             * @description What it found, once it is done. Nothing is saved until somebody keeps it
+             * @default []
+             */
+            annotations?: components["schemas"]["AnnotationIn"][];
+        };
+        /**
          * Finding
          * @description An object in a picture. Coordinates are pixels.
          */
@@ -10259,7 +10342,7 @@ export interface components {
         };
         /**
          * ModelOut
-         * @description A connected model.
+         * @description A connected model, or the one that is always there.
          */
         ModelOut: {
             /**
@@ -10269,7 +10352,10 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-            /** Kind */
+            /**
+             * Kind
+             * @description http, openai or decision as in ModelIn, or built-in: it came with the installation, has no address, and cannot be changed
+             */
             kind: string;
             /** Url */
             url: string;
@@ -12206,7 +12292,7 @@ export interface components {
         };
         /**
          * ProjectModel
-         * @description A connected model, and what it can do in one project.
+         * @description A connected model or the built-in one, and what it can do in one project.
          */
         ProjectModel: {
             /**
@@ -20797,6 +20883,124 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobOut"];
                 };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_finding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinderOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    start_finding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinderOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stop_finding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Something in the request is not valid */
             422: {

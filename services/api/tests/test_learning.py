@@ -12,7 +12,7 @@ from openannotate_server.db import session
 from openannotate_server.models import Assignment, Job, ModelConnection, Project, Task
 from openannotate_server.queue import Running, Temporary
 from tests.servers import serve
-from tests.world import World, uid
+from tests.world import World, connected, uid
 
 KINDS = ["bird", "cat", "dog"]
 ANIMALS = {
@@ -256,7 +256,7 @@ async def test_a_connected_model_learns_along(world: World):
         refused = await ada.call("PATCH", path, 422, json={"pupil_id": str(connection.id)})
         assert refused["code"] == "model_cannot_learn"
         await ada.post(f"/models/{connection.id}/check")
-        [offered] = (await ada.get(f"/projects/{project.id}/models"))["models"]
+        [offered] = connected((await ada.get(f"/projects/{project.id}/models"))["models"])
         assert offered["learns"]
 
         await answer(lena, project, 35)

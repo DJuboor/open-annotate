@@ -18,7 +18,7 @@ from openannotate_server.models import (
 )
 from tests.servers import serve
 from tests.test_parts import film
-from tests.world import CARS, World, box, uid
+from tests.world import CARS, World, box, connected, uid
 
 SCORE = {"found": 0.8, "right": 0.9, "min_confidence": 0.4, "ap50": 0.7, "ap": 0.5, "classes": []}
 
@@ -368,7 +368,7 @@ async def test_a_model_is_used_from_elsewhere(world: World):
         assert answer.content == b"PK zip"
         assert 'filename="Street-signs-1.zip"' in answer.headers["content-disposition"]
 
-        listed = await owner.get(f"/orgs/{world.org.id}/models")
+        listed = connected(await owner.get(f"/orgs/{world.org.id}/models"))
         assert {m["id"]: m["trained_here"] for m in listed} == {
             general["id"]: False,
             model["connection_id"]: True,
@@ -437,7 +437,7 @@ async def test_a_trained_model_is_only_offered_where_its_classes_are(world: Worl
     async with serve(trainer.answer) as url:
         await connect(owner, world, url)
         await train(world, owner, project)
-        models = (await owner.get(f"/projects/{other.id}/models"))["models"]
+        models = connected((await owner.get(f"/projects/{other.id}/models"))["models"])
         does = {m["name"]: m["does"] for m in models}
         assert does == {"Models": ["Dog"], "Street signs 1": []}
         why = "It knows only Car, and none of its classes is in this project"

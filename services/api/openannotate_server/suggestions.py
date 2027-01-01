@@ -35,11 +35,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from openannotate_server import learned, net, reports, tasklist
-from openannotate_server.assist import ModelBusy, ModelError, ModelRefused, Plan, ask, plan_run
+from openannotate_server.alike import running
+from openannotate_server.assist import (
+    ModelBusy,
+    ModelError,
+    ModelRefused,
+    Plan,
+    ask,
+    model_of,
+    plan_run,
+)
 from openannotate_server.batches import resolve, unpack
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
-from openannotate_server.labels import Kind
+from openannotate_server.finding import finder
+from openannotate_server.labels import Kind, Modality
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -64,7 +74,7 @@ from openannotate_server.response_order import in_letters
 from openannotate_server.work import checker_for
 
 SUGGEST = "project.suggest"
-_AT_ONCE = {"http": 8, "openai": 16, "decision": 16}
+_AT_ONCE = {"http": 8, "openai": 16, "decision": 16, finder.KIND: running.AT_ONCE}
 _ANSWER_SECONDS = 300
 _READ_TASKS = 100
 # How long to wait for a model that is busy or restarting before a run gives up.
@@ -96,7 +106,7 @@ async def rest_of(db: AsyncSession, job: Job) -> dict[str, Any] | None:
     failed = (job.result or {}).get("failed")
     if job.state not in (JobState.FAILED, JobState.CANCELLED) and not failed:
         return None
-    model = await db.get(ModelConnection, uuid.UUID(job.payload["model_connection_id"]))
+    model = await model_of(db, uuid.UUID(job.payload["model_connection_id"]))
     if model is None:
         return None
     origin = job.payload["origin"] or origin_of(model, job)
@@ -312,7 +322,7 @@ async def _start_run(job: Running) -> _Run:
     options = job.payload
     async with session() as db:
         row = await db.get_one(Job, job.id)
-        model = await db.get(ModelConnection, uuid.UUID(options["model_connection_id"]))
+        model = await model_of(db, uuid.UUID(options["model_connection_id"]))
         project = await db.get(Project, job.project_id)
         if model is None:
             raise Permanent("This model was disconnected")
@@ -520,10 +530,13 @@ async def suggest(job: Running) -> dict[str, Any]:
     run = await _start_run(job)
     asking: dict[asyncio.Task[_Answer], _Work] = {}
     tasks = _tasks_to_label(run)
+    at_once = _AT_ONCE[run.plan.model.kind]
+    if run.plan.model.kind == finder.KIND and run.plan.modality == Modality.VIDEO:
+        at_once = 1  # it looks at several frames at once
     async with net.client(seconds=_ANSWER_SECONDS) as http:
         try:
             while True:
-                while len(asking) < _AT_ONCE[run.plan.model.kind]:
+                while len(asking) < at_once:
                     work = await anext(tasks, None)
                     if work is None:
                         break

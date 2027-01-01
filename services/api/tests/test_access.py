@@ -78,6 +78,7 @@ OWN = {
     "list_browser_models",
     "read_browser_model",
     "list_event_types",
+    "check_built_in_model",
 }
 
 ROUTES = [

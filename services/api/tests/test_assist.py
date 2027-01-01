@@ -26,7 +26,7 @@ from openannotate_server.models import (
 )
 from openannotate_server.protocol import PredictedLabel
 from tests.servers import serve
-from tests.world import World, box, uid
+from tests.world import World, box, connected, uid
 
 DETECTOR = {
     "protocol": 1,
@@ -455,7 +455,7 @@ async def test_keys_are_encrypted_and_never_returned(world: World):
         assert seen[-1] is None
     await member.post(path, {"name": "x", "kind": "http", "url": url}, expect=403)
     await owner.delete(f"/models/{model['id']}")
-    assert await owner.get(path) == []
+    assert connected(await owner.get(path)) == []
 
 
 async def test_checking_explains_what_is_wrong(world: World):

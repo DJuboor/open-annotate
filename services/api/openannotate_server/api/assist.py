@@ -33,6 +33,7 @@ from openannotate_server.cutout import Part
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
 from openannotate_server.events import record
+from openannotate_server.finding import finder
 from openannotate_server.labels import PLURAL, Kind, LabelSchema, Modality
 from openannotate_server.models import (
     Assignment,
@@ -89,11 +90,14 @@ class ModelIn(In):
 
 
 class ModelOut(Out):
-    """A connected model."""
+    """A connected model, or the one that is always there."""
 
     id: uuid.UUID
     name: str
-    kind: str
+    kind: str = Field(
+        description="http, openai or decision as in ModelIn, or built-in: it came with the "
+        "installation, has no address, and cannot be changed"
+    )
     url: str
     model: str | None
     prompt: str | None
@@ -168,7 +172,7 @@ class Compared(Out):
 
 
 class ProjectModel(Out):
-    """A connected model, and what it can do in one project."""
+    """A connected model or the built-in one, and what it can do in one project."""
 
     id: uuid.UUID
     name: str
@@ -293,13 +297,13 @@ async def _need_free_name(
     query = select(ModelConnection.id).where(
         ModelConnection.org_id == org_id, ModelConnection.name == name
     )
-    if await db.scalar(query.limit(1)) not in (None, own_id):
+    if name == finder.NAME or await db.scalar(query.limit(1)) not in (None, own_id):
         raise Problem(409, "name_taken", f"Another model is already called {name}")
 
 
 async def _find(db: AsyncSession, grant: Grant[Any], model_id: uuid.UUID) -> ModelConnection:
-    model = await db.get(ModelConnection, model_id)
-    if model is None or model.org_id != grant.org_id:
+    model = await assist.model_of(db, model_id)
+    if model is None or model.org_id not in (None, grant.org_id):
         raise Problem(404, "not_found", "Model not found")
     return model
 
@@ -316,7 +320,7 @@ async def _know(db: AsyncSession, model: ModelConnection) -> None:
 async def list_models(
     grant: Annotated[Grant[Organization], allow(Organization, P.MEMBER)], db: Db
 ) -> list[ModelOut]:
-    """List connected models.
+    """List the model that is always there, when it is installed, and then the connected ones.
 
     Those who neither connect models nor manage projects get what an editor needs to offer them,
     without address, prompt and problems.
@@ -324,7 +328,8 @@ async def list_models(
     query = select(ModelConnection).where(ModelConnection.org_id == grant.row.id)
     models = (await db.scalars(query.order_by(ModelConnection.id))).all()
     trained = await training.trained_here(db, [m.id for m in models])
-    found = [_out(m, trained) for m in models]
+    built_in = finder.model()
+    found = [_out(m, trained) for m in ([built_in] if built_in else []) + list(models)]
     if grant.can(P.INTEGRATIONS_MANAGE) or grant.can(P.PROJECT_MANAGE):
         return found
     hidden = {"url": "", "model": None, "prompt": None, "problem": None}
@@ -417,6 +422,18 @@ async def delete_model(
     await db.commit()
 
 
+@router.post(f"/models/{finder.ID}/check", include_in_schema=False)
+async def check_built_in_model(caller: Me_) -> ModelCheck:
+    """Say that the built-in model works. Everybody has the same one.
+
+    It has to stand before the route for all the others.
+    """
+    model = finder.model()
+    if model is None:
+        raise Problem(404, "not_found", "The built-in model is not installed")
+    return ModelCheck(ok=True, latency_ms=0, capabilities=assist.capabilities_of(model), error=None)
+
+
 @router.post("/models/{model_connection_id}/check")
 async def check_model(
     grant: Annotated[Grant[ModelConnection], allow(ModelConnection, P.INTEGRATIONS_MANAGE)], db: Db
@@ -451,7 +468,10 @@ _ESTIMATE_FROM = 50  # items, to know how much a model has to read
 async def list_project_models(
     grant: Annotated[Grant[Project], allow(Project, P.PROJECT_MANAGE)], db: Db
 ) -> ProjectModels:
-    """List what each connected model can do in a project, and what it cannot."""
+    """List what each model can do in a project, and what it cannot.
+
+    The built-in one comes first, in projects with pictures and videos.
+    """
     project = grant.row
     checker = await work.checker_for(db, project)
     some = (
@@ -464,8 +484,11 @@ async def list_project_models(
     contents = (await db.scalars(some)).all()
     runs = select(Job).where(Job.project_id == project.id).order_by(Job.id.desc()).limit(1)
     connected = select(ModelConnection).where(ModelConnection.org_id == grant.org_id)
+    models = list(await db.scalars(connected.order_by(ModelConnection.name)))
+    if project.modality in finder.MODALITIES and (built_in := finder.model()):
+        models.insert(0, built_in)
     found = []
-    for model in await db.scalars(connected.order_by(ModelConnection.name)):
+    for model in models:
         read = await db.scalar(
             runs.where(
                 Job.kind == suggestions.SUGGEST,
@@ -687,13 +710,11 @@ async def accept_suggestions(
     return JobOut.model_validate(job)
 
 
-@router.post("/tasks/{task_id}/predict")
-async def predict(
-    body: PredictIn, grant: Annotated[Grant[Task], allow(Task, P.TASK_ANNOTATE)], db: Db
-) -> Prediction:
-    """Ask a model about the open task.
+async def open_item(grant: Grant[Task], db: AsyncSession) -> tuple[Item, StorageConnection | None]:
+    """Return the item of a task for somebody who asks a model about it, and its bucket.
 
-    text answers "chat", which needs prompt.text, and holds what "transcribe" and "ocr" read.
+    Raises:
+        Problem: 404 when they may not open the task, and when models have no say in it.
     """
     task, project = grant.row, grant.project
     assert project is not None
@@ -701,13 +722,6 @@ async def predict(
     mine = exists().where(Assignment.task_id == task.id, Assignment.user_id == grant.user.id)
     if not grant.can(P.PROJECT_READ) and not await db.scalar(select(mine)):
         raise Problem(404, "not_found", "Task not found")
-    if body.task == "chat" and not body.prompt.text:
-        raise Problem(422, "invalid", "prompt.text: write what you want to ask")
-    model = await _find(db, grant, body.model_connection_id)
-    await _know(db, model)
-    checker = await work.checker_for(db, project)
-    plan = assist.plan_question(model, project, checker, body.task, body.class_ids, body.kind)
-    plan.min_confidence = body.min_confidence
     item, connection = (
         await db.execute(
             select(Item, StorageConnection)
@@ -718,6 +732,31 @@ async def predict(
     ).one()
     if item.state != ItemState.READY:
         raise Problem(409, "not_ready", item.error or "This file is still being processed")
+    return item, connection
+
+
+@router.post("/tasks/{task_id}/predict")
+async def predict(
+    body: PredictIn, grant: Annotated[Grant[Task], allow(Task, P.TASK_ANNOTATE)], db: Db
+) -> Prediction:
+    """Ask a model about the open task.
+
+    text answers "chat", which needs prompt.text, and holds what "transcribe" and "ocr" read.
+    """
+    task, project = grant.row, grant.project
+    item, connection = await open_item(grant, db)
+    assert project is not None
+    if body.task == "chat" and not body.prompt.text:
+        raise Problem(422, "invalid", "prompt.text: write what you want to ask")
+    model = await _find(db, grant, body.model_connection_id)
+    await _know(db, model)
+    checker = await work.checker_for(db, project)
+    plan = assist.plan_question(model, project, checker, body.task, body.class_ids, body.kind)
+    plan.min_confidence, plan.soon = body.min_confidence, True
+    if model.kind == finder.KIND and item.modality == Modality.VIDEO:
+        raise Problem(
+            422, "takes_longer", "A video takes longer. Start with POST /tasks/{id}/find instead"
+        )
     await db.close()  # a slow model must not hold a database connection
     started = time.perf_counter()
     try:

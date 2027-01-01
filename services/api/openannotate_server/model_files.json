@@ -199,5 +199,19 @@
         "source": "generation_config.json"
       }
     }
+  },
+  {
+    "id": "everyday-365",
+    "runs_on": "server",
+    "license": "Apache-2.0",
+    "repository": "onnx-community/dfine_s_obj365-ONNX",
+    "revision": "a61e4cdfe4f9d3188a305d91e37dbf38688ffbb8",
+    "files": {
+      "model_uint8.onnx": {
+        "sha256": "6f4343599a65e57cc299980db0cca320d7fc27e92c57d682a12fe0d7daf891db",
+        "size": 11333821,
+        "source": "onnx/model_uint8.onnx"
+      }
+    }
   }
 ]
