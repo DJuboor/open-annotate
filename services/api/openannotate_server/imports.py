@@ -25,6 +25,7 @@ from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from itertools import chain, islice
 from pathlib import Path, PurePosixPath
+from types import SimpleNamespace
 from typing import IO, Any, BinaryIO
 from urllib.parse import urlsplit
 
@@ -42,8 +43,10 @@ from openannotate_server.config import cfg_get
 from openannotate_server.datasets import change_each
 from openannotate_server.db import session
 from openannotate_server.descriptions import Description, Finder, recognize
+from openannotate_server.drives import in_archive, in_bucket, tables_in_bucket
 from openannotate_server.errors import Problem
 from openannotate_server.events import emit
+from openannotate_server.formats.nuscenes_tables import folders_in
 from openannotate_server.items import (
     WRITTEN,
     ItemIn,
@@ -57,7 +60,8 @@ from openannotate_server.items import (
 )
 from openannotate_server.labels import Modality
 from openannotate_server.letters import decoded
-from openannotate_server.media import drives, sheets
+from openannotate_server.media import sheets
+from openannotate_server.media.drives import is_drive
 from openannotate_server.media.signals import files_of, segments_among
 from openannotate_server.models import Dataset, Item, StorageConnection
 from openannotate_server.queue import Permanent, Running, handler
@@ -345,7 +349,7 @@ def _bucket(
 
     def is_item(path: str) -> bool:
         is_zip = path.lower().endswith(".zip")
-        return labelable(path) and (not is_zip or drives.is_drive(_open_stored(store, path)[0]))
+        return labelable(path) and (not is_zip or is_drive(_open_stored(store, path)[0]))
 
     def with_metadata(paths: list[str], names: set[str], pool: ThreadPoolExecutor) -> Iterator[Any]:
         sidecars = [p for p in paths if _sidecar(p) in names]
@@ -380,9 +384,22 @@ def _bucket(
                 kind = scans.DICOM if scan.entries[0].pictures else scans.NIFTI
                 yield about | {"media_type": kind, "uri": files[0]}
 
+    def drives() -> Iterator[Candidate]:
+        """Yield the drives of data sets with the layout of nuScenes, when there are any."""
+        opens = SimpleNamespace(open=lambda path: _open_stored(store, path)[0])
+        for of_tables in tables_in_bucket(store, folder):
+            yield from in_bucket(
+                store, opens, of_tables, key_of, address, report, only_names=only_names
+            )
+
     def found() -> Iterator[Candidate | None]:
         count = 0
         segments: dict[str, set[str]] = {}  # headers of parts of long recordings, by folder
+        for drive in islice(drives(), limit):
+            count += 1
+            yield drive
+        if count:
+            return
         waiting: list[str] = []  # files that may be scans, of one folder and those below it
         with ThreadPoolExecutor(_TOGETHER) as pool:
             for paths in chain(
@@ -611,6 +628,8 @@ def _archive(
     members = [m for m in archive.infolist() if not m.is_dir() and not _is_hidden(m.filename)]
     names = {m.filename: m for m in members}
     folder = name.rpartition(".")[0] or name
+    if folders_in(names):
+        return _Source(in_archive(archive, names, folder, report), lambda n: 0)
     used = {_sidecar(n) for n in names if labelable(n)}
     tables: list[_Table] = []
 
@@ -635,7 +654,7 @@ def _archive(
     measurements = _Measurements(piece)
     # More archives are no items, but for those with the scans of a drive.
     closed = {n for n in names if n.lower().endswith(".zip")}
-    closed -= {n for n in closed if drives.is_drive(archive.open(n))}
+    closed -= {n for n in closed if is_drive(archive.open(n))}
 
     def text_of(path: str) -> str | None:
         return archive.read(path).decode("latin-1") if path in names else None

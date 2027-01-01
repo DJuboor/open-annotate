@@ -99,6 +99,9 @@ class ExportItem:
     file: bytes | None = None
     # Where the sensor of a drive was at each scan, scans x 4 x 4, when that is known.
     poses: NDArray[np.float64] | None = None
+    # What the copy of a drive or scan says, see media, with the "key" of its file, for formats
+    # that need_drives.
+    drive: dict[str, Any] | None = None
     # Where the slices of a medical image came from.
     origin: Origin | None = None
     # What people call it among the scans of the patient, and the names of those that lie beside it,
@@ -586,6 +589,8 @@ class Format:
     needs_values is for a format that says what the values of a medical image are in a label.
     joins_series is for a format that holds all scans of a patient. Its writer has number_of(),
     which says after the last record which channel a series is, or None when it is left out.
+    needs_drives is for a format that says when and where each scan and picture was taken.
+    drive_files gives the files of a drive a name each, for a format that has no ZIP for them.
     counts_votes is for a format that needs the labels of everybody next to the final ones.
     uses_ids is for a format that calls questions and options by their ids. Then README.txt says
     what these mean, because people never see them.
@@ -610,8 +615,10 @@ class Format:
     needs_file: bool = False
     needs_values: bool = False  # of the voxels of a medical image
     joins_series: bool = False
+    needs_drives: bool = False
     uses_ids: bool = False
     media_path: Callable[[Record], str] = _in_media_folder
+    drive_files: Callable[[Record], dict[str, str]] | None = None
     how_to_load: str = ""
 
 

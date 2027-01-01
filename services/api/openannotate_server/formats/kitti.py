@@ -44,6 +44,7 @@ from openannotate_server.formats.common import (
     stem,
     warn_about_canary,
 )
+from openannotate_server.formats.driving import followed
 from openannotate_server.formats.names import unique_names
 from openannotate_server.labels import Kind, Modality
 from openannotate_server.poses import in_first_scan, moved
@@ -359,29 +360,7 @@ def _tracks(source: Source, camera: _Calibration | None, file: str) -> list[Impo
             found = None if name == _NOT_LABELED else _box(report, name, numbers)
         if found:
             objects[number][frame] = found
-    return [_track(seen) for _, seen in sorted(objects.items(), key=lambda o: min(o[1]))]
-
-
-def _track(seen: dict[int, ImportLabel]) -> ImportLabel:
-    """Return one label with a keyframe in every scan that has the object.
-
-    Nobody can leave some out here: how a box moves in between depends on how the sensor moved.
-    """
-    keyframes: list[dict[str, Any]] = []
-    frames = sorted(seen)
-    # What is the same in every scan is said once.
-    is_same = all(x.attributes == seen[frames[0]].attributes for x in seen.values())
-    whole = seen[frames[0]].attributes if is_same else {}
-    for before, frame in zip([None, *frames], frames, strict=False):
-        if before is not None and frame > before + 1:
-            keyframes.append(keyframes[-1] | {"frame": before + 1, "hidden": True})
-        values = {} if is_same else seen[frame].attributes
-        keyframes.append({"frame": frame, "shape": seen[frame].data, "attributes": values})
-    first = seen[frames[0]]
-    sure = [x.confidence for x in seen.values() if x.confidence is not None]
-    score = sum(sure) / len(sure) if sure else None
-    data = {"keyframes": keyframes, "end_frame": frames[-1]}
-    return ImportLabel(first.class_name, first.kind, data, whole, confidence=score)
+    return [followed(seen) for _, seen in sorted(objects.items(), key=lambda o: min(o[1]))]
 
 
 def _label(name: str, numbers: list[float], kind: Kind, data: dict[str, Any]) -> ImportLabel:

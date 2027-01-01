@@ -13,6 +13,7 @@ _ORDER = (
     "nifti",
     "dicom_seg",
     "lerobot",
+    "nuscenes",
     "openannotate",
     "geojson",
     "label_studio",

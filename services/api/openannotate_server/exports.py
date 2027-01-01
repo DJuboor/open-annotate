@@ -68,7 +68,8 @@ from openannotate_server.formats.common import NOUNS, stem
 from openannotate_server.formats.names import slug
 from openannotate_server.labels import Kind, LabelSchema, Modality
 from openannotate_server.measuring import MEASURES, agreement
-from openannotate_server.media import files_in_bucket
+from openannotate_server.media import drive_in_bucket, files_in_bucket
+from openannotate_server.media.drives import with_names
 from openannotate_server.media.files import Source, Unreachable, Unreadable
 from openannotate_server.media.signals import without_patient
 from openannotate_server.media.volumes import nifti_of_copy, nifti_onto, png_of_copy
@@ -109,7 +110,7 @@ from openannotate_server.parts import (
     sizes_of,
 )
 from openannotate_server.patients import SERIES_NAME, are_placed
-from openannotate_server.poses import Poses, poses_in
+from openannotate_server.poses import Poses, drive_in, poses_in
 from openannotate_server.queue import Permanent, Running, handler
 from openannotate_server.rows import sheets_of
 from openannotate_server.schemas import In, Moment, Out
@@ -408,6 +409,7 @@ _NOBODY = (
     "Left out who labeled {n items}, and second opinions. Choose “What every person and model "
     "said” to keep them"
 )
+_LISTED = (Modality.VOLUME, Modality.POINTCLOUD)  # may be a list of files in a bucket
 _SCAN = re.compile(r"\.(dcm|dicom|ima|nii|nii\.gz)$", re.IGNORECASE)
 
 
@@ -547,13 +549,16 @@ class _Build:
                 self.archive.warn(_NOBODY)
             is_drive = task.modality == Modality.POINTCLOUD and task.frame_count and task.view_key
             poses = await poses_in(task.view_key) if is_drive else None
+            drive = None
+            if self.format.needs_drives and task.modality == Modality.POINTCLOUD and task.view_key:
+                drive = await drive_in(task.view_key) | {"key": task.view_key}
             times = None
             if self.format.needs_times and task.series and task.view_key:
                 times = await times_in(task.view_key)
             origin = await origin_in(task.origin_key) if task.origin_key else None
             kept = self._of_known_classes(own_labels)
             beside = others.get(task.item_id, [])
-            record = self._record(task, kept, everybody, poses, times, origin, beside)
+            record = self._record(task, kept, everybody, poses, drive, times, origin, beside)
             if task.item_id in files:
                 record = replace(record, item=replace(record.item, file=files[task.item_id]))
             if final and final.stage == Stage.SUGGEST and task.final_assignment_id:
@@ -568,6 +573,7 @@ class _Build:
         labels: list[ExportLabel],
         everybody: list[LabelSource],
         poses: Poses | None,
+        drive: dict[str, Any] | None,
         times: Times | None,
         origin: Origin | None,
         beside: list[dict[str, Any]],
@@ -575,7 +581,7 @@ class _Build:
         modality, media_type = Modality(task.modality), task.media_type
         if modality not in self.format.modalities:
             modality, media_type = Modality.IMAGE, "image/png"  # an X-ray is written as a picture
-        elif modality is Modality.VOLUME and media_type == "application/json":
+        elif media_type == "application/json" and modality in _LISTED:
             media_type = "application/zip"  # not a list of files in a bucket, but the files
         item = ExportItem(
             id=task.item_id,
@@ -593,6 +599,7 @@ class _Build:
             frame_count=task.frame_count,
             page_count=task.page_count,
             poses=poses,
+            drive=drive,
             series=task.series,
             times=times,
             origin=origin,
@@ -642,6 +649,10 @@ class _Build:
             }
         elif task.media_type == "application/x-edf":
             place["keep_date"] = task.keep_dates
+        elif task.modality == Modality.POINTCLOUD:
+            place["is_list"] = task.media_type == "application/json"
+            if self.format.drive_files:
+                place["files"] = self.format.drive_files(record)
         if self.format.joins_series:
             place |= {"series": item.series_name, "is_own": True}
             for other in beside:
@@ -939,6 +950,27 @@ async def _fetch_onto(place: dict[str, Any]) -> IO[bytes] | None:
     return io.BytesIO(await asyncio.to_thread(nifti_onto, content, lead, onto))
 
 
+async def _fetch_drive(
+    place: dict[str, Any], connection: StorageConnection | None
+) -> IO[bytes] | None:
+    """Return the ZIP of a drive whose files stay in a bucket, or None when one cannot be read."""
+    with tempfile.TemporaryDirectory(prefix="oa-export-", ignore_cleanup_errors=True) as name:
+        folder = Path(name)
+        try:
+            listed = await Source(place["uri"], connection).on_disk(folder)
+            path = await drive_in_bucket(listed, connection, folder)
+        except (LookupError, FileNotFoundError, StorageError, Unreachable, Unreadable):
+            return None
+        return path.open("rb")  # it can be read to its end after it is deleted
+
+
+def _add_drive(archive: Archive, place: dict[str, Any], content: IO[bytes]) -> None:
+    """Copy the scans and pictures of a drive to where a format has them, and a single scan too."""
+    with tempfile.TemporaryDirectory(prefix="oa-export-") as folder:
+        for path, file in with_names(content, place["uri"], place["files"], Path(folder)):
+            archive.copy(path, file)
+
+
 def _add_file(archive: Archive, path: str, content: IO[bytes]) -> None:
     """Copy a file into an export, or the files that are in it.
 
@@ -991,6 +1023,8 @@ async def _copy_media(job: Running, build: _Build) -> None:
                 if "origin_key" in p
                 else _fetch_edf(p, connections[p["dataset_id"]])
                 if "keep_date" in p
+                else _fetch_drive(p, connections[p["dataset_id"]])
+                if p.get("is_list")
                 else _fetch(p["uri"], connections[p["dataset_id"]])
                 for p in places
             )
@@ -1000,7 +1034,10 @@ async def _copy_media(job: Running, build: _Build) -> None:
                 missing.append(place["path"])
                 continue
             with content:
-                await asyncio.to_thread(_add_file, build.archive, place["path"], content)
+                if "files" in place:
+                    await asyncio.to_thread(_add_drive, build.archive, place, content)
+                else:
+                    await asyncio.to_thread(_add_file, build.archive, place["path"], content)
         done += len(places)
         await job.progress(0.5 + done / total / 2, f"{done:,} of {total:,} files")
     if done and len(missing) == done:
