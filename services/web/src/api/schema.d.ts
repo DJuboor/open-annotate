@@ -5369,7 +5369,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /** @default human */
-            source?: components["schemas"]["openannotate_server__models__Source"];
+            source?: components["schemas"]["Source"];
             /** Confidence */
             confidence?: number | null;
             /**
@@ -5400,7 +5400,7 @@ export interface components {
             attributes: {
                 [key: string]: unknown;
             };
-            source: components["schemas"]["openannotate_server__models__Source"];
+            source: components["schemas"]["Source"];
             /** Confidence */
             confidence: number | null;
             /**
@@ -10546,7 +10546,7 @@ export interface components {
              * @description The first that the recording has is shown. Of a rate there is none
              * @default []
              */
-            sources?: components["schemas"]["openannotate_server__labels__Source"][];
+            sources?: components["schemas"]["LaneSource"][];
             /**
              * High Pass
              * @description Hz. What is slower is taken out
@@ -10597,6 +10597,20 @@ export interface components {
              * @default []
              */
             classes?: string[];
+        };
+        /**
+         * LaneSource
+         * @description A channel of a recording, or what one channel measured minus others.
+         */
+        LaneSource: {
+            /** Channel */
+            channel: string;
+            /**
+             * Minus
+             * @description What is taken away: one channel, or the mean of several. One or two must be in the recording. Of more, such as all electrodes, those that are there count
+             * @default []
+             */
+            minus?: string[];
         };
         /**
          * LanesIn
@@ -15843,6 +15857,12 @@ export interface components {
             count: number;
         };
         /**
+         * Source
+         * @description Who made an annotation first.
+         * @enum {string}
+         */
+        Source: "human" | "model" | "import";
+        /**
          * SpaceOut
          * @description The Space of Hugging Face that this installation runs in.
          */
@@ -18257,26 +18277,6 @@ export interface components {
              */
             pictures?: components["schemas"]["ImportPicture"][];
         };
-        /**
-         * Source
-         * @description A channel of a recording, or what one channel measured minus others.
-         */
-        openannotate_server__labels__Source: {
-            /** Channel */
-            channel: string;
-            /**
-             * Minus
-             * @description What is taken away: one channel, or the mean of several. One or two must be in the recording. Of more, such as all electrodes, those that are there count
-             * @default []
-             */
-            minus?: string[];
-        };
-        /**
-         * Source
-         * @description Who made an annotation first.
-         * @enum {string}
-         */
-        openannotate_server__models__Source: "human" | "model" | "import";
         /**
          * Answer
          * @description The answer to a question.

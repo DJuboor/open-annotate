@@ -12,7 +12,7 @@ const FIRST = 768 * 1024; // bytes asked for at once: the header, and the overvi
 const KEPT = 256 * 1024 * 1024; // bytes of blocks that stay in memory
 const TOGETHER = 4 * 1024 * 1024; // neighboring blocks are fetched in one request up to this size
 
-interface Level {
+export interface Level {
   at: number;
   count: number;
   block: number;
@@ -32,7 +32,29 @@ export interface Channel {
   low: number;
   high: number;
   typical: [number, number];
+
+  // The rest is known only of the lanes of a project, see derived.ts.
+  /** The channels of the recording that it is made of, by name: what labels on it are about. */
+  of?: string[];
+  /** What it was made of, when its name does not say that. */
+  found?: string | null;
+  /** In words, such as "0.3 to 35 Hz". */
+  filters?: string;
+  size?: number;
+  color?: string | null;
+  /** The values at its lower and upper edge that the project wants. */
+  fixed?: [number, number];
+  /** How far two thin lines lie apart. */
+  apart?: number;
+  /** It lies anywhere while filters are off, so its height is around what is in view. */
+  floats?: boolean;
+  /** It has far fewer values than were measured, so edges of labels do not go by them. */
+  isRough?: boolean;
+  /** It shows how strong each frequency is, and has no values. */
+  picture?: boolean;
 }
+/** The channels of the recording that a line is about. */
+export const sourcesOf = (channel: Channel): string[] => channel.of ?? [channel.name];
 interface Header {
   axis: Axis;
   length: number;
@@ -58,7 +80,7 @@ type Fetch = (from: number, to: number, signal?: AbortSignal) => Promise<Respons
 export class Clock {
   /** Its channels, as numbers in the list of all channels. */
   readonly members: number[] = [];
-  readonly count: number;
+  count: number;
   readonly step: number | null;
   readonly gap: number | null;
   readonly levels: Level[];
@@ -205,6 +227,11 @@ export class Copy {
       found.push(one);
     }
     return found;
+  }
+
+  /** Whether what is there is all there is. Lanes of a project are made piece by piece. */
+  isWhole(_clock: Clock, _level: number, _from: number, _to: number): boolean {
+    return true;
   }
 
   /** Fetches the blocks with some entries, neighbors in one request. */
@@ -383,7 +410,7 @@ export class Copy {
     for (let from = 0; from < count; from += blocks * block) {
       const to = Math.min(count, from + blocks * block);
       let some = this.there(clock, level, from, to);
-      if (!some) {
+      if (!some || !this.isWhole(clock, level, from, to)) {
         await this.load(clock, level, from, to);
         some = this.there(clock, level, from, to);
       }

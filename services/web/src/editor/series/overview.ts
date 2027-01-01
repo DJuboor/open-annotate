@@ -22,7 +22,7 @@ export function mountOverview(host: HTMLElement, plot: Plot): () => void {
   let drawn: unknown[] = [];
 
   const paint = () => {
-    const { copy, duration, segments } = plot;
+    const { main: copy, duration, segments } = plot;
     if (!width || !copy || !plot.width) return;
     const scale = width / duration;
     frame.style.transform = `translateX(${plot.view.from * scale}px)`;
@@ -66,7 +66,8 @@ export function mountOverview(host: HTMLElement, plot: Plot): () => void {
     some.forEach((channel, n) => {
       const { clock: c, typical, offset } = copy.channels[channel]!;
       const clock = copy.clocks[c]!;
-      const seen = visible(copy, clock, all, width, ratio);
+      // All of a night has to be filtered for this, which the plot does when there is time.
+      const seen = visible(copy, clock, all, width, ratio, copy !== plot.source);
       if (!seen || !isFine(clock, seen)) drawn = []; // again, when more is here
       if (!seen) return;
       const trace = new Trace();

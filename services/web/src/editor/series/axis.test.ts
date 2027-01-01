@@ -45,3 +45,19 @@ it("keeps the numbers and the unit of an axis that is no time", () => {
   expect(scale.full(112_500, 100)).toBe("512.5 nm");
   expect(scale.length(2500)).toBe("2.5 nm");
 });
+
+it("shows the time of the day when the file says when it began, and goes to a time", () => {
+  const night = { kind: "time", start: 0, ms: 1000, utc: false, clock_ms: 82_020_000 } as Axis;
+  const clock = new Scale(night, true);
+  const ticks = clock.ticks(0, 5_400_000, 1_500_000);
+  expect(ticks.map((t) => t.text)).toEqual(["23:00", "23:30", "00:00"]);
+  expect(clock.at(0, 1000)).toBe("22:47:00");
+  const long = 8 * 3_600_000;
+  expect(clock.read("22:50", 0, long)).toBe(180_000);
+  expect(clock.read("1:00:30", 0, long)).toBe(7_980_000 + 30_000);
+  expect(clock.read("12:00", 0, long)).toBeNull();
+  const elapsed = new Scale(night, false);
+  expect(elapsed.at(0, 1000)).toBe("0:00");
+  expect(elapsed.read("2:30", 0, long)).toBe(150_000);
+  expect(elapsed.read("never", 0, long)).toBeNull();
+});

@@ -19,6 +19,8 @@ export interface Look {
   /** Lanes from top to bottom, by the names of their channels. */
   lanes: { names: string[]; size?: number; extent?: Extent }[];
   hidden: string[];
+  /** The lanes of the project that it was made for. Others begin as the project wants them. */
+  of?: string;
 }
 const NONE: Look = { lanes: [], hidden: [] };
 const SIZES = [0.6, 1, 1.6, 2.5, 4];
@@ -35,7 +37,11 @@ export function together(channels: readonly Channel[]): number[][] {
   const pairs = new Set<number[]>();
   const open = new Map<string, number[]>();
   const by = new Map(channels.map((c, i) => [c.name, i]));
-  channels.forEach(({ name, unit, clock }, i) => {
+  channels.forEach(({ name, unit, clock, of }, i) => {
+    if (of) {
+      lanes.push([i]); // the lanes of a project lie as somebody put them
+      return;
+    }
     const told = by.get(name + COMMANDED);
     if (told !== undefined) {
       const pair = [i, told];
@@ -65,15 +71,17 @@ export function lanesOf(channels: readonly Channel[], look: Look): Lane[] {
   const hidden = new Set(look.hidden);
   const known = new Set(look.lanes.flatMap((l) => l.names));
   const lanes: Lane[] = [];
-  for (const { names, size = 1, extent = "all" } of look.lanes) {
+  for (const { names, size, extent = "all" } of look.lanes) {
     const found = names.flatMap((n) => (by.has(n) && !hidden.has(n) ? by.get(n)! : []));
-    if (found.length) lanes.push({ channels: found, size, extent });
+    const usual = channels[found[0] ?? -1]?.size ?? 1;
+    if (found.length) lanes.push({ channels: found, size: size ?? usual, extent });
   }
   for (const lane of together(channels)) {
     const found = lane.filter(
       (i) => !known.has(channels[i]!.name) && !hidden.has(channels[i]!.name),
     );
-    if (found.length) lanes.push({ channels: found, size: 1, extent: "all" });
+    if (found.length)
+      lanes.push({ channels: found, size: channels[found[0]!]!.size ?? 1, extent: "all" });
   }
   return lanes;
 }
@@ -83,7 +91,7 @@ function written(channels: readonly Channel[], lanes: Lane[], hidden: string[]):
   return {
     lanes: lanes.map(({ channels: own, size, extent }) => ({
       names: own.map((i) => channels[i]!.name),
-      ...(size !== 1 && { size }),
+      ...(size !== (channels[own[0]!]!.size ?? 1) && { size }),
       ...(extent !== "all" && { extent }),
     })),
     hidden,
@@ -110,8 +118,9 @@ export function changed(
   if (!lane) return look;
   let hidden = look.hidden;
   if (change.do === "size") {
-    const next = SIZES.indexOf(lane.size) + change.by;
-    lanes[at] = { ...lane, size: SIZES[Math.max(0, Math.min(SIZES.length - 1, next))]! };
+    const { size } = lane;
+    const next = change.by > 0 ? SIZES.find((s) => s > size) : SIZES.findLast((s) => s < size);
+    lanes[at] = { ...lane, size: next ?? size };
   } else if (change.do === "extent") lanes[at] = { ...lane, extent: change.extent };
   else if (change.do === "move") {
     const to = at + change.by;
@@ -143,10 +152,14 @@ export function withHidden(look: Look, names: string[], hide: boolean): Look {
 }
 
 const place = (projectId: string) => `oa-series-${projectId}`;
-export function rememberedLook(projectId: string): Look {
+export function rememberedLook(projectId: string, of?: string): Look {
   const kept = localStorage.getItem(place(projectId));
-  return kept ? { ...NONE, ...(JSON.parse(kept) as Look) } : NONE;
+  const look = kept ? { ...NONE, ...(JSON.parse(kept) as Look) } : NONE;
+  return look.of === of ? look : { ...NONE, of };
 }
+/** Which lanes a look is for: a project that changes them is seen as it wants to be. */
+export const lookOf = (lanes: readonly { name: string }[]): string | undefined =>
+  lanes.length ? lanes.map((l) => l.name).join("|") : undefined;
 export function rememberLook(projectId: string, look: Look): void {
   if (look.lanes.length || look.hidden.length)
     localStorage.setItem(place(projectId), JSON.stringify(look));

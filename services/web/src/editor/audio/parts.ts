@@ -18,7 +18,8 @@ const OPENING = 30_000; // ms that are shown at first, or one part when that is 
 interface Recording {
   readonly session: EditorSession;
   readonly duration: number;
-  isMoment(classId: string): boolean;
+  /** Whether a class is for whole parts. Others mark what happens in between. */
+  isInParts(classId: string): boolean;
   /** What is on screen. */
   readonly shown: Range;
   /** The marks moved: brings them into sight. */
@@ -50,6 +51,10 @@ export class Parts {
     session.beforeSubmit = null;
   }
 
+  isFor(classId: string): boolean {
+    return this.recording.isInParts(classId);
+  }
+
   get count(): number {
     return Math.max(1, Math.ceil(this.recording.duration / this.length - LEAST));
   }
@@ -79,7 +84,9 @@ export class Parts {
   // --- What has which label --------------------------------------------------------------------
 
   private get stretches(): Segment[] {
-    return segmentsOf(this.recording.session.state.labels).filter((s) => s.end > s.start);
+    return segmentsOf(this.recording.session.state.labels).filter(
+      (s) => s.end > s.start && this.isFor(s.label.class_id),
+    );
   }
 
   /** The label of each part: the one that covers its middle. */
@@ -193,7 +200,7 @@ export class Parts {
    */
   label(classId: string, upToChange = false): void {
     const { session, shown } = this.recording;
-    if (session.state.readOnly || this.recording.isMoment(classId)) return;
+    if (session.state.readOnly || !this.isFor(classId)) return;
     const { count, first } = this;
     let { last } = this;
     if (upToChange) {

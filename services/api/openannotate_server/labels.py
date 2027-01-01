@@ -552,7 +552,7 @@ class RelationType(Strict):
     target: list[Slug] = Field([], description="Allowed target classes; empty allows any")
 
 
-class Source(Strict):
+class LaneSource(Strict):
     """A channel of a recording, or what one channel measured minus others."""
 
     channel: Title
@@ -578,7 +578,7 @@ class Lane(Strict):
         "the frequencies of band are over time. spectrogram: how strong each frequency of band is. "
         "rate: beats a minute, between the moments that are labeled",
     )
-    sources: list[Source] = Field(
+    sources: list[LaneSource] = Field(
         [], description="The first that the recording has is shown. Of a rate there is none"
     )
     high_pass: Number | None = Field(None, gt=0, description="Hz. What is slower is taken out")

@@ -148,6 +148,8 @@ export class EditorSession {
    * when the selected labels got it as well.
    */
   onPickClass: ((classId: string, isGiven?: boolean) => void) | null = null;
+  /** Whether what is selected can get a class. An editor can have two sorts of labels. */
+  suits: (classId: string) => boolean = () => true;
   /** While something is being drawn, undo takes back its last point. True when it did. */
   beforeUndo: (() => boolean) | null = null;
   /**
@@ -798,7 +800,8 @@ export class EditorSession {
     this.set({ activeClass: classId, openGroup: null });
     const { selected, drawing, labels, workspace } = this.state;
     const kinds = workspace.label_schema.classes?.find((c) => c.id === classId)?.kinds ?? [];
-    const fits = [...selected].some((id) => kinds.includes(labels.get(id)!.kind));
+    const fits =
+      this.suits(classId) && [...selected].some((id) => kinds.includes(labels.get(id)!.kind));
     const old = this.outdated().some((id) => selected.has(id));
     const isForNext =
       drawing && [...selected].every((id) => this.isDone(id) || labels.get(id)!.kind === "mask");

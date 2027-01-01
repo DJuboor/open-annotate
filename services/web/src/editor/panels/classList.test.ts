@@ -51,6 +51,19 @@ describe("the list of classes", () => {
     expect(show(animals)).toEqual(["v animals", "1 cat", "2 dog", "3 cow"]);
   });
 
+  it("keeps the digits of stages and events as they stand, whatever is used", () => {
+    const stage = (id: string) => make(id, { kinds: ["segment"], part_ms: 30_000 });
+    const event = (id: string) => make(id, { kinds: ["segment"] });
+    const night = [
+      ...["wake", "n1", "n2", "n3", "rem"].map(stage),
+      ...["arousal", "apnea", "hypopnea", "leg", "snore", "cough"].map(event),
+    ];
+    const rows = show(night, { used: { cough: 9, rem: 3 }, active: "cough" });
+    expect(rows[0]).toBe("1 wake");
+    expect(rows.slice(4, 6)).toEqual(["5 rem", "6 arousal"]);
+    expect(rows.slice(-2)).toEqual(["0 snore", "- cough"]);
+  });
+
   it("folds groups when there are more classes than digits, and opens the one in use", () => {
     expect(show([...animals, ...things], { active: "dog" })).toEqual([
       "v animals",

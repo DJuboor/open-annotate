@@ -44,6 +44,9 @@ const READERS: Record<string, string> = {
   sound_events: "Tools that detect sounds, such as sed_eval and the baselines of DCASE.",
   events:
     "pandas and spreadsheets: a row for each event, with its start and end in the time of your files.",
+  parts:
+    "pandas and programs for sleep: the stage of every part, and the events with their onset and duration.",
+  edf: "EDFbrowser, MNE and other programs for EDF+: the labels as annotations, without the signal.",
   rows: "scikit-learn, PyTorch and your own scripts: the label of every row of your files.",
   lerobot:
     "LeRobot, to train a policy: its own files again, with the subtask of every moment and which episodes succeeded.",
@@ -78,10 +81,12 @@ const ORDER = [
   "spacy",
   "mot",
   "lerobot",
+  "parts",
   "events",
   "rows",
   "activitynet",
   "wfdb",
+  "edf",
   "kitti",
   "sound_events",
   "rttm",
@@ -232,7 +237,10 @@ const PURPOSES: { name: string; formats: string[] }[] = [
   { name: "Open on a map or a slide", formats: ["geojson"] },
   { name: "Follow objects", formats: ["mot", "davis"] },
   { name: "Teach a robot", formats: ["lerobot"] },
-  { name: "Find what happens when", formats: ["events", "rows", "activitynet", "wfdb"] },
+  {
+    name: "Find what happens when",
+    formats: ["events", "parts", "rows", "activitynet", "wfdb", "edf"],
+  },
   { name: "Get the answers as a table", formats: ["classification"] },
   { name: "Train a classifier", formats: ["class_folders", "imagefolder"] },
   { name: "Find names in text", formats: ["spacy", "conll", "ner_jsonl"] },
@@ -391,6 +399,14 @@ export function loadCode(format: string, files: string[], modality: Modality): s
     case "wfdb": {
       const file = first(".atr")?.replace(".atr", "");
       return file ? `import wfdb\n\nbeats = wfdb.rdann(${file}, "atr")` : null;
+    }
+    case "parts": {
+      const file = first(".csv");
+      return file ? `import pandas as pd\n\nlabels = pd.read_csv(${file})` : null;
+    }
+    case "edf": {
+      const file = first(".edf");
+      return file ? `import mne\n\nlabels = mne.read_annotations(${file})` : null;
     }
     case "nifti": {
       const file = first(".nii.gz");

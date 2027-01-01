@@ -71,8 +71,20 @@ export class Scale {
   /** The first number of the file, in milliseconds. */
   private readonly start: number;
 
-  constructor(readonly axis: Axis) {
+  constructor(
+    readonly axis: Axis,
+    /** Whether times are those of the clock on the wall, where the file says when it began. */
+    private readonly byClock = false,
+  ) {
     this.start = Number(axis.start ?? 0) * axis.ms!;
+  }
+
+  /** Whether the file says at what time of the day it began, and not on which day. */
+  get hasClock(): boolean {
+    return this.axis.kind === "time" && this.axis.clock_ms != null;
+  }
+  private get isClock(): boolean {
+    return this.byClock && this.hasClock;
   }
 
   get isTime(): boolean {
@@ -86,8 +98,9 @@ export class Scale {
     return [name, unit].filter(Boolean).join(", ");
   }
 
-  /** Where the scale starts to count: midnight for dates, else zero. */
+  /** Where the scale starts to count: midnight for dates and times of the day, else zero. */
   private get zero(): number {
+    if (this.isClock) return this.axis.clock_ms!;
     return this.axis.kind === "date" ? (this.axis.epoch_ms ?? 0) : this.start;
   }
 
@@ -107,7 +120,7 @@ export class Scale {
     for (let n = first; n * step - this.zero <= to && ticks.length < 200; n++) {
       const at = n * step - this.zero;
       if (kind !== "date") {
-        ticks.push({ ms: at, text: this.isTime ? this.at(at, step) : this.number(at, step) });
+        ticks.push({ ms: at, text: this.isTime ? this.onRuler(at, step) : this.number(at, step) });
         continue;
       }
       const midnight = Math.abs((n * step) / DAY - Math.round((n * step) / DAY)) < 1e-9;
@@ -146,6 +159,10 @@ export class Scale {
     return step >= MINUTE ? time.slice(0, 5) : time;
   }
 
+  private onRuler(at: number, step: number): string {
+    return this.isClock ? this.ofDay(at, step) : this.at(at, step);
+  }
+
   private number(ms: number, step: number): string {
     const value = Number(this.axis.start ?? 0) + ms / this.axis.ms!;
     const digits = digitsOf(step / this.axis.ms!);
@@ -154,9 +171,30 @@ export class Scale {
 
   /** One time, exact enough to tell steps of a size apart: 1:02:03.45, or 512.4 nm. */
   at(ms: number, step: number): string {
-    if (this.axis.kind === "date") return this.ofDay(ms, Math.min(step, SECOND));
+    if (this.axis.kind === "date" || this.isClock) return this.ofDay(ms, Math.min(step, SECOND));
     if (!this.isTime) return this.number(ms, step);
     return clock(ms + this.start, digitsOf(step / SECOND));
+  }
+
+  /**
+   * The time that somebody typed, such as 22:47 or 1:02:03.5, or null when it is none.
+   *
+   * @param after Of a time of the day that comes again the next night, the first one from here on.
+   */
+  read(text: string, after: number, length: number): number | null {
+    const parts = text.trim().replace(",", ".").split(":");
+    if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
+      return null;
+    const [a, b, c = 0] = parts.map(Number) as [number, number, number?];
+    const ofDay = this.axis.kind === "date" || this.isClock;
+    // 22:47 is in hours, and a time since the start with two numbers in minutes, as it is written.
+    const typed =
+      ofDay || parts.length === 3 ? a * HOUR + b * MINUTE + c * SECOND : a * MINUTE + b * SECOND;
+    if (!ofDay)
+      return typed - this.start >= 0 && typed - this.start <= length ? typed - this.start : null;
+    const first = (((typed - this.zero) % DAY) + DAY) % DAY;
+    const days = Math.max(0, Math.ceil((after - first) / DAY));
+    return [first + days * DAY, first].find((ms) => ms <= length) ?? null;
   }
 
   /** From when to when something is, with the days when it does not end on the one it began. */

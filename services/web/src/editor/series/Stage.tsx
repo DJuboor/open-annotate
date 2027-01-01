@@ -1,4 +1,5 @@
 /** The recording itself: all of it in a strip at the top, and the part in view with its channels. */
+import { FunnelX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/ui";
 import { Canvas } from "./canvas";
@@ -24,6 +25,7 @@ export function Stage({
   const overview = useRef<HTMLDivElement>(null);
   const [tops, setTops] = useState<number[]>([]);
   const isThere = usePlotState((s) => s.copy !== null);
+  const isBare = usePlotState((s) => s.bare);
   useEffect(() => {
     const gutter = small ? 0 : GUTTER;
     const canvas = new Canvas(host.current!, box.current!, plot, gutter, small, setTops);
@@ -52,6 +54,16 @@ export function Stage({
         <div ref={box} className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Gutter tops={tops} small={small} />
         </div>
+        {isBare && (
+          <button
+            type="button"
+            onClick={() => plot.setBare(false)}
+            className="absolute bottom-3 left-1/2 z-3 flex h-9 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 font-[560] text-small text-surface shadow-pop pointer-coarse:h-11"
+          >
+            <FunnelX aria-hidden className="size-4" />
+            Filters are off. Turn them on
+          </button>
+        )}
         {!isThere && !isFailed && (
           <div className="absolute inset-0 grid place-items-center">
             <Spinner />

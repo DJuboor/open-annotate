@@ -30,11 +30,13 @@ export function howCounted(
   const speaks = (c: (typeof classes)[number]) =>
     c.kinds.includes("segment") &&
     (has("words", c.id) || !!classes.find((h) => h.id === c.parent)?.interchangeable);
-  const isInParts = schema.part_ms != null;
-  const others = classes.filter((c) => !isInParts && c.kinds.length > 0 && !speaks(c));
+  const isInParts = (c: (typeof classes)[number]) =>
+    !c.moments && c.kinds.includes("segment") && (c.part_ms ?? schema.part_ms) != null;
+  const hasParts = classes.some(isInParts);
+  const others = classes.filter((c) => c.kinds.length > 0 && !isInParts(c) && !speaks(c));
   const kinds = new Set(others.flatMap((c) => c.kinds));
   const said: string[] = [];
-  if (isInParts)
+  if (hasParts)
     said.push("Each part of a recording counts as the same when both gave it the same name.");
   else if (classes.some(speaks))
     said.push(

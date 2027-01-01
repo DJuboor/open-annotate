@@ -167,6 +167,76 @@ it("labels a night in half minutes: a digit for each, or up to the next change",
   expect(plot.span % 30_000).toBeCloseTo(0);
 });
 
+const NIGHT = {
+  classes: [
+    { id: "wake", name: "Wake", color: "#D55E00", kinds: ["segment"], part_ms: 1000 },
+    { id: "n2", name: "N2", color: "#0072B2", kinds: ["segment"], part_ms: 1000 },
+    { id: "arousal", name: "Arousal", color: "#8585F2", kinds: ["segment"] },
+    { id: "apnea", name: "Apnea", color: "#660000", kinds: ["segment"] },
+  ],
+};
+
+it("marks what happens in between with the key of its class under the pointer", async () => {
+  const { session, plot, drag, said, frame } = await open(NIGHT);
+  plot.set({ snap: false });
+  session.pickClass("wake");
+  expect(plot.parts!.marked.start).toBe(1000);
+  const press = async (classId: string, at: number | null) => {
+    plot.pointer = at;
+    session.pickClass(classId);
+    await frame();
+  };
+  await press("arousal", 1300);
+  await press("n2", 1700); // the part that is marked, while the arousal goes on
+  await press("arousal", 2500);
+  expect(said()).toEqual(["wake 0-1", "n2 1-2", "arousal 1.3-2.5"]);
+  expect(plot.parts!.marked.start).toBe(2000);
+  await press("wake", 2500); // the arousal stays what it is
+  await press("arousal", 3200);
+  await press("apnea", 3400); // ends the one before
+  await drag(360, 360); // so does a click
+  expect(said().slice(3)).toEqual(["wake 2-3", "arousal 3.2-3.4", "apnea 3.4-3.6"]);
+  await press("arousal", null); // away from the recording it is for the next one only
+  expect(plot.state.draft).toBeNull();
+  await drag(500, 620);
+  expect(said().at(-1)).toBe("arousal 5-6.2");
+  expect(plot.unlabeled).toHaveLength(7); // an arousal is no stage
+});
+
+it("does not make a stage of a selected event, and moves the edges of an event only", async () => {
+  const { session, plot, drag, said } = await open(NIGHT);
+  session.pickClass("wake");
+  session.pickClass("arousal");
+  await drag(300, 420);
+  const [, event] = plot.segments;
+  session.select([event!.id]);
+  session.pickClass("n2");
+  expect(said()).toEqual(["wake 0-1", "n2 1-2", "arousal 3-4.2"]);
+  session.select([event!.id]);
+  await drag(419, 480);
+  session.select([plot.segments[0]!.id]);
+  plot.pointer = null;
+  session.pickClass("arousal");
+  expect(said()).toEqual(["wake 0-1", "n2 1-2", "arousal 3-4.8"]);
+});
+
+it("measures between two clicks, and walks on by what it measured", async () => {
+  const values = Array(1000).fill(0);
+  [values[100], values[180]] = [0.5, 0.9];
+  const { plot, drag, said } = await open({}, values);
+  plot.toggleCaliper();
+  const height = (value: number) => 46 + 100 - value * 95;
+  await drag(101, 101, height(0.5));
+  await drag(181, 181, height(0.9));
+  expect(plot.measured).toMatchObject({ start: 1000, end: 1800 });
+  expect(plot.measured!.text).toBe("800 ms, 75 /min, 0.400 mV");
+  plot.walk(1);
+  expect(plot.measured).toMatchObject({ start: 1800, end: 2600 });
+  expect(said()).toEqual([]);
+  plot.toggleCaliper();
+  expect(plot.measured).toBeNull();
+});
+
 it("marks a moment where it happens, also between labels of whole parts", async () => {
   const { session, plot, drag, said } = await open({ part_ms: 1000 });
   plot.set({ snap: false });

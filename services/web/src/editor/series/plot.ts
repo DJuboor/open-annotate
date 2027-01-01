@@ -18,8 +18,11 @@ import { type Label, newId, type ObjectClass } from "../types";
 import type { Search } from "./alike";
 import type { Answer } from "./alike.worker";
 import { Scale } from "./axis";
-import { type Clock, type Copy, openCopy, REDUCED } from "./copy";
+import { type Caliper, caliperOf } from "./calipers";
+import { type Clock, type Copy, openCopy, REDUCED, sourcesOf } from "./copy";
 import { withTouching } from "./cut";
+import { Lanes } from "./derived";
+import { type Planned, type ProjectLane, planned } from "./lanes";
 import {
   type Change,
   changed,
@@ -27,12 +30,14 @@ import {
   type Lane,
   type Look,
   lanesOf,
+  lookOf,
   rememberedLook,
   rememberLook,
   UNTOUCHED,
   withHidden,
 } from "./layout";
 import { type Rule, where } from "./rule";
+import { Workshop } from "./workshop";
 
 const CLOSEST = 48; // pixels between two samples
 const FEW = 2.2; // samples in a pixel when a dense recording opens
@@ -41,6 +46,10 @@ const SEARCHED = 12; // channels at most that are compared at once
 const AIM = 4; // pixels by which people miss what they point at
 const PATTERN = [128, 1024] as const; // samples in what is searched for, when there is a choice
 const MOST = 20_000; // places that are proposed at once
+const CALM = 300; // ms after opening, before the rest of the recording is filtered
+/** Pixels of CSS for a millimeter, as browsers count them, and a printed ECG: 25 mm a second. */
+export const MM = 96 / 25.4;
+const PAPER = (25 * MM) / 1000;
 
 /** Places somebody can keep as labels: those that look like another one, or that a rule finds. */
 export interface Found {
@@ -59,12 +68,27 @@ export interface Found {
 }
 
 export interface PlotState {
+  /** What is shown: the recording, or the lanes that the project made of it. */
   copy: Copy | null;
+  /** Lanes of the project that this recording does not have. */
+  missing: readonly Planned[];
+  /** Filters are off for a look at what was measured. */
+  bare: boolean;
+  /** The lanes of the project are being set up. */
+  arranging: boolean;
+  /** Distances are being measured: null while nothing is, and without ends before the first click. */
+  caliper: Caliper | null;
+  /** The size of a printed ECG: 25 mm for a second and 10 mm for a millivolt. */
+  paper: boolean;
+  /** Times are those of the clock on the wall, and not from the start. */
+  byClock: boolean;
   failed: boolean;
   /** The server stopped answering while more of the recording was needed. */
   trouble: boolean;
   /** Where a segment begins that is not finished. */
   draft: number | null;
+  /** The class it gets, when it began with the key of one. */
+  draftClass: string | null;
   snap: boolean;
   /** Labels are about the channels under the pointer, and not about all of them. */
   alone: boolean;
@@ -77,6 +101,8 @@ export interface PlotState {
   ruling: boolean;
   /** The stretch that gets a name in words now, and whether somebody writes it. */
   naming: { id: string; writing: boolean } | null;
+  /** A time to go to is being typed. */
+  going: boolean;
 }
 
 export interface View {
@@ -88,6 +114,7 @@ export interface View {
 
 /** How much of the last recording of a project was shown, which is mostly right for the next. */
 const spans = new Map<string, number>();
+const ELAPSED = "oa-series-elapsed"; // somebody wants times from the start, and not of the clock
 /** Times are exact to a microsecond, as in the label contract. */
 const exact = (ms: number): number => Math.round(ms * 1000) / 1000;
 
@@ -96,9 +123,16 @@ export const channelsOf = (label: SegmentLabel): string[] | null => label.data.c
 export class Plot {
   readonly store = createStore<PlotState>()(() => ({
     copy: null,
+    missing: [],
+    bare: false,
+    arranging: false,
+    caliper: null,
+    paper: false,
+    byClock: true,
     failed: false,
     trouble: false,
     draft: null,
+    draftClass: null,
     snap: true,
     alone: false,
     look: UNTOUCHED,
@@ -107,6 +141,7 @@ export class Plot {
     searching: null,
     ruling: false,
     naming: null,
+    going: false,
   }));
   readonly classes: readonly ObjectClass[];
   view: View = { from: 0, scale: 0 };
@@ -114,6 +149,15 @@ export class Plot {
   private wanted: View = this.view;
   /** Set when stretches are labeled in parts of the same length. */
   parts: Parts | null = null;
+  /** The classes for such parts. The others mark what happens in between. */
+  private readonly inWhole = new Map<string, number>();
+  /** The recording as the server has it. */
+  source: Copy | null = null;
+  /** The same as is shown, but always with the filters of the project. */
+  main: Copy | null = null;
+  /** The lanes of the project, as somebody is changing them. */
+  projectLanes: readonly ProjectLane[];
+  private readonly workshop = new Workshop();
   /** Width of the drawing in pixels. */
   width = 0;
   /** The cursor, in milliseconds. */
@@ -133,13 +177,24 @@ export class Plot {
   constructor(readonly session: EditorSession) {
     const { label_schema, project } = session.state.workspace;
     this.classes = (label_schema.classes ?? []).filter((c) => c.kinds.includes("segment"));
-    this.set({ look: rememberedLook(project.id) });
+    for (const { id, moments, part_ms } of this.classes) {
+      const length = part_ms ?? label_schema.part_ms;
+      if (length && !moments) this.inWhole.set(id, length);
+    }
+    this.projectLanes = label_schema.lanes ?? [];
+    this.set({
+      look: rememberedLook(project.id, lookOf(this.projectLanes)),
+      byClock: localStorage.getItem(ELAPSED) === null,
+    });
     // Dragging always makes the next label, so what was just made is done.
     session.setDrawing(true);
     void this.load();
     this.forget = session.store.subscribe((now, before) => {
       if (now.selected !== before.selected) this.selectionChanged();
-      if (now.labels !== before.labels) this.wake();
+      if (now.labels !== before.labels) {
+        if (this.copy instanceof Lanes) this.copy.setBeats(this.segments);
+        this.wake();
+      }
       // What was found gets the class that is chosen now.
       const { found } = this.state;
       const { activeClass } = this;
@@ -155,6 +210,10 @@ export class Plot {
     this.stop.abort();
     cancelAnimationFrame(this.frame);
     this.state.copy?.close();
+    this.main?.close();
+    this.source?.close();
+    this.workshop.close();
+    this.session.suits = () => true;
     this.session.store.setState({ drawing: false });
   }
 
@@ -167,15 +226,74 @@ export class Plot {
       if (this.isClosed) return copy.close();
       copy.onLoad = this.wake;
       copy.onTrouble = (error) => this.set({ trouble: !!error });
-      this.scale = new Scale(copy.axis);
-      const { part_ms } = this.session.state.workspace.label_schema;
-      if (part_ms && this.scale.isTime && this.classes.some((c) => !c.moments))
-        this.parts = new Parts(part_ms, this);
-      this.set({ copy, lanes: lanesOf(copy.channels, this.state.look) });
+      this.source = copy;
+      this.scale = new Scale(copy.axis, this.state.byClock);
+      const [length] = this.inWhole.values();
+      if (length && this.scale.isTime) {
+        this.parts = new Parts(length, this);
+        this.session.onPickClass = (classId, isGiven) => this.picked(classId, !!isGiven);
+        // A stage cannot become an arousal, or the other way around.
+        this.session.suits = (classId) =>
+          this.selected.every((s) => this.isInParts(s.label.class_id) === this.isInParts(classId));
+      }
+      this.showLanes(this.projectLanes);
       if (this.width) this.openView();
     } catch {
       if (!this.isClosed) this.set({ failed: true });
     }
+  }
+
+  /** Shows the recording as the project does, or as it would with other lanes. */
+  showLanes(lanes: readonly ProjectLane[]): void {
+    const { source } = this;
+    this.projectLanes = lanes;
+    if (!source) return;
+    const before = this.main;
+    const all = this.scale.isTime ? planned(lanes, source.channels) : [];
+    const missing = all.filter((p) => p.problem);
+    // A recording with none of them is shown as it is.
+    if (all.length > missing.length) {
+      const main = Lanes.of(source, all, this.workshop, { before });
+      main.onLoad = this.wake;
+      main.setBeats(this.segments);
+      this.main = main;
+      setTimeout(() => void main.sweep().catch(() => {}), CALM);
+    } else this.main = source;
+    if (before !== source) before?.close();
+    const look = { ...this.state.look, of: lookOf(lanes) };
+    const isSame = look.of === this.state.look.of;
+    this.set({ look: isSame ? look : { ...UNTOUCHED, of: look.of }, missing });
+    this.setBare(false);
+  }
+
+  /** Takes the filters away for a look, or brings them back. */
+  setBare(bare: boolean): void {
+    const { main, source } = this;
+    if (!main || !source) return;
+    const { copy } = this.state;
+    if (copy && copy !== main && copy !== source) copy.close();
+    let shown = main;
+    if (bare && main instanceof Lanes) {
+      shown = Lanes.of(source, main.planned, this.workshop, { isBare: true });
+      shown.onLoad = this.wake;
+      (shown as Lanes).setBeats(this.segments);
+    }
+    this.set({
+      bare: shown !== main,
+      copy: shown,
+      lanes: lanesOf(shown.channels, this.state.look),
+    });
+  }
+  get isFiltered(): boolean {
+    const own = (l: ProjectLane) => l.high_pass || l.low_pass || l.notch;
+    return this.main instanceof Lanes && this.main.planned.some((p) => !p.problem && own(p.lane));
+  }
+
+  setByClock(byClock: boolean): void {
+    if (byClock) localStorage.removeItem(ELAPSED);
+    else localStorage.setItem(ELAPSED, "1");
+    if (this.source) this.scale = new Scale(this.source.axis, byClock);
+    this.set({ byClock });
   }
 
   get state(): PlotState {
@@ -221,7 +339,10 @@ export class Plot {
   /** The clock with the most samples, of some channels or of all. */
   finest(channels?: readonly number[]): Clock {
     const { clocks, channels: all } = this.copy!;
-    const used = channels?.length ? channels.map((i) => clocks[all[i]!.clock]!) : clocks;
+    const measured = (some: readonly number[]) => some.filter((i) => !all[i]!.isRough);
+    const own = measured(channels ?? []);
+    const some = own.length ? own : measured(all.map((_, i) => i));
+    const used = some.length ? some.map((i) => clocks[all[i]!.clock]!) : clocks;
     return used.reduce((best, c) => (c.count > best.count ? c : best));
   }
 
@@ -251,7 +372,10 @@ export class Plot {
     const next = Math.max(least, Math.min(closest, scale));
     const latest = all - width / next;
     this.wanted = { from: Math.max(0, Math.min(latest, from)), scale: next };
-    this.view = parts ? parts.whole(this.wanted.from, next, width) : this.wanted;
+    // At the size of paper a second is always as wide, and parts end where they do.
+    const isPaper = this.state.paper && Math.abs(next / PAPER - 1) < 1e-6;
+    if (this.state.paper && !isPaper) this.set({ paper: false });
+    this.view = parts && !isPaper ? parts.whole(this.wanted.from, next, width) : this.wanted;
     const { id } = this.session.state.workspace.project;
     if (next > least * 1.01) spans.set(id, this.span);
     else spans.delete(id);
@@ -330,6 +454,15 @@ export class Plot {
     this.wake();
   }
 
+  /** Brings a time into the middle, with the part that it is in. */
+  goTo(ms: number): void {
+    this.session.select([]);
+    this.show(ms - this.span / 2, this.view.scale);
+    if (this.parts) this.parts.mark(this.parts.at(ms));
+    this.now = ms;
+    this.wake();
+  }
+
   /** Moves the cursor a little of what is shown, or by samples. It begins where people look. */
   skip(by: number, unit: "view" | "sample"): void {
     const { from } = this.view;
@@ -340,8 +473,10 @@ export class Plot {
   // --- Channels ------------------------------------------------------------------------------
 
   private arrange(look: Look): void {
-    rememberLook(this.session.state.workspace.project.id, look);
-    this.set({ look, lanes: lanesOf(this.copy!.channels, look) });
+    const { of } = this.state.look;
+    const next = { ...look, of };
+    rememberLook(this.session.state.workspace.project.id, next);
+    this.set({ look: next, lanes: lanesOf(this.copy!.channels, next) });
   }
   change(lane: number, change: Change): void {
     this.arrange(changed(this.copy!.channels, this.state.look, lane, change));
@@ -366,12 +501,42 @@ export class Plot {
     return this.state.lanes.every((l) => l.extent === "view");
   }
 
+  private lit: { for: Copy | null; by: Map<string, ReadonlySet<number>> } = {
+    for: null,
+    by: new Map(),
+  };
+  /**
+   * Which lines a label with these channels lies on: those made of nothing else, or when there is
+   * none, those that show one of them.
+   */
+  litBy(names: readonly string[]): ReadonlySet<number> {
+    const { channels } = this.copy!;
+    if (this.lit.for !== this.copy) this.lit = { for: this.copy, by: new Map() };
+    const key = names.join("|");
+    let found = this.lit.by.get(key);
+    if (!found) {
+      const has = (name: string | undefined) => name !== undefined && names.includes(name);
+      const some = (test: (own: string[]) => boolean) =>
+        channels.flatMap((c, i) => (test(sourcesOf(c)) ? [i] : []));
+      const all = some((own) => own.length > 0 && own.every(has));
+      found = new Set(all.length ? all : some((own) => has(own[0])));
+      this.lit.by.set(key, found);
+    }
+    return found;
+  }
+
   /** What a new label is about: nothing for all channels. */
   private get about(): string[] | null {
     const { alone, lanes } = this.state;
     const lane = alone ? lanes[Math.min(this.lane, lanes.length - 1)] : undefined;
     if (!lane || lanes.length === 1) return null;
-    return lane.channels.map((i) => this.copy!.channels[i]!.name);
+    const names = this.namesIn(lane);
+    return names.length ? names : null;
+  }
+  /** The channels of the recording that a lane is made of. */
+  namesIn(lane: Lane): string[] {
+    const all = lane.channels.flatMap((i) => sourcesOf(this.copy!.channels[i]!));
+    return [...new Set(all)];
   }
 
   /** The samples next to a time, on the channels that are pointed at. */
@@ -448,6 +613,48 @@ export class Plot {
     return exact(tips.find((t) => t.apart <= closest + AIM)?.at ?? this.sampleAt(ms));
   }
 
+  // --- Measuring -----------------------------------------------------------------------------
+
+  /** Takes the calipers, or puts them away. */
+  toggleCaliper(): void {
+    this.set({ caliper: this.state.caliper ? null : { ends: [], lane: 0 } });
+  }
+  /** Sets the next end of the calipers. False when both are set. */
+  measure(ms: number): boolean {
+    const { caliper } = this.state;
+    if (!caliper || caliper.ends.length === 2) return false;
+    const lane = caliper.ends.length ? caliper.lane : this.lane;
+    this.set({ caliper: { ends: [...caliper.ends, ms].sort((a, b) => a - b), lane } });
+    return true;
+  }
+  /** Moves the calipers on by their own width. */
+  walk(by: 1 | -1): void {
+    const { caliper } = this.state;
+    const [a, b] = caliper?.ends ?? [];
+    if (!caliper || a === undefined || b === undefined) return;
+    const far = by * (b - a);
+    if (a + far < 0 || b + far > this.duration) return;
+    this.set({ caliper: { ...caliper, ends: [a + far, b + far] } });
+    this.reveal({ start: a + far, end: b + far });
+  }
+  /** What the calipers say, as far as the second end is set or the pointer is there. */
+  get measured() {
+    const { caliper } = this.state;
+    return caliper && this.copy ? caliperOf(caliper, this) : null;
+  }
+
+  /** Shows an ECG as large as it is printed, or as it was. */
+  togglePaper(): void {
+    const { paper } = this.state;
+    if (!this.scale.isTime) return;
+    this.set({ paper: !paper });
+    const middle = this.now >= this.view.from && this.now <= this.shown.end ? this.now : null;
+    const scale = paper ? this.beforePaper : PAPER;
+    this.beforePaper = this.view.scale;
+    this.show(middle === null ? this.view.from : middle - this.width / scale / 2, scale);
+  }
+  private beforePaper = 0;
+
   // --- Finding the way -----------------------------------------------------------------------
 
   get selected(): Segment[] {
@@ -463,7 +670,7 @@ export class Plot {
 
   private selectionChanged(): void {
     const [segment, more] = this.selected;
-    if (this.parts && segment && !more && segment.end > segment.start) {
+    if (this.parts && segment && !more && this.isInParts(segment.label.class_id)) {
       this.parts.markOver(segment);
       this.session.setDrawing(true); // a class is for the parts of it that are marked
     } else if (segment && !more && this.view.scale) this.reveal(segment);
@@ -525,9 +732,44 @@ export class Plot {
   isMoment(classId = this.activeClass): boolean {
     return !!this.classes.find((c) => c.id === classId)?.moments;
   }
-  /** Set while a drag marks whole parts, and not a moment. */
+  isInParts(classId: string): boolean {
+    return this.inWhole.has(classId);
+  }
+  /** Set while a drag marks whole parts, and not a moment or something in between. */
   get inParts(): Parts | null {
-    return this.isMoment() ? null : this.parts;
+    return this.activeClass && this.isInParts(this.activeClass) ? this.parts : null;
+  }
+
+  /** Where a key marks something: at the pointer beside parts, whose cursor stands at their start. */
+  private get here(): number {
+    return (this.parts && this.pointer) ?? this.now;
+  }
+  /** What lies there: a peak, another edge or a sample. The canvas knows. */
+  snapped: (ms: number) => number = (ms) => this.sampleAt(ms);
+
+  /**
+   * A class was chosen beside parts. One for parts is for what is marked, and the next part follows.
+   * Others begin under the pointer, and the same key or a click ends them there.
+   */
+  private picked(classId: string, isGiven: boolean): void {
+    if (isGiven || this.readOnly) return;
+    if (this.isInParts(classId)) return this.parts!.label(classId);
+    if (this.pointer === null) return;
+    const at = this.snapped(this.pointer);
+    if (this.isMoment(classId)) return void this.add({ start: at, end: at }, classId);
+    const { draft, draftClass } = this.state;
+    if (draft !== null) this.endAt(at);
+    else this.session.select([]);
+    if (draft === null || draftClass !== classId) this.set({ draft: at, draftClass: classId });
+  }
+
+  /** Ends the open segment there. */
+  endAt(at: number): void {
+    const { draft, draftClass } = this.state;
+    if (draft === null) return;
+    this.setDraft(null);
+    const range = { start: Math.min(draft, at), end: Math.max(draft, at) };
+    this.add(range, draftClass ?? undefined);
   }
 
   private dataOf({ start, end }: Range, channels = this.about): SegmentLabel["data"] {
@@ -574,7 +816,7 @@ export class Plot {
   /** Says which channels a label is about. All of them is the same as none in particular. */
   setChannels(segment: Segment, channels: string[]): void {
     const { channels: _, ...data } = segment.label.data;
-    const all = this.copy!.channels.length;
+    const all = this.source!.channels.length;
     const some = channels.length && channels.length < all ? { channels } : {};
     this.session.update(segment.id, { data: { ...data, ...some } });
   }
@@ -582,24 +824,22 @@ export class Plot {
   /** Begins a segment at the cursor, and ends the one that is open. A moment is set at once. */
   mark(): void {
     if (this.readOnly || !this.activeClass) return;
-    const at = this.sampleAt(this.now);
+    const at = this.sampleAt(this.here);
     if (this.isMoment()) return void this.add({ start: at, end: at });
     if (this.state.draft !== null) this.end();
     else this.session.select([]);
-    this.setDraft(at);
+    this.set({ draft: at, draftClass: this.activeClass });
   }
 
   /** Ends the open segment at the cursor, or the selected one when none is open. */
   end(): void {
     const { draft } = this.state;
     if (draft === null) return this.moveEdge("end");
-    const at = this.sampleAt(this.now);
-    this.setDraft(null);
-    this.add({ start: Math.min(draft, at), end: Math.max(draft, at) });
+    this.endAt(this.sampleAt(this.here));
   }
 
   setDraft(draft: number | null): void {
-    this.set({ draft });
+    this.set({ draft, draftClass: null });
   }
 
   /** Moves an edge of the selected segment to the cursor. */
@@ -693,18 +933,29 @@ export class Plot {
     if (!segment || more || !copy || this.readOnly) return;
     const about = channelsOf(segment.label);
     const shown = this.state.lanes.flatMap((l) => l.channels);
-    const wanted = about
-      ? copy.channels.flatMap((c, i) => (about.includes(c.name) ? [i] : []))
-      : shown;
+    const lit = about && this.litBy(about);
+    const wanted = lit ? copy.channels.flatMap((_, i) => (lit.has(i) ? [i] : [])) : shown;
     const clock = this.finest(wanted);
-    const channels = wanted.filter((i) => copy.channels[i]!.clock === clock.index);
+    // Lanes of a project have a clock each, which goes on in the same steps.
+    const channels = wanted
+      .filter((i) => {
+        const { step, count: n } = copy.clocks[copy.channels[i]!.clock]!;
+        return step === clock.step && n === clock.count;
+      })
+      .slice(0, SEARCHED);
     const isMoment = segment.start === segment.end;
     const samples = (segment.end - segment.start) / this.spacing(clock);
     let level = 0;
     // Long patterns are compared in the overview, where they have fewer samples.
     while (level < clock.coarsest && samples / REDUCED ** level > PATTERN[1]) level++;
     await this.search(async (signal, tell) => {
-      const values = await copy.all(channels.slice(0, SEARCHED), level, (p) => tell(p / 2), signal);
+      const clocks = [...new Set(channels.map((i) => copy.channels[i]!.clock))];
+      const values: Float32Array[] = [];
+      for (const [i, n] of clocks.entries()) {
+        const own = channels.filter((c) => copy.channels[c]!.clock === n);
+        const say = (p: number) => tell((i + p) / clocks.length / 2);
+        values.push(...(await copy.all(own, level, say, signal)));
+      }
       const times = await copy.times(clock, level);
       const size = REDUCED ** level;
       const timeOf = (i: number) =>
@@ -757,7 +1008,7 @@ export class Plot {
       const places = ranges
         .slice(0, MOST)
         .map(({ start, end }) => ({ start: exact(start), end: exact(isMoment ? start : end) }));
-      const channels = this.state.alone ? [copy.channels[rule.channel]!.name] : null;
+      const channels = this.state.alone ? sourcesOf(copy.channels[rule.channel]!) : null;
       const taken = places.length;
       return { classId: activeClass, channels, places, taken, without: new Set(), isSorted: false };
     });

@@ -1,5 +1,5 @@
 /** Labels in measurements over time: stretches and moments, on all channels or on some of them. */
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { cn } from "@/lib/cn";
 import { Notice } from "@/ui";
 import { segmentsOf } from "../audio/segments";
@@ -20,6 +20,7 @@ import type { Label } from "../types";
 import { CameraBand } from "./Cameras";
 import type { Canvas } from "./canvas";
 import { Keys } from "./Keys";
+import { LanesPanel, WHY } from "./LanesPanel";
 import { NameBar, NameKey, NameLine } from "./Naming";
 import type { Plot } from "./plot";
 import { Stage } from "./Stage";
@@ -31,6 +32,7 @@ export default function SeriesEditor() {
   const plot = useNewPlot();
   const small = useSmall();
   const isMarked = !!plot?.classes.length;
+  const isArranging = useArranging(plot);
   return (
     <PlotContext value={plot}>
       <EditorFrame
@@ -38,16 +40,22 @@ export default function SeriesEditor() {
         thumb={isMarked ? () => <ThumbBar /> : undefined}
         bar={plot && <ViewBar />}
         panel={
-          <>
-            <Suggestions />
-            <Compare />
-            <ItemQuestions />
-            {!small && <Classes />}
-            <Relations />
-            {small && plot && <About plot={plot} />}
-            {isMarked && plot && <Labels plot={plot} small={small} />}
-            {small && <Classes />}
-          </>
+          isArranging ? (
+            <PlotContext value={plot}>
+              <LanesPanel />
+            </PlotContext>
+          ) : (
+            <>
+              <Suggestions />
+              <Compare />
+              <ItemQuestions />
+              {!small && <Classes />}
+              <Relations />
+              {small && plot && <About plot={plot} />}
+              {isMarked && plot && <Labels plot={plot} small={small} />}
+              {small && <Classes />}
+            </>
+          )
         }
       >
         {plot && <Work />}
@@ -56,9 +64,16 @@ export default function SeriesEditor() {
   );
 }
 
+/** Whether the lanes of the project are being set up, which takes the place of the panel. */
+function useArranging(plot: Plot | null): boolean {
+  const never = () => () => {};
+  return useSyncExternalStore(plot?.store.subscribe ?? never, () => !!plot?.state.arranging);
+}
+
 function Labels({ plot, small }: { plot: Plot; small: boolean }) {
   const labels = useEditor((s) => s.labels);
   const copy = usePlotState((s) => s.copy);
+  usePlotState((s) => s.byClock); // the list says the same times as the ruler
   const order = useMemo(() => segmentsOf(labels).map((s) => s.label), [labels]);
   const show = (label: Label) => {
     if (label.kind !== "segment") return;
@@ -89,8 +104,13 @@ function Labels({ plot, small }: { plot: Plot; small: boolean }) {
   );
 }
 
-function howToStart({ classes, parts }: Plot, small: boolean): string {
+function howToStart(plot: Plot, small: boolean): string {
+  const { classes, parts } = plot;
   const press = small ? "tap" : "click";
+  if (parts && classes.some((c) => !plot.isInParts(c.id)))
+    return small
+      ? "Tap a stage for the marked part. For what happens in between, choose its class and rest a finger where it begins."
+      : "Press the number of a stage for the marked part. For what happens in between, press its number where it begins and again where it ends.";
   if (parts)
     return small
       ? "Tap a class. It is for the marked part, and the next part follows."
@@ -114,7 +134,8 @@ function About({ plot, onRight }: { plot: Plot; onRight?: () => void }) {
 /** When a label is, and on which channels. */
 function Details({ label, plot }: { label: Label; plot: Plot }) {
   const session = useSession();
-  const copy = usePlotState((s) => s.copy);
+  const copy = usePlotState((s) => s.copy) && plot.source;
+  usePlotState((s) => s.byClock);
   const readOnly = useEditor((s) => s.readOnly);
   if (label.kind !== "segment" || !copy) return null;
   const { start_ms: start, end_ms: end, channels } = label.data;
@@ -173,6 +194,30 @@ function Details({ label, plot }: { label: Label; plot: Plot }) {
   );
 }
 
+/** Lanes of the project that this recording cannot show. */
+function Missing() {
+  const missing = usePlotState((s) => s.missing);
+  const of = (problem: "missing" | "rates") =>
+    missing.filter((p) => p.problem === problem).map((p) => p.lane.name);
+  const [absent, uneven] = [of("missing"), of("rates")];
+  if (!missing.length) return null;
+  const said = [
+    absent.length && `${WHY.missing}: ${absent.join(", ")}`,
+    uneven.length && `${uneven.join(", ")}: ${WHY.rates.toLowerCase()}`,
+  ]
+    .filter(Boolean)
+    .join(". ");
+  return (
+    <p
+      title={said}
+      data-missing
+      className="flex h-7 shrink-0 items-center border-line border-t px-4 text-caption text-ink-2 max-sm:px-3"
+    >
+      <span className="truncate">{said}</span>
+    </p>
+  );
+}
+
 function Work() {
   const plot = usePlot();
   const small = useSmall();
@@ -193,6 +238,7 @@ function Work() {
       )}
       <CameraBand small={small} />
       <Stage small={small} isFailed={failed || item.state === "failed"} onCanvas={setCanvas} />
+      <Missing />
       {small ? (
         isMarked &&
         !isNaming && (

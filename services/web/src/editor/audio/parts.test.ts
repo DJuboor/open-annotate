@@ -33,7 +33,7 @@ function open(...given: [classId: string, start: number, end: number, source?: s
   session.setDrawing(true);
   const parts = new Parts(1000, {
     ...{ session, duration: 5400, shown: { start: 0, end: 2000 } },
-    ...{ isMoment: () => false, marked: () => {} },
+    ...{ isInParts: () => true, marked: () => {} },
   });
   const said = () =>
     segmentsOf(session.state.labels).map(

@@ -26,11 +26,15 @@ choose the channels of a label at the right.
   beside the name of a channel makes it higher, moves it, hides it, lays it over the one above, or
   takes a scale that you type.
 
-**In parts of one length.** Sleep is staged in parts of 30 seconds. When the [label
-schema](../projects.md#label-schemas) has a length of a part, one part is marked, a digit labels it,
+**In parts of one length.** Sleep is staged in parts of 30 seconds. When classes in the [label
+schema](../projects.md#label-schemas) are for whole parts, one part is marked, a digit labels it,
 and the next one follows. <kbd>Shift</kbd> and the digit label all parts up to the next change, or
 as far as you can see. Drag to mark several. Neighbors of one class become one label. If parts are
 left without a label, you are asked before you submit.
+
+**Stages and events together.** Other classes of the same schema mark what happens in between, such
+as an arousal. Put the pointer where it begins and press its digit. Move to its end and press the
+digit again, or click. You can label stages meanwhile. The template **Sleep study** has both.
 
 **What Find the rest can do.** It compares shapes, on the channels that the label is about, or on all
 that show. It finds beats, steps, strokes and cycles that repeat. It does not find what only means
@@ -42,6 +46,61 @@ above the channels.
 
 Whether a class is for moments is a setting of the class in the [label
 schema](../projects.md#label-schemas).
+
+## Channels as your field looks at them
+
+A project can say which channels people see, in which order, and with which filters. Everybody who
+labels in it then sees the same, and labels keep the names of the channels in the file.
+
+1. Open a recording of the project. At the top, choose **Channels** and **Set up for everybody**. You
+   see this if you can manage the project.
+2. Begin with a set: a night of sleep by the rules of the AASM, an EEG from front to back or against
+   the common average, an ECG with 12 leads, or every channel as it is.
+3. Click a channel to change it. The recording follows at once.
+4. Choose **Save for everybody**. This makes a new version of the label schema.
+
+For each channel you can set:
+
+- **Measured by** and **Minus:** one channel, or one minus another or minus the mean of several.
+- **Names in other recordings:** one in each line, such as `F4-M1` or `F4 minus M1`. The first that a
+  recording has is shown. `EEG F4-Ref`, `F4` and `f4.` are the same name, and so are `A1` and `M1`,
+  the old and the new one. What a recording does not have is listed below its channels.
+- **Filters:** what is slower or faster than a limit goes, and the hum of 50 or 60 Hz. Waves stay
+  where they are, because the filters go over the signal forwards and backwards. These are
+  Butterworth filters of the second order, the same as `scipy.signal.sosfiltfilt` gives.
+- **Scale:** around zero, such as 75 µV between two thin lines, from one value to another, or so that
+  the signal fits.
+- **Shows:** the signal, how fast it changes, the strength of a band such as delta from 0.5 to 4 Hz,
+  a spectrogram, or the heart rate between beats that are labeled.
+
+Press <kbd>I</kbd> to see what was measured, without filters. A notice says so until you press it
+again. The files themselves never change.
+
+Two channels can only be taken from each other when they were measured at the same rate.
+
+**Time of day.** When an EDF or WFDB file says at what time it began, the ruler and the list of labels
+show it, such as 22:47. Click the time below the channels, or press <kbd>Shift</kbd>+<kbd>T</kbd>, to
+go to a time, or to change to times from the start. The date is not kept. For recordings that were
+added to a dataset before this was there, choose **Prepare again** in the dataset.
+
+## Measure an ECG
+
+- **Calipers:** press <kbd>K</kbd> and click two places. Between them stands how long it is, how often
+  that fits in a minute, and how much higher one is. Clicks go to the tip of a wave; hold
+  <kbd>Alt</kbd> to place them exactly. Thin lines repeat the same step to both sides, and
+  <kbd>←</kbd> and <kbd>→</kbd> walk along by it. They stay until you press <kbd>K</kbd> again.
+- **Paper:** press <kbd>Y</kbd> for 25 mm/s and 10 mm/mV, and again to go back. Squares of 40 ms and
+  0.1 mV lie behind every ECG that is large enough for them. Screens differ in size, so a millimeter
+  is not exactly one with a ruler.
+- The template **Heartbeats** has beats and rhythms, such as atrial fibrillation. **Waves of an ECG**
+  has P waves, QRS complexes and T waves. Both use the names of WFDB, so an export has its codes.
+
+## Get a night out
+
+**Stages and events** gives two tables for each recording: one row for each part with its stage (W,
+N1, N2, N3, R, or UNS for none), and one row for each event with its onset and duration in seconds.
+Both have the time of day. **EDF+ annotations** gives a file that EDFbrowser and MNE open beside the
+recording.
 
 ## Keys
 
@@ -67,6 +126,10 @@ schema](../projects.md#label-schemas).
 | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the label |
 | <kbd>O</kbd> | Mark only the channel under the pointer, or all |
 | <kbd>M</kbd> | Snap, on or off |
+| <kbd>Shift</kbd>+<kbd>T</kbd> | Go to a time |
+| <kbd>K</kbd> | Calipers, or put them away |
+| <kbd>Y</kbd> | An ECG as large as on paper, or as before |
+| <kbd>I</kbd> | Filters off for a look, or on again |
 
 These are different when recordings are labeled in parts of one length:
 
@@ -74,7 +137,8 @@ These are different when recordings are labeled in parts of one length:
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd> | Previous, next part |
 | <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd> | To where the label changes |
-| <kbd>1</kbd> to <kbd>9</kbd> | Label what is marked, and go on |
+| The digit of a stage | Label what is marked, and go on |
+| The digit of an event | Begin it at the pointer, and end it there |
 | <kbd>Shift</kbd>+<kbd>1</kbd> to <kbd>9</kbd> | Label up to the next change, and go on |
 
 These are for the channel under the pointer:

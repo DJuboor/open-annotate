@@ -52,18 +52,26 @@ const doFold = (tree: readonly Placed[]): boolean => {
   return marks > DIGITS && marks < tree.length;
 };
 
+const digitOf = ({ item }: Placed, i: number): [string, string] => [item.id, String((i + 1) % 10)];
+/** Whether some classes are for whole parts of a recording, and others for what happens between. */
+const hasStages = (tree: readonly Placed[]): boolean =>
+  tree.some((t) => t.item.part_ms) &&
+  tree.some((t) => t.item.kinds.includes("segment") && !t.item.part_ms);
+
 /**
  * With numbered classes among more than there are digits, such as 20 speakers and two sounds, a
  * digit always means the same: 1 to 8 are the speakers and 9 and 0 the sounds.
  */
 function lastingDigits(markable: readonly Placed[]): Map<string, string> | null {
+  // Stages and events are typed blind, all night, so the first ones of the schema keep theirs.
+  if (hasStages(markable)) return new Map(markable.slice(0, DIGITS).map(digitOf));
   const isNumbered = (t: Placed) => !!t.headings[0]?.interchangeable;
   const numbered = markable.filter(isNumbered);
   const others = markable.filter((t) => !isNumbered(t));
   const groups = new Set(numbered.map((t) => t.headings[0]!.id));
   if (markable.length <= DIGITS || groups.size !== 1 || others.length > DIGITS / 2) return null;
   const all = [...numbered.slice(0, DIGITS - others.length), ...others];
-  return new Map(all.map((t, i) => [t.item.id, String((i + 1) % 10)]));
+  return new Map(all.map(digitOf));
 }
 
 /** The digit that chooses each class once its group is open, before anything is labeled. */
@@ -86,7 +94,7 @@ export function digitsOf(tree: readonly Placed[]): Map<string, string> {
 
 /** Whether digits go to what people use, because there are more classes and no groups to open. */
 const followsUse = (tree: readonly Placed[]): boolean =>
-  tree.length > DIGITS && tree.every((t) => t.item.kinds.length);
+  tree.length > DIGITS && !hasStages(tree) && tree.every((t) => t.item.kinds.length);
 
 /** All classes in one list: those with digits, those used here, those that are likely, the rest. */
 function inOneList(

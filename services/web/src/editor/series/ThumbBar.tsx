@@ -4,10 +4,13 @@ import {
   ArrowRightToLine,
   Ellipsis,
   FoldVertical,
+  FunnelX,
+  Grid3x3,
   ListChecks,
   Magnet,
   Maximize,
   Merge,
+  RulerDimensionLine,
   ScanSearch,
   SkipBack,
   SkipForward,
@@ -20,6 +23,7 @@ import { useState } from "react";
 import { Button, Dialog, IconButton, Menu } from "@/ui";
 import { useEditor } from "../context";
 import { ClassChips } from "../panels/ClassChips";
+import { perMillivolt } from "./paper";
 import { ChannelList, FoundBar, RuleForm } from "./Tools";
 import { usePlot, usePlotState } from "./usePlot";
 
@@ -97,6 +101,10 @@ function More() {
   const snap = usePlotState((s) => s.snap);
   const alone = usePlotState((s) => s.alone);
   const lanes = usePlotState((s) => s.lanes);
+  const copy = usePlotState((s) => s.copy);
+  const caliper = usePlotState((s) => s.caliper !== null);
+  const paper = usePlotState((s) => s.paper);
+  const bare = usePlotState((s) => s.bare);
   const [open, setOpen] = useState<"channels" | "rule" | null>(null);
   const isFitted = lanes.length > 0 && plot.isFitted;
   const marks = [
@@ -156,6 +164,36 @@ function More() {
             checked: isFitted,
             onSelect: () => plot.fit(isFitted ? "all" : "view"),
           },
+          ...(copy && plot.scale.isTime
+            ? [
+                {
+                  label: "Calipers",
+                  icon: RulerDimensionLine,
+                  checked: caliper,
+                  onSelect: () => plot.toggleCaliper(),
+                },
+              ]
+            : []),
+          ...(copy?.channels.some(perMillivolt) && plot.scale.isTime
+            ? [
+                {
+                  label: "As large as on paper, 25 mm/s",
+                  icon: Grid3x3,
+                  checked: paper,
+                  onSelect: () => plot.togglePaper(),
+                },
+              ]
+            : []),
+          ...(copy && plot.isFiltered
+            ? [
+                {
+                  label: "Filters off",
+                  icon: FunnelX,
+                  checked: bare,
+                  onSelect: () => plot.setBare(!bare),
+                },
+              ]
+            : []),
           { label: "Channels", icon: ListChecks, onSelect: () => setOpen("channels") },
         ]}
       />
@@ -164,7 +202,11 @@ function More() {
         onOpenChange={(on) => !on && setOpen(null)}
         title={open === "rule" ? "Above or below a value" : "Channels"}
       >
-        {open === "rule" ? <RuleForm onDone={() => setOpen(null)} /> : <ChannelList />}
+        {open === "rule" ? (
+          <RuleForm onDone={() => setOpen(null)} />
+        ) : (
+          <ChannelList onDone={() => setOpen(null)} />
+        )}
       </Dialog>
     </>
   );

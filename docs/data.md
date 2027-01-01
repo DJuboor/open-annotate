@@ -864,6 +864,8 @@ file `README.txt` in the export says what was kept together.
 | Table of events ⇄ | Time series | A row for each label, in the dates or numbers of the recording | Answers |
 | A label for each row ⇄ | Time series | A Parquet file with as many rows as the recording has, for training | Texts, attributes, answers |
 | LeRobot ⇄ | Time series that came from LeRobot | Subtasks at every frame, answers about each episode, and other marks in a file of their own, in the version that came in. [How to use it](labeling/robots.md#train-with-the-result) | Attributes |
+| Stages and events | Time series | For a night of sleep: a table with the stage of every part, and one with the onset and duration of every event, in seconds and with the time of day | Answers |
+| EDF+ annotations ⇄ | Time series | A file such as `night_labels.edf` with the labels and no signals, for EDFbrowser, MNE and others. Also the notes of EDF+ files | Attributes, answers, which of several channels a label is about |
 | WFDB annotations ⇄ | Time series | Files such as `100.atr` beside the record, with the codes of the beats | Texts, attributes, answers. Recordings whose samples are not evenly spaced |
 | TRL preference (DPO, reward models) ⇄ | Chat | Pairs of a better and a worse response, and how clear it is. A conversation with models gives one for every message. Every better answer that somebody wrote gives one with the answer it replaces. Pictures of the prompt | Ties, answers that compare nothing, pictures in answers |
 | TRL unpaired preference (KTO) ⇄ | Chat | Responses that are good or bad. Pictures of the prompt | Ratings in the middle |
@@ -880,8 +882,8 @@ one is marked. To keep that, give the label schema two questions with the ids `a
 ⇄ can also be imported. So can Argilla, [Labelbox](moving.md#labelbox), the output manifests of
 [SageMaker Ground Truth](moving.md#amazon-sagemaker-ground-truth),
 [VIA](moving.md#coco-yolo-pascal-voc-labelme), brat,
-[transcripts of Whisper and speech services](#transcripts-and-moments-of-recordings), ELAN, tables of
-transcripts and the annotations in EDF+ files, which are import only.
+[transcripts of Whisper and speech services](#transcripts-and-moments-of-recordings), ELAN and tables
+of transcripts, which are import only.
 
 **Votes.** For questions that several people answered, **Table of answers** has a second file
 `…_votes` with the number of people who gave each answer, and their share. To train on it, choose the

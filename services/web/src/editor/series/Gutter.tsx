@@ -32,6 +32,7 @@ export function Gutter({ tops, small }: { tops: number[]; small: boolean }) {
             channel={c}
             trace={lane.channels.length > 1 ? n : null}
             above={n ? copy.channels[lane.channels[0]!]!.name : undefined}
+            isRoomy={bottom - top > 40 * lane.channels.length}
           />
         ));
         return small ? (
@@ -75,16 +76,18 @@ function Line({
   channel,
   trace,
   above,
+  isRoomy,
 }: {
   copy: Copy;
   channel: number;
   trace: number | null;
   /** The first name here. Below it, "gripper commanded" is only "commanded". */
   above?: string;
+  isRoomy: boolean;
 }) {
-  const { name, unit } = copy.channels[channel]!;
+  const { name, unit, found, filters } = copy.channels[channel]!;
   const short = above && name.startsWith(`${above} `) ? name.slice(above.length + 1) : name;
-  return (
+  const line = (
     <span className="flex min-w-0 items-baseline gap-1.5 text-caption leading-[1.05rem]">
       {trace !== null && (
         <span
@@ -93,7 +96,10 @@ function Line({
           style={{ background: `var(--trace-${(trace % 5) + 1})` }}
         />
       )}
-      <span className="min-w-0 truncate font-[560] text-ink" title={name}>
+      <span
+        className="min-w-0 truncate font-[560] text-ink"
+        title={[name, found, filters].filter(Boolean).join(", ")}
+      >
         {short}
       </span>
       {unit && <span className="shrink-0 text-ink-3 text-micro">{unit}</span>}
@@ -103,6 +109,13 @@ function Line({
         className="num ml-auto shrink-0 text-ink-2 text-micro"
       />
     </span>
+  );
+  if (!found || !isRoomy) return line;
+  return (
+    <>
+      {line}
+      <span className="block truncate text-ink-3 text-micro leading-3.5">{found}</span>
+    </>
   );
 }
 
@@ -158,6 +171,7 @@ function LaneMenu({
   const lanes = usePlotState((s) => s.lanes);
   const lane = lanes[at];
   if (!lane) return null;
+  const isFixed = !!plot.copy!.channels[lane.channels[0]!]!.fixed;
   return (
     <Menu
       align="start"
@@ -185,7 +199,7 @@ function LaneMenu({
         },
         "line",
         {
-          label: "Fit to all of it",
+          label: isFixed ? "At the scale of the project" : "Fit to all of it",
           checked: lane.extent === "all",
           onSelect: () => plot.change(at, { do: "extent", extent: "all" }),
         },

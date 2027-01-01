@@ -16,13 +16,15 @@ export type Kind = Schemas["Kind"];
 export type Part = "classes" | "questions" | "relations";
 export type Thing = ObjectClass | Question | RelationType;
 /** A schema with all of its lists. */
-export type Full = Required<Omit<LabelSchema, "part_ms">> & Pick<LabelSchema, "part_ms">;
+export type Full = Required<Omit<LabelSchema, "part_ms" | "lanes">> &
+  Pick<LabelSchema, "part_ms" | "lanes">;
 
 export const complete = (schema: LabelSchema | null | undefined): Full => ({
   classes: schema?.classes ?? [],
   questions: schema?.questions ?? [],
   relations: schema?.relations ?? [],
   ...(schema?.part_ms && { part_ms: schema.part_ms }),
+  ...(schema?.lanes?.length && { lanes: schema.lanes }),
 });
 
 export const titleOf = (thing: Thing | Attribute | Option): string =>

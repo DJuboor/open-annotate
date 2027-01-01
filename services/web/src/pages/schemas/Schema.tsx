@@ -170,9 +170,17 @@ function Design({
   wide: boolean;
   onModality: (modality: Modality) => void;
 }) {
+  const draft = useDraft();
   const schema = useDraftState((s) => s.schema);
   const detail = useDraftState((s) => s.detail);
   const designer = useDesigner();
+  const onLanes = useMemo(
+    () =>
+      draft.readOnly
+        ? undefined
+        : (lanes: NonNullable<Full["lanes"]>) => draft.change((s) => ({ ...s, lanes })),
+    [draft],
+  );
   const { open, close, modality, small } = designer;
   const { projects } = useProjectsWith(detail);
   const [large, setLarge] = useState(false);
@@ -213,6 +221,7 @@ function Design({
         setQuiet(true);
         designer.show(part, id);
       }}
+      onLanes={onLanes}
       onModality={onModality}
       large={large}
       onLarge={wide ? setLarge : undefined}

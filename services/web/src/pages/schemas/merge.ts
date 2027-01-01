@@ -78,6 +78,10 @@ export function merge(base: Full, mine: Full, theirs: Full): Merged {
     schema.part_ms = theirs.part_ms;
     news.push("changed the length of a part");
   }
+  if (same(base.lanes, mine.lanes) && !same(base.lanes, theirs.lanes)) {
+    schema.lanes = theirs.lanes;
+    news.push("changed the channels that are shown");
+  }
   return { schema, clashes, news };
 }
 

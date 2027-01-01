@@ -38,8 +38,9 @@ export async function where(
     for (const [i, [from, to]] of open.entries()) {
       // A part can be longer than what stays in memory, so it is gone through block by block.
       for (let first = Math.floor(from / block) * block; first < to; first += block) {
-        if (!copy.there(clock, level, first, first + 1))
-          await copy.load(clock, level, first, Math.min(to, first + 8 * block));
+        const some = Math.min(to, first + 8 * block);
+        if (!copy.there(clock, level, first, first + 1) || !copy.isWhole(clock, level, first, some))
+          await copy.load(clock, level, first, some);
         if (signal.aborted) throw signal.reason;
         const [one] = copy.there(clock, level, first, first + 1)!;
         const values = one!.values[member]!;

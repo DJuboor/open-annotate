@@ -4,7 +4,9 @@ import { useClassRows } from "../panels/classList";
 import type { Parts } from "./parts";
 
 export function usePartKeys(parts: Parts | null, readOnly: boolean): void {
-  const digits = useClassRows().flatMap(({ item, digit }) => (digit ? [{ item, digit }] : []));
+  const digits = useClassRows().flatMap(({ item, digit }) =>
+    digit && parts?.isFor(item.id) ? [{ item, digit }] : [],
+  );
   const way = "Finding the way";
   useShortcuts(
     [

@@ -34,7 +34,10 @@ type ItemView = Schemas["ItemView"];
 const CALM = 350; // the example follows a change this long after the last key
 
 const nothing = async () => {};
-const actionsFor = (trial: EditorActions["trial"]): EditorActions => ({
+const actionsFor = (
+  trial: EditorActions["trial"],
+  onLanes: EditorActions["onLanes"],
+): EditorActions => ({
   permissions: [],
   leave: () => {},
   submit: nothing,
@@ -44,11 +47,11 @@ const actionsFor = (trial: EditorActions["trial"]): EditorActions => ({
   takeBack: nothing,
   reload: () => {},
   trial,
+  onLanes,
 });
 /** From this width on the panel stands next to the work, as in the editor. Timelines need more. */
 const BESIDE = (modality: Modality): number =>
   ["video", "audio", "pointcloud", "series", "volume"].includes(modality) ? 900 : 700;
-const ARRANGED = { stacked: actionsFor("stacked"), beside: actionsFor("beside") };
 
 type Pick = (part: Part, id: string) => void;
 
@@ -86,6 +89,7 @@ export function Trial({
   projects = [],
   open,
   onPick,
+  onLanes,
   onModality,
   large = false,
   onLarge,
@@ -99,6 +103,8 @@ export function Trial({
   open?: { part: Part; id: string };
   /** Somebody touched a class or a question. */
   onPick?: Pick;
+  /** Takes lanes for recordings into the schema, which are set up on the example. */
+  onLanes?: EditorActions["onLanes"];
   onModality?: (modality: Modality) => void;
   /** Over everything else. */
   large?: boolean;
@@ -253,6 +259,7 @@ export function Trial({
             modality={modality}
             active={open?.part === "classes" ? open.id : undefined}
             onPick={onPick}
+            onLanes={onLanes}
             item={item}
             beside={beside}
           />
@@ -354,6 +361,7 @@ function Attempt({
   modality,
   active,
   onPick,
+  onLanes,
   item,
   beside,
 }: {
@@ -361,6 +369,7 @@ function Attempt({
   modality: Modality;
   active?: string;
   onPick?: Pick;
+  onLanes?: EditorActions["onLanes"];
   item: ItemView | null;
   beside: boolean;
 }) {
@@ -371,7 +380,7 @@ function Attempt({
   const [round, setRound] = useState(0);
   const before = useRef<EditorSession | null>(null);
   // Editors read the classes once, when they open. Questions they follow while open.
-  const shape = JSON.stringify([calm.classes, calm.relations, calm.part_ms]);
+  const shape = JSON.stringify([calm.classes, calm.relations, calm.part_ms, calm.lanes]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: shape stands for what editors read once
   const session = useMemo(() => {
     const workspace = workspaceFor(calm, item);
@@ -409,10 +418,14 @@ function Attempt({
     });
   }, [calm, session]);
 
+  const actions = useMemo(
+    () => actionsFor(beside ? "beside" : "stacked", onLanes),
+    [beside, onLanes],
+  );
   const Editor = EDITORS[modality];
   return (
     <SessionProvider session={session}>
-      <EditorActionsProvider value={ARRANGED[beside ? "beside" : "stacked"]}>
+      <EditorActionsProvider value={actions}>
         <div
           className={cn(
             "min-h-0 flex-1",

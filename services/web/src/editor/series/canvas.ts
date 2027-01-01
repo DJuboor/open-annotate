@@ -9,9 +9,12 @@ import { type Range, type Segment, stack } from "../audio/segments";
 import { FAMILY, shortened } from "../names";
 import { isSuggestion } from "../types";
 import { reading } from "./axis";
-import type { Clock } from "./copy";
+import type { Channel, Clock } from "./copy";
 import { withTouching } from "./cut";
-import { channelsOf, type Plot } from "./plot";
+import { Lanes } from "./derived";
+import { drawSquares, perMillivolt } from "./paper";
+import { Picture } from "./picture";
+import { channelsOf, MM, type Plot } from "./plot";
 import { ahead, isFine, Trace, type Visible, visible } from "./trace";
 
 const FONT = `11px ${FAMILY}`;
@@ -29,6 +32,8 @@ const WAVER = 8; // pixels a finger moves without meaning it
 const HOLD = 320; // ms a finger rests before it marks
 const NAMED = 40; // pixels a moment needs beside it for its name
 const EXTREME = 2; // times the usual height, from where only the usual is shown
+const PRINTED = 2.6; // mV that an ECG at the size of paper has room for at least
+const CLOSE = 14; // pixels from where the steps of the calipers are repeated along the line
 
 type Part = "start" | "end" | "body";
 interface Hit {
@@ -71,6 +76,7 @@ export class Canvas {
   /** Where each lane begins in the box that scrolls, and at the end how high all are together. */
   private tops: number[] = [0];
   private readonly traces = new Map<number, Trace>();
+  private readonly pictures = new Map<number, Picture>();
   /** For each lane where its line was drawn: the height of zero, and pixels for a unit. */
   private readonly scales = new Map<number, { zero: number; by: number }>();
   /** The height of the pointer below the names of the labels. */
@@ -144,6 +150,7 @@ export class Canvas {
       plot.session.store.subscribe(plot.wake),
       plot.onFrame(this.draw),
     );
+    plot.snapped = (ms) => this.snap(ms);
   }
 
   destroy(): void {
@@ -188,7 +195,8 @@ export class Canvas {
   private layOut(): void {
     const { plot, box, small } = this;
     const { hidden, comparing } = plot.session.state;
-    const wanted = [plot.segments, hidden, comparing, plot.state.lanes, box.clientHeight];
+    const { paper } = plot.state;
+    const wanted = [plot.segments, hidden, comparing, plot.state.lanes, box.clientHeight, paper];
     if (wanted.every((w, i) => w === this.stripsFor[i])) return;
     this.stripsFor = wanted;
     const theirs = plot.compared();
@@ -219,7 +227,13 @@ export class Canvas {
     const unit = Math.max(least, room / Math.max(1, sizes));
     const tops = [0];
     for (const { size, channels } of lanes) {
-      const height = Math.max(small ? 48 : 34, 13 * channels.length + 8, Math.round(size * unit));
+      const isPrinted = paper && perMillivolt(plot.copy!.channels[channels[0]!]!);
+      const height = Math.max(
+        small ? 48 : 34,
+        13 * channels.length + 8,
+        Math.round(size * unit),
+        isPrinted ? Math.round(PRINTED * 10 * MM) : 0,
+      );
       tops.push(tops.at(-1)! + height);
     }
     // What is left by rounding goes to the last one.
@@ -241,12 +255,12 @@ export class Canvas {
     const isSeen = !plot.inParts && x >= -1 && x <= plot.width + 1;
     this.cursor.style.visibility = isSeen ? "visible" : "hidden";
     const { selected, hovered } = plot.session.state;
-    const { draft, found, lanes } = plot.state;
+    const { draft, found, lanes, caliper, copy } = plot.state;
     const ratio = window.devicePixelRatio || 1;
     const state: unknown[] = [plot.view, plot.width, ratio, this.strips, this.tops, lanes];
     state.push(selected, hovered, drag?.range ?? null, draft, draft !== null && plot.now, found);
     state.push(plot.pointer, this.box.scrollTop, this.box.clientHeight, plot.lane);
-    state.push(plot.inParts?.marked);
+    state.push(plot.parts?.marked, plot.activeClass, caliper, copy, plot.scale);
     // Until everything on screen is as fine as it should be, what arrived is drawn right away.
     if (this.isWhole && state.length === this.drawnFor.length)
       if (state.every((s, i) => s === this.drawnFor[i])) return;
@@ -320,18 +334,22 @@ export class Canvas {
           trace = new Trace();
           this.traces.set(i, trace);
         }
-        const part = seen.get(clock);
+        const part = copy.channels[i]!.picture ? null : seen.get(clock);
         const member = clock.members.indexOf(i);
         const inView = part ? trace.read(clock, member, part, view, width, ratio) : null;
         return { i, n, trace, inView };
       });
-      const extents = this.extentsOf(lane, lines);
+      const [channel] = lines.map(({ i }) => copy.channels[i]!);
+      const extents = this.extentsOf(lane, lines, height - 2 * PAD);
       const by = (height - 2 * PAD) / (extents[0]!.high - extents[0]!.low);
-      this.scales.set(i, { zero: top + PAD + extents[0]!.high * by, by });
-      lines.forEach(({ n, trace, inView }) => {
+      const zero = top + PAD + extents[0]!.high * by;
+      this.scales.set(i, { zero, by });
+      this.paintBehind(ctx, channel!, { top, height, zero: zero + channel!.offset * by, by });
+      lines.forEach(({ i, n, trace, inView }) => {
         if (!inView) return;
+        const own = copy.channels[i]!.color;
         const color =
-          lines.length > 1 ? colors.traces[n % colors.traces.length]! : colors.traces[0]!;
+          own ?? (lines.length > 1 ? colors.traces[n % colors.traces.length]! : colors.traces[0]!);
         ctx.fillStyle = ctx.strokeStyle = color;
         // Bands that lie over each other let the ones below show.
         ctx.globalAlpha = lines.length === 1 ? 1 : trace.isLine ? 0.9 : 0.6;
@@ -340,17 +358,95 @@ export class Canvas {
       ctx.globalAlpha = 1;
       ctx.fillStyle = colors.line;
       ctx.fillRect(0, top + height - 0.5, width, 1);
-      const [first] = lane.channels;
-      const { offset } = copy.channels[first!]!;
+      const { offset } = channel!;
       const { low, high } = extents[0]!;
       if (height > 40) this.paintBounds(ctx, low + offset, high + offset, top, height);
     }
     this.paintEdges(ctx, shown);
+    this.paintCaliper(ctx, shown);
     if (plot.pointer !== null && !this.drag) {
       ctx.fillStyle = colors.ink4;
       ctx.fillRect(Math.round(this.x(plot.pointer)), 0, 1, room);
     }
     ctx.restore();
+  }
+
+  /** What a line lies on: the squares of ECG paper, two lines of a fixed distance, or a picture. */
+  private paintBehind(
+    ctx: CanvasRenderingContext2D,
+    channel: Channel,
+    at: { top: number; height: number; zero: number; by: number },
+  ): void {
+    const { plot, colors } = this;
+    const { copy, view, width } = plot;
+    const { top, height, zero, by } = at;
+    if (channel.picture && copy instanceof Lanes) {
+      let picture = this.pictures.get(channel.clock);
+      if (!picture) {
+        picture = new Picture();
+        this.pictures.set(channel.clock, picture);
+      }
+      const clock = copy.clocks[channel.clock]!;
+      picture.draw(
+        ctx,
+        copy.pictureOf(clock),
+        clock.step!,
+        view,
+        width,
+        top + PAD,
+        height - 2 * PAD,
+      );
+      return;
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, top, width, height);
+    ctx.clip();
+    const millivolt = perMillivolt(channel);
+    if (millivolt)
+      drawSquares(ctx, view, width, { top, height, zero, mv: by * millivolt }, colors.accent);
+    else if (channel.apart) {
+      ctx.fillStyle = colors.ink4;
+      ctx.globalAlpha = 0.5;
+      for (const value of [channel.apart / 2, -channel.apart / 2])
+        for (let x = 0; x < width; x += 6) ctx.fillRect(x, Math.round(zero - value * by), 3, 1);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  /** The calipers on their lane: both ends, what lies between, and where the same would come next. */
+  private paintCaliper(
+    ctx: CanvasRenderingContext2D,
+    shown: { i: number; top: number; height: number }[],
+  ): void {
+    const { plot, colors } = this;
+    const found = plot.measured;
+    const lane = found && (shown.find((l) => l.i === found.lane) ?? shown[0]);
+    if (!found || !lane) return;
+    const { top, height } = lane;
+    const [a, b] = [this.x(found.start), this.x(found.end)];
+    const bottom = top + height;
+    ctx.fillStyle = colors.accent;
+    if (b - a >= CLOSE) {
+      ctx.globalAlpha = 0.35;
+      for (let x = a - (b - a); x >= 0; x -= b - a) ctx.fillRect(x - 0.5, top, 1, height);
+      for (let x = b + (b - a); x <= plot.width; x += b - a) ctx.fillRect(x - 0.5, top, 1, height);
+      ctx.globalAlpha = 1;
+    }
+    for (const x of [a, b]) ctx.fillRect(x - 0.75, 0, 1.5, Math.max(bottom, 0));
+    const y = Math.max(12, Math.min(top + 12, this.box.clientHeight - 12));
+    ctx.fillRect(a, y - 0.75, b - a, 1.5);
+    if (!found.text) return;
+    ctx.font = `600 ${FONT}`;
+    ctx.textBaseline = "middle";
+    const wide = ctx.measureText(found.text).width + 14;
+    const x = Math.max(2, Math.min(plot.width - wide - 2, (a + b) / 2 - wide / 2));
+    ctx.beginPath();
+    ctx.roundRect(x, y - 10, wide, 20, 6);
+    ctx.fill();
+    ctx.fillStyle = colors.surface;
+    ctx.fillText(found.text, x + 7, y + 0.5);
   }
 
   /** The values at the upper and lower edge, small at the right. */
@@ -389,16 +485,27 @@ export class Canvas {
   private extentsOf(
     lane: { channels: number[]; extent: unknown },
     lines: { i: number; inView: Range | null }[],
+    height: number,
   ): { low: number; high: number }[] {
     const { channels } = this.plot.copy!;
+    const { paper } = this.plot.state;
     const by = new Map<string, { low: number; high: number }>();
     for (const { i, inView } of lines) {
-      const { unit, low: least, high: most, typical, offset } = channels[i]!;
+      const channel = channels[i]!;
+      const { unit, low: least, high: most, typical, offset, fixed } = channel;
       let [low, high] = [least, most];
-      if (Array.isArray(lane.extent)) [low, high] = lane.extent as [number, number];
+      const millivolt = paper && perMillivolt(channel);
+      const middle = inView ? (inView.start + inView.end) / 2 + offset : 0;
+      if (millivolt) {
+        // 10 mm for each, with the line of rest a third from below, or what is in view in the middle.
+        const all = (height / (10 * MM)) * millivolt;
+        [low, high] = [-all / 3, (2 * all) / 3];
+        if (middle < low || middle > high) [low, high] = [middle - all / 2, middle + all / 2];
+      } else if (Array.isArray(lane.extent)) [low, high] = lane.extent as [number, number];
       else if (lane.extent === "view") {
         if (inView) [low, high] = [inView.start + offset, inView.end + offset];
-      } else if (most - least > EXTREME * (typical[1] - typical[0]) && typical[1] > typical[0]) {
+      } else if (fixed) [low, high] = around(fixed, channel.floats ? middle : 0);
+      else if (most - least > EXTREME * (typical[1] - typical[0]) && typical[1] > typical[0]) {
         // A few spikes would press everything else into a flat line.
         const more = (typical[1] - typical[0]) * 0.35;
         low = Math.max(least, typical[0] - more);
@@ -450,10 +557,10 @@ export class Canvas {
   /** The heights over which a label reaches: those of its channels. */
   private stretches(names: string[] | null, shown: { i: number; top: number; height: number }[]) {
     const { lanes } = this.plot.state;
-    const { channels } = this.plot.copy!;
+    const lit = names && this.plot.litBy(names);
     const found: [top: number, bottom: number][] = [];
     for (const { i, top, height } of shown) {
-      if (names && !lanes[i]!.channels.some((c) => names.includes(channels[c]!.name))) continue;
+      if (lit && !lanes[i]!.channels.some((c) => lit.has(c))) continue;
       const last = found.at(-1);
       if (last && last[1] === top) last[1] = top + height;
       else found.push([top, top + height]);
@@ -544,7 +651,7 @@ export class Canvas {
     const [wide, tall] = small ? [10, 34] : [5, 20];
     for (const segment of plot.selected) {
       const { start, end } = this.rangeOf(segment);
-      if (plot.inParts && end > start) continue;
+      if (plot.isInParts(segment.label.class_id)) continue;
       if (end < plot.view.from || start > plot.view.from + plot.span) continue;
       ctx.fillStyle = this.colorOf(segment.label.class_id);
       const parts = this.stretches(channelsOf(segment.label), shown);
@@ -560,24 +667,25 @@ export class Canvas {
       }
     }
     const { draft } = plot.state;
-    if (plot.inParts) return this.paintMarked(ctx, 0, box.clientHeight);
+    if (plot.parts) this.paintMarked(ctx, 0, box.clientHeight);
+    const until = (plot.parts && plot.pointer) ?? plot.now;
     const fresh =
-      drag?.part === "new" && drag.moved
+      drag?.part === "new" && drag.moved && !plot.inParts
         ? drag.range
         : draft === null
           ? null
-          : { start: Math.min(draft, plot.now), end: Math.max(draft, plot.now) };
+          : { start: Math.min(draft, until), end: Math.max(draft, until) };
     if (!fresh || !plot.activeClass) return;
     const lane = plot.state.lanes[plot.lane];
-    const names =
-      plot.state.alone && lane ? lane.channels.map((i) => plot.copy!.channels[i]!.name) : null;
+    const names = plot.state.alone && lane ? plot.namesIn(lane) : null;
     const [from, to] = [this.x(fresh.start), this.x(fresh.end)];
-    ctx.fillStyle = this.colorOf(plot.activeClass);
+    const own = draft === null ? null : plot.state.draftClass;
+    ctx.fillStyle = this.colorOf(own ?? plot.activeClass);
     for (const [top, bottom] of this.stretches(names, shown)) {
       ctx.globalAlpha = 0.24;
       ctx.fillRect(from, top, to - from, bottom - top);
       ctx.globalAlpha = 1;
-      for (const x of plot.isMoment() && !plot.state.draft ? [to] : [from, to])
+      for (const x of plot.isMoment() && draft === null ? [to] : [from, to])
         ctx.fillRect(x - 0.75, top, 1.5, bottom - top);
     }
     ctx.fillStyle = colors.accent;
@@ -586,8 +694,9 @@ export class Canvas {
   /** Which parts of the same length the next class is for, when it is for parts. */
   private paintMarked(ctx: CanvasRenderingContext2D, top: number, bottom: number): void {
     const { plot, drag, colors } = this;
-    const dragged = drag?.part === "new" && drag.moved ? drag.range : null;
-    drawMarked(ctx, plot.inParts!, dragged, plot.view, plot.width, [top, bottom], colors);
+    const isDragged = drag?.part === "new" && drag.moved && plot.inParts;
+    const dragged = isDragged ? drag.range : null;
+    drawMarked(ctx, plot.parts!, dragged, plot.view, plot.width, [top, bottom], colors);
   }
 
   // --- The ruler and the labels --------------------------------------------------------------
@@ -664,7 +773,7 @@ export class Canvas {
         ctx.globalAlpha = 1;
       });
     });
-    if (plot.inParts) this.paintMarked(ctx, RULER, this.headHeight);
+    if (plot.parts) this.paintMarked(ctx, RULER, this.headHeight);
     const at = this.drag?.moved ? this.drag.range.end : plot.pointer;
     if (at !== null) this.paintTime(ctx, at);
     ctx.restore();
@@ -707,24 +816,19 @@ export class Canvas {
     const mine = this.strips[0];
     if (!mine) return { ms };
     const near = [...this.inView(mine)].filter(([s]) => edge(s));
-    // The edges of parts stay where they are.
-    if (plot.inParts) {
-      const [segment] = closest(near, ms) ?? [];
-      const isHere = segment && (y < this.headHeight || segment.start === segment.end);
-      return { ms, segment: isHere ? segment : undefined, part: isHere ? "body" : undefined };
-    }
+    const isPart = (s: Segment) => plot.isInParts(s.label.class_id);
     if (y < this.headHeight) {
       const row = Math.floor((y - mine.top) / this.row);
       const found = near.filter(([, i]) => Math.min(MOST_ROWS - 1, mine.rows[i]!) === row);
       const [segment] =
         found.find(([s]) => session.state.selected.has(s.id)) ?? closest(found, ms) ?? [];
-      return { ms, segment, part: segment && edge(segment) };
+      // The edges of parts stay where they are.
+      return { ms, segment, part: segment && (isPart(segment) ? "body" : edge(segment)) };
     }
-    const lane = this.laneAt(y);
-    const names = plot.state.lanes[lane]?.channels.map((i) => plot.copy!.channels[i]!.name) ?? [];
+    const lines = plot.state.lanes[this.laneAt(y)]?.channels ?? [];
     const here = ([s]: [Segment, number]) => {
       const own = channelsOf(s.label);
-      return !own || own.some((name) => names.includes(name));
+      return !isPart(s) && (!own || lines.some((i) => plot.litBy(own).has(i)));
     };
     // Whoever starts just beside the selected one means the next label, which often begins there.
     const beside = (s: Segment) => !finger && s.end > s.start && far(s, ms) > BESIDE / view.scale;
@@ -812,8 +916,8 @@ export class Canvas {
     }
     // A stretch is moved by its name. Over the channels, dragging marks something new.
     const isInHead = event.clientY < host.getBoundingClientRect().top + this.headHeight;
-    const isMoving =
-      segment && (part !== "body" || (isInHead && !plot.inParts) || segment.start === segment.end);
+    const isStretch = isInHead && segment && !plot.isInParts(segment.label.class_id);
+    const isMoving = segment && (part !== "body" || isStretch || segment.start === segment.end);
     this.drag = {
       part: isRuler ? "ruler" : isMoving ? part! : "new",
       from: ms,
@@ -893,6 +997,7 @@ export class Canvas {
       return;
     }
     drag.at = { x: event.clientX, alt: event.altKey };
+    if (event.pointerType !== "touch") plot.pointer = this.hit(event).ms;
     if (drag.part === "ruler") {
       plot.now = Math.max(0, Math.min(plot.duration, this.hit(event).ms));
       return plot.wake();
@@ -949,11 +1054,7 @@ export class Canvas {
     const at = plot.sampleAt(ms);
     if (!plot.state.snap) return at;
     const moving = except ? plot.segments.find((s) => s.id === except) : undefined;
-    if (moving ? moving.start === moving.end : plot.isMoment()) {
-      const drawn = this.scales.get(plot.lane);
-      const below = (value: number) => (drawn ? drawn.zero - value * drawn.by - this.pointerY : 0);
-      return plot.peakNear(ms, PEAK / plot.view.scale, below);
-    }
+    if (moving ? moving.start === moving.end : plot.isMoment()) return this.peak(ms);
     let best = at;
     let distance = NEAR / plot.view.scale;
     for (const [s] of this.strips[0] ? this.inView(this.strips[0]) : []) {
@@ -962,6 +1063,14 @@ export class Canvas {
         if (Math.abs(edge - ms) < distance) [best, distance] = [edge, Math.abs(edge - ms)];
     }
     return best;
+  }
+
+  /** The tip of a wave near the pointer, or the next sample. */
+  private peak(ms: number): number {
+    const { plot } = this;
+    const drawn = this.scales.get(plot.lane);
+    const below = (value: number) => (drawn ? drawn.zero - value * drawn.by - this.pointerY : 0);
+    return plot.peakNear(ms, PEAK / plot.view.scale, below);
   }
 
   private readonly up = (event: PointerEvent): void => {
@@ -992,11 +1101,19 @@ export class Canvas {
     if (isRuler) return plot.seek(ms);
     if (proposal !== undefined) return plot.leaveOut(proposal);
     const inHead = event.clientY < this.host.getBoundingClientRect().top + this.headHeight;
+    const exact = () => (event.altKey ? plot.sampleAt(ms) : this.peak(ms));
+    if (!inHead && plot.state.caliper?.ends.length !== 2 && plot.state.caliper)
+      return void plot.measure(exact());
+    if (!inHead && plot.parts && plot.state.draft !== null) return plot.endAt(this.snap(ms));
     const isMoment = plot.isMoment() && !plot.session.state.readOnly && !inHead;
-    const { inParts: parts } = plot;
+    const parts = isMoment ? null : plot.parts;
     if (parts && !segment) {
       plot.session.select([]);
-      return many ? parts.extend(parts.at(ms)) : parts.mark(parts.at(ms));
+      if (many) return parts.extend(parts.at(ms));
+      parts.mark(parts.at(ms));
+      // What happens in between begins where somebody clicked.
+      if (!plot.inParts) plot.now = ms;
+      return;
     }
     // In a stretch of time, a class for moments still marks a moment.
     if (segment && (!isMoment || segment.start === segment.end)) {
@@ -1038,6 +1155,10 @@ export class Canvas {
   };
 }
 
+const around = ([low, high]: [number, number], middle: number): [number, number] => [
+  low + middle,
+  high + middle,
+];
 const far = ({ start, end }: Range, ms: number): number => Math.max(start - ms, ms - end, 0);
 
 /** Of labels at a time, the closest and then the shortest. */

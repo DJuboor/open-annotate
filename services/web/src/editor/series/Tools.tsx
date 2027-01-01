@@ -4,11 +4,15 @@ import {
   ArrowRightToLine,
   ChevronDown,
   FoldVertical,
+  Funnel,
+  FunnelX,
+  Grid3x3,
   Magnet,
   Maximize,
   Merge,
   Minus,
   Plus,
+  RulerDimensionLine,
   ScanSearch,
   SlidersHorizontal,
   Split,
@@ -33,10 +37,99 @@ import { PartHint } from "../audio/PartHint";
 import { useEditor } from "../context";
 import { Divider } from "../Frame";
 import { NextButton } from "./Cameras";
+import { useMayArrange } from "./LanesPanel";
+import { perMillivolt } from "./paper";
 import { usePlot, usePlotState } from "./usePlot";
 
-/** The time at the cursor, or how long what is selected lasts. Written directly in every frame. */
+/** The time at the cursor, and a way to another one. */
 export function Position() {
+  const plot = usePlot();
+  const open = usePlotState((s) => s.going);
+  const isThere = usePlotState((s) => s.copy !== null);
+  if (!isThere || !plot.scale.isTime) return <Now />;
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(going) => plot.set({ going })}
+      side="top"
+      className="w-76"
+      trigger={
+        <button
+          type="button"
+          aria-label="Go to a time"
+          className="flex h-8 min-w-0 items-center rounded-sm hover:bg-hover data-[state=open]:bg-hover pointer-coarse:h-11"
+        >
+          <Now />
+        </button>
+      }
+    >
+      <GoTo onDone={() => plot.set({ going: false })} />
+    </Popover>
+  );
+}
+
+function GoTo({ onDone }: { onDone: () => void }) {
+  const plot = usePlot();
+  const byClock = usePlotState((s) => s.byClock);
+  const [text, setText] = useState("");
+  const [isWrong, setWrong] = useState(false);
+  const { scale, parts, duration } = plot;
+  const said = (ms: number) => scale.at(ms, 1000);
+  const go = () => {
+    const number = Number(text);
+    const isPart = parts && Number.isInteger(number) && number >= 1 && number <= parts.count;
+    const ms = isPart ? (number - 1) * parts.length : scale.read(text, plot.now, duration);
+    if (ms === null) return setWrong(true);
+    onDone();
+    plot.goTo(ms);
+  };
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        go();
+      }}
+    >
+      {scale.hasClock && (
+        <Segmented
+          aria-label="Which times are shown"
+          value={byClock ? "clock" : "start"}
+          onChange={(next) => plot.setByClock(next === "clock")}
+          options={[
+            { value: "clock", label: "Time of day" },
+            { value: "start", label: "From the start" },
+          ]}
+        />
+      )}
+      <Field
+        label={parts ? "Go to a time, or to the number of a part" : "Go to"}
+        error={isWrong ? `Type a time from ${said(0)} to ${said(duration)}` : null}
+        hint={`From ${said(0)} to ${said(duration)}`}
+      >
+        <div className="flex gap-2">
+          <Input
+            value={text}
+            autoFocus
+            className="num min-w-0 flex-1"
+            placeholder={said(duration / 2)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setWrong(false);
+            }}
+          />
+          <Button type="submit" variant="primary">
+            Go
+          </Button>
+        </div>
+      </Field>
+    </form>
+  );
+}
+
+/** The time at the cursor, or how long what is selected lasts. Written directly in every frame. */
+function Now() {
   const plot = usePlot();
   const text = useRef<HTMLSpanElement>(null);
   const rest = useRef<HTMLSpanElement>(null);
@@ -89,7 +182,7 @@ export function MarkBar() {
       {!readOnly && plot.inParts && (
         <>
           <Divider vertical />
-          <PartHint />
+          <PartHint parts={plot.parts!} />
         </>
       )}
       {!readOnly && !plot.inParts && plot.classes.length > 0 && (
@@ -385,6 +478,10 @@ export function ViewBar() {
   const snap = usePlotState((s) => s.snap);
   const alone = usePlotState((s) => s.alone);
   const lanes = usePlotState((s) => s.lanes);
+  const copy = usePlotState((s) => s.copy);
+  const bare = usePlotState((s) => s.bare);
+  const paper = usePlotState((s) => s.paper);
+  const caliper = usePlotState((s) => s.caliper !== null);
   useEditor((s) => s.activeClass);
   const isMarked = !readOnly && plot.classes.length > 0 && !plot.inParts;
   const isFitted = lanes.length > 0 && plot.isFitted;
@@ -407,6 +504,33 @@ export function ViewBar() {
         pressed={isFitted}
         onClick={() => plot.fit(isFitted ? "all" : "view")}
       />
+      {copy && plot.isFiltered && (
+        <IconButton
+          icon={bare ? FunnelX : Funnel}
+          label={bare ? "Turn the filters on again" : "Turn the filters off for a look"}
+          keys="i"
+          pressed={bare}
+          onClick={() => plot.setBare(!bare)}
+        />
+      )}
+      {copy && plot.scale.isTime && (
+        <IconButton
+          icon={RulerDimensionLine}
+          label="Calipers: click where to measure from, and where to"
+          keys="k"
+          pressed={caliper}
+          onClick={() => plot.toggleCaliper()}
+        />
+      )}
+      {copy?.channels.some(perMillivolt) && plot.scale.isTime && (
+        <IconButton
+          icon={Grid3x3}
+          label="As large as on paper, 25 mm/s and 10 mm/mV"
+          keys="y"
+          pressed={paper}
+          onClick={() => plot.togglePaper()}
+        />
+      )}
       {isMarked && (
         <>
           {lanes.length > 1 && (
@@ -432,14 +556,18 @@ export function ViewBar() {
 }
 
 function ChannelsButton() {
+  const [open, setOpen] = useState(false);
   const copy = usePlotState((s) => s.copy);
   const shown = usePlotState((s) => s.lanes.reduce((sum, l) => sum + l.channels.length, 0));
   const all = copy?.channels.length ?? 0;
-  if (all < 2) return null;
+  const mayArrange = useMayArrange();
+  if (!all || (all < 2 && !mayArrange)) return null;
   return (
     <Popover
+      open={open}
+      onOpenChange={setOpen}
       align="center"
-      className="flex w-72 flex-col p-0"
+      className="flex w-80 flex-col p-0"
       trigger={
         <Button size="sm" variant="ghost" className="num">
           {shown === all ? plural(all, "channel") : `${shown} of ${all} channels`}
@@ -447,13 +575,13 @@ function ChannelsButton() {
         </Button>
       }
     >
-      <ChannelList />
+      <ChannelList onDone={() => setOpen(false)} />
     </Popover>
   );
 }
 
 /** Which channels are shown. */
-export function ChannelList() {
+export function ChannelList({ onDone }: { onDone?: () => void }) {
   const plot = usePlot();
   const copy = usePlotState((s) => s.copy);
   const lanes = usePlotState((s) => s.lanes);
@@ -465,6 +593,7 @@ export function ChannelList() {
     note: c.unit ?? undefined,
   }));
   const all = options.map((_, i) => i);
+  const mayArrange = useMayArrange() && plot.scale.isTime;
   return (
     <>
       <OptionList
@@ -479,6 +608,17 @@ export function ChannelList() {
         <TextButton onClick={() => plot.hide(all, false)}>Show all</TextButton>
         {(look.lanes.length > 0 || look.hidden.length > 0) && (
           <TextButton onClick={() => plot.resetLook()}>Arrange as at first</TextButton>
+        )}
+        {mayArrange && (
+          <TextButton
+            className="ml-auto"
+            onClick={() => {
+              plot.set({ arranging: true });
+              onDone?.();
+            }}
+          >
+            Set up for everybody
+          </TextButton>
         )}
       </p>
     </>

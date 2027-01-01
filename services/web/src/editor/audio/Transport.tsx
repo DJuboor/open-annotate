@@ -64,7 +64,7 @@ export function Transport() {
       {!readOnly && tape.parts && (
         <>
           <Divider vertical />
-          <PartHint />
+          <PartHint parts={tape.parts} />
         </>
       )}
       {!readOnly && tape.isMarked && !tape.parts && (

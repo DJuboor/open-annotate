@@ -526,8 +526,8 @@ export class Tape {
     this.wake();
   }
 
-  isMoment(): boolean {
-    return false;
+  isInParts(): boolean {
+    return true;
   }
   /** Other parts are marked. Whoever has listened to the ones before hears them at once. */
   marked(range: Range): void {

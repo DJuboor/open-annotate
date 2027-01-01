@@ -11,6 +11,8 @@ export interface Visible {
   to: number;
   /** Samples in a pixel of the screen. */
   dense: number;
+  /** Some of it is still being made. */
+  isPart?: boolean;
 }
 
 const DOTS = 7; // pixels between samples from where each one gets a dot
@@ -22,6 +24,8 @@ export function visible(
   view: View,
   width: number,
   ratio: number,
+  /** Whether it waits for what is made in the background, and asks for nothing. */
+  isPatient = false,
 ): Visible | null {
   const until = view.from + width / view.scale;
   const pixels = width * ratio;
@@ -37,8 +41,12 @@ export function visible(
     // One more at each side, for the lines that leave the screen.
     const [from, to] = [Math.max(0, a - 1), Math.min(clock.levels[level]!.count, b + 1)];
     const blocks = copy.there(clock, level, from, to);
-    if (blocks) return blocks.length ? { level, blocks, from, to, dense } : null;
-    if (level === wanted) copy.load(clock, level, from, to).catch(() => {});
+    if (blocks) {
+      const isPart = level === wanted && !copy.isWhole(clock, level, from, to);
+      if (isPart && !isPatient) copy.load(clock, level, from, to).catch(() => {});
+      return blocks.length ? { level, blocks, from, to, dense, isPart } : null;
+    }
+    if (level === wanted && !isPatient) copy.load(clock, level, from, to).catch(() => {});
   }
   return null;
 }
@@ -48,14 +56,15 @@ const levelFor = (clock: Clock, dense: number): number =>
   Math.min(clock.coarsest, Math.floor(Math.log(Math.max(1, dense)) / Math.log(REDUCED) + 1e-6));
 
 /** Whether something is as fine as the screen can show, and not in the place of a finer part. */
-export const isFine = (clock: Clock, { level, dense }: Visible): boolean =>
-  level <= levelFor(clock, dense);
+export const isFine = (clock: Clock, { level, dense, isPart }: Visible): boolean =>
+  !isPart && level <= levelFor(clock, dense);
 
 /** Gets what comes next in both directions, so that moving along finds it there. */
 export function ahead(copy: Copy, clock: Clock, { level, from, to }: Visible): void {
-  const more = (to - from) >> 1;
+  const more = to - from;
   const [a, b] = [Math.max(0, from - more), Math.min(clock.levels[level]!.count, to + more)];
-  if (!copy.there(clock, level, a, b)) copy.load(clock, level, a, b).catch(() => {});
+  if (!copy.there(clock, level, a, b) || !copy.isWhole(clock, level, a, b))
+    copy.load(clock, level, a, b).catch(() => {});
 }
 
 export class Trace {

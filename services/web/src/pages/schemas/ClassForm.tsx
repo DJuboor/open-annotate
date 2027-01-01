@@ -224,6 +224,7 @@ function WordsForModels({
 const MOST_WORDS = 5; // as on the server
 const MOST = 99;
 const SHORTEST_PART = 100; // ms, as on the server
+const USUAL_PART = 30_000; // ms, of a night of sleep
 
 /** How many numbered classes there may be, and what is asked about each of them. */
 function Numbered({ heading }: { heading: ObjectClass }) {
@@ -279,7 +280,7 @@ function Numbered({ heading }: { heading: ObjectClass }) {
   );
 }
 
-/** Recordings that are labeled in parts of the same length. It is the same for all classes. */
+/** Sound that is labeled in parts of the same length. It is the same for all classes. */
 function PartLength() {
   const draft = useDraft();
   const length = useDraftState((s) => s.schema.part_ms);
@@ -309,6 +310,66 @@ function PartLength() {
       <p className="mt-1.5 text-ink-3 text-small">
         For all classes. People label one part after the other, such as the half minutes of a night.
       </p>
+    </FormPart>
+  );
+}
+
+/**
+ * Whether a class is for whole parts, such as a stage of sleep, or for what happens in between. The
+ * parts of all classes have the same length.
+ */
+function Whole({ classes }: { classes: ObjectClass[] }) {
+  const draft = useDraft();
+  const all = useDraftState((s) => s.schema.classes);
+  const every = useDraftState((s) => s.schema.part_ms);
+  const [typed, setTyped] = useState<string | null>(null);
+  const lengthOf = (c: ObjectClass) => c.part_ms ?? every ?? null;
+  const ids = new Set(classes.map((c) => c.id));
+  const isWhole = classes.every((c) => lengthOf(c) !== null);
+  const length = all.map((c) => (c.moments ? null : lengthOf(c))).find((ms) => ms) ?? USUAL_PART;
+  /** Writes it with each class, where a length for all would say it of the others too. */
+  const change = (next: (c: ObjectClass) => number | null) =>
+    draft.change(
+      (s) => ({
+        ...s,
+        part_ms: null,
+        classes: s.classes.map((c) =>
+          c.kinds.includes("segment") && !c.moments ? { ...c, part_ms: next(c) } : c,
+        ),
+      }),
+      "part_ms",
+    );
+  return (
+    <FormPart title="Length">
+      <Checkbox
+        checked={isWhole}
+        onChange={(on) => change((c) => (ids.has(c.id) ? (on ? length : null) : lengthOf(c)))}
+      >
+        <span className="text-small">
+          Whole parts, one after the other, such as the half minutes of a night
+        </span>
+      </Checkbox>
+      {isWhole && (
+        <>
+          <div className="mt-2.5 flex items-center gap-2 text-small">
+            <Input
+              size="sm"
+              inputMode="decimal"
+              aria-label="Length of a part, in seconds"
+              className="num w-18"
+              value={typed ?? String(length / 1000)}
+              onChange={(e) => {
+                setTyped(e.target.value);
+                const ms = Math.round(Number(e.target.value.replace(",", ".")) * 1000);
+                if (ms >= SHORTEST_PART) change((c) => (lengthOf(c) === null ? null : ms));
+              }}
+              onBlur={() => setTyped(null)}
+            />
+            seconds
+          </div>
+          <p className="mt-1.5 text-ink-3 text-small">The same for all classes with whole parts.</p>
+        </>
+      )}
     </FormPart>
   );
 }
@@ -426,8 +487,12 @@ function Kinds({
     );
   // Words are marked as words and nothing else, so there is nothing to choose.
   if (offered.length === 1 && classes.every((c) => c.kinds.length === 1)) {
-    const length = (modality === "series" || modality === "audio") &&
-      !all((c) => modality === "series" && c.moments) && <PartLength />;
+    const length =
+      modality === "audio" ? (
+        <PartLength />
+      ) : modality === "series" && !all((c) => c.moments) ? (
+        <Whole classes={classes} />
+      ) : null;
     if (modality === "series")
       return (
         <>

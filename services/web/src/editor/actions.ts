@@ -1,6 +1,6 @@
 /** What somebody can do with the task that is open, given by the page that opened it. */
 import { createContext, use } from "react";
-import type { Permission } from "@/api/client";
+import type { Permission, Schemas } from "@/api/client";
 import type { Stage } from "./types";
 
 export interface EditorActions {
@@ -20,6 +20,8 @@ export interface EditorActions {
   reload: () => void;
   /** Set where somebody tries a label schema: how the parts are arranged then. */
   trial?: "stacked" | "beside";
+  /** Set where the lanes of recordings go into a label schema that somebody is writing. */
+  onLanes?: (lanes: Schemas["Lane"][]) => void;
 }
 export const EditorActionsProvider = createContext<EditorActions | null>(null);
 

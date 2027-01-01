@@ -13,7 +13,8 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
   const hasFound = usePlotState((s) => s.found !== null || s.searching !== null);
   usePlotState((s) => s.copy); // whether it has parts is known with the recording
   useEditor((s) => s.activeClass);
-  const parts = plot.inParts;
+  const { parts, inParts } = plot;
+  const caliper = usePlotState((s) => s.caliper);
   const lane = (keys: string, label: string, change: () => Change): Shortcut => ({
     keys,
     label,
@@ -78,6 +79,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
       keys: "escape",
       run: () => {
         if (canvas?.cancel()) return;
+        if (caliper) return plot.set({ caliper: null });
         if (hasFound) plot.dismiss();
         else if (plot.state.draft !== null) plot.setDraft(null);
         else session.select([]);
@@ -86,6 +88,57 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
   ]);
 
   usePartKeys(parts, readOnly);
+  useShortcuts(
+    [
+      {
+        keys: "shift+t",
+        label: "Go to a time",
+        group: "Finding the way",
+        run: () => plot.set({ going: true }),
+      },
+      {
+        keys: "k",
+        label: "Calipers: measure from one place to another, or put them away",
+        group: "View",
+        run: () => plot.toggleCaliper(),
+      },
+      {
+        keys: "y",
+        label: "An ECG as large as on paper, 25 mm/s and 10 mm/mV, or as before",
+        group: "View",
+        run: () => plot.togglePaper(),
+      },
+      {
+        keys: "i",
+        label: "Filters off for a look, or on again",
+        group: "View",
+        when: () => plot.isFiltered,
+        run: () => plot.setBare(!plot.state.bare),
+      },
+    ],
+    plot.scale.isTime,
+  );
+  // Calipers go along a recording in steps of their own width, so these come before all others.
+  useShortcuts(
+    [
+      {
+        keys: "arrowright",
+        label: "Calipers on by their width",
+        group: "Finding the way",
+        repeat: true,
+        run: () => plot.walk(1),
+      },
+      {
+        keys: "arrowleft",
+        label: "Calipers back by their width",
+        group: "Finding the way",
+        repeat: true,
+        run: () => plot.walk(-1),
+      },
+    ],
+    caliper?.ends.length === 2,
+    true,
+  );
 
   const isMarked = plot.classes.length > 0;
   useShortcuts(
@@ -187,7 +240,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
         run: () => plot.set({ snap: !plot.state.snap }),
       },
     ],
-    !readOnly && isMarked && !parts,
+    !readOnly && isMarked && !inParts,
   );
   useShortcuts(
     [
