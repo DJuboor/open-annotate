@@ -81,7 +81,7 @@ build-web:
     cp -R {{web}}/dist/. $built
 
 # Take the pictures of the documentation and the public site again, or some: just pictures map
-pictures *names: build-web
+pictures *names: build-web _small-models
     cd {{web}} && node pictures.mjs {{names}}
 
 # The public site while you work on it, at http://localhost:5200/site.html, and its demo at /demo.html
@@ -104,8 +104,12 @@ publish-site: build-site test-site
     cd {{web}} && npx --yes wrangler@4 pages deploy dist-site --project-name openannotate --branch main --commit-dirty=true
 
 # Samples, the model and prices for the public site
-_site-samples:
+_site-samples: _small-models
     cd {{api}} && uv run python ../web/site-samples.py
+
+# The models that the app itself works with, which git does not hold
+_small-models:
+    cd {{api}} && uv run openannotate-server fetch-models --to openannotate_server/web/models
 
 # Check the Helm chart, the Terraform and the cost model. Needs helm and terraform
 test-infra: test-start
@@ -134,8 +138,7 @@ test-web: _openapi
     cd {{web}} && npm run check
 
 # Use the built product in a browser as people do. Needs `npx playwright install chromium` once
-test-e2e *args: build-web
-    cd {{api}} && uv run openannotate-server fetch-models --to openannotate_server/web/models
+test-e2e *args: build-web _small-models
     cd {{web}} && npx playwright test {{args}}
 
 # Lint and test the model server. Not part of the gate, because PyTorch is large
