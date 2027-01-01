@@ -12,3 +12,9 @@ globalThis.ResizeObserver ??= class {
 };
 Element.prototype.scrollIntoView ??= () => {};
 Element.prototype.hasPointerCapture ??= () => false;
+// Node 25 has an empty one of its own, which hides the one of jsdom.
+if (!localStorage.getItem) {
+  const { jsdom } = globalThis as unknown as { jsdom: { window: Window } };
+  const value = jsdom.window.localStorage;
+  Object.defineProperty(globalThis, "localStorage", { value, configurable: true, writable: true });
+}
