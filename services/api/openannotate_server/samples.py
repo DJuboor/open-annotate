@@ -48,18 +48,18 @@ from openannotate_server.storage import store_file, upload_key
 
 FOLDER = Path(__file__).with_name("samples")
 ADD = "samples.add"
-# In the order in which people see them.
+# In the order in which people see them. The start page shows the first eight.
 IDS = (
     "street",
     "wildlife",
     "animals",
     "assistant-pairs",
     "rubric",
-    "criteria",
-    "write-rubrics",
     "agent-traces",
     "news",
     "invoices",
+    "criteria",
+    "write-rubrics",
     "crossing",
     "voices",
     "heartbeats",
