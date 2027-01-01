@@ -18,7 +18,7 @@ just up --models
 ```
 
 They run on the NVIDIA card when the machine has one, on the graphics card of a Mac, and otherwise
-on the processor, which is slow. The first start downloads 3.6 GB. **Settings**, **Models** shows how
+on the processor, which is slow. The first start downloads 4.7 GB. **Settings**, **Models** shows how
 far that is, and on what they run. From then on `just up` alone starts them as well, `just down`
 stops everything, and `just up --no-models` goes back.
 

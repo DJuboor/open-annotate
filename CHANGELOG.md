@@ -229,6 +229,34 @@ Versioning](https://semver.org).
   and names that were used before are offered under the digits. What is selected can be split at the
   cursor and joined with the next one, in recordings and in videos.
 - New projects take over the instructions of the template that they begin with.
+- **Recordings come with who says what, word by word.** The model server writes down 14 languages with
+  Cohere Transcribe 2.0, with "uh" and half words, and all others with Whisper. It tells voices apart,
+  and hears each channel by itself when people have microphones of their own.
+- A voice without a name waits for a person: <kbd>Shift</kbd> and a digit give everything it says to a
+  speaker. Naming a voice does not count as checking its words.
+- Words light up while they are heard. Click one to hear it, divide a segment between two words, drag
+  their edges in the wave, and go through the words a model was unsure of with <kbd>U</kbd>.
+- A class can ask for each transcript in a second way, such as "66" for "sixty six". Exports have both
+  where the format has a place.
+- CTM, TextGrid and Whisper's JSON carry the time of each word, in and out. Subtitles break between
+  two words instead of running over 84 letters or 7 seconds.
+- Changed: importing CTM makes segments up to a pause of half a second, where it made one for each word,
+  and words without a speaker get the class `speech` instead of `word`.
+- **A model reads pages first.** It finds headings, paragraphs, lists, tables, formulas and pictures,
+  puts them in the order of reading, and fills in what they say. Press <kbd>Shift</kbd>+<kbd>G</kbd>
+  for the open page, or start a run for the whole project. What a PDF says itself is taken from it.
+  Scans, tables and formulas are read by PaddleOCR-VL, which you
+  [switch on](services/ml/README.md#reading-pages).
+- See a document as it will come out beside its pages, with <kbd>Shift</kbd>+<kbd>D</kbd>. Click a block
+  to go to its box, and again to correct it, in tables cell by cell.
+- Documents come out as Markdown, HTML, or JSON with every block. Paragraphs that go on over a page are
+  joined, and headers, footers and page numbers stay out unless you want them. COCO has the order of
+  the blocks.
+- With a model server, the words of scans are found as well, so boxes close in on them and take their
+  text, and search finds the document.
+- Checking texts one by one begins with those the model was least sure of. Removing a block no longer
+  leaves a gap in the reading order.
+- The model server downloads about 4.7 GB by default, up from 3.6 GB.
 
 ## 1.1.0 (2026-12-31)
 

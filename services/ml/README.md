@@ -17,7 +17,7 @@ you need [uv](https://docs.astral.sh/uv/), and `ffmpeg` with `ffprobe` for video
 ```bash
 cd services/ml
 uv sync --extra cpu             # with an NVIDIA GPU on Linux: --extra cuda
-uv run --no-sync openannotate-ml download          # about 4.6 GB; without it, the server downloads them when it starts
+uv run --no-sync openannotate-ml download          # about 4.7 GB; without it, the server downloads them when it starts
 OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync openannotate-ml serve    # http://127.0.0.1:8090
 ```
 
