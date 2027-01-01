@@ -128,7 +128,9 @@ function Beginning({ found }: { found: Learned }) {
         {found.problem ? null : isReady ? (
           <p className="flex items-center gap-2.5 text-body">
             <Spinner className="shrink-0 text-ink-3" />
-            Learning from them now. This takes a few seconds.
+            {found.learning
+              ? "Learning from them now. This takes a few seconds."
+              : "It learns from them next. Other work in the background comes first."}
           </p>
         ) : (
           <p className="text-pretty text-body text-ink-2">

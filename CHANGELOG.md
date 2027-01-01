@@ -127,6 +127,7 @@ Versioning](https://semver.org).
   in the last seconds before a restart.
 - Fixed: on computers without a graphics card, such as remote desktops, a map could block its page for
   many seconds after each movement. It needs about half as many pictures now to come to rest.
+- Under **Models**, a project that waits for other work before it learns says so.
 - API: in `/projects/{id}/quality`, `alpha` of a class is about what people marked, and no longer
   about whether a task has one at all, which is `presence` now. `kappa` of two people is one number
   over everything, and Cohen's kappa for each question is in `by_class`.
