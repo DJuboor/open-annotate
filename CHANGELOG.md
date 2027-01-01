@@ -83,6 +83,8 @@ Versioning](https://semver.org).
   reaches the goal you set, one button finishes the pictures that are left, and another one opens
   them again. At least 5 of 100 still go to people who see no suggestions. In the JSON Lines export,
   `finished_by` names what was finished this way.
+- A new sample, **Wildlife cameras**, has 79 photos from the Serengeti and what a real detector found
+  in them. Try **Check objects** and **Words and limits** there.
 - **Can this model judge for you?** on the Models page shows, for each question, how often people
   agree with each other, how often the model agrees with them, and what its share of yes becomes
   when its errors are taken out.

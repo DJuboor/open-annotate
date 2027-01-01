@@ -336,6 +336,8 @@ in a project shows everything a model suggested of one class as a wall of small 
 pictures that nobody is working on. It is there for boxes, outlines and masks in images, for
 everybody who may review.
 
+![Check objects in a project with photos of wildlife cameras. Twelve small pictures show what a model called a wildebeest, among them two trees and a buffalo. Beside them, a table says for each class how many are right, how many were found and how many are left.](images/models-objects.webp)
+
 - <kbd>R</kbd> says right and <kbd>W</kbd> wrong. <kbd>C</kbd> and the key of a class say what it is
   instead. <kbd>O</kbd> opens the picture, <kbd>Space</kbd> shows more of what is around the object,
   and <kbd>⌘Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the last step.

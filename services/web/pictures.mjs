@@ -187,6 +187,11 @@ const PICTURES = [
     },
   },
   {
+    name: "models-objects",
+    page: "/projects/{Wildlife}/objects",
+    size: windowOf(1120, 700),
+  },
+  {
     name: "data-search",
     page: "/datasets/[Aerial]",
     async steps({ page }) {
