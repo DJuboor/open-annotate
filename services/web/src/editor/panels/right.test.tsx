@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
-import type { Label, Workspace } from "../types";
+import type { Label, Labels, Workspace } from "../types";
 import { useRight } from "./right";
 
 const box = (id: string, source: string) => ({
@@ -19,7 +19,7 @@ const box = (id: string, source: string) => ({
   edited: false,
 });
 
-function opened(...annotations: object[]) {
+function opened(annotations: object[], inOrder?: (labels: Labels) => Iterable<Label>) {
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
     {
@@ -38,11 +38,14 @@ function opened(...annotations: object[]) {
   );
   const session = new EditorSession(task.workspace());
   const show = vi.fn();
-  const { result } = renderHook(() => useRight((label: Label) => show(label.id)), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <SessionProvider session={session}>{children}</SessionProvider>
-    ),
-  });
+  const { result } = renderHook(
+    () => useRight((label: Label) => show(label.id), undefined, inOrder),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <SessionProvider session={session}>{children}</SessionProvider>
+      ),
+    },
+  );
   const left = () =>
     [...session.state.labels.values()].filter((l) => l.source === "model" && !l.edited);
   const enter = () => act(() => fireEvent.keyDown(document.body, { key: "Enter", code: "Enter" }));
@@ -50,11 +53,11 @@ function opened(...annotations: object[]) {
 }
 
 it("says with Enter that a suggestion is right, and goes on until none is left", async () => {
-  const { session, show, result, left, enter } = opened(
+  const { session, show, result, left, enter } = opened([
     box("one", "model"),
     box("mine", "human"),
     box("two", "model"),
-  );
+  ]);
   act(() => session.select(["mine"]));
   expect(result.current).toBeUndefined();
   act(() => session.select(["two"]));
@@ -68,12 +71,12 @@ it("says with Enter that a suggestion is right, and goes on until none is left",
 });
 
 it("goes to the next one when a suggestion is deleted, and to the first one with Enter", async () => {
-  const { session, show, left, enter } = opened(
+  const { session, show, left, enter } = opened([
     box("one", "model"),
     box("two", "model"),
     box("mine", "human"),
     box("three", "model"),
-  );
+  ]);
   const selected = () => [...session.state.selected];
   enter();
   expect(selected()).toEqual(["one"]);
@@ -86,5 +89,14 @@ it("goes to the next one when a suggestion is deleted, and to the first one with
   act(() => session.select(["mine"]));
   act(() => session.remove(["mine"]));
   expect(selected()).toEqual([]);
+  await session.close();
+});
+
+it("goes through the blocks of a page as they are read, and not as they were found", async () => {
+  const found = [box("last", "model"), box("first", "model"), box("second", "model")];
+  const read = ["first", "second", "last"];
+  const { session, show, enter } = opened(found, (labels) => read.map((id) => labels.get(id)!));
+  for (let pressed = 0; pressed < 3; pressed++) enter();
+  expect(show.mock.calls.flat()).toEqual(read);
   await session.close();
 });

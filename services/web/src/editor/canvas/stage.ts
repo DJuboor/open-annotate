@@ -105,6 +105,8 @@ export class Stage {
   look: Look = { fill: 0.12, names: false };
   /** Turning the wheel of a mouse moves the view, as in anything that is read, and does not zoom. */
   scrolls = false;
+  /** How large the smallest things get when somebody goes to them, in screen pixels per pixel. */
+  closest = 12;
   /** How far the view can move, when that is more than the picture: the pages around this one. */
   extent: Bounds | null = null;
   /** What belongs to the whole picture, when that is more than the picture itself. */
@@ -565,7 +567,7 @@ export class Stage {
   }
 
   /** Shows a part of the picture as large as is useful. */
-  zoomInto(part: Bounds, closest = 12): void {
+  zoomInto(part: Bounds, closest = this.closest): void {
     this.fitted = false;
     this.enclose(part, Math.min(this.size.width, this.size.height) / 5, closest);
   }

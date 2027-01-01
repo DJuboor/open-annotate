@@ -152,7 +152,7 @@ On a Mac it is <kbd>Ctrl</kbd> instead of <kbd>Alt</kbd>.
 | <kbd>W</kbd> | Fit the width |
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Turn this page by a quarter |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Find words |
-| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label, also on other pages |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label in the reading order, also on other pages |
 | <kbd>Enter</kbd> | Check the texts one by one, or finish drawing |
 | <kbd>N</kbd> | Mark the reading order |
 | <kbd>Shift</kbd>+<kbd>G</kbd> | Have a model read this page, or find its tables where a project has only those |

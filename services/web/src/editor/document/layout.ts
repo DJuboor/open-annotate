@@ -62,8 +62,14 @@ export const boundsOf = (label: Label): Bounds | null =>
  * The labels on pages, from the first page to the last and on each in reading order.
  *
  * @param placeOf Where a label is, when pages are turned.
+ * @param chains What is read after each other, as somebody said. It stays together on its page,
+ *   from where the first of it is. Everything else goes by its place.
  */
-export function ordered(labels: Labels, placeOf = boundsOf): Label[] {
+export function ordered(
+  labels: Labels,
+  placeOf = boundsOf,
+  chains: readonly string[][] = [],
+): Label[] {
   const pages = new Map<number, Label[]>();
   for (const label of labels.values()) {
     if (!isShape(label.kind)) continue;
@@ -72,7 +78,17 @@ export function ordered(labels: Labels, placeOf = boundsOf): Label[] {
     if (others) others.push(label);
     else pages.set(page, [label]);
   }
+  const links = new Map(chains.flatMap((chain) => chain.map((id, at) => [id, { chain, at }])));
+  const asRead = (onPage: Label[]) => {
+    const begins = new Map<unknown, number>();
+    const places = onPage.map((label, place) => {
+      const { chain, at } = links.get(label.id) ?? { chain: label, at: 0 };
+      if (!begins.has(chain)) begins.set(chain, place);
+      return { label, begin: begins.get(chain)!, at };
+    });
+    return places.sort((a, b) => a.begin - b.begin || a.at - b.at).map(({ label }) => label);
+  };
   return [...pages.keys()]
     .sort((a, b) => a - b)
-    .flatMap((page) => inLines(pages.get(page)!, (l) => placeOf(l)!).flat());
+    .flatMap((page) => asRead(inLines(pages.get(page)!, (l) => placeOf(l)!).flat()));
 }

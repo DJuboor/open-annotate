@@ -30,14 +30,14 @@ import {
 } from "../panels";
 import { readPlace, writePlace } from "../place";
 import { TableDock, useTable } from "../table/TableDock";
-import { isSuggestion, type Label } from "../types";
+import { isSuggestion, type Label, type Labels } from "../types";
 import { CheckValue } from "./CheckValue";
 import { Elsewhere } from "./Elsewhere";
 import { Find, type Found, paintFound } from "./Find";
 import { Keys, PageField } from "./Keys";
 import { ordered, pageOf } from "./layout";
 import { OutcomeView } from "./OutcomeView";
-import { linksOf, OrderTool, orderRelation, paintSteps, stepsOf } from "./order";
+import { chainsOf, linksOf, OrderTool, orderRelation, paintSteps, stepsOf } from "./order";
 import { PageButtonOfPhone, PageList } from "./PageList";
 import { Pages, usualSize } from "./pages";
 import { describe, Reading } from "./Reading";
@@ -70,8 +70,17 @@ export default function DocumentEditor() {
 
   const type = useMemo(() => orderRelation(schema), [schema]);
   const turns = useStateOf(viewer, (s) => s.turns, null);
+  const asRead = useCallback(
+    (labels: Labels) =>
+      ordered(
+        labels,
+        viewer?.boundsOf,
+        type ? chainsOf(linksOf(labels.values(), type.id)) : undefined,
+      ),
+    [viewer, type],
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a page that is turned, others come first
-  const list = useMemo(() => ordered(labels, viewer?.boundsOf), [labels, viewer, turns]);
+  const list = useMemo(() => asRead(labels), [labels, asRead, turns]);
   const links = useMemo(() => (type ? linksOf(labels.values(), type.id) : []), [labels, type]);
   const steps = useMemo(() => stepsOf(links), [links]);
   const unlinked = useUnlinked();
@@ -222,10 +231,12 @@ export default function DocumentEditor() {
     board?.pickTool(tool === "order" ? "select" : "order");
   };
 
-  const onRight = useRight(
+  const goOn = useRight(
     (label) => viewer?.open(label),
     () => !!board?.takesEnter,
+    asRead,
   );
+  const onRight = checking ? undefined : goOn; // the panel with the text has its own way on
   const { cells, label: table } = useTable(board);
 
   // The pages get another width, and are read there.

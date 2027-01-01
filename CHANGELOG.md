@@ -335,6 +335,8 @@ Versioning](https://semver.org).
   for the open page, or start a run for the whole project. What a PDF says itself is taken from it.
   Scans, tables and formulas are read by PaddleOCR-VL, which you
   [switch on](services/ml/README.md#reading-pages).
+- <kbd>Tab</kbd>, the list of labels and the next suggestion go through a page in its reading order,
+  also where it has two columns.
 - That model makes table labels with rows, columns, merged cells, headers and texts, also for one
   table that you draw. Of 200 tables from scientific articles, 150 needed no correction in PDFs and
   148 in pictures of the page. The class Table of the template **Document layout** takes them.

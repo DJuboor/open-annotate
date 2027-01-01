@@ -18,6 +18,8 @@ export function useRight(
   show: (label: Label) => void,
   /** Whether Enter has another meaning now. Without it, as long as a tool for drawing is chosen. */
   isDrawing?: () => boolean,
+  /** In which order people go through labels. Without it, as they were made. */
+  inOrder: (labels: Labels) => Iterable<Label> = (labels) => labels.values(),
 ): (() => void) | undefined {
   const session = useSession();
   const isSuggested = useEditor(
@@ -26,7 +28,7 @@ export function useRight(
   /** Goes to the next one behind some labels, as they were in this order. */
   const goOn = (before: Labels, behind: ReadonlySet<string>) => {
     const { labels, hidden } = session.state;
-    const all = [...before.keys()];
+    const all = [...inOrder(before)].map((label) => label.id);
     const at = all.findLastIndex((id) => behind.has(id));
     const next = [...all.slice(at + 1), ...all.slice(0, at + 1)]
       .map((id) => labels.get(id))

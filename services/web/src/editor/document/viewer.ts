@@ -101,6 +101,7 @@ export class Viewer {
       }),
     );
     stage.scrolls = true;
+    stage.closest = 4; // a page number is read at that size, and the end of the text is in sight
     this.show(Math.max(0, Math.min(page, pages.count - 1)), { scale: 1, x: 0, y: 0 });
     fitPage(board);
   }
