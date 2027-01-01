@@ -119,7 +119,7 @@ loaded, from the original file.
 | <kbd>Page Down</kbd>, <kbd>Page Up</kbd> | Next, previous page of a long recording |
 | <kbd>T</kbd> | Spectrogram |
 | <kbd>I</kbd> | Hear only the frequencies of the selected box |
-| <kbd>U</kbd>, <kbd>Y</kbd> | The highest frequency of a box up, down. With <kbd>Shift</kbd> the lowest |
+| <kbd>U</kbd>, <kbd>Y</kbd> | With a box selected: its highest frequency up, down. With <kbd>Shift</kbd> the lowest |
 
 While you type, letters are text. Hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) to use the keys
 for playing and marking, for example <kbd>Alt</kbd>+<kbd>S</kbd> to split. For the next and previous

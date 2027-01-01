@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { createStore } from "zustand";
 import { queries, type Schemas } from "@/api/client";
@@ -16,7 +16,8 @@ import { TapeContext } from "./useTape";
 
 vi.mock("@/lib/media", () => ({ PHONE: "", useMedia: () => false }));
 
-it("leaves every action a key when the project has relations and the recording has channels", async () => {
+/** The keys of a project of calls, in which the recording is this one. */
+function show(recording: object) {
   vi.stubGlobal("localStorage", { getItem: () => null });
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
@@ -40,10 +41,11 @@ it("leaves every action a key when the project has relations and the recording h
   );
   const session = new EditorSession(task.workspace());
   const store = createStore(() => ({ channels: ["left", "right"] }));
-  const tape = { isMarked: true, numbered: new Map(), classes: [], store } as unknown as Tape;
-  let help: string[] = [];
+  const some = { isMarked: true, numbered: new Map(), classes: [], store };
+  const tape = { ...some, ...recording } as unknown as Tape;
+  const shown: { help: string[] } = { help: [] };
   const Help = () => {
-    help = useActiveShortcuts().flatMap(([, shortcuts]) => shortcuts.map((s) => s.label!));
+    shown.help = useActiveShortcuts().flatMap(([, shortcuts]) => shortcuts.map((s) => s.label!));
     return null;
   };
   render(
@@ -59,7 +61,12 @@ it("leaves every action a key when the project has relations and the recording h
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  expect(help).toEqual(
+  return { session, shown };
+}
+
+it("leaves every action a key when the project has relations and the recording has channels", async () => {
+  const { session, shown } = show({});
+  expect(shown.help).toEqual(
     expect.arrayContaining([
       "Link to another label, or pair after pair",
       "These are the same thing",
@@ -67,5 +74,19 @@ it("leaves every action a key when the project has relations and the recording h
       "Hear the next channel alone, then all again",
     ]),
   );
+  await session.close();
+});
+
+it("moves the upper edge of a selected box with the key that finds unsure words otherwise", async () => {
+  const selected: object[] = [];
+  const [nudgeBand, nextUnsure] = [vi.fn(), vi.fn()];
+  const { session } = show({ hasBoxes: true, selected, nudgeBand, nextUnsure });
+  const press = () => fireEvent.keyDown(document.body, { key: "u", code: "KeyU" });
+  press();
+  expect(nextUnsure).toHaveBeenCalledOnce();
+  selected.push({ band: { low: 2000, high: 4000 } });
+  press();
+  expect(nudgeBand).toHaveBeenCalledWith("high", 2);
+  expect(nextUnsure).toHaveBeenCalledOnce();
   await session.close();
 });

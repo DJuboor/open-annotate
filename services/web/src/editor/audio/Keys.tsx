@@ -260,8 +260,11 @@ export function Keys({ wave }: { wave: Wave | null }) {
     true,
   );
   useShortcuts(
-    both("u", "Next word a model was unsure of", "Finding the way", () => tape.nextUnsure()),
-    tape.isMarked && !parts,
+    both("u", "Next word a model was unsure of", "Finding the way", () => tape.nextUnsure()).map(
+      // With a box selected, this key moves its upper edge.
+      (s) => ({ ...s, when: () => !tape.selected.some((segment) => segment.band) }),
+    ),
+    tape.isMarked && !tape.onlyBoxes && !parts,
   );
   useShortcuts(
     [
