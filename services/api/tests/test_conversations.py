@@ -676,7 +676,7 @@ async def test_everybody_who_compared_counts_and_no_model(world: World):
         query = select(Task.id).where(Task.project_id == project.id, Task.state == "todo")
         [other] = await db.scalars(query)
     await suggest(project, other, answer("better", 2), origin=JUDGE)
-    accepted = {"origin": JUDGE, "min_confidence": 0.5}
+    accepted = {"origin": JUDGE, "min_confidence": 0.5, "blind_percent": 0}
     await owner.post(f"{path}/suggestions/accept", accepted, expect=202)
     await world.run_jobs()
 
