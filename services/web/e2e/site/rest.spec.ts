@@ -32,6 +32,21 @@ test("somebody sees what two people and a model mix up, with the photos behind i
   await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible();
 });
 
+test("somebody checks what a model found, object by object, and takes it back", async ({
+  page,
+}) => {
+  await openProject(page, "Wildlife cameras", "Check objects");
+  await expect(page.getByRole("group", { name: "Objects" }).getByRole("img").first()).toBeVisible();
+  const open = page.locator("button[aria-current]").filter({ hasText: "Wildebeest" });
+  const left = async () => Number(/\d+$/.exec(await open.innerText())?.[0]);
+  const before = await left();
+  expect(before).toBeGreaterThan(50);
+  await page.keyboard.press("w");
+  await expect.poll(left).toBe(before - 1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(left).toBe(before);
+});
+
 test("somebody sees what a model finds for each class, and that other words need a server", async ({
   page,
 }) => {

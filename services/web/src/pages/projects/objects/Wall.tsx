@@ -309,7 +309,7 @@ export function Wall({
     <div
       role="group"
       aria-label={n > 1 ? plural(n, "chosen object") : "This object"}
-      className="scroll-x flex min-w-0 items-center gap-1 rounded-lg bg-raised p-1.5 shadow-pop"
+      className="scroll-x flex min-w-0 items-center gap-1 rounded-lg bg-raised p-1.5 shadow-pop @max-[53rem]:order-first @max-[53rem]:col-span-2 @max-[53rem]:justify-self-center"
     >
       <Say keys="r" icon={Check} tone="text-good" onSay={() => say("right")}>
         Right
@@ -330,7 +330,7 @@ export function Wall({
   return (
     <section
       aria-label={about.name}
-      className="flex min-h-0 min-w-0 flex-1 select-none flex-col text-small"
+      className="@container flex min-h-0 min-w-0 flex-1 select-none flex-col text-small"
     >
       {(!!error || !!unsent) && (
         <Notice
@@ -453,7 +453,7 @@ export function Wall({
           "shrink-0",
           small
             ? "space-y-2 px-3 pt-2 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
-            : "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-4 pt-3",
+            : "grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-4 gap-y-3 pt-3 @max-[53rem]:grid-cols-[minmax(0,1fr)_auto]",
           isOver && "hidden",
         )}
       >
