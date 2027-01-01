@@ -95,6 +95,9 @@ it("offers what fits the item and the label schema", () => {
     offersFor([model], modality, schema).map((o) => [o.task, !!o.words]);
   expect(offered("image")).toEqual([["detect", false]]);
   expect(offered("audio")).toEqual([["transcribe", true]]);
+  // The stages of sleep are marked like speech, and nobody speaks in them.
+  const stages = { ...model, capabilities: [can("transcribe", "series")] };
+  expect(offersFor([stages], "series", schema)[0]?.does).toBe("Finds things and marks them");
 });
 
 /** Given a model that only finds boxes, or knows a few classes, it is offered for those it can do. */

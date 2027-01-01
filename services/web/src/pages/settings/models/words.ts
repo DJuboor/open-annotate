@@ -19,7 +19,7 @@ const THINGS: Record<string, string> = {
 const LINES = new Set(["span", "segment"]);
 
 function phrase(
-  { task, kinds = [], interactive, classes = [] }: Capability,
+  { task, modalities, kinds = [], interactive, classes = [] }: Capability,
   things: string,
 ): string {
   switch (task) {
@@ -42,7 +42,8 @@ function phrase(
     case "track":
       return `follows objects through ${things}`;
     case "transcribe":
-      return "writes down speech";
+      // The SDK says this of every model that only marks passages, such as the stages of sleep.
+      return modalities.includes("series") ? `marks passages in ${things}` : "writes down speech";
     case "ocr":
       return `reads the text in ${things}`;
     case "layout":

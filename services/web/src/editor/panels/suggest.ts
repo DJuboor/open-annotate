@@ -62,7 +62,9 @@ export function offersFor(
   return connected.flatMap((model) =>
     model.capabilities.flatMap((able): Offer[] => {
       const { task, modalities, interactive } = able;
-      const does = task === "embed" || task === "reply" ? undefined : DOES[task];
+      // A model that marks passages in a time series hears nobody speak.
+      const marks = task === "transcribe" && modality === "series";
+      const does = task === "embed" || task === "reply" ? undefined : DOES[marks ? "detect" : task];
       const byClass = task === "detect" || task === "segment";
       if (!does || task === "embed" || task === "reply" || !modalities.includes(modality))
         return [];

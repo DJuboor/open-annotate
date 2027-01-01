@@ -50,6 +50,8 @@ in [Terraform](../infrastructure/terraform/README.md).
 | Answers to questions, and how sure they are | A decision model | A key of a provider, or your own machine |
 | Answers, marked words, boxes in pictures | A model with the OpenAI chat API | A key, or Ollama or vLLM on your own machine |
 | Everyday things in a picture, or followed through a video | [The built-in finder](#find-everything-with-the-built-in-finder) | Nothing, it runs on the server |
+| The heartbeats of ECGs | [The heartbeat finder](#find-the-heartbeats-of-ecgs) | Nothing, it runs on the server |
+| What looks like one label, in all recordings | [Find it in all recordings](#find-what-looks-like-one-label-in-all-recordings) | Nothing, it runs on the server |
 | What you drew in a video kept on its object | [Following](#follow-in-videos) | Nothing, it runs in the browser |
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
@@ -81,8 +83,9 @@ on the server sends nothing anywhere.
 The last three make the [maps](data.md#explore-a-dataset) of recordings. Whisper takes about 5.5
 seconds of a processor for a minute of speech. In short recordings it got 5 of 100 words wrong in
 English, 12 in Spanish and 22 in German. That is enough to sort recordings. For text that people
-correct, connect the [model server](#run-the-model-server). Maps of time series come from a
-calculation and need no model.
+correct, connect the [model server](#run-the-model-server). Maps of time series, the
+[heartbeats of ECGs](#find-the-heartbeats-of-ecgs) and the shapes that repeat in recordings come from
+calculations and need no model.
 
 They are 637 MB together. The container image has them. `pip install` downloads them at the first
 start, and a server that runs from a checkout gets them with:
@@ -124,6 +127,61 @@ up. For things of your own trade, [train a model](#train-a-model-on-your-labels)
 
 It leaves about half of the processors of the server to others. While it looked through a video on a
 machine with 10 processors, the server took about 800 MB more memory, however long the video was.
+
+## Find the heartbeats of ECGs
+
+Open an ECG and click **Find the heartbeats** (<kbd>Shift</kbd> <kbd>G</kbd>). For all recordings of
+a project, open **Models**, choose **Heartbeat finder** and run it. It needs a class that marks
+moments and is called Normal beat, Normal, Heartbeat, Beat, QRS or R peak, in the label schema. Every
+beat gets that class.
+
+**It says where beats are, not of which kind.** The beats that look least like the others in their
+recording come first, so the ones to change are mostly at the beginning of the list.
+
+What to expect, compared with the beats that experts marked in public recordings. A mark counts when
+it is within 150 ms of the beat:
+
+| | Beats | Found | Marks that are right |
+|---|---:|---:|---:|
+| MIT-BIH Arrhythmia, 48 recordings of half an hour | 109,494 | 99.90% | 99.76% |
+| MIT-BIH Supraventricular Arrhythmia, 78 of half an hour | 184,583 | 99.97% | 99.93% |
+| INCART, 6 of half an hour with 12 channels | 14,319 | 99.99% | 99.92% |
+
+- It uses all channels that look like an ECG and leaves the others alone. In two nights of sleep
+  without an ECG it found no beats.
+- The worst recording is 108 of MIT-BIH, with much noise: 99.83% found, and 96.17% of the marks right.
+- Half of the marks are within 3 ms of the experts in MIT-BIH and 88% within 20 ms. If you need the
+  exact tip of each beat, look at them.
+- Ventricular flutter has no single beats. What it marks there is of no use.
+- In the 38 recordings of MIT-BIH with at least five beats of another kind than most, 78% of those
+  were among the first as many marks. If most beats are paced, this does not work.
+
+[How this was measured](../bench/README.md#heartbeats), with the worst recordings one by one.
+
+## Find what looks like one label in all recordings
+
+In measurements over time, **Find the rest** looks through the recording that is open. **In all
+recordings** (<kbd>Shift</kbd> <kbd>K</kbd>) looks through the others of the project, and nobody has
+to open them. People who manage the project have it.
+
+1. Mark one example, such as a fault of a machine, and select it.
+2. Press **In all recordings**. You can leave the page while it looks.
+3. Move the slider until the places just before the border are right and those after it are not. The
+   page shows both sides. The cross leaves a single one out.
+4. Press **Suggest**. Each place becomes a suggestion in its recording, with how much alike it is as
+   the confidence, and people check it there.
+
+It compares the shape on the channels of the label, in the same way as the editor. Recordings may have
+another rate. A channel counts as the same when it has the same name, whatever its capital letters.
+Recordings that are finished or that somebody works on stay as they are, and the page says how many
+those are, and how many lack the channels. At most 20,000 places are shown, the most alike ones.
+
+What others suggested in these recordings stays. Only where a moment has another class at the same
+place, such as a normal beat, the new one takes its place. **Take them back** undoes it.
+
+400 recordings of ten minutes with two channels and 1,000 samples a second, in which the same jolt came
+8,000 times, took 39 seconds on an Apple M1 Max that had much other work. It found 7,957 places.
+Another run took 103 seconds.
 
 ## Let the project learn while people label
 
@@ -604,6 +662,74 @@ oa.serve(too_strong, takes="series", makes="segment", port=8009)
 They are in `openannotate.files`, and need `pip install "openannotate-sdk[images]"`. A model server
 that is not written with `oa.serve` gets the same files, with a type such as
 `application/vnd.openannotate.series`. `openannotate.files.read(content)` opens them.
+
+### The stages of sleep
+
+[YASA](https://yasa-sleep.org) (BSD-3) says in which stage each half minute of a night is. It does not
+come with OpenAnnotate. Install it next to the SDK, and on a Mac `brew install libomp` as well:
+
+```bash
+pip install yasa "openannotate-sdk[images]"
+```
+
+This is for the template **Sleep stages**:
+
+```python
+import mne
+import numpy as np
+import yasa
+import openannotate as oa
+
+# The channels as your files name them, the best first.
+EEG = ["C4-M1", "C4-A1", "C3-M2", "C3-A2", "EEG Fpz-Cz"]
+EOG = ["E1-M2", "LOC-A2", "EOG horizontal"]
+STAGES = {"WAKE": "Awake", "N1": "N1", "N2": "N2", "N3": "N3", "REM": "REM"}
+PART = 30_000  # milliseconds
+VOLTS = {"V": 1, "mV": 1e-3, "uV": 1e-6, "µV": 1e-6}
+
+
+def first(names, channels):
+    for name in names:
+        if name in channels:
+            return channels[name]
+    raise ValueError(f"None of {names} is in this recording. It has {list(channels)}")
+
+
+def stages(recording):
+    eeg, eog = first(EEG, recording.channels), first(EOG, recording.channels)
+    volts = [np.nan_to_num(c.values) * VOLTS[c.unit] for c in (eeg, eog)]
+    info = mne.create_info(["eeg", "eog"], eeg.rate, ["eeg", "eog"])
+    night = mne.io.RawArray(np.array(volts), info, verbose=False)
+    sure = yasa.SleepStaging(night, eeg_name="eeg", eog_name="eog").predict().proba
+    return [
+        oa.segment(STAGES[stage], n * PART, (n + 1) * PART, confidence=float(chances[stage]))
+        for n, (stage, chances) in enumerate(zip(sure.idxmax(axis=1), sure.to_dict("records")))
+    ]
+
+
+oa.serve(stages, takes="series", makes="segment", port=8009)
+```
+
+**Channels have other names in each lab.** Write yours at the top, the best first: one EEG, best from
+the middle of the head (C3 or C4) against the other ear, and one EOG. If none of them is in a
+recording, the model says so, and lists the names that are. Both channels need the same rate. YASA
+can also use the EMG of the chin, which these files have only once a second.
+
+Connect it, and run it over your nights on the page **Models**. We tried it on two nights of
+[Sleep-EDF](https://physionet.org/content/sleep-edfx/1.0.0/), SC4001 and SC4012, which a person had
+staged. From half an hour before they fell asleep to half an hour after they woke up:
+
+| | SC4001 | SC4012 |
+|---|---:|---:|
+| Half minutes | 841 | 1,186 |
+| The same stage as the person | 79% | 81% |
+| Cohen's kappa | 0.72 | 0.72 |
+| Awake, N1, N2, N3, REM | 90, 34, 86, 87, 50% | 88, 52, 77, 99, 93% |
+| Where it is at least 80% sure: how many, and the same stage | 54%, of which 93% | 62%, of which 91% |
+
+So let people look at N1, at REM, and at what it is less sure of. These EEGs are from the forehead
+(Fpz-Cz), and YASA learned from the middle of the head, where it can be better. A day of 22 hours took
+20 seconds at the first time and 8 at the second, on an Apple M1 Max.
 
 ### Let people talk with your function
 

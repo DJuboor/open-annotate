@@ -489,11 +489,11 @@ async function record(ask) {
     ]);
   }
 
-  // --- What the built-in finder finds, in every video and in the pictures with classes that it knows ---
+  // --- What the built-in models find: in every video, in ECGs, and in pictures with classes that they know ---
 
   for (const project of known.project_id) {
     const { modality } = files[project][`/projects/${project}`];
-    if (!["image", "video"].includes(modality)) continue;
+    if (!["image", "video", "series"].includes(modality)) continue;
     for (const { id } of files[project].rows) {
       const file = `tasks-${id.at(-1)}`;
       const { finds, model_connection_id } = files[file][`/tasks/${id}/find`];

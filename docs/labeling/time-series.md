@@ -14,6 +14,9 @@ All channels lie below each other with the same time, and the strip at the top s
 recording. A label is about all channels. To label only one, press <kbd>O</kbd> and mark on it, or
 choose the channels of a label at the right.
 
+- **Heartbeats:** in an ECG, **Find the heartbeats** (<kbd>Shift</kbd>+<kbd>G</kbd>) marks them all, and
+  you change those of another kind. See [what it is good
+  at](../models.md#find-the-heartbeats-of-ecgs).
 - **Correct one:** the next digit is for the next label. Click a label first to change its class.
 - **Label everything:** <kbd>G</kbd> goes to the next part without a label, and <kbd>H</kbd> labels
   that part up to its neighbors.
@@ -40,6 +43,10 @@ digit again, or click. You can label stages meanwhile. The template **Sleep stud
 that show. It finds beats, steps, strokes and cycles that repeat. It does not find what only means
 the same but looks different, such as sleep stages. Two kinds that look alike are both proposed, so
 look through them: <kbd>↓</kbd> goes to the next one.
+
+**In all recordings** (<kbd>Shift</kbd>+<kbd>K</kbd>) does the same for the other recordings of the
+project, and suggests what you choose there. It is for people who manage the project. See [how it
+works](../models.md#find-what-looks-like-one-label-in-all-recordings).
 
 **With cameras.** Recordings can have videos beside them, as those of [robots](robots.md) do. They play
 above the channels.
@@ -117,6 +124,8 @@ recording.
 | <kbd>A</kbd>, <kbd>D</kbd> | Start a label at the cursor, end it. For a moment <kbd>A</kbd> is enough |
 | <kbd>H</kbd> | Label the part at the cursor that has none |
 | <kbd>Shift</kbd>+<kbd>J</kbd> | Find the rest |
+| <kbd>Shift</kbd>+<kbd>K</kbd> | Find it in all recordings |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Find the heartbeats |
 | <kbd>U</kbd> | Find where a channel is above or below a value |
 | <kbd>Enter</kbd>, <kbd>Esc</kbd> | Keep what was found, dismiss it |
 | <kbd>S</kbd>, <kbd>J</kbd> | Split at the cursor, join with the next label of its class |
