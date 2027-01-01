@@ -78,6 +78,36 @@ export function Suggestions(where: Where) {
       ),
     [labels, isReview, rubric, ordering],
   );
+  const ids = open.map((l) => l.id);
+  const confirmAll = () => {
+    const order = [...labels.values()].filter(
+      (l) => l.kind === "relation" && ordering.has(l.class_id),
+    );
+    session.confirm([...ids, ...order.map((l) => l.id)]);
+    say(session, `Kept ${plural(ids.length, "suggestion")} as right`, { undo: true });
+  };
+  const removeAll = () => {
+    session.remove(ids);
+    say(session, `Removed ${plural(ids.length, "suggestion")}`, { undo: true });
+  };
+  const hasPlaces = open.some((l) => l.kind !== "answer" && l.kind !== "relation");
+  useShortcuts(
+    [
+      {
+        keys: "shift+enter",
+        label: "All suggestions are right",
+        group: "Editing",
+        run: confirmAll,
+      },
+      {
+        keys: "shift+backspace",
+        label: "Remove all suggestions",
+        group: "Editing",
+        run: removeAll,
+      },
+    ],
+    !readOnly && hasPlaces,
+  );
   if (readOnly || (!open.length && !offers.length && !finder)) return null;
   const isEmpty = ![...labels.values()].some((l) => l.kind !== "answer");
   const ask = offer && (
@@ -99,15 +129,6 @@ export function Suggestions(where: Where) {
       </div>
     );
   }
-  const ids = open.map((l) => l.id);
-  const confirmAll = () => {
-    const order = [...labels.values()].filter(
-      (l) => l.kind === "relation" && ordering.has(l.class_id),
-    );
-    session.confirm([...ids, ...order.map((l) => l.id)]);
-    say(session, `Kept ${plural(ids.length, "suggestion")} as right`, { undo: true });
-  };
-  const hasPlaces = open.some((l) => l.kind !== "answer" && l.kind !== "relation");
   return (
     <div className="shrink-0 space-y-2 border-b py-2.5 pr-2.5 pl-3.5">
       <div className="flex items-center gap-1.5">
@@ -118,12 +139,16 @@ export function Suggestions(where: Where) {
         {ask}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="xs" onClick={confirmAll}>
-          All are right
-        </Button>
-        <Button size="xs" onClick={() => session.remove(ids)}>
-          Remove all
-        </Button>
+        <Tooltip content="Keep them as your labels" keys={hasPlaces ? "shift+enter" : undefined}>
+          <Button size="xs" onClick={confirmAll}>
+            All are right
+          </Button>
+        </Tooltip>
+        <Tooltip content="Begin without them" keys={hasPlaces ? "shift+backspace" : undefined}>
+          <Button size="xs" onClick={removeAll}>
+            Remove all
+          </Button>
+        </Tooltip>
         {hasPlaces && (
           <Tooltip content="Enter says that the selected one is right, Backspace removes it. Both go to the next one.">
             <span className="ml-auto flex items-center gap-1 text-ink-3 pointer-coarse:hidden">
