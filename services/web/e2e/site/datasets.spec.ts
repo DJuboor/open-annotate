@@ -18,6 +18,8 @@ test("somebody tags photos, finds them by the tag, and takes it back", async ({ 
   await page.getByPlaceholder("Find or type a tag").fill("roofs");
   await page.keyboard.press("Enter");
   await expect(page.getByText("2 items tagged roofs")).toBeVisible();
+  // The list of tags fades out, and until then there are two options of that name.
+  await expect(page.getByPlaceholder("Find or type a tag")).toBeHidden();
 
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("option", { name: "Tag", exact: true }).click();
