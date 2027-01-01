@@ -177,7 +177,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select, text, update
+from sqlalchemy import exists, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import patients, scans
@@ -205,8 +205,8 @@ from openannotate_server.media.pointclouds import measure_pointcloud
 from openannotate_server.media.series import measure_series
 from openannotate_server.media.signals import signal_files
 from openannotate_server.media.volumes import measure_volume
-from openannotate_server.models import Dataset, Item, ItemState, StorageConnection
-from openannotate_server.queue import Running, handler, periodic
+from openannotate_server.models import Dataset, Item, ItemState, ModelConnection, StorageConnection
+from openannotate_server.queue import Running, enqueue, handler, periodic
 from openannotate_server.storage import UPLOADS, delete_files, store_file, upload_key
 
 log = logging.getLogger(__name__)
@@ -229,6 +229,7 @@ _NOTHING_MEASURED: dict[str, Any] = {
     "view_key": None,
     "levels_key": None,
     "peaks_key": None,
+    "words_key": None,
     "series": None,
     "origin_key": None,
     "videos": None,
@@ -499,7 +500,7 @@ async def _save(item: Item, values: dict[str, Any], files: dict[str, Path]) -> N
         same = current and (current.uri, current.beside) == (item.uri, item.beside)
         if current and current.state == ItemState.PROCESSING and same:
             unused = [current.thumb_key, current.view_key, current.levels_key]
-            unused += [current.peaks_key, current.origin_key]
+            unused += [current.peaks_key, current.words_key, current.origin_key]
             unused += [video["view_key"] for video in current.videos or ()]
             for column, value in (_NOTHING_MEASURED | values | made).items():
                 setattr(current, column, value)
@@ -575,10 +576,30 @@ async def process_items(job: Running) -> dict[str, Any]:
             scanned = ours.where(Item.modality == Modality.VOLUME, Item.frame_count > 1)
             for dataset in await db.scalars(select(Dataset).where(Dataset.id.in_(scanned))):
                 await patients.link_soon(db, dataset)
+            await _find_words_soon(db, job.payload["item_ids"])
             await db.commit()
     if counts["later"]:
         raise RuntimeError(f"{counts['later']} files could not be processed yet")
     return {"ready": counts["ready"], "failed": counts["failed"]}
+
+
+async def _find_words_soon(db: AsyncSession, item_ids: list[str]) -> None:
+    """Have a model find the words of scans, when a server is connected. See page_words.py."""
+    connected = exists().where(
+        ModelConnection.org_id == Item.org_id, ModelConnection.kind == "http"
+    )
+    scans = await db.execute(
+        select(Item.id, Item.org_id).where(
+            Item.id.in_(item_ids),
+            Item.modality == Modality.DOCUMENT,
+            Item.state == ItemState.READY,
+            Item.file_text.is_(None),
+            connected,
+        )
+    )
+    if found := scans.all():
+        ids = {"item_ids": [str(row.id) for row in found]}
+        enqueue(db, "items.find_words", ids, org_id=found[0].org_id)
 
 
 @periodic(timedelta(minutes=5))

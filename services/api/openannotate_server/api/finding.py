@@ -122,7 +122,7 @@ async def _finding(
     elif job and job.state == JobState.SUCCEEDED and job.result:
         found.progress = 1
         found.annotations = [
-            AnnotationIn(id=new_id(), source=Source.MODEL, **label)
+            AnnotationIn(id=new_id(), source=Source.MODEL, edited=False, **label)
             for label in job.result["labels"]
         ]
     return found

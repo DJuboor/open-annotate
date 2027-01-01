@@ -490,6 +490,22 @@ async def test_a_suggestion_can_be_confirmed_without_changing_it(world: World):
     assert edited == [False, False, True, True]
 
 
+async def test_a_suggestion_that_a_model_goes_on_with_is_still_to_check(world: World):
+    """Given a change, it counts as a person's, unless the editor says that nobody made it."""
+    ann = await world.person("annotator", "Ann")
+    project = await world.project(ann, images=1)
+    task_id = (await ann.post(f"/projects/{project.id}/next", {}))["task"]["id"]
+    suggestion = box() | {"source": "model", "confidence": 0.8}
+
+    edited = []
+    changes = [{}, {"data": box(2)["data"], "edited": False}, {"data": box(3)["data"]}]
+    for version, change in enumerate(changes):
+        body = {"base_version": version, "upserts": [suggestion | change]}
+        await ann.put(f"/tasks/{task_id}/annotations", body)
+        edited.append((await ann.get(f"/tasks/{task_id}"))["annotations"][0]["edited"])
+    assert edited == [False, False, True]
+
+
 async def test_an_abandoned_task_returns_to_the_queue_and_can_be_resumed(world: World):
     """Given a lease that ran out, somebody else may take the task; until then it resumes."""
     ann, ben = await world.person("annotator", "Ann"), await world.person("annotator", "Ben")

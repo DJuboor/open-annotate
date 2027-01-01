@@ -1199,7 +1199,7 @@ async def delete_items(db: AsyncSession, dataset: Dataset, ids: Collection[uuid.
         .returning(
             *(Item.modality, Item.uri, _UPLOADS_INSIDE.label("inside")),
             *(Item.thumb_key, Item.view_key, Item.levels_key),
-            *(Item.peaks_key, Item.origin_key),
+            *(Item.peaks_key, Item.words_key, Item.origin_key),
             Item.videos,
         )
     )

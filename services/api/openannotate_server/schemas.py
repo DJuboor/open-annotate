@@ -136,6 +136,12 @@ class Workflow(In):
         "its names were corrected: by the id of the model and then of the class. No name means "
         "that it does not label this class",
     )
+    blocks: dict[str, Slug | None] = Field(
+        {},
+        description="Which class each block becomes that a model finds on pages, by what the model "
+        "calls it, and null to leave it out. The others are guessed by their names, see "
+        "GET /projects/{project_id}/blocks",
+    )
     talk: Talk | None = Field(
         None,
         description="For projects of chats that do not exist yet: people talk with models, and "

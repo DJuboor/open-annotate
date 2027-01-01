@@ -1,18 +1,19 @@
 id: document-layout
 name: Document layout
 description: >-
-  Every block of a page with its role, in the 11 classes of DocLayNet, plus reading order and links
-  from captions to what they describe.
+  Every block of a page with its role, in the 11 classes of DocLayNet, its text, the reading order
+  and links from captions to what they describe. The document comes out as Markdown.
 modality: document
 label_schema:
   classes:
-    - {id: title, name: Title, color: "#D55E00", kinds: [bbox], description: The title of the whole document. Usually one.}
+    - {id: title, name: Title, color: "#D55E00", kinds: [bbox], description: The title of the whole document. Usually one., attributes: [{id: text, name: Text, type: text}]}
     - id: section_header
       name: Section heading
       color: "#E69F00"
       kinds: [bbox]
       description: Not bold or italic words that begin a paragraph, unless they have a line of their own.
       attributes:
+        - {id: text, name: Text, type: text}
         - id: level
           name: Level
           type: select
@@ -20,8 +21,8 @@ label_schema:
             - {id: "1", name: Section}
             - {id: "2", name: Subsection}
             - {id: "3", name: Deeper}
-    - {id: text, name: Paragraph, color: "#0072B2", kinds: [bbox], description: One box per paragraph. Split a paragraph that continues in the next column.}
-    - {id: list_item, name: List item, color: "#56B4E9", kinds: [bbox], description: "One box per item, with its bullet or number if it has one. What makes an item is that its lines are indented under the first."}
+    - {id: text, name: Paragraph, color: "#0072B2", kinds: [bbox], description: One box per paragraph. Split a paragraph that continues in the next column., attributes: [{id: text, name: Text, type: text}]}
+    - {id: list_item, name: List item, color: "#56B4E9", kinds: [bbox], description: "One box per item, with its bullet or number if it has one. What makes an item is that its lines are indented under the first.", attributes: [{id: text, name: Text, type: text}]}
     - id: table
       name: Table
       color: "#009E73"
@@ -29,14 +30,16 @@ label_schema:
       snaps: false
       description: The whole table without its caption.
       attributes:
+        - {id: text, name: Text, type: text}
         - {id: has_header, name: Has a header row, type: boolean}
         - {id: borderless, name: Has no lines between cells, type: boolean}
     - {id: picture, name: Picture or chart, color: "#CC79A7", kinds: [bbox], snaps: false, description: "Photos, charts and diagrams, with the text inside them. Group the parts of one figure."}
-    - {id: caption, name: Caption, color: "#F0E442", kinds: [bbox], description: Text that describes a table or picture. Each belongs to exactly one of them.}
-    - {id: formula, name: Formula, color: "#78FFFF", kinds: [bbox], description: "A formula on its own line, with its number. Not formulas inside a sentence."}
-    - {id: footnote, name: Footnote, color: "#1E3CFF", kinds: [bbox]}
-    - {id: page_header, name: Page header, color: "#A53C2D", kinds: [bbox], description: Repeats at the top of pages.}
-    - {id: page_footer, name: Page footer, color: "#B40078", kinds: [bbox], description: "Repeats at the bottom of pages, such as page numbers."}
+    - {id: caption, name: Caption, color: "#F0E442", kinds: [bbox], description: Text that describes a table or picture. Each belongs to exactly one of them., attributes: [{id: text, name: Text, type: text}]}
+    - {id: formula, name: Formula, color: "#78FFFF", kinds: [bbox], description: "A formula on its own line, with its number. Not formulas inside a sentence.", attributes: [{id: text, name: Text, type: text}]}
+    - {id: footnote, name: Footnote, color: "#1E3CFF", kinds: [bbox], attributes: [{id: text, name: Text, type: text}]}
+    - {id: page_header, name: Page header, color: "#A53C2D", kinds: [bbox], description: Repeats at the top of pages., attributes: [{id: text, name: Text, type: text}]}
+    - {id: page_footer, name: Page footer, color: "#B40078", kinds: [bbox], description: "Repeats at the bottom of pages, such as page numbers.", attributes: [{id: text, name: Text, type: text}]}
   relations:
     - {id: describes, name: Describes, required: true, source: [caption], target: [table, picture]}
     - {id: read_next, name: Is followed by, means: order}
+    - {id: goes_on, name: Goes on in, means: same, source: [text, list_item], target: [text, list_item]}

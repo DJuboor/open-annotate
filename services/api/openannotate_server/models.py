@@ -423,6 +423,7 @@ class Item(Identified, Updated, Base):
     beside: Mapped[list[dict[str, Any]] | None]
     videos: Mapped[list[dict[str, Any]] | None]  # those copies, in the order of beside
     peaks_key: Mapped[str | None]  # the waveform of audio and video, so long files draw at once
+    words_key: Mapped[str | None]  # the words of scanned pages with their places, see page_words.py
     origin_key: Mapped[str | None]  # where the slices of a medical image came from, see voxels.py
     notes: Mapped[list[str]] = mapped_column(server_default="{}")  # what to know before opening it
     state: Mapped[str] = mapped_column(String(16), server_default="ready")

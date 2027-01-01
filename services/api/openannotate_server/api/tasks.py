@@ -12,7 +12,15 @@ from pydantic import Field
 from sqlalchemy import ColumnElement, Float, and_, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import batches, conversations, likely, suggestions, talking, work
+from openannotate_server import (
+    batches,
+    conversations,
+    likely,
+    reading,
+    suggestions,
+    talking,
+    work,
+)
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.api.projects import Workflow, without_speakers
 from openannotate_server.db import get_db
@@ -65,7 +73,11 @@ class AnnotationIn(In):
     attributes: dict[str, Any] = {}
     source: Source = Source.HUMAN
     confidence: float | None = Field(None, ge=0, le=1)
-    edited: bool = Field(False, description="A person confirmed a suggestion as it is")
+    edited: bool | None = Field(
+        None,
+        description="Whether a person changed or confirmed what a model suggested. Without it, a "
+        "change to a label that was saved counts as one",
+    )
 
 
 class GroundView(Out):
@@ -131,6 +143,12 @@ class ItemView(Out):
         None,
         description="Waveform: 100 signed bytes a second. For a recording with channels that "
         "differ, as many for each channel follow",
+    )
+    words_url: str | None = Field(
+        None,
+        description="Words that a model found on scanned pages: JSON with a list for each page "
+        "that was read, by its number from 0, as POST /tasks/{task_id}/pages/{page}/words returns "
+        "it",
     )
     beside: list[BesideView] = []
     state: ItemState = Field(description="processing until the server has measured the file")
@@ -218,6 +236,12 @@ class Workspace(Out):
         "Labels refer to the item, whose first response may well be B"
     )
     label_schema: LabelSchema
+    block_roles: dict[str, reading.Role] = Field(
+        {},
+        description="Of a document: what the areas of each class are in the text that comes out. "
+        "aside is what repeats on every page and is left out. Empty in projects that do not label "
+        "the blocks of pages",
+    )
     former_parts: list[FormerPart] = Field(
         description="What annotations use although label_schema does not have it any more"
     )
@@ -278,7 +302,7 @@ class TrackChange(In):
     gone: list[int] = Field([], description="Frames that have no keyframe any more")
     end_frame: int | None = None
     attributes: dict[str, Any] = {}
-    edited: bool = False
+    edited: bool | None = None
 
 
 class SaveIn(In):
@@ -541,6 +565,7 @@ async def item_view(
         levels_url=await link(own(), item.levels_key) if item.levels_key else None,
         ground=_ground_view(item),
         peaks_url=await link(own(), item.peaks_key) if item.peaks_key else None,
+        words_url=await link(own(), item.words_key) if item.words_key else None,
         beside=await _beside(db, item, row.StorageConnection),
         state=ItemState(item.state),
         error=item.error,
@@ -734,6 +759,9 @@ async def _workspace(
         item=item,
         response_order=order_of(task.id, item.content),
         label_schema=schema,
+        block_roles=reading.roles_shown(schema, workflow.blocks)
+        if item.modality == Modality.DOCUMENT
+        else {},
         former_parts=await _former_parts(db, project, schema, annotations),
         work=WorkInfo.model_validate(assignment) if assignment else None,
         turns=turns,

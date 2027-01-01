@@ -671,6 +671,9 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
 
     The ids that the editor gives begin with the time. A label that was deleted and comes back
     keeps its place among the others by it, and with it the number people know it by.
+
+    A label that does not say whether a person edited it counts as edited when it changes. The
+    editor says so, because a model also goes on with its own suggestions.
     """
     rows = [
         {
@@ -681,7 +684,7 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
             "attributes": a.attributes,
             "source": str(getattr(a, "source", Source.HUMAN)),
             "confidence": getattr(a, "confidence", None),
-            "edited": getattr(a, "edited", False),
+            "edited": getattr(a, "edited", None),
             "created_at": _made_at(a.id).isoformat(),
         }
         for a in labels
@@ -692,21 +695,23 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
                 assignment_id, project_id, task_id,
                 id, class_id, kind, data, attributes, source, confidence, edited, created_at
             )
-            SELECT :assignment_id, :project_id, :task_id, new.* FROM jsonb_to_recordset(
-                CAST(:rows AS jsonb)
-            ) AS new (
+            SELECT :assignment_id, :project_id, :task_id,
+                new.id, new.class_id, new.kind, new.data, new.attributes, new.source,
+                new.confidence, coalesce(
+                    new.edited,
+                    (was.data, was.attributes, was.class_id)
+                        IS DISTINCT FROM (new.data, new.attributes, new.class_id)
+                        AND was.id IS NOT NULL
+                ), new.created_at
+            FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS new (
                 id uuid, class_id text, kind text, data jsonb, attributes jsonb,
                 source text, confidence float8, edited boolean, created_at timestamptz
             )
+            LEFT JOIN annotations was ON was.assignment_id = :assignment_id AND was.id = new.id
             ON CONFLICT (assignment_id, id) DO UPDATE SET
                 class_id = excluded.class_id, kind = excluded.kind,
                 data = excluded.data, attributes = excluded.attributes, updated_at = now(),
-                edited = old.edited OR (
-                    old.source <> 'human' AND (
-                        excluded.edited OR (old.data, old.attributes, old.class_id)
-                            IS DISTINCT FROM (excluded.data, excluded.attributes, excluded.class_id)
-                    )
-                )
+                edited = old.edited OR (old.source <> 'human' AND excluded.edited)
         """),
         {
             "assignment_id": assignment.id,
@@ -764,7 +769,7 @@ class TrackChange(Protocol):
     gone: list[int]
     end_frame: int | None
     attributes: dict[str, Any]
-    edited: bool
+    edited: bool | None
 
 
 async def _with_changes(

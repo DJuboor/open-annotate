@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import decisions, geometry, llm, names, net
+from openannotate_server import decisions, geometry, llm, names, net, reading
 from openannotate_server.checks import SchemaChecker, is_empty
 from openannotate_server.config import cfg_get
 from openannotate_server.errors import Problem
@@ -57,6 +57,7 @@ from openannotate_server.protocol import (
     PredictRequest,
     PredictResponse,
     Prompt,
+    TextBlock,
 )
 from openannotate_server.security import decrypt
 from openannotate_server.storage import UPLOADS, Place, is_upload_of, locate, own
@@ -64,6 +65,7 @@ from openannotate_server.storage import UPLOADS, Place, is_upload_of, locate, ow
 WAIT_FOR_PERSON = 60.0  # seconds that somebody in front of a screen waits for a model
 
 USUALLY_SURE = 0.3  # from which confidence on suggestions are kept, when nobody said otherwise
+_WORD_SURE = 0.3  # of a word on a scan. What is less sure is mostly dirt
 # Of the same class, what overlaps more than this is one thing that was found under two wordings.
 _SAME_THING = 0.6
 
@@ -826,6 +828,10 @@ class Plan:
     # For each comparison, how often it was asked in both orders, and how often both said the same.
     orders: dict[str, list[int]] = field(default_factory=dict)
     soon: bool = False  # somebody in front of a screen waits for it
+    # Of documents: what each block that the model finds becomes, and how sure it has to be of a
+    # class when that is not min_confidence. See reading.py.
+    blocks: reading.Blocks = field(default_factory=dict)
+    limits: Mapping[str, float] = field(default_factory=dict)
 
     def note_order(self, question_id: str, is_same: bool) -> None:
         """Count a comparison that was asked in both orders."""
@@ -974,11 +980,14 @@ def plan_run(
     plan.names = known_to(model, modality, project, schema)
     able = [c for c in capabilities_of(model) if modality in c.modalities]
     waiting = list(schema.classes)
+    if _plan_blocks(plan, project, able):
+        waiting = [c for c in waiting if c not in plan.classes]
+        able = [c for c in able if c.task != "ocr"]  # it finds lines, and blocks are made of them
     for c in able:
         if c.task == "classify":
             plan.questions = _answerable(model, schema.questions)
             hints = [_question_hint(q, class_prompts) for q in plan.questions]
-        elif c.task in ("chat", "embed", "segment", "track"):
+        elif c.task in ("chat", "embed", "segment", "track", "layout", "read"):
             continue
         else:
             chosen = [
@@ -1004,6 +1013,21 @@ def plan_run(
     return plan
 
 
+def _plan_blocks(plan: Plan, project: Project, able: Sequence[Capability]) -> bool:
+    """Plan to take pages apart, if a model can and the project labels the blocks of pages."""
+    layout = next((c for c in able if c.task == "layout"), None)
+    if layout is None:
+        return False
+    kept = project.workflow.get("blocks") or {}
+    blocks = reading.classes_for(plan.checker.schema, layout.classes, kept)
+    if not reading.is_about_pages(blocks, kept):
+        return False
+    plan.blocks = blocks
+    plan.classes = [c for c in plan.checker.schema.classes if c.id in blocks.values()]
+    plan.calls = [("layout", [])]
+    return True
+
+
 def words_in(plan: Plan) -> dict[str, list[str]]:
     """Return the words that a plan looks for, by class.
 
@@ -1022,6 +1046,7 @@ def words_in(plan: Plan) -> dict[str, list[str]]:
 def version_of(plan: Plan) -> str:
     """Return what the model that a plan asks calls itself, such as mm-grounding-dino-tiny."""
     tasks = {task for task, _ in plan.calls}
+    tasks |= {"read"} if "layout" in tasks else set()
     able = [c for c in capabilities_of(plan.model) if plan.modality in c.modalities]
     return ", ".join(dict.fromkeys(c.model for c in able if c.task in tasks))
 
@@ -1122,6 +1147,18 @@ def plan_question(
     if task == "chat":
         plan.calls = [(task, [])]
         return plan
+    if task in ("layout", "read"):
+        # Of a project that is about something else, people can still have boxes read.
+        if _plan_blocks(plan, project, capabilities_of(model)) or task == "read":
+            plan.calls = [(task, [])]
+            return plan
+        raise Problem(
+            422,
+            "model_cannot_help",
+            f"{model.name} finds headings, paragraphs, tables and other blocks of a page, and no "
+            "class of this project is like one of them. Whoever manages the project can say on its "
+            "Models page what each block becomes",
+        )
     if task == "classify":
         chosen = [q for q in schema.questions if not class_ids or q.id in class_ids]
         plan.questions = _answerable(model, chosen)
@@ -1185,24 +1222,11 @@ async def ask(
     for task, hints in plan.calls[:1] if is_shown else plan.calls:
         new = {h.id for h in hints if (h.id, h.name) not in asked}
         asked |= {(h.id, h.name) for h in hints}
-        request = PredictRequest(
-            task=task,  # type: ignore[arg-type]
-            item=reference,
-            prompt=prompt,
-            model=plan.model.config.get("trained"),
-            classes=hints,
-            min_confidence=plan.min_confidence,
-            is_run=not plan.soon,
-        )
-        answer = await call(http, plan.model, "/predict", request.model_dump(mode="json"))
-        try:
-            found = PredictResponse.model_validate(answer)
-        except ValidationError as exc:
-            first = exc.errors()[0]
-            where = ".".join(map(str, first["loc"]))
-            raise ModelError(
-                f"The answer does not follow the protocol: {where}: {first['msg']}"
-            ) from exc
+        request = _request(plan, reference, task, hints, prompt)
+        found = await _predict(http, plan.model, request)
+        if task == "layout":
+            labels += await _blocks_of(http, plan, reference, found)
+            continue
         labels += [x for x in fit(plan.checker, found.labels, hints) if x.class_id in new]
         if plan.modality == Modality.VOLUME:
             _say_who_made_it(labels)
@@ -1216,6 +1240,94 @@ def _say_who_made_it(labels: Sequence[PredictedLabel]) -> None:
     for label in labels:
         for keyframe in label.data.get("keyframes", ()):
             keyframe.setdefault("computed", "model")
+
+
+def _request(
+    plan: Plan, reference: ItemRef, task: str, hints: list[ClassHint], prompt: Prompt
+) -> PredictRequest:
+    return PredictRequest(
+        task=task,  # type: ignore[arg-type]
+        item=reference,
+        prompt=prompt,
+        model=plan.model.config.get("trained"),
+        classes=hints,
+        min_confidence=plan.min_confidence,
+        is_run=not plan.soon,
+    )
+
+
+async def _predict(
+    http: httpx.AsyncClient, model: ModelConnection, request: PredictRequest
+) -> PredictResponse:
+    """Ask a model server one thing about an item."""
+    answer = await call(http, model, "/predict", request.model_dump(mode="json"))
+    try:
+        return PredictResponse.model_validate(answer)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(map(str, first["loc"]))
+        raise ModelError(
+            f"The answer does not follow the protocol: {where}: {first['msg']}"
+        ) from exc
+
+
+async def _blocks_of(
+    http: httpx.AsyncClient, plan: Plan, reference: ItemRef, found: PredictResponse
+) -> list[PredictedLabel]:
+    """Return the blocks of pages as labels, in the order of reading, and how they belong together.
+
+    In a run, what the file has no text for is read right away. In the editor people see the blocks
+    first, and then ask for their text: see read_boxes.
+    """
+    blocks, relations = reading.as_labels(plan.checker, plan.blocks, found, _least(plan))
+    if not plan.soon and any(c.task == "read" for c in capabilities_of(plan.model)):
+        await _read_texts(http, plan, reference, blocks)
+    relations += reading.over_pages(plan.checker, plan.blocks, blocks)
+    return fit(plan.checker, blocks + reading.as_relations(plan.checker, blocks, relations), [])
+
+
+async def page_of(
+    http: httpx.AsyncClient, model: ModelConnection, reference: ItemRef, page: int
+) -> list[PredictedLabel]:
+    """Return the words on a page of a document, each with its place.
+
+    Raises:
+        ModelError: If the model gave no usable answer.
+    """
+    prompt = Prompt(page=page, words=True)
+    request = PredictRequest(task="ocr", item=reference, prompt=prompt, min_confidence=_WORD_SURE)
+    return (await _predict(http, model, request)).labels
+
+
+async def read_boxes(
+    http: httpx.AsyncClient,
+    plan: Plan,
+    item: Item,
+    connection: StorageConnection | None,
+    boxes: list[PredictedLabel],
+) -> list[PredictedLabel]:
+    """Have a model read boxes on a page. Returns those in which it found text.
+
+    Raises:
+        ModelError: If it gave no usable answer.
+    """
+    await _read_texts(http, plan, await item_ref(item, connection, plan.model.url), boxes)
+    return fit(plan.checker, [x for x in boxes if x.attributes], [])
+
+
+async def _read_texts(
+    http: httpx.AsyncClient, plan: Plan, reference: ItemRef, boxes: list[PredictedLabel]
+) -> None:
+    async def read(blocks: list[TextBlock]) -> PredictResponse:
+        request = _request(plan, reference, "read", [], Prompt(blocks=blocks))
+        return await _predict(http, plan.model, request)
+
+    await reading.read_texts(plan.checker, plan.blocks, boxes, _least(plan), read)
+
+
+def _least(plan: Plan) -> dict[str, float]:
+    """Return how sure a model has to be of each class."""
+    return {id_: plan.limits.get(id_, plan.min_confidence) for id_ in plan.checker.classes}
 
 
 async def teach(

@@ -54,7 +54,7 @@ from openannotate_server.models import (
     Task,
     new_id,
 )
-from openannotate_server.protocol import Capability, Prompt
+from openannotate_server.protocol import Capability, PredictedLabel, Prompt
 from openannotate_server.queue import enqueue
 from openannotate_server.response_order import in_letters
 from openannotate_server.schemas import In, JobOut, Limits, Out
@@ -296,11 +296,25 @@ class AcceptIn(In):
     tasks: TaskFilter = TaskFilter()
 
 
+class BoxIn(In):
+    """A box on a page of a document, in points."""
+
+    id: uuid.UUID
+    class_id: str
+    page: int = Field(ge=0)
+    x: float
+    y: float
+    w: float = Field(gt=0)
+    h: float = Field(gt=0)
+
+
 class PredictIn(In):
     """A question to a model about the open task."""
 
     model_connection_id: uuid.UUID
-    task: Literal["detect", "segment", "track", "classify", "transcribe", "ocr", "chat"]
+    task: Literal[
+        "detect", "segment", "track", "classify", "transcribe", "ocr", "layout", "read", "chat"
+    ]
     prompt: Prompt = Prompt()
     class_ids: list[str] = Field([], description="Classes to look for; empty means all")
     kind: Kind | None = Field(
@@ -312,6 +326,9 @@ class PredictIn(In):
         le=1,
         description="How sure it has to be of a label. When omitted, the limits of the project for "
         "this model count, and for other classes 0.3, or 0.4 for the built-in model",
+    )
+    boxes: list[BoxIn] = Field(
+        [], max_length=50, description="What to read, for the task read. They come back with text"
     )
     part: Part | None = Field(
         None,
@@ -875,6 +892,8 @@ async def predict(
     """Ask a model about the open task.
 
     text answers "chat", which needs prompt.text, and holds what "transcribe" and "ocr" read.
+    "layout" finds the blocks of a page (prompt.page) and how they follow each other, and "read"
+    what is written in some boxes, which come back with their ids.
     """
     task, project = grant.row, grant.project
     item, connection = await open_item(grant, db)
@@ -892,6 +911,8 @@ async def predict(
         if not body.prompt.examples:
             limits = work.workflow_of(project).limits.get(str(model.id), {})
     plan.min_confidence, plan.soon = min(least, *limits.values(), 1), True
+    if plan.blocks:
+        plan.min_confidence, plan.limits = least, limits
     if model.kind == finder.KIND and item.modality == Modality.VIDEO:
         raise Problem(
             422, "takes_longer", "A video takes longer. Start with POST /tasks/{id}/find instead"
@@ -900,7 +921,19 @@ async def predict(
     started = time.perf_counter()
     try:
         async with net.client(seconds=assist.WAIT_FOR_PERSON) as http:
-            if body.part and item.levels_key:
+            if body.task == "read":
+                boxes = [
+                    PredictedLabel(
+                        id=str(box.id),
+                        class_id=box.class_id,
+                        kind=Kind.BBOX,
+                        data=box.model_dump(include={"page", "x", "y", "w", "h"}),
+                    )
+                    for box in body.boxes
+                    if box.class_id in checker.classes
+                ]
+                labels, text = await assist.read_boxes(http, plan, item, connection, boxes), None
+            elif body.part and item.levels_key:
                 async with cutout.cut(item, body.part) as shown:
                     prompt = shown.asked(body.prompt)
                     labels, text = await assist.ask(http, plan, shown.item, None, prompt)
@@ -916,7 +949,13 @@ async def predict(
             label.data["note"] = in_letters(note, task.id, item.content)
     return Prediction(
         annotations=[
-            AnnotationIn(id=new_id(), source=Source.MODEL, **label.model_dump()) for label in labels
+            AnnotationIn(
+                id=label.id or new_id(),
+                source=Source.MODEL,
+                edited=False,
+                **label.model_dump(exclude={"id"}),
+            )
+            for label in labels
         ],
         text=in_letters(text, task.id, item.content) if text else text,
         latency_ms=int((time.perf_counter() - started) * 1000),

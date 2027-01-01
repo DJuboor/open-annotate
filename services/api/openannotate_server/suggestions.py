@@ -372,6 +372,8 @@ async def _start_run(job: Running) -> _Run:
             plan = plan_run(model, project, checker, options["class_prompts"], asked)
         except Problem as exc:
             raise Permanent(str(exc.detail)) from exc
+        if plan.blocks:  # those that are left out here are not read
+            plan.min_confidence, plan.limits = threshold, limits
         origin = options["origin"] or origin_of(model, row)
         same = (
             Assignment.project_id == project.id,
@@ -570,8 +572,8 @@ async def save(
         )
         annotations += [
             {"assignment_id": assignment_id, "project_id": project_id}
-            | {"task_id": task_id, "id": new_id(), "source": Source.MODEL}
-            | label.model_dump()
+            | {"task_id": task_id, "id": label.id or new_id(), "source": Source.MODEL}
+            | label.model_dump(exclude={"id"})
             for label in labels
         ]
     if assignments:
@@ -734,7 +736,7 @@ async def follow(job: Running) -> dict[str, Any]:
             labels = await _follow(http, run, plan, _Work(job.id, item, connection))
         except ModelError as exc:
             raise Permanent(f"{model.name}: {exc}") from exc
-    return {"labels": [label.model_dump(mode="json") for label in labels]}
+    return {"labels": [label.model_dump(mode="json", exclude={"id"}) for label in labels]}
 
 
 async def find_run(db: AsyncSession, project_id: uuid.UUID, model_id: uuid.UUID) -> Job | None:
