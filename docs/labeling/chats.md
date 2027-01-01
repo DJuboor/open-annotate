@@ -4,16 +4,24 @@ The text is on the left, and everything that is asked about it on the right. Not
 opened first: click any answer, in any order. On a phone the questions are below the text. Pull them
 up to see more of them.
 
-The digits answer the marked question, and the next one is marked. If an answer has room for a
-reason, the caret goes there: type it, then press <kbd>Enter</kbd> to go on. An optional yes or no
-beside other questions is passed over, and <kbd>Tab</kbd> goes to it.
+The digits answer the marked question, and the next one that needs an answer is marked. If an answer
+has room for a reason, the caret goes there. <kbd>Enter</kbd> goes on from everything you write, and
+<kbd>Shift</kbd>+<kbd>Enter</kbd> makes a new line. Where you write a better answer to train a model
+on, <kbd>Enter</kbd> makes the line, and <kbd>Tab</kbd> goes on.
+
+- **Several answers can be right:** choose them, then press <kbd>Enter</kbd>. After an answer such as
+  "No harm", which goes together with nothing, the next question comes by itself.
+- **Optional questions** are passed over. When nothing else is left, <kbd>Enter</kbd> goes to them,
+  and <kbd>Tab</kbd> does so at any time.
+- **Submit** is always at the foot of the questions, and says how many answers are missing.
 
 ## Which answer is better
 
 ![Two answers of an assistant side by side. Each was judged on its own first, then a row of seven buttons says how much better one is.](../images/label-answers.webp)
 
 The responses are in random order, and the order is the same for everybody. What is asked about each
-of them has a column for A, for B and so on. Click a letter to read that response.
+of them has a column for A, for B and so on. Click a letter to read that response. When documents
+stand beside them and the window has no room for columns, the responses are below each other.
 
 - **Compare two:** the digits count the buttons from left to right. With seven buttons, <kbd>1</kbd>
   means that A is much better, <kbd>4</kbd> that they are equal, and <kbd>7</kbd> that B is much

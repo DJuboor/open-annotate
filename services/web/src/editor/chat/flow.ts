@@ -67,6 +67,13 @@ const isEmpty = (value: unknown): boolean =>
 export const isWritten = (question: Question): boolean =>
   question.type === "text" || question.type === "number";
 
+/** Whether an answer can be pressed, so that it shows itself who chose it. */
+export const isPressed = ({ type, options }: Question): boolean =>
+  ["boolean", "rating", "preference"].includes(type) ||
+  (["select", "multiselect"].includes(type) && (options?.length ?? 0) <= MOST);
+/** More options than this are found by typing. */
+const MOST = 20;
+
 /** Whether a question still wants something: an answer, or the reason for it. */
 export function isOpen({ key, question }: Asked, answers: Answers): boolean {
   const answer = answers.get(key);
@@ -419,7 +426,7 @@ export class Flow {
   agree(): void {
     const { asked } = this;
     if (asked && this.suggested(asked)) this.session.answer(asked.question.id, null, asked.target);
-    this.advance();
+    this.advance(true);
   }
 
   /** Brings the question in focus back into view. */
@@ -427,6 +434,16 @@ export class Flow {
     this.set({});
   }
 
+  /**
+   * Whether going on stops there: at what has to be answered, at what this answer opened, and at
+   * what a model suggested. Whoever is at a question that nobody has to answer wants to say more,
+   * so the others of its kind follow.
+   */
+  private isNext(x: { part: Part; asked: Asked }, after: Asked): boolean {
+    if (this.due(x.asked) || this.suggested(x.asked)) return true;
+    const isOpened = x.part === this.part && x.asked.question.show_if?.field === after.question.id;
+    return isOpened || (!after.question.required && !this.isException(x));
+  }
   /** Nobody has to say no to what is an exception, such as "I cannot judge this step". */
   private isException({ part, asked }: { part: Part; asked: Asked }): boolean {
     const isOptional = ({ question }: Asked) => question.type === "boolean" && !question.required;
@@ -435,20 +452,19 @@ export class Flow {
 
   /**
    * Goes on after an answer: to its reason, to a question about the same part that it opened, or
-   * to the next one on the page that is still open or that only a model has answered. After the
-   * last one it goes back to the first that still has to be answered, but not to a turn of a
-   * conversation that has gone on since.
+   * to the next one on the page that has to be answered or that only a model has answered. After
+   * the last one it goes back to the first that still has to be answered, but not to a turn of a
+   * conversation that has gone on since. Once nothing has to be answered, whoever asks for more
+   * comes to what may be.
    */
-  advance(): void {
+  advance(asksForMore = false): void {
     const { asked, part } = this;
     if (!asked) return;
     if (this.fieldOf(asked) === "note") return this.set({ write: "note" });
     const all = this.all();
-    const left = (x: { part: Part; asked: Asked }) =>
-      x.asked.key !== asked.key &&
-      this.isLeft(x.asked) &&
-      !this.isException(x) &&
-      !(this.talks && comesLater(x));
+    const open = (x: { part: Part; asked: Asked }) =>
+      x.asked.key !== asked.key && this.isLeft(x.asked) && !(this.talks && comesLater(x));
+    const left = (x: { part: Part; asked: Asked }) => open(x) && this.isNext(x, asked);
     const comesLater = (x: { part: Part; asked: Asked }) =>
       (isTurn(part!) && x.part.id === "item") ||
       (x.asked.question.type === "text" && !x.asked.question.required);
@@ -465,7 +481,8 @@ export class Flow {
           left(x) &&
           (this.due(x.asked) || this.suggested(x.asked)) &&
           !(isTurn(x.part) && isGone(x.part)),
-      );
+      ) ??
+      (asksForMore ? all.slice(this.placeIn(all) + 1).find(open) : undefined);
     if (!next) return this.set({ done: this.store.getState().move + 1 });
     this.set({ part: next.part.id, question: next.asked.key, write: this.fieldOf(next.asked) });
   }
@@ -476,7 +493,11 @@ export class Flow {
     // Pressing what a model suggested says that it is right. Pressing an own answer takes it away.
     const agrees = value === null && this.suggested(asked);
     this.session.answer(asked.question.id, value, asked.target);
-    if (isWritten(asked.question) || asked.question.type === "multiselect") return;
+    // More of several may follow, but nothing goes together with an answer such as "No harm".
+    const isMore =
+      asked.question.type === "multiselect" &&
+      !asked.question.options?.some((o) => o.alone && (value as string[] | null)?.includes(o.id));
+    if (isWritten(asked.question) || isMore) return;
     if (isEmpty(value) && !agrees) return;
     const part = this.parts.find((p) => p.questions.includes(asked));
     this.store.setState({ part: part!.id, question: asked.key });
@@ -517,12 +538,15 @@ export class Flow {
   press(key: string): void {
     const { asked, compared } = this;
     const step = asked && comparisons(asked.question)[Number(key) - 1];
+    // A list on the sheet has a key for its first ten, however long it is.
+    const listed = asked && isPressed(asked.question) && asked.question.options;
+    const option = listed ? listed[(Number(key) + 9) % 10]?.id : undefined;
     const value =
       asked?.question.type === "preference"
         ? compared && step !== undefined
           ? turned(step, compared)
           : undefined
-        : asked && valueOfKey(asked.question, key);
+        : asked && (option ?? valueOfKey(asked.question, key));
     if (!asked || value === undefined) return;
     if (asked.question.type !== "multiselect") return this.answer(asked, value);
     this.answer(

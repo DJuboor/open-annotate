@@ -62,18 +62,21 @@ export function Preference({
         </span>
       )}
       said={said?.map((s) => ({ ...s, value: turned(s.value as number, compared) }))}
-      className="[&>button]:flex-1"
+      className="[&>button]:flex-1 [&>button]:px-0"
       {...{ numbered, suggested, disabled }}
     />
   );
 }
 
-/** What was chosen, in words. Its line is there before, so that nothing below it moves. */
+/**
+ * What was chosen, in words. Its line is there before, so that nothing below it moves. A phone has
+ * no room for a line that says what the pressed step says.
+ */
 export function Verdict({ question, value }: { question: Question; value: unknown }) {
   const { compared } = useWords();
   if (!compared) return null;
   return (
-    <p className="mt-1.5 min-h-5 text-center font-[580]" aria-live="polite">
+    <p className="mt-1.5 min-h-5 text-center font-[580] max-md:hidden" aria-live="polite">
       {typeof value === "number" && comparedInWords(question, value, compared)}
     </p>
   );

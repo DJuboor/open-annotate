@@ -12,7 +12,7 @@ import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, loadMarkdown, toast, toastError } from "@/ui";
 import { AnswerSheet, WIDTHS } from "../chat/AnswerSheet";
-import { AROUND, useKept, useWidth } from "../chat/ChatEditor";
+import { AROUND, useKept, useWidth, WRAPPED } from "../chat/ChatEditor";
 import { StepRow } from "../chat/Conversation";
 import { readContent, stepsOf } from "../chat/content";
 import { type Chat, ChatProvider, useChat } from "../chat/context";
@@ -94,7 +94,9 @@ export function TalkEditor() {
     !newest.rewritten &&
     flow.part?.id !== "item" &&
     flow.asked?.question.type === "multiselect";
-  const isJudged = canWrite && !several && left.every((a) => a.question.type === "text");
+  const hasAnswered = !!flow.asked?.question.required; // what nobody has to answer can wait
+  const isJudged =
+    canWrite && !several && (hasAnswered || left.every((a) => a.question.type === "text"));
   const ready = isJudged && !failed.length;
 
   const composer = useRef<HTMLDivElement>(null);
@@ -260,7 +262,10 @@ export function TalkEditor() {
           ref={ref}
           data-chat
           data-layout="talk"
-          className="flex h-full flex-col bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]"
+          className={cn(
+            "flex h-full flex-col bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]",
+            WRAPPED,
+          )}
         >
           <Conversation
             {...{ talk, turns, talking, settled, narrow, isSwitched, answering, least, most }}

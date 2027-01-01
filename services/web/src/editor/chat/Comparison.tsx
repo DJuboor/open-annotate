@@ -23,18 +23,22 @@ const textOf = (response: Response | undefined): string => plainText(response?.c
 
 export function Comparison({
   width,
+  isBeside,
   comparing,
   reference,
 }: {
   /** The room there is, in pixels. */
   width: number;
+  /** Documents stand next to them. Responses that do not fit side by side are below each other. */
+  isBeside: boolean;
   /** Mark the words that differ. */
   comparing: boolean;
   reference: boolean;
 }) {
   const { order, flow } = useChat();
   const page = useRef<HTMLDivElement>(null);
-  const narrow = isNarrow(width);
+  const stacked = isBeside && isNarrow(width);
+  const narrow = !isBeside && isNarrow(width); // one at a time
   const at = useFocus((f) => order.findIndex((r) => `responses/${r.id}` === f.response));
   const asksSteps = flow.parts.some((p) => p.id.startsWith("messages/") && p.questions.length);
   useOpensAt(page, asksSteps ? null : "[data-opens]");
@@ -71,9 +75,11 @@ export function Comparison({
       </div>
       <div
         data-columns
-        className={cn(!narrow && "grid grid-flow-col divide-x border-t")}
+        className={cn(
+          stacked ? "divide-y border-t" : !narrow && "grid grid-flow-col divide-x border-t",
+        )}
         style={
-          narrow
+          narrow || stacked
             ? undefined
             : {
                 width: fits ? "100%" : order.length * ONE_OF_MANY,

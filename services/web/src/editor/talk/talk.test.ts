@@ -70,7 +70,8 @@ test("a conversation goes on with the better answer", () => {
 });
 
 test("after the last answer about a turn the next message follows, and not the end", () => {
-  const ending = [...schema.questions!, { id: "got", title: "Got it?", type: "boolean" as const }];
+  const got = { id: "got", title: "Got it?", type: "boolean" as const, required: true };
+  const ending = [...schema.questions!, got];
   const way = (talks: boolean) => {
     const state = { labels: answers(["better", 1, "turns/0"], ["better", 1, "turns/1"]) };
     const answer = (id: string, value: unknown, target?: string) => {

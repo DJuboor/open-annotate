@@ -71,6 +71,8 @@ export default function ChatEditor() {
   return talks ? <TalkEditor /> : <GivenChat />;
 }
 
+/** Nobody can judge the end of a line of code that is cut off at the edge of a column. */
+export const WRAPPED = "[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]";
 /** Pixels of a phone's sheet around the question that it shows. */
 export const AROUND = 36;
 /** With less room for the texts, the list of steps opens when somebody wants it. */
@@ -254,6 +256,7 @@ function GivenChat() {
           className={cn(
             // Exact characters: no joined "==" and no "x" that turns into a times sign.
             "flex h-full bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]",
+            WRAPPED,
             !wide && "flex-col",
           )}
           data-layout={clips ? "clips" : compares ? "responses" : "conversation"}
@@ -289,7 +292,12 @@ function GivenChat() {
                     <Clips {...clips} narrow={narrow} reference={first} />
                   </div>
                 ) : compares ? (
-                  <Comparison width={width - left} comparing={comparing} reference={first} />
+                  <Comparison
+                    width={width - left}
+                    isBeside={left > 0}
+                    comparing={comparing}
+                    reference={first}
+                  />
                 ) : (
                   <Conversation reference={first} />
                 )}

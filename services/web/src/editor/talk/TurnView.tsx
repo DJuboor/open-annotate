@@ -141,7 +141,8 @@ export function TurnView({
           No connection. It goes on by itself as soon as the server answers.
         </p>
       )}
-      {isLast && many && !narrow ? (
+      {/* Who judges what somebody else said compares the answers to every message. */}
+      {(isLast || !talking) && many && !narrow ? (
         <div data-turn-answers className="mt-5 grid auto-cols-fr grid-flow-col divide-x border-t">
           {versions.map((v) => (
             <Place

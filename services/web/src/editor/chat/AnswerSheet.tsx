@@ -19,7 +19,8 @@ import type { Asked, Part } from "./content";
 import { useAnswers, useChat, useFocus, useLabeling } from "./context";
 import { Marks, Options, Segments } from "./controls";
 import { Faces, namesOf } from "./Faces";
-import { byAnswer, disputed, inWords, isPressed, type Said, useOthers } from "./others";
+import { isPressed } from "./flow";
+import { byAnswer, disputed, inWords, type Said, useOthers } from "./others";
 import { isCriterion, scoreOf, scoreText, weightText } from "./score";
 import { Preference, Ranking, Verdict } from "./Verdict";
 import { useWords } from "./words";
@@ -184,10 +185,10 @@ function BlockOf({ name, parts, of, onList }: Block) {
       ) : parts.length > 1 ? (
         <Letters parts={parts} name={name} />
       ) : (
-        name && <h2 className="px-2.5 py-1 font-[620]">{name}</h2>
+        name && !small && <h2 className="px-2.5 py-1 font-[620]">{name}</h2>
       )}
       {isEmpty && <NothingAsked part={part} />}
-      <Rows parts={parts} isNamed={!!name} />
+      <Rows parts={parts} isNamed={!!name && !(small && parts.length === 1)} />
       {of && kindOf(part) === "messages" && <Rest />}
     </section>
   );
@@ -206,8 +207,10 @@ export function Rows({
   const [part] = parts as [Part];
   const questions = rows.map((row) => row.find(Boolean)!.question);
   const criteria = questions.filter(isCriterion);
-  // One heading above everything says nothing that the place does not say already.
-  const headed = criteria.length > 0 || new Set(questions.map((q) => q.group)).size > 1;
+  // One heading above everything says nothing that the place does not say already, and one above
+  // nearly every question only takes the room of the next.
+  const groups = new Set(questions.map((q) => q.group)).size;
+  const headed = groups > 1 && questions.length >= 2 * groups;
   return (
     <>
       {rows.map((row, i) => {
@@ -813,8 +816,8 @@ function Text({ asked, value }: { asked: Asked; value: string }) {
         value={value}
         onChange={(e) => session.answer(asked.question.id, e.target.value, asked.target)}
         onKeyDown={(e) => {
-          // With nothing to say, or when what a model wrote is right, it goes on.
-          const isDone = !value || flow.suggested(asked);
+          // As in every other field of the sheet, Enter goes on. An answer to train on has lines.
+          const isDone = !value || flow.suggested(asked) || !asked.question.rewrites;
           if (!isDone || e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey) return;
           e.preventDefault();
           flow.agree();
@@ -860,7 +863,11 @@ function SaidByOthers({
         text: inWords(asked.question, value, letterOf, compared),
         said,
       }));
-  const reasons = reasonsOf(shown).map(([note, said]) => ({ text: `“${note}”`, said }));
+  // The reason in the field above is not said once more, unless somebody looks at one person.
+  const own = useAnswers((a) => a.get(asked.key)?.note);
+  const reasons = reasonsOf(shown)
+    .filter(([note]) => chosen || note !== own)
+    .map(([note, said]) => ({ text: `“${note}”`, said }));
   if (!answers.length && !reasons.length) return null;
   return (
     <div className="mt-2 flex gap-2.5 text-caption">

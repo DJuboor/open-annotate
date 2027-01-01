@@ -133,6 +133,9 @@ const digitOf = (index: number): string | undefined =>
 
 /** Two columns of names, unless one of them is too long for that. */
 const SHORT = 19;
+/** In a long list names may take two lines, because all of it has to be seen at once. */
+const LONG_LIST = 5;
+const TWO_LINES = 48;
 
 /** All options of one question below each other, with what they mean when that is wanted. */
 export function Options({
@@ -153,7 +156,8 @@ export function Options({
   /** Say below each name what it means. */
   meant: boolean;
 }) {
-  const isPaired = !meant && options.length > 3 && options.every((o) => o.name.length <= SHORT);
+  const most = options.length > LONG_LIST ? TWO_LINES : SHORT;
+  const isPaired = !meant && options.length > 3 && options.every((o) => o.name.length <= most);
   return (
     <div
       className={cn(

@@ -18,9 +18,10 @@ import { isWritten } from "./flow";
 import { formatted as formattedText } from "./markdown";
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
-const inside = (event: KeyboardEvent): boolean => {
-  const target = event.target as HTMLElement;
-  return target === document.body || !!target.closest("[data-chat]");
+/** In the chat or its sheet, or at what holds them, where the focus is when a task opens. */
+export const inside = ({ target }: Pick<KeyboardEvent, "target">): boolean => {
+  const at = target as HTMLElement;
+  return !!(at.closest("[data-chat]") ?? at.querySelector("[data-chat]"));
 };
 
 /** Counts the texts that came and went, because the keys of the newest one would win otherwise. */

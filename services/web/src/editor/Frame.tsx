@@ -107,7 +107,7 @@ interface Slots {
   peek?: number;
   /** What comes before submitting, in place of its button, such as the next message of a conversation. */
   first?: First;
-  /** The button that finishes the task stands below the last question, and not in the top bar. */
+  /** The button that finishes the task stands at the foot of the panel, and not in the top bar. */
   finishesInPanel?: boolean;
   children: ReactNode;
 }
@@ -236,7 +236,8 @@ function Wide({
             {!aside && <About />}
             {panel}
             {isBelow && (
-              <div className="shrink-0">
+              // In the same place for every task, however much is asked.
+              <div className="mt-auto shrink-0">
                 <Finish wide first={first} />
               </div>
             )}

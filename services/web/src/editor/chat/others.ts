@@ -76,13 +76,6 @@ export function disputed(others: Others, asked: Asked[]): ReadonlySet<string> {
   );
 }
 
-/** Whether an answer can be pressed, so that it shows itself who chose it. */
-export const isPressed = ({ type, options }: Question): boolean =>
-  ["boolean", "rating", "preference"].includes(type) ||
-  (["select", "multiselect"].includes(type) && (options?.length ?? 0) <= MOST);
-/** More options than this are found by typing. */
-const MOST = 20;
-
 /** Those who chose an option, or gave exactly this answer. */
 export const whoSaid = (said: Said[] | undefined, value: unknown): Said[] =>
   said?.filter((s) => [s.value].flat().includes(value)) ?? [];

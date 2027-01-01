@@ -286,7 +286,10 @@ describe("the way through the questions with the keys", () => {
 
   it("goes back to what is open before the last question, and stays when nothing is", () => {
     const { flow, asked } = start(
-      [ask("right", "boolean", { ...step, required: true }), ask("end", "boolean")],
+      [
+        ask("right", "boolean", { ...step, required: true }),
+        ask("end", "boolean", { required: true }),
+      ],
       say(3),
     );
     flow.goTo("messages/2");
@@ -315,9 +318,49 @@ describe("the way through the questions with the keys", () => {
     expect([asked(), write()]).toEqual(["neither", null]);
   });
 
+  it("passes over what nobody has to answer, until Enter asks for more", () => {
+    const { flow, asked, write } = start(
+      [
+        ask("better", "preference", { required: true }),
+        ask("more", "text"),
+        ask("cause", "boolean", { required: true }),
+        ask("neither", "boolean"),
+      ],
+      [],
+      ["a", "b"],
+    );
+    flow.press("1");
+    expect([asked(), write()]).toEqual(["cause", null]);
+    flow.press("1");
+    expect(asked(), "nothing has to be answered anymore, so the sheet stays").toBe("cause");
+    flow.agree();
+    expect(asked()).toBe("neither");
+  });
+
+  it("goes on by itself after an answer that nothing goes together with", () => {
+    const options = Array.from({ length: 13 }, (_, i) => ({ id: `o${i}`, name: `Harm ${i}` }));
+    const harms = [{ id: "none", name: "No harm", alone: true }, ...options];
+    const { flow, asked } = start(
+      [
+        ask("harm", "multiselect", { required: true, options: harms }),
+        ask("fine", "boolean", { required: true }),
+      ],
+      [],
+    );
+    flow.press("2");
+    expect(asked(), "more may follow").toBe("harm");
+    expect(flow.answers.get("harm")?.value, "a long list has keys too").toEqual(["o0"]);
+    flow.press("1");
+    expect(flow.answers.get("harm")?.value).toEqual(["none"]);
+    expect(asked()).toBe("fine");
+  });
+
   it("gives the steps that are left the usual answer, and keeps the others", () => {
     const { flow, asked } = start(
-      [ask("right", "boolean", { ...step, required: true }), ask("end", "text")],
+      [
+        ask("right", "boolean", { ...step, required: true }),
+        ask("end", "text", { required: true }),
+      ],
       say(4),
     );
     expect(flow.usual()).toMatchObject({ name: "Yes", isAll: true });

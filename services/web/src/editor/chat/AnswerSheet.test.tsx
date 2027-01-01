@@ -10,7 +10,7 @@ import { AnswerSheet, useBlocks } from "./AnswerSheet";
 import { comparedIn, partsOf, readContent } from "./content";
 import { ChatProvider } from "./context";
 import { Flow } from "./flow";
-import { Keys } from "./keys";
+import { inside, Keys } from "./keys";
 
 vi.mock("@/shell/me", () => ({ useMe: () => ({ id: "me" }), useOrg: () => ({ id: "o" }) }));
 
@@ -129,7 +129,7 @@ it("goes on with Enter after a click", () => {
   fireEvent.click(yes, { detail: 1 });
   press("Enter");
   expect(flow.answers.get("right")?.value).toBe(true);
-  expect(flow.asked?.key).toBe("length");
+  expect(flow.asked?.key).toBe("tone");
 });
 
 /** Given an answer that a model suggested, a click on it says that it is right, and goes on. */
@@ -153,7 +153,7 @@ it("goes to the question whose answer was taken back", () => {
   const flow = open([
     { id: "right", title: "Right?", type: "boolean", required: true },
     { id: "tone", title: "Tone?", type: "boolean", required: true },
-    { id: "why", title: "Why?", type: "text" },
+    { id: "why", title: "Why?", type: "text", required: true },
   ]);
   press("1");
   press("1");
@@ -230,6 +230,58 @@ it("answers nothing that is not on the screen", () => {
   vi.mocked(group.getBoundingClientRect).mockReturnValue({ ...box, top: 100, bottom: 150 });
   press("1");
   expect(flow.answers.get("right")?.value).toBe(true);
+});
+
+/** Given a sentence as an answer, Enter goes on, and makes a line only in an answer to train on. */
+it("goes on with Enter from a written answer", () => {
+  const flow = open([
+    { id: "instead", title: "What instead?", type: "text", required: true },
+    { id: "right", title: "Right?", type: "boolean", required: true },
+    { id: "better", title: "A better answer?", type: "text", rewrites: true, required: true },
+  ]);
+  const write = (title: string) => {
+    const field = screen.getByRole("textbox", { name: title });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: "Look it up" } });
+    return fireEvent.keyDown(field, { key: "Enter" });
+  };
+  act(() => flow.goToQuestion("instead"));
+  write("What instead?");
+  expect(flow.asked?.key).toBe("right");
+  act(() => flow.goToQuestion("better"));
+  expect(write("A better answer?"), "the browser makes the line").toBe(true);
+  expect(flow.asked?.key).toBe("better");
+});
+
+/** Given a task that just opened, the focus is on the work around the chat, and Tab works there. */
+it("takes Tab where the focus is when a task opens", () => {
+  open([{ id: "right", title: "Right?", type: "boolean", required: true }]);
+  const chat = document.querySelector("[data-chat]")!;
+  const other = document.body.appendChild(document.createElement("button"));
+  const at = (target: Element) => inside({ target });
+  expect([chat, chat.parentElement!, document.body, other].map(at)).toEqual([
+    true,
+    true,
+    true,
+    false,
+  ]);
+  other.remove();
+});
+
+/** Given the reason that a reviewer took over, it stands in the field and not once more below. */
+it("does not repeat the reason that is in the field", () => {
+  const answer = { id: "a", class_id: "send", kind: "answer", source: "human" };
+  const data = { value: true, note: "Short", target: "responses/x" };
+  const said = { assignment_id: "1", stage: "annotate", state: "submitted", user: { name: "Ada" } };
+  open(
+    [{ id: "send", title: "Send it?", type: "boolean", scope: "response", explain: true }],
+    [{ ...answer, data }],
+    [
+      { ...said, annotations: [{ ...answer, data }] },
+      { ...said, annotations: [{ ...answer, data: { ...data, note: "Clear" } }] },
+    ],
+  );
+  expect(screen.getAllByRole("listitem").map((r) => r.textContent)).toEqual(["A“Clear”"]);
 });
 
 /** Given words that a model wrote, Enter says that they are right and adds nothing to them. */
