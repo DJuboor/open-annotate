@@ -94,7 +94,7 @@ class NewClass(BaseModel):
     """Something to mark in every item."""
 
     name: str
-    kind: Literal["span", "bbox", "polygon", "polyline", "mask", "segment", "cuboid"]
+    kind: Literal["span", "bbox", "polygon", "polyline", "mask", "segment", "cuboid", "table"]
     description: str | None = None
 
 
@@ -607,6 +607,12 @@ def _said(labels: list[Label], task: oa.Task) -> dict[str, Any]:
             marks.append({"label": label.class_id, "box": place})
         elif label.kind == "segment":
             marks.append({"label": label.class_id} | label.data)
+        elif label.kind == "table":
+            cells = [
+                {k: v for k, v in c.items() if (v and v != 1) or k in ("row", "column")}
+                for c in label.data["cells"]
+            ]
+            marks.append({"label": label.class_id, "cells": cells})
         else:
             marks.append({"label": label.class_id, "kind": label.kind})
     most = 50

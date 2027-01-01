@@ -467,6 +467,32 @@ def test_a_served_function_says_that_it_cannot_reach_the_file():
     assert "app.invalid" in detail and "OA_INTERNAL_URL" in detail
 
 
+def test_a_model_proposes_tables_and_a_merged_cell_comes_back(client, name, tmp_path):
+    """Given a function that finds a table with a wide header, people get it with every cell."""
+    Image.new("RGB", (200, 100), "white").save(tmp_path / "invoice.pdf")
+    data = client.datasets.create(name)
+    data.add(tmp_path / "invoice.pdf")
+    data.wait(timeout=60)
+    project = client.projects.create(name, dataset=data, schema=[oa.Class("Table", "table")])
+    cells = [
+        {"row": 0, "column": 0, "column_span": 2, "header": "column", "text": "Prices"},
+        {"row": 1, "column": 0, "text": "Paper"},
+        {"row": 1, "column": 1, "text": "12.00"},
+    ]
+
+    def find(document):
+        assert document.read_bytes().startswith(b"%PDF")
+        return oa.table("Table", 10, 20, 100, 40, cells=cells, page=0, confidence=0.9)
+
+    with oa.serve(find, takes="document", makes="table", port=0, background=True) as server:
+        project.suggest(client.models.connect(name, server.url))
+    [task] = project.tasks()
+    [label] = task.label_sets()[0].labels
+    assert (label.data["row_lines"], label.data["column_lines"]) == ([20], [50])
+    texts = [(c["row"], c["column"], c["column_span"], c["text"]) for c in label.data["cells"]]
+    assert texts == [(0, 0, 2, "Prices"), (1, 0, 1, "Paper"), (1, 1, 1, "12.00")]
+
+
 def test_a_served_function_learns_from_what_people_finish(client, lena):
     """Given one finished text, the model hears of it and then answers a text just like it."""
     data = client.datasets.create("Questions")

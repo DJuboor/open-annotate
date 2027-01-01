@@ -74,7 +74,9 @@ class Attribute(_Part):
 
 
 class Class(_Part):
-    """Something to mark, and how: bbox, polygon, polyline, keypoints, mask, cuboid, span, segment.
+    """Something to mark, and how.
+
+    The kinds are bbox, polygon, polyline, keypoints, mask, cuboid, table, span and segment.
 
     >>> oa.Class("Traffic light", "bbox", attributes=[oa.Attribute("State", ["Red", "Green"])]).id
     'traffic_light'

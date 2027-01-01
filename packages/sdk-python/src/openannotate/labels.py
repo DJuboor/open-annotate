@@ -22,7 +22,8 @@ class Label(BaseModel):
 
     Attributes:
         class_id: The class, question or relation it is of.
-        kind: bbox, polygon, polyline, keypoints, mask, cuboid, span, segment, relation or answer.
+        kind: bbox, polygon, polyline, keypoints, mask, cuboid, table, span, segment, relation or
+            answer.
         data: Where or what: {"x", "y", "w", "h"} for a box, {"value"} for an answer.
         attributes: Values by attribute id.
         confidence: How sure a model was, from 0 to 1.
@@ -142,6 +143,57 @@ def cuboid(
     """
     data = {"center": list(center), "size": list(size), "rotation": list(rotation)}
     return _label("cuboid", name, data, more)
+
+
+def table(
+    name: str,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    rows: Sequence[Sequence[str | None]] = (),
+    *,
+    row_lines: Sequence[float] | None = None,
+    column_lines: Sequence[float] | None = None,
+    header_rows: int = 0,
+    cells: Sequence[Mapping[str, Any]] | None = None,
+    page: int | None = None,
+    r: float = 0,
+    **more: Any,
+) -> Label:
+    """Return a table: its box as in box, and the texts of its cells, row by row.
+
+    row_lines and column_lines are where its rows and columns meet, in pixels from the top and the
+    left of the box. Without them all rows are as high, and all columns as wide. Cells that go over
+    several rows or columns need cells in place of rows: each a dict with row, column, row_span,
+    column_span, header ("column" or "row") and text, and together they fill the table. page counts
+    from 0, in documents.
+
+    >>> rows = [["Item", "Amount"], ["Paper", "12.00"]]
+    >>> prices = oa.table("Table", 40, 100, 300, 50, rows, column_lines=[220], header_rows=1)
+    >>> prices.data["row_lines"], prices.data["cells"][0]
+    ([25.0], {'row': 0, 'column': 0, 'header': 'column', 'text': 'Item'})
+    """
+    if cells is None:
+        if len({len(row) for row in rows}) != 1:
+            raise ValueError(
+                "every row of a table needs the same number of cells, and one at least"
+            )
+        cells = [
+            {"row": i, "column": j, "header": "column" if i < header_rows else None, "text": text}
+            for i, row in enumerate(rows)
+            for j, text in enumerate(row)
+        ]
+    many_rows = max(c["row"] + c.get("row_span", 1) for c in cells)
+    many_columns = max(c["column"] + c.get("column_span", 1) for c in cells)
+    data = {"x": x, "y": y, "w": w, "h": h, "r": r, "cells": [dict(c) for c in cells]}
+    data["row_lines"] = _between(row_lines, h, many_rows)
+    data["column_lines"] = _between(column_lines, w, many_columns)
+    return _label("table", name, data | ({} if page is None else {"page": page}), more)
+
+
+def _between(lines: Sequence[float] | None, size: float, parts: int) -> list[float]:
+    return list(lines) if lines is not None else [size * i / parts for i in range(1, parts)]
 
 
 def span(name: str, start: int, end: int, *, target: str | None = None, **more: Any) -> Label:

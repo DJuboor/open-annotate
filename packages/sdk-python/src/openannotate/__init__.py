@@ -27,6 +27,7 @@ from openannotate.labels import (
     relation,
     segment,
     span,
+    table,
 )
 from openannotate.resources import Dataset, Export, Item, Job, LabelSet, Model, Project, Task
 from openannotate.schema import Attribute, Class, Option, Question, Relation, Schema
@@ -68,4 +69,5 @@ __all__ = [
     "segment",
     "serve",
     "span",
+    "table",
 ]

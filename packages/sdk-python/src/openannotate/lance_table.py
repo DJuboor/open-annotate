@@ -200,12 +200,21 @@ def _mark_type(classes: list[dict[str, Any]], modality: str, types: dict[str, An
     text, number, whole = pa.string(), pa.float64(), pa.int64()
     numbers = pa.list_(number)
     point = pa.struct({"id": text, "x": number, "y": number, "visibility": whole})
+    covers = {"row": whole, "column": whole, "row_span": whole, "column_span": whole}
+    cell = pa.struct(covers | {"header": text, "text": text})
     shapes = {
         "bbox": {"box": numbers, "angle": number},
         "polygon": {"rings": pa.list_(pa.list_(numbers))},
         "polyline": {"line": pa.list_(numbers)},
         "keypoints": {"keypoints": pa.list_(point)},
         "mask": {"mask_size": pa.list_(whole), "mask_counts": text},
+        "table": {
+            "box": numbers,
+            "angle": number,
+            "row_lines": numbers,
+            "column_lines": numbers,
+            "cells": pa.list_(cell),
+        },
         "cuboid": {"center": numbers, "size": numbers, "rotation": numbers},
         "span": {"start": whole, "end": whole, "target": text},
         "segment": {"start_ms": whole, "end_ms": whole, "text": text},
@@ -235,6 +244,10 @@ def _shape(kind: str, data: dict[str, Any]) -> dict[str, Any]:
         case "bbox":
             box = [data[k] for k in ("x", "y", "w", "h")]
             return {"box": box, "angle": data.get("r") or 0.0} | page
+        case "table":
+            box = [data[k] for k in ("x", "y", "w", "h")]
+            grid = {k: data[k] for k in ("row_lines", "column_lines", "cells")}
+            return {"box": box, "angle": data.get("r") or 0.0} | grid | page
         case "polyline":
             return {"line": data["points"]} | page
         case "mask":

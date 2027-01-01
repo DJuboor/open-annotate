@@ -96,8 +96,8 @@ project.evaluate("my-model-v3")["accuracy"]
 ```
 
 People see them in the editor, correct them, and `evaluate` compares. There are functions for every
-kind of label: `box`, `polygon`, `line`, `keypoints`, `mask`, `cuboid`, `span`, `segment`,
-`relation` and `answer`.
+kind of label: `box`, `polygon`, `line`, `keypoints`, `mask`, `cuboid`, `table`, `span`,
+`segment`, `relation` and `answer`.
 
 ## A Lance table, and labels as its columns
 
