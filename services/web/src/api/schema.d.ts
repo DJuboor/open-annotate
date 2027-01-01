@@ -6758,6 +6758,11 @@ export interface components {
              * @default false
              */
             by_example?: boolean;
+            /**
+             * Sentences
+             * @description detect: the model that gets names of SENTENCE_WORDS words or more, such as "the person holding an umbrella", when the server has one that reads them as sentences
+             */
+            sentences?: string | null;
             /** Model */
             model: string;
             /** License */
@@ -9560,8 +9565,16 @@ export interface components {
             ] | null;
             /** @description Where it stands in a text or a chat */
             span: components["schemas"]["Span"] | null;
-            /** Confidence */
-            confidence: number;
+            /**
+             * Confidence
+             * @description null from a model that gives no score. Then a limit does nothing
+             */
+            confidence: number | null;
+            /**
+             * Model
+             * @description What found it: a model server can have one for names and one for sentences
+             */
+            model: string | null;
         };
         /**
          * FullTask
@@ -14722,6 +14735,11 @@ export interface components {
              * @description It finds things by words, so they can be tried here. See GET /projects/{project_id}/words/pictures, and /words/texts for texts and chats
              */
             takes_words: boolean;
+            /**
+             * Sentences
+             * @description The model of it that reads words as a sentence when there are three or more. Without one, it only looks for what the words are called
+             */
+            sentences: string | null;
             /**
              * Looks A Second
              * @description How many frames of each second of a video it looks at to find objects, before they are followed in between. null for everything else
