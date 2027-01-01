@@ -4,8 +4,8 @@
  * The places stay in the graphics card. A point has one byte for its color, a number in a palette,
  * and one byte of flags, so coloring a million points differently sends one megabyte and no more.
  *
- * A frame has three passes. The first counts the points into a texture of half the size of the
- * window and blurs it, which costs the same for any number of points except for counting them. The
+ * A frame has three passes. The first counts the points into a texture smaller than the window and
+ * blurs it, which costs the same for any number of points except for counting them. The
  * second draws the ground and its outlines from that. The third draws the points, those that are
  * marked or selected last. The first is left out while the picture it made still fits.
  */
@@ -33,8 +33,11 @@ const MANY = 150_000;
 const MANY_ON_PHONE = 20_000;
 const coarse = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
-/** Pixels of the window for one of the density texture. */
-const COARSER = 2;
+/**
+ * Pixels of the window for a cell of the density. A wide blur hides larger cells. Without a graphics
+ * card it takes most of the time of a picture, and cells twice as wide cost an eighth.
+ */
+const cellFor = (spread: number) => (spread < 16 ? 2 : 4);
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -71,13 +74,14 @@ void nowhere() { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; }
 /** Shares every point between the four texels around it, so that it does not jump from one to the next. */
 const COUNT_POINTS = `${PLACE}
 uniform vec2 texels;
+uniform float cell;
 flat out vec2 part;
 flat out vec3 weight;
 void main() {
   part = vec2(0.);
   weight = vec3(is(${FADED}u) ? .1 : 1., is(${MARKED}u) ? 1. : 0., is(${SELECTED}u) ? 1. : 0.) * presence();
   if (is(${HIDDEN}u)) { nowhere(); return; }
-  vec2 at = where() / ${COARSER}. + texels * .5 - .5;
+  vec2 at = where() / cell + texels * .5 - .5;
   part = fract(at);
   gl_Position = vec4((floor(at) + 1.) / texels * 2. - 1., 0., 1.);
   gl_PointSize = 2.;
@@ -254,6 +258,7 @@ interface Drawn {
   readonly view: View;
   readonly width: number;
   readonly height: number;
+  readonly cell: number;
 }
 
 export interface Sets {
@@ -556,15 +561,17 @@ export class Renderer {
     const { count, blur, fields, nothing } = this.made!;
     // Around the window as well: points just outside of it matter inside, and the view can move.
     const margin = this.shown > MANY ? 280 : 120;
-    const width = Math.ceil((size.width + 2 * margin) / COARSER);
-    const height = Math.ceil((size.height + 2 * margin) / COARSER);
-    if (this.drawn?.width !== width * COARSER || this.drawn.height !== height * COARSER) {
+    const cell = cellFor(spread);
+    const width = Math.ceil((size.width + 2 * margin) / cell);
+    const height = Math.ceil((size.height + 2 * margin) / cell);
+    const { drawn } = this;
+    if (drawn?.cell !== cell || drawn.width !== width * cell || drawn.height !== height * cell) {
       for (const { texture } of fields) {
         gl.bindTexture(gl.TEXTURE_2D, texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
       }
     }
-    this.drawn = { view, width: width * COARSER, height: height * COARSER };
+    this.drawn = { view, width: width * cell, height: height * cell, cell };
     gl.viewport(0, 0, width, height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fields[0].target);
     gl.clearColor(0, 0, 0, 1);
@@ -573,12 +580,13 @@ export class Renderer {
     gl.blendFunc(gl.ONE, gl.ONE);
     this.bindPoints(count, view, blend);
     gl.uniform2f(count.at("texels"), width, height);
+    gl.uniform1f(count.at("cell"), cell);
     gl.drawArrays(gl.POINTS, 0, this.drawnNow(blend));
 
     gl.disable(gl.BLEND);
     gl.useProgram(blur.program);
     gl.bindVertexArray(nothing);
-    gl.uniform1f(blur.at("spread"), spread / COARSER);
+    gl.uniform1f(blur.at("spread"), spread / cell);
     for (const [from, to, x, y] of [
       [fields[0], fields[1], 1 / width, 0],
       [fields[1], fields[0], 0, 1 / height],
