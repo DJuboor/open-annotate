@@ -9,6 +9,8 @@ import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
 import type { Choice } from "../panels/answerKeys";
 import type { Option } from "../panels/Choices";
+import { Faces, namesOf } from "./Faces";
+import { type Said, whoSaid } from "./others";
 
 interface Look {
   /** The keys belong to it now, so it shows them. */
@@ -16,7 +18,20 @@ interface Look {
   /** A model chose it, and nobody has said yet that it is right. */
   suggested?: boolean;
   disabled?: boolean;
+  /** What everybody else answered. */
+  said?: Said[];
 }
+
+/** What an option means, and who chose it. */
+const about = (meaning: ReactNode, who: Said[]): ReactNode =>
+  who.length && meaning ? (
+    <span className="grid gap-1">
+      <span>{meaning}</span>
+      <span>{namesOf(who)}</span>
+    </span>
+  ) : (
+    meaning || namesOf(who)
+  );
 
 const FRAME = "rounded-[10px] border border-line-2 bg-surface";
 const PRESS =
@@ -43,20 +58,25 @@ export function Segments({
   numbered,
   suggested,
   disabled,
+  said,
+  most = 3,
   className,
 }: Look & {
   choices: (Choice & { title?: string | null })[];
   value: unknown;
   onPick: (value: Choice["value"] | null) => void;
   labelOf?: (choice: Choice) => ReactNode;
+  /** How many faces fit into one of them. */
+  most?: number;
   className?: string;
 }) {
   return (
     <div className={cn(FRAME, "flex", className)}>
       {choices.map((c) => {
         const pressed = value === c.value;
+        const who = whoSaid(said, c.value);
         return (
-          <Tooltip key={c.name} content={c.title}>
+          <Tooltip key={c.name} content={about(c.title, who)}>
             <button
               type="button"
               aria-pressed={pressed}
@@ -65,13 +85,19 @@ export function Segments({
               onClick={() => onPick(pressed ? null : c.value)}
               className={cn(
                 PRESS,
-                "relative flex min-h-8 min-w-0 flex-auto items-center justify-center not-first:border-line-2 not-first:border-l px-2 py-1 text-center font-[540] leading-tight first:rounded-l-[9px] last:rounded-r-[9px] pointer-coarse:min-h-11",
+                "relative flex min-h-8 min-w-0 flex-auto flex-col items-center justify-center not-first:border-line-2 not-first:border-l px-2 py-1 text-center font-[540] leading-tight first:rounded-l-[9px] last:rounded-r-[9px] pointer-coarse:min-h-11",
                 "aria-pressed:bg-accent aria-pressed:text-on-accent",
                 suggested && SUGGESTED,
               )}
             >
               {numbered && c.key && c.key !== c.name && <Corner>{c.key}</Corner>}
               {labelOf(c)}
+              {/* As tall where nobody chose it, so that the answers stay on one line. */}
+              {said && (
+                <span className="mt-1 h-4">
+                  <Faces of={who} most={most} />
+                </span>
+              )}
             </button>
           </Tooltip>
         );
@@ -118,6 +144,7 @@ export function Options({
   numbered,
   suggested,
   disabled,
+  said,
 }: Look & {
   options: Option[];
   several: boolean;
@@ -137,8 +164,9 @@ export function Options({
     >
       {options.map((option, i) => {
         const pressed = chosen.includes(option.id);
+        const who = whoSaid(said, option.id);
         return (
-          <Tooltip key={option.id} content={meant ? null : option.description}>
+          <Tooltip key={option.id} content={about(meant ? null : option.description, who)}>
             <button
               type="button"
               aria-pressed={pressed}
@@ -171,6 +199,7 @@ export function Options({
                   </span>
                 )}
               </span>
+              <Faces of={who} className="h-5" />
             </button>
           </Tooltip>
         );
@@ -189,6 +218,7 @@ export function Marks({
   numbered,
   suggested,
   disabled,
+  said,
 }: Look & {
   options: Option[];
   several: boolean;
@@ -199,22 +229,26 @@ export function Marks({
 }) {
   return options.map((option, i) => {
     const pressed = chosen.includes(option.id);
+    const who = whoSaid(said, option.id);
     return (
-      <button
-        key={option.id}
-        type="button"
-        aria-pressed={pressed}
-        aria-label={`${option.name}, ${name}`}
-        disabled={disabled}
-        onClick={() => onPick(option.id)}
-        className={cn(
-          PRESS,
-          "grid min-h-7.5 place-items-center border-line border-t pointer-coarse:min-h-11",
-          suggested && pressed && "bg-accent-soft",
-        )}
-      >
-        <Mark pressed={pressed} several={several} digit={numbered ? digitOf(i) : undefined} />
-      </button>
+      <Tooltip key={option.id} content={namesOf(who)}>
+        <button
+          type="button"
+          aria-pressed={pressed}
+          aria-label={`${option.name}, ${name}`}
+          disabled={disabled}
+          onClick={() => onPick(option.id)}
+          className={cn(
+            PRESS,
+            "grid min-h-7.5 place-content-center place-items-center gap-1 border-line border-t pointer-coarse:min-h-11",
+            who.length > 0 && "py-1",
+            suggested && pressed && "bg-accent-soft",
+          )}
+        >
+          <Mark pressed={pressed} several={several} digit={numbered ? digitOf(i) : undefined} />
+          <Faces of={who} most={3} />
+        </button>
+      </Tooltip>
     );
   });
 }

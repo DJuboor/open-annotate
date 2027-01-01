@@ -204,6 +204,7 @@ export function Meter({ value, className }: { value: number; className?: string 
 // --- People and time -------------------------------------------------------------------------
 
 const AVATARS = {
+  xs: "size-4 text-[0.5rem]",
   sm: "size-5.5 text-[0.59375rem]",
   md: "size-7.5 text-micro",
   lg: "size-10 text-small",

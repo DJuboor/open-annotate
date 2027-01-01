@@ -31,7 +31,11 @@ afterEach(() => session.close());
 const Sheet = () => <AnswerSheet blocks={useBlocks()} />;
 
 /** What is asked about two responses. */
-function open(questions: Partial<Question>[], annotations: object[] = []): Flow {
+function open(
+  questions: Partial<Question>[],
+  annotations: object[] = [],
+  others: object[] = [],
+): Flow {
   const item = { responses: [{ id: "x" }, { id: "y" }] };
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
@@ -44,7 +48,7 @@ function open(questions: Partial<Question>[], annotations: object[] = []): Flow 
       label_schema: { questions },
       work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
       annotations,
-      others: [],
+      others,
       comments: [],
     } as unknown as Workspace,
   );
@@ -178,6 +182,42 @@ it("selects the old reason when the answer changes", () => {
 });
 
 const OPTION = { id: "instructions", name: "Following the instructions" };
+
+/** Given three people who do not agree, each answer shows who chose it, and a reason who gave it. */
+it("shows a reviewer who said what, at the answer itself", () => {
+  const said = (id: string, name: string, value: boolean, note: string) => {
+    const data = { value, note, target: "responses/x" };
+    const annotations = [{ id: `${id}-send`, class_id: "send", kind: "answer", data }];
+    return {
+      assignment_id: id,
+      stage: "annotate",
+      state: "submitted",
+      user: { name },
+      annotations,
+    };
+  };
+  open(
+    [{ id: "send", title: "Send it?", type: "boolean", scope: "response", explain: true }],
+    [],
+    [
+      said("1", "Ada Lind", true, "Short"),
+      said("2", "Bo Ruiz", false, "Wrong"),
+      said("3", "Cy Ek", true, "Short"),
+    ],
+  );
+  const answers = () =>
+    within(screen.getByRole("group", { name: "Send it? A" }))
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+  expect(answers()).toEqual(["YesALCE", "NoBR"]);
+  expect(screen.getByText(/People differ/)).toBeTruthy();
+  const reasons = () => screen.getAllByRole("listitem").map((r) => r.textContent);
+  expect(reasons()).toEqual(["ALCE“Short”", "BR“Wrong”"]);
+
+  act(() => session.compare("2"));
+  expect(answers()).toEqual(["Yes", "NoBR"]);
+  expect(reasons()).toEqual(["BR“Wrong”"]);
+});
 
 /** Given a question that was scrolled away, its key brings it back before it answers. */
 it("answers nothing that is not on the screen", () => {

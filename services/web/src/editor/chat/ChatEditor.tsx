@@ -8,7 +8,7 @@ import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, loadMarkdown, Sheet } from "@/ui";
+import { IconButton, loadMarkdown, Sheet, TextButton, Tooltip } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Classes, Compare, LabelList, Relations, Suggestions } from "../panels";
@@ -81,7 +81,12 @@ const ROOM_FOR_LIST = 880;
 /** A chat that is there already, to read and judge. */
 function GivenChat() {
   const session = useSession();
-  const { item, response_order, label_schema: schema } = useEditor((s) => s.workspace);
+  const {
+    item,
+    response_order,
+    label_schema: schema,
+    others: sets,
+  } = useEditor((s) => s.workspace);
   const marking = !!schema.classes?.length;
   const [base, clips] = useMemo(() => {
     const content = readContent(item.content);
@@ -184,6 +189,15 @@ function GivenChat() {
     onComparing: () => setComparing(!comparing),
   };
   const first = small || !hasPanel; // the texts have what stands on the sheet elsewhere
+  const several = sets.filter((s) => s.stage === "annotate").length > 1;
+  const agreement =
+    differing.size > 0 ? (
+      <Tooltip content="Next question people disagree on" keys="shift+n">
+        <TextButton onClick={() => flow.nextOf(differing)}>Go to what differs</TextButton>
+      </Tooltip>
+    ) : (
+      several && !marking && <span className="text-ink-3 text-small">They agree</span>
+    );
 
   return (
     <ChatProvider value={chat}>
@@ -219,11 +233,11 @@ function GivenChat() {
             <div className="flex min-h-0 flex-col overflow-y-auto" data-chat>
               {!small && <ShortReference inline className="border-b px-4 py-3" />}
               {!small && <Suggestions />}
-              {!small && <Compare />}
+              {!small && <Compare actions={agreement} />}
               {marking && <LabelDetails />}
               <Asked onList={openList} onTall={small ? setTall : undefined} />
               {small && <Suggestions />}
-              {small && <Compare />}
+              {small && <Compare actions={agreement} />}
               {marking && (
                 <>
                   {!small && <Classes digits={labeling} />}

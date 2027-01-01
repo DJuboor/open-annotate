@@ -11,6 +11,7 @@ import type { Question } from "../types";
 import { type Asked, turned } from "./content";
 import { useChat } from "./context";
 import { Segments } from "./controls";
+import type { Said } from "./others";
 import { useWords } from "./words";
 
 /**
@@ -23,6 +24,7 @@ export function Preference({
   suggested,
   disabled,
   numbered,
+  said,
   set,
 }: {
   question: Question;
@@ -31,6 +33,7 @@ export function Preference({
   disabled: boolean;
   /** The keys belong to it now, so it shows the digits. */
   numbered: boolean;
+  said?: Said[];
   set: (value: unknown) => void;
 }) {
   const { compared } = useWords();
@@ -58,6 +61,8 @@ export function Preference({
           </span>
         </span>
       )}
+      said={said?.map((s) => ({ ...s, value: turned(s.value as number, compared) }))}
+      className="[&>button]:flex-1"
       {...{ numbered, suggested, disabled }}
     />
   );

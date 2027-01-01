@@ -76,7 +76,8 @@ export interface Flag {
 function answerWhere(part: Part, answers: Answers, wanted: (f: Flag) => boolean): Flag | null {
   for (const asked of part.questions) {
     const value = answers.get(asked.key)?.value;
-    if (!isEmpty(value) && wanted({ asked, value })) return { asked, value };
+    const counts = !isEmpty(value) && isAsked(asked.question, answers, asked.target);
+    if (counts && wanted({ asked, value })) return { asked, value };
   }
   return null;
 }

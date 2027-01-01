@@ -138,9 +138,12 @@ what you leave alone is submitted as it is. **Remove all** deletes every suggest
 
 ## Reviewing
 
-Choose **Review** on **Home**. **Labels to review** shows what each person did, and **Start from
-this** continues from the labels of one of them. The number beside each answer says how many people
-chose it, and **What most said** takes the one with the most votes.
+Choose **Review** on **Home**. **Labels to review** names everybody who labeled the item. Click a
+name to see what that person did, and **Start from these** to continue from it. The number beside
+each answer says how many people chose it, and **What most said** takes the one with the most votes.
+
+In a chat, small faces stand at the answer that each person chose. **Go to what differs**
+(<kbd>Shift</kbd>+<kbd>N</kbd>) leads from one question that people answered differently to the next.
 
 Then choose **Accept**, or **Send back** and say what needs to change, and for whom if several people
 labeled the item. How reviews are set up is described in [Projects](projects.md#review).

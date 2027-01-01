@@ -18,7 +18,8 @@ import type { Question } from "../types";
 import type { Asked, Part } from "./content";
 import { useAnswers, useChat, useFocus, useLabeling } from "./context";
 import { Marks, Options, Segments } from "./controls";
-import { byAnswer, inWords, type Said, useOthers } from "./others";
+import { Faces, namesOf } from "./Faces";
+import { byAnswer, disputed, inWords, isPressed, type Said, useOthers } from "./others";
 import { isCriterion, scoreOf, scoreText, weightText } from "./score";
 import { Preference, Ranking, Verdict } from "./Verdict";
 import { useWords } from "./words";
@@ -111,9 +112,11 @@ function useLed(sheet: React.RefObject<HTMLElement | null>) {
     const find = (name: string) =>
       sheet.current?.querySelector<HTMLElement>(`[data-${name}="${CSS.escape(key)}"]`);
     const row = find("ask")?.closest("[data-row]");
+    // Before somebody does anything, what stands above it stays where it is.
+    const isInSight = !move && !small && row && row.getBoundingClientRect().top < innerHeight - 160;
     // On a phone there is mostly room for one, so it stands at the top.
-    if (row) bringIntoSight(row, small ? "start" : "nearest");
-    if (!move) return; // nobody has done anything yet
+    if (row && !isInSight) bringIntoSight(row, small ? "start" : "nearest");
+    if (!move) return;
     const field = write && find(write)?.querySelector<HTMLElement>("textarea, input");
     if (field) {
       field.focus({ preventScroll: true });
@@ -334,7 +337,7 @@ function Scores({ parts, criteria }: { parts: Part[]; criteria: Question[] }) {
   ));
 }
 
-/** What is known about a question at its place: the answer, and whether the keys are here. */
+/** What is known about a question at its place: the answers, and whether the keys are here. */
 function useAsked({ key }: { key: string }) {
   const { flow } = useChat();
   const readOnly = useEditor((s) => s.readOnly);
@@ -342,7 +345,9 @@ function useAsked({ key }: { key: string }) {
   const suggested = useEditor((s) => isSuggested(answer, s.labels));
   const focused = useFocus(() => flow.asked?.key === key);
   const labeling = useLabeling();
-  return { answer, suggested, disabled: readOnly, active: focused && !labeling && !readOnly };
+  const said = useOthers().get(key);
+  const active = focused && !labeling && !readOnly;
+  return { answer, suggested, said, disabled: readOnly, active };
 }
 
 /** The place of a question: a click anywhere in it gives it the keys. */
@@ -372,18 +377,21 @@ const isInARow = (question: Question): boolean => {
 };
 
 function Title({
-  question,
+  asked,
   saysOptional,
   className,
   children,
 }: {
-  question: Question;
+  /** The same question about one part or several. */
+  asked: Asked[];
   saysOptional: boolean;
   className?: string;
   /** What follows the words. */
   children?: ReactNode;
 }) {
+  const { question } = asked[0]!;
   const wrong = useProblems().some((p) => p.field.split("@")[0] === question.id);
+  const differ = disputed(useOthers(), asked).size > 0;
   return (
     <div className={cn("min-w-0", className)}>
       <p className={cn("text-pretty font-[560] leading-snug", wrong && "text-bad")}>
@@ -395,6 +403,12 @@ function Title({
           <span className="num whitespace-nowrap font-normal text-caption text-ink-3">
             {" "}
             {weightText(question.weight)}
+          </span>
+        )}
+        {differ && (
+          <span className="whitespace-nowrap font-[580] text-caption text-need-ink">
+            {" "}
+            People differ
           </span>
         )}
         {children}
@@ -437,7 +451,7 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
         )}
       >
         <Title
-          question={question}
+          asked={[asked]}
           saysOptional={saysOptional}
           className={cn(brief ? "flex-[1_1_10rem] pt-1.5" : !isScale(question) && "mb-1.5")}
         >
@@ -456,11 +470,11 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
 function Control({ asked, className }: { asked: Asked; className?: string }) {
   const { flow } = useChat();
   const { question, key } = asked;
-  const { answer, suggested, disabled, active } = useAsked(asked);
+  const { answer, suggested, disabled, active, said } = useAsked(asked);
   const [meant] = useMeant(question.options);
   const value = answer?.value;
   const set = (value: unknown) => flow.answer(asked, value);
-  const look = { suggested, disabled, numbered: active };
+  const look = { suggested, disabled, numbered: active, said };
   const options = question.options ?? [];
   const several = question.type === "multiselect";
 
@@ -490,7 +504,7 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
         className={className}
       />
     );
-  if (several || (question.type === "select" && options.length <= MOST)) {
+  if (isPressed(question)) {
     const chosen = ((several ? value : value != null && [value]) || []) as string[];
     return (
       <Options
@@ -517,9 +531,6 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
     </div>
   );
 }
-/** More options than this are found by typing. */
-const MOST = 20;
-
 /** The same question about several parts. */
 function AskEach({
   parts,
@@ -546,7 +557,7 @@ function AskEach({
   const options = question.options ?? [];
   const title = (
     <Title
-      question={question}
+      asked={row.filter((a) => a !== null)}
       saysOptional={saysOptional}
       className={isCells ? "flex-[1_1_11rem] pt-1" : "mb-1"}
     >
@@ -633,7 +644,7 @@ function AskEach({
 function Cell({ part, asked }: { part: Part; asked: Asked }) {
   const { flow } = useChat();
   const { question } = asked;
-  const { answer, suggested, disabled, active } = useAsked(asked);
+  const { answer, suggested, disabled, active, said } = useAsked(asked);
   return (
     <fieldset
       aria-label={`${question.title} ${part.name}`}
@@ -647,8 +658,10 @@ function Cell({ part, asked }: { part: Part; asked: Asked }) {
         onPick={(value) => flow.answer(asked, value)}
         suggested={suggested}
         disabled={disabled}
+        said={said}
+        most={2}
         className={cn(
-          "[&>button]:min-h-7.5 [&>button]:px-0 pointer-coarse:[&>button]:min-h-11",
+          "[&>button]:min-h-7.5 [&>button]:flex-1 [&>button]:px-0 pointer-coarse:[&>button]:min-h-11",
           active && "shadow-[0_0_0_3px_var(--accent-soft)] border-accent/50",
         )}
       />
@@ -660,7 +673,7 @@ function Cell({ part, asked }: { part: Part; asked: Asked }) {
 function Column({ part, asked }: { part: Part; asked: Asked }) {
   const { flow } = useChat();
   const { question } = asked;
-  const { answer, suggested, disabled, active } = useAsked(asked);
+  const { answer, suggested, disabled, active, said } = useAsked(asked);
   const value = answer?.value;
   const several = question.type === "multiselect";
   const options = question.options ?? [];
@@ -685,6 +698,7 @@ function Column({ part, asked }: { part: Part; asked: Asked }) {
         suggested={suggested}
         disabled={disabled}
         numbered={active}
+        said={said}
       />
     </div>
   );
@@ -716,8 +730,7 @@ function Below({ asked, letter, part }: { asked: Asked; letter?: string; part?: 
   const { flow } = useChat();
   const session = useSession();
   const { question, key, target } = asked;
-  const { answer, disabled } = useAsked(asked);
-  const others = useOthers().get(key);
+  const { answer, disabled, said } = useAsked(asked);
   const why = question.explain && answer;
   return (
     <>
@@ -742,7 +755,7 @@ function Below({ asked, letter, part }: { asked: Asked; letter?: string; part?: 
           />
         </div>
       )}
-      {others && <SaidByOthers asked={asked} said={others} mine={answer?.value} letter={letter} />}
+      {said && <SaidByOthers asked={asked} said={said} letter={why && letter ? "" : letter} />}
     </>
   );
 }
@@ -790,58 +803,51 @@ function Text({ asked, value }: { asked: Asked; value: string }) {
   );
 }
 
+/** What others wrote. Answers that can be pressed show themselves who chose them. */
 function SaidByOthers({
   asked,
   said,
-  mine,
   letter,
 }: {
   asked: Asked;
   said: Said[];
-  mine: unknown;
+  /** Whose column it is, or nothing but its space where the line above says so. */
   letter?: string;
 }) {
   const { letterOf, compared } = useWords();
-  const groups = byAnswer(said);
-  const people = byAnswer(said.filter((s) => !s.who.isModel));
-  const differ = asked.question.type !== "text" && people.length > 1;
+  const chosen = useEditor((s) => s.comparing);
+  const shown = chosen ? said.filter((s) => s.who.id === chosen) : said;
+  const answers = isPressed(asked.question)
+    ? []
+    : byAnswer(shown).map(({ value, said }) => ({
+        text: inWords(asked.question, value, letterOf, compared),
+        said,
+      }));
+  const reasons = reasonsOf(shown).map(([note, said]) => ({ text: `“${note}”`, said }));
+  if (!answers.length && !reasons.length) return null;
   return (
-    <div className="mt-2 flex gap-2.5 text-caption" data-others={differ ? "differ" : "agree"}>
-      {letter && <span className="w-3.5 shrink-0 font-[640] text-ink-2">{letter}</span>}
-      <div className="min-w-0 flex-1">
-        {differ && <p className="mb-1 font-[580] text-need-ink">People do not agree</p>}
-        <ul className="space-y-1">
-          {groups.map(({ value, said }) => (
-            <li key={JSON.stringify(value)}>
-              <p className="text-pretty text-ink-3">
-                <span
-                  className={cn(
-                    "whitespace-pre-wrap font-[560] text-ink-2",
-                    JSON.stringify(value) === JSON.stringify(mine) && "text-ink",
-                  )}
-                >
-                  {inWords(asked.question, value, letterOf, compared)}
-                </span>
-                {" · "}
-                {said.map((s) => s.who.name).join(", ")}
-              </p>
-              {reasonsOf(said).map(([note, names]) => (
-                <p key={note} className="mt-0.5 whitespace-pre-wrap text-ink-2">
-                  “{note}”{names.length < said.length && ` ${names.join(", ")}`}
-                </p>
-              ))}
-            </li>
-          ))}
-        </ul>
-      </div>
+    <div className="mt-2 flex gap-2.5 text-caption">
+      {letter !== undefined && (
+        <span className="w-3.5 shrink-0 font-[640] text-ink-2">{letter}</span>
+      )}
+      <ul className="min-w-0 flex-1 space-y-1">
+        {[...answers, ...reasons].map(({ text, said }) => (
+          <li key={text} className="flex items-start gap-1.5" title={namesOf(said)}>
+            <Faces of={said} className="mt-0.5" />
+            <span className="min-w-0 flex-1 whitespace-pre-wrap text-pretty text-ink-2">
+              {text}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 /** Every reason once, with the people who gave it. */
-function reasonsOf(said: Said[]): [note: string, names: string[]][] {
-  const reasons = new Map<string, string[]>();
-  for (const { note, who } of said)
-    if (note) reasons.set(note, [...(reasons.get(note) ?? []), who.name]);
+function reasonsOf(said: Said[]): [note: string, said: Said[]][] {
+  const reasons = new Map<string, Said[]>();
+  for (const one of said)
+    if (one.note) reasons.set(one.note, [...(reasons.get(one.note) ?? []), one]);
   return [...reasons];
 }
