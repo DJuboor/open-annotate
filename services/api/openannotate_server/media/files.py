@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import re
 import secrets
+import tempfile
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -255,6 +256,22 @@ class Source:
         else:
             async with _client() as client, _relay(partial(_from_web, client, self._uri)) as link:
                 yield link
+
+
+@contextlib.asynccontextmanager
+async def temporary_folder(prefix: str) -> AsyncIterator[Path]:
+    """Provide an empty folder, which is removed afterwards.
+
+    Threads make and remove it. A busy disk takes milliseconds for that, which every request would
+    wait for while many files are processed.
+    """
+    folder = await asyncio.to_thread(
+        partial(tempfile.TemporaryDirectory, prefix=prefix, ignore_cleanup_errors=True)
+    )
+    try:
+        yield Path(folder.name)
+    finally:
+        await asyncio.to_thread(folder.cleanup)
 
 
 async def _write(chunks: AsyncIterator[Any], path: Path) -> None:

@@ -190,7 +190,14 @@ from openannotate_server.labels import Modality
 from openannotate_server.media.documents import measure_pdf, measure_text
 from openannotate_server.media.drives import measure_drive, measure_with_picture
 from openannotate_server.media.ffmpeg import cut_video, measure_audio, measure_video
-from openannotate_server.media.files import Measured, Source, Unreachable, Unreadable, checksum_of
+from openannotate_server.media.files import (
+    Measured,
+    Source,
+    Unreachable,
+    Unreadable,
+    checksum_of,
+    temporary_folder,
+)
 from openannotate_server.media.images import measure_image, needs_parts, picture_for_text
 from openannotate_server.media.pointclouds import measure_pointcloud
 from openannotate_server.media.series import measure_series
@@ -515,9 +522,9 @@ async def _process(item_id: uuid.UUID, *, last_try: bool) -> str:
         return "skipped"
     item, connection = row
     try:
-        with tempfile.TemporaryDirectory(prefix="oa-media-", ignore_cleanup_errors=True) as folder:
+        async with temporary_folder("oa-media-") as folder:
             source = Source(item.uri, connection)
-            measured = await _measure(item, source, connection, Path(folder))
+            measured = await _measure(item, source, connection, folder)
             await _save(item, measured.values | {"state": ItemState.READY}, measured.files)
         return "ready"
     except Unreadable as exc:

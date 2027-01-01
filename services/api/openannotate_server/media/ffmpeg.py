@@ -66,6 +66,10 @@ _SOUND = "#00929e"  # seen on light and on dark
 
 # Each conversion already uses several processors.
 _converting = asyncio.Semaphore(max((os.cpu_count() or 1) // 4, 1))
+# Recordings that are measured at once. Each starts two or three programs, which holds up the
+# requests that this process answers: by 80 to 110 ms with 32 at once, and by 8 ms with 6, which
+# are nearly as fast.
+_measuring = asyncio.Semaphore(max((os.cpu_count() or 1) // 2, 1))
 
 
 def _input(address: str) -> list[str]:
@@ -436,7 +440,7 @@ async def _waveform(
             samples += len(chunk)
             data = rest + chunk
             whole = len(data) - len(data) % piece
-            found.append(_peaks(data[:whole], channels))
+            found.append(await asyncio.to_thread(_peaks, data[:whole], channels))
             rest = data[whole:]
         if rest:
             found.append(_peaks(rest.ljust(piece, b"\0"), channels))
@@ -444,14 +448,8 @@ async def _waveform(
         await process.wait()
     if process.returncode or not samples:
         raise _error(stderr, media_type)
-    all_together, *each = np.concatenate(found, axis=1)
-    loudest = int(np.abs(all_together.astype(int)).max())
-    is_quiet = loudest < _QUIET
-    written = [_stretched(all_together, 256) if is_quiet else (all_together >> 8).astype(np.int8)]
-    if each and _are_apart(each):
-        written += [_stretched(one, 8) for one in each]
-    path.write_bytes(b"".join(one.tobytes() for one in written))
-    return path, round(samples / frame / _PEAKS_RATE * 1000), max(1, len(written) - 1)
+    apart = await asyncio.to_thread(_write_peaks, found, path)
+    return path, round(samples / frame / _PEAKS_RATE * 1000), apart
 
 
 def _peaks(data: bytes, channels: int) -> NDArray[np.int16]:
@@ -461,6 +459,18 @@ def _peaks(data: bytes, channels: int) -> NDArray[np.int16]:
         mixed = values.mean(axis=2, keepdims=True).astype(np.int16)
         values = np.concatenate([mixed, values], axis=2)
     return np.stack([values.min(axis=1), values.max(axis=1)], axis=2).swapaxes(0, 1)
+
+
+def _write_peaks(found: list[NDArray[np.int16]], path: Path) -> int:
+    """Write the peaks of a recording, and return how many channels sound different."""
+    all_together, *each = np.concatenate(found, axis=1)
+    loudest = int(np.abs(all_together.astype(int)).max())
+    is_quiet = loudest < _QUIET
+    written = [_stretched(all_together, 256) if is_quiet else (all_together >> 8).astype(np.int8)]
+    if each and _are_apart(each):
+        written += [_stretched(one, 8) for one in each]
+    path.write_bytes(b"".join(one.tobytes() for one in written))
+    return max(1, len(written) - 1)
 
 
 def _are_apart(channels: Sequence[NDArray[np.int16]]) -> bool:
@@ -533,17 +543,20 @@ async def measure_audio(address: str, media_type: str, folder: Path) -> Measured
     Raises:
         Unreadable: If the file has no sound, is damaged, or ffmpeg is missing.
     """
-    probe = await _probe(address, media_type)
-    if probe.audio is None:
-        raise Unreadable("There is no sound in this file")
-    channels = int(probe.audio["channels"])
-    peaks, duration_ms, apart = await _waveform(
-        *(address, probe.audio, folder, media_type),
-        channels=channels if channels <= _MOST_CHANNELS else 1,
-    )
-    files = {"peaks_key": peaks, "thumb_key": _picture(peaks, apart, folder)}
-    plays = probe.audio["codec_name"] in _AUDIO_CODECS.get(probe.format, ())
-    if not plays or not await _seeks_exactly(address, probe, duration_ms, media_type):
+    async with _measuring:
+        probe = await _probe(address, media_type)
+        if probe.audio is None:
+            raise Unreadable("There is no sound in this file")
+        channels = int(probe.audio["channels"])
+        peaks, duration_ms, apart = await _waveform(
+            *(address, probe.audio, folder, media_type),
+            channels=channels if channels <= _MOST_CHANNELS else 1,
+        )
+        picture = await asyncio.to_thread(_picture, peaks, apart, folder)
+        files = {"peaks_key": peaks, "thumb_key": picture}
+        is_known = probe.audio["codec_name"] in _AUDIO_CODECS.get(probe.format, ())
+        plays = is_known and await _seeks_exactly(address, probe, duration_ms, media_type)
+    if not plays:
         copy = files["view_key"] = folder / "view.m4a"
         rate = min(int(probe.audio["sample_rate"]), 48_000)
         channels = min(channels, max(2, min(apart, 8)))

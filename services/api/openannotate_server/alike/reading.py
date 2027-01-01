@@ -1,7 +1,6 @@
 """Turning an item into its vector in one of the ways, with the models inside this server."""
 
 import asyncio
-import tempfile
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,7 +13,7 @@ from openannotate_server.alike import Way, embedder, shape, sound, speech, views
 from openannotate_server.alike.running import AT_ONCE, each, together
 from openannotate_server.labels import Modality
 from openannotate_server.media.drives import middle_scan
-from openannotate_server.media.files import Source, Unreadable
+from openannotate_server.media.files import Source, Unreadable, temporary_folder
 from openannotate_server.media.series import channels_in
 from openannotate_server.models import Item, StorageConnection
 from openannotate_server.storage import UPLOADS, own
@@ -97,8 +96,8 @@ def _source(item: Item, connection: StorageConnection | None) -> Source:
 @asynccontextmanager
 async def _on_disk(item: Item) -> AsyncIterator[Path]:
     """Provide the copy of an item as a file."""
-    with tempfile.TemporaryDirectory(prefix="oa-read-", ignore_cleanup_errors=True) as folder:
-        yield await _source(item, None).on_disk(Path(folder))
+    async with temporary_folder("oa-read-") as folder:
+        yield await _source(item, None).on_disk(folder)
 
 
 def _in_parts(path: Path) -> list[Image.Image]:
