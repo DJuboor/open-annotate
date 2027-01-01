@@ -192,6 +192,11 @@ def test_a_recording_with_a_video_beside_it(client, name, tmp_path):
     [item] = data.wait().items()
     assert (item.key, item.modality, item.state) == ("walk.csv", "series", "ready")
     assert "beside" not in item.metadata
+    table = tmp_path / "walks.jsonl"  # the same in a table, which names what lies next to it
+    table.write_text(json.dumps({"url": "walk.csv", "beside": [camera | {"uri": "front.mp4"}]}))
+    data = client.datasets.create(f"{name} table")
+    assert data.add(table, progress=False).created == 1
+    assert [(i.key, i.state) for i in data.wait().items()] == [("walk.csv", "ready")]
 
 
 def test_a_folder_with_scans(client, name, tmp_path):

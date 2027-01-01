@@ -190,6 +190,8 @@ def add(
 
     added = Added()
     about = dict(metadata or {})
+    if (recordings := _with_cameras(things)) is not None:
+        things = recordings
     if (table := lance_table.table_in(things)) is not None:
         found = lance_table.columns_of(table, columns or {})
         rows = lance_table.rows(table, found, added.notes)
@@ -228,6 +230,33 @@ def add(
             _add_rows(dataset, rest, named, about, added, replace, workers, bar, modality)
     added.warn()
     return added
+
+
+def _with_cameras(things: Any) -> list[dict[str, Any]] | None:
+    """Return the rows of a JSON Lines file whose recordings have videos beside them.
+
+    Their files lie where the table is, which can be anywhere on this computer.
+    """
+    if not isinstance(things, str | Path) or not str(things).lower().endswith(
+        (".jsonl", ".ndjson")
+    ):
+        return None
+    if not _is_here(things):
+        return None
+    with Path(things).open(encoding="utf-8") as lines:
+        first = next((line for line in lines if line.strip()), "")
+        if '"beside"' not in first:
+            return None
+        rows = [json.loads(line) for line in chain([first], lines) if line.strip()]
+    here = Path(things).parent
+    for row in rows:
+        row["file"] = row.pop("file", None) or row.pop("url", None) or row.pop("uri", None)
+        if "id" not in row:
+            row.setdefault("key", row["file"])
+        for place, name in ((row, "file"), *((one, "uri") for one in row.get("beside", ()))):
+            if (here / str(place.get(name))).is_file():
+                place[name] = str(here / place[name])
+    return rows
 
 
 def _is_here(name: str | Path, *, in_list: bool = False) -> bool:
