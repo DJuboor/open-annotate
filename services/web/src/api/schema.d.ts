@@ -4733,6 +4733,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Written Names
+         * @description List what stretches of time are called in this project, those used in most items first.
+         *
+         *     Editors offer them, so that the same step has the same name in every recording.
+         */
+        get: operations["list_written_names"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/claim": {
         parameters: {
             query?: never;
@@ -8042,6 +8064,11 @@ export interface components {
              */
             leave_out_if?: string | null;
             /**
+             * Keep If
+             * @description Id of a yes or no question about the whole item, such as whether an episode is a good example. Where the answer is no, lerobot leaves the episode out
+             */
+            keep_if?: string | null;
+            /**
              * Min Votes
              * @description How many people at least must have preferred the better response of a pair in trl_preference
              * @default 0
@@ -8345,6 +8372,11 @@ export interface components {
              * @default []
              */
             tags?: string[];
+            /**
+             * Limit
+             * @description Episodes to take of a dataset of LeRobot
+             */
+            limit?: number | null;
         };
         /**
          * FinderOut
@@ -9190,6 +9222,9 @@ export interface components {
         /**
          * HuggingFaceImport
          * @description Rows of a public dataset on the Hugging Face Hub.
+         *
+         *     One of LeRobot needs its name and nothing else. Every episode becomes an item with the videos of
+         *     its cameras beside it, which stay on the Hub, and limit counts episodes.
          */
         HuggingFaceImport: {
             /**
@@ -10507,6 +10542,36 @@ export interface components {
              * @description The points that have it too but the code of another, as in a filter
              */
             also?: string | null;
+        };
+        /**
+         * LeRobotImport
+         * @description A dataset of LeRobot, in version 2.1 or 3, whose files were uploaded one by one.
+         *
+         *     One on the Hub, in a bucket or in a ZIP is recognized by the other sources.
+         */
+        LeRobotImport: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            source: "lerobot";
+            /**
+             * Name
+             * @description What its items begin with
+             */
+            name: string;
+            /**
+             * Files
+             * @description The uri of every upload by its path in the dataset, such as "meta/info.json". Videos and tables of episodes that are not imported can be missing
+             */
+            files: {
+                [key: string]: string;
+            };
+            /**
+             * Limit
+             * @description Only the first episodes
+             */
+            limit?: number | null;
         };
         /**
          * LearnedClass
@@ -17746,6 +17811,18 @@ export interface components {
             comments: components["schemas"]["CommentOut"][];
         };
         /**
+         * WrittenName
+         * @description What people called a stretch of time, and in how many items.
+         */
+        WrittenName: {
+            /** Class Id */
+            class_id: string;
+            /** Text */
+            text: string;
+            /** Count */
+            count: number;
+        };
+        /**
          * AcceptIn
          * @description Which suggestions become final without a person.
          */
@@ -17864,6 +17941,11 @@ export interface components {
              * @description Why nothing can be imported this way
              */
             problem: string | null;
+            /**
+             * Episodes
+             * @description How many a dataset of LeRobot has
+             */
+            episodes?: number | null;
             /**
              * Configs
              * @description Splits by config on the Hub
@@ -21180,7 +21262,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BucketImport"] | components["schemas"]["FileImport"] | components["schemas"]["HuggingFaceImport"] | components["schemas"]["TraceImport"] | components["schemas"]["ScanImport"];
+                "application/json": components["schemas"]["BucketImport"] | components["schemas"]["FileImport"] | components["schemas"]["HuggingFaceImport"] | components["schemas"]["LeRobotImport"] | components["schemas"]["TraceImport"] | components["schemas"]["ScanImport"];
             };
         };
         responses: {
@@ -21224,7 +21306,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BucketImport"] | components["schemas"]["FileImport"] | components["schemas"]["HuggingFaceImport"] | components["schemas"]["TraceImport"] | components["schemas"]["ScanImport"];
+                "application/json": components["schemas"]["BucketImport"] | components["schemas"]["FileImport"] | components["schemas"]["HuggingFaceImport"] | components["schemas"]["LeRobotImport"] | components["schemas"]["TraceImport"] | components["schemas"]["ScanImport"];
             };
         };
         responses: {
@@ -29588,6 +29670,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Likely"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_written_names: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenName"][];
                 };
             };
             /** @description Something in the request is not valid */

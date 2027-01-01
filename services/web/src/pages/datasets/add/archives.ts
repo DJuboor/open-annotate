@@ -35,11 +35,33 @@ async function inside({ path, file }: FoundFile) {
     .map(([name, read]) => ({ path: name.startsWith(folder) ? name : folder + name, read }));
 }
 
+const MOST = 4e9; // bytes that fit into a ZIP archive
+
+/**
+ * The folder of a dataset of LeRobot as one archive, because its tables and videos mean something
+ * only together. Returns null for other files.
+ */
+async function asRobots(files: FoundFile[]): Promise<FoundFile | null> {
+  const info = files.find((f) => /(^|\/)meta\/info\.json$/.test(f.path));
+  if (!info || !/"codebase_version"/.test(await info.file.text())) return null;
+  const folder = info.path.slice(0, -"meta/info.json".length);
+  const own = files.filter((f) => f.path.startsWith(folder) && !/\/\./.test(`/${f.path}`));
+  const name = nameOf(folder.slice(0, -1)) || "episodes";
+  if (own.reduce((sum, f) => sum + f.file.size, 0) > MOST)
+    throw new Error(
+      `${name} has more than 4 GB. Add it with the command line: openannotate upload ${name} --to NAME`,
+    );
+  const parts = own.map((f) => ({ ...f, path: f.path.slice(folder.length) }));
+  return { path: `${name}.zip`, file: new File([await pack(parts)], `${name}.zip`) };
+}
+
 /**
  * Opens archives that hold nothing but tables or more archives, as Kaggle packs them. One with
  * tables only stays closed when it is alone, because the server reads these together.
  */
 export async function opened(files: FoundFile[]): Promise<FoundFile[]> {
+  const robots = await asRobots(files);
+  if (robots) return [robots];
   const all = await Promise.all(
     files.map(async (one) => {
       const packed = isArchive(one) ? await inside(one) : [];

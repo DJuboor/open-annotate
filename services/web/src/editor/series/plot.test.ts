@@ -4,6 +4,7 @@ import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
 import type { Label, Workspace } from "../types";
 import { Canvas } from "./canvas";
+import { nextBegins } from "./cut";
 import { Plot } from "./plot";
 
 vi.mock("@/lib/theme", () => ({ cssColor: () => "#888888" }));
@@ -191,4 +192,42 @@ it("selects all labels, and goes on after the last one of somebody who comes bac
   expect(plot.now).toBe(3500);
   plot.selectAll();
   expect([...session.state.selected]).toEqual(["l1", "l3", "l7"]);
+});
+
+it("cuts a recording into steps with one key each, without gaps", async () => {
+  const { session, plot, said } = await open();
+  for (const [at, name] of [
+    [200, "reach"],
+    [3000, "grasp"],
+    [5000, "lift"],
+  ] as const) {
+    // biome-ignore format: a table
+    plot.seek(at);
+    const id = nextBegins(plot)!;
+    const { data } = session.state.labels.get(id) as Extract<Label, { kind: "segment" }>;
+    session.update(id, { data: { ...data, text: name } });
+  }
+  expect(said()).toEqual(["wake 0-3", "wake 3-5", "wake 5-10"]);
+  expect(plot.segments.map((s) => s.text)).toEqual(["reach", "grasp", "lift"]);
+  plot.seek(4000);
+  nextBegins(plot);
+  expect(said()).toEqual(["wake 0-3", "wake 3-4", "wake 4-5", "wake 5-10"]);
+  session.undo();
+  expect(said()).toEqual(["wake 0-3", "wake 3-5", "wake 5-10"]);
+});
+
+it("moves the edge that two stretches share as one, and only one of them with Alt", async () => {
+  const { session, plot, drag, said } = await open();
+  await drag(100, 200);
+  await drag(203, 300);
+  expect(said()).toEqual(["wake 1-2", "wake 2-3"]);
+  await drag(202, 150); // the start of the second, which is selected
+  expect(said()).toEqual(["wake 1-1.5", "wake 1.5-3"]);
+  await drag(152, 40); // what touches it never goes away
+  expect(said()).toEqual(["wake 1-1.01", "wake 1.01-3"]);
+  session.undo();
+  plot.nudge("start", 10);
+  expect(said()).toEqual(["wake 1-1.6", "wake 1.6-3"]);
+  await drag(162, 200, 150, { altKey: true });
+  expect(said()).toEqual(["wake 1-1.6", "wake 2-3"]);
 });

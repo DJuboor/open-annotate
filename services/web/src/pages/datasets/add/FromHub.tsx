@@ -6,6 +6,7 @@ import { Button, Field, Input, LoadError, Notice, Select } from "@/ui";
 import { kindsIn } from "../words";
 import { Intro, type WayProps } from "./AddData";
 import { Columns } from "./Columns";
+import { Episodes, episodesIn, importEpisodes } from "./Episodes";
 import {
   Examples,
   type Import,
@@ -29,6 +30,7 @@ export function FromHub({ dataset }: WayProps) {
   const [asked, setAsked] = useState<{ repo: string; config: string; split: string } | null>(null);
   const [columns, setColumns] = useState<Record<string, string>>({});
   const [limit, setLimit] = useState("1000");
+  const [episodes, setEpisodes] = useState<string | null>(null);
   const importing = useImport();
   const wanted: Import | null = asked && { source: "huggingface", ...asked, columns, limit: 1 };
   const {
@@ -44,20 +46,26 @@ export function FromHub({ dataset }: WayProps) {
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
-  const most = Math.min(Math.max(Math.floor(Number(limit)) || 0, 0), 1_000_000);
+  const robots = preview?.episodes ?? null;
+  const most =
+    robots === null
+      ? Math.min(Math.max(Math.floor(Number(limit)) || 0, 0), 1_000_000)
+      : episodesIn(episodes, robots);
   if (importing.job) return <ImportResult job={importing.job} onAgain={importing.again} />;
   const isShown = !!asked && !!preview;
   const configs = preview?.configs ?? {};
   return (
     <div>
       <Intro title="Hugging Face Hub">
-        Copies rows of a public dataset. Pictures and sound are copied as well.
+        Copies rows of a public dataset. Pictures and sound are copied as well. A dataset of LeRobot
+        comes in as episodes, whose videos stay on the Hub.
       </Intro>
       <form
         className="flex max-w-xl items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           setColumns({});
+          setEpisodes(null);
           setAsked({ repo: repoIn(typed), config: "default", split: "train" });
         }}
       >
@@ -123,6 +131,7 @@ export function FromHub({ dataset }: WayProps) {
                   </Field>
                 </div>
               )}
+              {robots !== null && <Episodes all={robots} typed={episodes} onChange={setEpisodes} />}
               {preview.columns.length > 0 && (
                 <>
                   <p className="num font-[620] text-heading">
@@ -155,7 +164,9 @@ export function FromHub({ dataset }: WayProps) {
                     })
                   }
                 >
-                  Import {most === 1 ? "1 row" : `up to ${count(most)} rows`}
+                  {robots !== null
+                    ? importEpisodes(most)
+                    : `Import ${most === 1 ? "1 row" : `up to ${count(most)} rows`}`}
                 </Button>
               )}
             </>

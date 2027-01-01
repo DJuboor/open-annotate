@@ -10,6 +10,7 @@ import { FAMILY, shortened } from "../names";
 import { isSuggestion } from "../types";
 import { reading } from "./axis";
 import type { Clock } from "./copy";
+import { withTouching } from "./cut";
 import { channelsOf, type Plot } from "./plot";
 import { ahead, isFine, Trace, type Visible, visible } from "./trace";
 
@@ -421,7 +422,12 @@ export class Canvas {
   }
 
   private rangeOf(segment: Segment): Range {
-    return this.drag?.segment?.id === segment.id ? this.drag.range : segment;
+    const { drag, plot } = this;
+    if (!drag?.segment || !drag.moved) return segment;
+    const isAlone = drag.at.alt || drag.part === "body";
+    if (isAlone) return drag.segment.id === segment.id ? drag.range : segment;
+    const { range, others } = withTouching(plot, drag.segment, drag.range);
+    return drag.segment.id === segment.id ? range : (others.get(segment.id) ?? segment);
   }
 
   /** The segments of a strip that are in view, with their numbers. */
@@ -632,7 +638,7 @@ export class Canvas {
           theirs: n > 0,
         };
         const color = this.colorOf(segment.label.class_id);
-        const name = names.get(segment.label.class_id) ?? "";
+        const name = segment.text || (names.get(segment.label.class_id) ?? "");
         if (range.end > range.start) {
           drawBlock(ctx, view, width, range, name, color, top, this.row, look, colors);
           return;
@@ -976,7 +982,7 @@ export class Canvas {
       return plot.inParts.markOver(range);
     }
     if (!segment) return void plot.add(range);
-    plot.setTimes(segment, range);
+    plot.setTimes(segment, range, undefined, drag.at.alt);
     if (!plot.session.isDone(segment.id)) plot.session.select([segment.id]);
   };
 

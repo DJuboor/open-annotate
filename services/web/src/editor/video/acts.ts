@@ -32,6 +32,8 @@ export interface Here {
   player: Playback;
   frame: number;
   tracks: TrackLabel[];
+  /** The moments that are selected, by their time. */
+  moments: Moment[];
 }
 
 export function here(session: EditorSession, player: Playback, frame = player.at): Here {
@@ -40,7 +42,13 @@ export function here(session: EditorSession, player: Playback, frame = player.at
     const track = asTrack(labels.get(id));
     return track ? [{ ...track, data: player.open(track.data) } as TrackLabel] : [];
   });
-  return { session, player, frame, tracks };
+  const moments = [...selected]
+    .flatMap((id) => {
+      const label = labels.get(id);
+      return label?.kind === "segment" ? [label] : [];
+    })
+    .sort((a, b) => a.data.start_ms - b.data.start_ms);
+  return { session, player, frame, tracks, moments };
 }
 
 export interface Act {
@@ -146,8 +154,13 @@ export const ACTS: Act[] = [
     keys: "t",
     icon: Scissors,
     label: () => "Split here",
-    can: ({ tracks, frame }) => tracks.length === 1 && t.splitAt(tracks[0]!.data, frame) !== null,
-    run({ session, player, tracks: [label], frame }) {
+    can: ({ tracks, moments, player, frame }) =>
+      tracks.length + moments.length === 1 &&
+      (moments[0]
+        ? isInside(moments[0], t.msOf(frame, player.fps))
+        : t.splitAt(tracks[0]!.data, frame) !== null),
+    run({ session, player, tracks: [label], moments: [moment], frame }) {
+      if (moment) return splitMoment(session, moment, t.msOf(frame, player.fps));
       const parts = label && t.splitAt(label.data, frame);
       if (!parts) return;
       const id = newId();
@@ -161,9 +174,13 @@ export const ACTS: Act[] = [
   {
     keys: "u",
     icon: Merge,
-    label: () => "Join into one track",
-    can: ({ tracks }) => tracks.length > 1 && tracks.every((l) => l.kind === tracks[0]!.kind),
-    run: ({ session, player, tracks }) => join(session, player, tracks),
+    label: ({ moments }) => (moments.length ? "Join into one" : "Join into one track"),
+    can: ({ tracks, moments }) =>
+      moments.length
+        ? !tracks.length && moments.length > 1
+        : tracks.length > 1 && tracks.every((l) => l.kind === tracks[0]!.kind),
+    run: ({ session, player, tracks, moments }) =>
+      moments.length ? joinMoments(session, moments) : join(session, player, tracks),
   },
 ];
 
@@ -189,6 +206,27 @@ function join(session: EditorSession, player: Playback, [first, ...others]: Trac
 }
 
 // --- Moments ---------------------------------------------------------------------------------
+
+const isInside = ({ data }: Moment, ms: number): boolean => data.start_ms < ms && ms < data.end_ms;
+
+/** The second part begins with the frame on screen. */
+function splitMoment(session: EditorSession, label: Moment, ms: number): void {
+  const id = newId();
+  session.change((draft) => {
+    draft.put({ ...label, data: { ...label.data, end_ms: ms } });
+    draft.put({ ...label, id, data: { ...label.data, start_ms: ms } });
+  });
+  session.select([id]);
+}
+
+function joinMoments(session: EditorSession, moments: Moment[]): void {
+  const [first] = moments;
+  const end_ms = Math.max(...moments.map((m) => m.data.end_ms));
+  session.merge(
+    moments.map((m) => m.id),
+    { kind: "segment", data: { ...first!.data, end_ms } },
+  );
+}
 
 /** The class for new moments: the active one, or the first that marks moments. */
 export function momentClass(session: EditorSession) {

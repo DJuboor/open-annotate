@@ -20,6 +20,7 @@ import { itemsOf, kindsIn } from "../words";
 import { Intro, type WayProps } from "./AddData";
 import { Columns } from "./Columns";
 import { mostOf, nameOfFiles, SHEET } from "./check";
+import { Episodes, episodesIn, importEpisodes } from "./Episodes";
 import { useDropped } from "./FromFiles";
 import { arrive, begin, makeDataset, type Tables } from "./intake";
 import { LabelsToo } from "./LabelsToo";
@@ -258,6 +259,7 @@ function Inside({
   const [columns, setColumns] = useState<Record<string, string>>({});
   const [firstRow, setFirstRow] = useState<ImportPreview["first_row"]>(null);
   const [rowsAre, setRowsAre] = useState<ImportPreview["rows_are"] | null>(null);
+  const [episodes, setEpisodes] = useState<string | null>(null);
 
   const take = async (found: FoundFile | undefined) => {
     if (!found) return;
@@ -266,6 +268,7 @@ function Inside({
     setColumns({});
     setFirstRow(null);
     setRowsAre(null);
+    setEpisodes(null);
     try {
       const uri = await send(at, found, setShare);
       setSent({ name: found.title ?? found.path, uri });
@@ -310,6 +313,8 @@ function Inside({
   // With columns there is still something to choose that can make items of its rows.
   const canImport = !!preview && (preview.count > 0 || preview.columns.length > 0);
   const isAbout = preview?.rows_are === "descriptions";
+  const robots = preview?.episodes ?? null;
+  const some = robots === null ? null : episodesIn(episodes, robots);
   const missing = preview?.missing ?? 0;
   // A file of text in which nothing stands between cells.
   const isLines = !!preview?.count && !preview.columns.length && /\.txt$/i.test(sent?.name ?? "");
@@ -336,7 +341,8 @@ function Inside({
         <Looking>Reading the first rows of {sent.name}</Looking>
       ) : (
         <div className="space-y-5">
-          <div>
+          {robots !== null && <Episodes all={robots} typed={episodes} onChange={setEpisodes} />}
+          <div className={robots === null ? undefined : "hidden"}>
             <h3 className="num font-[620] text-heading">
               {preview.count === 0
                 ? sent.name
@@ -414,22 +420,29 @@ function Inside({
               <Button
                 size="lg"
                 variant="primary"
-                disabled={!preview.count || isFetching}
+                disabled={!preview.count || isFetching || some === 0}
                 loading={isStarting}
                 onClick={() => {
                   // What people have seen is what is imported.
                   const seen =
                     wanted!.source === "file"
-                      ? { ...wanted!, first_row: preview.first_row, rows_are: preview.rows_are }
+                      ? {
+                          ...wanted!,
+                          first_row: preview.first_row,
+                          rows_are: preview.rows_are,
+                          limit: some,
+                        }
                       : wanted!;
                   onImport(seen, preview, chosen.current!);
                 }}
               >
-                {preview.more || !preview.count
-                  ? "Import all of it"
-                  : isAbout
-                    ? `Add this to ${itemsOf(preview.count)}`
-                    : `Import ${itemsOf(preview.count)}`}
+                {some !== null
+                  ? importEpisodes(some)
+                  : preview.more || !preview.count
+                    ? "Import all of it"
+                    : isAbout
+                      ? `Add this to ${itemsOf(preview.count)}`
+                      : `Import ${itemsOf(preview.count)}`}
               </Button>
             )}
             <Button

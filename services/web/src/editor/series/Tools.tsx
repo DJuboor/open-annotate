@@ -32,6 +32,7 @@ import {
 import { PartHint } from "../audio/PartHint";
 import { useEditor } from "../context";
 import { Divider } from "../Frame";
+import { NextButton } from "./Cameras";
 import { usePlot, usePlotState } from "./usePlot";
 
 /** The time at the cursor, or how long what is selected lasts. Written directly in every frame. */
@@ -94,6 +95,7 @@ export function MarkBar() {
       {!readOnly && !plot.inParts && plot.classes.length > 0 && (
         <>
           <Divider vertical />
+          <NextButton />
           <IconButton
             icon={ArrowLeftToLine}
             label={

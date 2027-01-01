@@ -19,6 +19,7 @@ import type { Search } from "./alike";
 import type { Answer } from "./alike.worker";
 import { Scale } from "./axis";
 import { type Clock, type Copy, openCopy, REDUCED } from "./copy";
+import { withTouching } from "./cut";
 import {
   type Change,
   changed,
@@ -74,6 +75,8 @@ export interface PlotState {
   searching: number | null;
   /** The rule is being written. */
   ruling: boolean;
+  /** The stretch that gets a name in words now, and whether somebody writes it. */
+  naming: { id: string; writing: boolean } | null;
 }
 
 export interface View {
@@ -103,6 +106,7 @@ export class Plot {
     found: null,
     searching: null,
     ruling: false,
+    naming: null,
   }));
   readonly classes: readonly ObjectClass[];
   view: View = { from: 0, scale: 0 };
@@ -544,13 +548,27 @@ export class Plot {
     return this.segments.find((s) => s.id === id)!;
   }
 
-  setTimes(segment: Segment, range: Range, merge?: string): void {
+  /**
+   * @param alone Leaves what touches the edge where it is, so that there is a gap between them.
+   */
+  setTimes(segment: Segment, wanted: Range, merge?: string, alone = false): void {
+    const { range, others } = alone
+      ? { range: wanted, others: new Map<string, Range>() }
+      : withTouching(this, segment, wanted);
     const { start_ms, end_ms } = this.dataOf(range);
     const isMoment = segment.start === segment.end;
     if (isMoment ? end_ms !== start_ms : end_ms <= start_ms) return;
     if (start_ms === segment.start && end_ms === segment.end) return;
-    const data = { ...segment.label.data, start_ms, end_ms };
-    this.session.update(segment.id, { data }, merge);
+    this.session.change((draft) => {
+      for (const [id, { start, end }] of [[segment.id, range] as const, ...others]) {
+        const label = draft.get(id) as SegmentLabel;
+        const times = {
+          start_ms: exact(Math.max(0, start)),
+          end_ms: exact(Math.min(this.duration, end)),
+        };
+        draft.put({ ...label, data: { ...label.data, ...times } });
+      }
+    }, merge);
   }
 
   /** Says which channels a label is about. All of them is the same as none in particular. */
@@ -637,8 +655,10 @@ export class Plot {
     );
     const all = more ? selected : next && next !== one ? [one, next] : [];
     if (all.length < 2 || all.some((s) => s.start === s.end)) return;
+    const text = all.find((s) => s.text)?.text;
     const data = {
       ...one.label.data,
+      ...(text && { text }),
       start_ms: Math.min(...all.map((s) => s.start)),
       end_ms: Math.max(...all.map((s) => s.end)),
     };

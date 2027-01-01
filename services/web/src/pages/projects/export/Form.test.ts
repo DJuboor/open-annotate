@@ -62,3 +62,11 @@ test("pairs are left out only in the format that has pairs, and the list of expo
   const others = optionsOf(wanted, { id: "answers_table" } as Format, null);
   expect([others.min_votes, others.leave_out_if]).toEqual([0, null]);
 });
+
+test("episodes that are no good example are left out of what goes back to LeRobot", () => {
+  const options = optionsOf({ ...USUAL, onlyIf: "keep" }, { id: "lerobot" } as Format, null);
+  expect(options.keep_if).toBe("keep");
+  const questions = [{ id: "keep", title: "Should a robot learn from it?" }];
+  const said = describe(options, { questions } as Schemas["LabelSchema"]);
+  expect(said).toContain("without those where “Should a robot learn from it?” is no");
+});

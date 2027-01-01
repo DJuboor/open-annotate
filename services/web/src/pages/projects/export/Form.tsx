@@ -139,6 +139,8 @@ export interface Wanted {
   votes: number;
   /** And the question whose yes leaves a pair out. */
   unless: string | null;
+  /** The question whose no leaves an episode of a robot out. */
+  onlyIf: string | null;
 }
 export const USUAL: Wanted = {
   which: "done",
@@ -155,12 +157,14 @@ export const USUAL: Wanted = {
   canary: false,
   votes: 0,
   unless: null,
+  onlyIf: null,
 };
 
 /** Not the id of a question: those have no spaces. */
 const KEEP_ALL = "keep all";
 
 const hasPairs = (format: Format): boolean => format.id === "trl_preference";
+const hasEpisodes = (format: Format): boolean => format.id === "lerobot";
 
 /** YOLO trainers refuse to start without a part to validate on. */
 const splitOf = (wanted: Wanted, format: string): Split =>
@@ -214,6 +218,7 @@ export function optionsOf(wanted: Wanted, format: Format, files: Files | null): 
     canary: wanted.canary,
     min_votes: hasPairs(format) ? wanted.votes : 0,
     leave_out_if: hasPairs(format) ? wanted.unless : null,
+    keep_if: hasEpisodes(format) ? wanted.onlyIf : null,
   };
 }
 
@@ -420,8 +425,23 @@ export function Contents({
               />
             </Field>
           )}
+          {hasEpisodes(format) && neither.length > 0 && (
+            <Field label="Episodes that are no good example">
+              <Select
+                value={wanted.onlyIf ?? KEEP_ALL}
+                onChange={(id) => onChange({ onlyIf: id === KEEP_ALL ? null : id })}
+                options={[
+                  { value: KEEP_ALL, label: "Keep all" },
+                  ...neither.map((q) => ({
+                    value: q.id,
+                    label: `Leave out if “${q.title}” is no`,
+                  })),
+                ]}
+              />
+            </Field>
+          )}
         </div>
-        {hasFiles(project) && !needsFiles(format) && (
+        {hasFiles(project) && !needsFiles(format) && !hasEpisodes(format) && (
           <div className="mt-5">
             <IncludeFiles {...{ format, wanted, files, onChange }} />
           </div>
@@ -596,6 +616,10 @@ export function describe(options: Options, schema: Schemas["LabelSchema"]): stri
   if (options.leave_out_if) {
     const asked = schema.questions?.find((q) => q.id === options.leave_out_if);
     parts.push(`without those where “${asked?.title ?? options.leave_out_if}” is yes`);
+  }
+  if (options.keep_if) {
+    const asked = schema.questions?.find((q) => q.id === options.keep_if);
+    parts.push(`without those where “${asked?.title ?? options.keep_if}” is no`);
   }
   if (options.include_media) parts.push("with files");
   if (options.gold) parts.push("with gold tasks");

@@ -17,8 +17,10 @@ import {
   useRight,
 } from "../panels";
 import type { Label } from "../types";
+import { CameraBand } from "./Cameras";
 import type { Canvas } from "./canvas";
 import { Keys } from "./Keys";
+import { NameBar, NameKey, NameLine } from "./Naming";
 import type { Plot } from "./plot";
 import { Stage } from "./Stage";
 import { ThumbBar } from "./ThumbBar";
@@ -76,7 +78,8 @@ function Labels({ plot, small }: { plot: Plot; small: boolean }) {
           const step = 10 * (scale.axis.ms! / 1000);
           const isLong = scale.axis.kind === "date" && plot.duration > 86_400_000;
           const at = isLong ? scale.onDay(start_ms, step) : scale.at(start_ms, step);
-          return end_ms > start_ms ? `${at}, ${scale.length(end_ms - start_ms)}` : at;
+          const when = end_ms > start_ms ? `${at}, ${scale.length(end_ms - start_ms)}` : at;
+          return label.data.text ? `${label.data.text}, ${when}` : when;
         }}
         onOpen={show}
         empty={howToStart(plot, small)}
@@ -121,6 +124,7 @@ function Details({ label, plot }: { label: Label; plot: Plot }) {
   const fine = 1 / (plot.view.scale || 1) / 4;
   return (
     <div className="space-y-3">
+      <NameLine label={label} />
       <p className="num text-caption text-ink-3">
         {end > start
           ? `${scale.between(start, end, fine)}, ${scale.length(end - start)}`
@@ -176,6 +180,7 @@ function Work() {
   const failed = usePlotState((s) => s.failed);
   const trouble = usePlotState((s) => s.trouble);
   const isBusy = usePlotState((s) => s.found !== null || s.searching !== null);
+  const isNaming = usePlotState((s) => s.naming !== null);
   const item = useEditor((s) => s.workspace.item);
   const isMarked = plot.classes.length > 0;
   return (
@@ -186,9 +191,11 @@ function Work() {
           itself.
         </Notice>
       )}
+      <CameraBand small={small} />
       <Stage small={small} isFailed={failed || item.state === "failed"} onCanvas={setCanvas} />
       {small ? (
-        isMarked && (
+        isMarked &&
+        !isNaming && (
           <div className="flex h-9 shrink-0 items-center border-line border-t px-1.5 text-caption">
             <Position />
             <Unlabeled />
@@ -197,8 +204,10 @@ function Work() {
       ) : isBusy ? (
         <FoundBar />
       ) : (
-        <MarkBar />
+        !isNaming && <MarkBar />
       )}
+      <NameBar small={small} />
+      <NameKey />
       <Keys canvas={canvas} />
       {failed && item.state !== "failed" && (
         <NotLoaded retry={() => void plot.load()}>

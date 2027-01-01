@@ -45,6 +45,8 @@ const READERS: Record<string, string> = {
   events:
     "pandas and spreadsheets: a row for each event, with its start and end in the time of your files.",
   rows: "scikit-learn, PyTorch and your own scripts: the label of every row of your files.",
+  lerobot:
+    "LeRobot, to train a policy: its own files again, with the subtask of every moment and which episodes succeeded.",
   wfdb: "The WFDB package and everything else that reads PhysioNet: an .atr file for each record.",
   textgrid: "Praat, a tier for each class.",
   webvtt: "Video players on the web.",
@@ -75,6 +77,7 @@ const ORDER = [
   "geojson",
   "spacy",
   "mot",
+  "lerobot",
   "events",
   "rows",
   "activitynet",
@@ -92,6 +95,10 @@ const ORDER = [
 const TEXTS = ["spacy", "conll", "doccano", "prodigy", "ner_jsonl"];
 const placeOf = (id: string) => (ORDER.indexOf(id) + 1 || ORDER.length + 1) - 1;
 
+/** Whether somebody cuts what a robot did into subtasks. */
+const isAboutRobots = ({ modality, label_schema: { classes = [] } }: Project): boolean =>
+  modality === "series" && classes.some((c) => /subtask/i.test(`${c.id} ${c.name}`));
+
 /** How much of what this project labels has a place in a format. */
 export function fitOf(format: Format, project: Project): "all" | "some" | "none" {
   if (format.lossless) return "all";
@@ -102,6 +109,8 @@ export function fitOf(format: Format, project: Project): "all" | "some" | "none"
   const rewrites = questions.some((q) => q.rewrites);
   const only = (fits: boolean) => (fits ? "all" : "none");
   switch (format.id) {
+    case "lerobot": // only what came from there can go back
+      return only(isAboutRobots(project));
     case "trl_preference":
       return only(
         !!talk?.rewrite ||
@@ -222,6 +231,7 @@ const PURPOSES: { name: string; formats: string[] }[] = [
   { name: "Outline every pixel", formats: ["masks", "coco_panoptic"] },
   { name: "Open on a map or a slide", formats: ["geojson"] },
   { name: "Follow objects", formats: ["mot", "davis"] },
+  { name: "Teach a robot", formats: ["lerobot"] },
   { name: "Find what happens when", formats: ["events", "rows", "activitynet", "wfdb"] },
   { name: "Get the answers as a table", formats: ["classification"] },
   { name: "Train a classifier", formats: ["class_folders", "imagefolder"] },
