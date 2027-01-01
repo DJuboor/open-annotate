@@ -97,6 +97,7 @@ test("people talk with two models, and what they prefer and correct trains the n
   await expect(page.getByText("2 conversations.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await connect(page, url, "Tuned", "good");
+  await expect(page.getByText("One more model")).toBeVisible(); // its place is there already
   await connect(page, url, "Base", "poor");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Name of the project").fill("Hotel desk");
@@ -153,6 +154,8 @@ test("people talk with two models, and what they prefer and correct trains the n
   await page.goto(`/projects/${id}/label?stage=review`);
   await ready(page);
   await expect(page.getByText("Write to them for me", { exact: true })).toBeVisible();
+  // Both answers to every message are in sight, also those that it did not go on with.
+  await expect(page.getByText("No idea.")).toHaveCount(2);
   await page.getByRole("button", { name: "Accept" }).click();
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
   await page.goto(`/projects/${id}/quality/preferred`);
