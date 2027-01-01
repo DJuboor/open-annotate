@@ -36,8 +36,8 @@ export function Blocks() {
   const left = blocks.filter((b) => b.class_id === null).length;
   // What the model calls a table can also be one with rows and columns.
   const classesFor = (block: string) =>
-    project.label_schema.classes?.filter((c) =>
-      c.kinds.some((k) => k === "bbox" || k === "polygon" || (k === "table" && block === "table")),
+    project.label_schema.classes?.filter(
+      ({ kinds }) => kinds.includes("bbox") || (block === "table" && kinds.includes("table")),
     ) ?? [];
   return (
     <Section
