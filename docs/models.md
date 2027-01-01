@@ -58,6 +58,7 @@ in [Terraform](../infrastructure/terraform/README.md).
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
+| Pages of documents as text: blocks in their order, [tables with rows and columns](labeling/documents.md#tables), formulas | The [model server](#run-the-model-server) with a [model that reads](../services/ml/README.md#reading-pages) | A Mac or a graphics card, and 3.3 GB of memory. Without it, tables of PDFs still get rows and columns from their words |
 | [Speech as text, with who speaks](#speech-as-text) | The [model server](#run-the-model-server) | A machine with 6 GB of memory to spare, faster with a graphics card |
 | Boxes by any class name, [sounds and animals by name](#find-sounds-by-name), text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
 | What a sentence describes, such as "the cup on the left" | The model server with [`--phrases`](#sentences) | A graphics card or a Mac |
@@ -1099,7 +1100,7 @@ It comes with OpenAnnotate and has open models for pictures, video, texts, sound
 | [Names in texts and chats](#mark-names-in-texts-before-anybody-reads-them) | GLiNER2.5 |
 | Text in pictures and PDF pages, and the words of scans | PP-OCR |
 | [Blocks of pages and their order](labeling/documents.md#from-pages-to-text) | PP-DocLayoutV4 |
-| Tables, formulas and text in the blocks of pages, if you [switch it on](../services/ml/README.md#reading-pages) | PaddleOCR-VL |
+| Tables with their rows, columns and cells, formulas, and text in the blocks of pages, if you [switch it on](../services/ml/README.md#reading-pages) | PaddleOCR-VL |
 | [Sounds by any words, and animals by their names](#find-sounds-by-name) | PE-A-Frame, BirdNET+ |
 | Search by meaning | SigLIP 2 |
 

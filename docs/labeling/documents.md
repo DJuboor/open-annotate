@@ -12,7 +12,9 @@ document comes out as Markdown, HTML or JSON. Without a model, everything here i
 2. **Make a project** from the template *Document layout*, or with classes of your own. A class gets
    the text of its blocks if it has an attribute for text. The order needs a relation of which
    *one comes right after the other*, and a paragraph that goes on over the page needs one that says
-   *both are the same thing*. The template has all of them.
+   *both are the same thing*. The template has all of them. Tables become [tables](#tables) with
+   rows, columns and cells if their class is marked with the tool **Table**, as in the template. If it
+   is marked with a box and has an attribute for text, they are HTML in that text.
 3. **Say what the blocks become.** The project page **Models** lists what the model finds, and which
    of your classes each becomes. This is guessed by the names: look at it once and correct it. What
    your project has no class for is left out.
@@ -21,7 +23,8 @@ document comes out as Markdown, HTML or JSON. Without a model, everything here i
    first, and their texts a moment later. What somebody labeled already stays as it is.
 5. **Correct it.** Blocks are suggestions like all others. <kbd>Shift</kbd>+<kbd>D</kbd> shows the
    text of the document beside the page, in the order of reading. Click a block there to go to its
-   box, and click it again to correct what it says. In a table, you type into its cells.
+   box, and click it again to correct what it says. Click a cell of a table to go to it on the page
+   and in the [table below](#tables), where you correct it.
 6. **Export** it as Markdown, HTML or [JSON](../data.md#export).
 
 ![A page of a paper with the blocks a model found, and its text beside it](../images/document-text.webp)
@@ -32,6 +35,9 @@ document comes out as Markdown, HTML or JSON. Without a model, everything here i
   in the order stands at the end of the text, under a heading that says so. When you remove a block,
   the ones before and after it follow each other.
 - **Wrong box:** correct it, then choose **Read it again** beside the label.
+- **Merged cells and headers** of tables are in all three formats. In Markdown, a table that has
+  merged cells, or headers of several rows, is written as HTML, because Markdown has no signs for
+  them.
 - **Texts one by one:** <kbd>Enter</kbd> goes through them, and begins with the one that the model
   was least sure of.
 - **Headers, footers and page numbers** are left out of the text. To have them in Markdown and HTML,
@@ -72,6 +78,24 @@ With **Table** <kbd>T</kbd>, draw a box around a table. Its rows, columns, merge
 are proposed from the words and the drawn lines of the page, and below the page is the table as it
 comes out. Correct it in either of the two: what you choose in one is marked in the other.
 
+With a [model that reads](../../services/ml/README.md#reading-pages), this proposal is only the first
+answer. The model reads the table in your box within some seconds, and its rows, columns and texts
+take the place of the proposal. What you change before that stays, and the model's answer does not
+come. To have it after all, choose **Read it again** beside the label. Undo brings the proposal back.
+<kbd>Shift</kbd>+<kbd>G</kbd> finds and reads all tables of the page.
+
+How many of 200 tables from medical and scientific articles were right without any correction:
+
+| | Right | Corrections in the others, median |
+|---|---|---|
+| Proposal from the words of a PDF | 127 | 6 |
+| Model that reads, in a PDF | 150 | 4 |
+| Model that reads, in a picture of the page | 148 | 4 |
+
+Most of what is left to do is to merge cells. Look at the signs in numbers where you have only the
+proposal: some PDFs show a minus and hold a 2, so that -0.25 is proposed as 20.25. Then the model
+writes what it sees.
+
 - **Move a line:** drag it. The texts beside it follow, except those that somebody typed.
 - **Add a line:** click left of the table for a row, above it for a column.
 - **Remove a line:** double-click it, or click it and press <kbd>Backspace</kbd>.
@@ -89,8 +113,11 @@ On a phone you can read tables, correct texts and move lines.
 **On several pages:** draw a table on each page, and join them with the relation **Goes on in** of
 the template **Tables in documents**. Exports say which table goes on in which.
 
-**On scans and pictures** a new table is one cell without text. Add the lines yourself and type what
-the cells say, or [let a model propose tables](../models.md#use-a-function-of-your-own).
+**On scans** a model that reads finds the rows and columns too. Without one, choose **Find its words**
+on the page: tables are then proposed from these words. Those you drew before get their lines with
+**Fill in from the page** above the list of labels. **On pictures** a new table is one cell without
+text. Add the lines yourself and type what the cells say, or
+[let a model of your own propose tables](../models.md#use-a-function-of-your-own).
 
 Lines go straight from one side of the table to the other. Turn the box for a table that lies
 slanted. Tables with bent lines, as on a crumpled photo, are not supported. A table has up to 5,000
@@ -121,7 +148,7 @@ On a Mac it is <kbd>Ctrl</kbd> instead of <kbd>Alt</kbd>.
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label, also on other pages |
 | <kbd>Enter</kbd> | Check the texts one by one, or finish drawing |
 | <kbd>N</kbd> | Mark the reading order |
-| <kbd>Shift</kbd>+<kbd>G</kbd> | Have a model read this page |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Have a model read this page, or find its tables where a project has only those |
 | <kbd>Shift</kbd>+<kbd>D</kbd> | Show the text of the document, or hide it |
 | <kbd>O</kbd>, <kbd>Shift</kbd>+<kbd>O</kbd> | Hide or show all labels, hide all but the selected one |
 

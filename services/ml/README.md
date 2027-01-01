@@ -59,7 +59,7 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | `OA_ML_TURNS`, `OA_ML_VOICES` | **pyannote-segmentation-3.0**, **redimnet2-b3** | MIT | 26 MB | Tell apart who speaks. Without one of them, a transcript has no voices |
 | `OA_ML_OCR` | **pp-ocr** | Apache-2.0 | installed | `ocr`: text in images and PDF pages |
 | `OA_ML_LAYOUT` | **pp-doclayout-v4** | Apache-2.0 | 138 MB | `layout`: the blocks of a page and the order in which they are read |
-| `OA_ML_READ` | paddleocr-vl-1.8 | Apache-2.0 | 1.9 GB | `read`: tables as HTML, formulas as LaTeX, and text in blocks. Off unless you choose it: see [Reading pages](#reading-pages) |
+| `OA_ML_READ` | paddleocr-vl-1.8 | Apache-2.0 | 1.9 GB | `read`: tables with their rows, columns and cells or as HTML, formulas as LaTeX, and text in blocks. Off unless you choose it: see [Reading pages](#reading-pages) |
 | `OA_ML_NAMES` | **gliner2.5-multi** | Apache-2.0 | 1.2 GB | `detect` in texts and chats: names by the names and descriptions of classes |
 | `OA_ML_HEAR` | pe-a-frame-base | Apache-2.0 | 2.2 GB | `detect` in recordings: sounds by any words, with start and end |
 | `OA_ML_ANIMALS` | birdnet-v3.0 | Apache-2.0 | 80 MB | `detect` in recordings: 11,709 animals by their names |
@@ -192,7 +192,7 @@ has it. That runs on a processor, in 1.5 to 2 seconds a page. Tables, formulas a
   start it. This was tried against a stand-in and not on an NVIDIA card yet.
 
 Without either, text recognition reads the blocks that hold only text, and tables and formulas stay
-empty.
+empty. The editor still proposes the rows and columns of a table from the words of the page.
 
 We read 50 pages with the two best open models under a license that lets you use them: 20 from PDFs
 whose text is known, 15 old scans, 10 with tables, and 5 in Arabic, Greek, Hebrew, Hindi and Russian.
@@ -210,6 +210,32 @@ On an Apple M1 Max that did other work as well:
 The numbers for scans are upper limits: some of what differs is how the people who typed the true text
 wrote a word. 100 for Greek means that the layout found no text on a page with a poem. One PDF was left
 out, because the text in the file itself is garbled; both models read what is printed.
+
+A model writes what is in a table, and not where. The server finds its lines by looking for the text of
+each cell among the words of the page: those of the file, or on a scan those that text recognition
+sees. On 200 tables of 200 open articles in [PubTables-1M](https://huggingface.co/datasets/bsmock/pubtables-1m),
+none of them used to develop this, with the box around the table given. In brackets is the range in
+which 95 of 100 such samples would lie. The articles are public, so the model may have learned from
+some of them:
+
+| | Proposal in the browser, without a model | PaddleOCR-VL-1.8, pages as PDF | The same pages as pictures |
+|---|---|---|---|
+| Tables that need no correction | 127 (113 to 140) | **150** (138 to 161) | **148** (135 to 160) |
+| The same, with all headers right too | 120 | **136** | **134** |
+| Corrections in the others, median | 6 | 4 | 4 |
+| Rows, columns and merged cells, 1 is right (GriTS) | 0.949 (0.935 to 0.963) | **0.979** (0.968 to 0.989) | **0.979** (0.968 to 0.989) |
+| The same with the texts | 0.947 (0.932 to 0.962) | **0.976** (0.965 to 0.985) | 0.955 (0.943 to 0.966) |
+| The same with the places on the page | 0.817 (0.793 to 0.839) | **0.852** (0.831 to 0.869) | **0.853** (0.834 to 0.871) |
+
+In 33 tables only the model was right, and in 10 only the proposal. To take the proposal wherever both
+have the same number of rows and columns makes it worse, so the model decides, and Undo brings the
+proposal back. A table takes 9 seconds on a busy Apple M1 Max (median, one in ten over 31), and on a
+scan 6 more for its words.
+
+In a PDF, cells say what the file says, as a model misreads some letters. Where the file holds other
+signs than it shows, such as 20.25 for -0.25, or its words in another order, they say what the model
+read. That was so in 261 of 15,547 cells. The true texts come from the same files, mistakes included, so
+it counts against the model.
 
 ## Speech
 
