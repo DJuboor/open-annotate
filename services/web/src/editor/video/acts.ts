@@ -92,7 +92,7 @@ export const ACTS: Act[] = [
     CopyCheck,
     () => "Copy the last keyframe here",
     (track, frame) => {
-      const before = track.keyframes.findLast((k) => k.frame < frame && !k.hidden);
+      const before = track.keyframes.findLast((k) => k.frame < frame && !k.hidden && t.isDrawn(k));
       return before && t.shapeAt(track, frame)
         ? t.withKeyframe(track, frame, { shape: before.shape, hidden: false })
         : null;
@@ -249,7 +249,7 @@ export function framesOf(label: Label, { fps, count }: Playback): [number, numbe
   return track ? [t.firstFrame(track.data), track.data.end_frame ?? count - 1] : null;
 }
 
-/** Goes to the next or previous keyframe of what is selected, or of anything. */
+/** Goes to the next or previous keyframe that somebody drew, in what is selected or in anything. */
 export function toKeyframe(session: EditorSession, player: Playback, way: 1 | -1): void {
   const { labels, selected } = session.state;
   const { at } = player;
@@ -261,8 +261,11 @@ export function toKeyframe(session: EditorSession, player: Playback, way: 1 | -1
     ? [...selected].map((id) => labels.get(id)!)
     : labels.values()) {
     const track = asTrack(label);
-    if (track) for (const { frame } of track.data.keyframes) consider(frame);
-    else for (const frame of framesOf(label, player) ?? []) consider(frame);
+    if (track) {
+      const { data } = track;
+      for (const frame of t.stopsIn(data)) consider(frame);
+      if (data.end_frame != null && !data.keyframes.every(t.isDrawn)) consider(data.end_frame);
+    } else for (const frame of framesOf(label, player) ?? []) consider(frame);
   }
   if (best !== null) player.goto(best);
 }

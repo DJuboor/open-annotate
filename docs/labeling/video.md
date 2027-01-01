@@ -1,7 +1,7 @@
 # Label video
 
-You label an object once and correct it where needed. Each correction is a *keyframe*. Between two
-keyframes the position is calculated.
+You label an object once, it is followed, and you correct it where needed. What you draw or correct
+is a *keyframe*. Between two keyframes the position is calculated.
 
 ![A street crossing in the video editor. One person is selected, and the timeline below has a row with keyframes for every person and vehicle.](../images/label-video.webp)
 
@@ -11,12 +11,43 @@ everyday things that your classes name. <kbd>Enter</kbd> says that a track is ri
 at](../models.md#find-everything-with-the-built-in-finder). What it missed you label yourself:
 
 1. Press a digit and draw the object in the first frame where you see it.
-2. Press <kbd>Shift</kbd>+<kbd>→</kbd> a few times, and drag the label to where the object is now.
-3. Press <kbd>X</kbd> where something hides the object, and again where it comes back.
-4. Press <kbd>W</kbd> where it leaves the picture.
+2. Draw the next one. The first is followed meanwhile.
+3. Press <kbd>Space</kbd> to play, and stop where a label is off. Drag it to where the object is. It
+   is followed again from there.
 
-If a model that can track is connected, <kbd>A</kbd> follows the object from here on, or all the
-objects you selected, one after another. You can go on or stop it meanwhile.
+## What you draw is followed
+
+Whatever you draw stays on its object in the frames that come, until the object is gone for good, the
+video cuts to something else, or a later keyframe of yours begins. Several objects are followed at
+once. You can go on working, and the line over the timeline says how many are followed and stops it.
+
+- **A correction counts from its frame on.** What was followed before it stays, what comes after is
+  followed again, up to your next keyframe. Your own keyframes never change.
+- **Something covers the object:** the label hides, and comes back with the object. If the object
+  comes back somewhere else, it is not found again: go there, show it with <kbd>X</kbd> and put it
+  in place.
+- **<kbd>Ctrl</kbd>+<kbd>Z</kbd>** takes back what you drew or corrected, with everything that was
+  followed because of it.
+- **In the timeline** diamonds are your keyframes, and a lighter stretch with small marks was
+  followed. <kbd>↓</kbd> and <kbd>↑</kbd> go to your keyframes.
+- **Submit** waits until the following is done, and says so. **Submit now** stops it and submits what
+  there is. If you change something meanwhile, nothing is submitted.
+
+Turn **Follow what I draw** off over the timeline, in the menu on a phone, or with
+<kbd>Shift</kbd>+<kbd>T</kbd>, and labels stand still until you move them. <kbd>A</kbd> then follows
+what is selected from this frame on, and <kbd>Shift</kbd>+<kbd>A</kbd> back to where it came into
+view. Without a selection they follow everything in view that stands still or ends here.
+
+It is right about objects that stay in view and look different from what is around them. Look closer
+at small things, at many alike that pass each other, and at fast turns. Outlines, lines and keypoints
+move and grow with the object and keep their form, unless a [model that can
+track](../models.md#follow-in-videos) is connected. Brushed areas need such a model.
+
+To do it yourself, press <kbd>Shift</kbd>+<kbd>→</kbd> a few times and drag the label, press
+<kbd>X</kbd> where something hides the object and again where it comes back, and <kbd>W</kbd> where it
+leaves the picture.
+
+## More ways to label
 
 **Many alike:** mark one and press <kbd>Shift</kbd>+<kbd>J</kbd> to [find the
 rest](images.md#mark-one-get-the-others) in this frame. <kbd>Enter</kbd> keeps them, and
@@ -52,7 +83,7 @@ Whoever imports the tracks can have most of these keyframes left out, see
 | <kbd>→</kbd>, <kbd>←</kbd> | Next, previous frame. Hold to go on |
 | <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>←</kbd> | 10 frames further, back |
 | <kbd>.</kbd>, <kbd>,</kbd> | A second further, back |
-| <kbd>↓</kbd>, <kbd>↑</kbd> | Next, previous keyframe |
+| <kbd>↓</kbd>, <kbd>↑</kbd> | Next, previous keyframe of yours, or where the object hides or comes back |
 | <kbd>L</kbd>, <kbd>J</kbd> | Play, play backwards. Press again for faster |
 | <kbd>K</kbd> | Pause |
 | <kbd>Home</kbd>, <kbd>End</kbd> | First, last frame |
@@ -65,7 +96,8 @@ Whoever imports the tracks can have most of these keyframes left out, see
 | <kbd>Shift</kbd>+<kbd>D</kbd> | Clear the keyframes that nobody needs |
 | <kbd>T</kbd>, <kbd>U</kbd> | Split the track here, join selected tracks into one |
 | <kbd>Shift</kbd>+<kbd>G</kbd> | Find and follow everything |
-| <kbd>A</kbd> | Follow the selected objects from here with a model |
+| <kbd>A</kbd>, <kbd>Shift</kbd>+<kbd>A</kbd> | Follow the selected objects from here on, back from here. Without a selection, everything in view that stands still or ends here |
+| <kbd>Shift</kbd>+<kbd>T</kbd> | Follow what you draw, or not |
 | <kbd>Shift</kbd>+<kbd>J</kbd> | Find everything in this frame that is like the selected label |
 | <kbd>I</kbd>, <kbd>O</kbd> | A moment starts here, ends here |
 | <kbd>Shift</kbd>+<kbd>X</kbd> | Mark only this frame |

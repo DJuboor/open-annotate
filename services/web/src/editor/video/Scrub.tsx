@@ -16,22 +16,32 @@ import {
   VolumeX,
 } from "lucide-react";
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import { cn } from "@/lib/cn";
 import { markable } from "@/lib/labels";
 import { IconButton, Menu } from "@/ui";
 import { useClasses, useEditor, useSession } from "../context";
 import { asTrack, framesOf, toKeyframe } from "./acts";
 import { usePlayer } from "./context";
+import type { Follower } from "./follow/follower";
 import { type Playback, RATES } from "./player";
 import { marksOf, PLACES } from "./timeline/rows";
 import { Tracks } from "./timeline/Timeline";
 import { FrameNumber } from "./timeline/Transport";
 import type { TimelineView } from "./timeline/view";
-import { partsOf } from "./tracks";
+import { followedIn, isDrawn, partsOf } from "./tracks";
 
+const OFF = createStore(() => ({ isOn: false }));
 const SWIPE = 28; // pixels up or down that open or close the full timeline
 
-export function Scrub({ player }: { player: Playback }) {
+export function Scrub({
+  player,
+  follower = null,
+}: {
+  player: Playback;
+  follower?: Follower | null;
+}) {
   const session = useSession();
   const [isOpen, setOpen] = useState(false);
   const view = useRef<TimelineView | null>(null);
@@ -41,6 +51,7 @@ export function Scrub({ player }: { player: Playback }) {
   const hasMarks = useEditor((s) => markable(s.workspace.label_schema).length > 0);
   const rate = usePlayer(player, (s) => s.rate);
   const hasSound = useEditor((s) => s.workspace.item.peaks_url != null);
+  const isFollowing = useStore(follower?.store ?? OFF, (s) => s.isOn);
   const swipe = useRef<number | null>(null);
   return (
     <section aria-label="Timeline" className="shrink-0">
@@ -129,6 +140,11 @@ export function Scrub({ player }: { player: Playback }) {
               label: isOpen ? "Close the full timeline" : "Open the full timeline",
               icon: Rows3,
               onSelect: () => setOpen(!isOpen),
+            },
+            !!follower?.engine && {
+              label: "Follow what I draw",
+              checked: isFollowing,
+              onSelect: () => follower.turn(!isFollowing),
             },
             hasSound && {
               label: muted ? "Turn sound on" : "Turn sound off",
@@ -224,7 +240,8 @@ function Strip({ player, onOpen }: { player: Playback; onOpen: () => void }) {
             ? partsOf(track, count - 1)
             : [{ from: first, to: last, hidden: false }];
           // Keyframes of a tracker lie on top of each other here, and the bar alone says more.
-          const isDense = track && (last + 1 - first) / track.keyframes.length < count / 50;
+          const drawn = track?.keyframes.filter(isDrawn) ?? [];
+          const isDense = (last + 1 - first) / drawn.length < count / 50;
           return (
             <div
               key={label.id}
@@ -243,10 +260,18 @@ function Strip({ player, onOpen }: { player: Playback; onOpen: () => void }) {
                   style={{ ...place(from, to), backgroundColor: color, opacity: hidden ? 0.5 : 1 }}
                 />
               ))}
+              {track &&
+                followedIn(track, count - 1).map(([from, to]) => (
+                  <span
+                    key={from}
+                    className="absolute inset-y-px bg-sunken opacity-60"
+                    style={place(from, to)}
+                  />
+                ))}
               {isMain &&
                 lines.length === 1 &&
                 !isDense &&
-                track?.keyframes.map(({ frame, hidden }) => (
+                drawn.map(({ frame, hidden }) => (
                   <span
                     key={frame}
                     className={cn(

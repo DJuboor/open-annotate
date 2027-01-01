@@ -3,8 +3,8 @@ import { toast } from "@/ui";
 import type { EditorSession } from "./session";
 
 /**
- * Says something about the labels on the screen. It goes as soon as any of them changes or the task
- * is left, so it is always true, and its Undo takes back this and nothing else.
+ * Says something about the labels on the screen. It goes as soon as somebody changes any of them or
+ * leaves the task, so it is always true, and its Undo takes back this and nothing else.
  */
 export function say(
   session: EditorSession,
@@ -22,7 +22,7 @@ export function say(
     session.onClose.delete(gone);
   };
   const stop = session.store.subscribe((now, before) => {
-    if (now.labels !== before.labels) gone();
+    if (now.labels !== before.labels && !session.goingOn) gone();
   });
   session.onClose.add(gone);
 }

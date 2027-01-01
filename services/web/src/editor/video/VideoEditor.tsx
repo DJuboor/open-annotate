@@ -1,9 +1,9 @@
 /** Follows objects through a video and marks moments in it. */
-import { ScanSearch, WandSparkles, X } from "lucide-react";
+import { History, ScanSearch, WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { http } from "@/api/client";
 import { markable } from "@/lib/labels";
-import { IconButton, type MenuEntry, Meter, Spinner } from "@/ui";
+import { type MenuEntry, Spinner } from "@/ui";
 import type { BoardOptions } from "../canvas/board";
 import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
 import { Light } from "../canvas/Light";
@@ -28,14 +28,16 @@ import {
 import type { Label } from "../types";
 import { ACTS, framesOf, here } from "./acts";
 import { useFrameOfAddress, usePlayer, useWhereSelected } from "./context";
-import { type Follow, type Progress, useFollow } from "./follow";
+import { Following, FollowKey, FollowSwitch } from "./follow/Following";
+import type { Follower } from "./follow/follower";
+import { useFollower } from "./follow/useFollower";
 import { Keys } from "./Keys";
 import { MomentBar } from "./MomentBar";
 import { Player } from "./player";
 import { atFrame, attributesAtFrame } from "./projection";
 import { Scrub } from "./Scrub";
 import { StretchBar } from "./StretchBar";
-import { LabelDetails, TrackActs, whereabouts } from "./TrackPanel";
+import { type Follows, LabelDetails, TrackActs, whereabouts } from "./TrackPanel";
 import { Timeline } from "./timeline/Timeline";
 
 const OPTIONS: BoardOptions = {
@@ -89,7 +91,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
   const { board, view } = useBoard(undefined, OPTIONS);
   const { width, height, thumb_url } = useEditor((s) => s.workspace.item);
   const poster = usePicture(thumb_url ?? null);
-  const follow = useFollow();
+  const follower = useFollower(player);
   const readOnly = useEditor((s) => s.readOnly);
   const itemId = useEditor((s) => s.workspace.item.id);
   const session = useSession();
@@ -149,14 +151,14 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
 
   const hasMarks = useEditor((s) => markable(s.workspace.label_schema).length > 0);
   const small = useSmall();
-  const acts = useActs(player, follow, rest);
+  const acts = useActs(player, follower, rest);
   const show = (label: Label) => {
     const frames = player && framesOf(label, player);
     if (frames) player.goto(frames[0]);
   };
   const onRight = useRight(show, () => !!board?.takesEnter);
   const about = player && (
-    <Selected player={player} follow={follow} small={small} onRight={onRight} />
+    <Selected player={player} follower={follower} small={small} onRight={onRight} />
   );
 
   const card = board && player && rest && isFinding && (
@@ -164,10 +166,10 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
       board={board}
       tool={rest}
       follow={
-        follow && !follow.busy && follow.reaches(player)
+        follower && player.at < player.count - 1
           ? (ids) => {
               session.select(ids);
-              void follow.run(here(session, player));
+              follower.run(here(session, player), 1);
             }
           : undefined
       }
@@ -238,46 +240,57 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
                   ? small
                     ? "Nothing is labeled yet. Tap Starts here where something begins."
                     : "Nothing is labeled yet."
-                  : "Nothing is labeled yet. Choose a class, then draw on the picture. The object is followed from that frame on."
+                  : follower?.engine
+                    ? "Nothing is labeled yet. Choose a class, then draw on the picture. While Follow what I draw is on, the label stays on its object in the frames that come."
+                    : "Nothing is labeled yet. Choose a class, then draw on the picture. Move the label wherever it no longer fits, and it moves evenly in between."
               }
             />
             {small ? <Classes /> : about}
           </>
         )
       }
-      bottom={player && (small ? <Scrub player={player} /> : <Timeline player={player} />)}
+      bottom={
+        player &&
+        (small ? (
+          <Scrub player={player} follower={follower} />
+        ) : (
+          <Timeline player={player}>
+            {follower && <Following follower={follower} small={false} />}
+            {follower && <FollowSwitch follower={follower} />}
+          </Timeline>
+        ))
+      }
     >
       {view}
       {board && !isFinding && <FloatingBar board={board} acts={acts} onRight={onRight} />}
       {!small && card}
-      {follow?.progress && !isFinding && <Following {...follow.progress} stop={follow.stop} />}
+      {follower && small && !isFinding && <Following follower={follower} small />}
+      {follower && <FollowKey follower={follower} />}
       {player && <StretchBar player={player} />}
       {player && <Loading player={player} />}
-      {player && board && <Keys board={board} player={player} follow={follow} />}
+      {player && board && <Keys board={board} player={player} follower={follower} />}
     </EditorFrame>
   );
 }
 
-/** How far a model is, for one object or for many of them. */
-function Following({ at, of, share, stop }: Progress & { stop: () => void }) {
-  return (
-    <div className="-translate-x-1/2 absolute top-3 left-1/2 z-10 flex items-center gap-3 rounded-lg bg-raised py-1.5 pr-1.5 pl-3.5 shadow-pop">
-      <span className="num whitespace-nowrap" role="status">
-        {of > 1 ? `Following ${at} of ${of}` : "Following"}
-      </span>
-      <Meter value={share} className="w-28" />
-      <IconButton
-        icon={X}
-        label="Stop, and keep what it followed so far"
-        size="sm"
-        onClick={stop}
-      />
-    </div>
-  );
-}
+/** The buttons for following, in the panel. */
+const inVideo = (follower: Follower): Follows => ({
+  busy: false,
+  hint: "Keeps it on its object in the frames after this one",
+  can: (at) => follower.can(at, 1),
+  run: (at) => follower.run(at, 1),
+  back: {
+    can: (at) => follower.can(at, -1),
+    run: (at) => follower.run(at, -1),
+  },
+});
 
 /** What can be done with the selected tracks here, for a menu. The panel has it as buttons. */
-function useActs(player: Player | null, follow: Follow | null, rest: RestTool | null): MenuEntry[] {
+function useActs(
+  player: Player | null,
+  follower: Follower | null,
+  rest: RestTool | null,
+): MenuEntry[] {
   const session = useSession();
   useEditor((s) => s.selected);
   useEditor((s) => s.labels);
@@ -292,12 +305,17 @@ function useActs(player: Player | null, follow: Follow | null, rest: RestTool | 
       keys: act.keys,
       onSelect: () => act.run(at),
     })),
-    !!follow?.can(at) && {
+    !!follower?.can(at, 1) && {
       label: "Follow from here",
       icon: WandSparkles,
       keys: "a",
-      disabled: follow.busy,
-      onSelect: () => void follow.run(at),
+      onSelect: () => follower.run(at, 1),
+    },
+    !!follower?.can(at, -1) && {
+      label: "Follow back from here",
+      icon: History,
+      keys: "shift+a",
+      onSelect: () => follower.run(at, -1),
     },
     !!rest && {
       label: "Find the rest",
@@ -327,18 +345,19 @@ function usePlayedClip(player: Player | null) {
 
 function Selected({
   player,
-  follow,
+  follower,
   small,
   onRight,
 }: {
   player: Player;
-  follow: Follow | null;
+  follower: Follower | null;
   small: boolean;
   onRight?: () => void;
 }) {
   // Attributes may be different in every frame.
   usePlayer(player, (s) => s.calm);
   const attributes = useMemo(() => attributesAtFrame(player), [player]);
+  const follow = useMemo(() => follower && inVideo(follower), [follower]);
   return (
     <Inspector
       belowList={!small}

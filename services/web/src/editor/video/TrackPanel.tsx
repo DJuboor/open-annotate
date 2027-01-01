@@ -1,18 +1,24 @@
 /** What the inspector says about a track or a moment, and what can be done with it right now. */
-import { Ellipsis, LoaderCircle, WandSparkles } from "lucide-react";
+import { Ellipsis, History, LoaderCircle, WandSparkles } from "lucide-react";
 
 import { clock, plural } from "@/lib/format";
 import { Button, IconButton, Menu, Textarea, Tooltip } from "@/ui";
 import { useEditor, useSession } from "../context";
 import type { Label } from "../types";
-import { ACTS, asTrack, framesOf, here, keyOf, type Moment } from "./acts";
+import { ACTS, asTrack, framesOf, type Here, here, keyOf, type Moment } from "./acts";
 import { usePlayer } from "./context";
-import type { Follow } from "./follow";
 import type { Playback } from "./player";
-import { indexAt, movesTo, shapeAt } from "./tracks";
+import { indexAt, isDrawn, movesTo, shapeAt } from "./tracks";
 
 /** What can follow an object from here: a model in videos, its points in drives. */
-export type Follower = Pick<Follow, "busy" | "can" | "run"> & { hint?: string; name?: string };
+export interface Follows {
+  busy: boolean;
+  hint: string;
+  can: (at: Here) => boolean;
+  run: (at: Here) => void;
+  /** The same in the other direction. */
+  back?: Pick<Follows, "can" | "run">;
+}
 
 export function LabelDetails({
   label,
@@ -21,7 +27,7 @@ export function LabelDetails({
 }: {
   label: Label;
   player: Playback;
-  follow: Follower | null;
+  follow: Follows | null;
 }) {
   if (label.kind === "segment") return <MomentDetails label={label} player={player} />;
   if (!asTrack(label))
@@ -44,20 +50,27 @@ export function Position({ label, player }: { label: Label; player: Playback }) 
   const after = track.keyframes[at + 1];
   const jumps =
     before && after && !before.hidden && !after.hidden && !movesTo(before.shape, after.shape);
+  const isFollowed =
+    !!before && (!isDrawn(before) || (before.frame < frame && !!after && !isDrawn(after)));
+  const drawn =
+    track.keyframes.findLast((k) => isDrawn(k) && k.frame <= frame) ??
+    track.keyframes.find(isDrawn);
   const where =
     frame < first || frame > last
       ? "Not in this frame"
       : !shapeAt(track, frame)
         ? `Out of view${after ? ` until frame ${after.frame}` : ""}`
-        : before?.frame === frame
-          ? "This frame is a keyframe"
-          : after && !after.hidden && !jumps
-            ? `Between keyframes ${before!.frame} and ${after.frame}`
-            : `As in keyframe ${before!.frame}`;
+        : isFollowed && drawn
+          ? `Followed from keyframe ${drawn.frame}`
+          : before?.frame === frame
+            ? "This frame is a keyframe"
+            : after && !after.hidden && !jumps
+              ? `Between keyframes ${before!.frame} and ${after.frame}`
+              : `As in keyframe ${before!.frame}`;
   return (
     <div className="num text-caption text-ink-3">
       <p>
-        Frames {first} to {last}, {plural(track.keyframes.length, "keyframe")}
+        Frames {first} to {last}, {plural(track.keyframes.filter(isDrawn).length, "keyframe")}
       </p>
       <p className="text-ink-2">{where}</p>
       {jumps && label.kind !== "mask" && (
@@ -71,7 +84,7 @@ export function Position({ label, player }: { label: Label; player: Playback }) 
 const OFTEN = new Set(["x", "w", "u"]);
 
 /** What is possible with the selected tracks at this frame. */
-export function TrackActs({ player, follow }: { player: Playback; follow: Follower | null }) {
+export function TrackActs({ player, follow }: { player: Playback; follow: Follows | null }) {
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
   usePlayer(player, (s) => s.calm);
@@ -91,14 +104,21 @@ export function TrackActs({ player, follow }: { player: Playback; follow: Follow
           </Tooltip>
         ))}
       {follow && (follow.busy || follow.can(at)) && (
-        <Tooltip content={follow.hint ?? `Asks ${follow.name}`} keys="a">
+        <Tooltip content={follow.hint} keys="a">
           <Button
             size="xs"
             icon={follow.busy ? LoaderCircle : WandSparkles}
             disabled={follow.busy}
-            onClick={() => void follow.run(at)}
+            onClick={() => follow.run(at)}
           >
             {follow.busy ? "Following" : "Follow from here"}
+          </Button>
+        </Tooltip>
+      )}
+      {follow?.back?.can(at) && (
+        <Tooltip content="Finds it in the frames before this one" keys="shift+a">
+          <Button size="xs" icon={History} onClick={() => follow.back!.run(at)}>
+            Follow back
           </Button>
         </Tooltip>
       )}

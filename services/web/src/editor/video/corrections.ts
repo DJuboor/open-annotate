@@ -8,7 +8,7 @@ import type { EditorSession } from "../session";
 import type { Label, Track } from "../types";
 import { asTrack, type Here } from "./acts";
 import type { Playback } from "./player";
-import { type Correction, correctionIn, movedAround, shapeAt, thinned } from "./tracks";
+import { type Correction, correctionIn, isDrawn, movedAround, shapeAt, thinned } from "./tracks";
 
 interface Corrected extends Correction {
   id: string;
@@ -38,7 +38,7 @@ export function watchCorrections(session: EditorSession, player: Playback): () =
   // Undo and redo bring back a label that was there before.
   const known = new WeakSet<Label>(session.state.labels.values());
   return session.store.subscribe(({ labels, selected }, was) => {
-    if (labels === was.labels) return;
+    if (labels === was.labels || session.goingOn) return;
     const { last } = offer.getState();
     if (last && labels.get(last.id)?.data !== last.data) offer.setState({ last: null });
     const [id, more] = selected;
@@ -75,7 +75,10 @@ function allowed(track: Track, frame: number): number {
 
 /** The track without the keyframes that the others make up for. */
 export function cleared({ session, frame }: Here, track: { id: string; data: Track }) {
-  const kept = correctionsOf(session).kept.get(track.id) ?? new Set();
+  const kept = new Set(correctionsOf(session).kept.get(track.id));
+  // What a person drew between what was followed is not to be worked out.
+  const { keyframes } = track.data;
+  if (!keyframes.every(isDrawn)) for (const k of keyframes.filter(isDrawn)) kept.add(k.frame);
   const off = allowed(track.data, frame);
   const data = thinned(track.data, off, kept);
   return data && { data, off };

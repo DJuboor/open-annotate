@@ -143,6 +143,40 @@ describe("changing a track", () => {
   });
 });
 
+describe("a track that was followed", () => {
+  const followed = (...frames: number[]): Track => {
+    const { keyframes, end_frame } = track(Object.fromEntries(frames.map((f) => [f, f * 10])));
+    const isDrawn = (frame: number) => frame === 0 || frame === 8;
+    return {
+      keyframes: keyframes.map((k) => (isDrawn(k.frame) ? k : { ...k, computed: "followed" })),
+      end_frame,
+    };
+  };
+  const TRACK = followed(0, 2, 5, 8, 10, 12);
+  const drawn = (value: Track | null) =>
+    value!.keyframes.filter(t.isDrawn).map(({ frame }) => frame);
+
+  it("says what nobody drew, and where people want to look", () => {
+    expect(t.followedIn(TRACK, 20)).toEqual([[0, 20]]);
+    expect(t.followedIn(followed(0, 2, 8), 20)).toEqual([[0, 7]]);
+    expect(t.stopsIn(t.withAttribute(TRACK, 3, "seen", "partly"))).toEqual([0, 3, 8]);
+  });
+
+  it("has a keyframe of a person wherever they place, hide or end it, and nowhere else", () => {
+    expect(drawn(t.withKeyframe(TRACK, 5, { shape: box(1) }))).toEqual([0, 5, 8]);
+    expect(drawn(t.hideFrom(TRACK, 3))).toEqual([0, 3, 8]);
+    expect(drawn(t.endAt(TRACK, 11))).toEqual([0, 8, 11]);
+    expect(drawn(t.withAttribute(TRACK, 3, "seen", "partly"))).toEqual([0, 8]);
+  });
+
+  it("lets keyframes move over what was followed, up to the next one that is drawn", () => {
+    expect(t.roomOf(TRACK, 3, 20)).toEqual([1, 20]);
+    const moved = t.moveKeyframe(TRACK, 3, 4);
+    expect(moved.keyframes.map((k) => k.frame)).toEqual([0, 2, 4, 10, 12]);
+    expect(drawn(moved)).toEqual([0, 4]);
+  });
+});
+
 it("turns moments into frames and back at any frame rate", () => {
   for (const fps of [5, 23.976, 25, 29.97, 50, 59.94, 120, 240]) {
     for (const frame of [0, 1, 2, 7, 1001, 215_783]) {

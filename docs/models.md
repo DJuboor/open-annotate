@@ -17,10 +17,11 @@ or remove it. A suggestion never counts as a finished label by itself. The one e
 | Answers to questions, and how sure they are | A decision model | A key of a provider, or your own machine |
 | Answers, marked words, boxes in pictures | A model with the OpenAI chat API | A key, or Ollama or vLLM on your own machine |
 | Everyday things in a picture, or followed through a video | [The built-in finder](#find-everything-with-the-built-in-finder) | Nothing, it runs on the server |
+| What you drew in a video kept on its object | [Following](#follow-in-videos) | Nothing, it runs in the browser |
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
-| Boxes by any class name, speech as text, text in pictures, an object of any kind followed, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| Boxes by any class name, speech as text, text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
 | Somebody to talk with, to compare models or make examples for training | [Conversations with models](projects.md#conversations-with-models) | A model with the OpenAI chat API, or a function of your own |
 
@@ -32,6 +33,7 @@ on the server sends nothing anywhere.
 | It does | With | Size | Runs |
 |---|---|---|---|
 | [Finds and follows everyday things](#find-everything-with-the-built-in-finder) | D-FINE small (Apache-2.0) | 11 MB | On the server |
+| [Follows what you draw in a video](#follow-in-videos) | UETrack small (Apache-2.0) | 23 MB | In the browser |
 | [Outlines what you click on](#select-with-a-click) | EdgeTAM (Apache-2.0) | 15 MB | In the browser |
 | [Finds the rest](#find-the-rest) of what you marked | Grounding DINO tiny (Apache-2.0) | 151 MB | In the browser, with a graphics card |
 | Says which pictures are similar, and finds them by words | CLIP (MIT) | 153 MB | On the server |
@@ -46,7 +48,7 @@ English, 12 in Spanish and 22 in German. That is enough to sort recordings. For 
 correct, connect the [model server](#run-the-model-server). Maps of time series come from a
 calculation and need no model.
 
-They are 610 MB together. The container image has them. `pip install` downloads them at the first
+They are 637 MB together. The container image has them. `pip install` downloads them at the first
 start, and a server that runs from a checkout gets them with:
 
 ```console
@@ -204,6 +206,24 @@ use the graphics card. While you label one picture, it looks at the next. A clic
 seconds on both.
 
 If the tool is missing, the model is not installed, as in a server that runs from a checkout. Get it
+[with one command](#what-is-built-in).
+
+## Follow in videos
+
+What somebody draws in a video [stays on its object](labeling/video.md#what-you-draw-is-followed) in
+the frames that come. UETrack (small, Apache-2.0) does that in the browser of whoever labels, so no
+video is sent anywhere. The browser downloads 23 MB for it once.
+
+It works in Chrome, Edge, Firefox and Safari, and without a graphics card too. Where a page may not
+use the graphics card, as at an address that does not begin with `https://`, it looks at every third
+frame and is slower.
+
+If a connected model can track in videos, such as the [model server](#run-the-model-server), it
+follows outlines and brushed areas, because it makes them anew in every frame. In the browser an
+outline only moves and grows with the object, and a brushed area stays where it is. Boxes are always
+followed in the browser.
+
+If the switch **Follow what I draw** is missing under a video, the model is not installed. Get it
 [with one command](#what-is-built-in).
 
 ## Find the rest

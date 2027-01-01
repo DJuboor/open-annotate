@@ -119,12 +119,12 @@ export class Player {
   private readonly stop = new AbortController();
 
   constructor(
-    private url: string,
+    public url: string,
     readonly fps: number,
     readonly count: number,
     first: number,
     /** Gets a new address when the old one expired. */
-    private readonly renew: () => Promise<string | null>,
+    readonly renew: () => Promise<string | null>,
   ) {
     const ready = prepared<HTMLVideoElement>("video", url);
     this.video = ready ?? elementFor(url);

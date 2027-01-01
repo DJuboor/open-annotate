@@ -164,7 +164,7 @@ export function RestCard({
       ? [
           {
             keys: "a",
-            label: "Keep them and follow them with a model",
+            label: "Keep them and follow them from here",
             group: "Find the rest",
             run: () => follow(tool.keep(true)),
           },
@@ -259,7 +259,7 @@ export function RestCard({
     </Tooltip>
   );
   const keepAndFollow = follow && (
-    <Tooltip content="Keeps them, and a model follows them from here" keys="a">
+    <Tooltip content="Keeps them, and they stay on their objects in the frames that come" keys="a">
       <Button
         size={small ? "md" : "sm"}
         icon={WandSparkles}

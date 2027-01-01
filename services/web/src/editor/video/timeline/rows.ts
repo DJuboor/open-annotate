@@ -4,7 +4,7 @@ import type { EditorState } from "../../session";
 import type { Label, ObjectClass } from "../../types";
 import { asTrack, framesOf, type Moment, type TrackLabel } from "../acts";
 import type { Playback } from "../player";
-import { endFrame, startFrame } from "../tracks";
+import { endFrame, startFrame, stopsIn } from "../tracks";
 
 export let NAMES = 152; // the column with the names
 export let START = NAMES + 8; // where frame 0 is, with room for a mark on it
@@ -148,8 +148,10 @@ export function marksOf(all: Iterable<Label>, player: Playback) {
     for (let x = first; x <= last; x++) own.there.add(x);
     own.marks.add(first).add(last);
     // A tracker sets every frame, which says nothing about where to look.
-    const set = asTrack(label)?.data.keyframes ?? [];
-    if (set.length * 4 < frames[1] - frames[0]) for (const k of set) own.marks.add(place(k.frame));
+    const track = asTrack(label)?.data;
+    const set = track ? stopsIn(track) : [];
+    if (set.length * 4 < frames[1] - frames[0])
+      for (const frame of set) own.marks.add(place(frame));
   }
   return [...lines.values()];
 }

@@ -1,0 +1,60 @@
+/** The follower of the open task, and whether there is one. */
+import { useEffect, useMemo, useState } from "react";
+import { api } from "@/api/client";
+import { useOrg } from "@/shell/me";
+import { toast } from "@/ui";
+import { useEditor, useSession } from "../../context";
+import type { Player } from "../player";
+import { Engine } from "./engine";
+import { Follower } from "./follower";
+import type { FollowerFiles } from "./worker";
+
+const SOON = 1_000; // ms after which the model is loaded, when the page has what it needs more
+
+/** One model for all tasks, so that moving on to the next one does not load it again. */
+let inBrowser: Engine | null = null;
+
+/** null when nothing can be followed here. */
+export function useFollower(player: Player | null): Follower | null {
+  const session = useSession();
+  const org = useOrg();
+  const readOnly = useEditor((s) => s.readOnly);
+  const { data: models } = api.useQuery("get", "/browser-models", {}, { staleTime: 6e5 });
+  const connected = api.useQuery(
+    "get",
+    "/orgs/{org_id}/models",
+    { params: { path: { org_id: org.id } } },
+    { enabled: !readOnly, staleTime: Number.POSITIVE_INFINITY, retry: false },
+  );
+  const onServer = useMemo(
+    () =>
+      // The built-in one finds by itself and takes no object to follow.
+      connected.data?.find(
+        (m) =>
+          m.kind !== "built-in" &&
+          m.capabilities.some((c) => c.task === "track" && c.modalities.includes("video")),
+      )?.id ?? null,
+    [connected.data],
+  );
+  const isKnown = !connected.isLoading;
+  const [follower, setFollower] = useState<Follower | null>(null);
+  useEffect(() => {
+    const model = models?.find((m) => m.config.task === "follow");
+    if (!player || readOnly || !models || !isKnown || !(model || onServer)) return;
+    if (model) inBrowser ??= new Engine(model as unknown as FollowerFiles);
+    const slow = (pace: number) =>
+      toast(
+        `Following takes ${Math.ceil((pace * player.fps) / 1000)} seconds for each second of video on this device. You can go on meanwhile`,
+      );
+    const made = new Follower(session, player, model ? inBrowser : null, onServer, slow);
+    setFollower(made);
+    if (import.meta.env.DEV) Object.assign(window, { follower: made });
+    const timer = setTimeout(() => made.store.getState().isOn && made.prepare(), SOON);
+    return () => {
+      clearTimeout(timer);
+      made.destroy();
+      setFollower(null);
+    };
+  }, [session, player, readOnly, models, isKnown, onServer]);
+  return follower;
+}

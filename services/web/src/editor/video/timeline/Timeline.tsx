@@ -1,5 +1,6 @@
 /** Tracks, moments and sound over time, below the picture. Its upper edge can be dragged. */
 import {
+  type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   useEffect,
@@ -30,7 +31,8 @@ function useUsual(): number {
   return Math.min(USUAL, BAR + RULER + (hasSound ? WAVE : 0) + rows + 4);
 }
 
-export function Timeline({ player }: { player: Playback }) {
+/** @param children What else is in the bar above the rows. */
+export function Timeline({ player, children }: { player: Playback; children?: ReactNode }) {
   const view = useRef<TimelineView | null>(null);
   const { trial } = useEditorActions();
   const usual = useUsual();
@@ -64,7 +66,9 @@ export function Timeline({ player }: { player: Playback }) {
       >
         <span className="h-1 w-10 rounded-full transition-colors group-hover:bg-ink-4" />
       </div>
-      <Transport player={player} view={view} />
+      <Transport player={player} view={view}>
+        {children}
+      </Transport>
       <Tracks player={player} view={view} />
     </section>
   );

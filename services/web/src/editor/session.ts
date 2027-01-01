@@ -99,7 +99,7 @@ export interface Draft {
   remove(id: string): void;
 }
 
-type Step = Map<string, { before: Label | null; after: Label | null }>;
+export type Step = Map<string, { before: Label | null; after: Label | null }>;
 type NewLabel = Pick<Label, "class_id" | "kind" | "data"> &
   Partial<Pick<Label, "attributes" | "source" | "confidence" | "id">>;
 
@@ -157,8 +157,12 @@ export class EditorSession {
   beforeSubmit: (() => Promise<LabelProblem[] | undefined> | undefined) | null = null;
   /** Returns what is on the screen: the file with its labels, as large as it is seen now. */
   picture: (() => Promise<Blob>) | null = null;
+  /** Hears of every step that somebody makes, and not of steps back and forward. */
+  onStep: ((step: Step) => void) | null = null;
   /** Labels change because somebody takes a step back or forward, and nothing follows from that. */
   replaying = false;
+  /** Labels change because of `goOn`, and nobody did anything. */
+  goingOn = false;
   /** The next task follows at once, so the screen stays as it is until that one is there. */
   goesOn = false;
 
@@ -360,6 +364,29 @@ export class EditorSession {
     this.redoSteps = [];
     this.show(reorder ? this.ordered(labels) : labels);
     for (const [id, { after }] of step) this.pending.set(id, after);
+    this.changed();
+    this.onStep?.(step);
+  }
+
+  /**
+   * Goes on with what the last step of each label began, such as following an object. It is no step
+   * of its own: a step back takes it away with that one, and a step forward brings it again.
+   */
+  goOn(labels: Iterable<Label>): void {
+    if (this.state.readOnly || this.finished) return;
+    const all = new Map(this.state.labels);
+    for (const label of labels) {
+      const { id } = label;
+      const done = this.undoSteps.findLast((step) => step.has(id))?.get(id);
+      if (done) done.after = label;
+      const undone = this.redoSteps.findLast((step) => step.has(id))?.get(id);
+      if (undone) undone.before = label;
+      all.set(id, label);
+      this.pending.set(id, label);
+    }
+    this.goingOn = true;
+    this.show(all);
+    this.goingOn = false;
     this.changed();
   }
 

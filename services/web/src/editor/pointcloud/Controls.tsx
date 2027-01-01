@@ -29,7 +29,7 @@ import { ClassChips } from "../panels/ClassChips";
 import { say } from "../say";
 import { ACTS, here } from "../video/acts";
 import { ActKeys, PlayKeys } from "../video/PlayKeys";
-import type { Follower } from "../video/TrackPanel";
+import type { Follows } from "../video/TrackPanel";
 import { type Box, pulled, pushed, quarterTurned, SMALLEST, turnedBy, type Vec } from "./cuboid";
 import { type Coloring, coloringsOf } from "./scene";
 import type { ToolName, Viewer } from "./viewer";
@@ -44,14 +44,14 @@ function resized(box: Box, by: Vec): Box {
 }
 
 /** Following an object by its points, for the buttons that videos have for a model. */
-export function useFollowing(viewer: Viewer): Follower | null {
+export function useFollowing(viewer: Viewer): Follows | null {
   const busy = useStore(viewer.store, (s) => s.following !== null);
   if (!viewer.player) return null;
   return {
     busy,
     hint: "Finds its points in the scans after this one, and before it where the track begins",
     can: () => viewer.canFollow,
-    run: () => viewer.followOn(),
+    run: () => void viewer.followOn(),
   };
 }
 

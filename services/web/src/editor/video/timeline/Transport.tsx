@@ -14,7 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { clock } from "@/lib/format";
 import { markable } from "@/lib/labels";
@@ -30,9 +30,11 @@ import type { TimelineView } from "./view";
 export function Transport({
   player,
   view,
+  children,
 }: {
   player: Playback;
   view: RefObject<TimelineView | null>;
+  children?: ReactNode;
 }) {
   const session = useSession();
   const playing = usePlayer(player, (s) => s.playing);
@@ -113,6 +115,7 @@ export function Transport({
       )}
       <OpenMoment player={player} />
       <span className="flex-1" />
+      {children}
       <IconButton
         icon={ZoomOut}
         label="Show more of the video"

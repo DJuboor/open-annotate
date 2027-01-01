@@ -6,18 +6,18 @@ import { say } from "../say";
 import { isSuggestion } from "../types";
 import { asTrack, endMoment, here, markFrame, momentClass, startMoment } from "./acts";
 import { usePlayer } from "./context";
-import type { Follow } from "./follow";
+import type { Follower } from "./follow/follower";
 import { ActKeys, PlayKeys } from "./PlayKeys";
 import type { Playback } from "./player";
 
 export function Keys({
   board,
   player,
-  follow,
+  follower,
 }: {
   board: Board;
   player: Playback;
-  follow: Follow | null;
+  follower: Follower | null;
 }) {
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
@@ -32,13 +32,19 @@ export function Keys({
   });
   useShortcuts(
     [
-      ...(follow
+      ...(follower
         ? [
             {
               keys: "a",
-              label: "Follow from here with a model",
+              label: "Follow from here",
               group: "Tracks",
-              run: () => void follow.run(here(session, player)),
+              run: () => follower.run(here(session, player), 1),
+            },
+            {
+              keys: "shift+a",
+              label: "Follow back from here, to where it came into view",
+              group: "Tracks",
+              run: () => follower.run(here(session, player), -1),
             },
           ]
         : []),

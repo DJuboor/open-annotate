@@ -6,7 +6,7 @@ import { isDark } from "../../canvas/draw";
 import { FAMILY, shortened } from "../../names";
 import type { EditorState } from "../../session";
 import { isSuggestion, type Track } from "../../types";
-import { endFrame, type Part, partsOf, startFrame } from "../tracks";
+import { endFrame, followedIn, isDrawn, type Part, partsOf, startFrame } from "../tracks";
 import { NAMES, ROW, type Row, RULER, START, ticks, WAVE } from "./rows";
 
 /** Everything that is drawn, as it is now. */
@@ -40,14 +40,19 @@ export const readColors = (): Colors =>
 
 export const headOf = (peaks: Int8Array | null): number => RULER + (peaks ? WAVE : 0);
 
-const parts = new WeakMap<Track, { last: number; parts: Part[] }>();
-function knownParts(track: Track, last: number): Part[] {
+interface Known {
+  last: number;
+  parts: Part[];
+  followed: [number, number][];
+}
+const parts = new WeakMap<Track, Known>();
+function knownParts(track: Track, last: number): Known {
   let known = parts.get(track);
   if (known?.last !== last) {
-    known = { last, parts: partsOf(track, last) };
+    known = { last, parts: partsOf(track, last), followed: followedIn(track, last) };
     parts.set(track, known);
   }
-  return known.parts;
+  return known;
 }
 
 export function paint(ctx: CanvasRenderingContext2D, scene: Scene): void {
@@ -106,7 +111,8 @@ function drawTrack(
   const chosen = state.selected.has(label.id);
   ctx.globalAlpha = off ? 0.3 : 1;
   ctx.fillStyle = ctx.strokeStyle = color;
-  for (const { from, to, hidden } of knownParts(label.data, scene.count - 1)) {
+  const { parts, followed } = knownParts(label.data, scene.count - 1);
+  for (const { from, to, hidden } of parts) {
     const [left, right] = [x(from), x(to + 1)];
     if (right < NAMES || left > width) continue;
     const [a, b] = [Math.max(left, NAMES - 4), Math.min(Math.max(right, left + 2), width + 4)];
@@ -126,6 +132,14 @@ function drawTrack(
     ctx.fill();
     ctx.globalAlpha = alpha;
     ctx.stroke();
+    // Nobody drew these, so they are lighter.
+    ctx.save();
+    ctx.clip();
+    ctx.globalAlpha = alpha * 0.62;
+    ctx.fillStyle = colors.surface;
+    for (const [first, last] of followed)
+      if (first <= to && last >= from) ctx.fillRect(x(first), y - 4, (last + 1 - first) * scale, 8);
+    ctx.restore();
   }
   ctx.setLineDash([]);
   if (ghost) {
@@ -135,10 +149,22 @@ function drawTrack(
   // Keyframes. Where they are closer than they are wide, some stand for all.
   const { keyframes } = label.data;
   let drawn = -Infinity;
+  ctx.fillStyle = color;
   for (let i = firstAfter(keyframes, (NAMES - x(0)) / scale - 1); i < keyframes.length; i++) {
-    const { frame, hidden } = keyframes[i]!;
+    const keyframe = keyframes[i]!;
+    const at = x(keyframe.frame + 0.5);
+    if (at > width) break;
+    if (isDrawn(keyframe) || keyframe.hidden || at - drawn < 4) continue;
+    drawn = at;
+    ctx.fillRect(Math.round(at) - 0.5, y - 1.5, 1, 3);
+  }
+  drawn = -Infinity;
+  for (let i = firstAfter(keyframes, (NAMES - x(0)) / scale - 1); i < keyframes.length; i++) {
+    const keyframe = keyframes[i]!;
+    const { frame, hidden } = keyframe;
     const at = x(frame + 0.5);
     if (at > width + DIAMOND) break;
+    if (!isDrawn(keyframe)) continue;
     const isHot = hot?.id === label.id && hot.frame === frame;
     if (at - drawn < 3 && !isHot) continue;
     drawn = at;

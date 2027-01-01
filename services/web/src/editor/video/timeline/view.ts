@@ -4,7 +4,7 @@ import type { EditorSession, EditorState } from "../../session";
 import type { Label } from "../../types";
 import { addMoment, asTrack, type Moment, type TrackLabel } from "../acts";
 import type { Playback, PlayerState } from "../player";
-import { endFrame, moveKeyframe, msOf, roomOf, startFrame } from "../tracks";
+import { endAt, endFrame, isDrawn, moveKeyframe, msOf, roomOf, startFrame } from "../tracks";
 import { type Colors, headOf, paint, readColors } from "./paint";
 import { CLOSEST, NAMES, ROW, type Row, rowsOf, START } from "./rows";
 
@@ -288,7 +288,7 @@ export class TimelineView {
       // From the last to the first, because the last one that is close enough is on top.
       for (let i = keyframes.length - 1; i >= 0; i--) {
         const away = this.x(keyframes[i]!.frame + 0.5) - x;
-        if (Math.abs(away) < least) [least, best] = [Math.abs(away), i];
+        if (Math.abs(away) < least && isDrawn(keyframes[i]!)) [least, best] = [Math.abs(away), i];
         if (away < -reach) break;
       }
       const toEnd = end == null ? Infinity : x - this.x(end + 1);
@@ -426,9 +426,13 @@ export class TimelineView {
       const data = player.close(moveKeyframe(player.open(hit.label.data), hit.index, frame));
       this.show({ ...hit.label, data } as Label);
     } else if (!readOnly && hit.type === "end") {
-      frame = Math.max(hit.label.data.keyframes.at(-1)!.frame, this.frameAt(x - this.scale / 2));
-      const end_frame = frame >= last ? null : frame;
-      this.show({ ...hit.label, data: { ...hit.label.data, end_frame } } as Label);
+      const { data } = hit.label;
+      const drawn = data.keyframes.findLast(isDrawn) ?? data.keyframes[0]!;
+      frame = Math.max(drawn.frame, this.frameAt(x - this.scale / 2));
+      // What was followed after it goes.
+      const isShorter = frame < data.keyframes.at(-1)!.frame;
+      const ended = { ...data, end_frame: frame >= last ? null : frame };
+      this.show({ ...hit.label, data: isShorter ? endAt(data, frame)! : ended } as Label);
     } else if (!readOnly && hit.type === "edge") {
       frame = this.dragEdge(hit, x);
     } else if (!readOnly && hit.type === "lane") {

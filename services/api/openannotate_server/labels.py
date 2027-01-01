@@ -763,8 +763,9 @@ class Keyframe(Strict):
     attributes: dict[Slug, Any] = {}
     computed: Literal["filled", "followed"] | None = Field(
         None,
-        description="Nobody drew this slice of a scan: it was filled in between two that somebody "
-        "drew, or followed from one of them. It counts like the others",
+        description="Nobody drew this one. In a scan it was filled in between two slices that "
+        "somebody drew, or followed from one of them. In a video the object was followed from a "
+        "keyframe that somebody drew. It counts like the others",
     )
 
 

@@ -6,11 +6,6 @@
  * example. It is large, so it is only fetched when somebody wants that.
  */
 import type { InferenceSession, Tensor } from "onnxruntime-web";
-import gpuCode from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
-import gpuBinary from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
-import wasmCode from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
-import wasmBinary from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
-import { hasGpu } from "@/lib/gpu";
 import type { Payloads } from "../../../types";
 import { outlineRings, toBox } from "../../convert";
 import type { Bounds } from "../../geometry";
@@ -28,6 +23,7 @@ import {
   SIDE,
   withoutSpecks,
 } from "./logits";
+import { downloader, type Ort, openRuntime } from "./runtime";
 import { type Likeness, type Rated, rate, sentence, tokenizer, withLooks } from "./search";
 
 export interface ModelFiles {
@@ -124,9 +120,6 @@ export type Answer =
 declare const self: DedicatedWorkerGlobalScope;
 const say = (answer: Answer, transfer: Transferable[] = []) => self.postMessage(answer, transfer);
 
-const CACHE = "oa-models";
-
-type Ort = typeof import("onnxruntime-web");
 let ort: Ort;
 let config: ModelFiles["config"];
 let encoder: InferenceSession;
@@ -146,76 +139,18 @@ interface Card {
 }
 type CardBuffer = { destroy(): void };
 
-/** Downloads files and says how far it is. Those with a checksum in the address are kept. */
-function downloader(of: "load" | "learn") {
-  const parts: { got: number; all: number }[] = [];
-  const tell = () => {
-    const sum = (key: "got" | "all") => parts.reduce((n, p) => n + p[key], 0);
-    const size = sum("all");
-    if (parts.every((p) => p.all)) say({ progress: Math.min(1, sum("got") / size), size, of });
-  };
-  return async (address: string, keep: boolean): Promise<Uint8Array<ArrayBuffer>> => {
-    const part = { got: 0, all: 0 };
-    parts.push(part);
-    // Browsers have no such cache for pages without HTTPS. Then their usual one has to do.
-    const cache = keep && "caches" in self ? await caches.open(CACHE).catch(() => null) : null;
-    const known = await cache?.match(address);
-    const response = known ?? (await fetch(address));
-    if (!response.ok) throw new Error(`The server answered with an error (${response.status})`);
-    const length = Number(response.headers.get("Content-Length")) || 1;
-    // The length of a compressed file says how much is sent. These shrink to about a quarter.
-    part.all = response.headers.get("Content-Encoding") === "gzip" ? length * 4 : length;
-    const chunks: Uint8Array<ArrayBuffer>[] = [];
-    for (let reader = response.body!.getReader(); ; ) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      part.got += value.length;
-      tell();
-    }
-    part.all = part.got;
-    const whole = new Uint8Array(await new Blob(chunks).arrayBuffer());
-    if (cache && !known) await store(cache, address, whole).catch(() => {});
-    return whole;
-  };
-}
-
-/** Keeps a file, and forgets older versions of it. */
-async function store(cache: Cache, address: string, content: Uint8Array<ArrayBuffer>) {
-  const path = new URL(address, self.location.href).pathname;
-  for (const old of await cache.keys())
-    if (new URL(old.url).pathname === path) await cache.delete(old);
-  const headers = { "Content-Length": String(content.length) };
-  await cache.put(address, new Response(content, { headers }));
-}
-
-/** The public site has the larger runtime packed, because its host takes no file over 25 MB. */
-async function unpacked(file: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  if (file[0] !== 0x1f) return file; // gzip begins with this, and WASM with a zero
-  const stream = new Blob([file]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
+const downloads = (of: "load" | "learn") =>
+  downloader((progress, size) => say({ progress, size, of }));
 
 async function load(model: ModelFiles): Promise<"webgpu" | "wasm"> {
   config = model.config;
-  const gpu = await hasGpu();
-  const download = downloader("load");
-  const file = (name: string) => download(model.files[name]!, true);
-  const absolute = (address: string) => new URL(address, self.location.href).href;
-  const [runtime, binary, encoderGraph, encoderWeights, decoderGraph, decoderWeights] =
-    await Promise.all([
-      gpu ? import("onnxruntime-web/webgpu") : import("onnxruntime-web/wasm"),
-      download(absolute(gpu ? gpuBinary : wasmBinary), false).then(unpacked),
-      ...[...config.encoder, ...config.decoder].map(file),
-    ] as const);
-  ort = runtime;
-  ort.env.logLevel = "error";
-  ort.env.wasm.wasmBinary = binary;
-  ort.env.wasm.wasmPaths = { mjs: absolute(gpu ? gpuCode : wasmCode) };
-  ort.env.wasm.numThreads =
-    !gpu && self.crossOriginIsolated
-      ? Math.min(4, Math.ceil(navigator.hardwareConcurrency / 2))
-      : 1;
+  const download = downloads("load");
+  const [runtime, encoderGraph, encoderWeights, decoderGraph, decoderWeights] = await Promise.all([
+    openRuntime(download),
+    ...[...config.encoder, ...config.decoder].map((name) => download(model.files[name]!, true)),
+  ] as const);
+  ort = runtime.ort;
+  const { gpu } = runtime;
   const start = (
     graph: Uint8Array,
     path: string,
@@ -381,7 +316,7 @@ type Tokens = ReturnType<typeof tokenizer>;
 const LOOKS = "looks";
 
 async function fetchFinder({ files, config }: FinderFiles) {
-  const download = downloader("learn");
+  const download = downloads("learn");
   return Promise.all([config.model, config.vocabulary].map((name) => download(files[name]!, true)));
 }
 

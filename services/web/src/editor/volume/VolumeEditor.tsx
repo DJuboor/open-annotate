@@ -314,7 +314,7 @@ function Editor({ volume }: { volume: Volume }) {
                 />
               )}
               {kind === "loop" && player && (
-                <LoopKeys board={board} player={player} follow={null} />
+                <LoopKeys board={board} player={player} follower={null} />
               )}
             </>
           )}

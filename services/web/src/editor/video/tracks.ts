@@ -99,6 +99,34 @@ export const firstFrame = (track: Track): number => track.keyframes[0]!.frame;
 export const isKeyframe = (track: Track, frame: number): boolean =>
   track.keyframes[indexAt(track, frame)]?.frame === frame;
 
+/** Whether a person said where the object is at a keyframe, and no model. */
+export const isDrawn = (keyframe: Keyframe): boolean => !keyframe.computed;
+
+/** The stretches in which the object was followed, and nobody drew it. Both ends are inclusive. */
+export function followedIn({ keyframes, end_frame }: Track, lastFrame: number): [number, number][] {
+  const found: [number, number][] = [];
+  keyframes.forEach((keyframe, i) => {
+    const next = keyframes[i + 1];
+    if (isDrawn(keyframe) && (!next || isDrawn(next))) return;
+    const to = next ? next.frame - 1 : (end_frame ?? lastFrame);
+    const last = found.at(-1);
+    if (last?.[1] === keyframe.frame - 1) last[1] = to;
+    else found.push([keyframe.frame, to]);
+  });
+  return found;
+}
+
+/** Where people want to look at a track: what they drew, and where something changes by itself. */
+export const stopsIn = ({ keyframes }: Track): number[] =>
+  keyframes.flatMap((keyframe, i) => {
+    const before = keyframes[i - 1];
+    const isOther =
+      !before ||
+      !before.hidden !== !keyframe.hidden ||
+      JSON.stringify(before.attributes ?? {}) !== JSON.stringify(keyframe.attributes ?? {});
+    return isDrawn(keyframe) || isOther ? [keyframe.frame] : [];
+  });
+
 export interface Part {
   from: number;
   /** Inclusive. */
@@ -120,7 +148,7 @@ export function partsOf(track: Track, lastFrame: number): Part[] {
 }
 
 /** Hundredths of a pixel are enough, also for what was worked out. Cuboids are in meters. */
-function tidy<T extends TrackShape>(shape: T): T {
+export function tidy<T extends TrackShape>(shape: T): T {
   if ("counts" in shape || "center" in shape) return shape;
   const neat = (value: unknown): unknown =>
     typeof value === "number"
@@ -143,7 +171,10 @@ export const trackFrom = (frame: number, shape: TrackShape, attributes: Values =
   end_frame: null,
 });
 
-/** The track with a keyframe here. What is not given stays as it was at this frame. */
+/**
+ * The track with a keyframe here. What is not given stays as it was at this frame. Whoever gives a
+ * place, or hides it, draws the keyframe. Otherwise it was followed when those beside it were.
+ */
 export function withKeyframe(track: Track, frame: number, part: Partial<Keyframe> = {}): Track {
   const at = indexAt(track, frame);
   const current = track.keyframes[at];
@@ -156,8 +187,16 @@ export function withKeyframe(track: Track, frame: number, part: Partial<Keyframe
         shape: part.shape ?? tidy(shapeAt(track, frame) ?? near.shape),
         hidden: near.hidden ?? false,
         attributes: near.attributes ?? {},
+        computed: near.computed,
       };
-  const made = { ...base, ...part, ...(part.shape && { shape: tidy(part.shape) }) };
+  const { computed = exists ? null : track.keyframes[at + 1]?.computed, ...rest } = base;
+  const isPlaced = part.shape !== undefined || part.hidden !== undefined;
+  const made: Keyframe = {
+    ...rest,
+    ...(computed && !isPlaced && { computed }),
+    ...part,
+    ...(part.shape && { shape: tidy(part.shape) }),
+  };
   const keyframes = track.keyframes.toSpliced(exists ? at : at + 1, exists ? 1 : 0, made);
   const end = track.end_frame;
   return { keyframes, end_frame: end == null ? null : Math.max(end, frame) };
@@ -193,7 +232,7 @@ export function showFrom(track: Track, frame: number): Track | null {
   if (end != null && frame > end) {
     open = { ...track, end_frame: null };
     if (frame > end + 1 && !keyframes[at]?.hidden)
-      open = withKeyframe(open, end + 1, { hidden: true });
+      open = withKeyframe(open, end + 1, { hidden: true, computed: keyframes[at]?.computed });
   }
   const next = keyframes.slice(at + 1).find((k) => !k.hidden);
   const shape = next ? shapeAt({ keyframes: [seen, next], end_frame: null }, frame) : seen.shape;
@@ -203,7 +242,10 @@ export function showFrom(track: Track, frame: number): Track | null {
 /** This frame is the last one with the object. Later keyframes go. */
 export function endAt(track: Track, frame: number): Track | null {
   if (frame < firstFrame(track)) return null;
-  const keyframes = pinned(track, frame).keyframes.filter((k) => k.frame <= frame);
+  // Where it was followed, this frame says that a person ended it.
+  const isSaid = !track.keyframes.every(isDrawn) && shapeAt(track, frame) !== null;
+  const whole = isSaid ? withKeyframe(track, frame, { hidden: false }) : pinned(track, frame);
+  const keyframes = whole.keyframes.filter((k) => k.frame <= frame);
   let end = frame;
   while (keyframes.length > 1 && keyframes.at(-1)!.hidden) end = keyframes.pop()!.frame - 1;
   return end === track.end_frame && keyframes.length === track.keyframes.length
@@ -222,18 +264,20 @@ export function withoutKeyframe(track: Track, frame: number): Track | null {
   return keyframes.length ? { ...track, keyframes } : null;
 }
 
-/** From and to where a keyframe can move without passing another one or the end. */
+/** From and to where a keyframe can move without passing another one that is drawn, or the end. */
 export function roomOf(track: Track, index: number, lastFrame: number): [number, number] {
-  const before = track.keyframes[index - 1];
-  const after = track.keyframes[index + 1];
+  const before = track.keyframes.slice(0, index).findLast(isDrawn);
+  const after = track.keyframes.slice(index + 1).find(isDrawn);
   return [before ? before.frame + 1 : 0, after ? after.frame - 1 : (track.end_frame ?? lastFrame)];
 }
 
+/** What was followed on the way there goes, because the object is somewhere else now. */
 export function moveKeyframe(track: Track, index: number, frame: number): Track {
-  return {
-    ...track,
-    keyframes: track.keyframes.with(index, { ...track.keyframes[index]!, frame }),
-  };
+  const moved = track.keyframes[index]!;
+  const isPassed = (k: Keyframe) => (k.frame - moved.frame) * (k.frame - frame) <= 0;
+  const before = track.keyframes.slice(0, index).filter((k) => !isPassed(k));
+  const after = track.keyframes.slice(index + 1).filter((k) => !isPassed(k));
+  return { ...track, keyframes: [...before, { ...moved, frame }, ...after] };
 }
 
 /** Two tracks: what was before this frame, and what is from here on. */
@@ -244,7 +288,10 @@ export function splitAt(track: Track, frame: number): [Track, Track] | null {
   const whole = shapeAt(track, frame) ? withKeyframe(track, frame) : track;
   const keyframes = whole.keyframes.filter((k) => k.frame >= frame);
   while (keyframes[0]?.hidden) keyframes.shift();
-  return keyframes.length ? [before, { ...track, keyframes }] : null;
+  if (!keyframes[0]) return null;
+  // The second part has to begin with what a person said, like any track.
+  const { computed: _, ...first } = keyframes[0];
+  return [before, { ...track, keyframes: [first, ...keyframes.slice(1)] }];
 }
 
 /** One track from two. While both exist, the later one counts; between them it is out of view. */
