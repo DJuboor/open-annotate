@@ -74,7 +74,9 @@ test("a click on a car puts a box around it, which turns with the keyboard", asy
   await expect(page.getByRole("button", { name: "Box", exact: true })).toBeVisible();
 
   // Go to a parked car that was suggested, throw the suggestion away, and click the car.
-  await page.getByRole("button", { name: /^Car .* 4\.0 × 1\.7 × 1\.6 m/ }).dblclick();
+  const suggested = page.getByRole("button", { name: /^Car .* 4\.0 × 1\.7 × 1\.6 m/ });
+  await suggested.scrollIntoViewIfNeeded(); // nobody scrolls and clicks in the same moment
+  await suggested.dblclick();
   const place = (await scan.locator("[data-pane=main]").boundingBox())!;
   await page.getByRole("button", { name: "Remove all" }).click();
   await expect(page.getByText("Nothing is labeled yet")).toBeVisible();
