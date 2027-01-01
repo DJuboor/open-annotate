@@ -175,6 +175,7 @@ def test_speech_becomes_segments_in_order(start, files, contract):
     assert segments[0].start_ms >= 2000 and segments[-1].end_ms <= 64000
     assert segments[-1].end_ms > 32000  # past the first window
     assert all(a.end_ms <= b.start_ms for a, b in itertools.pairwise(segments))
+    assert all(s.words for s in segments)  # the contract drops them where they do not fit
 
 
 def test_text_is_read_from_pictures_and_pages(start, files, contract):

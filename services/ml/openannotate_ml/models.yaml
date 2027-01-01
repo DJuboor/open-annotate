@@ -94,6 +94,51 @@ whisper-large-v3-turbo:
   size_mb: 1622
   files: *whisper
 
+cohere-transcribe-2.0-nano:
+  role: verbatim
+  default: true
+  license: Apache-2.0
+  source: CohereLabs/cohere-transcribe-2.0-nano
+  revision: d99838e261282b5198596c33d7a106ca66230ff0
+  size_mb: 916
+  files: &cohere
+    - config.json
+    - generation_config.json
+    - model.safetensors
+    - processor_config.json
+    - chat_template.jinja
+    - tokenizer.json
+    - tokenizer_config.json
+    - special_tokens_map.json
+    - alignment_tokenizer/tokenizer.json
+    - alignment_tokenizer/tokenizer_config.json
+
+cohere-transcribe-2.0:
+  role: verbatim
+  license: Apache-2.0
+  source: CohereLabs/cohere-transcribe-2.0
+  revision: e7a14c47621a0b2f905fe22e42f601ac0e218201
+  size_mb: 4299
+  files: *cohere
+
+pyannote-segmentation-3.0:
+  role: turns
+  default: true
+  license: MIT
+  source: onnx-community/pyannote-segmentation-3.0
+  revision: 733a93b6473d019a773298e08cefa686894b1854
+  size_mb: 6
+  files: [onnx/model.onnx]
+
+redimnet2-b3:
+  role: voices
+  default: true
+  license: MIT
+  source: lzrhahahahaha/ReDimNet2-ONNX
+  revision: 04f41495369d7798eb856999095c2b5f16c7ccc7
+  size_mb: 20
+  files: [fp32/b3-vb2+vox2+cnc2_v0-lm.onnx]
+
 pp-ocr:
   role: ocr
   default: true

@@ -1,9 +1,9 @@
-"""Speech to text with Whisper, for recordings of any length."""
+"""Speech to text with Whisper, in nearly 100 languages, for recordings of any length."""
 
 import math
 import zlib
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -14,21 +14,14 @@ from transformers.modeling_outputs import BaseModelOutput
 
 from openannotate_ml.media import SAMPLE_RATE
 from openannotate_ml.runtime import Runtime
+from openannotate_ml.words import Word, grouped
 
 _WINDOW = 30 * SAMPLE_RATE  # Whisper hears 30 seconds at a time
 _TIMESTAMP_MS = 20
+_HOP = 160  # samples from one frame of what it hears to the next
 _SILENCE = 1e-4  # quieter than this is no speech, and Whisper invents words for it
 _TEMPERATURES = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
-
-
-@dataclass(frozen=True)
-class Said:
-    """A sentence or so, with its time in milliseconds from the start of the sound."""
-
-    start_ms: int
-    end_ms: int
-    text: str
-    confidence: float
+_WITHOUT_SPACES = {"zh", "ja", "yue", "th", "lo", "my", "km", "bo"}
 
 
 class Transcriber:
@@ -46,17 +39,33 @@ class Transcriber:
         self._no_speech = options.no_timestamps_token_id - 1
         self._languages = options.lang_to_id if getattr(options, "is_multilingual", True) else {}
 
-    def __call__(self, sound: Iterator[NDArray], hint: str | None = None) -> Iterator[Said]:
-        """Yield what is said, in order.
+    def language(self, sound: Iterator[NDArray]) -> str | None:
+        """Return the code of the language that is spoken first, such as "en". None without speech.
 
         Args:
             sound: One channel of 16,000 samples a second, in pieces of any length.
+        """
+        for window in _windows(sound):
+            if self._languages and np.sqrt(np.mean(window**2)) > _SILENCE:
+                _, first = self._listen(window)
+                if self._is_speech(first):
+                    name = max(self._languages, key=lambda n: float(first[self._languages[n]]))
+                    return name.strip("<|>")
+        return None
+
+    def __call__(
+        self, sound: Iterator[NDArray], language: str | None = None, hint: str | None = None
+    ) -> Iterator[Word]:
+        """Yield the words in order.
+
+        Args:
+            sound: One channel of 16,000 samples a second, in pieces of any length.
+            language: What is spoken.
             hint: Names and terms that occur, which helps to spell them.
         """
         prompt = None
         if hint:
             prompt = self._processor.get_prompt_ids(hint, return_tensors="pt")
-        language = None
         buffer = np.empty(0, np.float32)
         start = 0  # of the buffer, in samples
         while True:
@@ -67,19 +76,15 @@ class Transcriber:
             window = buffer[:_WINDOW]
             used = len(window)
             if np.sqrt(np.mean(window**2)) > _SILENCE:
-                heard, language, used = self._hear(window, language, prompt)
+                heard, used = self._hear(window, language, prompt)
                 begin = round(start / SAMPLE_RATE * 1000)
-                for said in heard:
-                    yield Said(
-                        begin + said.start_ms, begin + said.end_ms, said.text, said.confidence
-                    )
+                for one in heard:
+                    yield replace(one, start_ms=begin + one.start_ms, end_ms=begin + one.end_ms)
             buffer = buffer[used:]
             start += used
 
-    def _hear(
-        self, window: NDArray, language: str | None, prompt: torch.Tensor | None
-    ) -> tuple[list[Said], str | None, int]:
-        """Return what is said in a window, its language, and how many samples are dealt with."""
+    def _listen(self, window: NDArray) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return what the model makes of a window, and how likely each first token is."""
         features = self._processor.feature_extractor(
             window, sampling_rate=SAMPLE_RATE, return_tensors="pt"
         ).input_features
@@ -91,23 +96,29 @@ class Transcriber:
             output = self._model(encoder_outputs=(states,), decoder_input_ids=begin)
             return states, output.logits[0, -1].float().cpu()
 
-        states, first = self._runtime.compute(listen)
-        no_speech = float(first.softmax(-1)[self._no_speech])
-        if language is None and self._languages and no_speech < 0.6:
-            language = max(self._languages, key=lambda name: float(first[self._languages[name]]))
+        return self._runtime.compute(listen)
 
+    def _is_speech(self, first: torch.Tensor) -> bool:
+        return float(first.softmax(-1)[self._no_speech]) < 0.6
+
+    def _hear(
+        self, window: NDArray, language: str | None, prompt: torch.Tensor | None
+    ) -> tuple[list[Word], int]:
+        """Return the words of a window, and how many samples are dealt with."""
+        states, first = self._listen(window)
         # A poor or repetitive answer is tried again with more variation.
         for temperature in _TEMPERATURES:
-            tokens, scores = self._runtime.compute(
-                lambda temperature=temperature: self._write(states, language, prompt, temperature)
+            tokens, scores, times = self._runtime.compute(
+                lambda temperature=temperature: self._write(
+                    states, language, prompt, temperature, len(window)
+                )
             )
             sureness = sum(scores) / len(scores)
             if sureness >= -1 and _repetition(self._processor.decode(tokens)) <= 2.4:
                 break
-        if no_speech > 0.6 and sureness < -1:
-            return [], language, len(window)
-        found, used = self._sentences(tokens, scores, len(window))
-        return found, language, used
+        if not self._is_speech(first) and sureness < -1:
+            return [], len(window)
+        return self._words(tokens, scores, times, len(window), language not in _WITHOUT_SPACES)
 
     def _write(
         self,
@@ -115,65 +126,114 @@ class Transcriber:
         language: str | None,
         prompt: torch.Tensor | None,
         temperature: float,
-    ) -> tuple[list[int], list[float]]:
-        """Return the tokens of an answer and the log-probability of each."""
-        spoken = {"language": language, "task": "transcribe"} if self._languages else {}
+        samples: int,
+    ) -> tuple[list[int], list[float], list[float]]:
+        """Return the tokens of an answer, the log-probability of each, and when it is said.
+
+        Where the model listens while it writes a token says when that is, in seconds. The last
+        time is the end of the last token.
+        """
+        spoken = {"language": language or "en", "task": "transcribe"} if self._languages else {}
         output = self._model.generate(
             encoder_outputs=BaseModelOutput(states),
             return_timestamps=True,
+            return_token_timestamps=True,
             return_dict_in_generate=True,
+            num_frames=torch.tensor([samples // _HOP]),
             output_logits=True,
             force_unique_generate_call=True,
             prompt_ids=None if prompt is None else prompt.to(self._device),
             temperature=temperature,
             **spoken,
         )
-        logits = torch.stack([step[0].float() for step in output.logits])
-        tokens = output.sequences[0, -len(logits) :].to(logits.device)
+        logits = torch.stack([step[0].float() for step in output["logits"]])
+        tokens = output["sequences"][0, -len(logits) :].to(logits.device)
         scores = logits.log_softmax(-1).gather(1, tokens[:, None])[:, 0]
-        return tokens.tolist(), scores.tolist()
+        times = output["token_timestamps"][0, -len(logits) :].tolist()
+        return tokens.tolist(), scores.tolist(), [*times, samples / SAMPLE_RATE]
 
-    def _sentences(
-        self, tokens: list[int], scores: list[float], samples: int
-    ) -> tuple[list[Said], int]:
+    def _words(
+        self,
+        tokens: list[int],
+        scores: list[float],
+        times: list[float],
+        samples: int,
+        has_spaces: bool,
+    ) -> tuple[list[Word], int]:
         """Split an answer at its timestamps, and return how many samples it deals with.
 
         <0.00> Hello there. <1.40><1.40> How are <EOS> holds one complete sentence. The next
         window starts at 1.40, to hear the second one whole.
         """
         length_ms = round(samples / SAMPLE_RATE * 1000)
-        found: list[Said] = []
+        found: list[Word] = []
         begin = 0
-        words: list[int] = []
-        sureness: list[float] = []
+        own: list[int] = []  # places of the tokens of a sentence
 
         def finish(end: int) -> None:
-            text = self._processor.tokenizer.decode(words, skip_special_tokens=True).strip()
-            end = min(max(end, begin + _TIMESTAMP_MS), length_ms)
-            if text and end > begin:
-                confidence = math.exp(sum(sureness) / len(sureness))
-                found.append(Said(begin, end, text, confidence))
-            words.clear()
-            sureness.clear()
+            end = max(end, begin)
+            pieces = [(tokens[place], scores[place]) for place in own]
+            words = [
+                Word(
+                    *(round(times[place] * 1000) for place in (own[at[0]], own[at[-1]] + 1)),
+                    text,
+                    math.exp(min(sure)),
+                )
+                for text, at, sure in grouped(pieces, self._processor.tokenizer.decode, has_spaces)
+            ]
+            found.extend(w for w in _inside(words, begin, end) if w.start_ms < length_ms)
+            own.clear()
 
         is_time = [token >= self._first_time for token in tokens]
-        for token, score in zip(tokens, scores, strict=True):
+        for place, token in enumerate(tokens):
             if token >= self._first_time:
-                at = (token - self._first_time) * _TIMESTAMP_MS
-                if words:
+                # It may hear words in the silence that fills up half a minute.
+                at = min((token - self._first_time) * _TIMESTAMP_MS, length_ms)
+                if own:
                     finish(at)
                 begin = at
             elif token < self._model.config.eos_token_id:
-                words.append(token)
-                sureness.append(score)
+                own.append(place)
         ends = [i for i, token in enumerate(tokens) if token == self._model.config.eos_token_id]
         last = is_time[: ends[0]] if ends else is_time
-        goes_on = bool(words) or last[-2:] == [True, True]
+        goes_on = bool(own) or last[-2:] == [True, True]
         if goes_on and begin >= 1000:
             return found, min(begin * SAMPLE_RATE // 1000, samples)
-        if words:
+        if own:
             finish(length_ms)
         return found, samples
+
+
+def _inside(words: list[Word], begin: int, end: int) -> list[Word]:
+    """Return the words of a sentence with times that lie in it.
+
+    The model says when a sentence is said as well, and after silence that is right more often. So
+    where most of its words would be elsewhere, they get a share of the sentence by their length.
+    """
+    inside = [
+        replace(w, start_ms=min(max(w.start_ms, begin), end), end_ms=min(max(w.end_ms, begin), end))
+        for w in words
+    ]
+    if sum(w.end_ms > w.start_ms for w in inside) * 2 >= len(words):
+        return inside
+    lengths = np.cumsum([0, *(len(w.text) for w in words)])
+    at = begin + np.round(lengths / lengths[-1] * (end - begin)).astype(int)
+    return [
+        replace(w, start_ms=int(a), end_ms=int(b))
+        for w, a, b in zip(words, at[:-1], at[1:], strict=True)
+    ]
+
+
+def _windows(sound: Iterator[NDArray]) -> Iterator[NDArray]:
+    """Yield half a minute after the other."""
+    buffer = np.empty(0, np.float32)
+    for piece in sound:
+        buffer = np.concatenate([buffer, piece])
+        if len(buffer) >= _WINDOW:
+            yield buffer[:_WINDOW]
+            buffer = buffer[_WINDOW:]
+    if len(buffer) >= SAMPLE_RATE // 10:
+        yield buffer
 
 
 def _repetition(text: str) -> float:

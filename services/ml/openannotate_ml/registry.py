@@ -76,4 +76,7 @@ def models_in_use(settings: Settings) -> dict[str, Model]:
                 f"OA_ML_{role.upper()} is {name!r}. It can be {', '.join(known)}, or off."
             )
         chosen[role] = all_models()[name]
+    if "transcribe" not in chosen:
+        for role in ("verbatim", "turns", "voices"):  # they only help with that
+            chosen.pop(role, None)
     return chosen

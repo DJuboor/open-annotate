@@ -193,7 +193,10 @@ class PredictedLabel(BaseModel):
     """A label. data is the payload of its kind in the label contract."""
 
     id: str | None = Field(None, description="Chosen by the model, for relations to name it")
-    class_id: str = Field(description="One of the ids asked for; empty when none were given")
+    class_id: str = Field(
+        description="One of the ids asked for. Empty when none were given, or for speech when "
+        "nobody knows who of them speaks. data.voice then is the same for all that one person says"
+    )
     kind: str
     data: dict[str, Any]
     attributes: dict[str, Any] = {}

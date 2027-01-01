@@ -135,6 +135,7 @@ def whisper() -> list:
         "prev_sot_token_id": ids["<|startofprev|>"],
         "max_initial_timestamp_index": 50,
         "max_length": 60,
+        "alignment_heads": [[0, 0]],  # where the words are looked for in the sound
     }
     for name, value in options.items():
         setattr(model.generation_config, name, value)

@@ -15,7 +15,7 @@ import transformers
 from fastapi import FastAPI, HTTPException
 from PIL import Image
 
-from openannotate_ml import alike, media, pages, shapes
+from openannotate_ml import alike, media, pages, shapes, speech
 from openannotate_ml.detect import Detector, Found
 from openannotate_ml.embed import Embedder
 from openannotate_ml.files import Files, open_image
@@ -45,6 +45,9 @@ from openannotate_ml.tracks import TrackBuilder
 from openannotate_ml.trained import LICENSE, ZIP, TrainedDetector, as_model
 from openannotate_ml.trainings import Trainings
 from openannotate_ml.transcribe import Transcriber
+from openannotate_ml.verbatim import VerbatimTranscriber
+from openannotate_ml.voices import TurnFinder, VoiceReader
+from openannotate_ml.words import Stretch
 
 transformers.logging.set_verbosity_error()
 transformers.logging.disable_progress_bar()
@@ -95,6 +98,18 @@ class ModelServer:
                 )
         there = settings.reader_url and RemoteReader(settings.reader_url)
         self._pages = pages.Pages(self.runtime, self._files, there or None)
+        helpers = {
+            "verbatim": VerbatimTranscriber,
+            "turns": lambda runtime, folder, _: TurnFinder(runtime, folder),
+            "voices": lambda runtime, folder, _: VoiceReader(runtime, folder),
+        }
+        for role, loader in helpers.items():
+            if self._can_use(role):  # speech is written down without them too, less well
+                self.runtime.register(
+                    role,
+                    self._models[role],
+                    lambda folder, device, loader=loader: loader(self.runtime, folder, device),
+                )
         can_train = "train" in self._models
         self.trainer = Trainer(settings, self.runtime, self._files) if can_train else None
 
@@ -109,6 +124,8 @@ class ModelServer:
                     kinds = _kinds_of_found(can_outline)
                 able = {"modalities": modalities, "kinds": kinds, "model": model.name}
                 able["by_example"] = task == "detect"
+                if task == "transcribe" and self._can_use("verbatim"):
+                    able["model"] = f"{self._models['verbatim'].name}, {model.name}"
                 interactive = self._is_interactive(task)
                 found.append(
                     Capability(
@@ -357,23 +374,16 @@ class ModelServer:
 
     def _transcribe(self, request: PredictRequest) -> PredictResponse:
         label, _ = what_to_return(request.classes, ["segment"])
+        if sum(not c.kinds or "segment" in c.kinds for c in request.classes) > 1:
+            label = ""  # which of them speaks, the sound does not say
         prompt = request.prompt
         start = prompt.start_ms or 0
         if prompt.end_ms is not None and prompt.end_ms <= start:
             raise HTTPException(422, "The end of the time range must be after its start.")
         path = self._files.path(request.item)
-        with self.runtime.use("transcribe") as model:
-            said = list(model(media.sound(path, start, prompt.end_ms), prompt.text))
+        said = speech.said_in(self.runtime, path, start, prompt.end_ms, prompt.text)
         said = [s for s in said if s.confidence >= request.min_confidence]
-        labels = [
-            _label(
-                label,
-                "segment",
-                {"start_ms": start + s.start_ms, "end_ms": start + s.end_ms, "text": s.text},
-                s.confidence,
-            )
-            for s in said
-        ]
+        labels = [_label(label, "segment", _as_segment(one, start), one.confidence) for one in said]
         return PredictResponse(labels=labels, text=" ".join(s.text for s in said))
 
     def _ocr(self, request: PredictRequest) -> PredictResponse:
@@ -531,6 +541,21 @@ def what_to_return(classes: Sequence[ClassHint], able: Sequence[str]) -> tuple[s
     raise HTTPException(
         422, f"The model returns {' or '.join(able)}, and none of the classes takes that."
     )
+
+
+def _as_segment(one: Stretch, start: int) -> Data:
+    """Return what somebody says, with the time of each word, as the label contract has it."""
+    words = [
+        {
+            "start_ms": start + word.start_ms,
+            "end_ms": start + word.end_ms,
+            "text": word.text.strip(),
+            "confidence": round(word.confidence, 2),
+        }
+        for word in one.words
+    ]
+    data = {"start_ms": start + one.start_ms, "end_ms": start + one.end_ms, "text": one.text}
+    return data | {"words": words} | ({} if one.voice is None else {"voice": one.voice + 1})
 
 
 def _label(

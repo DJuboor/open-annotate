@@ -22,6 +22,10 @@ from numpy.typing import NDArray
 from PIL import Image
 
 SAMPLE_RATE = 16_000
+LOUD_MS = 20  # how long the moments of loudness are
+_ALIKE = 0.8  # how much alike the loudness of channels is that hold the same
+_SILENT = 0.001  # a channel whose loudness changes less has nothing on it
+_MOST_CHANNELS = 8
 _PIXELS_PER_POINT = 200 / 72  # 200 dots per inch, where small print is still readable
 _pdfium = threading.Lock()  # PDFium crashes when two threads use it
 _BACKWARDS = 32  # frames held in memory at a time while reading backwards
@@ -136,22 +140,66 @@ def _read_ppm(file: BinaryIO) -> Image.Image | None:
     return Image.frombytes("RGB", (width, height), pixels)
 
 
-def sound(path: Path, start_ms: int = 0, end_ms: int | None = None) -> Iterator[NDArray]:
+def sound(
+    path: Path, start_ms: int = 0, end_ms: int | None = None, channel: int | None = None
+) -> Iterator[NDArray]:
     """Yield the sound of a recording or video in pieces: one channel, 16,000 samples a second.
 
-    The first sample is the one at start_ms.
+    The first sample is the one at start_ms. Without a channel, it is all of them together.
     """
-    if not _probe(path, "a:0", "stream=index").get("streams"):
+    if not _channels(path):
         raise HTTPException(422, "This file has no sound the model can open.")
+    only = "" if channel is None else f"pan=mono|c0=c{channel},"
+    options = ["-af", f"{only}aresample=async=1:first_pts=0", "-ac", "1"]
+    for piece in _samples(path, start_ms, end_ms, options):
+        yield np.frombuffer(piece, np.float32)
+
+
+def loudness(path: Path, start_ms: int = 0, end_ms: int | None = None) -> NDArray | None:
+    """Return how loud every 20 ms of each channel is, if channels hold different things.
+
+    That is so when everybody has a microphone, or each side of a call a channel. In music and
+    films, all channels are loud at the same time, and then this returns None. OpenAnnotate decides
+    the same way whether it shows a waveform for each channel.
+    """
+    channels = _channels(path)
+    if not 2 <= channels <= _MOST_CHANNELS:
+        return None
+    each = SAMPLE_RATE * LOUD_MS // 1000
+    options = ["-af", "aresample=async=1:first_pts=0"]
+    parts = []
+    rest = np.empty((0, channels), np.float32)
+    for piece in _samples(path, start_ms, end_ms, options, channels):
+        new = np.concatenate([rest, np.frombuffer(piece, np.float32).reshape(-1, channels)])
+        whole = len(new) // each * each
+        parts.append(np.abs(new[:whole]).reshape(-1, each, channels).max(1))
+        rest = new[whole:]
+    loud = np.concatenate(parts).T if parts else np.empty((channels, 0))
+    heard = [one for one in loud if len(one) and one.std() > _SILENT]
+    if len(heard) < 2 or np.corrcoef(heard).min() >= _ALIKE:
+        return None
+    return loud
+
+
+def _channels(path: Path) -> int:
+    """Return how many channels the sound of a file has. 0 when it has no sound."""
+    [stream] = _probe(path, "a:0", "stream=channels").get("streams") or [{}]
+    return stream.get("channels", 0)
+
+
+def _samples(
+    path: Path, start_ms: int, end_ms: int | None, options: list[str], channels: int = 1
+) -> Iterator[bytes]:
+    """Yield a second after the other, as ffmpeg decodes it with these options."""
     part = ["-ss", str(start_ms / 1000)] if start_ms else []
     if end_ms is not None:
         part += ["-t", str((end_ms - start_ms) / 1000)]
     # The filter fills gaps with silence, so that sound which starts late keeps its time.
-    options = ["-map", "0:a:0", "-af", "aresample=async=1:first_pts=0", "-ac", "1"]
-    options += ["-ar", str(SAMPLE_RATE), "-f", "f32le"]
+    options = ["-map", "0:a:0", *options, "-ar", str(SAMPLE_RATE), "-f", "f32le"]
+    each = 4 * channels
     with _ffmpeg(part, path, options) as output:
-        while piece := output.read(4 * SAMPLE_RATE):
-            yield np.frombuffer(piece[: len(piece) // 4 * 4], np.float32)
+        while piece := output.read(each * SAMPLE_RATE):
+            yield piece[: len(piece) // each * each]
 
 
 @contextmanager

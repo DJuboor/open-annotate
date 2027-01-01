@@ -17,7 +17,7 @@ you need [uv](https://docs.astral.sh/uv/), and `ffmpeg` with `ffprobe` for video
 ```bash
 cd services/ml
 uv sync --extra cpu             # with an NVIDIA GPU on Linux: --extra cuda
-uv run --no-sync openannotate-ml download          # about 3.7 GB; without it, the server downloads them when it starts
+uv run --no-sync openannotate-ml download          # about 4.6 GB; without it, the server downloads them when it starts
 OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync openannotate-ml serve    # http://127.0.0.1:8090
 ```
 
@@ -50,8 +50,11 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | | llmdet-large | Apache-2.0 | 1.4 GB | |
 | | mm-grounding-dino-tiny | Apache-2.0 | 692 MB | |
 | `OA_ML_EMBED` | **siglip2-base-patch16-224** | Apache-2.0 | 1.5 GB | `embed`: 768 numbers for an image or a text |
-| `OA_ML_TRANSCRIBE` | **whisper-small** | Apache-2.0 | 972 MB | `transcribe`: speech of any length, in segments |
+| `OA_ML_TRANSCRIBE` | **whisper-small** | Apache-2.0 | 972 MB | `transcribe`: speech of any length, with the time of each word. Says which language it is |
 | | whisper-large-v3-turbo | MIT | 1.6 GB | |
+| `OA_ML_VERBATIM` | **cohere-transcribe-2.0-nano** | Apache-2.0 | 916 MB | Takes over in [its languages](#speech), word for word |
+| | cohere-transcribe-2.0 | Apache-2.0 | 4.3 GB | |
+| `OA_ML_TURNS`, `OA_ML_VOICES` | **pyannote-segmentation-3.0**, **redimnet2-b3** | MIT | 26 MB | Tell apart who speaks. Without one of them, a transcript has no voices |
 | `OA_ML_OCR` | **pp-ocr** | Apache-2.0 | installed | `ocr`: text in images and PDF pages |
 | `OA_ML_LAYOUT` | **pp-doclayout-v4** | Apache-2.0 | 138 MB | `layout`: the blocks of a page and the order in which they are read |
 | `OA_ML_READ` | paddleocr-vl-1.8 | Apache-2.0 | 1.9 GB | `read`: tables as HTML, formulas as LaTeX, and text in blocks. Off unless you choose it: see [Reading pages](#reading-pages) |
@@ -131,6 +134,61 @@ On an Apple M1 Max that did other work as well:
 The numbers for scans are upper limits: some of what differs is how the people who typed the true text
 wrote a word. 100 for Greek means that the layout found no text on a page with a poem. One PDF was left
 out, because the text in the file itself is garbled; both models read what is printed.
+
+## Speech
+
+Each word has its time, and how sure the model is. Words become segments that end where somebody
+pauses for half a second or somebody else speaks. A segment reaches up to 0.3 seconds past its words
+while the voice is still heard, so that no sound is cut off.
+
+- **A microphone for each person**: when the channels of a recording differ, each is heard by itself,
+  and what one microphone picks up of somebody else is left out.
+- **One microphone for all**: every voice gets a number. Where a label schema has speakers that only
+  tell people apart, they become Speaker 1, Speaker 2 and so on. Otherwise a person says who is who.
+- **Which model**: Whisper says which language it is. Cohere Transcribe writes down Arabic, Chinese,
+  Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and
+  Vietnamese, with "uh" and half words, and Whisper everything else. Names and terms to look out for
+  (`prompt.text`) go to Whisper, because Cohere Transcribe takes none.
+
+Of 100 words, this many are wrong, missing or too much (WER), on recordings with a license that allows
+it (CC BY 4.0). For Japanese it is signs:
+
+| | whisper-small | cohere-transcribe-2.0-nano | cohere-transcribe-2.0 |
+|---|---|---|---|
+| Read sentences, English (FLEURS) | 7.5 | 5.5 | **4.6** |
+| Read sentences, German (FLEURS) | 11.0 | 5.5 | **5.0** |
+| Read sentences, Japanese (FLEURS) | 14.1 | 5.0 | **3.2** |
+| Doctor's calls, a channel each, word for word (PriMock57) | 21.1 | 9.6 | **8.6** |
+| Meetings, one microphone, word for word (AMI) | 27.0 | 23.7 | **17.5** |
+| Nine of ten words begin within | 360 ms | 50 ms | 40 ms |
+| Minutes for an hour of a long recording, Apple M1 Max | 5.9 to 7.7 | **2.4 to 2.9** | 3.1 to 3.5 |
+| Memory | 2.6 GB | 1.8 GB | 5.7 GB |
+
+The nano model is the default, because everybody downloads it. Set
+`OA_ML_VERBATIM=cohere-transcribe-2.0` where there are 6 GB of memory for it, above all for meetings.
+Whisper stays for the other languages: of 100 words of Swedish it wrote 27 wrong.
+
+Hesitations count in the row for calls: people wrote down 189 times "uh", "um" or "hmm". Cohere
+nano wrote 202, the larger one 207, and Whisper small one.
+
+Who speaks when, as DER: the share of speech that is missed, added, or given to the wrong person,
+without tolerance at the edges and with everybody who speaks at once.
+
+| | DER |
+|---|---|
+| Three meetings of AMI, four people, one microphone | 20.1% |
+| One of them, with the headset of each person as a channel | 20.6%, of which the wrong person 1.4% |
+| 10 recordings of VoxConverse: talk shows, debates, news | 15.0% |
+| Two of the meetings, in the segments that people get, which end with the words | 25.0%, of which the wrong person 2.6% |
+
+Most of what is wrong in meetings is missed: people who speak at the same time, and a short "yeah". It
+heard five people in each where four spoke, and where eleven people spoke, 8 both times, with 25% and
+32% wrong. So people should check who speaks before such labels train a model. The rules were set with 11
+other recordings of VoxConverse (9.5%), and the one for headsets on the meeting above.
+
+pyannote community-1 may be better and asks for a form on Hugging Face, so it is not among the models
+here. You can [connect it as a model of your own](#connect-your-own-model): answer `transcribe` with
+segments whose `data.voice` is the number of the person.
 
 ## Training
 
