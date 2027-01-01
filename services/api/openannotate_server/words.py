@@ -92,6 +92,12 @@ def can_be_tried(project: Project, schema: LabelSchema) -> bool:
     return not project.workflow.get("talk") and (has_names or not schema.questions)
 
 
+def reads_sentences(model: ModelConnection, modality: Modality) -> str | None:
+    """Return the name of what reads sentences about such items in a model server, if any does."""
+    able = (c for c in assist.capabilities_of(model) if modality in c.modalities)
+    return next((c.sentences for c in able if c.sentences), None)
+
+
 def _place_of(label: Annotation | PredictedLabel) -> Place | None:
     """Return the box around a thing, or where a name stands. None for all other labels."""
     if label.kind == Kind.SPAN:
@@ -105,6 +111,16 @@ def _place_of(label: Annotation | PredictedLabel) -> Place | None:
 def marked_with(modality: str) -> Kind:
     """Return what things are marked with while somebody tries words."""
     return Kind.BBOX if modality == Modality.IMAGE else Kind.SPAN
+
+
+@dataclass(frozen=True)
+class Seen:
+    """Something that a model found: for which of the words, where, and how sure it is."""
+
+    n: int
+    place: Place
+    confidence: float | None  # some models do not say
+    model: str | None
 
 
 @dataclass
@@ -184,8 +200,8 @@ async def find(
     connection: StorageConnection | None,
     words: Sequence[str],
     descriptions: Sequence[str | None] = (),
-) -> list[tuple[int, Place, float]]:
-    """Return what a model finds in an item: under which of the words, where, and how sure it is.
+) -> list[Seen]:
+    """Return what a model finds in an item.
 
     Args:
         http: The client to ask with.
@@ -224,12 +240,14 @@ async def find(
             labels = PredictResponse.model_validate(answer).labels
         except ValidationError as exc:
             raise assist.ModelError("The answer does not follow the protocol") from exc
+    able = [c for c in assist.capabilities_of(model) if item.modality in c.modalities]
+    usual = next((c.model for c in able if c.task == "detect" and not c.classes), None)
     found = []
     for label in labels:
         known = label.class_id.isdecimal() and int(label.class_id) < len(words)
         if known and (place := _place_of(label)) is not None:
-            sure = 1.0 if label.confidence is None else label.confidence
-            found.append((int(label.class_id), place, sure))
+            by = label.model or usual
+            found.append(Seen(int(label.class_id), place, label.confidence, by))
     return found
 
 

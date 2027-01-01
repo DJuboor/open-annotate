@@ -329,6 +329,30 @@ async def test_doubtful_items_come_first(world: World):
     assert order == ["00003", "00001", "00004", "00002", "00000"]
 
 
+async def test_labels_without_a_score_are_kept_and_come_first(world: World):
+    """Given a model that gives no score, no limit takes its labels away, and people see them first.
+
+    The sentence that it was asked for names the model that reads sentences in the history.
+    """
+    owner = await world.person()
+    cars = CARS["classes"][0] | {"words": ["the car in front of the house"]}
+    project = await world.project(owner, images=2, schema={"classes": [cars]})
+    detects = DETECTOR["capabilities"][0] | {"sentences": "reader-1"}
+
+    async def answer(call):
+        if call.path == "/capabilities":
+            return 200, {"protocol": 1, "capabilities": [detects]}
+        is_first = "00000" in call.json["item"]["url"]
+        return 200, {"labels": [car(0.7 if is_first else None, model="reader-1")]}
+
+    async with serve(answer) as url:
+        model = await _connect(owner, world, url)
+        job = await _suggest(owner, world, project, model, prioritize=True, min_confidence=0.9)
+        runs = await owner.get(f"/projects/{project.id}/suggestions")
+    assert job["result"]["labels"] == 1 and runs[0]["version"] == "fake-1, reader-1"
+    assert [round(t.priority, 2) for t in await _tasks(project)] == [0.6, 1]
+
+
 async def test_all_wordings_of_a_class_are_asked(world: World):
     """Given a class with words for models, each is asked, and a thing found twice is kept once."""
     owner, asked = await world.person(), []

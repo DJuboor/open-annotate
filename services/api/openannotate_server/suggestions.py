@@ -13,10 +13,10 @@ good it is. See firstpass.py.
 
 Active learning is one option of a run, prioritize: the more the model doubts, the earlier people
 get the task. A label is doubtful when its confidence is near one half, and an answer also when
-its confidence is lower. A task counts as doubtful as its most doubtful label. That number, from 0
-to just under 1, becomes the part of the task's priority after the decimal point, so whole numbers
-that managers and batches set still come first. Label what is on top, train, connect the new
-model, and run it again.
+its confidence is lower. Most doubtful is a label without a confidence. A task counts as doubtful as
+its most doubtful label. That number, from 0 to just under 1, becomes the part of the task's
+priority after the decimal point, so whole numbers that managers and batches set still come first.
+Label what is on top, train, connect the new model, and run it again.
 """
 
 import asyncio
@@ -256,7 +256,7 @@ def uncertainty(labels: Sequence[_Sure]) -> float:
     doubts = [0.0]
     for label in labels:
         if label.confidence is None:
-            continue
+            return 1.0
         sure = label.confidence
         if label.kind == Kind.ANSWER:
             sure = max(sure, 0.5)
@@ -573,7 +573,7 @@ async def save(
         annotations += [
             {"assignment_id": assignment_id, "project_id": project_id}
             | {"task_id": task_id, "id": label.id or new_id(), "source": Source.MODEL}
-            | label.model_dump(exclude={"id"})
+            | label.model_dump(exclude={"id", "model"})
             for label in labels
         ]
     if assignments:
@@ -736,7 +736,7 @@ async def follow(job: Running) -> dict[str, Any]:
             labels = await _follow(http, run, plan, _Work(job.id, item, connection))
         except ModelError as exc:
             raise Permanent(f"{model.name}: {exc}") from exc
-    return {"labels": [label.model_dump(mode="json", exclude={"id"}) for label in labels]}
+    return {"labels": [label.model_dump(mode="json", exclude={"id", "model"}) for label in labels]}
 
 
 async def find_run(db: AsyncSession, project_id: uuid.UUID, model_id: uuid.UUID) -> Job | None:

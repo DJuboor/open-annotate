@@ -47,6 +47,7 @@ from openannotate_server.models import (
     StorageConnection,
 )
 from openannotate_server.protocol import (
+    SENTENCE_WORDS,
     Capabilities,
     Capability,
     ClassHint,
@@ -898,6 +899,11 @@ def words_for(c: ObjectClass, prompts: Prompts) -> list[str]:
     return [given] if isinstance(given, str) and given else list(given or c.words or [c.name])
 
 
+def is_sentence(words: str) -> bool:
+    """Return whether a model that reads sentences gets these words, when there is one."""
+    return len(words.split()) >= SENTENCE_WORDS
+
+
 def class_hint(c: ObjectClass) -> ClassHint:
     """Describe a class to a model server that learns it."""
     return ClassHint(
@@ -1050,7 +1056,11 @@ def version_of(plan: Plan) -> str:
     tasks = {task for task, _ in plan.calls}
     tasks |= {"read"} if "layout" in tasks else set()
     able = [c for c in capabilities_of(plan.model) if plan.modality in c.modalities]
-    return ", ".join(dict.fromkeys(c.model for c in able if c.task in tasks))
+    asked = [c for c in able if c.task in tasks]
+    names = [c.model for c in asked]
+    if any(is_sentence(word) for words in words_in(plan).values() for word in words):
+        names += [c.sentences for c in asked if c.sentences]
+    return ", ".join(dict.fromkeys(names))
 
 
 def other_classes(model: ModelConnection, modality: Modality, schema: LabelSchema) -> str | None:

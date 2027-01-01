@@ -240,6 +240,10 @@ class ProjectModel(Out):
         description="It finds things by words, so they can be tried here. See "
         "GET /projects/{project_id}/words/pictures, and /words/texts for texts and chats"
     )
+    sentences: str | None = Field(
+        description="The model of it that reads words as a sentence when there are three or more. "
+        "Without one, it only looks for what the words are called"
+    )
     looks_a_second: int | None = Field(
         description="How many frames of each second of a video it looks at to find objects, before "
         "they are followed in between. null for everything else"
@@ -694,6 +698,7 @@ def _in_project(
         knows=list(assist.own_classes(model, modality).values()),
         names=assist.known_to(model, modality, project, schema),
         takes_words=words.can_be_asked(model, modality) and words.can_be_tried(project, schema),
+        sentences=words.reads_sentences(model, modality),
         looks_a_second=looks,
     )
 
@@ -956,7 +961,7 @@ async def predict(
                 id=label.id or new_id(),
                 source=Source.MODEL,
                 edited=False,
-                **label.model_dump(exclude={"id"}),
+                **label.model_dump(exclude={"id", "model"}),
             )
             for label in labels
         ],

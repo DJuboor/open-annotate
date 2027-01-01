@@ -67,10 +67,40 @@ async def test_a_model_is_asked_for_typed_words(world: World):
         body = {"model_connection_id": model["id"], "words": ["bus", "van"]}
         answer = await owner.post(f"/tasks/{task_id}/words", body)
     assert answer["found"] == [
-        {"n": 1, "box": [1, 2, 30, 40], "span": None, "confidence": 0.9},
-        {"n": 1, "box": [50, 2, 30, 40], "span": None, "confidence": 0.15},
+        {"n": 1, "box": [1, 2, 30, 40], "span": None, "confidence": 0.9, "model": "fake-1"},
+        {"n": 1, "box": [50, 2, 30, 40], "span": None, "confidence": 0.15, "model": "fake-1"},
     ]
     assert answer["unknown"] == [] and await owner.get(f"/tasks/{task_id}/labels") == []
+
+
+async def test_what_was_found_says_which_model_found_it(world: World):
+    """Given a server with two models, each thing says which found it, and which gave no score."""
+    owner = await world.person()
+    project = await world.project(owner, images=1)
+    place = {"x": 1, "y": 2, "w": 30, "h": 40}
+    detects = DETECTOR["capabilities"][0] | {"sentences": "reader-1"}
+
+    async def answer(call):
+        if call.path == "/capabilities":
+            return 200, {"protocol": 1, "capabilities": [detects]}
+        name, sentence = call.json["classes"]
+        label = {"kind": "bbox", "data": place}
+        read = label | {"class_id": sentence["id"], "model": "reader-1"}
+        return 200, {"labels": [label | {"class_id": name["id"], "confidence": 0.4}, read]}
+
+    async with serve(answer) as url:
+        model = await _connect(owner, world, url)
+        models = (await owner.get(f"/projects/{project.id}/models"))["models"]
+        assert next(m for m in models if m["id"] == model["id"])["sentences"] == "reader-1"
+        async with session() as db:
+            task_id = await db.scalar(select(Task.id).where(Task.project_id == project.id))
+        words = ["bus", "the person holding an umbrella"]
+        body = {"model_connection_id": model["id"], "words": words}
+        found = (await owner.post(f"/tasks/{task_id}/words", body))["found"]
+    assert [(f["n"], f["confidence"], f["model"]) for f in found] == [
+        (0, 0.4, "fake-1"),
+        (1, None, "reader-1"),
+    ]
 
 
 async def test_the_built_in_finder_says_which_words_it_does_not_know(world: World, monkeypatch):
@@ -205,7 +235,7 @@ async def test_words_are_tried_on_texts(world: World):
         new = {"class_id": "place", "name": "Place", "words": ["City"]}
         await owner.put(f"/projects/{project.id}/words", mine | {"classes": [new]}, expect=204)
     found = {"n": 1, "box": None, "span": {"start": 10, "end": 13, "target": None}}
-    assert answer["found"] == [found | {"confidence": 0.8}]
+    assert answer["found"] == [found | {"confidence": 0.8, "model": "names"}]
     assert asked[0]["classes"][0]["kinds"] == ["span"]
     assert [c["description"] for c in asked[0]["classes"]] == [WHO, WHO]
     assert [m["takes_words"] for m in known if m["name"] == "Fake"] == [True]

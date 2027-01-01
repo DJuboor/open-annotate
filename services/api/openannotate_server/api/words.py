@@ -115,7 +115,12 @@ class FoundOut(Out):
     n: int = Field(description="Which of the words it was found for, counted from 0")
     box: words.Box | None = Field(description="x, y, width and height, in pixels of a picture")
     span: Span | None = Field(description="Where it stands in a text or a chat")
-    confidence: float
+    confidence: float | None = Field(
+        description="null from a model that gives no score. Then a limit does nothing"
+    )
+    model: str | None = Field(
+        description="What found it: a model server can have one for names and one for sentences"
+    )
 
 
 class AskOut(Out):
@@ -283,12 +288,13 @@ async def try_words(
     return AskOut(
         found=[
             FoundOut(
-                n=n,
-                box=None if isinstance(place, Span) else place,
-                span=place if isinstance(place, Span) else None,
-                confidence=sure,
+                n=one.n,
+                box=None if isinstance(one.place, Span) else one.place,
+                span=one.place if isinstance(one.place, Span) else None,
+                confidence=one.confidence,
+                model=one.model,
             )
-            for n, place, sure in found
+            for one in found
         ],
         unknown=unknown,
     )
