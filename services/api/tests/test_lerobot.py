@@ -262,6 +262,18 @@ async def test_what_cannot_be_read_says_what_to_do(world: World):
         assert message in (await run(world, dataset, "failed", **body))["error"]
 
 
+async def test_a_file_that_did_not_come_along_is_named(world: World):
+    """Given a dataset without the file of its episodes, the message names it."""
+    files = robots(cameras=(CAMERA,))
+    missing = next(name for name in files if name.startswith("data/"))
+    del files[missing]
+    body = {"source": "file", "uri": await world.upload("x.zip", zipped(files))}
+    assert (
+        f"{missing} is missing"
+        in (await run(world, await world.dataset(), "failed", **body))["error"]
+    )
+
+
 # --- Into a project and back -------------------------------------------------------------
 
 

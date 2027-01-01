@@ -88,7 +88,7 @@ class _Writer:
             if x.kind is Kind.ANSWER and not x.data.get("target")
         }
         if self._info.keep_if and answers.get(self._info.keep_if) is False:
-            archive.leave_out("Left out {n episodes} that are not wanted", len(record.labels))
+            archive.leave_out("Left out {n episodes}, as the answers ask for", len(record.labels))
             return
         leave_out_others(archive, record, (Kind.SEGMENT, Kind.ANSWER))
         stretches = [x for x in record.labels if x.kind is Kind.SEGMENT]

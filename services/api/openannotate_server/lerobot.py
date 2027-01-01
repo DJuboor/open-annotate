@@ -8,7 +8,7 @@ that formats/lerobot.py can write a dataset again without asking for the origina
     timestamp | gripper | gripper commanded | … | lerobot: a struct with the original columns
 
 What people said about an episode before, its subtasks and whether it was a success, goes into the
-metadata of the item, from where brought.py offers it in projects.
+metadata of the item, from where batches.py offers it in projects.
 """
 
 import base64
@@ -130,6 +130,16 @@ class Dataset:
         # pandas wrote the words as its index, which has a name or not.
         return {r[column]: next(str(v) for k, v in r.items() if k != column) for r in rows}
 
+    def _data(self, path: str) -> BinaryIO:
+        """Open a file of episodes, which the dataset says it has."""
+        try:
+            return self.files.open(path)
+        except FileNotFoundError as exc:
+            raise BadFile(
+                f"{path} is missing, and the dataset says that it is there. Add all of its files, "
+                "or choose fewer episodes"
+            ) from exc
+
     def episodes(self, most: int | None = None) -> Iterator[Episode]:
         """Yield the episodes in order, and read no more files than are needed for them."""
         tasks = self.names("task")
@@ -150,7 +160,7 @@ class Dataset:
                 there[episode.as_py()] = row
             for (chunk, number), rows in wanted.items():
                 name = self.info["data_path"].format(chunk_index=chunk, file_index=number)
-                with self.files.open(name) as file:
+                with self._data(name) as file:
                     for episode, table in _parts(pq.ParquetFile(file)):
                         if episode not in rows:
                             continue
@@ -171,7 +181,7 @@ class Dataset:
         def read(about: Json) -> Episode:
             number = about["episode_index"]
             place = {"episode_chunk": number // size, "episode_index": number}
-            with self.files.open(self.info["data_path"].format(**place)) as file:
+            with self._data(self.info["data_path"].format(**place)) as file:
                 table = pq.read_table(file)
             said = about | {"stats": stats.get(number, {}).get("stats", {})}
             return Episode(number, table, said, _used(tasks, table))
