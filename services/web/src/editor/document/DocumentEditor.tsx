@@ -212,15 +212,6 @@ export default function DocumentEditor() {
     setBeside(!isBeside);
   };
 
-  // The pages get another width, and are read there.
-  const wasOut = useRef(false);
-  useEffect(() => {
-    if (!viewer || wasOut.current === isOut || small) return;
-    wasOut.current = isOut;
-    const frame = requestAnimationFrame(() => (isOut ? viewer.fitWidth() : fitPage(viewer.board)));
-    return () => cancelAnimationFrame(frame);
-  }, [viewer, isOut, small]);
-
   const tool = useStateOf(board, (s) => s.tool, "select");
   const close = () => {
     setFinding(false);
@@ -236,6 +227,18 @@ export default function DocumentEditor() {
     () => !!board?.takesEnter,
   );
   const { cells, label: table } = useTable(board);
+
+  // The pages get another width, and are read there.
+  const isBesideText = !!viewer && !!cells && isOut && !small;
+  const wasBesideText = useRef(false);
+  useEffect(() => {
+    if (!viewer || wasBesideText.current === isBesideText) return;
+    wasBesideText.current = isBesideText;
+    viewer.board.stage.measure();
+    if (isBesideText) viewer.fitWidth();
+    else fitPage(viewer.board);
+  }, [viewer, isBesideText]);
+
   const about = (
     <Inspector
       onRight={onRight}
@@ -466,7 +469,7 @@ export default function DocumentEditor() {
             />
           )}
         </div>
-        {viewer && cells && isOut && !small && (
+        {isBesideText && (
           <OutcomeView
             viewer={viewer}
             cells={cells}

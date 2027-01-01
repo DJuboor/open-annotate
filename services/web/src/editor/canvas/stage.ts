@@ -300,7 +300,11 @@ export class Stage {
     if (!this.frame) this.frame = requestAnimationFrame(this.draw);
   }
 
-  private readonly measure = (): void => {
+  /**
+   * Takes over the size that the host has now. The browser tells of a new size only with the next
+   * frame, too late for whoever wants to show something in it at once.
+   */
+  readonly measure = (): void => {
     if (!this.host.clientWidth || !this.host.clientHeight) return;
     const before = this.size;
     const { columns, width, height } = this.split();
