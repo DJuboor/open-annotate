@@ -6,7 +6,11 @@ import { queries } from "@/api/client";
 import { TooltipProvider } from "@/ui";
 import Model from "./Model";
 
-const project = { id: "p", modality: "image", label_schema: { classes: [{ id: "car" }] } };
+const project = {
+  id: "p",
+  modality: "image",
+  label_schema: { classes: [{ id: "car", kinds: ["bbox"] }] },
+};
 vi.mock("@/shell/project", () => ({ useProject: () => project, useCanInProject: () => true }));
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -43,4 +47,41 @@ it("opens pictures with what the model is sure enough of", async () => {
     });
     expect(link.getAttribute("href")).toBe(`/tasks/${name}?compare=M&sure=0.6`);
   }
+});
+
+/** Given what the server measured for a video, the page says it in words and with its paper name. */
+it("reports what papers do for this kind of data, and only that", async () => {
+  Object.assign(project, { modality: "video" });
+  const none = { classes: [], questions: [], mixups: [], uses: [], confusion: [], worst: [] };
+  const counts = { computed_at: "2026-12-01T10:00:00Z", task_count: 9, total_tasks: 9 };
+  const measure = (name: string, value: number, class_id: string | null = null) => ({
+    name,
+    value,
+    class_id,
+    of: 100,
+  });
+  const measures = [
+    measure("identity", 0.912),
+    measure("identity", 0.4, "car"),
+    measure("overlap", 0.7),
+    measure("voxels", 0.9),
+  ];
+  vi.stubGlobal("fetch", async (request: Request) =>
+    new URL(request.url).pathname.endsWith("/evaluations")
+      ? Response.json([{ origin: "M", task_count: 9, last_at: "" }])
+      : Response.json({ ...none, ...counts, origin: "M", measures }),
+  );
+  const { findByText, container } = render(
+    <QueryClientProvider client={queries}>
+      <MemoryRouter>
+        <TooltipProvider>
+          <Model />
+        </TooltipProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const row = (await findByText("IDF1")).closest("li")!;
+  expect(row.textContent).toContain("In 91% of the frames they follow the same object as one.");
+  expect(row.textContent).toContain("91.2%");
+  expect(container.textContent).not.toMatch(/Dice|Mean overlap|40/);
 });

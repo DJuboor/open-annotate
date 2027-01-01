@@ -365,6 +365,24 @@ If the label schema has the questions `absent` and `not_exhaustive` with the cla
 suggestion counts only for classes that are marked or absent. More suggestions than labels are no
 mistake for a class of which not every one is marked. LVIS counts the same way.
 
+**As papers report it** gives the numbers that are published for your kind of data, counted over all
+finished tasks. Choose a class in the table above to see them for that class.
+
+| Labels | Measures |
+|---|---|
+| Boxes, outlines, masks | F1 at an overlap (IoU) of 0.5 and 0.75 |
+| Marked text | F1 for exactly the same first and last character |
+| Masks in scans | Dice, over all slices |
+| Objects in videos | IDF1, and F1 by the overlap over all frames |
+| Speakers | DER, without tolerance at the edges and with speech at the same time |
+| Transcripts, text read in pictures | WER and CER, without capital letters and punctuation in speech |
+| Equal parts, such as sleep | the share of parts with the same class |
+| Moments, such as heartbeats | F1 within 150 ms |
+
+For DER, WER and CER, lower is better. Words are compared by speaker, and speakers belong together
+by the time that they share. For marked text, **Found when exactly the same** makes the rest of the
+page count that way too.
+
 ```python
 job = project.suggest("keywords", finished=True)
 found = project.evaluate(job.result["origin"])

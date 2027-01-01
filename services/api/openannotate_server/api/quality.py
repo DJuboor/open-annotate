@@ -481,6 +481,22 @@ class ClassScore(Out):
     hits_from: list[int] | None = Field(None, description="How many of those are right")
 
 
+class ModelMeasure(Out):
+    """What papers report about a model for one kind of data, from all tasks together."""
+
+    name: str = Field(
+        description="same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), "
+        "voxels (Dice), identity (IDF1), same_time, moments, edges_20, edges_50, words, characters "
+        "and overlap, where 1 is perfect, or the errors der, wer and cer, where 0 is"
+    )
+    class_id: str | None = Field(description="null for everything that was marked")
+    value: float
+    of: float = Field(
+        description="What it is a share of: objects, milliseconds, parts, pixels, frames, edges, "
+        "words or characters"
+    )
+
+
 class QuestionScore(Out):
     """How a model answers one question, compared with the final answers of people.
 
@@ -522,6 +538,7 @@ class Evaluation(Computed):
     accuracy: float | None = Field(description="Share of answers to questions that are right")
     mean_ap: float | None
     classes: list[ClassScore]
+    measures: list[ModelMeasure] = []
     questions: list[QuestionScore]
     confusion_ids: list[str] = Field([], description="Class ids; - for nothing, * for the others")
     confusion_labels: list[str]
@@ -1074,7 +1091,7 @@ async def evaluation_of(
     await _need_origin(db, project, origin)
     params = {
         "origin": origin,
-        "iou": min(max(round(iou, 2), 0.01), 0.99),
+        "iou": max(round(iou, 2), 0.01),
         "min_confidence": round(min_confidence, 2),
     }
     return await latest(
@@ -1092,7 +1109,7 @@ async def evaluate_origin(
     grant: Annotated[Grant[Project], allow(Project, P.ANALYTICS_READ)],
     db: Db,
     origin: str,
-    iou: Annotated[float, Query(gt=0, lt=1)] = 0.5,
+    iou: Annotated[float, Query(gt=0, le=1, description="1 for exactly the same")] = 0.5,
     min_confidence: Annotated[float, Query(ge=0, le=1)] = 0.0,
 ) -> Evaluation:
     """Measure a model against the final labels of a project.

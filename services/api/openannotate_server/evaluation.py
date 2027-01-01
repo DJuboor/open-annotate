@@ -18,6 +18,9 @@ Average precision looks at every confidence, so it uses them all.
 
 The items where a model was worst are those in which it missed something, or said something wrong.
 Questions and relations that it never says anything about are not its mistakes.
+
+Beside these stands what papers report about the kind of data, from the same functions that compare
+two people (see Comparison): the final labels are the first, and the model is the second.
 """
 
 import heapq
@@ -36,6 +39,7 @@ from openannotate_server.agreement import (
     Comparison,
     Judged,
     LabelSet,
+    OfClass,
 )
 from openannotate_server.geometry import area
 from openannotate_server.labels import (
@@ -178,6 +182,7 @@ class Evaluator:
         self._item = ""
         self._has_confidence = self._has_suggestions = False
         self._compared: list[tuple[str, Comparison]] = []
+        self._measures: OfClass = {}
         self._wrong: set[str] = set()  # items in which an object is missed or wrong
         self._given: set[str] = set()  # the questions and relations it says anything about
         self._items = 0
@@ -222,7 +227,11 @@ class Evaluator:
                     each.objects[key] = left
                 else:
                     del each.objects[key]
-        self._compared.append((item_id, self._comparer.compare(truth, kept, frames)))
+        compared = self._comparer.compare(truth, kept, frames)
+        self._compared.append((item_id, compared))
+        for key, (part, whole) in (compared.measures | compared.errors).items():
+            before = self._measures.get(key, (0, 0))
+            self._measures[key] = before[0] + part, before[1] + whole
 
     def _listed(self, question: str, truth: LabelSet) -> set[str]:
         """Return the classes that were chosen in a question about classes."""
@@ -421,6 +430,8 @@ class Evaluator:
                 for part in (compared.answers, compared.written)
             )
             left = Comparison(objects, answers, written)
+            if left.score == 1:
+                continue  # speech at the same time, in other pieces
             said = written if left.is_only_written else answers
             joined = [s / n for c, (s, n) in objects.items() if c in self._relations]
             if item_id in self._wrong or min([*said.values(), *joined], default=1) < 1:
@@ -445,6 +456,11 @@ class Evaluator:
             "accuracy": exact / answered if answered else None,
             "mean_ap": sum(precisions) / len(precisions) if precisions else None,
             "classes": classes + relations,
+            "measures": [
+                {"name": name, "class_id": class_id, "value": part / whole, "of": whole}
+                for (name, class_id), (part, whole) in self._measures.items()
+                if whole
+            ],
             "questions": questions,
             "confusion_ids": ids,
             "confusion_labels": labels,

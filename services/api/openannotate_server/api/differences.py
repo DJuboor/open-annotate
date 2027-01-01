@@ -70,7 +70,9 @@ class DifferenceOut(Out):
     a_note: str | None = Field(description="The reason written down with it")
     b_note: str | None
     target: str | None = Field(description="The message or response a question is about")
-    a_count: int = Field(description="Objects of this class")
+    a_count: int = Field(
+        description="Objects of this class, or equal parts where a recording is labeled in those"
+    )
     b_count: int
     matched: int = Field(description="How many of those are the same object")
     overlap: float | None = Field(description="How alike the matched objects are placed")
@@ -421,7 +423,7 @@ async def list_confused_tasks(
     truth: Annotated[str, Query(description="The class or answer of people; - for nothing")] = NONE,
     said: Annotated[str, Query(description="What the model said; - for nothing")] = NONE,
     question_id: Annotated[str | None, Query(description="For answers to a question")] = None,
-    iou: Annotated[float, Query(gt=0, lt=1)] = 0.5,
+    iou: Annotated[float, Query(gt=0, le=1)] = 0.5,
     min_confidence: Annotated[float, Query(ge=0, le=1)] = 0.0,
 ) -> list[CellTask]:
     """List the tasks behind a cell of a confusion matrix, at most 30, where it happened most."""

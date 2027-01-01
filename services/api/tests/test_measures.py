@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from openannotate_server.agreement import Comparer, compare
+from openannotate_server.evaluation import Evaluator
 from openannotate_server.geometry import encode
 from openannotate_server.labels import LabelSchema
 from openannotate_server.similarity import frames_of
@@ -320,3 +321,41 @@ def test_edges_of_sounds_are_compared_in_milliseconds():
     found = compared(ann, [turn("bark", 1010, 2030)], sounds)
     assert found.measures["edges_20", "bark"] == (1, 2)
     assert found.measures["edges_50", None] == (2, 2)
+
+
+# --- Models ------------------------------------------------------------------------------
+
+
+def evaluated(of, *items, iou=0.5):
+    evaluator = Evaluator(of, iou=iou, min_confidence=0)
+    for i, (final, said) in enumerate(items):
+        evaluator.add(f"item-{i}", final, said)
+    return evaluator.result()
+
+
+def test_a_model_is_measured_as_papers_do():
+    """Given two recordings, errors are counted over both: 3 of 20 s, and 1 of 6 words.
+
+    The model cuts the first one in two and is right, so only the second is among the worst.
+    """
+    first = [turn("s1", 0, 10_000, "one two three four")]
+    same = [turn("s2", 0, 4000, "one two"), turn("s2", 4000, 10_000, "three four")]
+    second = [turn("s1", 0, 10_000, "five six")], [turn("s1", 0, 7000, "five")]
+    found = evaluated(TALK, (first, same), second)
+    measures = {(m["name"], m["class_id"]): m["value"] for m in found["measures"]}
+    assert measures["der", "who"] == pytest.approx(3 / 20)
+    assert measures["wer", None] == pytest.approx(1 / 6)
+    assert measures["same_time", None] == pytest.approx(17 / 20)
+    assert found["worst"] == ["item-1"]
+
+
+def test_a_model_can_be_asked_for_exactly_the_same_edges():
+    """Given "the United Nations" for "United Nations", it is found at half, but not exactly."""
+    names = schema(("org", "span"))
+    final = [label("org", "span", {"start": 4, "end": 18})]
+    said = [label("org", "span", {"start": 0, "end": 18})]
+    assert evaluated(names, (final, said))["classes"][0]["f1"] == 1
+    assert evaluated(names, (final, said), iou=1)["classes"][0]["f1"] == 0
+    assert evaluated(names, (final, final), iou=1)["classes"][0]["f1"] == 1
+    measures = {m["name"]: m["value"] for m in evaluated(names, (final, said))["measures"]}
+    assert measures == {"overlap": pytest.approx(14 / 18), "exact": 0}

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { count, percent, plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
 import { Interval, Section } from "@/ui";
-import { MEASURES } from "./measures";
+import { isFor, MEASURES } from "./measures";
 import {
   beyondChance,
   byChance,
@@ -137,7 +137,7 @@ export function Ranged({
 
 /** All numbers about one class or question, and how they are computed. */
 export function AboutClass({ of: c, measures }: { of: Class; measures: Quality["measures"] }) {
-  const own = measures.filter((m) => m.class_id === c.class_id);
+  const own = useReported(measures).filter((m) => m.class_id === c.class_id);
   const numbers: [string, Shown | null | undefined][] = [
     [c.gwet ? `Gwet's ${c.gwet.name}` : "", c.gwet],
     ["ICC(A,1)", c.icc],
@@ -154,8 +154,12 @@ export function AboutClass({ of: c, measures }: { of: Class; measures: Quality["
       {c.rare && <p>{rareSays(c)}</p>}
       {own.map((m) => (
         <p key={m.measure}>
-          {MEASURES[m.measure]?.says(m.value) ?? `${m.measure}: ${percent(m.value)}`}
-          <Between of={m} format={percent} />
+          {MEASURES[m.measure]!.says(m.value)}{" "}
+          {m.low != null && m.high != null && (
+            <span className="num text-ink-3">
+              Surely between {percent(m.low)} and {percent(m.high)}.
+            </span>
+          )}
         </p>
       ))}
       {c.coefficient && (
@@ -190,15 +194,19 @@ function Between({ of, format }: { of: Shown; format: (value: number) => string 
   );
 }
 
-/** What papers about the kinds of labels of this project report. */
-export function Reported({ measures }: { measures: Quality["measures"] }) {
-  if (!measures.length) return null;
+/** The measures that papers about this kind of data have, the most usual ones first. */
+function useReported(measures: Quality["measures"]): Quality["measures"] {
+  const { modality } = useProject();
   const order = Object.keys(MEASURES);
-  const rows = measures.toSorted(
-    (a, b) =>
-      order.indexOf(a.measure) - order.indexOf(b.measure) ||
-      Number(a.class_id !== null) - Number(b.class_id !== null),
-  );
+  return measures
+    .filter((m) => order.includes(m.measure) && isFor(m.measure, modality))
+    .toSorted((a, b) => order.indexOf(a.measure) - order.indexOf(b.measure));
+}
+
+/** What papers about the kinds of labels of this project report. Each class has its own in a sheet. */
+export function Reported({ measures }: { measures: Quality["measures"] }) {
+  const rows = useReported(measures).filter((m) => m.class_id === null);
+  if (!rows.length) return null;
   return (
     <Section
       title="What papers report"
@@ -206,17 +214,16 @@ export function Reported({ measures }: { measures: Quality["measures"] }) {
     >
       <ul className="divide-y divide-line border-y">
         {rows.map((m) => {
-          const about = MEASURES[m.measure];
+          const about = MEASURES[m.measure]!;
           return (
             <li
-              key={`${m.measure} ${m.class_id}`}
+              key={m.measure}
               className="grid items-center gap-x-8 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]"
             >
               <p className="min-w-0 text-body">
-                <span className="font-[560]">{about?.title ?? m.measure}</span>
-                {m.class_name && ` of ${m.class_name}`}{" "}
-                {about && <span className="text-ink-3 text-small">{about.paper}</span>}
-                <span className="block text-ink-2 text-small">{about?.says(m.value)}.</span>
+                <span className="font-[560]">{about.title}</span>{" "}
+                <span className="text-ink-3 text-small">{about.paper}</span>
+                <span className="block text-ink-2 text-small">{about.says(m.value)}</span>
               </p>
               <Ranged {...m} domain={[0, 1]} text={percent(m.value)} />
             </li>

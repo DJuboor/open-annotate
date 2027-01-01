@@ -6687,7 +6687,7 @@ export interface components {
             target: string | null;
             /**
              * A Count
-             * @description Objects of this class
+             * @description Objects of this class, or equal parts where a recording is labeled in those
              */
             a_count: number;
             /** B Count */
@@ -7236,6 +7236,11 @@ export interface components {
             mean_ap: number | null;
             /** Classes */
             classes: components["schemas"]["ClassScore"][];
+            /**
+             * Measures
+             * @default []
+             */
+            measures?: components["schemas"]["ModelMeasure"][];
             /** Questions */
             questions: components["schemas"]["QuestionScore"][];
             /**
@@ -10264,6 +10269,11 @@ export interface components {
             class_name: string | null;
             /** Item Count */
             item_count: number;
+            /**
+             * People
+             * @default 0
+             */
+            people?: number;
         };
         /**
          * MemberDay
@@ -10629,6 +10639,29 @@ export interface components {
              * @description openai, decision: instructions added to those of the project
              */
             prompt?: string | null;
+        };
+        /**
+         * ModelMeasure
+         * @description What papers report about a model for one kind of data, from all tasks together.
+         */
+        ModelMeasure: {
+            /**
+             * Name
+             * @description same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), voxels (Dice), identity (IDF1), same_time, moments, edges_20, edges_50, words, characters and overlap, where 1 is perfect, or the errors der, wer and cer, where 0 is
+             */
+            name: string;
+            /**
+             * Class Id
+             * @description null for everything that was marked
+             */
+            class_id: string | null;
+            /** Value */
+            value: number;
+            /**
+             * Of
+             * @description What it is a share of: objects, milliseconds, parts, pixels, frames, edges, words or characters
+             */
+            of: number;
         };
         /**
          * ModelOut
@@ -26190,6 +26223,7 @@ export interface operations {
         parameters: {
             query: {
                 origin: string;
+                /** @description 1 for exactly the same */
                 iou?: number;
                 min_confidence?: number;
             };

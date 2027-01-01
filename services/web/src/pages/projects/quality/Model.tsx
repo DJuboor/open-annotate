@@ -21,6 +21,7 @@ import { ConfidenceChart } from "./ConfidenceChart";
 import { bestBalance, type Curve, curveOf, firstWith, scoresAt } from "./confidence";
 import { MixedUp, type Sides } from "./Mixed";
 import { Classes } from "./ModelClasses";
+import { isFor, MEASURES } from "./measures";
 import { saidKey, type Use } from "./mixups";
 import { SurenessChart } from "./SurenessChart";
 import {
@@ -79,11 +80,14 @@ function useConfidence(): [number, number, (value: number) => void] {
 }
 
 const OVERLAPS = ["0.3", "0.5", "0.7", "0.75", "0.9"];
+const EXACT = "1"; // for marked text, where papers ask for the same first and last character
 
 function Measured({ origin, origins }: { origin: string; origins: Schemas["Origin"][] }) {
   const project = useProject();
   const { one, set } = useAddress();
-  const iou = OVERLAPS.includes(one("overlap") ?? "") ? one("overlap")! : "0.5";
+  const isText = !!project.label_schema.classes?.some((c) => c.kinds.includes("span"));
+  const overlaps = isText ? [...OVERLAPS, EXACT] : OVERLAPS;
+  const iou = overlaps.includes(one("overlap") ?? "") ? one("overlap")! : "0.5";
   const [confidence, settled, setConfidence] = useConfidence();
   const { data, error, refetch } = api.useQuery(
     "get",
@@ -117,9 +121,12 @@ function Measured({ origin, origins }: { origin: string; origins: Schemas["Origi
           className="w-60"
           value={iou}
           onChange={(overlap) => set({ overlap: overlap === "0.5" ? null : overlap })}
-          options={OVERLAPS.map((o) => ({
+          options={overlaps.map((o) => ({
             value: o,
-            label: `Found when ${Math.round(Number(o) * 100)}% overlaps`,
+            label:
+              o === EXACT
+                ? "Found when exactly the same"
+                : `Found when ${Math.round(Number(o) * 100)}% overlaps`,
           }))}
         />
       )}
@@ -281,11 +288,16 @@ function Results({
         >
           <Classes
             classes={data.classes}
+            measures={data.measures ?? []}
             confidence={confidence}
             chosen={chosen?.class_id ?? null}
           />
         </Section>
       )}
+      <Papers
+        measures={(data.measures ?? []).filter((m) => m.class_id === (chosen?.class_id ?? null))}
+        of={chosen?.name}
+      />
       {data.questions.length > 0 && several && (
         <Section title="Answers">
           <ul className="divide-y divide-line">
@@ -315,6 +327,44 @@ function Results({
       )}
       <CellSheet origin={data.origin} iou={iou} confidence={settled} uses={data.uses} />
     </>
+  );
+}
+
+/** The numbers that papers report about this kind of data. */
+function Papers({ measures, of }: { measures: Schemas["ModelMeasure"][]; of?: string }) {
+  const { modality } = useProject();
+  const value = new Map(measures.map((m) => [m.name, m.value]));
+  const known = Object.keys(MEASURES).filter((name) => value.has(name) && isFor(name, modality));
+  // The errors say the same as these, and the overlap is for what has no measure of its own.
+  const said = ["overlap", "words", "characters", ...(value.has("der") ? ["same_time"] : [])];
+  const told = known.filter((name) => !said.includes(name));
+  const shown = told.length ? told : known;
+  if (!shown.length) return null;
+  return (
+    <Section
+      title={`As papers report it${of ? `: ${of}` : ""}`}
+      description="The model and the people who made the labels final, compared in the same way as two people."
+    >
+      <ul className="divide-y divide-line">
+        {shown.map((name) => {
+          const { title, says, paper } = MEASURES[name]!;
+          return (
+            <li key={name} className="flex items-baseline gap-x-6 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-[560] text-body">{title}</p>
+                <p className="mt-0.5 max-w-[65ch] text-ink-3 text-small">
+                  {says(value.get(name)!)}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="num text-heading">{percent(value.get(name), 1)}</p>
+                <p className="mt-0.5 text-ink-3 text-small">{paper}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
   );
 }
 
