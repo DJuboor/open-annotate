@@ -171,6 +171,64 @@ Versioning](https://semver.org).
   the file is not a point cloud.
 - On a phone, the likely answers for an area of a map are in sight when the form for them opens.
   Before, a button lay over them.
+- **Write a rubric for each prompt** in the browser: criteria with points and tags, all with the
+  keyboard. A connected model can draft them, and the page shows which responses meet each one. One
+  button on the overview of the project starts grading by the rubrics that people wrote.
+- Models judge the criteria that came with each prompt, one request for each, and the page says before
+  a run how often each item is sent. Agents can do it over MCP. **Quality** lists the criteria that
+  people read differently, with who said what.
+- Prompts with their rubrics go out as rows for HealthBench, Rubrics as Rewards and verl. Graded rows
+  of HealthBench come in as labels or as suggestions. Two new samples show both sides: answers by
+  rubric, and rubrics to write.
+- **All scans of a patient stand in one view**: up to four series side by side, or one laid over
+  another, at the same place, each with its own window. You can draw in any of them. Scans of one
+  patient find each other after the import, and a new project asks which series is labeled.
+- PET is shown in SUV, and the details of a lesion say its mean and highest uptake, also when it is
+  outlined on the CT. Scans say how many days after the first they were taken.
+- A template for the two diameters of a lesion shows the lengths while you draw. Diameters, areas,
+  volumes and SUV come out as a table, and the export page says how far readers agree, with the
+  intraclass correlation and the differences between two readers.
+- nnU-Net exports contain all series of a patient as channels.
+- **Organs, bones and vessels are outlined before anybody opens the scan.** `just up --organs` starts
+  a server around TotalSegmentator, and one click under **Models** labels all CT and MR scans that
+  nobody has labeled. Its names are matched with your classes by what they mean, and you correct the
+  pairs there.
+- With a model for it, <kbd>W</kbd> outlines a lesion on all slices of a scan from a few clicks. There
+  are examples for nnInteractive and SAM-Med3D.
+- Slices that a model made are hollow in the bar beside the scan. `computed` is `model` for them in
+  the JSON Lines export, and DICOM SEG files say whether a person, a computation or a model made them.
+- **Tables in documents and pictures.** Draw a box around a table, and its rows, columns, merged
+  titles, headers and texts are proposed from the words and lines of the page. Drag a line to move
+  it, merge cells, type what is wrong. Below the page is the table as it comes out.
+- Tables come out as HTML, CSV, JSON with the place of every cell, and as COCO files in the layout of
+  PubTables-1M. HTML tables and PubTables-1M come in. Models can propose tables, and `oa.table` makes
+  them in Python. GriTS says how alike two tables are, for people and for models.
+- The template **Invoices and forms** takes the line items as one table, where it asked for a box for
+  each line.
+- Fixed: some PDFs write a whole row of a table as one text with wide gaps in it, and that was read as
+  one word.
+- **Say once for a project which channels people see of a recording**: in which order, one minus
+  another, with which filters and at which scale. Sets for a night of sleep, an EEG and an ECG with 12
+  leads are there to begin with. How fast a signal changes, the strength of a band, a spectrogram and
+  the heart rate between labeled beats stand there like any other channel.
+- Score the stages of a night and mark arousals, apneas and leg movements in the same recording, with
+  the template **Sleep study**. A night comes out as one row for each part and one for each event, or
+  as an EDF+ file that MNE reads.
+- Recordings in EDF and WFDB show the time of the day, and <kbd>Shift</kbd>+<kbd>T</kbd> goes to one.
+  For recordings that are in a dataset already, choose **Prepare again**. The table of events has it
+  in a new last column.
+- Calipers (<kbd>K</kbd>) measure intervals and heights, and <kbd>Y</kbd> shows an ECG as large as on
+  paper. Rhythms and the waves of an ECG have the codes of WFDB, as beats had.
+- **Robot episodes come in with their cameras.** Datasets of LeRobot (versions 2.1 and 3) come from the
+  Hugging Face Hub by name, as a folder, as a ZIP or from a bucket, with named joints, and go back to
+  LeRobot with the subtask of every moment. Episodes that somebody called no good example can stay
+  out. A new sample shows a robot that picks up a brick.
+- Recordings can have videos beside them. They play above the channels on the same clock, and one
+  camera can be made large.
+- Cut a recording into steps with one key: <kbd>N</kbd> begins the next one where the last one ends,
+  and names that were used before are offered under the digits. What is selected can be split at the
+  cursor and joined with the next one, in recordings and in videos.
+- New projects take over the instructions of the template that they begin with.
 
 ## 1.1.0 (2026-12-31)
 
