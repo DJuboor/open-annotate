@@ -52,6 +52,8 @@ export function useNoWorker(): boolean {
 
 /** What each kind of work in the background is called, also in front of "failed". */
 const NAMES: Record<string, string> = {
+  "answers.combine": "Using everybody's answers",
+  "answers.uncombine": "Taking everybody's answers back",
   "area.label": "Giving many tasks one answer",
   "area.undo": "Taking an answer back",
   "batch.fill": "Adding tasks",

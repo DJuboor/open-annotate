@@ -28,6 +28,8 @@ const DID: Record<string, string> = {
 
 /** What the server writes down where somebody gave many tasks one answer. */
 const BY_AREA = "Labeled by area";
+/** And where everybody's answers together were used. */
+const BY_EVERYBODY = "From everybody's answers";
 /** And where a manager opened a task again without saying what needs to change. */
 const REOPENED = "Reopened";
 
@@ -52,6 +54,8 @@ export function history(events: HistoryEvent[], sets: LabelSet[]): Told[] {
     let text = `${who} ${DID[e.action] ?? e.action.replaceAll("_", " ")}`;
     if (e.action === "accept" && e.comment === BY_AREA)
       text = `${who} corrected it together with others`;
+    if (e.action === "accept" && e.comment === BY_EVERYBODY)
+      text = `${who} decided it from everybody's answers`;
     if (e.action === "ask_more") text = "More people were asked, because the first ones disagreed";
     if (e.action === "submit") {
       // Only the labels that are there now can be counted. Earlier ones have changed since.
@@ -62,7 +66,7 @@ export function history(events: HistoryEvent[], sets: LabelSet[]): Told[] {
       text = `${who} submitted ${n === null ? "labels" : plural(n, "label")}`;
       if (e.active_ms) text += ` after ${duration(e.active_ms)}`;
     }
-    const comment = e.comment === REOPENED || e.comment === BY_AREA ? null : e.comment;
+    const comment = [REOPENED, BY_AREA, BY_EVERYBODY].includes(e.comment ?? "") ? null : e.comment;
     const key = `${e.action} ${e.user?.id} ${e.round} ${comment}`;
     if (e.action !== "submit" && told.at(-1)?.key === key) continue;
     told.push({ id: e.id, text, comment, at: e.created_at, key });

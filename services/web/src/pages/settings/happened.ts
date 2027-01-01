@@ -387,6 +387,14 @@ export const ACTIONS: { group: string; actions: Record<string, { name: string; s
         name: "Accepted suggestions",
         say: (d) => ["accepted suggestions of ", { name: d.text("origin") }, " in ", d.name()],
       },
+      "answers.combined": {
+        name: "Used everybody's answers",
+        say: (d) => ["made everybody's answers final in ", d.name()],
+      },
+      "answers.combining_undone": {
+        name: "Took everybody's answers back",
+        say: (d) => ["took back what everybody's answers decided in ", d.name()],
+      },
       "area.labeled": {
         name: "Gave many tasks one answer",
         say: (d) => {

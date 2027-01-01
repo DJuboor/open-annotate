@@ -25,6 +25,7 @@ import {
 import { tasksAt } from "../parts";
 import { Alone } from "./Alone";
 import { AboutClass, BeyondChance, BeyondSaid, PairClasses, Ranged, Reported } from "./Beyond";
+import { Combined } from "./Combined";
 import { DifferenceList, Part, useDifferences, Where } from "./Differences";
 import { ExampleTile } from "./Examples";
 import { MixedUp, MixupTile, Said, type Sides, TWO_PEOPLE } from "./Mixed";
@@ -84,6 +85,7 @@ export default function Agreement() {
           onUse={(answer) => openPanel({ ...CLOSED, all: one("all"), answer })}
         />
       )}
+      <Combined />
       <Classes classes={data.classes} />
       <Reported measures={data.measures} />
       {data.rubrics.length > 0 && <Rubrics rubrics={data.rubrics} classes={data.classes} />}
