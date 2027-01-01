@@ -9,13 +9,36 @@ Versioning](https://semver.org).
   Recordings have three: by who speaks, by what is said and by what they sound like. Videos can be
   compared in the same ways and by what one sees, time series by how their curves run, and 3D scans
   and point clouds by their shape. Small models that come with the app do it on any processor.
-- On the map of voices, everybody who speaks in five or more recordings is a region of their own.
+- A switch leads from one map of a dataset to the next, with a click or <kbd>W</kbd>. The points fly
+  to their new places in the same colors, and what you chose, searched and filtered stays.
+- <kbd>H</kbd> plays the recording whose point you point at. Recordings show how the speech in them
+  begins, on cards, in lists and beside the map.
+- On the map of voices, everybody who speaks in five or more recordings is a region of their own. A
+  project can take the same number of recordings of each voice.
 - A search in words finds sounds as well, such as "a dog barking", and recordings and videos by what
   is said in them. Similar recordings can be asked for by voice, by words or by sound, also with the
   Python SDK: `dataset.search(like=item, by="voice")`.
 - A project says when somebody speaks in the part to learn from and in the one to test on as well.
 - After this update, recordings, videos, scans and time series are read once in the background.
-  Labeling goes on meanwhile. The container image is about 260 MB larger.
+  Labeling goes on meanwhile. With the models for everything above and below, the container image is
+  about 300 MB larger.
+- **What you draw in a video follows its object by itself**, several at once, in the browser and
+  without another server. You only correct it, and what comes after a correction is followed again.
+  An object that is covered hides and comes back, and a cut or the edge of the picture ends it. One
+  step back takes away what you drew together with what was followed. <kbd>Shift</kbd>+<kbd>T</kbd>
+  turns it off.
+- Outlines and brushed areas in videos get a new form in every followed frame, on computers with a
+  graphics card.
+- In the timeline of a video, diamonds are the keyframes of people, and a lighter stretch was
+  followed. <kbd>A</kbd> follows what is selected forwards, <kbd>Shift</kbd>+<kbd>A</kbd> backwards.
+- **One button finds and follows everything in a video**, and everything in a picture, with
+  <kbd>Shift</kbd>+<kbd>G</kbd>. It needs no graphics card, no key and no other server, and knows 365
+  everyday things, such as people, cars, boats and dogs, by the names of your classes in about 15
+  languages. It saves work and does not replace people: of 100 objects in test videos it followed 29
+  well, and 35 were left to draw. Under **Models** it labels a whole project.
+- Suggestions are checked with one key each. <kbd>Enter</kbd> says that one is right,
+  <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest.
+- Models suggest less often what is labeled already: an overlap of half is enough, where it took 80%.
 - Chats, comparisons, rubrics and agent runs are judged on one page. Everything that is asked stands
   beside the text, with a column for each response, and nothing has to be opened first. An agent's
   steps are in a list, and one key gives all steps without an answer the usual one.
@@ -28,10 +51,16 @@ Versioning](https://semver.org).
   the next question that people answered differently.
 - In a dataset and under **Explore**, a chat with responses opens at the question that they answer,
   with everything before it above, and the calls of an agent show without a click.
-- The template for comparing two responses asks two things that are required instead of four, and
-  wants no written reason. Projects that exist keep their questions.
+- Chats take fewer keys: 4 to rate the safety of an answer where it took 13, and 7 for a rubric where
+  it took 17. <kbd>Tab</kbd> works as soon as a task opens, <kbd>Enter</kbd> goes on from an answer in
+  words, and optional questions no longer come between the required ones.
+- **Submit** stays at the foot of the panel, long lists of options have two columns, and code in chats
+  wraps instead of being cut off.
+- The templates for comparisons, rubrics, tool calls, safety and agents ask less, and want no written
+  reasons. Projects that exist keep their questions.
 - The whole app can be tried at [openannotate.org/demo](https://openannotate.org/demo), without an
-  account. It runs in the browser and answers from a recording, so no server is behind it.
+  account. It runs in the browser and answers from a recording, so no server is behind it. It has a
+  conversation with two models that you can hold to its end.
 - `OA_DEMO_VISITORS`, which made an installation a public demo, is gone: that demo replaces it. An
   installation that used it is an empty one now, so set it up before others can reach it.
 - The preview of a 3D file with several scans shows the first of them. Before, a dataset said that
