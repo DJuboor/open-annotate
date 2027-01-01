@@ -1092,7 +1092,8 @@ OA_ML_ANIMALS=birdnet-v3.0    # animals by their names, 80 MB
 
 Then let it label a project of recordings on the **Models** page, as with pictures. What it finds are
 suggestions from when to when. They have no frequencies, so a box reaches from the bottom to the
-top until somebody makes it lower.
+top until somebody makes it lower. Calls that follow each other closely are one suggestion: a bird
+that sang for a minute and a half was one box of that length.
 
 - **PE-A-Frame** looks for the names of your classes, whatever they are: "Dog", "door closing",
   "bird". Give a class words for models when its name alone does not say what it sounds like. It tells
