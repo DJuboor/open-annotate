@@ -10,6 +10,7 @@ import json
 import math
 import struct
 import uuid
+from bisect import bisect_right
 from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any
@@ -30,16 +31,24 @@ Poses = NDArray[np.float64]  # scans x 4 x 4
 _known: dict[str, Poses | None] = {}  # by view_key, whose file never changes
 
 
+async def drive_in(view_key: str) -> Data:
+    """Return what the copy of a drive says about it, see media, and nothing for a single scan.
+
+    "parts" is added: where its scans and pictures begin in the file.
+    """
+    store = own().store
+    start = bytes(await obstore.get_range_async(store, view_key, start=0, length=8))
+    if start[:4] != b"OADR":
+        return {}
+    (length,) = struct.unpack("<I", start[4:])
+    text = await obstore.get_range_async(store, view_key, start=8, length=length)
+    return json.loads(bytes(text)) | {"parts": 8 + length}
+
+
 async def poses_in(view_key: str) -> Poses | None:
     """Return the pose of each scan of a drive, or None when nobody knows them."""
     if view_key not in _known:
-        store = own().store
-        start = bytes(await obstore.get_range_async(store, view_key, start=0, length=8))
-        header: Data = {}
-        if start[:4] == b"OADR":
-            (length,) = struct.unpack("<I", start[4:])
-            text = await obstore.get_range_async(store, view_key, start=8, length=length)
-            header = json.loads(bytes(text))
+        header = await drive_in(view_key)
         rows = [scan.get("pose") for scan in header.get("scans", [])]
         poses = None
         if rows and all(rows):
@@ -64,14 +73,80 @@ def turn(angles: Sequence[float]) -> Poses:
     )
 
 
-def moved(shape: Data, pose: Poses) -> Data:
-    """Return a cuboid as it is seen from where a pose leads."""
-    m = pose[:3, :3] @ turn(shape.get("rotation") or (0, 0, 0))
+def _parts(pose: Poses) -> tuple[Poses, Poses]:
+    """Return the place and the turn of a pose, as a quaternion with w first."""
+    m = pose[:3, :3]
+    # Four times the products of w, x, y and z with each other. The largest row is the most exact.
+    (a, b, c), (d, e, f), (g, h, i) = m
+    products = np.array(
+        [
+            [1 + a + e + i, h - f, c - g, d - b],
+            [h - f, 1 + a - e - i, b + d, c + g],
+            [c - g, b + d, 1 - a + e - i, f + h],
+            [d - b, c + g, f + h, 1 - a - e + i],
+        ]
+    )
+    row = products[products.diagonal().argmax()]
+    return pose[:3, 3], row / np.linalg.norm(row) * (1 if row[0] >= 0 else -1)
+
+
+def quaternion_of(pose: Poses) -> list[float]:
+    """Return the turn of a pose as w, x, y and z."""
+    return [float(v) for v in _parts(pose)[1]]
+
+
+def pose_of(quaternion: Sequence[float], place: Sequence[float]) -> Poses:
+    """Return a 4 x 4 pose by its turn as w, x, y and z, and its place."""
+    w, x, y, z = np.array(quaternion, float) / np.linalg.norm(quaternion)
+    made = np.eye(4)
+    made[:3, :3] = [
+        [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+        [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+        [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)],
+    ]
+    made[:3, 3] = place
+    return made
+
+
+def pose_at(poses: Sequence[Poses], times: Sequence[float], when: float) -> Poses:
+    """Return where the scanner was at a moment, between two scans or a little beyond them."""
+    if len(poses) == 1:
+        return poses[0]
+    n = min(max(bisect_right(times, when), 1), len(times) - 1)
+    share = (when - times[n - 1]) / (times[n] - times[n - 1])
+    share = min(max(share, -1.0), 2.0)
+    (a, p), (b, q) = _parts(poses[n - 1]), _parts(poses[n])
+    cos = float(p @ q)
+    if cos < 0:
+        q, cos = -q, -cos
+    angle = math.acos(min(cos, 1.0))
+    if angle < 1e-6:
+        turn = p + (q - p) * share
+    else:
+        turn = (math.sin((1 - share) * angle) * p + math.sin(share * angle) * q) / math.sin(angle)
+    return pose_of(turn, a + (b - a) * share)
+
+
+def place_of(shape: Data) -> Poses:
+    """Return where a cuboid is, as the 4 x 4 way from its own coordinates to those it is in."""
+    made = np.eye(4)
+    made[:3, :3] = turn(shape.get("rotation") or (0, 0, 0))
+    made[:3, 3] = shape["center"]
+    return made
+
+
+def placed(pose: Poses, size: Sequence[float]) -> Data:
+    """Do the opposite of place_of."""
+    m = pose[:3, :3]
     roll = math.degrees(math.atan2(m[2, 1], m[2, 2]))
     pitch = math.degrees(math.asin(max(-1.0, min(1.0, -m[2, 0]))))
     yaw = math.degrees(math.atan2(m[1, 0], m[0, 0]))
-    center = pose[:3, :3] @ shape["center"] + pose[:3, 3]
-    return {**shape, "center": center.tolist(), "rotation": [roll, pitch, yaw]}
+    return {"center": pose[:3, 3].tolist(), "size": size, "rotation": [roll, pitch, yaw]}
+
+
+def moved(shape: Data, pose: Poses) -> Data:
+    """Return a cuboid as it is seen from where a pose leads."""
+    return {**shape, **placed(pose @ place_of(shape), shape["size"])}
 
 
 def in_first_scan(track: Data, poses: Poses) -> Data:

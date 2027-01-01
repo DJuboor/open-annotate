@@ -14,8 +14,9 @@ the original even when the copy is smaller.
     audio       A copy when browsers cannot play the file, or cannot seek in it precisely.
     document    Width and height are those of the first page, in points.
     pointcloud  Always a copy, in the layouts below. A ZIP is a drive: scans that follow each other,
-                see drives.py. A single scan with "calib" and "image" in its metadata, a calibration
-                in the form of KITTI and the key or address of a picture, is a drive of one scan.
+                see drives.py, and so is a drive.json alone, whose files stay in a bucket. A single
+                scan with "calib" and "image" in its metadata, a calibration in the form of KITTI
+                and the key or address of a picture, is a drive of one scan.
     series      Always a copy, in the layout below. A table with one row for each moment, an EDF
                 file, or a WFDB record, whose files are in a ZIP or beside the header. "rate" in
                 the metadata is the number of samples a second, for tables without a time. Of the
@@ -58,6 +59,8 @@ The copy of a point cloud is one file for one fetch:
     bytes 4-7    length of the header in bytes, as a little-endian uint32
     header       JSON in UTF-8, padded with spaces, so the data starts at a multiple of 4
     positions    count x 3 little-endian float32: x, y, z, x, y, z, ...
+    scans        count x 3 little-endian uint16, when "scans" is true: the scan of each point, and
+                 the first and the last one that saw something there, in all scans of a drive
     intensity    count x uint8, when "intensity" is true: 0 is the weakest return, 255 the strongest
     color        count x 3 uint8, when "color" is true: red, green, blue, ...
 
@@ -75,17 +78,31 @@ one of them without the others:
     bytes 0-3    "OADR"
     bytes 4-7    length of the header in bytes, as a little-endian uint32
     header       JSON in UTF-8, padded with spaces to a multiple of 4
-    scans        each in the layout above, and after it the pictures of its cameras as JPEG
+    scans        each in the layout above, and after it the pictures of its cameras as JPEG, and
+                 the scans between it and the next one
+    whole        all scans added up in the world and thinned, in the layout above, see whole.py
 
     {"version": 1, "fps": 10,
      "scans": [{"at": 0, "bytes": 1920144, "pose": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
-                "pictures": {"Camera": [1920144, 310022]}}],
-     "cameras": {"Camera": {"width": 1242, "height": 375, "matrix": [721.5, ...]}}}
+                "pictures": {"Camera": [1920144, 310022]}, "file": "lidar/0.bin", "ms": 0,
+                "shots": {"Camera": {"file": "camera/0.jpg", "ms": 40, "pose": [...]}},
+                "between": [{"at": 2230166, "bytes": 1920144, "ms": 50, "pose": [...]}]}],
+     "cameras": {"Camera": {"width": 1242, "height": 375, "matrix": [721.5, ...],
+                 "lens": {"kind": "pinhole", "matrix": [...], "distortion": [...], "pose": [...]}}},
+     "start": 1533151603.5, "origin": [...], "mount": [...], "whole": [4150310, 31500000]}
 
 "at" and the first number of a picture count from the end of the header, the second is its length.
 A pose holds the first three rows of the matrix from the scan to the world, where the world is what
 the first scan saw; "pose" is missing where nobody knows it. The matrix of a camera leads from the
 scan to pixels of the original picture, which has this width and height.
+
+Everything from "file" on is missing in older copies, and where nobody knows it. "ms" counts from
+the first scan, which was at "start", in seconds since 1970. The pose of a shot is that of the
+scanner when the picture was taken. A lens has its own matrix, three rows of three, the numbers of
+its distortion as OpenCV has them, and the pose that leads from the camera to the scan; "matrix"
+beside it is the same without distortion. "origin" leads from the world of the copy to that of the
+files, and "mount" from the scanner to the vehicle. A name in "file" is the one that the scan or
+picture had.
 
 The copy of a time series holds every sample, and in front of them the lowest and the highest of
 every 8, of every 64 and so on, so that an editor draws any stretch of a long recording from a few
@@ -170,7 +187,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from functools import cache
@@ -190,7 +207,12 @@ from openannotate_server.items import (
 )
 from openannotate_server.labels import Modality
 from openannotate_server.media.documents import measure_pdf, measure_text
-from openannotate_server.media.drives import measure_drive, measure_with_picture
+from openannotate_server.media.drives import (
+    described,
+    in_one_file,
+    measure_drive,
+    measure_with_picture,
+)
 from openannotate_server.media.ffmpeg import cut_video, measure_audio, measure_video
 from openannotate_server.media.files import (
     Measured,
@@ -347,18 +369,39 @@ async def files_in_bucket(
         connection: Of the dataset.
         folder: An empty place.
     """
+    addresses = await _in_thread(lambda: scans.addresses_in(listed.read_bytes()))
+    return await _copied(addresses, connection, folder)
+
+
+async def _copied(
+    addresses: Sequence[str], connection: StorageConnection | None, folder: Path
+) -> list[Path]:
     at_once = asyncio.Semaphore(_AT_ONCE)
 
     async def fetch(n: int, address: str) -> Path:
-        if address.startswith((UPLOADS, "http://", "https://")):
+        if address.startswith((UPLOADS, "http://", "https://")) or "://" not in address:
             raise Unreadable("The files of this scan are not in the bucket of the dataset")
         place = folder / f"file-{n}"
         place.mkdir()
         async with at_once:
             return await Source(address, connection).on_disk(place)
 
-    addresses = await _in_thread(lambda: scans.addresses_in(listed.read_bytes()))
     return await asyncio.gather(*(fetch(n, a) for n, a in enumerate(addresses)))
+
+
+async def drive_in_bucket(listed: Path, connection: StorageConnection | None, folder: Path) -> Path:
+    """Return the ZIP of a drive whose files stay in a bucket.
+
+    Args:
+        listed: The file with a drive.json that has their addresses.
+        connection: Of the dataset.
+        folder: An empty place.
+    """
+    text = listed.read_bytes()
+    addresses = await _in_thread(lambda: list(dict.fromkeys(described(text).files())))
+    paths = await _copied(addresses, connection, folder)
+    files = dict(zip(addresses, paths, strict=True))
+    return await _in_thread(in_one_file, text, files, folder)
 
 
 async def _measure_volume(
@@ -448,6 +491,10 @@ async def _measure(
                 await _add_videos(item, connection, measured, folder)
         elif item.modality == Modality.VOLUME:
             measured, size = await _measure_volume(item, connection, path, folder)
+        elif item.modality == Modality.POINTCLOUD and item.media_type == "application/json":
+            path = await drive_in_bucket(path, connection, folder)
+            size = path.stat().st_size
+            measured = await _in_thread(measure_drive, path, item.media_type, folder)
         elif item.media_type == "application/zip":
             measured = await _in_thread(measure_drive, path, item.media_type, folder)
         elif item.modality == Modality.POINTCLOUD and {"calib", "image"} <= item.meta.keys():

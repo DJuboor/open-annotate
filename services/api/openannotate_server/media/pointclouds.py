@@ -276,24 +276,26 @@ def _read_kitti(path: Path, *, columns: int) -> Cloud:
     Files of nuScenes end in .pcd.bin. The size decides when it only fits the other layout.
     """
     size = path.stat().st_size
-    if size % (columns * 4) and columns < 6:
+    if size % (columns * 4) and columns in (4, 5):
         columns = 9 - columns
     if size % (columns * 4):
         raise ValueError("not whole points")
-    fields = [(name, "<f4") for name in ("x", "y", "z", "intensity", "ring", "time")]
-    cloud = _from_records(path, 0, np.dtype(fields[:columns]), size // (columns * 4))
+    names = ["x", "y", "z", "intensity", *(f"more{n}" for n in range(columns - 4))]
+    fields = [(name, "<f4") for name in names[:columns]]
+    cloud = _from_records(path, 0, np.dtype(fields), size // (columns * 4))
     near = (np.abs(cloud.positions) < 1e6).all(axis=1).sum()
     if near < 0.99 * min(cloud.total, _MOST_POINTS):  # other binary files read as wild numbers
         raise ValueError("not positions")
     return cloud
 
 
-def read_pointcloud(path: Path, columns: int = 4) -> Cloud:
+def read_pointcloud(path: Path, columns: int | None = None) -> Cloud:
     """Read a point cloud of any supported format, recognized by its content.
 
     Args:
         path: The file.
-        columns: How many numbers there are for each point, in files that do not say so.
+        columns: How many numbers there are for each point, in files that do not say so. Without
+            it there are four, as in KITTI, or five when the name ends as in nuScenes.
     """
     with path.open("rb") as file:
         start = file.read(256)
@@ -303,14 +305,20 @@ def read_pointcloud(path: Path, columns: int = 4) -> Cloud:
         return _read_ply(path)
     if b"VERSION" in start or b"FIELDS" in start or start.startswith(b"# .PCD"):
         return _read_pcd(path)
-    return _read_kitti(path, columns=5 if path.name.endswith(".pcd.bin") else columns)
+    return _read_kitti(path, columns=columns or (5 if path.name.endswith(".pcd.bin") else 4))
 
 
 # --- Writing -----------------------------------------------------------------------------
 
 
-def pieces_of(cloud: Cloud) -> Iterator[bytes]:
-    """Return the copy for the editor, piece by piece."""
+def pieces_of(cloud: Cloud, seen: np.ndarray | None = None) -> Iterator[bytes]:
+    """Return the copy for the editor, piece by piece.
+
+    Args:
+        cloud: The points.
+        seen: For the scans of a drive added up, which scan each point is from, and the first and
+            the last that see its place, as count x 3 uint16.
+    """
     low, high = cloud.positions.min(axis=0), cloud.positions.max(axis=0)
     far = max(np.abs(low).max(), np.abs(high).max()) > _FAR
     offset = np.round((low + high) / 2) if far else np.zeros(3)
@@ -324,14 +332,36 @@ def pieces_of(cloud: Cloud) -> Iterator[bytes]:
         "intensity": cloud.intensity is not None,
         "color": cloud.color is not None,
     }
+    if seen is not None:
+        header["scans"] = True
     text = json.dumps(header).encode()
     text += b" " * (-len(text) % 4)
     yield b"OAPC" + struct.pack("<I", len(text)) + text
     yield (cloud.positions - offset).astype("<f4").tobytes()
+    if seen is not None:
+        yield seen.astype("<u2").tobytes()
     if cloud.intensity is not None:
         yield cloud.intensity.tobytes()
     if cloud.color is not None:
         yield cloud.color.tobytes()
+
+
+def cloud_of(copy: bytes) -> Cloud:
+    """Return what a copy holds, with positions as in the original file."""
+    (length,) = struct.unpack("<I", copy[4:8])
+    header, at = json.loads(copy[8 : 8 + length]), 8 + length
+    count = header["count"]
+    positions = np.frombuffer(copy, "<f4", 3 * count, at).reshape(-1, 3).astype(np.float64)
+    at += 12 * count
+    intensity = np.frombuffer(copy, np.uint8, count, at) if header["intensity"] else None
+    at += count if header["intensity"] else 0
+    color = np.frombuffer(copy, np.uint8, 3 * count, at) if header["color"] else None
+    return Cloud(
+        header["total"],
+        positions + header["offset"],
+        intensity,
+        None if color is None else color.reshape(-1, 3),
+    )
 
 
 def positions_of(copy: bytes) -> np.ndarray:

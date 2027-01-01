@@ -14,34 +14,63 @@ Files are named from where drive.json lies. Everything but "scans" and "file" ca
 pose turns a position in the scan into one in the world. A camera turns a position in the scan into
 a pixel of its picture: across, down and depth, of which the first two are divided by the depth.
 
+Cameras rarely fire when the scanner does, and some have a lens that bends lines. Both can be said:
+
+    {"scans": [{"file": "lidar/0001.pcd", "pose": ..., "time": 12.5,
+                "images": {"front": {"file": "camera/0001.jpg", "time": 12.54, "pose": ...}},
+                "between": [{"file": "sweeps/0001.pcd", "time": 12.55, "pose": ...}]}],
+     "cameras": {"front": {"matrix": [[700, 0, 600], [0, 700, 180], [0, 0, 1]],
+                           "pose": [[0, 0, 1, 1.5], [-1, 0, 0, 0], [0, -1, 0, -0.3]],
+                           "lens": "pinhole", "distortion": [-0.3, 0.1, 0, 0, 0]}}}
+
+Times are seconds from any start, the same for all. The pose of a picture is where the scanner was
+at its moment; without one it is worked out from the poses and times of the scans. The matrix of
+a camera leads from across, down and ahead to pixels, and its pose from there into the scan. A
+"pinhole" has the four, five or eight numbers of OpenCV (k1, k2, p1, p2, k3, k4, k5, k6), and
+"fisheye" the four of cv2.fisheye. "between" are scans after this one that nobody labels: they are
+there to see more of an object. "id" of a scan is what other files call it, "mount" the place of the
+scanner on the vehicle, and "columns" how many numbers BIN files have for each point.
+
 The layout of the copy for the editor is described in the docstring of openannotate_server.media.
 """
 
+import io
 import json
 import re
 import shutil
 import struct
 import zipfile
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from itertools import pairwise
 from pathlib import Path, PurePosixPath
-from typing import IO, Annotated, Any
+from typing import IO, Annotated, Any, Literal, NamedTuple, Self
 
 import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    model_validator,
+)
 
 from openannotate_server.labels import Number, reason
 from openannotate_server.media.files import Measured, Unreadable
 from openannotate_server.media.images import save_thumbnail
 from openannotate_server.media.pointclouds import (
+    Cloud,
     draw_cloud,
     pieces_of,
     read_pointcloud,
 )
+from openannotate_server.media.whole import whole_drive
+from openannotate_server.poses import pose_at
 
 Matrix = NDArray[np.float64]
 
@@ -60,18 +89,91 @@ class _About(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class _ScanAbout(_About):
+class Taken(_About):
+    """A file of a sensor, with its moment and where the scanner was then."""
+
     file: str
+    time: Number | None = None
     pose: _Rows | None = None
-    images: dict[str, str] = {}
 
 
-class _DriveAbout(_About):
+_Image = Annotated[Taken, BeforeValidator(lambda v: {"file": v} if isinstance(v, str) else v)]
+
+
+class _ScanAbout(Taken):
+    id: str | None = Field(None, max_length=200)
+    images: dict[str, _Image] = {}
+    between: list[Taken] = []
+
+
+class _CameraAbout(_About):
+    """A camera: 3 x 4 numbers from the scan to pixels, or 3 x 3 for its lens, and its pose."""
+
+    matrix: Annotated[
+        list[Annotated[list[Number], Field(min_length=3, max_length=4)]],
+        Field(min_length=3, max_length=4),
+    ]
+    pose: _Rows | None = None
+    lens: Literal["pinhole", "fisheye"] = "pinhole"
+    distortion: list[Number] = []
+
+    @model_validator(mode="before")
+    @classmethod
+    def _only_matrix(cls, value: Any) -> Any:
+        return {"matrix": value} if isinstance(value, list) else value
+
+    @model_validator(mode="after")
+    def _numbers_fit(self) -> Self:
+        rows = [len(row) for row in self.matrix]
+        if rows == [3, 3, 3]:
+            if not self.pose:
+                raise ValueError("a camera with a matrix of 3 x 3 numbers needs a pose")
+        elif set(rows) != {4}:
+            raise ValueError("the matrix of a camera has 3 rows of 3 or of 4 numbers")
+        elif self.pose or self.distortion or self.lens != "pinhole":
+            raise ValueError("a camera with a lens or pose needs a matrix of 3 x 3 numbers")
+        given = self.distortion
+        usual = (0, 4) if self.lens == "fisheye" else (0, 4, 5, 8)
+        if self.lens == "pinhole" and len(given) in (12, 14) and not any(given[8:]):
+            self.distortion = given[:8]  # OpenCV fills up with zeros
+        elif len(given) not in usual:
+            most = "4" if self.lens == "fisheye" else "4, 5 or 8"
+            raise ValueError(f"a {self.lens} camera has {most} numbers of distortion")
+        return self
+
+
+class DriveAbout(_About):
     """What a drive.json says."""
 
     fps: float = Field(_USUAL_FPS, gt=0, le=1000)
+    columns: int | None = Field(None, ge=3, le=32)
+    mount: _Rows | None = None
     scans: list[_ScanAbout] = Field(min_length=1)
-    cameras: dict[str, _Rows] = {}
+    cameras: dict[str, _CameraAbout] = {}
+
+    def files(self) -> list[str]:
+        """Return the names of all files of the drive."""
+        names = []
+        for scan in self.scans:
+            names += [scan.file, *(b.file for b in scan.between)]
+            names += [i.file for i in scan.images.values()]
+        return names
+
+
+class _Picture(NamedTuple):
+    file: str
+    time: float | None = None  # in seconds
+    pose: Matrix | None = None  # of the scanner at that time
+
+
+@dataclass
+class _Camera:
+    """A camera, by the way from the scan to pixels, or by its lens and where it is."""
+
+    matrix: Matrix  # 3 x 4, without what the lens bends
+    pose: Matrix | None = None  # 4 x 4, from the camera to the scan
+    lens: str = "pinhole"
+    distortion: list[float] = field(default_factory=list)
 
 
 @dataclass
@@ -81,9 +183,13 @@ class _Found:
     scans: list[str]
     fps: float = _USUAL_FPS
     poses: list[Matrix] | None = None  # 4 x 4, from each scan to the world
-    cameras: dict[str, Matrix] = field(default_factory=dict)  # 3 x 4, from the scan to pixels
-    pictures: list[dict[str, str]] = field(default_factory=list)  # by camera, for each scan
-    columns: int = 4  # numbers for each point in files without a header
+    cameras: dict[str, _Camera] = field(default_factory=dict)
+    pictures: list[dict[str, _Picture]] = field(default_factory=list)  # by camera, for each scan
+    columns: int | None = None  # numbers for each point in files without a header
+    times: list[float] | None = None  # of each scan, in seconds
+    between: list[list[_Picture]] = field(default_factory=list)  # scans after each of them
+    ids: list[str | None] = field(default_factory=list)
+    mount: Matrix | None = None  # from the scanner to the vehicle
 
 
 def square(rows: Any) -> Matrix:
@@ -184,15 +290,27 @@ def _find(files: _Files) -> _Found:
 
 
 def _as_described(files: _Files, name: str) -> _Found:
+    about = described(files.text(name))
+    root = name.removesuffix("drive.json")
+    known = set(files.names)
+    if gone := [w for w in about.files() if root + w not in known]:
+        raise Unreadable(f"The drive.json names {gone[0]}, which is not in this ZIP")
+    return _as_said(about, root)
+
+
+def described(text: str | bytes) -> DriveAbout:
+    """Return what a drive.json says.
+
+    Raises:
+        Unreadable: If it says something that is not right.
+    """
     try:
-        about = _DriveAbout.model_validate_json(files.text(name))
+        return DriveAbout.model_validate_json(text)
     except ValidationError as exc:
         raise Unreadable(f"The drive.json in this ZIP is not right: {reason(exc)}") from exc
-    root = name.removesuffix("drive.json")
-    wanted = [s.file for s in about.scans] + [i for s in about.scans for i in s.images.values()]
-    known = set(files.names)
-    if gone := [w for w in wanted if root + w not in known]:
-        raise Unreadable(f"The drive.json names {gone[0]}, which is not in this ZIP")
+
+
+def _as_said(about: DriveAbout, root: str = "") -> _Found:
     if other := {c for s in about.scans for c in s.images} - about.cameras.keys():
         raise Unreadable(
             f"The drive.json has pictures of “{min(other)}”, but nothing about it in “cameras”"
@@ -203,12 +321,39 @@ def _as_described(files: _Files, name: str) -> _Found:
             f"The drive.json has a pose for {len(poses)} of {len(about.scans)} scans. "
             "Give one for each, or none"
         )
+    times = [s.time for s in about.scans if s.time is not None]
+    if times and len(times) < len(about.scans):
+        raise Unreadable(
+            f"The drive.json has a time for {len(times)} of {len(about.scans)} scans. "
+            "Give one for each, or none"
+        )
+    if any(b <= a for a, b in pairwise(times)):
+        raise Unreadable("The times of the scans in the drive.json have to go up")
+    if not poses and any(s.between for s in about.scans):
+        raise Unreadable("The drive.json has scans “between” others, which need a pose for each")
+
+    def taken(one: Taken) -> _Picture:
+        return _Picture(root + one.file, one.time, square(one.pose) if one.pose else None)
+
+    cameras = {}
+    for name, camera in about.cameras.items():
+        if camera.pose:
+            pose = square(camera.pose)
+            matrix = np.array(camera.matrix) @ np.linalg.inv(pose)[:3]
+            cameras[name] = _Camera(matrix, pose, camera.lens, camera.distortion)
+        else:
+            cameras[name] = _Camera(square(camera.matrix)[:3])
     return _Found(
         [root + s.file for s in about.scans],
-        about.fps,
+        _speed(times) if times and "fps" not in about.model_fields_set else about.fps,
         poses or None,
-        {c: square(rows)[:3] for c, rows in about.cameras.items()},
-        [{c: root + image for c, image in s.images.items()} for s in about.scans],
+        cameras,
+        [{c: taken(image) for c, image in s.images.items()} for s in about.scans],
+        about.columns,
+        times or None,
+        [[taken(b) for b in s.between] for s in about.scans],
+        [s.id for s in about.scans],
+        square(about.mount) if about.mount else None,
     )
 
 
@@ -218,17 +363,24 @@ def _speed(seconds: Sequence[float]) -> float:
     return round(float((len(seconds) - 1) / passed), 3) if passed > 0 else _USUAL_FPS
 
 
-def _paired(scans: Sequence[str], pictures: Sequence[str], camera: str) -> list[dict[str, str]]:
+def _paired(
+    scans: Sequence[str], pictures: Sequence[str], camera: str
+) -> list[dict[str, _Picture]]:
     """Give each scan its picture: with the same name, of the closest time, or in order."""
     by_name = {PurePosixPath(p).stem: p for p in pictures}
     stems = [PurePosixPath(s).name.split(".")[0] for s in scans]
     if any(s in by_name for s in stems):
-        return [{camera: by_name[s]} if s in by_name else {} for s in stems]
+        return [{camera: _Picture(by_name[s])} if s in by_name else {} for s in stems]
     if all(re.fullmatch(r"\d{10,}", s) for s in (*stems, *by_name)) and by_name:
         times = np.array([int(s) for s in by_name], np.int64)
-        return [{camera: pictures[int(np.abs(times - int(s)).argmin())]} for s in stems]
+        nearest = [int(np.abs(times - int(s)).argmin()) for s in stems]
+        # Names of sixteen digits are microseconds, as Boreas has them.
+        return [
+            {camera: _Picture(pictures[n], times[n] / 1e6 if times[n] > 1e15 else None)}
+            for n in nearest
+        ]
     if len(pictures) == len(scans):
-        return [{camera: p} for p in pictures]
+        return [{camera: _Picture(p)} for p in pictures]
     return []
 
 
@@ -248,7 +400,7 @@ def _add_kitti(files: _Files, found: _Found) -> None:
         lens, place = _kitti_camera(files.rows(name))
     if lens is not None and place is not None:
         images = files.folder("image_02/data", "image_2", "image_02", kinds=_PICTURES)
-        found.cameras["Camera"] = lens @ place
+        found.cameras["Camera"] = _Camera(lens @ place)
         found.pictures = _paired(found.scans, images, "Camera")
     sequence = next((p for p in reversed(PurePosixPath(found.scans[0]).parts) if p.isdigit()), "")
     if name := files.one("poses.txt", f"poses/{sequence}.txt"):
@@ -320,10 +472,11 @@ def _add_boreas(files: _Files, found: _Found) -> None:
     """Add what a drive of Boreas says. Its files are named after the time in microseconds."""
     found.columns = 6  # with the number of the laser, and the time
     times = [int(PurePosixPath(s).stem) for s in found.scans]
-    found.fps = _speed([t / 1e6 for t in times])
+    found.times = [t / 1e6 for t in times]
+    found.fps = _speed(found.times)
     place, lens = files.one("T_camera_lidar.txt"), files.one("P_camera.txt")
     if place and lens:
-        found.cameras["Camera"] = files.table(lens)[:3] @ square(files.table(place))
+        found.cameras["Camera"] = _Camera(files.table(lens)[:3] @ square(files.table(place)))
         images = files.folder("camera", kinds=_PICTURES)
         found.pictures = _paired(found.scans, images, "Camera")
     if name := files.one("lidar_poses.csv"):
@@ -377,6 +530,8 @@ def is_drive(file: IO[bytes]) -> bool:
         names = zipfile.ZipFile(file).namelist()
     except (zipfile.BadZipFile, NotImplementedError):
         return False
+    if any(name.endswith("/ego_pose.json") for name in names):
+        return False  # a data set in the layout of nuScenes, which has many drives
     return any(name.lower().endswith(_SCANS) for name in names)
 
 
@@ -402,6 +557,79 @@ def measure_drive(path: Path, media_type: str, folder: Path) -> Measured:
         raise Unreadable("This is not a readable ZIP") from exc
 
 
+def in_one_file(listed: bytes, files: Mapping[str, Path], folder: Path) -> Path:
+    """Return the ZIP of a drive whose files stay in a bucket.
+
+    Args:
+        listed: A drive.json with their addresses in place of names.
+        files: Where each of them was copied to.
+        folder: An empty place.
+    """
+    about = described(listed)
+
+    def name_of(address: str) -> str:
+        return address.partition("://")[2].partition("/")[2]
+
+    for scan in about.scans:
+        for taken in (scan, *scan.between, *scan.images.values()):
+            taken.file = name_of(taken.file)
+    path = folder / "drive.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("drive.json", about.model_dump_json(exclude_none=True))
+        for address, file in files.items():
+            archive.write(file, name_of(address))
+    return path
+
+
+def with_names(
+    content: IO[bytes], name: str, files: Mapping[str, str], folder: Path
+) -> Iterator[tuple[str, IO[bytes]]]:
+    """Yield the scans and pictures of a drive under other names, for a folder of nuScenes.
+
+    Scans become what these have: x, y, z, the intensity from 0 to 255 and the laser, which is 0
+    where nobody knows it, as 32-bit floats.
+
+    Args:
+        content: The ZIP of a drive, or a single scan.
+        name: What it is called.
+        files: The new names. "3" is the scan of number 3, "3/front" its picture from the camera
+            called front, and "3+0" the first of the scans between it and the next.
+        folder: An empty place.
+    """
+
+    def scan(file: IO[bytes], name: str, columns: int | None) -> IO[bytes]:
+        path = folder / f"scan{''.join(PurePosixPath(name).suffixes[-2:])[-20:]}"
+        with path.open("wb") as copy:
+            shutil.copyfileobj(file, copy)
+        if name.endswith(".pcd.bin") and columns in (None, 5) and not path.stat().st_size % 20:
+            return path.open("rb")
+        cloud = read_pointcloud(path, columns)
+        rows = np.zeros((len(cloud.positions), 5), "<f4")
+        rows[:, :3] = cloud.positions
+        if cloud.intensity is not None:
+            rows[:, 3] = cloud.intensity
+        return io.BytesIO(rows.tobytes())
+
+    if not zipfile.is_zipfile(content):
+        content.seek(0)
+        yield files["0"], scan(content, name, None)
+        return
+    with zipfile.ZipFile(content) as archive:
+        found = _find(_Files(archive))
+        sweeps = [
+            (f"{n}+{m}", s.file) for n, b in enumerate(found.between) for m, s in enumerate(b)
+        ]
+        for part, name in [*((str(n), s) for n, s in enumerate(found.scans)), *sweeps]:
+            if part in files:
+                with archive.open(name) as file, scan(file, name, found.columns) as read:
+                    yield files[part], read
+        for n, pictures in enumerate(found.pictures):
+            for camera, taken in pictures.items():
+                if (part := f"{n}/{camera}") in files:
+                    with archive.open(taken.file) as file:
+                        yield files[part], file
+
+
 def measure_with_picture(path: Path, picture: Path, calibration: str, folder: Path) -> Measured:
     """Write the copy of a scan together with what a camera saw at the same time.
 
@@ -409,7 +637,7 @@ def measure_with_picture(path: Path, picture: Path, calibration: str, folder: Pa
         Unreadable: If the calibration does not say where the camera is, or a file is damaged.
     """
     rows = _rows_of(calibration)
-    found = _Found([path.name], pictures=[{"Camera": picture.name}])
+    found = _Found([path.name], pictures=[{"Camera": _Picture(picture.name)}])
     try:
         lens, place = _kitti_camera(rows)
     except ValueError:
@@ -418,7 +646,7 @@ def measure_with_picture(path: Path, picture: Path, calibration: str, folder: Pa
         raise Unreadable(
             "The metadata “calib” of this scan needs P2, R0_rect and Tr_velo_to_cam, as in KITTI"
         )
-    found.cameras["Camera"] = lens @ place
+    found.cameras["Camera"] = _Camera(lens @ place)
     return _write(lambda name: (path if name == path.name else picture).open("rb"), found, folder)
 
 
@@ -448,53 +676,95 @@ def _write(unpack: Callable[[str], IO[bytes]], found: _Found, folder: Path) -> M
     parts = folder / "parts.bin"
     sizes: dict[str, tuple[int, int]] = {}
     scans, points, thumb = [], 0, None
-    first = np.linalg.inv(found.poses[0]) if found.poses else None
+    world = np.linalg.inv(found.poses[0]) if found.poses else np.eye(4)
+
+    def read(name: str) -> Cloud:
+        scan = folder / f"scan{''.join(PurePosixPath(name).suffixes[-2:])[-20:]}"
+        with unpack(name) as packed, scan.open("wb") as file:
+            shutil.copyfileobj(packed, file)
+        try:
+            return read_pointcloud(scan, columns=found.columns)
+        except (Unreadable, MemoryError):
+            raise
+        except Exception as exc:
+            raise Unreadable(f"{name} is not a readable scan") from exc
+        finally:
+            scan.unlink()
+
+    def moment(i: int, taken: _Picture) -> dict[str, Any]:
+        """Return when something was taken and where the scanner was, if both are known."""
+        said: dict[str, Any] = {}
+        when, pose = taken.time, taken.pose
+        if when is not None and found.times:
+            said["ms"] = round(1000 * (when - found.times[0]), 3)
+            if pose is None and found.poses:
+                pose = pose_at(found.poses, found.times, when)
+        if pose is not None and found.poses:
+            said["pose"] = _numbers(world @ pose)
+        return said
+
     with parts.open("wb") as out:
         for i, name in enumerate(found.scans):
-            scan = folder / f"scan{''.join(PurePosixPath(name).suffixes[-2:])[-20:]}"
-            with unpack(name) as packed, scan.open("wb") as file:
-                shutil.copyfileobj(packed, file)
-            try:
-                cloud = read_pointcloud(scan, columns=found.columns)
-            except (Unreadable, MemoryError):
-                raise
-            except Exception as exc:
-                raise Unreadable(f"{name} is not a readable scan") from exc
-            scan.unlink()
+            cloud = read(name)
             if not len(cloud.positions):
                 raise Unreadable(f"{name} has no points")
             points += cloud.total
             row: dict[str, Any] = {"at": out.tell()}
             out.writelines(pieces_of(cloud))
             row["bytes"] = out.tell() - row["at"]
-            if first is not None and found.poses:
-                row["pose"] = _numbers(first @ found.poses[i])
+            row |= {"file": name}
+            if found.ids and found.ids[i]:
+                row["id"] = found.ids[i]
+            if found.times:
+                row["ms"] = round(1000 * (found.times[i] - found.times[0]), 3)
+            if found.poses:
+                row["pose"] = _numbers(world @ found.poses[i])
             row["pictures"] = {}
             for camera, image in (found.pictures[i] if found.pictures else {}).items():
                 copy = folder / "picture.jpg"
-                sizes[camera] = _picture_of(unpack(image), image, copy)
+                sizes[camera] = _picture_of(unpack(image.file), image.file, copy)
                 row["pictures"][camera] = [out.tell(), copy.stat().st_size]
+                row.setdefault("shots", {})[camera] = {"file": image.file} | moment(i, image)
                 out.write(copy.read_bytes())
             out.write(b" " * (-out.tell() % 4))
+            for sweep in found.between[i] if found.between else ():
+                more = read(sweep.file)
+                if not len(more.positions):
+                    continue
+                at = out.tell()
+                out.writelines(pieces_of(more))
+                about = {"at": at, "bytes": out.tell() - at, "file": sweep.file}
+                row.setdefault("between", []).append(about | moment(i, sweep))
+                out.write(b" " * (-out.tell() % 4))
             scans.append(row)
             if i == len(found.scans) // 2:
                 thumb = save_thumbnail(draw_cloud(cloud), folder)
-    header = {
+    header: dict[str, Any] = {
         "version": 1,
         "fps": found.fps,
         "scans": scans,
-        "cameras": {
-            c: {"width": w, "height": h, "matrix": _numbers(found.cameras[c])}
-            for c, (w, h) in sizes.items()
-        },
+        "cameras": {c: _about_camera(found.cameras[c], size) for c, size in sizes.items()},
     }
+    if found.poses:
+        header["origin"] = [float(v) for v in found.poses[0][:3].ravel()]
+        if len(scans) > 1:
+            with parts.open("rb") as made, (folder / "whole.bin").open("wb") as whole:
+                whole.writelines(whole_drive(made, scans))
+            header["whole"] = [parts.stat().st_size, (folder / "whole.bin").stat().st_size]
+    if found.times:
+        header["start"] = found.times[0]
+    if found.mount is not None:
+        header["mount"] = _numbers(found.mount)
     text = json.dumps(header, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     view = folder / "view.bin"
-    with view.open("wb") as file, parts.open("rb") as made:
+    with view.open("wb") as file:
         file.write(b"OADR" + struct.pack("<I", len(text)) + text)
-        shutil.copyfileobj(made, file)
-    parts.unlink()
+        for made in (parts, folder / "whole.bin"):
+            if made.exists():
+                with made.open("rb") as part:
+                    shutil.copyfileobj(part, file)
+                made.unlink()
     count = len(scans)
     values: dict[str, Any] = {"signals": {"points": points, "scans": count}}
     if count > 1:
@@ -505,3 +775,16 @@ def _write(unpack: Callable[[str], IO[bytes]], found: _Found, folder: Path) -> M
         }
     assert thumb is not None
     return Measured(values, {"view_key": view, "thumb_key": thumb})
+
+
+def _about_camera(camera: _Camera, size: tuple[int, int]) -> dict[str, Any]:
+    about = {"width": size[0], "height": size[1], "matrix": _numbers(camera.matrix)}
+    if camera.pose is not None:
+        inner = camera.matrix @ camera.pose
+        about["lens"] = {
+            "kind": camera.lens,
+            "matrix": _numbers(inner[:, :3]),
+            "distortion": camera.distortion,
+            "pose": _numbers(camera.pose),
+        }
+    return about
