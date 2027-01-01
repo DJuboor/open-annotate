@@ -455,10 +455,11 @@ export class Tape {
   private getSound(): Promise<Sound> {
     if (this.opening) return this.opening;
     const { item, task } = this.session.state.workspace;
+    const taskId = this.session.trial ? null : task.id;
     const { signal } = this.stop;
     this.set({ samples: "loading" });
     const apart = this.state.channels.length > 0;
-    this.opening = openSound(task.id, item.url ?? "", this.duration, apart, signal, this.wake);
+    this.opening = openSound(taskId, item.url ?? "", this.duration, apart, signal, this.wake);
     this.opening.then(
       (samples) => {
         const { rate } = samples;

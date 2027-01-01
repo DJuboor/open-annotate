@@ -35,9 +35,9 @@ const MOST = 30 * 60 * 32_000;
 const RATE = 32_000; // where the server does not say how many there are
 const [LEAST_RATE, MOST_RATE] = [8000, 48_000]; // what browsers decode without loss
 
-/** Opens the sound of a task. */
+/** Opens the sound of a task. The preview of a schema has no task, only the file. */
 export async function openSound(
-  taskId: string,
+  taskId: string | null,
   file: string,
   duration: number,
   apart: boolean,
@@ -45,8 +45,8 @@ export async function openSound(
   redraw: () => void,
 ): Promise<Sound> {
   const path = `/api/v1/tasks/${taskId}/sound`;
-  const answer = await fetch(new Request(path, { signal }));
-  const rate = answer.ok ? Number(answer.headers.get("x-sample-rate")) : 0;
+  const answer = taskId ? await fetch(new Request(path, { signal })) : null;
+  const rate = answer?.ok ? Number(answer.headers.get("x-sample-rate")) : 0;
   const isPlain = !rate || (rate >= LEAST_RATE && rate <= MOST_RATE);
   if (isPlain && (duration / 1000) * (rate || RATE) <= MOST)
     try {
@@ -54,7 +54,7 @@ export async function openSound(
     } catch (error) {
       if (!rate || signal.aborted) throw error;
     }
-  if (!rate) throw new Error(`The sound answered ${answer.status}`);
+  if (!rate) throw new Error(`The sound answered ${answer?.status}`);
   return new Stream(path, rate, signal, redraw);
 }
 

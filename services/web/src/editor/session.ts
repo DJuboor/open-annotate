@@ -215,7 +215,7 @@ export class EditorSession {
   constructor(
     workspace: Workspace,
     readonly shown: string | null = null,
-    private readonly trial = false,
+    readonly trial = false,
   ) {
     const { work, label_schema: schema } = workspace;
     this.stage = work?.stage ?? "annotate";
