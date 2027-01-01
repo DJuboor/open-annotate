@@ -130,6 +130,12 @@ class Workflow(In):
         description="How sure a model has to be of a class before what it marks is suggested, by "
         "the id of the model and then of the class. 0.3 for the others",
     )
+    names: dict[str, dict[str, list[str]]] = Field(
+        {},
+        description="What a model with classes of its own calls the classes of this project, where "
+        "its names were corrected: by the id of the model and then of the class. No name means "
+        "that it does not label this class",
+    )
     talk: Talk | None = Field(
         None,
         description="For projects of chats that do not exist yet: people talk with models, and "

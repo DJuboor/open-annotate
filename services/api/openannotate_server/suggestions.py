@@ -84,6 +84,7 @@ _LONG_AT_ONCE = 2  # recordings and documents, of which a server works on one at
 _ANSWER_SECONDS = 300
 _CONNECT_SECONDS = 10
 _PAGE_SECONDS = 10  # more for each page
+_SCAN_SECONDS = 1500  # more for a scan, whose organs take minutes without a graphics card
 _READ_TASKS = 100
 FOLLOW = "task.follow"  # what somebody asked for in the editor about one video
 _SURE = 0.3  # of an object in it
@@ -459,7 +460,8 @@ def _length(item: Item) -> float:
     That is as long as a recording plays. The model that comes with the product takes a tenth of it
     on the GPU of a Mac, and a fifth on its processor.
     """
-    return (item.duration_ms or 0) / 1000 + _PAGE_SECONDS * (item.page_count or 0)
+    scan = _SCAN_SECONDS if item.modality == Modality.VOLUME else 0
+    return (item.duration_ms or 0) / 1000 + _PAGE_SECONDS * (item.page_count or 0) + scan
 
 
 async def _label(http: httpx.AsyncClient, run: _Run, work: _Work, ahead: float) -> _Answer:

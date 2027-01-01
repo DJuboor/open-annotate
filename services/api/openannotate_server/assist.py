@@ -32,7 +32,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import decisions, geometry, llm, net
+from openannotate_server import decisions, geometry, llm, names, net
 from openannotate_server.checks import SchemaChecker, is_empty
 from openannotate_server.config import cfg_get
 from openannotate_server.errors import Problem
@@ -818,6 +818,8 @@ class Plan:
     questions: list[Question] = field(default_factory=list)
     classes: list[ObjectClass] = field(default_factory=list)
     class_prompts: dict[str, str] = field(default_factory=dict)  # for models that read language
+    # What a model with classes of its own calls those above, by their ids. See names.py.
+    names: dict[str, list[str]] = field(default_factory=dict)
     calls: list[tuple[str, list[ClassHint]]] = field(default_factory=list)  # http: task, classes
     min_confidence: float = USUALLY_SURE
     tokens: int = 0  # read by the model so far, when it says so
@@ -846,19 +848,38 @@ def _can_become(made: Collection[str], wanted: Collection[str]) -> bool:
     return not made or bool(reachable & set(wanted))
 
 
+def own_classes(model: ModelConnection, modality: Modality) -> dict[str, str]:
+    """Return the names of all that a model finds, by id. Empty when it knows any, or none."""
+    able = [c for c in capabilities_of(model) if modality in c.modalities]
+    return {c.id: c.name for one in able for c in one.classes}
+
+
+def known_to(
+    model: ModelConnection, modality: Modality, project: Project, schema: LabelSchema
+) -> dict[str, list[str]]:
+    """Return what a model with classes of its own calls those of a project, by their ids.
+
+    What somebody corrected comes before what the names say. See names.py.
+    """
+    known = own_classes(model, modality)
+    said = ((project.workflow or {}).get("names") or {}).get(str(model.id), {})
+    # A model that was trained on these classes has the same ids, whatever they are called now.
+    same = {c.id: [known[c.id]] for c in schema.classes if c.id in known}
+    return names.confirmed(schema.classes, list(known.values()), same | said)
+
+
 def _can_label(
     model: ModelConnection,
     able: Capability,
     wanted: ObjectClass,
     kind: Kind | None,
     prompts: Prompts,
+    called: Mapping[str, Sequence[str]],
 ) -> bool:
     """Return whether a model knows a class, and makes this kind of labels, or one that it takes."""
     if model.kind == finder.KIND and not finder.knows(", ".join(words_for(wanted, prompts))):
         return False
-    if able.classes and not any(
-        c.id == wanted.id or c.name.casefold() == wanted.name.casefold() for c in able.classes
-    ):
+    if able.classes and not {c.name for c in able.classes} & set(called.get(wanted.id, ())):
         return False
     return _can_become(able.kinds, [kind] if kind else wanted.kinds)
 
@@ -877,16 +898,29 @@ def class_hint(c: ObjectClass) -> ClassHint:
 
 
 def rounds(
-    able: Capability, classes: Sequence[ObjectClass], prompts: Prompts
+    able: Capability,
+    classes: Sequence[ObjectClass],
+    prompts: Prompts,
+    called: Mapping[str, Sequence[str]],
 ) -> list[list[ClassHint]]:
     """Describe classes to a model server that looks for them, with one wording of each at a time.
 
     Detectors read all names as one text, where names of the same thing take its confidence from
     each other: next to "automobile" and "van", "car" found 1 of 139 cars. So each round has another
     wording, and the first one of the classes that have no more, because other names help.
+
+    A model with classes of its own knows them by name, and gets all names at once.
     """
-    # A model with classes of its own knows them by name.
-    words = [[c.name] if able.classes else words_for(c, prompts) for c in classes]
+    if able.classes:
+        known = {c.name for c in able.classes}
+        hints = [
+            class_hint(c).model_copy(update={"name": name})
+            for c in classes
+            for name in called[c.id]
+            if name in known
+        ]
+        return [hints] if hints else []
+    words = [words_for(c, prompts) for c in classes]
     return [
         [
             class_hint(c).model_copy(update={"name": own[n] if n < len(own) else own[0]})
@@ -937,6 +971,7 @@ def plan_run(
     plan = Plan(model, modality, checker, _instructions(model, project))
     plan.class_prompts = {k: v for k, v in class_prompts.items() if isinstance(v, str)}
     plan.min_confidence = min_confidence
+    plan.names = known_to(model, modality, project, schema)
     able = [c for c in capabilities_of(model) if modality in c.modalities]
     waiting = list(schema.classes)
     for c in able:
@@ -946,10 +981,12 @@ def plan_run(
         elif c.task in ("chat", "embed", "segment", "track"):
             continue
         else:
-            chosen = [x for x in waiting if _can_label(model, c, x, None, class_prompts)]
+            chosen = [
+                x for x in waiting if _can_label(model, c, x, None, class_prompts, plan.names)
+            ]
             waiting = [x for x in waiting if x not in chosen]
             plan.classes += chosen
-            asked = rounds(c, chosen, class_prompts)
+            asked = rounds(c, chosen, class_prompts, plan.names)
             if modality == Modality.VIDEO and c.task == "detect":
                 for hint in chain.from_iterable(asked):
                     hint.kinds = [Kind.BBOX] if Kind.BBOX in hint.kinds else hint.kinds
@@ -968,9 +1005,13 @@ def plan_run(
 
 
 def words_in(plan: Plan) -> dict[str, list[str]]:
-    """Return the words that a plan looks for, by class. Models that read language get none."""
+    """Return the words that a plan looks for, by class.
+
+    Models that read language get none, and neither do those with classes of their own.
+    """
     found: dict[str, list[str]] = {}
     ids = {c.id for c in plan.classes} if plan.model.kind != "openai" else set()
+    ids -= plan.names.keys()
     for _, hints in plan.calls:
         for hint in hints:
             if hint.id in ids and hint.name not in found.setdefault(hint.id, []):
@@ -1088,17 +1129,18 @@ def plan_question(
             [(task, [_question_hint(q, {}) for q in plan.questions])] if plan.questions else []
         )
     else:
+        plan.names = known_to(model, modality, project, schema)
         plan.classes = [
             c
             for c in schema.classes
             if (not class_ids or c.id in class_ids)
             and (kind is None or kind in c.kinds)
-            and any(_can_label(model, a, c, kind, {}) for a in able)
+            and any(_can_label(model, a, c, kind, {}, plan.names) for a in able)
         ]
         kinds = {"kinds": [str(kind)]} if kind else {}
         plan.calls = [
             (task, [hint.model_copy(update=kinds) for hint in hints])
-            for hints in rounds(able[0], plan.classes, {})
+            for hints in rounds(able[0], plan.classes, {}, plan.names)
         ]
     if not plan.calls:
         what = "questions" if task == "classify" else "classes"
@@ -1162,9 +1204,18 @@ async def ask(
                 f"The answer does not follow the protocol: {where}: {first['msg']}"
             ) from exc
         labels += [x for x in fit(plan.checker, found.labels, hints) if x.class_id in new]
+        if plan.modality == Modality.VOLUME:
+            _say_who_made_it(labels)
         texts += [found.text] if found.text else []
     wordings = Counter(class_id for class_id, _ in asked)
     return surest(labels, {id_ for id_, n in wordings.items() if n > 1}), "\n".join(texts) or None
+
+
+def _say_who_made_it(labels: Sequence[PredictedLabel]) -> None:
+    """Mark the slices of a scan as made by a model, which stays visible once people take them."""
+    for label in labels:
+        for keyframe in label.data.get("keyframes", ()):
+            keyframe.setdefault("computed", "model")
 
 
 async def teach(
@@ -1364,6 +1415,14 @@ def _is_same_thing(a: PredictedLabel, b: PredictedLabel) -> bool:
     return geometry.iou(a.kind, a.data, b.kind, b.data) > _SAME_THING
 
 
+def _turned(kind: Kind, shape: dict[str, Any], other: Kind) -> dict[str, Any]:
+    """Return the outline or the box of an area."""
+    if other == Kind.POLYGON:
+        return geometry.to_polygon(kind, shape, tolerance=1)
+    x0, y0, x1, y1 = geometry.bounds_of(kind, shape)
+    return {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
+
+
 def _repair(checker: SchemaChecker, label: PredictedLabel, hints: Sequence[ClassHint]) -> None:
     """Fill in the only class it can be, turn it into an allowed shape, drop bad attributes."""
     if not label.class_id:
@@ -1373,15 +1432,16 @@ def _repair(checker: SchemaChecker, label: PredictedLabel, hints: Sequence[Class
     if owner is None:
         return
     allowed = {str(k) for k in owner.kinds}
-    if label.kind not in allowed and label.kind in _TURNS_INTO and "keyframes" not in label.data:
-        page = {"page": label.data["page"]} if label.data.get("page") is not None else {}
-        if Kind.POLYGON in allowed:
-            label.data = geometry.to_polygon(label.kind, label.data, tolerance=1) | page
-            label.kind = Kind.POLYGON
-        elif Kind.BBOX in allowed:
-            x0, y0, x1, y1 = geometry.bounds_of(label.kind, label.data)
-            label.data = {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0} | page
-            label.kind = Kind.BBOX
+    if label.kind not in allowed and label.kind in _TURNS_INTO:
+        other = next((k for k in (Kind.POLYGON, Kind.BBOX) if k in allowed), None)
+        if other and "keyframes" in label.data:
+            for keyframe in label.data["keyframes"]:
+                if keyframe.get("shape"):
+                    keyframe["shape"] = _turned(label.kind, keyframe["shape"], other)
+        elif other:
+            page = {"page": label.data["page"]} if label.data.get("page") is not None else {}
+            label.data = _turned(label.kind, label.data, other) | page
+        label.kind = other or label.kind
     good = {}
     for name, value in label.attributes.items():
         try:

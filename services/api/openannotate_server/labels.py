@@ -986,11 +986,11 @@ class Keyframe(Strict):
     shape: BBox | Polygon | Polyline | Keypoints | Mask | Cuboid
     hidden: bool = Field(False, description="Out of view from here to the next keyframe")
     attributes: dict[Slug, Any] = {}
-    computed: Literal["filled", "followed"] | None = Field(
+    computed: Literal["filled", "followed", "model"] | None = Field(
         None,
         description="Nobody drew this one. In a scan it was filled in between two slices that "
-        "somebody drew, or followed from one of them. In a video the object was followed from a "
-        "keyframe that somebody drew. It counts like the others",
+        "somebody drew, or followed from one of them, or a model made it. In a video the object "
+        "was followed from a keyframe that somebody drew. It counts like the others",
     )
 
 

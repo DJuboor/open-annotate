@@ -177,6 +177,12 @@ class SuggestIn(In):
     limits: Limits = Field(
         {}, description="How sure it has to be of single classes, in place of min_confidence"
     )
+    names: dict[str, list[str]] = Field(
+        {},
+        description="For a model with classes of its own: what it calls the classes of the "
+        "project, by their ids, where its names of GET /projects/{project_id}/models are wrong. "
+        "The project remembers them. No name leaves a class out",
+    )
     prioritize: bool = Field(
         False,
         description="Active learning: people get what the model is least sure of first. Its doubt, "
@@ -223,6 +229,13 @@ class ProjectModel(Out):
         description="It takes the pictures in chats. Otherwise chats with pictures are left out"
     )
     learns: bool = Field(description="It can learn from what people finish here")
+    knows: list[str] = Field(
+        description="What it can find, when it has classes of its own. Empty when it knows any"
+    )
+    names: dict[str, list[str]] = Field(
+        description="Which of those the classes of the project are, by their ids. A class can be "
+        "several of them, such as the left and the right kidney"
+    )
     takes_words: bool = Field(
         description="It finds things in pictures by words, so they can be tried here. See "
         "GET /projects/{project_id}/words/pictures"
@@ -627,6 +640,7 @@ def _in_project(
     """Say what a model can do in a project. earlier is a run that tells how much it reads."""
     schema = checker.schema
     does, problem, tokens, requests, looks = set[str](), None, None, None, None
+    modality = Modality(project.modality)
     if "capabilities" not in model.config:
         problem = model.config.get("problem") or "It has not been checked yet"
     else:
@@ -657,6 +671,8 @@ def _in_project(
         requests_per_item=requests,
         sees_pictures=assist.sees_pictures(model),
         learns=bool(model.config.get("learns")) and bool(does),
+        knows=list(assist.own_classes(model, modality).values()),
+        names=assist.known_to(model, modality, project, schema),
         takes_words=project.modality == Modality.IMAGE and words.can_be_asked(model),
         looks_a_second=looks,
     )
@@ -710,6 +726,11 @@ async def suggest_labels(
     model = await _find(db, grant, body.model_connection_id)
     await know(db, model)
     checker = await work.checker_for(db, project)
+    if body.names:
+        row = await db.get_one(Project, project.id)  # asking the model may have closed the session
+        said = (row.workflow.get("names") or {}).get(str(model.id), {}) | body.names
+        named = (row.workflow.get("names") or {}) | {str(model.id): said}
+        row.workflow = project.workflow = row.workflow | {"names": named}
     plan = assist.plan_run(model, project, checker, body.class_prompts, 0)
     least, limits = body.min_confidence, body.limits
     if least is None:

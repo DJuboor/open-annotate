@@ -125,7 +125,10 @@ def _helped_by(label: ExportLabel, slices: Collection[int]) -> str | None:
     keyframes = label.data.get("keyframes")
     if keyframes is None:
         return None
-    if any(k.get("computed") == "followed" for k in keyframes):
+    computed = {k.get("computed") for k in keyframes}
+    if "model" in computed:
+        return f"{_MAKER}: slices outlined by a model"
+    if "followed" in computed:
         return f"{_MAKER}: slices followed by gray values and edges"
     by_hand = {k["frame"] for k in keyframes if not k.get("computed")}
     return None if by_hand.issuperset(slices) else f"{_MAKER}: slices filled in between drawn ones"
