@@ -152,13 +152,18 @@ def _kept(response: Json) -> Json:
     return kept | ({"problem": UNFINISHED} if unfinished else {})
 
 
-async def content_of(db: AsyncSession, project: Project, assignment: Assignment) -> Json | None:
-    """Return what labels of an assignment are about: its item, and what was said in it."""
-    mine = select(Task.item_id).where(Task.id == assignment.task_id)
-    content = await db.scalar(select(Item.content).where(Item.id == mine.scalar_subquery()))
+async def contents_of(
+    db: AsyncSession, project: Project, assignments: Collection[Assignment]
+) -> dict[uuid.UUID, Json | None]:
+    """Return what labels are about, by assignment: the item, and what was said in it."""
+    query = select(Task.id, Item.content).join(Item, Item.id == Task.item_id)
+    rows = await db.execute(query.where(Task.id.in_({a.task_id for a in assignments})))
+    of_tasks = dict(rows.all())
+    contents = {a.id: of_tasks[a.task_id] for a in assignments}
     if talk_of(project) is None:
-        return content
-    return content_with(content, await turns_of(db, assignment))
+        return contents
+    turns = await turns_of_all(db, contents.keys())
+    return {i: content_with(content, turns.get(i, [])) for i, content in contents.items()}
 
 
 def complete(turn: Json) -> list[str]:

@@ -860,19 +860,25 @@ def _base_in(body: SaveIn | TaskAnswers) -> uuid.UUID | EllipsisType | None:
     return body.based_on if "based_on" in body.model_fields_set else ...
 
 
-async def _save(db: AsyncSession, grant: Grant[Task], body: SaveIn) -> Assignment:
-    return await work.save(
-        db,
-        _project(grant),
+async def _piece(db: AsyncSession, grant: Grant[Task], body: SaveIn) -> work.Piece:
+    return work.Piece(
         await own_work(db, grant, body.stage),
-        base_version=body.base_version,
+        body.base_version,
         upserts=body.upserts,
-        tracks=body.tracks,
         deletes=body.deletes,
         active_ms=body.active_ms,
+        tracks=body.tracks,
         seen=body.seen,
         based_on=_base_in(body),
     )
+
+
+async def _save(db: AsyncSession, grant: Grant[Task], body: SaveIn) -> Assignment:
+    piece = await _piece(db, grant, body)
+    await work.save(db, _project(grant), [piece])
+    if piece.problem:
+        raise piece.problem
+    return piece.assignment
 
 
 async def _nothing_yet(db: AsyncSession, project_id: uuid.UUID, response: Response) -> None:
@@ -935,6 +941,7 @@ async def take_page_of_tasks(
         .where(Task.id.in_([a.task_id for a in taken]))
     )
     found = {task_id: (item, connection) for task_id, item, connection in rows}
+    labels = await work.labels_of_all(db, taken)
     page = []
     for assignment in taken:
         item, connection = found[assignment.task_id]
@@ -950,7 +957,7 @@ async def take_page_of_tasks(
                 preview=preview_of(item.content),
                 state=AssignmentState(assignment.state),
                 was_returned=assignment.state == AssignmentState.RETURNED,
-                annotations=await _annotations(db, assignment),
+                annotations=[AnnotationOut.model_validate(a) for a in labels[assignment.id]],
             )
         )
     return page
@@ -964,29 +971,69 @@ async def submit_answers(
 
     People who can see the whole project may name tasks they have not taken yet.
     """
+    each_ms = body.active_ms // len(body.tasks)
+    query = select(Assignment).where(
+        Assignment.task_id.in_([t.task_id for t in body.tasks]),
+        Assignment.project_id == grant.row.id,
+        Assignment.user_id == grant.user.id,
+        Assignment.stage == Stage.ANNOTATE,
+        Assignment.state.in_(work.OPEN),
+    )
+    held = {a.task_id: a for a in await db.scalars(query)}
+    pieces = {
+        wanted.task_id: _answers_to(held[wanted.task_id], wanted, each_ms)
+        for wanted in reversed(body.tasks)  # the first counts when one is there twice
+        if wanted.task_id in held
+    }
+    if pieces:
+        await work.submit(db, grant.row, list(pieces.values()))
+        await db.commit()
     results = []
     for wanted in body.tasks:
-        result = AnswerResult(task_id=wanted.task_id)
-        results.append(result)
-        try:
-            async with db.begin_nested():
-                assignment = await work.save(
-                    db,
-                    grant.row,
-                    await _for_answers(db, grant, wanted.task_id),
-                    base_version=wanted.base_version,
-                    upserts=wanted.upserts,
-                    deletes=wanted.deletes,
-                    active_ms=body.active_ms // len(body.tasks),
-                    based_on=_base_in(wanted),
-                )
-                missing = await work.submit(db, grant.row, assignment)
-                result.state = TaskState((await db.get_one(Task, wanted.task_id)).state)
-                result.problems = [LabelProblem.model_validate(m) for m in missing]
-        except Problem as problem:
-            result.error = str(problem.detail)
-        await db.commit()  # frees the locks on this task before the next one
+        # What the caller does not hold is taken first. That is rare, so it goes one by one.
+        piece = pieces.pop(wanted.task_id, None)
+        results.append(
+            _result(piece) if piece else await _take_and_answer(db, grant, wanted, each_ms)
+        )
     return results
+
+
+def _answers_to(assignment: Assignment, wanted: TaskAnswers, active_ms: int) -> work.Piece:
+    return work.Piece(
+        assignment,
+        wanted.base_version,
+        upserts=wanted.upserts,
+        deletes=wanted.deletes,
+        active_ms=active_ms,
+        based_on=_base_in(wanted),
+    )
+
+
+def _result(piece: work.Piece) -> AnswerResult:
+    return AnswerResult(
+        task_id=piece.assignment.task_id,
+        state=piece.state,
+        problems=[LabelProblem.model_validate(m) for m in piece.missing],
+        error=str(piece.problem.detail) if piece.problem else None,
+    )
+
+
+async def _take_and_answer(
+    db: AsyncSession, grant: Grant[Project], wanted: TaskAnswers, active_ms: int
+) -> AnswerResult:
+    """Answer a task that the caller gave back or never had. Commits."""
+    try:
+        async with db.begin_nested():
+            assignment = await _for_answers(db, grant, wanted.task_id)
+            piece = _answers_to(assignment, wanted, active_ms)
+            await work.submit(db, grant.row, [piece])
+            if piece.problem:
+                raise piece.problem
+        result = _result(piece)
+    except Problem as problem:
+        result = AnswerResult(task_id=wanted.task_id, error=str(problem.detail))
+    await db.commit()  # frees the locks on this task before the next one
+    return result
 
 
 async def _for_answers(db: AsyncSession, grant: Grant[Project], task_id: uuid.UUID) -> Assignment:
@@ -1138,10 +1185,12 @@ async def submit_task(
     """Finish annotating. Missing required answers are reported instead."""
     if body.stage != Stage.ANNOTATE:
         raise Problem(422, "invalid", "Finish a review with accept or return")
-    assignment = await _save(db, grant, body)
-    missing = await work.submit(db, _project(grant), assignment)
+    piece = await _piece(db, grant, body)
+    await work.submit(db, _project(grant), [piece])
+    if piece.problem:
+        raise piece.problem
     await db.commit()  # even when something is missing, the changes are kept
-    return await _submitted(db, grant.row, assignment, missing)
+    return await _submitted(db, grant.row, piece.assignment, piece.missing)
 
 
 @router.post("/tasks/{task_id}/take-back")
@@ -1204,14 +1253,14 @@ async def accept_task(
 ) -> Submitted:
     """Finish a review. The labels, with any changes the reviewer made, become final."""
     body.stage = Stage.REVIEW
-    review = await _save(db, grant, body)
     task = await work.lock_task(db, grant.row.id)
+    review = await _save(db, grant, body)
     checker = await work.checker_for(db, _project(grant))
-    content = await conversations.content_of(db, _project(grant), review)
+    contents = await conversations.contents_of(db, _project(grant), [review])
     labels = await work.labels_of(db, review)
-    missing = checker.missing(labels, content)
+    missing = checker.missing(labels, contents[review.id])
     if not missing:
-        await work.leave_out(db, checker, review, labels, content)
+        await work.leave_out(db, checker, [review], {review.id: labels}, contents)
         await work.accept(db, _project(grant), task, review, grant.user.id)
     await db.commit()
     return await _submitted(db, task, review, missing)
@@ -1317,7 +1366,7 @@ async def set_gold(
         labels: Sequence[Any] = await work.labels_of(db, chosen)
     else:
         labels = body.annotations
-        modality = await work.modality_of(db, task.id)
+        modality = (await work.modalities_of(db, [task.id])).get(task.id)
         for label in labels:
             try:
                 label.data = checker.check(label, modality)

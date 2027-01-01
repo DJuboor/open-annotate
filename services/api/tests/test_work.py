@@ -28,7 +28,7 @@ from openannotate_server.models import (
     new_id,
 )
 from tests.test_quality import answer
-from tests.world import CARS, World, box, uid
+from tests.world import CARS, World, box, statements, uid
 
 RATING = {
     "questions": [
@@ -1133,6 +1133,134 @@ async def test_a_page_of_tasks_is_answered_at_once(world: World):
     await ann.post(f"/projects/{project.id}/next-page", {"limit": 5})
     results = await ben.post(f"/projects/{project.id}/answers", {"tasks": [answer(rest[0], True)]})
     assert results[0]["error"] == "This task is no longer assigned to you"
+
+
+async def test_what_is_wrong_with_one_answer_stands_beside_the_others(world: World):
+    """Given a page with every mistake a program can make, each has its reason, the rest is done."""
+    ann, ben = await world.person("annotator", "Ann"), await world.person("annotator", "Ben")
+    project = await world.project(ann, ben, images=8, review_percent=0)
+    path = f"/projects/{project.id}/answers"
+    page = await ann.post(f"/projects/{project.id}/next-page", {"limit": 7})
+    [other] = await ben.post(f"/projects/{project.id}/next-page", {"limit": 1})
+
+    def answered(task, **more):
+        return {"task_id": task["task_id"], "upserts": [answer(True)]} | more
+
+    await ann.post(path, {"tasks": [answered(page[0])]})
+    await ann.post(f"/tasks/{page[1]['task_id']}/skip", {"reason": "Too dark"})
+    first = box()
+    tasks = {
+        "You already finished this task": answered(page[0]),
+        "Task not found": answered(other),
+        "Send one answer to a question, not several": answered(
+            page[2], upserts=[answer(True), answer(False)]
+        ),
+        "Send each label once, not several times": answered(
+            page[3], upserts=[first, answer(True) | {"id": first["id"]}]
+        ),
+        "This task was changed in another window": answered(page[4], base_version=3),
+        "This task has other suggestions now": answered(page[5], based_on=str(new_id())),
+        None: answered(page[6]),
+    }
+    results = await ann.post(path, {"tasks": list(tasks.values())})
+    expected = ["Task not found", *list(tasks)[1:]]  # only who sees the project hears more
+    assert [r["error"] for r in results] == expected
+    assert [r["state"] for r in results] == [None] * 6 + ["done"]
+    left = await ann.post(f"/projects/{project.id}/next-page", {"limit": 10})
+    assert {t["task_id"] for t in left} == {t["task_id"] for t in page[2:6]}
+    assert all(t["version"] == 0 and t["annotations"] == [] for t in left)
+
+    owner = await world.person("owner")
+    both = [answered(other), answered(page[2]), answered(page[2])]
+    await ben.post(f"/tasks/{other['task_id']}/release", expect=204)
+    await ann.post(f"/tasks/{page[2]['task_id']}/release", expect=204)
+    results = await owner.post(path, {"tasks": both})
+    assert [r["error"] for r in results] == [None, None, "You already finished this task"]
+
+
+@pytest.mark.parametrize("people", [1, 3])
+async def test_a_long_page_takes_no_more_statements_than_a_short_one(world: World, people: int):
+    """Given suggestions, known answers, a webhook and a review of some, 50 tasks cost as 5 do."""
+    everybody = [await world.person("annotator") for _ in range(people)]
+    everything = {"url": "https://example.com", "secret": b"", "events": list(EVENTS)}
+    await world.add(Webhook(org_id=world.org.id, **everything))
+
+    async def count(size: int) -> tuple[int, int]:
+        flow = {"labels_per_item": people, "min_agreement": 0.6, "gold_percent": 100}
+        project = await world.project(*everybody, images=size, **flow)
+        async with session() as db:
+            tasks = (await db.scalars(select(Task).where(Task.project_id == project.id))).all()
+            for n, task in enumerate(tasks):
+                if n % 5 == 0:
+                    work.make_gold(task, [Annotation(**answer(True), attributes={})])
+                elif n % 2:
+                    about = {"task_id": task.id, "project_id": project.id}
+                    model = Assignment(id=new_id(), **about, stage="suggest", state="submitted")
+                    db.add(model)
+                    await db.flush()
+                    said = {"id": new_id(), "class_id": "blurry", "kind": "answer"}
+                    data = {"data": {"value": False}, "source": "model"}
+                    db.add(Annotation(assignment_id=model.id, **about, **said, **data))
+            # Half of them go to a reviewer, in a short page as well as in a long one.
+            draws = sorted(work._draw(t.id) for t in tasks if t.gold is None)
+            row = await db.get_one(Project, project.id)
+            row.workflow = row.workflow | {"review_percent": draws[len(draws) // 2]}
+            await db.commit()
+        for n, person in enumerate(everybody):
+            with statements() as taking:
+                page = await person.post(f"/projects/{project.id}/next-page", {"limit": size})
+            assert len(page) == size
+            body = []
+            for i, task in enumerate(sorted(page, key=lambda t: t["item_key"])):
+                own = [] if task["annotations"] and i % 4 else [answer((i + n) % 3 > 0)]
+                body.append({k: task[k] for k in ("task_id", "based_on")} | {"upserts": own})
+            with statements() as answering:
+                results = await person.post(f"/projects/{project.id}/answers", {"tasks": body})
+            assert not any(r["error"] or r["problems"] for r in results)
+        assert {r["state"] for r in results} == {"todo", "review", "done"}
+        assert await world.wrong_slots(project.id) == []
+        return len(taking), len(answering)
+
+    short, long = await count(5), await count(50)
+    assert long == short
+    assert short[0] <= 30 and short[1] <= 40
+
+
+async def test_people_who_answer_the_same_tasks_at_once_do_not_wait_in_a_circle(world: World):
+    """Given two people who send the same pages in opposite order, and take and review meanwhile."""
+    ann, ben = await world.person("annotator", "Ann"), await world.person("annotator", "Ben")
+    rosa = await world.person("reviewer", "Rosa")
+    project = await world.project(ann, ben, rosa, images=90, labels_per_item=2, gold_percent=20)
+    path = f"/projects/{project.id}"
+    async with session() as db:
+        tasks = (await db.scalars(select(Task).where(Task.project_id == project.id))).all()
+        for task in tasks[::9]:
+            work.make_gold(task, [Annotation(**answer(True), attributes={})])
+        await db.commit()
+
+    async def review():
+        for _ in range(5):
+            space = await rosa.client.post(f"/api/v1{path}/next", json={"stage": "review"})
+            if space.status_code == 200:
+                at = f"/tasks/{space.json()['task']['id']}"
+                await rosa.post(f"{at}/accept", {"stage": "review", "base_version": 0})
+
+    for _ in range(5):
+        pages = [await p.post(f"{path}/next-page", {"limit": 30}) for p in (ann, ben)]
+        bodies = [
+            [{"task_id": t["task_id"], "upserts": [answer(True)]} for t in page] for page in pages
+        ]
+        bodies[0].sort(key=lambda t: t["task_id"])
+        bodies[1].sort(key=lambda t: t["task_id"], reverse=True)
+        sent = [
+            p.post(f"{path}/answers", {"tasks": b})
+            for p, b in zip((ann, ben), bodies, strict=True)
+            if b
+        ]
+        taking = [p.post(f"{path}/next-page", {"limit": 60}) for p in (ann, ben)]
+        found = await asyncio.gather(*sent, *taking, review())
+        assert not any(r["error"] for results in found[: len(sent)] for r in results)
+    assert await world.wrong_slots(project.id) == []
 
 
 async def test_returned_work_goes_to_people_who_can_still_open_the_project(world: World):

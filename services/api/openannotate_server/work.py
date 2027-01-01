@@ -11,8 +11,9 @@ by a manager or sent back by a reviewer stays reserved. A model that is sure eno
 task without anybody, see firstpass.py.
 
 Everything here runs in the caller's transaction. Whatever changes a task locks its row first,
-so two requests about one task happen one after the other, and rows are always locked in the
-order task, assignment.
+so two requests about one task happen one after the other. Rows are always locked in the same
+order, so that no two requests wait for each other: tasks by their ids, then assignments by theirs,
+then the totals of people. Saving alone locks only the assignment.
 """
 
 import asyncio
@@ -22,6 +23,7 @@ import random
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from types import EllipsisType, SimpleNamespace
 from typing import Any, Protocol
@@ -38,6 +40,7 @@ from sqlalchemy import (
     false,
     func,
     insert,
+    inspect,
     literal,
     or_,
     select,
@@ -50,6 +53,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.orm.attributes import flag_modified
 
 from openannotate_server import agreement, conversations, learned
 from openannotate_server.access import P, who_can
@@ -134,11 +138,10 @@ def workflow_of(project: Project) -> Workflow:
 
 async def lock_task(db: AsyncSession, task_id: uuid.UUID) -> Task:
     """Lock a task and return its current state."""
-    query = select(Task).where(Task.id == task_id).with_for_update()
-    task = await db.scalar(query.execution_options(populate_existing=True))
-    if task is None:
+    found = await lock_tasks(db, [task_id])
+    if not found:
         raise Problem(404, "not_found", "Task not found")
-    return task
+    return found[0]
 
 
 async def own_assignment(
@@ -158,11 +161,16 @@ async def labels_of(db: AsyncSession, assignment: Assignment) -> list[Annotation
     return (await labels_of_all(db, [assignment]))[assignment.id]
 
 
+def _holder_of(assignment: Assignment) -> uuid.UUID:
+    """Return whose labels an assignment has: its own, or those it is still identical to."""
+    return (assignment.based_on if assignment.version == 0 else None) or assignment.id
+
+
 async def labels_of_all(
     db: AsyncSession, assignments: Collection[Assignment]
 ) -> dict[uuid.UUID, list[Annotation]]:
     """Return the labels of each assignment, by its id."""
-    sources = {a.id: (a.based_on if a.version == 0 else None) or a.id for a in assignments}
+    sources = {a.id: _holder_of(a) for a in assignments}
     query = select(Annotation).where(Annotation.assignment_id.in_(set(sources.values())))
     found: defaultdict[uuid.UUID, list[Annotation]] = defaultdict(list)
     for label in await db.scalars(query.order_by(Annotation.created_at, Annotation.id)):
@@ -183,6 +191,26 @@ async def label_sets(
     for assignment in await db.scalars(query.order_by(Assignment.id)):
         found[assignment.task_id].append(assignment)
     return found
+
+
+async def _flush(db: AsyncSession) -> None:
+    """Write what changed in tasks and assignments, with one statement for all rows of a table.
+
+    The session writes only the columns that changed in a row, and needs another statement
+    whenever these are not the same as in the row before.
+    """
+    for model in (Task, Assignment):
+        rows = [row for row in db.dirty if isinstance(row, model)]
+        changed = {
+            attribute.key
+            for row in rows
+            for attribute in inspect(row).attrs
+            if attribute.key != "updated_at" and attribute.history.has_changes()
+        }
+        for row in rows:
+            for column in changed:
+                flag_modified(row, column)
+    await db.flush()
 
 
 # --- Taking work -------------------------------------------------------------------------
@@ -285,8 +313,8 @@ async def _to_review(
 
 
 async def _start_again(
-    db: AsyncSession, project: Project, opened: Sequence[Assignment]
-) -> Sequence[Assignment]:
+    db: AsyncSession, project: Project, opened: list[Assignment]
+) -> list[Assignment]:
     """Let labeling that nobody has begun start from the newest suggestions, as if taken now.
 
     What was submitted once is work, also when it left the suggestions as they were.
@@ -308,29 +336,10 @@ async def _start_again(
     return opened
 
 
-async def _keep_base(db: AsyncSession, assignment: Assignment, shown: uuid.UUID | None) -> None:
-    """Let work go on from the suggestions its person sees, although it was opened again since.
-
-    Raises:
-        Problem: 409 when these are gone, so that the person sees what there is instead.
-    """
-    if assignment.stage != Stage.ANNOTATE or assignment.version > 0:
-        return
-    if shown not in (None, assignment.based_on):
-        is_there = exists().where(
-            Assignment.id == shown,
-            Assignment.task_id == assignment.task_id,
-            Assignment.stage == Stage.SUGGEST,
-        )
-        if not await db.scalar(select(is_there)):
-            raise Problem(409, "version_conflict", "This task has other suggestions now")
-    assignment.based_on = shown
-
-
 async def _start(
     db: AsyncSession, project: Project, tasks: Sequence[Task], user_id: uuid.UUID, stage: Stage
 ) -> list[Assignment]:
-    bases = await _bases_for(db, project, tasks, stage)
+    bases, lease = await _bases_for(db, project, tasks, stage), _lease(project)
     started = [
         Assignment(
             id=new_id(),
@@ -342,7 +351,7 @@ async def _start(
             version=0,
             active_ms=0,
             based_on=bases.get(task.id),
-            lease_until=_lease(project),
+            lease_until=lease,
         )
         for task in tasks
     ]
@@ -351,58 +360,111 @@ async def _start(
     return started
 
 
-async def _resume(db: AsyncSession, project: Project, assignment: Assignment) -> Assignment | None:
-    """Continue one's own work. Returns None when somebody else took over in the meantime."""
-    if assignment.state in (AssignmentState.ASSIGNED, AssignmentState.RETURNED):
-        return assignment
-    task = await lock_task(db, assignment.task_id)
-    await db.refresh(assignment, with_for_update=True)
-    if task.state != STATE_FOR[Stage(assignment.stage)]:
-        return None
-    if assignment.state == AssignmentState.RELEASED:
-        if task.gold is None:
-            if task.open_slots == 0:
-                return None
-            task.open_slots -= 1
-        assignment.state = AssignmentState.ACTIVE
-        if assignment.version == 0:
-            bases = await _bases_for(db, project, [task], Stage(assignment.stage))
-            assignment.based_on = bases.get(task.id)
-    if assignment.state != AssignmentState.ACTIVE:
-        return None
-    assignment.lease_until = _lease(project)
-    return assignment
+async def _resume(
+    db: AsyncSession,
+    project: Project,
+    work: Sequence[Assignment],
+    limit: int | None = None,
+    *,
+    wait: bool = True,
+) -> list[Assignment]:
+    """Continue a person's own work of one stage, no more than limit, and lock it.
+
+    Leaves out what somebody else took over in the meantime, and without wait also the tasks that
+    somebody else has locked.
+    """
+    tasks = {t.id: t for t in await lock_tasks(db, [a.task_id for a in work], wait=wait)}
+    await _lock_work(db, work)
+    resumed: list[Assignment] = []
+    anew: dict[uuid.UUID, Assignment] = {}
+    lease = _lease(project)
+    for assignment in work:
+        task = tasks.get(assignment.task_id)
+        if task is None or len(resumed) == limit:
+            continue
+        if assignment.state not in (AssignmentState.ASSIGNED, AssignmentState.RETURNED):
+            if task.state != STATE_FOR[Stage(assignment.stage)]:
+                continue
+            if assignment.state == AssignmentState.RELEASED:
+                if task.gold is None:
+                    if task.open_slots == 0:
+                        continue
+                    task.open_slots -= 1
+                assignment.state = AssignmentState.ACTIVE
+                if assignment.version == 0:
+                    anew[task.id] = assignment
+            if assignment.state != AssignmentState.ACTIVE:
+                continue
+            assignment.lease_until = lease
+        resumed.append(assignment)
+    await _flush(db)
+    if anew:
+        bases = await _bases_for(db, project, [tasks[i] for i in anew], Stage(work[0].stage))
+        for task_id, assignment in anew.items():
+            assignment.based_on = bases.get(task_id)
+    return resumed
+
+
+async def _lock_work(db: AsyncSession, work: Iterable[Assignment]) -> set[uuid.UUID]:
+    """Lock assignments and bring them up to date. Returns the ids of those that still exist."""
+    query = select(Assignment).where(Assignment.id.in_([a.id for a in work]))
+    query = query.order_by(Assignment.id).with_for_update()
+    return {a.id for a in await db.scalars(query.execution_options(populate_existing=True))}
+
+
+async def _hold(
+    db: AsyncSession, project: Project, work: Sequence[Assignment]
+) -> dict[uuid.UUID, Problem]:
+    """Lock a person's own work to go on with it.
+
+    What they gave back, such as in another tab, is theirs again unless somebody else has it.
+
+    Returns:
+        Why they cannot go on, by the id of the assignment, where it is finished or not theirs.
+    """
+    if given_back := [a for a in work if a.state == AssignmentState.RELEASED]:
+        await _resume(db, project, given_back)
+    there = await _lock_work(db, work)
+    finished = {
+        AssignmentState.SUBMITTED: ("already_submitted", "You already submitted this task"),
+        AssignmentState.SKIPPED: ("already_skipped", "You already skipped this task"),
+    }
+    no_longer = ("not_yours", "This task is no longer assigned to you")
+    problems = {
+        a.id: Problem(409, *finished.get(AssignmentState(a.state), no_longer))
+        for a in work
+        if a.state not in OPEN
+    }
+    return problems | {
+        a.id: Problem(404, "not_found", "Task not found") for a in work if a.id not in there
+    }
 
 
 async def hold(db: AsyncSession, project: Project, assignment: Assignment) -> None:
-    """Lock one's own work to go on with it.
-
-    What the person gave back, such as in another tab, is theirs again unless somebody else has it.
+    """Lock one's own work on a task to go on with it, see _hold.
 
     Raises:
         Problem: 409 when it is finished, or no longer the person's.
     """
-    if assignment.state == AssignmentState.RELEASED:
-        await _resume(db, project, assignment)
-    else:
-        await db.refresh(assignment, with_for_update=True)
-    if assignment.state in OPEN:
-        return
-    if assignment.state == AssignmentState.SUBMITTED:
-        raise Problem(409, "already_submitted", "You already submitted this task")
-    if assignment.state == AssignmentState.SKIPPED:
-        raise Problem(409, "already_skipped", "You already skipped this task")
-    raise Problem(409, "not_yours", "This task is no longer assigned to you")
+    for problem in (await _hold(db, project, [assignment])).values():
+        raise problem
 
 
-async def _take_gold(db: AsyncSession, project: Project, user_id: uuid.UUID) -> Assignment | None:
-    """Now and then, hand out a task whose answer is known, one the person has not seen."""
-    if random.random() * 100 >= workflow_of(project).gold_percent:  # noqa: S311
-        return None
+async def _take_gold(
+    db: AsyncSession, project: Project, user_id: uuid.UUID, places: int = 1
+) -> list[Assignment]:
+    """Now and then, hand out a task whose answer is known, one the person has not seen.
+
+    Each of the places that a person has free gets one by chance.
+    """
+    percent = workflow_of(project).gold_percent
+    wanted = sum(random.random() * 100 < percent for _ in range(places))  # noqa: S311
+    if not wanted:
+        return []
     seen = exists().where(Assignment.task_id == Task.id, Assignment.user_id == user_id)
     query = select(Task).where(Task.project_id == project.id, Task.gold.is_not(None), ~seen)
-    task = await db.scalar(query.order_by(func.random()).limit(1))
-    return (await _start(db, project, [task], user_id, Stage.ANNOTATE))[0] if task else None
+    tasks = (await db.scalars(query.order_by(func.random()).limit(wanted))).all()
+    return await _start(db, project, tasks, user_id, Stage.ANNOTATE) if tasks else []
 
 
 async def _take_from_queue(
@@ -467,7 +529,7 @@ async def take_next(
     if is_kept_free:
         return None
     if stage == Stage.ANNOTATE and (gold := await _take_gold(db, project, user_id)):
-        return gold
+        return gold[0]
     taken = await _take_from_queue(db, project, user_id, stage, own_too=own_too)
     taken = taken or await _go_on(db, project, user_id, stage, 1, skip=skip, given_back=True)
     return taken[0] if taken else None
@@ -497,9 +559,7 @@ async def take_page(
     await one_at_a_time(db, project, user_id)
     stage = Stage.ANNOTATE
     page = await _go_on(db, project, user_id, stage, limit)
-    for _ in range(limit - len(page)):
-        if gold := await _take_gold(db, project, user_id):
-            page.append(gold)
+    page += await _take_gold(db, project, user_id, limit - len(page))
     if left := limit - len(page):
         page += await _take_from_queue(db, project, user_id, stage, own_too=True, limit=left)
     if left := limit - len(page):
@@ -520,8 +580,9 @@ async def _go_on(
 ) -> list[Assignment]:
     """Continue what a person has started or was given, most urgent first.
 
-    With given_back, continue what they gave back a moment ago, which is left out otherwise. With
-    held_only, leave out everything they gave back, which others may take.
+    With given_back, continue what they gave back a moment ago, which is left out otherwise. That
+    comes after other tasks were taken, so it never waits for anybody. With held_only, leave out
+    everything they gave back, which others may take.
     """
     is_free = and_(Assignment.state == AssignmentState.RELEASED, Task.open_slots > 0)
     is_recent = func.coalesce(Assignment.lease_until > func.now(), false())
@@ -553,11 +614,11 @@ async def _go_on(
     )
     if skip:
         query = query.where(Assignment.task_id != skip)
-    found: list[Assignment] = []
-    for assignment in (await db.scalars(query)).all():
-        if len(found) < limit and (resumed := await _resume(db, project, assignment)):
-            found.append(resumed)
-    return list(await _start_again(db, project, found))
+    if not (work := (await db.scalars(query)).all()):
+        return []
+    return await _start_again(
+        db, project, await _resume(db, project, work, limit, wait=not given_back)
+    )
 
 
 async def claim(
@@ -571,8 +632,8 @@ async def claim(
     await one_at_a_time(db, project, user_id)
     assignment = await own_assignment(db, task_id, user_id, stage)
     if assignment and assignment.state in (*OPEN, AssignmentState.RELEASED):
-        if resumed := await _resume(db, project, assignment):
-            return (await _start_again(db, project, [resumed]))[0]
+        if resumed := await _resume(db, project, [assignment]):
+            return (await _start_again(db, project, resumed))[0]
         raise Problem(409, "task_taken", "Somebody else is working on this task")
     if assignment:
         raise Problem(409, "already_done", "You already finished this task")
@@ -632,18 +693,18 @@ async def release_expired() -> None:
 _COPY = [c for c in Annotation.__table__.columns if c.name != "assignment_id"]
 
 
-async def modality_of(db: AsyncSession, task_id: uuid.UUID) -> str | None:
-    """Return what kind of item a task is about."""
-    return await db.scalar(
-        select(Item.modality).join(Task, Task.item_id == Item.id).where(Task.id == task_id)
-    )
+async def modalities_of(
+    db: AsyncSession, task_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str | None]:
+    """Return what kind of item each task is about."""
+    query = select(Task.id, Item.modality).join(Item, Item.id == Task.item_id)
+    return dict((await db.execute(query.where(Task.id.in_(task_ids)))).all())
 
 
-async def _materialize(db: AsyncSession, assignment: Assignment) -> None:
+async def _materialize(db: AsyncSession, work: Iterable[Assignment]) -> None:
     """Copy the labels this work starts from, keeping their ids, before it changes them."""
-    if assignment.version > 0 or assignment.based_on is None:
-        return
-    await copy_labels(db, [assignment.id])
+    if ids := [a.id for a in work if a.version == 0 and a.based_on]:
+        await copy_labels(db, ids)
 
 
 async def copy_labels(db: AsyncSession, assignment_ids: Collection[uuid.UUID]) -> None:
@@ -666,8 +727,10 @@ def _made_at(label_id: uuid.UUID) -> datetime:
     return min(now, datetime.fromtimestamp((label_id.int >> 80) / 1000, UTC))
 
 
-async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Label]) -> None:
-    """Insert or update labels with one statement, however many there are.
+async def _write(db: AsyncSession, sets: Iterable[tuple[Assignment, Iterable[Label]]]) -> None:
+    """Insert or update labels of assignments, with the same statements however many there are.
+
+    A new answer takes the place of an old one to the same question.
 
     Changing a suggestion is a person's check of it. Saying whose voice a model heard is not: that
     is said for all of them at once, and nobody has read the words yet.
@@ -680,6 +743,9 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
     """
     rows = [
         {
+            "assignment_id": str(assignment.id),
+            "project_id": str(assignment.project_id),
+            "task_id": str(assignment.task_id),
             "id": str(a.id),
             "class_id": a.class_id,
             "kind": str(a.kind),
@@ -690,15 +756,29 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
             "edited": getattr(a, "edited", None),
             "created_at": _made_at(a.id).isoformat(),
         }
+        for assignment, labels in sets
         for a in labels
     ]
+    if any(row["kind"] == Kind.ANSWER for row in rows):
+        await db.execute(
+            text("""
+                DELETE FROM annotations old
+                USING jsonb_to_recordset(CAST(:rows AS jsonb)) AS new (
+                    assignment_id uuid, id uuid, class_id text, kind text, data jsonb
+                )
+                WHERE old.assignment_id = new.assignment_id AND old.id <> new.id
+                    AND old.kind = 'answer' AND new.kind = 'answer' AND old.class_id = new.class_id
+                    AND old.data -> 'target' IS NOT DISTINCT FROM new.data -> 'target'
+            """),
+            {"rows": json.dumps(rows)},
+        )
     await db.execute(
         text("""
             INSERT INTO annotations AS old (
                 assignment_id, project_id, task_id,
                 id, class_id, kind, data, attributes, source, confidence, edited, created_at
             )
-            SELECT :assignment_id, :project_id, :task_id,
+            SELECT new.assignment_id, new.project_id, new.task_id,
                 new.id, new.class_id, new.kind, new.data, new.attributes, new.source,
                 new.confidence, coalesce(
                     new.edited,
@@ -711,21 +791,29 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
                     )
                 ), new.created_at
             FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS new (
+                assignment_id uuid, project_id uuid, task_id uuid,
                 id uuid, class_id text, kind text, data jsonb, attributes jsonb,
                 source text, confidence float8, edited boolean, created_at timestamptz
             )
-            LEFT JOIN annotations was ON was.assignment_id = :assignment_id AND was.id = new.id
+            LEFT JOIN annotations was ON was.assignment_id = new.assignment_id AND was.id = new.id
             ON CONFLICT (assignment_id, id) DO UPDATE SET
                 class_id = excluded.class_id, kind = excluded.kind,
                 data = excluded.data, attributes = excluded.attributes, updated_at = now(),
                 edited = old.edited OR (old.source <> 'human' AND excluded.edited)
         """),
-        {
-            "assignment_id": assignment.id,
-            "project_id": assignment.project_id,
-            "task_id": assignment.task_id,
-            "rows": json.dumps(rows),
-        },
+        {"rows": json.dumps(rows)},
+    )
+
+
+async def _delete(db: AsyncSession, labels: Sequence[tuple[uuid.UUID, uuid.UUID]]) -> None:
+    """Delete labels, each given by its assignment and its id."""
+    await db.execute(
+        text("""
+            DELETE FROM annotations old
+            USING unnest(CAST(:of AS uuid[]), CAST(:ids AS uuid[])) AS gone (assignment_id, id)
+            WHERE old.assignment_id = gone.assignment_id AND old.id = gone.id
+        """),
+        {"of": [a for a, _ in labels], "ids": [i for _, i in labels]},
     )
 
 
@@ -779,13 +867,33 @@ class TrackChange(Protocol):
     edited: bool | None
 
 
+@dataclass
+class Piece:
+    """What a person changed in their work on one task, and what came of it."""
+
+    assignment: Assignment
+    base_version: int
+    upserts: Sequence[Label]
+    deletes: Sequence[uuid.UUID]
+    active_ms: int
+    tracks: Sequence[TrackChange] = ()
+    seen: str | None = None
+    # What the labels came from that the person had before them, when that is known.
+    based_on: uuid.UUID | EllipsisType | None = ...
+
+    problem: Problem | None = None  # why nothing of it was saved
+    missing: Sequence[Missing] = ()  # why it was saved and not submitted
+    state: TaskState | None = None  # of the task, after submitting
+
+
 async def _with_changes(
     db: AsyncSession, assignment: Assignment, changes: Sequence[TrackChange]
 ) -> list[Label]:
     """Return the whole labels that these changes lead to."""
     rows = await db.scalars(
         select(Annotation).where(
-            Annotation.assignment_id == assignment.id, Annotation.id.in_([c.id for c in changes])
+            Annotation.assignment_id == _holder_of(assignment),
+            Annotation.id.in_([c.id for c in changes]),
         )
     )
     known = {row.id: row for row in rows}
@@ -816,88 +924,97 @@ async def _with_changes(
     return labels
 
 
-def _check(checker: SchemaChecker, labels: Iterable[Label], modality: str | None = None) -> None:
+def _check(checker: SchemaChecker, labels: Sequence[Label], modality: str | None) -> None:
     """Replace the data of labels by what it means, or say what is wrong with the first bad one."""
     for label in labels:
         try:
             label.data = checker.check(label, modality)
         except ValueError as exc:
             raise Problem(422, "bad_label", f"Label {label.id}: {reason(exc)}") from exc
-
-
-async def save(
-    db: AsyncSession,
-    project: Project,
-    assignment: Assignment,
-    *,
-    base_version: int,
-    upserts: Sequence[Label],
-    deletes: Sequence[uuid.UUID],
-    active_ms: int,
-    tracks: Sequence[TrackChange] = (),
-    seen: str | None = None,
-    based_on: uuid.UUID | EllipsisType | None = ...,
-) -> Assignment:
-    """Apply changes to one's own work and keep the task reserved.
-
-    A new answer takes the place of an old one to the same question. What was seen of a very large
-    image is kept beside the labels, without making a new version. based_on is what the labels
-    came from that the person had before them, when that is known.
-
-    Raises:
-        Problem: 409 when the work moved on since base_version, or is no longer the person's.
-            422 when a label does not fit the label schema.
-    """
-    checker = await checker_for(db, project)
-    modality = None
-    if any(label.kind == Kind.SEGMENT for label in upserts):
-        modality = await modality_of(db, assignment.task_id)
-    _check(checker, upserts, modality)
-    asked = [(a.class_id, a.data.get("target", "")) for a in upserts if a.kind == Kind.ANSWER]
+    asked = [(a.class_id, a.data.get("target", "")) for a in labels if a.kind == Kind.ANSWER]
     if len(set(asked)) < len(asked):
         raise Problem(422, "bad_label", "Send one answer to a question, not several")
+    if len({label.id for label in labels}) < len(labels):
+        raise Problem(422, "bad_label", "Send each label once, not several times")
 
-    await hold(db, project, assignment)
-    if assignment.version != base_version:
-        raise Problem(409, "version_conflict", "This task was changed in another window")
-    if based_on is not ...:
-        await _keep_base(db, assignment, based_on)
 
-    if upserts or deletes or tracks:
-        await _materialize(db, assignment)
-        if tracks:
-            changed = await _with_changes(db, assignment, tracks)
-            _check(checker, changed)
-            await _write(db, assignment, changed)
-        if deletes:
-            await db.execute(
-                delete(Annotation).where(
-                    Annotation.assignment_id == assignment.id, Annotation.id.in_(deletes)
-                )
-            )
-        if asked:
-            await db.execute(
-                delete(Annotation).where(
-                    Annotation.assignment_id == assignment.id,
-                    Annotation.kind == Kind.ANSWER,
-                    Annotation.id.not_in([a.id for a in upserts]),
-                    tuple_(
-                        Annotation.class_id, func.coalesce(Annotation.data["target"].astext, "")
-                    ).in_(asked),
-                )
-            )
-        if upserts:
-            await _write(db, assignment, upserts)
-        assignment.version += 1
-    # A client cannot claim more time than passed since its last save.
-    elapsed = datetime.now(UTC) - assignment.updated_at
-    assignment.active_ms += min(active_ms, int(elapsed.total_seconds() * 1000) + 5000)
-    assignment.updated_at = datetime.now(UTC)
-    assignment.seen = seen or assignment.seen
-    if assignment.state == AssignmentState.ACTIVE:
-        assignment.lease_until = _lease(project)
-    await db.flush()
-    return assignment
+def _keep_base(piece: Piece, suggestions: Mapping[uuid.UUID, uuid.UUID]) -> None:
+    """Let work go on from the suggestions its person sees, although it was opened again since.
+
+    Args:
+        piece: The work, and what the person saw.
+        suggestions: The task of each of those that are still there.
+
+    Raises:
+        Problem: 409 when these are gone, so that the person sees what there is instead.
+    """
+    work, shown = piece.assignment, piece.based_on
+    if shown is ... or work.stage != Stage.ANNOTATE or work.version > 0:
+        return
+    if shown not in (None, work.based_on) and suggestions.get(shown) != work.task_id:
+        raise Problem(409, "version_conflict", "This task has other suggestions now")
+    work.based_on = shown
+
+
+async def save(db: AsyncSession, project: Project, pieces: Sequence[Piece]) -> None:
+    """Apply changes to a person's own work and keep the tasks reserved.
+
+    What was seen of a very large image is kept beside the labels, without making a new version.
+
+    One piece that fails stops no others. Nothing of it is saved, and its problem says why: 409
+    when the work moved on since base_version or is no longer the person's, 422 when a label does
+    not fit the label schema. Work they had given back may be theirs again then, so a caller who
+    has such work saves it by itself and rolls back.
+    """
+    checker = await checker_for(db, project)
+    modalities = await modalities_of(db, {p.assignment.task_id for p in pieces})
+    problems = await _hold(db, project, [p.assignment for p in pieces])
+    suggestions: dict[uuid.UUID, uuid.UUID] = {}
+    if shown := [
+        p.based_on for p in pieces if p.based_on not in (..., None, p.assignment.based_on)
+    ]:
+        query = select(Assignment.id, Assignment.task_id)
+        query = query.where(Assignment.id.in_(shown), Assignment.stage == Stage.SUGGEST)
+        suggestions = dict((await db.execute(query)).all())
+    tracks = []
+    for piece in pieces:
+        modality = modalities.get(piece.assignment.task_id)
+        try:
+            _check(checker, piece.upserts, modality)
+            if problem := problems.get(piece.assignment.id):
+                raise problem
+            if piece.assignment.version != piece.base_version:
+                raise Problem(409, "version_conflict", "This task was changed in another window")
+            _keep_base(piece, suggestions)
+            if piece.tracks:  # of a video or a scan, which are not on a page with others
+                changed = await _with_changes(db, piece.assignment, piece.tracks)
+                _check(checker, changed, modality)
+                tracks.append((piece.assignment, changed))
+        except Problem as problem:
+            piece.problem = problem
+
+    saved = [p for p in pieces if p.problem is None]
+    touched = [p for p in saved if p.upserts or p.deletes or p.tracks]
+    await _materialize(db, [p.assignment for p in touched])
+    if tracks:
+        await _write(db, tracks)
+    if deletes := [(p.assignment.id, i) for p in touched for i in p.deletes]:
+        await _delete(db, deletes)
+    if upserts := [(p.assignment, p.upserts) for p in touched if p.upserts]:
+        await _write(db, upserts)
+    for piece in touched:
+        piece.assignment.version += 1
+    now, lease = datetime.now(UTC), _lease(project)
+    for piece in saved:
+        work = piece.assignment
+        # A client cannot claim more time than passed since its last save.
+        elapsed = int((now - work.updated_at).total_seconds() * 1000)
+        work.active_ms += min(piece.active_ms, elapsed + 5000)
+        work.updated_at = now
+        work.seen = piece.seen or work.seen
+        if work.state == AssignmentState.ACTIVE:
+            work.lease_until = lease
+    await _flush(db)
 
 
 async def keep_reserved(db: AsyncSession, project: Project, assignment: Assignment) -> None:
@@ -1059,29 +1176,41 @@ def times_returned() -> ScalarSelect[int]:
     )
 
 
-async def _last_event(db: AsyncSession, task: Task) -> str | None:
-    """Return what the history of a task says last."""
-    query = select(Submission.action).where(Submission.task_id == task.id)
-    return await db.scalar(query.order_by(Submission.id.desc()).limit(1))
+async def _last_events(db: AsyncSession, task_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Return what the history of each task says last."""
+    query = (
+        select(Submission.task_id, Submission.action)
+        .where(Submission.task_id.in_(task_ids))
+        .ext(distinct_on(Submission.task_id))
+        .order_by(Submission.task_id, Submission.id.desc())
+    )
+    return dict((await db.execute(query)).all())
+
+
+async def _label_counts(
+    db: AsyncSession, assignment_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """Return how many labels each of these assignments has, without those that have none."""
+    query = (
+        select(Annotation.assignment_id, func.count())
+        .where(Annotation.assignment_id.in_(assignment_ids))
+        .group_by(Annotation.assignment_id)
+    )
+    return dict((await db.execute(query)).all())
 
 
 async def _finish(
     db: AsyncSession, project: Project, tasks: Sequence[Task], finals: Mapping[uuid.UUID, uuid.UUID]
 ) -> None:
     """Make labels final, given by the id of their task. The caller counts what is completed."""
-    counted = (
-        select(Annotation.assignment_id, func.count())
-        .where(Annotation.assignment_id.in_(finals.values()))
-        .group_by(Annotation.assignment_id)
-    )
-    counts = {final: n for final, n in await db.execute(counted)}
+    counts = await _label_counts(db, finals.values())
     for task in tasks:
         final = finals.get(task.id)
         task.state, task.open_slots, task.final_assignment_id = TaskState.DONE, 0, final
         task.completed_at = datetime.now(UTC)
         if final:
             task.annotation_count = counts.get(final, 0)
-    await db.flush()
+    await _flush(db)
     await _announce(db, project, tasks)
 
 
@@ -1108,41 +1237,70 @@ async def _announce(db: AsyncSession, project: Project, done: Sequence[Task]) ->
         )
 
 
-async def _after_labeling(
-    db: AsyncSession, project: Project, task: Task, user_id: uuid.UUID | None
-) -> None:
-    """Decide what happens once everybody who should label a task has. user_id did the last step."""
-    sets = (await label_sets(db, [task.id]))[task.id]
-    if len(sets) < task.labels_wanted:
-        return
+async def _after_labeling(db: AsyncSession, project: Project, tasks: Sequence[Task]) -> list[Task]:
+    """Decide what happens to tasks once everybody who should label them has.
+
+    Returns those that are done now.
+    """
+    sets = await label_sets(db, [t.id for t in tasks])
+    complete = [t for t in tasks if len(sets[t.id]) >= t.labels_wanted]
+    found = await _compared(db, project, [sets[t.id] for t in complete])
+    compared = {t.id: one for t, one in zip(complete, found, strict=True)}
+    finals = await _decide(db, project, complete, sets, compared)
+    await _flush(db)
+    if asked := [t for t in complete if t.state == TaskState.TODO and t.id not in finals]:
+        last = await _last_events(db, [t.id for t in asked])
+        for task in asked:
+            if last.get(task.id) != "ask_more":
+                _log(db, task, None, None, "ask_more")
+    done = [t for t in complete if t.id in finals]
+    if done:
+        await _finish(db, project, done, finals)
+    return done
+
+
+async def _decide(
+    db: AsyncSession,
+    project: Project,
+    tasks: Sequence[Task],
+    sets: Mapping[uuid.UUID, Sequence[Assignment]],
+    compared: Mapping[uuid.UUID, agreement.Agreement],
+    *,
+    review: bool = True,
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Say where tasks belong that everybody who should has labeled, by how much people agree.
+
+    They ask more people, wait for a reviewer, or are ready to be finished. Returns the labels
+    that become final then, by the id of their task.
+    """
     workflow = workflow_of(project)
-    was_returned = task.round > 1 and bool(
-        await db.scalar(select(_was_returned()).where(Task.id == task.id))
-    )
-    [found] = await _compared(db, project, [sets])
-    if more := _more_people(found.least, len(sets), workflow, was_returned=was_returned):
-        task.labels_wanted, task.open_slots = len(sets) + more, more
-        if await _last_event(db, task) != "ask_more":
-            _log(db, task, None, None, "ask_more")
-        return
-    task.agreement, task.least_agreement, best = found
-    # Work that was sent back always returns to a reviewer.
-    if (
-        _is_disputed(task.least_agreement, workflow)
-        or was_returned
-        or _draw(task.id) < workflow.review_percent
-    ):
-        task.state, task.open_slots = TaskState.REVIEW, 1
-    else:
-        await _finish(db, project, [task], {task.id: sets[best].id})
-        if user_id:
-            await count_toward(db, project.id, user_id, Stage.ANNOTATE, completed=1)
+    returned: set[uuid.UUID] = set()
+    if again := [t.id for t in tasks if t.round > 1]:
+        returned.update(
+            await db.scalars(select(Task.id).where(Task.id.in_(again), _was_returned()))
+        )
+    finals = {}
+    for task in tasks:
+        count, found, was_returned = len(sets[task.id]), compared[task.id], task.id in returned
+        if more := _more_people(found.least, count, workflow, was_returned=was_returned):
+            task.state, task.labels_wanted, task.open_slots = TaskState.TODO, count + more, more
+            task.final_assignment_id, task.completed_at = None, None
+            continue
+        task.agreement, task.least_agreement, best = found
+        is_sampled = review and _draw(task.id) < workflow.review_percent
+        # Work that was sent back always returns to a reviewer.
+        if was_returned or is_sampled or _is_disputed(found.least, workflow):
+            task.state, task.open_slots = TaskState.REVIEW, 1
+            task.final_assignment_id, task.completed_at = None, None
+        else:
+            finals[task.id] = sets[task.id][best].id
+    return finals
 
 
 async def decide_all(
     db: AsyncSession, project: Project, tasks: Sequence[Task], *, review: bool = True
 ) -> None:
-    """Do what _after_labeling does, for many tasks that got or changed answers all at once.
+    """Decide again about tasks that got or changed answers other than by people who submit them.
 
     What a person decided stays. A task that a reviewer took, accepted or sent there keeps its
     state and its final labels, and only its agreement is counted again.
@@ -1154,201 +1312,189 @@ async def decide_all(
         review: False finishes tasks that the project would only send to review as a sample.
     """
     open_to_change = {t.id: t for t in tasks if t.gold is None}
-    rows = (
-        await db.execute(
-            text("""
-                SELECT t.id, ARRAY(
-                    SELECT a.id FROM assignments a WHERE a.task_id = t.id
-                        AND a.stage = 'annotate' AND a.state = 'submitted' ORDER BY a.id
-                ) AS sets, (
-                    SELECT count(*) FROM assignments a WHERE a.task_id = t.id
-                        AND a.stage = 'annotate' AND a.state IN ('active', 'assigned', 'returned')
-                ) AS held, t.state <> 'todo' AND (
-                    EXISTS (SELECT 1 FROM assignments a WHERE a.task_id = t.id
-                        AND a.stage = 'review' AND a.state <> 'released')
-                    OR EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id
-                        AND s.round = t.round
-                        AND s.action IN ('accept', 'send_to_review', 'set_aside', 'label_area'))
-                    OR EXISTS (SELECT 1 FROM assignments f WHERE f.id = t.final_assignment_id
-                        AND f.stage = 'annotate' AND f.user_id IS NULL)
-                ) AS is_decided, EXISTS (
-                    SELECT 1 FROM submissions s WHERE s.task_id = t.id
-                        AND s.action = 'return' AND s.round = t.round - 1
-                ) AS was_returned
-                FROM tasks t WHERE t.id = ANY(:ids)
-            """),
-            {"ids": list(open_to_change)},
-        )
-    ).all()
-    labels: dict[uuid.UUID, list[Any]] = {i: [] for row in rows for i in row.sets}
-    fields = (Annotation.id, Annotation.class_id, Annotation.kind, Annotation.data)
-    query = select(Annotation.assignment_id, *fields, Annotation.attributes)
-    for label in await db.execute(query.where(Annotation.assignment_id.in_(list(labels)))):
-        labels[label.assignment_id].append(label)
-    owners = [(row.id, i) for row in rows for i in row.sets]
-    placed = await in_world(db, [(task_id, labels[i]) for task_id, i in owners])
-    comparable = {i: some for (_, i), some in zip(owners, placed, strict=True)}
-    comparer = agreement.Comparer((await checker_for(db, project)).schema)
-    workflow = workflow_of(project)
-
-    def outcomes() -> list[dict[str, Any]]:
-        return [
-            outcome
-            for row in rows
-            if row.sets
-            and (
-                outcome := _outcome(
-                    open_to_change[row.id], row, comparable, comparer, workflow, review
-                )
-            )
-        ]
-
-    changes = await asyncio.to_thread(outcomes)
-    await db.execute(
+    rows = await db.execute(
         text("""
-            UPDATE tasks t SET state = new.state, open_slots = new.open_slots,
-                labels_wanted = new.labels_wanted, agreement = new.agreement,
-                least_agreement = new.least_agreement, final_assignment_id = new.final_id,
-                annotation_count = new.labels,
-                completed_at = CASE new.state WHEN 'done' THEN coalesce(t.completed_at, now()) END,
-                updated_at = now()
-            FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS new (
-                id uuid, state text, open_slots int, labels_wanted int, agreement float8,
-                least_agreement float8, final_id uuid, labels int
-            )
-            WHERE t.id = new.id
+            SELECT t.id, (
+                SELECT count(*) FROM assignments a WHERE a.task_id = t.id
+                    AND a.stage = 'annotate' AND a.state IN ('active', 'assigned', 'returned')
+            ) AS held, t.state <> 'todo' AND (
+                EXISTS (SELECT 1 FROM assignments a WHERE a.task_id = t.id
+                    AND a.stage = 'review' AND a.state <> 'released')
+                OR EXISTS (SELECT 1 FROM submissions s WHERE s.task_id = t.id
+                    AND s.round = t.round
+                    AND s.action IN ('accept', 'send_to_review', 'set_aside', 'label_area'))
+                OR EXISTS (SELECT 1 FROM assignments f WHERE f.id = t.final_assignment_id
+                    AND f.stage = 'annotate' AND f.user_id IS NULL)
+            ) AS is_decided
+            FROM tasks t WHERE t.id = ANY(:ids)
         """),
-        {"rows": json.dumps(changes, default=str)},
+        {"ids": list(open_to_change)},
     )
-    was_done = {t.id for t in tasks if t.state == TaskState.DONE}
-    done = [
-        open_to_change[c["id"]]
-        for c in changes
-        if c["state"] == TaskState.DONE and c["id"] not in was_done
-    ]
-    if done:
-        await _announce(db, project, done)
-
-
-def _outcome(
-    task: Task,
-    found: Any,
-    labels: Mapping[uuid.UUID, Sequence[Any]],
-    comparer: agreement.Comparer,
-    workflow: Workflow,
-    review: bool,
-) -> dict[str, Any] | None:
-    """Return where a task belongs, given everybody's answers, or None when it stays as it is."""
-    count = len(found.sets)
-    wanted = max(task.labels_wanted, count + found.held)
-    after: dict[str, Any] = {
-        "id": task.id,
-        "state": task.state,
-        "open_slots": task.open_slots,
-        "labels_wanted": wanted,
-        "agreement": None,
-        "least_agreement": None,
-        "final_id": task.final_assignment_id,
-        "labels": task.annotation_count,
-    }
-    is_complete = count == wanted
-    if not is_complete and task.state != TaskState.TODO:
-        return None  # a model finished it, or it was skipped
-    mean, least, central = agreement.among([labels[i] for i in found.sets], comparer)
-    if found.is_decided:
-        return after | {"agreement": mean, "least_agreement": least}
-    after["labels"] = len(labels[found.sets[central]])
-    if not is_complete:
-        return after | {"open_slots": wanted - count - found.held}
-    if more := _more_people(least, count, workflow, was_returned=found.was_returned):
-        asked = {"state": TaskState.TODO, "open_slots": more, "labels_wanted": count + more}
-        return after | asked | {"final_id": None}
-    after |= {"agreement": mean, "least_agreement": least}
-    is_sampled = review and _draw(task.id) < workflow.review_percent
-    if _is_disputed(least, workflow) or found.was_returned or is_sampled:
-        return after | {"state": TaskState.REVIEW, "open_slots": 1, "final_id": None}
-    return after | {"state": TaskState.DONE, "open_slots": 0, "final_id": found.sets[central]}
+    sets = await label_sets(db, open_to_change)
+    some, held, decided = [], {}, set()
+    for row in rows:
+        task, answers = open_to_change[row.id], len(sets[row.id])
+        is_complete = not row.held and answers >= task.labels_wanted
+        # Otherwise a model finished it, or it was skipped.
+        if answers and (is_complete or task.state == TaskState.TODO):
+            some.append(task)
+            held[task.id] = row.held
+            if row.is_decided:
+                decided.add(task.id)
+    found = await _compared(db, project, [sets[t.id] for t in some])
+    compared = {t.id: one for t, one in zip(some, found, strict=True)}
+    best = {i: sets[i][one.central].id for i, one in compared.items()}
+    counts = await _label_counts(db, best.values())
+    complete = []
+    for task in some:
+        people = len(sets[task.id]) + held[task.id]
+        task.labels_wanted = max(task.labels_wanted, people)
+        if task.id in decided:
+            task.agreement, task.least_agreement, _ = compared[task.id]
+            continue
+        task.agreement = task.least_agreement = None
+        task.annotation_count = counts.get(best[task.id], 0)
+        task.open_slots = task.labels_wanted - people
+        if not held[task.id] and not task.open_slots:
+            complete.append(task)
+    finals = await _decide(db, project, complete, sets, compared, review=review)
+    for task in complete:
+        if task.state == TaskState.DONE:  # and it stays done
+            task.final_assignment_id = finals[task.id]
+    await _flush(db)
+    if done := [t for t in complete if t.id in finals and t.state != TaskState.DONE]:
+        await _finish(db, project, done, finals)
 
 
 async def leave_out(
     db: AsyncSession,
     checker: SchemaChecker,
-    assignment: Assignment,
-    labels: list[Annotation],
-    content: dict[str, Any] | None,
-) -> list[Annotation]:
+    work: Sequence[Assignment],
+    labels: Mapping[uuid.UUID, list[Annotation]],
+    contents: Mapping[uuid.UUID, dict[str, Any] | None],
+) -> dict[uuid.UUID, list[Annotation]]:
     """Delete the answers of finished work that nobody asks for, and return the other labels.
 
     Where nobody is asked for a reason, a note is what a model said for its suggestion. It stays
     with the suggestion, because in the work of a person it would be their reason.
     """
     silent = {q.id for q in checker.schema.questions if not q.explain}
-    suggested = [a for a in labels if a.kind == Kind.ANSWER and a.source == Source.MODEL]
-    if noted := [a.id for a in suggested if a.class_id in silent and "note" in a.data]:
+    noted = [
+        (mine.id, a.id)
+        for mine in work
+        for a in labels[mine.id]
+        if a.kind == Kind.ANSWER and a.source == Source.MODEL
+        if a.class_id in silent and "note" in a.data
+    ]
+    if noted:
         await db.execute(
             update(Annotation)
-            .where(Annotation.assignment_id == assignment.id, Annotation.id.in_(noted))
+            .where(tuple_(Annotation.assignment_id, Annotation.id).in_(noted))
             .values(data=Annotation.data.delete_path(["note"]))
             .execution_options(synchronize_session=False)
         )
-    kept = checker.still_asked(labels, content)
-    if len(kept) < len(labels):
-        await _materialize(db, assignment)
-        gone = {a.id for a in labels} - {a.id for a in kept}
-        mine = Annotation.assignment_id == assignment.id
-        await db.execute(delete(Annotation).where(mine, Annotation.id.in_(gone)))
-        assignment.version = max(assignment.version, 1)
+    kept = {a.id: checker.still_asked(labels[a.id], contents[a.id]) for a in work}
+    if fewer := [a for a in work if len(kept[a.id]) < len(labels[a.id])]:
+        await _materialize(db, fewer)
+        gone = []
+        for mine in fewer:
+            staying = {a.id for a in kept[mine.id]}
+            gone += [(mine.id, a.id) for a in labels[mine.id] if a.id not in staying]
+            mine.version = max(mine.version, 1)
+        await _delete(db, gone)
     return kept
 
 
-async def submit(db: AsyncSession, project: Project, assignment: Assignment) -> list[Missing]:
-    """Finish annotating. Returns what is missing instead, when something is."""
-    task = await lock_task(db, assignment.task_id)
-    await hold(db, project, assignment)
-    labels = await labels_of(db, assignment)
-    content = await conversations.content_of(db, project, assignment)
-    checker = await checker_for(db, project)
-    missing = checker.missing(labels, content)
-    if talk := conversations.talk_of(project):
-        assert content is not None
-        missing = conversations.left_to_do(talk, checker.schema, content, labels) + missing
-    if missing:
-        return missing
-    if talk:
-        await conversations.end(db, checker.schema, assignment, content, labels)
+async def submit(db: AsyncSession, project: Project, pieces: Sequence[Piece]) -> None:
+    """Save the last changes to the work of one person, and finish annotating.
 
+    One piece that fails stops no others, as in save. Where something is missing, the changes are
+    kept and the work stays open.
+    """
+    tasks = {t.id: t for t in await lock_tasks(db, [p.assignment.task_id for p in pieces])}
+    await save(db, project, pieces)
+    if not (saved := [p for p in pieces if p.problem is None]):
+        return
+    work = [p.assignment for p in saved]
+    labels = await labels_of_all(db, work)
+    contents = await conversations.contents_of(db, project, work)
+    checker, talk = await checker_for(db, project), conversations.talk_of(project)
+    for piece in saved:
+        mine, content = labels[piece.assignment.id], contents[piece.assignment.id]
+        piece.missing = checker.missing(mine, content)
+        if talk:
+            assert content is not None
+            left = conversations.left_to_do(talk, checker.schema, content, mine)
+            piece.missing = left + piece.missing
+    if work := [p.assignment for p in saved if not p.missing]:
+        if talk:
+            for one in work:  # as people submit them
+                await conversations.end(db, checker.schema, one, contents[one.id], labels[one.id])
+        await _finish_labeling(db, project, checker, tasks, work, labels, contents)
+    for piece in saved:
+        piece.state = TaskState(tasks[piece.assignment.task_id].state)
+
+
+async def _finish_labeling(
+    db: AsyncSession,
+    project: Project,
+    checker: SchemaChecker,
+    tasks: Mapping[uuid.UUID, Task],
+    work: Sequence[Assignment],
+    labels: Mapping[uuid.UUID, list[Annotation]],
+    contents: Mapping[uuid.UUID, dict[str, Any] | None],
+) -> None:
+    """Hand in work of one person in which nothing is missing."""
     # From here on the labels are this person's own, even when they kept every suggestion.
-    await _materialize(db, assignment)
-    assignment.version = max(assignment.version, 1)
-    labels = await leave_out(db, checker, assignment, labels, content)
-    assignment.origin = None  # also when they were brought in and sent back
-    assignment.state, assignment.lease_until = AssignmentState.SUBMITTED, None
-    assignment.submitted_at = datetime.now(UTC)
+    await _materialize(db, work)
+    for mine in work:
+        mine.version = max(mine.version, 1)
+    labels = await leave_out(db, checker, work, labels, contents)
     amounts: dict[str, float] = {
-        "submitted": 1,
-        "annotations": len(labels),
-        "active_ms": take_active_ms(assignment),
+        "submitted": len(work),
+        "annotations": sum(len(labels[a.id]) for a in work),
+        "active_ms": sum(take_active_ms(a) for a in work),
     }
-    if task.gold is not None:
-        mine, gold = await in_world(db, [(task.id, labels), (task.id, task.gold)])
-        score = agreement.against_gold(mine, gold, checker.schema)
-        assignment.gold_score = score
-        amounts |= {"gold_sum": score, "gold_count": 1}
-    assert assignment.user_id is not None
-    await count_toward(db, project.id, assignment.user_id, assignment.stage, **amounts)
-    _log(db, task, assignment, assignment.user_id, "submit")
-    await db.flush()
-    if task.gold is None:
-        task.annotation_count = len(labels)
-        await _after_labeling(db, project, task, assignment.user_id)
-        payload = {
-            "project_id": str(project.id),
-            "task_id": str(task.id),
-            "user_id": str(assignment.user_id),
-            "annotation_count": len(labels),
-        }
-        await emit(db, "task.submitted", payload, org_id=project.org_id, project_id=project.id)
-    return []
+    known = [a for a in work if tasks[a.task_id].gold is not None]
+    placed = await in_world(
+        db,
+        [(a.task_id, labels[a.id]) for a in known]
+        + [(a.task_id, tasks[a.task_id].gold or []) for a in known],
+    )
+    for n, mine in enumerate(known):
+        gold = placed[n + len(known)]
+        mine.gold_score = agreement.against_gold(placed[n], gold, checker.schema)
+    if known:
+        amounts |= {"gold_sum": sum(a.gold_score or 0 for a in known), "gold_count": len(known)}
+    now = datetime.now(UTC)
+    for mine in work:
+        mine.origin = None  # also when they were brought in and sent back
+        mine.state, mine.lease_until = AssignmentState.SUBMITTED, None
+        mine.submitted_at = now
+        task = tasks[mine.task_id]
+        _log(db, task, mine, mine.user_id, "submit")
+        if task.gold is None:
+            task.annotation_count = len(labels[mine.id])
+    await _flush(db)
+
+    done: list[Task] = []
+    if others := [a for a in work if a not in known]:
+        done = await _after_labeling(db, project, [tasks[a.task_id] for a in others])
+        payloads = [
+            {
+                "project_id": str(project.id),
+                "task_id": str(a.task_id),
+                "user_id": str(a.user_id),
+                "annotation_count": len(labels[a.id]),
+            }
+            for a in others
+        ]
+        scope = {"org_id": project.org_id, "project_id": project.id}
+        await emit(db, "task.submitted", *payloads, **scope)
+    user_id = work[0].user_id
+    assert user_id is not None
+    amounts["completed"] = len(done)
+    await count_toward(db, project.id, user_id, Stage.ANNOTATE, **amounts)
 
 
 async def skip(db: AsyncSession, project: Project, assignment: Assignment, reason: str) -> Task:
@@ -1573,7 +1719,8 @@ async def _holding(db: AsyncSession, task: Task, mine: Assignment) -> Sequence[s
 
 async def _asks_in_vain(db: AsyncSession, task: Task, holding: Sequence[str]) -> bool:
     """Return whether more people were asked about a dispute, and nobody has come yet."""
-    return await _last_event(db, task) == "ask_more" and not any(s in OPEN for s in holding)
+    last = (await _last_events(db, [task.id])).get(task.id)
+    return last == "ask_more" and not any(s in OPEN for s in holding)
 
 
 async def take_back(db: AsyncSession, project: Project, assignment: Assignment) -> None:
@@ -2393,9 +2540,16 @@ async def _lock(db: AsyncSession, task_ids: Sequence[uuid.UUID]) -> None:
     await db.execute(query, {"ids": list(task_ids)})
 
 
-async def lock_tasks(db: AsyncSession, task_ids: Sequence[uuid.UUID]) -> Sequence[Task]:
-    """Lock tasks and return their current state. Tasks that are gone by now are left out."""
-    query = select(Task).where(Task.id.in_(task_ids)).order_by(Task.id).with_for_update()
+async def lock_tasks(
+    db: AsyncSession, task_ids: Sequence[uuid.UUID], *, wait: bool = True
+) -> Sequence[Task]:
+    """Lock tasks and return their current state. Tasks that are gone by now are left out.
+
+    Others can still add rows that belong to a task, such as somebody who takes a known answer.
+    Without wait, the tasks that somebody else has locked are left out, too.
+    """
+    query = select(Task).where(Task.id.in_(task_ids)).order_by(Task.id)
+    query = query.with_for_update(key_share=True, skip_locked=not wait)
     return (await db.scalars(query.execution_options(populate_existing=True))).all()
 
 
@@ -2443,5 +2597,7 @@ async def want_labels(
     complete = [row.id for row in rows if row.is_complete]
     tests = [Task.id.in_(task_ids), Task.gold.is_not(None)]  # for when they are normal tasks again
     await db.execute(update(Task).where(*tests).values(labels_wanted=wanted))
-    for task in await lock_tasks(db, complete):
-        await _after_labeling(db, project, task, user_id)
+    if complete:
+        done = await _after_labeling(db, project, await lock_tasks(db, complete))
+        if done and user_id:
+            await count_toward(db, project.id, user_id, Stage.ANNOTATE, completed=len(done))
