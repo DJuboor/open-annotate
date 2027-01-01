@@ -37,7 +37,7 @@ from openannotate_server.cutout import Part
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
 from openannotate_server.events import record
-from openannotate_server.finding import finder
+from openannotate_server.finding import built_in, finder
 from openannotate_server.labels import MOST_WORDS, PLURAL, Kind, LabelSchema, Modality, Words
 from openannotate_server.models import (
     Assignment,
@@ -387,7 +387,7 @@ async def _need_free_name(
     query = select(ModelConnection.id).where(
         ModelConnection.org_id == org_id, ModelConnection.name == name
     )
-    if name == finder.NAME or await db.scalar(query.limit(1)) not in (None, own_id):
+    if name in built_in.NAMES or await db.scalar(query.limit(1)) not in (None, own_id):
         raise Problem(409, "name_taken", f"Another model is already called {name}")
 
 
@@ -418,8 +418,7 @@ async def list_models(
     query = select(ModelConnection).where(ModelConnection.org_id == grant.row.id)
     models = (await db.scalars(query.order_by(ModelConnection.id))).all()
     trained = await training.trained_here(db, [m.id for m in models])
-    built_in = finder.model()
-    found = [_out(m, trained) for m in ([built_in] if built_in else []) + list(models)]
+    found = [_out(m, trained) for m in [*built_in.models(), *models]]
     if grant.can(P.INTEGRATIONS_MANAGE) or grant.can(P.PROJECT_MANAGE):
         return found
     hidden = dict.fromkeys(("model", "prompt", "problem", "device", "card", "downloading"))
@@ -562,7 +561,7 @@ async def list_project_models(
 ) -> ProjectModels:
     """List what each model can do in a project, and what it cannot.
 
-    The built-in one comes first, in projects with pictures and videos.
+    The built-in ones come first, in projects with items that they can read.
     """
     project = grant.row
     checker = await work.checker_for(db, project)
@@ -577,8 +576,8 @@ async def list_project_models(
     runs = select(Job).where(Job.project_id == project.id).order_by(Job.id.desc()).limit(1)
     connected = select(ModelConnection).where(ModelConnection.org_id == grant.org_id)
     models = list(await db.scalars(connected.order_by(ModelConnection.name)))
-    if project.modality in finder.MODALITIES and (built_in := finder.model()):
-        models.insert(0, built_in)
+    able = [m for m in built_in.models() if project.modality in _reads(m)]
+    models = [*able, *models]
     found = []
     for model in models:
         read = await db.scalar(
@@ -598,6 +597,10 @@ async def list_project_models(
         job=JobOut.model_validate(last) if last else None,
         rest=await _rest_of(db, last) if last and last.kind == suggestions.SUGGEST else None,
     )
+
+
+def _reads(model: ModelConnection) -> set[str]:
+    return {m for c in assist.capabilities_of(model) for m in c.modalities}
 
 
 async def _rest_of(db: AsyncSession, run: Job) -> SuggestIn | None:

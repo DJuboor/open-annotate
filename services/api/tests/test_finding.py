@@ -165,7 +165,7 @@ def _video(folder: Path) -> bytes:
 async def test_it_is_always_there(world: World, looks):
     """Given no connected model, the finder is listed, works, and nobody can change it."""
     owner = await world.person()
-    [model] = await owner.get(f"/orgs/{world.org.id}/models")
+    [model, _] = await owner.get(f"/orgs/{world.org.id}/models")
     assert (model["kind"], model["url"]) == ("built-in", "")
     project = await _project(world, {"a.jpg": encoded(photo(), "JPEG")}, owner)
     [here] = (await owner.get(f"/projects/{project.id}/models"))["models"]

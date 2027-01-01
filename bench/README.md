@@ -4,6 +4,7 @@
 - [Load test](#load-test): what happens when hundreds of people label at the same time?
 - [Maps](#maps): how long does it take to arrange a million items?
 - [Models](#models): how much does a model server do in an hour, and how long does a click wait meanwhile?
+- [Heartbeats](#heartbeats): how many does the built-in finder find in an ECG?
 
 ## Round trips
 
@@ -148,3 +149,48 @@ for one picture of the run, which takes half a second there.
 We have no numbers of NVIDIA cards yet. If you have one, send us your `result.json` and the name of the
 card in an [issue](https://github.com/DJuboor/open-annotate/issues). It has the numbers, the names of the
 models and the version of your system, and nothing about your files.
+
+## Heartbeats
+
+`beats.py` lets the heartbeat finder mark the beats of ECGs that experts annotated, and counts as
+ANSI/AAMI EC57 has it: a beat is found when a mark is within 150 ms of it, and each mark is for one beat.
+Beats of every kind count, from the first second of a record on. Only ventricular flutter is left out
+(a part of record 207), in which there are no single beats. Download a database, and then
+
+```bash
+uv run --project ../services/api python beats.py ~/Downloads/mitdb
+```
+
+| Database | | Beats | Found | Marks that are right | Worst record |
+|---|---|---:|---:|---:|---|
+| [MIT-BIH Arrhythmia](https://physionet.org/content/mitdb/1.0.0/) | 48 half hours, 360 samples a second | 109,494 | 99.90% | 99.76% | 108: 99.83% and 96.17% |
+| [Supraventricular Arrhythmia](https://physionet.org/content/svdb/1.0.0/) | 78 half hours, 128 a second | 184,583 | 99.97% | 99.93% | 887: 100% and 99.48% |
+| [INCART](https://physionet.org/content/incartdb/1.0.0/), I01, I02, I13, I30, I45 and I60 | 6 half hours with 12 channels, 257 a second | 14,319 | 99.99% | 99.92% | I02: 99.96% and 99.81% |
+
+The few numbers in the finder were chosen with the first two databases in sight, and not one record at a
+time. Of MIT-BIH, 12 records have more than 10 mistakes:
+
+| Record | Beats | Missed | Too many | Found | Right |
+|---|---:|---:|---:|---:|---:|
+| 108 | 1,763 | 3 | 70 | 99.83% | 96.17% |
+| 105 | 2,572 | 2 | 67 | 99.92% | 97.46% |
+| 203 | 2,980 | 15 | 24 | 99.50% | 99.20% |
+| 201 | 1,963 | 32 | 0 | 98.37% | 100.00% |
+| 104 | 2,229 | 4 | 24 | 99.82% | 98.93% |
+| 208 | 2,955 | 15 | 5 | 99.49% | 99.83% |
+| 228 | 2,053 | 9 | 9 | 99.56% | 99.56% |
+| 200 | 2,601 | 2 | 14 | 99.92% | 99.46% |
+| 111 | 2,124 | 2 | 10 | 99.91% | 99.53% |
+| 232 | 1,780 | 0 | 12 | 100.00% | 99.33% |
+| 107 | 2,137 | 5 | 6 | 99.77% | 99.72% |
+| 210 | 2,650 | 7 | 4 | 99.74% | 99.85% |
+
+- At 100, 1,000 and 2,000 samples a second, and upside down, MIT-BIH gives the same: 99.90% or 99.91%
+  found, 99.76% or 99.77% right.
+- Half of the marks are within 3 ms of the annotation in MIT-BIH and 88% within 20 ms. The others are
+  beats with two peaks, or the marks are on another channel than the annotation.
+- **What is unlike the others comes first.** In the 38 records of MIT-BIH that have at least five beats
+  of another kind than most, 78% of them are among the first as many marks, and 87% among the first
+  twice as many. That works where a beat is wide or early. Where most beats of a record are paced or
+  look alike in the two channels (124, 232), it does not.
+- Half an hour with two channels takes 0.2 seconds on an Apple M1 Max.

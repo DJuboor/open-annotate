@@ -36,7 +36,7 @@ from openannotate_server import decisions, geometry, llm, names, net, reading
 from openannotate_server.checks import SchemaChecker, is_empty
 from openannotate_server.config import cfg_get
 from openannotate_server.errors import Problem
-from openannotate_server.finding import finder
+from openannotate_server.finding import built_in, finder, heart
 from openannotate_server.items import media_type_of, view_url
 from openannotate_server.labels import Kind, LabelSchema, Modality, ObjectClass, Option, Question
 from openannotate_server.media.files import Unreachable, Unreadable
@@ -123,8 +123,8 @@ class LeftOut(ModelError):
 
 
 async def model_of(db: AsyncSession, model_id: uuid.UUID) -> ModelConnection | None:
-    """Return a connected model, or the one that is always there."""
-    return finder.model() if model_id == finder.ID else await db.get(ModelConnection, model_id)
+    """Return a connected model, or one of those that are always there."""
+    return built_in.model_of(model_id) or await db.get(ModelConnection, model_id)
 
 
 # --- Requests ----------------------------------------------------------------------------
@@ -883,8 +883,10 @@ def _can_label(
     called: Mapping[str, Sequence[str]],
 ) -> bool:
     """Return whether a model knows a class, and makes this kind of labels, or one that it takes."""
-    if model.kind == finder.KIND and not finder.knows(", ".join(words_for(wanted, prompts))):
+    if model.id == finder.ID and not finder.knows(", ".join(words_for(wanted, prompts))):
         return False
+    if model.id == heart.ID:
+        return wanted.moments and heart.knows(", ".join(words_for(wanted, prompts)))
     if able.classes and not {c.name for c in able.classes} & set(called.get(wanted.id, ())):
         return False
     return _can_become(able.kinds, [kind] if kind else wanted.kinds)
@@ -1053,7 +1055,12 @@ def version_of(plan: Plan) -> str:
 
 def other_classes(model: ModelConnection, modality: Modality, schema: LabelSchema) -> str | None:
     """Say what a model knows that makes the right kind of labels, but of none of these classes."""
-    if model.kind == finder.KIND:
+    if model.id == heart.ID:
+        return (
+            "It marks heartbeats, and no class here stands for them. It needs one that marks "
+            "moments and is called Normal beat, Heartbeat or QRS, or has such a word for models"
+        )
+    if model.id == finder.ID:
         if not any(Kind.BBOX in x.kinds for x in schema.classes):
             return "It only makes boxes, and none of the classes here is marked with a box"
         return "It knows 365 everyday things, and none of the classes here is one of them"
@@ -1227,9 +1234,8 @@ async def ask(
         if task == "layout":
             labels += await _blocks_of(http, plan, reference, found)
             continue
-        labels += [
-            x for x in fit(plan.checker, found.labels, hints) if x.class_id in new or not x.class_id
-        ]
+        fitting = fit(plan.checker, found.labels, hints, item.modality)
+        labels += [x for x in fitting if x.class_id in new or not x.class_id]
         if plan.modality == Modality.VOLUME:
             _say_who_made_it(labels)
         texts += [found.text] if found.text else []
@@ -1362,7 +1368,9 @@ async def _ask_finder(
     # It reads a name such as "car, van" as both.
     classes = {id_: ", ".join(names) for id_, names in words_in(plan).items()}
     try:
-        if item.modality == Modality.VIDEO:
+        if plan.model.id == heart.ID:
+            found = await heart.in_recording(item, heart.class_in(classes))
+        elif item.modality == Modality.VIDEO:
             found = await finder.in_video(item, connection, classes)
         else:
             found = await finder.in_picture(
@@ -1370,7 +1378,7 @@ async def _ask_finder(
             )
     except (Unreadable, Unreachable) as exc:
         raise ModelError(str(exc)) from exc
-    return fit(plan.checker, found, plan.calls[0][1])
+    return fit(plan.checker, found, plan.calls[0][1], item.modality)
 
 
 async def _ask_openai(
@@ -1469,9 +1477,14 @@ async def _ask_decision(
 
 
 def fit(
-    checker: SchemaChecker, labels: Sequence[PredictedLabel], hints: Sequence[ClassHint]
+    checker: SchemaChecker,
+    labels: Sequence[PredictedLabel],
+    hints: Sequence[ClassHint],
+    modality: str | None = None,
 ) -> list[PredictedLabel]:
     """Return the labels that fit the label schema, after repairing what is easy to repair.
+
+    The modality is that of the item: only in time series may a label be a moment.
 
     Raises:
         ModelError: If there were labels and none of them fits.
@@ -1482,7 +1495,7 @@ def fit(
     for label in labels:
         try:
             _repair(checker, label, hints)
-            label.data = checker.check(label)
+            label.data = checker.check(label, modality)
         except ValueError as exc:
             errors = getattr(exc, "errors", None)
             problem = problem or (errors()[0]["msg"] if errors else str(exc))

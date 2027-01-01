@@ -257,7 +257,7 @@ export function usePageReader(viewer: Viewer | null): PageReader | null {
       doing && doing !== "looking"
         ? `Reading ${plural(doing.of, "text")}`
         : "Finding the blocks of the page",
-    finds: ["blocks"],
+    limits: "You can go on labeling while it looks",
     unknown: [],
     looks: null,
     seconds: null,

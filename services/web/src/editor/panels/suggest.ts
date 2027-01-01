@@ -107,11 +107,16 @@ const DRAWN: readonly Kind[] = ["bbox", "polygon", "polyline", "keypoints", "mas
 const SAME = 0.8;
 /** For shapes, because people draw looser or tighter than a model. Two things rarely share this much. */
 const SAME_PLACE = 0.5;
+const SAME_MOMENT = 60; // milliseconds: no two beats of a heart are closer
 const LOOKS = 50; // frames that are compared of two tracks
 
 /** Whether somebody labeled this already, so that asking twice does not label twice. */
 export function isKnown(suggested: Suggested, labels: Labels): boolean {
+  const moment = momentOf(suggested);
   for (const label of labels.values()) {
+    // Somebody who says that this beat is not normal has said that there is one.
+    const other = moment === null ? null : momentOf(label);
+    if (other !== null && Math.abs(other - moment!) <= SAME_MOMENT) return true;
     if (label.class_id === suggested.class_id && saysTheSame(suggested, label)) return true;
   }
   return false;
@@ -120,6 +125,13 @@ export function isKnown(suggested: Suggested, labels: Labels): boolean {
 /** Whether there is a label in the same place, of whatever class. */
 export const placeTaken = (suggested: Suggested, labels: Iterable<Label>): Label | undefined =>
   [...labels].find((l) => DRAWN.includes(l.kind) && saysTheSame(suggested, l));
+
+/** When a label is that marks a moment in a time series, and null for every other. */
+function momentOf({ kind, data }: Suggested): number | null {
+  if (kind !== "segment") return null;
+  const { start_ms, end_ms } = data as { start_ms: number; end_ms: number };
+  return start_ms === end_ms ? start_ms : null;
+}
 
 /** The labels as they are in one picture of several, such as a frame of a video. */
 export const seenIn = (picture: Projection, labels: Labels): Labels =>

@@ -214,7 +214,9 @@ function Wishes({
             )}
             {isBuiltIn(model) && (
               <p className="text-ink-2">
-                It is good at everyday things and weak at small ones, crowds and dancers.
+                {project.modality === "series"
+                  ? "It marks every beat it finds in an ECG. People change those that are not normal, and get the ones that look least like the others first."
+                  : "It is good at everyday things and weak at small ones, crowds and dancers."}
               </p>
             )}
             {model.takes_words && (

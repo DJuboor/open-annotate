@@ -183,9 +183,7 @@ async def try_words(
         why = f"{model.name} does not find things in pictures by words that you type"
         raise Problem(422, "model_cannot_help", why)
     unknown = [
-        n
-        for n, name in enumerate(body.words)
-        if model.kind == finder.KIND and not finder.knows(name)
+        n for n, name in enumerate(body.words) if model.id == finder.ID and not finder.knows(name)
     ]
     await db.close()  # a slow model must not hold a database connection
     try:

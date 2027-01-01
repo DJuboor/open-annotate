@@ -90,7 +90,7 @@ export interface paths {
          * List Project Models
          * @description List what each model can do in a project, and what it cannot.
          *
-         *     The built-in one comes first, in projects with pictures and videos.
+         *     The built-in ones come first, in projects with items that they can read.
          */
         get: operations["list_project_models"];
         put?: never;
@@ -1972,22 +1972,23 @@ export interface paths {
         };
         /**
          * Read Finding
-         * @description Say what a model can look for in the open task, by itself the built-in finder.
+         * @description Say what a model can look for in the open task, by itself the built-in one.
          *
-         *     For a video also whether somebody had it looked through, how far that is, and what was found.
+         *     For a video or a recording also whether somebody had it looked through, how far that is, and
+         *     what was found. Heartbeats that are least like the others of their recording come first.
          */
         get: operations["read_finding"];
         put?: never;
         /**
          * Start Finding
-         * @description Look for everything in the video of the open task, and follow it, in the background.
+         * @description Look for everything in the video or the recording of the open task, in the background.
          *
          *     When somebody asked for the same before, this returns what that found, or how far it is.
          */
         post: operations["start_finding"];
         /**
          * Stop Finding
-         * @description Stop looking through the video of the open task, for everybody who waits for it.
+         * @description Stop looking through the item of the open task, for everybody who waits for it.
          */
         delete: operations["stop_finding"];
         options?: never;
@@ -8911,7 +8912,7 @@ export interface components {
         };
         /**
          * FinderOut
-         * @description What a model looks for in a picture or a video, and how far it is.
+         * @description What a model looks for in an item, and how far it is.
          */
         FinderOut: {
             /**
@@ -8942,7 +8943,7 @@ export interface components {
             looks_a_second: number;
             /**
              * State
-             * @description Of looking through this video for these classes, whoever asked for it
+             * @description Of looking through this item for these classes, whoever asked for it
              * @enum {string}
              */
             state: "none" | "waiting" | "looking" | "done" | "failed";
@@ -24051,8 +24052,8 @@ export interface operations {
     read_finding: {
         parameters: {
             query?: {
-                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in finder */
-                model_connection_id?: string;
+                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in one: the finder for pictures and videos, or the heartbeat finder for time series */
+                model_connection_id?: string | null;
             };
             header?: never;
             path: {
@@ -24094,8 +24095,8 @@ export interface operations {
     start_finding: {
         parameters: {
             query?: {
-                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in finder */
-                model_connection_id?: string;
+                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in one: the finder for pictures and videos, or the heartbeat finder for time series */
+                model_connection_id?: string | null;
             };
             header?: never;
             path: {
@@ -24137,8 +24138,8 @@ export interface operations {
     stop_finding: {
         parameters: {
             query?: {
-                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in finder */
-                model_connection_id?: string;
+                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in one: the finder for pictures and videos, or the heartbeat finder for time series */
+                model_connection_id?: string | null;
             };
             header?: never;
             path: {

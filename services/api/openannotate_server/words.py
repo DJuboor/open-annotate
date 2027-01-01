@@ -66,7 +66,7 @@ Box = tuple[float, float, float, float]  # x, y, width, height
 
 def can_be_asked(model: ModelConnection) -> bool:
     """Return whether a model finds things in pictures by whatever words somebody types."""
-    return model.kind == finder.KIND or (
+    return model.id == finder.ID or (
         model.kind == "http"
         and any(
             c.task == "detect" and Modality.IMAGE in c.modalities and not c.classes
@@ -160,7 +160,7 @@ async def find(
         ModelError: If it gave no usable answer.
     """
     labels: list[PredictedLabel] = []
-    if model.kind == finder.KIND:
+    if model.id == finder.ID:
         names = {str(n): name for n, name in enumerate(words) if finder.knows(name)}
         if not names:
             return []

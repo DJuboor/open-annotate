@@ -55,7 +55,7 @@ export default function Models() {
   );
   const { error, refetch } = all;
   const data = all.data?.filter((m) => !isBuiltIn(m));
-  const builtIn = all.data?.find(isBuiltIn);
+  const builtIn = all.data?.filter(isBuiltIn) ?? [];
   const open = one("model");
   const add = (
     <Button variant="primary" icon={Plus} onClick={() => openPanel({ model: "new" })}>
@@ -130,7 +130,7 @@ export default function Models() {
           <code className="font-mono">just up --models</code> starts models and connects them.
         </Empty>
       )}
-      {builtIn && <OnServer name={builtIn.name} license={builtIn.capabilities[0]?.license} />}
+      {builtIn.length > 0 && <OnServer models={builtIn} />}
       <InBrowser />
       {open && data && (
         <ModelSheet
@@ -145,20 +145,31 @@ export default function Models() {
   );
 }
 
-/** The model that came with the installation. */
-function OnServer({ name, license }: { name: string; license?: string | null }) {
+/** What the models do that came with the installation, by what they look at first. */
+const BUILT_IN: Record<string, string> = {
+  image:
+    "Finds 365 kinds of everyday things in pictures, such as people, vehicles, animals and furniture, and follows them through videos. Weak at small things, crowds and dancers.",
+  series:
+    "Finds the heartbeats in ECGs and marks their R peaks. What looks least like the other beats of a recording comes first. It does not say what kind of beat it is.",
+};
+
+/** The models that came with the installation. */
+function OnServer({ models }: { models: Model[] }) {
   return (
     <Section
       title="On this server"
-      description="It came with OpenAnnotate and is always there. Nothing is sent anywhere, and it needs no key and no graphics card."
+      description="These came with OpenAnnotate and are always there. Nothing is sent anywhere, and they need no key and no graphics card."
     >
       <Rows>
-        <Row
-          picture={<Server className="size-5 shrink-0 self-start text-ink-3" aria-hidden />}
-          title={name}
-          note="Finds 365 kinds of everyday things in pictures, such as people, vehicles, animals and furniture, and follows them through videos. Weak at small things, crowds and dancers."
-          aside={license && <span className="text-ink-3">{license} license</span>}
-        />
+        {models.map(({ id, name, capabilities: [able] }) => (
+          <Row
+            key={id}
+            picture={<Server className="size-5 shrink-0 self-start text-ink-3" aria-hidden />}
+            title={name}
+            note={BUILT_IN[able?.modalities[0] ?? ""]}
+            aside={able?.license && <span className="text-ink-3">{able.license} license</span>}
+          />
+        ))}
       </Rows>
     </Section>
   );

@@ -9,7 +9,7 @@ import shutil
 import struct
 import zipfile
 import zlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -223,15 +223,34 @@ def _evenly(times: Values, values: Values, gap: float | None) -> tuple[Values, f
     return found, step
 
 
-def channels_in(copy: Path) -> Iterator[tuple[Values, float]]:
-    """Yield the samples of each channel of a copy at even distances, and how many in a second."""
-    data = np.memmap(copy, np.uint8, "r")
+def names_in(copy: Path) -> list[str]:
+    """Return what the channels of a copy are called, in their order."""
+    head, _ = _head(np.memmap(copy, np.uint8, "r"))
+    return [channel["name"] for channel in head["channels"]]
+
+
+def _head(data: NDArray[np.uint8]) -> tuple[dict[str, Any], int]:
+    """Return the header of a copy, and how many bytes it has."""
     (length,) = struct.unpack("<I", data[4:8].tobytes())
-    head = json.loads(data[8 : 8 + length].tobytes())
+    return json.loads(data[8 : 8 + length].tobytes()), length
+
+
+def channels_in(copy: Path, names: Collection[str] | None = None) -> Iterator[tuple[Values, float]]:
+    """Yield the samples of each channel of a copy at even distances, and how many in a second.
+
+    Args:
+        copy: The copy for the editor.
+        names: The channels to read, when not all of them are needed. They come in the order of
+            the recording.
+    """
+    data = np.memmap(copy, np.uint8, "r")
+    head, length = _head(data)
     members: dict[int, list[int]] = {}
     for i, channel in enumerate(head["channels"]):
         members.setdefault(channel["clock"], []).append(i)
     for i, channel in enumerate(head["channels"]):
+        if names is not None and channel["name"] not in names:
+            continue
         clock, beside = head["clocks"][channel["clock"]], members[channel["clock"]]
         level, before = clock["levels"][0], 0 if clock["step"] else 8
         width = before + 4 * len(beside)  # bytes for the time and the values of each moment

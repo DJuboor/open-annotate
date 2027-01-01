@@ -1,6 +1,7 @@
 /**
  * One button that finds everything of the classes of a project: in a picture at once, and in a
- * video while people go on. The model for it came with the installation, see finder.py.
+ * video while people go on. In an ECG it finds the heartbeats. The models for it came with the
+ * installation, see finder.py and heart.py.
  */
 import { Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -20,12 +21,13 @@ const NAMES = 4; // classes that are written out, others are counted
 export interface Finder {
   /** What the button says. */
   name: string;
-  /** What it does, where that is not finding things of the classes below. */
-  about?: string;
+  /** What is good to know about it before one relies on it. */
+  limits: string;
+  /** What it does, in a sentence. */
+  about: string;
   /** What it does now, while that takes long. */
   doing?: string;
-  /** Names of the classes that it looks for, and of those with boxes that it does not know. */
-  finds: string[];
+  /** Names of the classes with boxes that it does not know. */
   unknown: string[];
   /** How many frames of each second it looks at. null for a picture. */
   looks: number | null;
@@ -54,6 +56,7 @@ export function useFinder(
   const { task, item } = useEditor((s) => s.workspace);
   const classes = useClasses();
   const isVideo = item.modality === "video";
+  const isSeries = item.modality === "series";
   const params = {
     path: { task_id: task.id },
     query: modelId ? { model_connection_id: modelId } : {},
@@ -73,7 +76,7 @@ export function useFinder(
         !trial &&
         !readOnly &&
         permissions.includes("task.annotate") &&
-        (isVideo || item.modality === "image"),
+        (isVideo || isSeries || item.modality === "image"),
       staleTime: Number.POSITIVE_INFINITY,
       retry: false,
       refetchInterval: (q) => (isWanted && isOn(q.state.data) ? 1000 : false),
@@ -114,7 +117,7 @@ export function useFinder(
     setAsking(true);
     setMessage(null);
     try {
-      if (isVideo) {
+      if (isVideo || isSeries) {
         setWanted(true);
         await http.POST("/tasks/{task_id}/find", { params, signal });
         await refetch();
@@ -151,8 +154,17 @@ export function useFinder(
   };
   const named = (ids: string[]) => ids.map((id) => classes.get(id)?.name ?? id);
   return {
-    name: isVideo ? "Find and follow everything" : "Find everything",
-    finds: named(data.finds),
+    name: isSeries
+      ? "Find the heartbeats"
+      : isVideo
+        ? "Find and follow everything"
+        : "Find everything",
+    limits: isSeries
+      ? "It marks the R peak of every beat in an ECG. What kind of beat it is, you decide."
+      : "Best with everyday things that are not too small. Look for what is tiny or in a crowd yourself.",
+    about: isSeries
+      ? `Marks each beat as “${named(data.finds)[0]}”. Those that look least like the others of this recording come first, so you check them first.`
+      : lookedFor(named(data.finds)),
     unknown: named(data.unknown),
     looks: isVideo ? data.looks_a_second : null,
     seconds: data.state !== "done" && (data.seconds ?? 0) >= LONG ? (data.seconds ?? null) : null,
@@ -179,14 +191,26 @@ export function FindAll({
   /** full says below what it looks for, icon is for next to the suggestions that are left. */
   look: "full" | "small" | "icon";
 }) {
-  const { name, doing, finds, unknown, looks, seconds, progress, isBusy, message, run, stop } =
-    finder;
+  const {
+    name,
+    limits,
+    about,
+    doing,
+    unknown,
+    looks,
+    seconds,
+    progress,
+    isBusy,
+    message,
+    run,
+    stop,
+  } = finder;
   useShortcuts([{ keys: "shift+g", label: name, group: "Editing", run }], !isConnected);
   if (progress !== null) {
     return (
       <div className="flex min-h-7 flex-1 items-center gap-3">
         <span role="status" className="min-w-0 flex-1 text-ink-2">
-          {doing ?? (isConnected ? "Looking" : "Finding everything")}
+          {doing ?? (isConnected ? "Looking" : name.replace(/^Find( and follow)?/, "Finding"))}
         </span>
         <span className="num text-ink-3">{percent(progress)}</span>
         <Meter value={progress} />
@@ -206,18 +230,12 @@ export function FindAll({
       />
     );
   const often = looks ? ` It looks at ${looks} pictures of every second.` : "";
-  const about =
-    finder.about ??
-    `${lookedFor(finds)}${often}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
+  const whole = `${about}${often}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
   const isFull = look === "full";
   return (
     <div className="min-w-0 flex-1 space-y-2">
       <Tooltip
-        content={
-          isConnected || finder.about
-            ? "You can go on labeling while it looks"
-            : "Best with everyday things that are not too small. Look for what is tiny or in a crowd yourself."
-        }
+        content={isConnected ? "You can go on labeling while it looks" : limits}
         keys={isConnected ? undefined : "shift+g"}
       >
         <Button
@@ -232,7 +250,7 @@ export function FindAll({
       </Tooltip>
       {isFull && (
         <p className="text-pretty text-ink-2 text-small">
-          {about}
+          {whole}
           {unknown.length > 0 && ` It does not know ${some(unknown)}.`}
         </p>
       )}

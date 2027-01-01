@@ -22,6 +22,15 @@ describe("what a model says", () => {
     expect(isKnown(segment(900, 2000), labels(segment(0, 1000)))).toBe(false);
   });
 
+  it("is no second heartbeat where somebody marked one, whatever kind they said it is", () => {
+    const beat = (ms: number, class_id = "normal") =>
+      ({ class_id, kind: "segment", data: { start_ms: ms, end_ms: ms } }) as const;
+    expect(isKnown(beat(1000), labels(beat(1020, "premature")))).toBe(true);
+    expect(isKnown(beat(1000), labels(beat(1300, "premature")))).toBe(false);
+    const noise = { ...beat(0, "noise"), data: { start_ms: 0, end_ms: 9000 } };
+    expect(isKnown(beat(1000), labels(noise))).toBe(false);
+  });
+
   it("becomes a track from the frame of a video in which it was found", () => {
     const shape = { x: 0, y: 0, w: 100, h: 100 };
     const there = atFrame(800, new Map());
