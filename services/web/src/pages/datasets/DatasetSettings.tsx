@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, api, http, refresh } from "@/api/client";
-import { count } from "@/lib/format";
+import { count, plural } from "@/lib/format";
 import { useLeaving } from "@/lib/leave";
 import { isRunning, JobProgress, useJob } from "@/shell/Jobs";
 import { useCan, useOrg } from "@/shell/me";
@@ -25,7 +25,7 @@ import { useDatasetMap } from "../explore/data";
 import { nameOfWay } from "../explore/ways";
 import { usageOf } from "./changes";
 import { useThisDataset } from "./Dataset";
-import { useIndex } from "./data";
+import { refreshItems, useIndex } from "./data";
 import { type Dataset, itemsOf, nounOf, tasksOn } from "./words";
 
 export default function DatasetSettings() {
@@ -45,6 +45,7 @@ export default function DatasetSettings() {
         <Panel>
           <Bucket dataset={dataset} />
           <SearchIndex dataset={dataset} />
+          {!!dataset.modalities.volume && <Patients dataset={dataset} />}
         </Panel>
       </Section>
       <div className="mt-12">
@@ -148,6 +149,37 @@ function Bucket({ dataset }: { dataset: Dataset }) {
       ) : (
         <span className="text-ink-3 text-small">None connected</span>
       )}
+    </Setting>
+  );
+}
+
+/** Puts the scans of each patient beside each other, for what was added before that came by itself. */
+function Patients({ dataset }: { dataset: Dataset }) {
+  const start = api.useMutation("post", "/datasets/{dataset_id}/patients", {
+    onError: toastError,
+  });
+  const job = useJob(start.data?.id, (job) => {
+    if (job.error) return toastError(new ApiError(0, "failed", job.error));
+    const { linked = 0, patients = 0 } = (job.result ?? {}) as Record<string, number>;
+    toast(
+      linked
+        ? `${plural(linked, "scan")} of ${plural(patients, "patient")} are beside each other`
+        : "No scans here belong together",
+    );
+    void refreshItems();
+  });
+  return (
+    <Setting
+      title="Scans of one patient"
+      description="Series of one study, the sequences of one MR, and the channels of nnU-Net are shown beside each other when one of them is labeled. For new data this happens by itself."
+    >
+      <Button
+        size="sm"
+        loading={start.isPending || (!!job && isRunning(job))}
+        onClick={() => start.mutate({ params: { path: { dataset_id: dataset.id } } })}
+      >
+        Find them again
+      </Button>
     </Setting>
   );
 }

@@ -39,9 +39,11 @@ import {
   KindSwitch,
   mainKind,
   NothingToLabel,
+  SeriesSwitch,
   selectionOf,
   useChosenCount,
   useUsable,
+  useUsualSeries,
 } from "./DataPicker";
 import { answersFromTags, fitsData, isEmpty, schemaFromTags, TAGS, templateFor } from "./new/draft";
 import { Preview, useExample } from "./new/Preview";
@@ -220,6 +222,7 @@ function Form() {
     if (choice?.kind === "template" && choice.id === TAGS) setSchema(null);
     if (next.datasetId !== chosen?.datasetId) set({ dataset: next.datasetId, filter: null });
   };
+  useUsualSeries(chosen, pick);
   const takeAll = (id: string) => {
     setTable(null);
     setData(null);
@@ -538,6 +541,7 @@ function DataQuestion({
             }
           />
           {chosen && <KindSwitch dataset={dataset} chosen={chosen} onChange={pick} />}
+          {chosen && <SeriesSwitch chosen={chosen} onChange={pick} />}
         </>
       )}
     </FileDrop>

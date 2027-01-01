@@ -101,7 +101,7 @@ export function Preview({
         </div>
       ) : item ? (
         <ShortcutScope value={box}>
-          <Attempt key={item.id} item={item} schema={schema ?? {}} />
+          <Attempt key={`${item.id} ${item.beside?.length}`} item={item} schema={schema ?? {}} />
         </ShortcutScope>
       ) : item === null && !total && !isArriving ? (
         <p className="grid flex-1 place-items-center p-6 text-center text-body text-ink-2">

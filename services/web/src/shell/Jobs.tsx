@@ -60,6 +60,7 @@ const NAMES: Record<string, string> = {
   "dataset.import": "Import of data",
   "dataset.index": "Preparing search",
   "dataset.map": "Making the map",
+  "dataset.patients": "Finding the scans of each patient",
   "duplicates.edit": "Removing duplicates",
   "items.edit": "Changing many items",
   "items.process": "Reading files",

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 /** Choosing what to label: a dataset by its pictures, a part of it, or a random sample. */
 import { ImagePlus } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, type Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
@@ -353,6 +353,107 @@ export function KindSwitch({
   );
 }
 
+/** What the server calls the field with the name of a series: "FLAIR", "CT". */
+const SERIES = "series_name";
+/** Sequences that most outlines are drawn on, where there are several. */
+const USUAL = ["T1 with contrast", "CT", "T2"];
+
+/** A question that comes up below what somebody chose. It is no use where nobody looks. */
+const intoSight = (element: HTMLElement | null) => element?.scrollIntoView({ block: "nearest" });
+
+/** The names of the series in a dataset of medical images, where there are several. */
+function useSeries(chosen: Chosen | null): { name: string; n: number }[] {
+  const { datasetId = "", modality } = chosen ?? {};
+  const hasArrived = useUploads((s) => s.uploads.some((u) => u.datasetId === datasetId));
+  const namesIn = (facets?: Schemas["Facets"]) =>
+    facets?.metadata.find((f) => f.field === SERIES)?.values ?? [];
+  const { data } = api.useQuery(
+    "get",
+    "/datasets/{dataset_id}/facets",
+    { params: { path: { dataset_id: datasetId } } },
+    {
+      enabled: modality === "volume",
+      staleTime: 60_000,
+      // Scans get these names some seconds after they have arrived. Those without any never do.
+      refetchInterval: ({ state }) =>
+        hasArrived && !namesIn(state.data).length && state.dataUpdateCount < 60 ? 2000 : false,
+    },
+  );
+  if (modality !== "volume") return [];
+  const named = namesIn(data);
+  return named.length > 1 ? named.map(([name, n]) => ({ name: String(name), n })) : [];
+}
+
+const onlySeries = (chosen: Chosen, name: string | null): Chosen => {
+  const { [SERIES]: _, ...metadata } = chosen.filter.metadata ?? {};
+  const only = name ? { ...metadata, [SERIES]: [name] } : metadata;
+  return { ...chosen, filter: { ...chosen.filter, metadata: only } };
+};
+
+/**
+ * Chooses the series that people usually label, so that the others come along beside it. New scans
+ * find each other some seconds after they have arrived, and people may be at the next step by then.
+ */
+export function useUsualSeries(chosen: Chosen | null, onChange: (chosen: Chosen) => void): void {
+  const series = useSeries(chosen);
+  const asked = useRef("");
+  useEffect(() => {
+    if (!chosen || !series.length || asked.current === chosen.datasetId) return;
+    asked.current = chosen.datasetId;
+    if (chosen.filter.metadata?.[SERIES] !== undefined) return;
+    const usual = USUAL.find((name) => series.some((s) => s.name === name));
+    onChange(onlySeries(chosen, usual ?? series[0]!.name));
+  });
+}
+
+/**
+ * For scans of patients with several series: which one is labeled. The others of the patient are
+ * shown beside it, and are no tasks of their own.
+ */
+export function SeriesSwitch({
+  chosen,
+  onChange,
+}: {
+  chosen: Chosen;
+  onChange: (chosen: Chosen) => void;
+}) {
+  const series = useSeries(chosen);
+  const picked = chosen.filter.metadata?.[SERIES];
+  if (!series.length) return null;
+  return (
+    <fieldset
+      key={chosen.datasetId}
+      ref={intoSight}
+      className="mt-8 scroll-mb-6 max-lg:scroll-mb-56"
+    >
+      <legend className="font-[640] text-title">Which scan of each patient is labeled?</legend>
+      <p className="mt-1 text-ink-2 text-small">
+        The others are shown beside it, at the same place. Labels can be drawn in any of them.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {[...series, { name: null, n: 0 }].map(({ name, n }) => {
+          const isOn = name ? [picked].flat().includes(name) : picked === undefined;
+          return (
+            <button
+              key={name ?? ""}
+              type="button"
+              aria-pressed={isOn}
+              onClick={() => onChange(onlySeries(chosen, name))}
+              className={cn(
+                "inline-flex h-8.5 items-center gap-2 rounded-sm px-3 font-[560] text-small transition-colors pointer-coarse:h-11 pointer-coarse:px-4",
+                isOn ? "bg-accent text-on-accent" : "bg-pressed text-ink hover:bg-line-2",
+              )}
+            >
+              {name ?? "Each of them"}
+              {name && <span className="num opacity-70">{count(n)}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /** What a filter says about the project stays when somebody chooses another dataset. */
 export const keep = (filter?: ItemFilter): ItemFilter =>
   filter?.not_in_project ? { not_in_project: filter.not_in_project } : {};
@@ -365,7 +466,7 @@ export function partInWords({ filter, sample, evenly }: Chosen): string | null {
     filter.q && `named “${filter.q}”`,
     filter.tags?.length && `tagged ${filter.tags.join(", ")}`,
     ...Object.entries(filter.metadata ?? {}).map(
-      ([field, v]) => `${field} ${[v].flat().join(", ")}`,
+      ([field, v]) => `${field === SERIES ? "" : `${field} `}${[v].flat().join(", ")}`,
     ),
     ...Object.keys(filter.signals ?? {}).map((name) => `by ${name.replaceAll("_", " ")}`),
     othersInWords(rest),

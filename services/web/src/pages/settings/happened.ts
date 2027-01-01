@@ -182,6 +182,7 @@ const JOBS: Record<string, string> = {
   "area.undo": "taking back an answer for many tasks",
   "dataset.index": "preparing a dataset for search",
   "dataset.map": "making a map",
+  "dataset.patients": "finding the scans of each patient",
   "objects.finish": "finishing pictures",
   "pictures.cut": "cutting pictures into pieces",
   "project.answer": "the answers of a project's own model",

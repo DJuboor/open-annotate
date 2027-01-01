@@ -21,6 +21,7 @@ import {
 import { exportCode, type Format, loadCode, needsFiles, rank } from "./export/formats";
 import { History, Made, useMakeExport } from "./export/History";
 import { Amount, Preview, useExportPreview } from "./export/Preview";
+import { Readers } from "./export/Readers";
 import { ExchangeTabs } from "./export/Tabs";
 
 export default function Export() {
@@ -127,6 +128,7 @@ function Maker({ formats }: { formats: Format[] }) {
                 : () => setWanted((now) => ({ ...now, which: "all", labels: "suggestions" }))
             }
           />
+          {format.id === "measurements" && !isEmpty && !isWrong && <Readers options={options} />}
         </section>
       </div>
       <History formats={formats} />

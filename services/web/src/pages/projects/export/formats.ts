@@ -26,6 +26,8 @@ const READERS: Record<string, string> = {
   mot: "Trackers and their evaluation, such as TrackEval.",
   nifti:
     "nnU-Net, MONAI, TotalSegmentator, ITK-SNAP and 3D Slicer: a mask with the class of every voxel.",
+  measurements:
+    "Excel, R and pandas: a row for each label and reader with its diameters, area, volume and the values inside, and how far readers agree.",
   dicom_seg: "3D Slicer, OHIF, archives and the other systems of a hospital.",
   kitti: "Detectors that take KITTI labels: cuboids in point clouds, boxes in images.",
   geojson:
@@ -83,6 +85,7 @@ const ORDER = [
   "trl_sft",
   "nifti",
   "dicom_seg",
+  "measurements",
   "coco",
   "yolo",
   "geojson",
@@ -213,6 +216,10 @@ function placesOf(format: Format, project: Project): number[] {
   const isSpeech = marked.some((c) =>
     /speaker|transcri|what is said/i.test(`${c.id} ${c.name} ${c.description ?? ""}`),
   );
+  // Diameters are measured to be compared, and a mask of them is of no use.
+  const isMeasured = format.id === "measurements" && marked.length > 0 && !kinds.has("polygon");
+  if (isMeasured && [...kinds].some((k) => k === "keypoints" || k === "polyline"))
+    return [0, 0, 0, 0, -1];
   return [
     format.lossless || format.id === "classification" ? 1 : isUseful ? 0 : 2,
     // Links between names are half of what people do in a text, and only a detail elsewhere.
@@ -261,6 +268,7 @@ const PURPOSES: { name: string; formats: string[] }[] = [
     name: "Find what happens when",
     formats: ["events", "parts", "rows", "activitynet", "wfdb", "edf"],
   },
+  { name: "Get sizes and values as a table", formats: ["measurements"] },
   { name: "Get the answers as a table", formats: ["classification"] },
   { name: "Train a classifier", formats: ["class_folders", "imagefolder"] },
   { name: "Find names in text", formats: ["spacy", "conll", "ner_jsonl"] },
