@@ -101,7 +101,7 @@ export function offersFor(
 type Suggested = Pick<Label, "class_id" | "kind"> & { data: unknown };
 type Range = { start: number; end: number; target?: string | null };
 
-const DRAWN: readonly Kind[] = ["bbox", "polygon", "polyline", "keypoints", "mask"];
+const DRAWN: readonly Kind[] = ["bbox", "polygon", "polyline", "keypoints", "mask", "table"];
 const SAME = 0.8;
 /** For shapes, because people draw looser or tighter than a model. Two things rarely share this much. */
 const SAME_PLACE = 0.5;

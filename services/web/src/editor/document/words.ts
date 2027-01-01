@@ -34,10 +34,10 @@ interface Glyph {
   isSpace?: boolean;
   vmetric?: number[];
 }
-type Matrix = readonly [number, number, number, number, number, number];
-type Ops = Record<string, number>;
+export type Matrix = readonly [number, number, number, number, number, number];
+export type Ops = Record<string, number>;
 
-const times = (m: Matrix, n: readonly number[]): Matrix => [
+export const times = (m: Matrix, n: readonly number[]): Matrix => [
   m[0] * n[0]! + m[2] * n[1]!,
   m[1] * n[0]! + m[3] * n[1]!,
   m[0] * n[2]! + m[2] * n[3]!,
@@ -45,7 +45,7 @@ const times = (m: Matrix, n: readonly number[]): Matrix => [
   m[0] * n[4]! + m[2] * n[5]! + m[4],
   m[1] * n[4]! + m[3] * n[5]! + m[5],
 ];
-const at = (m: Matrix, x: number, y: number): Point => [
+export const at = (m: Matrix, x: number, y: number): Point => [
   m[0] * x + m[2] * y + m[4],
   m[1] * x + m[3] * y + m[5],
 ];
@@ -129,7 +129,9 @@ export function readWords(
           at(matrix, from, base - down * size),
         ];
         pen += wide + spacing;
-        const next = at(matrix, now.x + pen * stretch, base);
+        // Some programs reach the next column of a table with a very wide space after a letter.
+        const end = Math.abs(spacing) > size / 2 ? to : now.x + pen * stretch;
+        const next = at(matrix, end, base);
         collect.add(glyph.unicode, corners, at(matrix, from, base), next);
       }
     }

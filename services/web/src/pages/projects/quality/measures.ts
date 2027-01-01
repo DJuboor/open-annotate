@@ -80,6 +80,16 @@ export const MEASURES: Record<string, Measure> = {
     says: (s) => `They wrote the same for ${percent(s)} of the characters.`,
     paper: "Character accuracy",
   },
+  table_structure: {
+    title: "Same rows, columns and cells",
+    says: (s) => `${percent(s)} of the cells of their tables are at the same place in the grid.`,
+    paper: "GriTS Top",
+  },
+  table_text: {
+    title: "Same text in the cells",
+    says: (s) => `${percent(s)} of what the cells of their tables say is the same, place by place.`,
+    paper: "GriTS Con",
+  },
   overlap: {
     title: "Overlap on average",
     says: (s) => `Their labels overlap by ${percent(s)}, where one without a partner counts as 0%.`,

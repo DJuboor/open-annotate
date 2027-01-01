@@ -7,6 +7,7 @@ import { IconButton, Spinner, TextButton, toast } from "@/ui";
 import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
 import { usePicture } from "../canvas/picture";
 import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
+import { BoxTool } from "../canvas/tools/box";
 import { useClasses, useEditor, useSession, useUnlinked } from "../context";
 import { Divider, EditorFrame, ToolButton, useSmall } from "../Frame";
 import { NotLoaded } from "../NotLoaded";
@@ -21,6 +22,7 @@ import {
   useRight,
 } from "../panels";
 import { readPlace, writePlace } from "../place";
+import { TableDock, useTable } from "../table/TableDock";
 import { CheckValue } from "./CheckValue";
 import { Elsewhere } from "./Elsewhere";
 import { Find, type Found, paintFound } from "./Find";
@@ -71,6 +73,7 @@ export default function DocumentEditor() {
         if (gone) return pages.close();
         viewer = new Viewer(board, pages, first);
         board.tools.set("box", new WordTool(viewer, (id) => setChecking({ id, all: false })));
+        board.tools.set("table", new BoxTool(board, viewer.tableIn));
         if (type) {
           board.tools.set("order", new OrderTool(board, type));
           board.unlinked.add(type.id);
@@ -181,6 +184,7 @@ export default function DocumentEditor() {
     () => !!board?.takesEnter,
   );
   const small = useSmall();
+  const table = useTable(board);
   const about = (
     <Inspector
       onRight={onRight}
@@ -291,6 +295,9 @@ export default function DocumentEditor() {
             )}
           </>
         )
+      }
+      bottom={
+        board && viewer && table && <TableDock key={table.label.id} board={board} {...table} />
       }
       panel={
         <>

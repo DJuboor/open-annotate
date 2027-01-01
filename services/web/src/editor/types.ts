@@ -23,17 +23,18 @@ export interface Payloads {
   polyline: Schemas["Polyline"];
   keypoints: Schemas["Keypoints"];
   mask: Schemas["Mask"];
+  table: Schemas["Table"];
   cuboid: Schemas["Cuboid"];
   span: Schemas["Span"];
   segment: Schemas["Segment"];
   relation: Schemas["Relation"];
   answer: Schemas["Answer"];
 }
-/** The kinds that are drawn on a picture, and can move through a video as a track. */
-export type ShapeKind = "bbox" | "polygon" | "polyline" | "keypoints" | "mask";
+/** The kinds that are drawn on a picture. */
+export type ShapeKind = "bbox" | "polygon" | "polyline" | "keypoints" | "mask" | "table";
 
-/** Cuboids can move through the scans of a drive in the same way. */
-export type TrackKind = ShapeKind | "cuboid";
+/** All but tables can move through a video as a track, and cuboids through the scans of a drive. */
+export type TrackKind = Exclude<ShapeKind, "table"> | "cuboid";
 
 export interface LabelOf<K extends Kind, Data = Payloads[K]> {
   readonly id: string;

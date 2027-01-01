@@ -4,7 +4,8 @@ import { Board } from "../canvas/board";
 import type { Bounds, ShapeData } from "../canvas/geometry";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
-import type { Attribute, Label, Workspace } from "../types";
+import { withLine, withLineAt } from "../table/grid";
+import type { Attribute, Label, Payloads, Workspace } from "../types";
 import { Pages } from "./pages";
 import { describe } from "./Reading";
 import { turnShape } from "./turn";
@@ -64,6 +65,7 @@ async function open(annotations: object[] = []) {
           of("supplier", field("Written_as")),
           of("period", field("remark"), field("text")),
           of("title"),
+          { ...of("table"), kinds: ["table"] },
         ],
       },
       work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
@@ -173,4 +175,28 @@ it("turns every kind of shape there and back", () => {
   expect(turnShape(line, size, 1)).toEqual({ points: [[79.5, 10], [60, 30]], page: 0 }); // biome-ignore format: two points
   for (const shape of [box, line, { rings: [[[1, 2], [3, 4], [5, 7]]], page: 0 } as ShapeData]) // biome-ignore format: a small one
     expect(turnShape(turnShape(shape, size, 1), [100, 200], 3)).toEqual(shape);
+});
+
+/**
+ * Given a page that was turned, a box around its words becomes a table that says them, stored where
+ * it is on the page of the file. A cell follows its line until somebody types another text.
+ */
+it("fills tables with the words of the page, until somebody types", async () => {
+  const { viewer, board, session, all } = await open();
+  viewer.turn();
+  session.pickClass("table");
+  board.create("table", viewer.tableIn({ x: 45, y: 5, w: 50, h: 70 }));
+  const now = () => all()[0]!.data as Payloads["table"];
+  const said = () => now().cells.map((c) => c.text);
+  expect(now()).toMatchObject({ x: 8, y: 8, w: 64, h: 44, r: 0, page: 0 });
+  expect(said()).toEqual(["Acme Inc.", "90 days."]);
+
+  const { id, data } = board.shape(all()[0]!.id)!;
+  const table = data as Payloads["table"];
+  board.apply(new Map([[id, withLine(table, "column", 35)]]));
+  expect(said()).toEqual(["Acme", "Inc.", "90", "days."]);
+  session.update(id, { data: { ...now(), cells: now().cells.with(1, { ...now().cells[1]!, text: "AG" }) } }); // biome-ignore format: one cell
+  const wider = board.shape(id)!.data as Payloads["table"];
+  board.apply(new Map([[id, withLineAt(wider, "column", 0, 5)]]));
+  expect(said()).toEqual([null, "AG", null, "90 days."]);
 });

@@ -84,6 +84,26 @@ test("the table for Excel is for answers, marked words and boxes with a text", (
   expect(place([mark("Car", "bbox")])).toBe("none");
 });
 
+test("tables come as tables before they come as boxes, and everything says what it is for", () => {
+  const project = {
+    ...{ modality: "document", format_modalities: ["document"], workflow: {} },
+    label_schema: { classes: [mark("Line items", "table")] },
+  } as unknown as Project;
+  const formats = [
+    made("coco", ["document"], [...SHAPES, "table"]),
+    made("pubtables", ["document"], ["table"]),
+    made("html_tables", ["document"], ["table"]),
+    made("csv_boxes", ["document"], ["bbox"]),
+  ];
+  const { fitting, empty } = rank(formats, project);
+  expect(byPurpose(fitting).map((g) => [g.name, g.formats.map((f) => f.format.id)])).toEqual([
+    ["Get the tables", ["html_tables"]],
+    ["Train a model that reads tables", ["pubtables"]],
+    ["Train a detector", ["coco"]],
+  ]);
+  expect(empty.map((f) => f.id)).toEqual(["csv_boxes"]);
+});
+
 test("corrected answers in a chat reach the formats that train a model, and remarks do not", () => {
   const [pairs, whole] = ["trl_preference", "trl_sft"].map((id) => made(id, ["chat"], ["answer"]));
   const place = (more: object) =>

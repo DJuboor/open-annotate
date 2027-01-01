@@ -111,7 +111,8 @@ export class Ruler {
 }
 
 function pixelsOf({ kind, data }: Shape): number {
-  if (kind === "bbox") return (data as Payloads["bbox"]).w * (data as Payloads["bbox"]).h;
+  if (kind === "bbox" || kind === "table")
+    return (data as Payloads["bbox"]).w * (data as Payloads["bbox"]).h;
   if (kind === "mask") return measure(data as Payloads["mask"]).area;
   if (kind !== "polygon") return 0;
   const rings = (data as Payloads["polygon"]).rings as Point[][];

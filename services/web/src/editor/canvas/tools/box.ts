@@ -1,25 +1,38 @@
-/** Boxes: drag from corner to corner, or click both corners. */
+/** Boxes, and tables in a box: drag from corner to corner, or click both corners. */
+
+import type { Payloads } from "../../types";
 import type { Board, Tool } from "../board";
 import { INK, toScreen, type View } from "../draw";
-import { boxFrom, type Point } from "../geometry";
+import { boxFrom, type Point, type ShapeData } from "../geometry";
 import type { StageEvent, StageSize } from "../stage";
 import { label } from "./select";
 
 export class BoxTool implements Tool {
-  readonly makes = ["bbox"] as const;
+  readonly makes: readonly ["bbox" | "table"];
   readonly cursor = "crosshair";
   private from: Point | null = null;
   private to: Point = [0, 0];
   private pressed: Point | null = null;
 
-  constructor(private readonly board: Board) {}
+  /** @param tableIn Makes a table of the box that was drawn. */
+  constructor(
+    private readonly board: Board,
+    private readonly tableIn?: (box: Payloads["bbox"]) => Payloads["table"],
+  ) {
+    this.makes = [tableIn ? "table" : "bbox"];
+  }
 
   get busy(): boolean {
     return this.from !== null;
   }
 
   get hint(): string {
-    if (this.board.state.touch) return "Draw a box with one finger";
+    if (this.board.state.touch)
+      return this.tableIn ? "Draw a box around the table" : "Draw a box with one finger";
+    if (this.tableIn)
+      return this.busy
+        ? "Click the opposite corner"
+        : "Drag a box around the table, or click two corners";
     return this.busy
       ? "Click the opposite corner. Shift makes a square, Alt draws from the middle"
       : "Drag a box, or click two corners";
@@ -59,7 +72,8 @@ export class BoxTool implements Tool {
     const large = Math.min(box.w, box.h) >= this.board.px(2) && Math.min(box.w, box.h) > 0;
     if (large) {
       this.from = null;
-      this.board.create("bbox", box);
+      const data: ShapeData = this.tableIn?.(box) ?? box;
+      this.board.create(this.makes[0], data);
     } else if (event.touch) {
       this.from = null;
       if (far < 12) this.board.select.click(event);
@@ -84,7 +98,7 @@ export class BoxTool implements Tool {
       return;
     }
     const box = this.box();
-    const color = this.board.classFor("bbox")?.color ?? INK;
+    const color = this.board.classFor(...this.makes)?.color ?? INK;
     const [x, y] = toScreen(view, [box.x, box.y]);
     const [w, h] = [box.w * view.scale, box.h * view.scale * (view.tall ?? 1)];
     ctx.fillStyle = color;

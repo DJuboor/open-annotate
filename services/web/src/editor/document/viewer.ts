@@ -13,7 +13,9 @@ import { type Bounds, overlaps, type Shape, type ShapeData } from "../canvas/geo
 import type { StageSize } from "../canvas/stage";
 import { shownAttributes } from "../required";
 import type { EditorState } from "../session";
-import type { Attribute, Label, ObjectClass } from "../types";
+import { placeAt, placesOf, refilled, type Table } from "../table/grid";
+import { isProposal, proposed, tightened } from "../table/propose";
+import type { Attribute, Label, ObjectClass, Payloads } from "../types";
 import { extentOf, offset, pageAt, pageOf, stack } from "./layout";
 import { OrderTool } from "./order";
 import type { Pages } from "./pages";
@@ -420,7 +422,12 @@ export class Viewer {
       };
       known = {
         read: (label) => (pageOf(label) === page ? this.read(label) : null),
-        write: (_, data) => here(data),
+        write: (label, data) =>
+          here(
+            label.kind === "table" && "cells" in data
+              ? this.followed(this.read(label) as Table, data, page)
+              : data,
+          ),
         fresh: here,
         attributes: (label, data) => this.withText(label, data, page),
       };
@@ -428,6 +435,46 @@ export class Viewer {
     }
     return known;
   }
+
+  // --- Tables ------------------------------------------------------------------------------------
+
+  /** The table that the page suggests for a box somebody drew around one. */
+  readonly tableIn = (box: Payloads["bbox"]): Table => {
+    const { page, words = [] } = this;
+    const ruled = this.pages.ruled(page);
+    const table = proposed(tightened(box, words, ruled), words, ruled);
+    return refilled(table, table, this.saidOn(page));
+  };
+
+  /**
+   * A table after a change: its texts follow the page, as long as nobody typed them. In another box
+   * it is proposed again, as long as nobody changed its lines or cells.
+   */
+  private followed(before: Table, after: Table, page: number): Table {
+    const said = this.saidOn(page);
+    const [words, ruled] = [this.pages.known(page) ?? [], this.pages.ruled(page)];
+    const isResized = before.w !== after.w || before.h !== after.h;
+    if (isResized && words.length && isProposal(before, words, ruled, said)) {
+      const { x, y, w, h, r } = after;
+      const next = proposed({ x, y, w, h, r: r ?? 0 }, words, ruled);
+      return refilled(next, next, said);
+    }
+    return refilled(before, after, said);
+  }
+
+  /** Says what a page has in each cell of a table: the words whose middle is in it, in one line. */
+  private readonly saidOn =
+    (page: number) =>
+    (table: Table): string[] => {
+      const places = placesOf(table);
+      const inside = new Map(table.cells.map((cell) => [cell, [] as Word[]]));
+      for (const word of this.pages.known(page) ?? []) {
+        const at = placeAt(table, middleOf(word.box));
+        const cell = at && places[at.row]?.[at.column];
+        if (cell) inside.get(cell)!.push(word);
+      }
+      return table.cells.map((cell) => textOf(inside.get(cell)!).replaceAll("\n", " "));
+    };
 
   /**
    * The text inside a shape belongs to the label when its class has a field for it. It follows

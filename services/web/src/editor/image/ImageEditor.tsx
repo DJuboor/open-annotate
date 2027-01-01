@@ -25,6 +25,7 @@ import {
   Suggestions,
   useRight,
 } from "../panels";
+import { TableDock, useTable } from "../table/TableDock";
 import type { Label, Payloads } from "../types";
 import { RestButton, RestCard, useFindRest, useIsFinding } from "./FindRest";
 import { GapsLeft, GapsSwitch } from "./GapsSwitch";
@@ -79,6 +80,7 @@ export default function ImageEditor() {
   const reveal = (label: Label) => board?.reveal([label.id]);
   const onRight = useRight(reveal, () => !!board?.takesEnter);
   const isPhone = useSmall();
+  const table = useTable(board);
   const oneByOne = useEditor((s) => s.oneByOne);
   const about = !oneByOne && (
     <Inspector
@@ -135,6 +137,9 @@ export default function ImageEditor() {
             <Light stage={board.stage} />
           </BoardBar>
         )
+      }
+      bottom={
+        board && table && !oneByOne && <TableDock key={table.label.id} board={board} {...table} />
       }
       panel={
         <>

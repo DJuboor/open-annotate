@@ -15,6 +15,7 @@ const KINDS: Record<string, string> = {
   polyline: "line",
   keypoints: "points",
   mask: "mask",
+  table: "table",
   cuboid: "cuboid",
   span: "text",
   segment: "time",

@@ -16,6 +16,7 @@ import {
   Spline,
   Square,
   SquareDashedMousePointer,
+  Table2,
 } from "lucide-react";
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
@@ -66,7 +67,8 @@ export function useBoard(
             tabIndex={-1}
             role="application"
             aria-label="Picture with labels. The list of labels on the right works with the keyboard."
-            onPointerDown={(e) => e.currentTarget.focus({ preventScroll: true })}
+            // Before the tools see it, because what they open may take the keyboard.
+            onPointerDownCapture={(e) => e.currentTarget.focus({ preventScroll: true })}
             className="absolute inset-0 touch-none select-none overflow-hidden bg-stage outline-none"
           />
         </WithMenu>
@@ -109,6 +111,7 @@ const TOOLS: { name: ToolName; icon: LucideIcon; label: string; keys: string }[]
   { name: "pan", icon: Hand, label: "Move the picture", keys: "h" },
   { name: "smart", icon: SquareDashedMousePointer, label: "Smart select", keys: "w" },
   { name: "box", icon: Square, label: "Box", keys: "b" },
+  { name: "table", icon: Table2, label: "Table", keys: "t" },
   { name: "polygon", icon: PenTool, label: "Outline", keys: "p" },
   { name: "line", icon: Spline, label: "Line", keys: "l" },
   { name: "keypoints", icon: PersonStanding, label: "Keypoints", keys: "k" },

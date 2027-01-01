@@ -34,11 +34,11 @@ export const titleOf = (thing: Thing | Attribute | Option): string =>
 
 /** KINDS_OF in the server's labels.py says the same, and refuses projects that do not fit. */
 export const KINDS_OF: Record<Modality, Kind[]> = {
-  image: ["bbox", "polygon", "mask", "polyline", "keypoints"],
+  image: ["bbox", "polygon", "mask", "polyline", "keypoints", "table"],
   video: ["bbox", "polygon", "mask", "polyline", "keypoints", "segment"],
   audio: ["segment"],
   text: ["span"],
-  document: ["bbox", "polygon", "polyline"],
+  document: ["bbox", "table", "polygon", "polyline"],
   chat: ["span"],
   pointcloud: ["cuboid"],
   series: ["segment"],

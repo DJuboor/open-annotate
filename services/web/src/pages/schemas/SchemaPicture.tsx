@@ -43,6 +43,7 @@ export function modalityOf(schema: Schema): Modality {
   if (chat) return "chat";
   if (marks("cuboid")) return "pointcloud";
   if (classes.some((c) => c.moments)) return "series";
+  if (marks("table")) return "document";
   if (marks("segment")) return "audio";
   if (marks("span")) return "text";
   return classes.some((c) => c.attributes?.some((a) => a.per_frame)) ? "video" : "image";

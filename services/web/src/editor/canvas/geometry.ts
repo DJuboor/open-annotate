@@ -102,7 +102,8 @@ export function toSegment(
 /** The lines a shape consists of: rings of a polygon, the path of a line. Closed ones repeat their start. */
 export function outlines(shape: Pick<Shape, "kind" | "data">): Point[][] {
   switch (shape.kind) {
-    case "bbox": {
+    case "bbox":
+    case "table": {
       const c = corners(shape.data as Payloads["bbox"]);
       return [[...c, c[0]]];
     }
@@ -147,7 +148,8 @@ export function moved<K extends Exclude<ShapeKind, "mask">>(
 export function moved(kind: ShapeKind, data: ShapeData, dx: number, dy: number): ShapeData {
   const by = (p: readonly [number, number]): Point => [round(p[0] + dx), round(p[1] + dy)];
   switch (kind) {
-    case "bbox": {
+    case "bbox":
+    case "table": {
       const b = data as Payloads["bbox"];
       return { ...b, x: round(b.x + dx), y: round(b.y + dy) };
     }

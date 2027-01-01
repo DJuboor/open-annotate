@@ -63,6 +63,14 @@ describe("readWords", () => {
     ]);
   });
 
+  it("keeps columns of a table apart that one command reaches with very wide spaces", () => {
+    const words = read(["beginText"], font, ["setCharSpacing", 60], at(10, 50), show("57"));
+    expect(words.map((w) => [w.text, w.box.x0, w.box.x1])).toEqual([
+      ["5", 10, 16],
+      ["7", 76, 82],
+    ]);
+  });
+
   it("applies the matrices of forms and filled fields, and forgets them after", () => {
     const words = read(
       font,

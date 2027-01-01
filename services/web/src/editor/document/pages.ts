@@ -10,6 +10,7 @@ import { prepare, prepared } from "../ahead";
 import { type Bounds, within } from "../canvas/geometry";
 import type { Workspace } from "../types";
 import { openPdf, pdfjs } from "./pdf";
+import { readRuled } from "./ruled";
 import { type Turns, turnBounds, turnWords } from "./turn";
 import { type Font, readWords, type Word } from "./words";
 
@@ -74,6 +75,7 @@ export class Pages {
   private readonly thumbs = new Map<number, Picture>();
   private readonly words = new Map<number, Promise<void>>();
   private readonly read = new Map<number, Word[]>();
+  private readonly lines = new Map<number, Bounds[]>();
   private readonly listeners = new Set<(change: Change, page: number) => void>();
   private wish: Wish = { scale: 1, seen: [], near: [], thumbs: [] };
   private running: { key: string; cancel: () => void } | null = null;
@@ -192,6 +194,10 @@ export class Pages {
     }
     const words = this.read.get(page);
     if (words) this.read.set(page, turnWords(words, [width, height], 1));
+    this.lines.set(
+      page,
+      this.ruled(page).map((line) => turnBounds(line, height)),
+    );
     this.tell("size", page);
   }
 
@@ -365,6 +371,11 @@ export class Pages {
     return this.read.get(page);
   }
 
+  /** The straight lines that are drawn on a page, once its words are known. */
+  ruled(page: number): readonly Bounds[] {
+    return this.lines.get(page) ?? [];
+  }
+
   /** Finds the words of a page. There are none on a scan. */
   wordsOf(page: number): Promise<void> {
     let words = this.words.get(page);
@@ -413,8 +424,14 @@ export class Pages {
       viewport.transform as never,
       [viewport.width, viewport.height],
     );
+    let lines = readRuled(commands, pdfjs.OPS, viewport.transform as never);
+    const [width, height] = sizeOf(proxy);
+    const quarters = this.turns[page] ?? 0;
+    for (let i = 0; i < quarters; i++)
+      lines = lines.map((line) => turnBounds(line, i % 2 ? width : height));
+    this.lines.set(page, lines);
     if (!this.whole.has(page)) this.tidy(page);
-    return turnWords(words, sizeOf(proxy), this.turns[page] ?? 0);
+    return turnWords(words, [width, height], quarters);
   }
 }
 

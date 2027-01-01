@@ -46,9 +46,10 @@ export function turnShape(data: ShapeData, [width, height]: Size, quarters: numb
   let next: ShapeData = data;
   if ("rings" in data) next = { ...data, rings: (data.rings as Point[][]).map(all) };
   else if ("points" in data) next = { ...data, points: all(data.points as Point[]) } as ShapeData;
-  else if ("w" in data && data.r) {
+  else if ("w" in data && (data.r || "cells" in data)) {
+    // The rows of a table stay its rows, so it cannot just change its width and height.
     const [x, y] = turnPoint(centerOf(data), height);
-    next = { ...data, x: x - data.w / 2, y: y - data.h / 2, r: (data.r + 90) % 360 };
+    next = { ...data, x: x - data.w / 2, y: y - data.h / 2, r: ((data.r ?? 0) + 90) % 360 };
   } else if ("w" in data) {
     const [x, y] = turnPoint([data.x, data.y + data.h], height);
     next = { ...data, x, y, w: data.h, h: data.w };

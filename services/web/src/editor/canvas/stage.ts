@@ -332,7 +332,8 @@ export class Stage {
       this.show({
         scale,
         x: x + (width - before.width) / 2,
-        y: y + (height - before.height) / 2,
+        // What people read on a page stays where it is when something opens or grows below it.
+        y: this.scrolls ? y : y + (height - before.height) / 2,
       });
     }
     // Resizing a canvas empties it, so waiting for the next frame would flicker.

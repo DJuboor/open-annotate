@@ -37,6 +37,10 @@ const READERS: Record<string, string> = {
   label_studio: "Label Studio, to go on there. Its labeling configuration comes along.",
   doccano: "doccano, to go on labeling there.",
   prodigy: "Prodigy, to go on labeling there.",
+  html_tables:
+    "Browsers, pandas and language models: each table as HTML and as CSV, and all of them with the boxes of their cells as JSON Lines.",
+  pubtables:
+    "Detectors of tables, such as Table Transformer: COCO with the rows, columns, headers and merged cells of each table, as in PubTables-1M.",
   classification:
     "Excel and other spreadsheets: a row for every item with its answers and the texts of its labels, and a row for each of them. For pandas, the answers as CSV and JSON Lines, and how many people gave each one.",
   ner_jsonl: "Your own scripts: each text with the start, end and label of its entities.",
@@ -86,6 +90,8 @@ const ORDER = [
   "nifti",
   "dicom_seg",
   "measurements",
+  "html_tables",
+  "pubtables",
   "coco",
   "yolo",
   "geojson",
@@ -173,9 +179,10 @@ export function fitOf(format: Format, project: Project): "all" | "some" | "none"
   return held === 0 ? "none" : isWhole ? "all" : "some";
 }
 
-/** Whether labels of a class are words or times, or have a field for text. */
+/** Whether labels of a class are words, tables or times, or have a field for text. */
 const hasWords = ({ kinds, attributes = [] }: ObjectClass): boolean =>
-  kinds.some((k) => k === "span" || k === "segment") || attributes.some((a) => a.type === "text");
+  kinds.some((k) => k === "span" || k === "segment" || k === "table") ||
+  attributes.some((a) => a.type === "text");
 
 /** Whether a format takes what a project labels: a single X-ray also goes where pictures go. */
 export const isFor = (format: Format, project: Project): boolean =>
@@ -258,6 +265,8 @@ const PURPOSES: { name: string; formats: string[] }[] = [
   { name: "Grade answers", formats: ["rubric", "healthbench"] },
   { name: "Train with rubrics", formats: ["verl", "rubrics_as_rewards"] },
   { name: "Train a detector", formats: ["coco", "yolo", "kitti", "voc", "csv"] },
+  { name: "Get the tables", formats: ["html_tables"] },
+  { name: "Train a model that reads tables", formats: ["pubtables"] },
   { name: "Segment scans", formats: ["nifti"] },
   { name: "Send back to the hospital", formats: ["dicom_seg"] },
   { name: "Outline every pixel", formats: ["masks", "coco_panoptic"] },
@@ -281,6 +290,7 @@ const PURPOSES: { name: string; formats: string[] }[] = [
 /** What trains with these reads the labels and the files from one folder. */
 const BESIDE = [
   "coco",
+  "pubtables",
   "yolo",
   "kitti",
   "voc",
@@ -318,6 +328,7 @@ const MARKS: Record<string, [string, string]> = {
   mask: ["mask", "masks"],
   polyline: ["line", "lines"],
   keypoints: ["skeleton", "skeletons"],
+  table: ["table", "tables"],
   cuboid: ["3D box", "3D boxes"],
   span: ["marked text", "marked texts"],
   segment: ["segment", "segments"],
@@ -417,6 +428,8 @@ export function loadCode(format: string, files: string[], modality: Modality): s
       const file = first(".csv");
       return file ? `import pandas as pd\n\nlabels = pd.read_csv(${file})` : null;
     }
+    case "html_tables":
+      return `import pandas as pd\n\ntables = pd.read_html(${first(".html")})`;
     case "spacy":
       return `python -m spacy convert ${first(".json") ?? "labels/labels.json"} labels/`;
     case "events": {

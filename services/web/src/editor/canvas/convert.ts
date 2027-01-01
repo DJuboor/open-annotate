@@ -34,6 +34,7 @@ export function boundsOf({ kind, data }: Form): Bounds {
     case "mask":
       return measure(data as Mask).bounds;
     case "bbox":
+    case "table":
       return around(corners(data as Payloads["bbox"]));
     case "polygon":
       return around((data as Payloads["polygon"]).rings.flat());

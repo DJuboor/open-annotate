@@ -13,6 +13,7 @@ const ALIKE: [Kind[], string][] = [
   [["bbox", "polygon", "mask"], "how much of the area they cover is the same"],
   [["span"], "how much of the marked text is the same"],
   [["segment"], "how much of the marked time is the same"],
+  [["table"], "how many rows, columns and cells are the same"],
   [["cuboid"], "how much of the space inside the boxes is the same"],
   [["keypoints"], "how close the points are to each other"],
   [["polyline"], "how close the lines are to each other"],

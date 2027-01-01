@@ -10,6 +10,7 @@ import { linkHint } from "../Hint";
 import { takeBack } from "../panels/remarks";
 import { thingsIn } from "../same";
 import type { EditorSession, EditorState } from "../session";
+import { tableFrom } from "../table/grid";
 import {
   isSuggestion,
   isTrack,
@@ -118,7 +119,7 @@ export const IMAGE: Projection = {
 };
 
 export const isShape = (kind: Kind): kind is ShapeKind =>
-  ["bbox", "polygon", "polyline", "keypoints", "mask"].includes(kind);
+  ["bbox", "polygon", "polyline", "keypoints", "mask", "table"].includes(kind);
 
 /** What each key would do now, in the words of a button. */
 export interface Buttons {
@@ -174,6 +175,16 @@ export interface Tool {
   readonly buttons?: Buttons;
   /** Draws what is not a label yet. */
   paint(ctx: CanvasRenderingContext2D, view: View, size: StageSize): void;
+}
+
+/** Changes what is in the one label that is selected, such as the lines and cells of a table. */
+export interface Parts extends Tool {
+  /** What can be done with the label, or null when it has no parts. */
+  readonly advice: string | null;
+  /** Whether a press here is for it, whichever tool is in hand. */
+  takes(event: StageEvent): boolean;
+  /** Whether a finger that moves from here changes something, and does not move the picture. */
+  drags(event: StageEvent): boolean;
 }
 
 export type ToolName =
@@ -234,6 +245,8 @@ export class Board implements Controls {
   shapes: readonly Shape[] = [];
   readonly tools = new Map<ToolName, Tool>();
   readonly select: SelectTool;
+  /** For labels that have parts. */
+  parts: Parts | null = null;
   /** Whether anything can be drawn. Where people only answer questions, a drag moves the picture. */
   readonly draws: boolean;
   /** Where the pointer is, in pixels of the picture; null when it is somewhere else. */
@@ -260,7 +273,8 @@ export class Board implements Controls {
   private shift: { ids: ReadonlySet<string>; dx: number; dy: number } | null = null;
   /** The tool that got the button going down, until it goes up again. */
   private holding: Tool | null = null;
-  private held = { mod: false };
+  /** The tool that the pointer is over something for, while another one is in hand. */
+  private near: Tool | null = null;
   private readonly stop: (() => void)[] = [];
 
   constructor(
@@ -304,6 +318,7 @@ export class Board implements Controls {
     this.select = new SelectTool(this);
     this.tools.set("select", this.select);
     this.tools.set("box", new BoxTool(this));
+    this.tools.set("table", new BoxTool(this, (box) => tableFrom(box)));
     this.tools.set("polygon", new OutlineTool(this, "polygon"));
     this.tools.set("line", new OutlineTool(this, "polyline"));
     this.tools.set("keypoints", new KeypointTool(this));
@@ -519,10 +534,12 @@ export class Board implements Controls {
   /**
    * Whether a selected label is only that because it was drawn or corrected last, with the tool for
    * the next one in hand. It has no handles then, and a press beside it draws, however close it is.
-   * Fingers and labels that move from frame to frame keep their handles, and a mask is painted on.
+   * Fingers and labels that move from frame to frame keep their handles, and a mask or a table is
+   * worked on right away.
    */
   isDone(id: string): boolean {
-    const isMask = this.session.state.labels.get(id)?.kind === "mask";
+    const kind = this.session.state.labels.get(id)?.kind;
+    const isMask = kind === "mask" || kind === "table";
     const { dragsSelected } = this.options;
     return this.session.isDone(id) && !isMask && !dragsSelected && !this.state.touch;
   }
@@ -878,7 +895,8 @@ export class Board implements Controls {
     const { readOnly, linking, linkMode } = this.session.state;
     const { acting: tool, state } = this;
     const click = state.touch ? "Tap" : "Click";
-    const hint = readOnly ? "" : linkMode ? linkHint(linkMode, !!linking, click) : tool.hint;
+    const own = tool.busy ? tool.hint : (this.parts?.advice ?? tool.hint);
+    const hint = readOnly ? "" : linkMode ? linkHint(linkMode, !!linking, click) : own;
     const buttons = (!readOnly && tool.buttons) || NO_BUTTONS;
     const next = { hint, busy: tool !== this.select && tool.busy, alt: state.alt && !!buttons.alt };
     const same = (["finish", "skip", "alt"] as const).every(
@@ -897,9 +915,12 @@ export class Board implements Controls {
    */
   private toolAt(event: StageEvent): Tool {
     const { tool } = this;
-    if (tool.busy || tool === this.select) return tool;
-    if (event.mod || this.session.state.linkMode) return this.select;
+    if (tool.busy) return tool;
+    const { linkMode } = this.session.state;
     const corrects = this.select.grabs(event);
+    if (!event.mod && !linkMode && !corrects && this.parts?.takes(event)) return this.parts;
+    if (tool === this.select) return tool;
+    if (event.mod || linkMode) return this.select;
     const { selected } = this;
     // With a finger, one more tap to change the tool is one too many.
     const drags =
@@ -915,6 +936,12 @@ export class Board implements Controls {
     return corrects && !passes ? this.select : tool;
   }
 
+  /** The same, also for people who only look: they can choose a label, and what is in it. */
+  private toolFrom(event: StageEvent): Tool {
+    if (!this.session.state.readOnly) return this.toolAt(event);
+    return this.parts?.takes(event) ? this.parts : this.select;
+  }
+
   get panning(): boolean {
     return this.state.tool === "pan" || !(this.draws || this.state.touch);
   }
@@ -923,6 +950,7 @@ export class Board implements Controls {
   scrollsAt(event: StageEvent): boolean {
     if (this.session.state.readOnly || !this.draws) return true;
     if (!(this.stage.scrolls || this.options.hasSlices) || this.tool !== this.select) return false;
+    if (this.parts?.takes(event)) return !this.select.grabs(event) && !this.parts.drags(event);
     const { selected } = this.session.state;
     return !this.select.grabs(event) && !this.under(event.point).some((s) => selected.has(s.id));
   }
@@ -933,7 +961,7 @@ export class Board implements Controls {
 
   get cursor(): string {
     if (this.session.state.readOnly) return this.session.state.hovered ? "pointer" : "default";
-    return (this.holding ?? (this.held.mod ? this.select : this.tool)).cursor;
+    return (this.holding ?? this.near ?? this.tool).cursor;
   }
 
   /** Whether a right click here opens the menu for the selected labels. */
@@ -955,7 +983,7 @@ export class Board implements Controls {
       this.session.select(under[0] ? [under[0].id] : []);
       return this.tell();
     }
-    this.holding = this.session.state.readOnly ? this.select : this.toolAt(event);
+    this.holding = this.toolFrom(event);
     this.holding.down(event);
     this.tell();
   }
@@ -963,8 +991,8 @@ export class Board implements Controls {
   move(given: StageEvent, held: boolean): void {
     const event = this.state.alt ? { ...given, alt: true } : given;
     this.pointer = event.point;
-    const tool = held ? this.holding : this.toolAt(event);
-    this.held.mod = !held && tool === this.select && this.tool !== this.select;
+    const tool = held ? this.holding : this.toolFrom(event);
+    this.near = held || tool === this.tool ? null : tool;
     tool?.move(event, held);
     this.stage.redraw("overlay");
   }
@@ -979,7 +1007,7 @@ export class Board implements Controls {
   }
 
   double(event: StageEvent): void {
-    this.toolAt(event).double?.(event);
+    this.toolFrom(event).double?.(event);
     this.tell();
   }
 
@@ -987,7 +1015,8 @@ export class Board implements Controls {
     this.pointer = null;
     this.holding?.release?.();
     this.holding = null;
-    this.held.mod = false;
+    this.near = null;
+    this.parts?.cancel();
     this.select.cancel();
     this.session.hover(null);
     this.tell();
@@ -1152,8 +1181,10 @@ export class Board implements Controls {
       if (under && !marked.includes(under)) marked.push(under);
       if (marked.length <= 40) for (const shape of marked) drawName(ctx, shape, view, size);
     }
+    this.parts?.paint(ctx, view, size);
     if (!this.session.state.readOnly) {
-      if (this.tool !== this.select) this.tool.paint(ctx, view, size);
+      const isOnParts = !!this.parts && this.near === this.parts;
+      if (this.tool !== this.select && !isOnParts) this.tool.paint(ctx, view, size);
       this.select.paint(ctx, view, size);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1172,7 +1203,7 @@ export class Board implements Controls {
     if (this.session.state.readOnly) return;
     if (!pointer) return;
     const { places } = tool;
-    if (tool.busy || tool.goesOn || this.held.mod || this.state.touch) {
+    if (tool.busy || tool.goesOn || this.near || this.state.touch) {
       if (places) tag(ctx, view, size, pointer, places);
       return;
     }

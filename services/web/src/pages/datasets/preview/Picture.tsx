@@ -12,7 +12,7 @@ export interface Drawn {
   schema: Schemas["LabelSchema"];
 }
 
-const DRAWN = new Set(["bbox", "polygon", "polyline", "keypoints", "mask"]);
+const DRAWN = new Set(["bbox", "polygon", "polyline", "keypoints", "mask", "table"]);
 /** Browsers show no canvas much larger than this. */
 const MOST_PIXELS = 16_000_000;
 

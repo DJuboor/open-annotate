@@ -277,7 +277,7 @@ function Marked({
             strokeWidth: 2,
             vectorEffect: "non-scaling-stroke" as const,
           };
-          if (a.kind === "bbox") {
+          if (a.kind === "bbox" || a.kind === "table") {
             const b = a.data as Record<"x" | "y" | "w" | "h", number> & { r?: number };
             const turn = b.r ? `rotate(${b.r} ${b.x + b.w / 2} ${b.y + b.h / 2})` : undefined;
             return (

@@ -1,4 +1,5 @@
 /** Drawing shapes on a canvas, and finding the one under the pointer. */
+import { edgesOf, onPage, placesOf } from "../table/grid";
 import type { Payloads } from "../types";
 import {
   areaOfRing,
@@ -40,6 +41,8 @@ interface Form {
   readonly bounds: Bounds;
   readonly area: number;
   readonly path: Path2D;
+  /** The lines inside of a table, and the cells that are headers. */
+  readonly grid?: { lines: Path2D; headers: Path2D };
 }
 const forms = new WeakMap<ShapeData, Form>();
 
@@ -95,6 +98,12 @@ function trace({ kind, data, skeleton }: Pick<Shape, "kind" | "data" | "skeleton
       const points = corners(box);
       return { bounds: around(points), area: box.w * box.h, path: pathOf([points], true) };
     }
+    case "table": {
+      const table = data as Payloads["table"];
+      const points = corners(table);
+      const [bounds, area] = [around(points), table.w * table.h];
+      return { bounds, area, path: pathOf([points], true), grid: gridOf(table) };
+    }
     case "polygon": {
       const { rings } = data as Payloads["polygon"];
       const bounds = around(rings.flat());
@@ -120,6 +129,23 @@ function trace({ kind, data, skeleton }: Pick<Shape, "kind" | "data" | "skeleton
       return { bounds: around(Object.values(points)), area: 0, path: pathOf(lines, false) };
     }
   }
+}
+
+/** Lines stop where a cell goes over them. */
+function gridOf(table: Payloads["table"]): Form["grid"] {
+  const places = placesOf(table);
+  const [rows, columns] = [edgesOf(table, "row"), edgesOf(table, "column")];
+  const at = (row: number, column: number) => onPage(table, [columns[column]!, rows[row]!]);
+  const lines: Point[][] = [];
+  const headers: Point[][] = [];
+  places.forEach((cells, r) => {
+    cells.forEach((cell, c) => {
+      if (places[r + 1] && places[r + 1]![c] !== cell) lines.push([at(r + 1, c), at(r + 1, c + 1)]);
+      if (cells[c + 1] && cells[c + 1] !== cell) lines.push([at(r, c + 1), at(r + 1, c + 1)]);
+      if (cell?.header) headers.push([at(r, c), at(r, c + 1), at(r + 1, c + 1), at(r + 1, c)]);
+    });
+  });
+  return { lines: pathOf(lines, false), headers: pathOf(headers, true) };
 }
 
 /** The part of the picture that is on screen. */
@@ -184,7 +210,7 @@ export function drawShapes(
       complete = false;
       continue;
     }
-    const { bounds, path } = formOf(shape);
+    const { bounds, path, grid } = formOf(shape);
     if (!overlaps(bounds, seen)) continue;
     const { kind, color, look: made } = shape;
     ctx.fillStyle = color;
@@ -200,12 +226,12 @@ export function drawShapes(
       ctx.setLineDash(lines[line]);
       ctx.lineCap = line === "ghost" ? "round" : "butt"; // a round line of no length is a dot
     }
-    const area = kind === "bbox" || kind === "polygon" || kind === "mask";
+    const area = kind !== "polyline" && kind !== "keypoints";
     if (area && made !== "ghost" && look.fill > 0) {
       ctx.globalAlpha = kind === "mask" ? Math.min(1, look.fill * 3) : look.fill;
       if (kind === "bbox" && !(shape.data as Payloads["bbox"]).r)
         ctx.fillRect(bounds.x0, bounds.y0, w, h);
-      else ctx.fill(path, "evenodd");
+      else ctx.fill(grid?.headers ?? path, "evenodd"); // what a table says has to stay readable
       ctx.globalAlpha = 1;
     }
     if (shape.crowd) drawHatch(ctx, shape, hatch);
@@ -229,7 +255,9 @@ export function drawShapes(
     }
     ctx.lineWidth = width * px;
     outline();
-    if (kind === "bbox") drawFront(ctx, shape.data as Payloads["bbox"], color, px);
+    if (grid) drawLines(ctx, grid.lines, px);
+    if (kind === "bbox" || kind === "table")
+      drawFront(ctx, shape.data as Payloads["bbox"], color, px);
     if (kind === "keypoints") {
       drawLimbs(ctx, shape, width * px);
       ctx.setLineDash([]);
@@ -244,6 +272,12 @@ export function drawShapes(
     for (const shape of shapes) if (isKnown(shape)) drawName(ctx, shape, view, size, taken);
   }
   return complete;
+}
+
+/** The lines of a table, which is how people see that they are between the words. */
+function drawLines(ctx: CanvasRenderingContext2D, lines: Path2D, px: number): void {
+  ctx.lineWidth = px;
+  ctx.stroke(lines);
 }
 
 const hatches = new Map<string, CanvasPattern>();
@@ -373,7 +407,7 @@ export function drawMarked(
   if (!line && how.fill > 0) {
     ctx.fillStyle = shape.color;
     ctx.globalAlpha = how.fill;
-    ctx.fill(path, "evenodd");
+    ctx.fill(form.grid?.headers ?? path, "evenodd");
     ctx.globalAlpha = 1;
   }
   if (shape.crowd) drawHatch(ctx, shape, 1 / (view.scale * ratio));
@@ -386,7 +420,8 @@ export function drawMarked(
   ctx.strokeStyle = shape.color;
   ctx.lineWidth = (line ? 3 : 2) * px;
   ctx.stroke(path);
-  if (shape.kind === "bbox") drawFront(ctx, shape.data, shape.color, px);
+  if (form.grid) drawLines(ctx, form.grid.lines, px);
+  if (shape.kind === "bbox" || shape.kind === "table") drawFront(ctx, shape.data, shape.color, px);
   if (shape.kind !== "keypoints") return;
   drawLimbs(ctx, shape, 3 * px);
   const { x0, y0, x1, y1 } = form.bounds;

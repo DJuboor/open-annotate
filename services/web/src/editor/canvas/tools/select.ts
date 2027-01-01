@@ -3,6 +3,7 @@
  * draws a frame that selects everything inside. That way nobody moves a label by accident. Joints
  * are the exception, because one that is small and in the way is meant when somebody drags it.
  */
+import { fitted } from "../../table/grid";
 import type { Payloads } from "../../types";
 import type { Board, Buttons, Tool } from "../board";
 import {
@@ -89,7 +90,8 @@ export class SelectTool implements Tool {
     const arrows = playKeys || hasSlices ? "Alt+arrow keys" : "Arrow keys";
     if (only === "polygon" || only === "polyline")
       return "Drag a point to move it, or an edge to add one. Alt+click removes a point";
-    if (only === "bbox") return `Drag an edge to resize, inside to move. ${arrows} move by a pixel`;
+    if (only === "bbox" || only === "table")
+      return `Drag an edge to resize, inside to move. ${arrows} move by a pixel`;
     if (only === "keypoints")
       return "Drag a point to move it. Right-click or Alt+click it when it is hidden";
     return chosen.length ? `Drag to move. ${arrows} move by a pixel` : "";
@@ -171,8 +173,9 @@ export class SelectTool implements Tool {
     if (!shape || readOnly || linkMode) return null;
     const near = ([x, y]: Point) => Math.hypot(x - point[0], y - point[1]) < reach;
     switch (shape.kind) {
-      case "bbox": {
-        const box = shape.data;
+      case "bbox":
+      case "table": {
+        const box: Payloads["bbox"] = shape.data;
         const turns = this.board.tool === this && this.canTurn(box);
         if (turns && near(this.turner(box))) return { type: "turn" };
         // A small box can still be moved: inside it, the handles leave room in the middle.
@@ -247,7 +250,8 @@ export class SelectTool implements Tool {
       return id === null ? null : { shape, grip: { type: "joint", id } };
     }
     // A finger is too large to mean an edge by it.
-    if (shape.kind !== "bbox" || event.touch || this.isOnSelected(event, under)) return null;
+    const isBox = shape.kind === "bbox" || shape.kind === "table";
+    if (!isBox || event.touch || this.isOnSelected(event, under)) return null;
     const grip = this.gripAt(event, shape);
     return grip?.type === "side" ? { shape, grip } : null;
   }
@@ -387,11 +391,11 @@ export class SelectTool implements Tool {
     const to = board.snapped([x + off[0], y + off[1]], shape.id);
     this.dragged = grip.type === "turn" ? null : to;
     switch (grip.type) {
-      case "side":
-        return resized(shape.data as Payloads["bbox"], grip.handle, to, {
-          ratio: event.shift,
-          center: event.alt,
-        });
+      case "side": {
+        const how = { ratio: event.shift, center: event.alt };
+        const box = resized(shape.data as Payloads["bbox"], grip.handle, to, how);
+        return shape.kind === "table" ? fitted(shape.data, box) : box;
+      }
       case "turn": {
         const box = shape.data as Payloads["bbox"];
         const [cx, cy] = centerOf(box);
@@ -513,8 +517,8 @@ export class SelectTool implements Tool {
     const large = board.state.touch && Math.min(x1 - x0, y1 - y0) * view.scale > 48;
     const handle = (at: Point, options?: Parameters<typeof drawHandle>[4]) =>
       drawHandle(ctx, view, size.ratio, at, { hollow: shape.between, large, ...options });
-    if (shape.kind === "bbox") {
-      const box = shape.data;
+    if (shape.kind === "bbox" || shape.kind === "table") {
+      const box: Payloads["bbox"] = shape.data;
       if (this.canTurn(box) && board.tool === this) {
         const top = handleAt(box, [0, -1]);
         const at = this.turner(box);
