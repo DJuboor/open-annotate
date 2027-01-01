@@ -13,6 +13,9 @@ const TO_TRY: [title: string, project: string, page: string][] = [
   ["Outline organs in a CT scan", "Organs in CT scans", "label"],
   ["Fit boxes in a 3D scan", "Street in 3D", "label"],
   ["Cut a robot’s work into steps", "A robot picks up a brick", "label"],
+  ["Correct a page that a model read", "Pages of papers", "label"],
+  ["Box the calls of birds", "Birds in a forest", "label"],
+  ["Cut a sentence into words and sounds", "Words and sounds", "label"],
   ["Compare two answers", "Assistant answers", "label"],
   ["Write a rubric for a question", "Write rubrics", "label"],
   ["Talk with two models", "Talk with the new assistant", "label"],
@@ -41,7 +44,7 @@ export function ToTry() {
             </Button>
           }
         >
-          <ul className="scroll-x -mx-4 grid auto-cols-[minmax(9rem,1fr)] grid-flow-col gap-4 px-4 pb-1 sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0">
+          <ul className="scroll-x -mx-4 grid auto-cols-[9rem] grid-flow-col gap-4 px-4 pb-1 sm:-mx-8 sm:px-8 lg:mx-0 lg:grid-flow-row lg:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] lg:gap-y-6 lg:overflow-visible lg:px-0">
             {tiles.map(({ title, to, looks, modality }) => (
               <li key={title} className="group relative">
                 <Cover
