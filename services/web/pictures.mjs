@@ -148,6 +148,15 @@ const PICTURES = [
   { name: "label-audio", page: "/tasks/{Voices}/fire-at-the-haystack.mp3" },
   { name: "label-calls", page: "/tasks/{Birds}/forest-4.mp3", size: windowOf(1180, 700) },
   {
+    name: "label-sounds",
+    page: "/tasks/{Words and sounds}/looked-again.flac",
+    size: windowOf(1180, 760),
+    async steps({ page }) {
+      await page.keyboard.press("Shift+P"); // pitch
+      await page.keyboard.press("Shift+O"); // formants
+    },
+  },
+  {
     name: "label-time-series",
     page: "/tasks/{Heartbeats}/ecg-233.hea",
     dark: true,

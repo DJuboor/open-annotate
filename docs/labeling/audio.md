@@ -93,6 +93,10 @@ loaded, from the original file.
 
 ## Sentences, words and sounds
 
+![A sentence under its spectrogram, with pitch and formants drawn in: below it its words, and below those the sounds in the signs of the IPA.](../images/label-sounds.webp)
+
+*Recording: David Mecionis for LibriVox, from [LibriSpeech](https://www.openslr.org/12/), CC BY 4.0*
+
 For describing a language, a class lies in another one: words in sentences, sounds in words. Each has
 a layer of its own below the wave, the upper above the lower, one speaker after the other. A tone or a
 click is a **moment**, which has a time and no length.
@@ -109,8 +113,9 @@ classes of your own, **Lies in** in the label schema says where one belongs.
    line below it, one <kbd>Enter</kbd> away.
 2. Press <kbd>Y</kbd>. The sentence gets its words, at the times that a model heard them or in even
    parts. While you type, hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) with it.
-3. Press <kbd>Y</kbd> again on a word. It gets its sounds: tʰ and t͡ʃ are one each. In a project whose words
-   are divided into parts such as wui-ri=la, it gets those.
+3. Press <kbd>Y</kbd> again on a word. It gets a sound for each sign: tʰ and t͡ʃ are one each. From a word
+   in normal spelling, such as "ride", it makes one for each letter, to write over with what you hear. In a
+   project whose words are divided into parts such as wui-ri=la, it gets those.
 4. Press <kbd>↓</kbd> and <kbd>↑</kbd> for the next and the previous one in the same layer, and
    <kbd>Shift</kbd> with them for the layer below or above. <kbd>K</kbd> plays the one you are at.
 5. Move the edges, with the mouse or with <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>V</kbd> and <kbd>B</kbd>.
