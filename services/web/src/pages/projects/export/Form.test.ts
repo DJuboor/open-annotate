@@ -1,9 +1,11 @@
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { describe, type Files, optionsOf, USUAL } from "./Form";
 import type { Format } from "./formats";
 
 vi.mock("@/shell/me", () => ({}));
+
+afterEach(() => void vi.useRealTimers());
 
 const files = (bytes: number, isHere = true): Files => ({
   items: 907,
@@ -16,6 +18,7 @@ const has = (id: string, about: Files | null, media: boolean | null = null) =>
   optionsOf({ ...USUAL, media }, { id } as Format, about).include_media;
 
 test("days and classes are sent as moments and ids, and told in the list of exports", () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 30, 12) }); // days of another year are told with it
   const wanted = { ...USUAL, days: "2026-12-01..2026-12-27", classes: ["car", "bus"] };
   const options = optionsOf(wanted, { id: "coco" } as Format, null);
   expect(options.finished_since).toBe(new Date(2026, 11, 1).toISOString());
