@@ -26,11 +26,24 @@ const SIZES = [0.6, 1, 1.6, 2.5, 4];
 /** Names with a letter at the end that says the direction, such as acc_x or Gyro Z (deg/s). */
 const DIRECTION = /^(.*?)([xyz])(\W*|_(?:axis|dir))$/i;
 
+/** What a joint was told to do, which lies over what it did: lerobot.py names them so. */
+const COMMANDED = " commanded";
+
 /** Which channels lie over each other at first: x, y and z of the same sensor. */
 export function together(channels: readonly Channel[]): number[][] {
   const lanes: number[][] = [];
+  const pairs = new Set<number[]>();
   const open = new Map<string, number[]>();
+  const by = new Map(channels.map((c, i) => [c.name, i]));
   channels.forEach(({ name, unit, clock }, i) => {
+    const told = by.get(name + COMMANDED);
+    if (told !== undefined) {
+      const pair = [i, told];
+      pairs.add(pair);
+      lanes.push(pair);
+      return;
+    }
+    if (name.endsWith(COMMANDED) && by.has(name.slice(0, -COMMANDED.length))) return;
     const [, before, letter, after] = DIRECTION.exec(name) ?? [];
     const key = letter && `${before}|${after}|${unit}|${clock}`.toLowerCase();
     const lane = key ? open.get(key) : undefined;
@@ -41,7 +54,9 @@ export function together(channels: readonly Channel[]): number[][] {
     }
   });
   // Without all three it was no direction, such as "flux" and "fluz".
-  return lanes.flatMap((lane) => (lane.length === 2 ? lane.map((i) => [i]) : [lane]));
+  return lanes.flatMap((lane) =>
+    lane.length === 2 && !pairs.has(lane) ? lane.map((i) => [i]) : [lane],
+  );
 }
 
 /** The lanes of a recording. What the look does not know comes last, as it is at first. */

@@ -12,8 +12,8 @@ import { nextBegins, stepClass } from "./cut";
 import { usePlot, usePlotState } from "./usePlot";
 
 const LEAST = 96; // pixels of height
-const CHANNELS = 190; // pixels that stay for what is below
-const SHARE = { wide: 0.46, small: 0.34 }; // of the height of the editor at first
+const CHANNELS = 170; // pixels that stay for what is below
+const SHARE = { wide: 0.46, small: 0.42 }; // of the height of the editor at first
 const STEP = 24; // pixels by which an arrow key changes the height
 const place = (projectId: string) => `oa-cameras-${projectId}`;
 
@@ -35,7 +35,9 @@ export function CameraBand({ small }: { small: boolean }) {
   if (!cameras) return null;
   return (
     <>
-      <Sized>{small ? <Swiped cameras={cameras} /> : <Together cameras={cameras} />}</Sized>
+      <Sized shapes={small ? [] : shapesOf(cameras)}>
+        {small ? <Swiped cameras={cameras} /> : <Together cameras={cameras} />}
+      </Sized>
       <Controls cameras={cameras} small={small} />
       <PlayKeys cameras={cameras} />
     </>
@@ -44,19 +46,26 @@ export function CameraBand({ small }: { small: boolean }) {
 
 // --- How high they are ---------------------------------------------------------------------------
 
+const shapesOf = ({ all }: Cameras) => all.map(({ canvas }) => canvas.width / canvas.height);
+
 /** Gives the cameras their height, which people drag at the lower edge. */
-function Sized({ children }: { children: React.ReactNode }) {
+function Sized({ shapes, children }: { shapes: number[]; children: React.ReactNode }) {
   const { id } = useEditor((s) => s.workspace.project);
   const box = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(0);
+  const [{ room, width }, setRoom] = useState({ room: 0, width: 0 });
   const [wanted, setWanted] = useState(() => Number(localStorage.getItem(place(id))) || null);
   const isNarrow = room > 0 && window.matchMedia("(max-width: 767px)").matches;
   const most = Math.max(LEAST, room - CHANNELS);
-  const first = room * (isNarrow ? SHARE.small : SHARE.wide);
+  const share = Math.max(LEAST, room * (isNarrow ? SHARE.small : SHARE.wide));
+  // Four cameras in a row need less than that, and the channels get the rest.
+  const tops = shapes.length && width ? arrange(shapes, width, share).map((p) => p.top) : [0];
+  const first = share - 2 * Math.min(...tops);
   const height = Math.round(Math.max(LEAST, Math.min(most, wanted ?? first)));
   useEffect(() => {
     const parent = box.current!.parentElement!;
-    const size = new ResizeObserver(() => setRoom(parent.clientHeight));
+    const size = new ResizeObserver(() =>
+      setRoom({ room: parent.clientHeight, width: parent.clientWidth }),
+    );
     size.observe(parent);
     return () => size.disconnect();
   }, []);
@@ -125,8 +134,7 @@ function Together({ cameras }: { cameras: Cameras }) {
     observer.observe(current!);
     return () => observer.disconnect();
   }, []);
-  const shapes = cameras.all.map(({ canvas }) => canvas.width / canvas.height);
-  const places = size.width ? arrange(shapes, size.width, size.height, large) : [];
+  const places = size.width ? arrange(shapesOf(cameras), size.width, size.height, large) : [];
   return (
     <div ref={box} className="absolute inset-0">
       {places.map(({ left, top, width, height }, i) => {
@@ -178,13 +186,8 @@ function Swiped({ cameras }: { cameras: Cameras }) {
         className="flex h-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
       >
         {cameras.all.map((camera, i) => (
-          <div key={i} className="relative grid size-full shrink-0 snap-center place-items-center">
-            <div
-              style={{ aspectRatio: `${camera.canvas.width} / ${camera.canvas.height}` }}
-              className="relative h-full max-w-full"
-            >
-              <Picture cameras={cameras} camera={camera} i={i} />
-            </div>
+          <div key={i} className="size-full shrink-0 snap-center">
+            <Picture cameras={cameras} camera={camera} i={i} />
           </div>
         ))}
       </div>
@@ -223,13 +226,23 @@ function Picture({ cameras, camera, i }: { cameras: Cameras; camera: Camera; i: 
   const failed = useStore(cameras.store, (s) => s.failed[i]);
   useEffect(() => {
     const { canvas } = camera;
-    canvas.style.cssText = "display:block;width:100%;height:100%";
+    canvas.style.cssText = "display:block;width:100%;height:100%;object-fit:contain";
     box.current!.prepend(canvas);
-    return () => canvas.remove();
+    // Some browsers play only what is part of the page.
+    const video = camera.player?.video;
+    if (video) {
+      video.className = "pointer-events-none absolute bottom-0 left-0 size-px opacity-0";
+      video.ariaHidden = "true";
+      canvas.after(video);
+    }
+    return () => {
+      canvas.remove();
+      video?.remove();
+    };
   }, [camera]);
   const why = whyEmpty(camera, missing, (ms) => plot.scale.at(ms, 100));
   return (
-    <div ref={box} className="relative size-full overflow-hidden bg-black text-left">
+    <div ref={box} className="relative size-full overflow-hidden text-left">
       {(why || failed) && (
         <div className="absolute inset-0 grid place-items-center bg-sunken p-3 text-center text-caption text-ink-2">
           {why ?? (
@@ -247,15 +260,12 @@ function Picture({ cameras, camera, i }: { cameras: Cameras; camera: Camera; i: 
   );
 }
 
-function whyEmpty(
-  { view, player, timeOf, count }: Camera,
-  missing: Missing,
-  at: (ms: number) => string,
-): string | null {
+function whyEmpty(camera: Camera, missing: Missing, at: (ms: number) => string): string | null {
+  const { view } = camera;
   if (view.error) return view.error;
-  if (!player) return "This video is still being prepared. Open the task again in a moment.";
+  if (!camera.player) return "This video is still being prepared. Open the task again in a moment.";
   if (missing === "before") return `Begins to film at ${at(view.at_ms ?? 0)}`;
-  if (missing === "after") return `Stopped filming at ${at(timeOf(count))}`;
+  if (missing === "after") return `Stopped filming at ${at(camera.timeOf(camera.count))}`;
   return null;
 }
 

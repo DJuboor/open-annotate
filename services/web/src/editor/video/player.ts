@@ -250,6 +250,14 @@ export class Player {
   };
 
   /**
+   * Shows what plays at this moment. When a video starts, Chromium tells of its first frames only
+   * after a quarter of a second, in which the cameras of a recording would stand still.
+   */
+  look(): void {
+    if (this.state.playing && this.target === null) this.take(0, true);
+  }
+
+  /**
    * When a picture belongs, if it says so. In Chromium it does. In Safari it always says 0, and in
    * Firefox whole seconds as if they were microseconds.
    */
@@ -262,7 +270,7 @@ export class Player {
    * Takes the frame out of the video and shows it.
    *
    * @param time When it starts, or a moment while it is shown, for pictures that do not say so.
-   * @param strict Only if it says that it is the one that the running seek is for.
+   * @param strict Only if it says when it belongs: for the running seek, or as one that is new.
    */
   private take(time: number, strict = false): void {
     let picture: VideoFrame | null = null;
@@ -280,7 +288,9 @@ export class Player {
     const expected =
       target !== null
         ? n === target || (this.landed && !strict)
-        : playing || (frame < 0 && n === (this.wanted ?? n));
+        : strict
+          ? n !== frame
+          : playing || (frame < 0 && n === (this.wanted ?? n));
     if (!expected) return picture?.close();
     const { loop, rate } = this.state;
     if (loop && playing && rate > 0 && target === null) {

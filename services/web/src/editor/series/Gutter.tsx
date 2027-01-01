@@ -26,7 +26,13 @@ export function Gutter({ tops, small }: { tops: number[]; small: boolean }) {
         if (top === undefined || bottom === undefined) return null;
         const names = lane.channels.map((c) => copy.channels[c]!.name).join(", ");
         const lines = lane.channels.map((c, n) => (
-          <Line key={c} copy={copy} channel={c} trace={lane.channels.length > 1 ? n : null} />
+          <Line
+            key={c}
+            copy={copy}
+            channel={c}
+            trace={lane.channels.length > 1 ? n : null}
+            above={n ? copy.channels[lane.channels[0]!]!.name : undefined}
+          />
         ));
         return small ? (
           <div
@@ -64,8 +70,20 @@ export function Gutter({ tops, small }: { tops: number[]; small: boolean }) {
   );
 }
 
-function Line({ copy, channel, trace }: { copy: Copy; channel: number; trace: number | null }) {
+function Line({
+  copy,
+  channel,
+  trace,
+  above,
+}: {
+  copy: Copy;
+  channel: number;
+  trace: number | null;
+  /** The first name here. Below it, "gripper commanded" is only "commanded". */
+  above?: string;
+}) {
   const { name, unit } = copy.channels[channel]!;
+  const short = above && name.startsWith(`${above} `) ? name.slice(above.length + 1) : name;
   return (
     <span className="flex min-w-0 items-baseline gap-1.5 text-caption leading-[1.05rem]">
       {trace !== null && (
@@ -76,7 +94,7 @@ function Line({ copy, channel, trace }: { copy: Copy; channel: number; trace: nu
         />
       )}
       <span className="min-w-0 truncate font-[560] text-ink" title={name}>
-        {name}
+        {short}
       </span>
       {unit && <span className="shrink-0 text-ink-3 text-micro">{unit}</span>}
       <span

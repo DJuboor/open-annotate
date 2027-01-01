@@ -2,22 +2,30 @@ import { expect, it } from "vitest";
 import type { Channel } from "./copy";
 import { changed, type Look, lanesOf, UNTOUCHED, withHidden } from "./layout";
 
-const channels = ["time_x", "back_x", "back_y", "back_z", "ecg", "resp"].map(
-  (name): Channel => ({
-    name,
-    unit: null,
-    clock: 0,
-    offset: 0,
-    low: 0,
-    high: 1,
-    typical: [0, 1],
-  }),
-);
+const named = (names: string[]) =>
+  names.map(
+    (name): Channel => ({
+      name,
+      unit: null,
+      clock: 0,
+      offset: 0,
+      low: 0,
+      high: 1,
+      typical: [0, 1],
+    }),
+  );
+const channels = named(["time_x", "back_x", "back_y", "back_z", "ecg", "resp"]);
 const names = (look: Look) =>
   lanesOf(channels, look).map((l) => l.channels.map((i) => channels[i]!.name).join("+"));
 
 it("lays x, y and z of one sensor over each other, and nothing else", () => {
   expect(names(UNTOUCHED)).toEqual(["time_x", "back_x+back_y+back_z", "ecg", "resp"]);
+});
+
+it("lays what a joint was told to do over what it did", () => {
+  const robot = named(["gripper", "gripper commanded", "pan", "lift commanded"]);
+  const lanes = lanesOf(robot, UNTOUCHED).map((l) => l.channels);
+  expect(lanes).toEqual([[0, 1], [2], [3]]);
 });
 
 it("moves, joins, parts and hides lanes, and brings hidden ones back to their place", () => {

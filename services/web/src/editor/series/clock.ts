@@ -63,8 +63,10 @@ export class Camera {
     this.player = player;
   }
 
+  /** A recording mostly ends with its last frame, which still shows then. */
   frameAt(ms: number): number {
-    return frameAt(this, ms);
+    const frame = frameAt(this, ms);
+    return frame === this.count ? frame - 1 : frame;
   }
   /** When a frame begins, in the time of the recording. */
   timeOf(frame: number): number {
@@ -237,7 +239,10 @@ export class Cameras {
     this.tellMissing(plot.now);
     plot.session.activity.touch();
     if (plot.now >= plot.duration) return this.pause();
-    for (const camera of this.active) if (camera !== lead) this.keepUp(camera, plot.now, rate);
+    for (const camera of this.active) {
+      if (camera !== lead) this.keepUp(camera, plot.now, rate);
+      camera.player?.look();
+    }
   };
 
   /** Starts a camera that begins to film, stops one that is over, and holds the others together. */
