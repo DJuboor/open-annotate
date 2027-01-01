@@ -1,6 +1,6 @@
 /** Shows an item of any kind, large enough to decide about it, with labels on it. Not to edit. */
 import { useQuery } from "@tanstack/react-query";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { lazy, type ReactNode, Suspense, useLayoutEffect, useRef, useState } from "react";
 import {
   openTopicOf,
   readContent,
@@ -11,8 +11,10 @@ import {
   wordsOf,
 } from "@/editor/chat/content";
 import { Opening } from "@/editor/chat/Opening";
+import { useOpensAt } from "@/editor/chat/page";
 import { cn } from "@/lib/cn";
-import { clock, count } from "@/lib/format";
+import { clock, count, plural } from "@/lib/format";
+import { panesAround } from "@/lib/scroll";
 import { Markdown, Notice, Skeleton, SoundPlayer, Swatch, TextButton } from "@/ui";
 import type { ItemDetail } from "../words";
 import { type Drawn, Picture } from "./Picture";
@@ -232,8 +234,21 @@ const ROLES: Record<string, string> = {
   tool: "Tool result",
 };
 
+/** A chat with responses opens at the question that they answer, with the rest above it. */
 function Chat({ content }: { content: Record<string, unknown> }) {
   const chat = readContent(content);
+  const steps = stepsOf(chat.messages);
+  const last = chat.responses.length ? steps.findLastIndex((s) => s.message.role === "user") : 0;
+  const from = Math.max(last, 0);
+  const body = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    pane.current = body.current && (panesAround(body.current).next().value ?? null);
+  }, []);
+  useOpensAt(pane, from > 0 ? "[data-opens]" : null);
+  const said = (step: Step) => (
+    <Said key={step.index} step={step} name={ROLES[step.message.role] ?? step.message.role} />
+  );
   const topic = openTopicOf(chat);
   if (topic)
     return (
@@ -243,10 +258,14 @@ function Chat({ content }: { content: Record<string, unknown> }) {
     );
   return (
     <Reading>
-      <div className="space-y-5">
-        {stepsOf(chat.messages).map((step) => (
-          <Said key={step.index} step={step} name={ROLES[step.message.role] ?? step.message.role} />
-        ))}
+      <div ref={body} className="space-y-5">
+        {steps.slice(0, from).map(said)}
+        {from > 0 && (
+          <p data-opens className="text-center text-caption text-ink-3">
+            {plural(from, "earlier message")} above
+          </p>
+        )}
+        {steps.slice(from).map(said)}
       </div>
       {chat.responses.length > 0 && (
         <div className="mt-7 grid @2xl:grid-cols-2 gap-x-8 gap-y-7">
@@ -293,7 +312,7 @@ function Said({ step, name }: { step: Step; name: string }) {
         const given = call.function?.arguments;
         const result = resultOf(step, i);
         return (
-          <details key={i} className="mt-2 rounded-sm bg-sunken px-3 py-2 text-small">
+          <details key={i} open className="mt-2 rounded-sm bg-sunken px-3 py-2 text-small">
             <summary className="cursor-pointer font-mono text-caption">
               {call.function?.name ?? "Unknown tool"}
             </summary>

@@ -13,6 +13,8 @@ Versioning](https://semver.org).
 - A review names everybody who labeled the item in one line, and a click shows the labels of one of
   them. In chats, small faces at each answer show who chose it, and **Go to what differs** leads to
   the next question that people answered differently.
+- In a dataset and under **Explore**, a chat with responses opens at the question that they answer,
+  with everything before it above, and the calls of an agent show without a click.
 - The template for comparing two responses asks two things that are required instead of four, and
   wants no written reason. Projects that exist keep their questions.
 - The whole app can be tried at [openannotate.org/demo](https://openannotate.org/demo), without an
