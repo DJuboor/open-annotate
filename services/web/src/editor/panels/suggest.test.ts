@@ -3,7 +3,7 @@ import type { Schemas } from "@/api/client";
 import type { Label, LabelSchema, Labels } from "../types";
 import { atFrame } from "../video/projection";
 import { trackFrom } from "../video/tracks";
-import { isKnown, madeIn, offersFor, seenIn } from "./suggest";
+import { isKnown, madeIn, newAmong, offersFor, seenIn } from "./suggest";
 
 const box = (x: number, class_id = "car", page?: number) =>
   ({ class_id, kind: "bbox", data: { x, y: 0, w: 100, h: 100, ...(page && { page }) } }) as const;
@@ -29,6 +29,9 @@ describe("what a model says", () => {
     expect(isKnown(beat(1000), labels(beat(1300, "premature")))).toBe(false);
     const noise = { ...beat(0, "noise"), data: { start_ms: 0, end_ms: 9000 } };
     expect(isKnown(beat(1000), labels(noise))).toBe(false);
+    const there = labels(beat(3000), noise, beat(1020, "premature"), beat(2000));
+    const found = [beat(900), beat(1061), beat(2060), beat(2500), beat(9000)];
+    expect(newAmong(found, there).map((l) => l.data.start_ms)).toEqual([900, 2500, 9000]);
   });
 
   it("becomes a track from the frame of a video in which it was found", () => {

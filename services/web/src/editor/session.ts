@@ -105,6 +105,7 @@ type NewLabel = Pick<Label, "class_id" | "kind" | "data"> &
 
 const QUIET = 800; // saves this long after the last change ...
 const LATEST = 4_000; // ... but no later than this after the first
+const AT_ONCE = 10_000; // labels in one request. A day of an ECG has ten times as many beats
 const MERGE = 1_200; // changes of the same kind this close together are one step to undo
 const HEARTBEAT = 60_000;
 const SEEN = 1_200; // who has a task open for so long has started it
@@ -963,7 +964,7 @@ export class EditorSession {
     if (this.state.readOnly || this.kept) return true;
     let conflicts = 0;
     for (let first = anyway || !!this.looked; first || this.pending.size > 0; first = false) {
-      const batch = new Map(this.pending);
+      const batch = new Map([...this.pending].slice(0, AT_ONCE));
       if (batch.size) this.set({ save: "saving" });
       const time = this.activity.take();
       const { looked } = this;
@@ -1255,6 +1256,7 @@ export class EditorSession {
 
   /** Sends that the work is done, together with what is not saved yet. */
   private async send(): Promise<Submitted> {
+    if (this.pending.size > AT_ONCE) await this.flush();
     for (let attempt = 0; ; attempt++) {
       const batch = new Map(this.pending);
       const time = this.activity.take();

@@ -12,7 +12,7 @@ import { Button, IconButton, Meter, messageOf, Notice, Tooltip } from "@/ui";
 import { useClasses, useEditor, useSession } from "../context";
 import { useEditorActions } from "../Frame";
 import { type Label, newId } from "../types";
-import { isKnown } from "./suggest";
+import { newAmong } from "./suggest";
 
 /** Seconds from which on people hear before they begin how long it takes. */
 const LONG = 20;
@@ -84,7 +84,7 @@ export function useFinder(
   );
 
   const take = (found: Label[]) => {
-    const fresh = found.filter((label) => !isKnown(label, session.state.labels));
+    const fresh = newAmong(found, session.state.labels);
     const added = fresh.map(
       (l) => ({ ...l, id: newId(), source: "model", edited: false }) as Label,
     );

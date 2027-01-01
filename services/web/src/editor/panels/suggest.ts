@@ -110,6 +110,24 @@ const SAME_PLACE = 0.5;
 const SAME_MOMENT = 60; // milliseconds: no two beats of a heart are closer
 const LOOKS = 50; // frames that are compared of two tracks
 
+/** What nobody labeled yet. A day of an ECG has 100,000 beats, so moments are looked up by time. */
+export function newAmong<S extends Suggested>(found: readonly S[], labels: Labels): S[] {
+  const moments = Float64Array.from(
+    [...labels.values()].flatMap((label) => momentOf(label) ?? []),
+  ).sort();
+  return found.filter((one) => {
+    const moment = momentOf(one);
+    if (moment === null) return !isKnown(one, labels);
+    let from = 0;
+    for (let to = moments.length; from < to; ) {
+      const middle = (from + to) >> 1;
+      if (moments[middle]! < moment - SAME_MOMENT) from = middle + 1;
+      else to = middle;
+    }
+    return !(moments[from]! <= moment + SAME_MOMENT);
+  });
+}
+
 /** Whether somebody labeled this already, so that asking twice does not label twice. */
 export function isKnown(suggested: Suggested, labels: Labels): boolean {
   const moment = momentOf(suggested);

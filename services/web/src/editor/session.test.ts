@@ -155,6 +155,24 @@ describe("saving", () => {
     expect(xs(task.labels.values())).toEqual([1, 2]);
   });
 
+  it("sends very many labels in several requests, because the server takes 20,000 at once", async () => {
+    const sizes: number[] = [];
+    vi.stubGlobal("fetch", async (request: Request) => {
+      if (request.method === "PUT") {
+        sizes.push((await request.clone().json()).upserts.length);
+      }
+      return server.answer(request);
+    });
+    const session = open();
+    session.change((draft) => {
+      for (let n = 0; n < 25_000; n++)
+        draft.put({ ...box(n), id: newId(), attributes: {}, source: "model" } as unknown as Label);
+    });
+    expect(await session.flush()).toBe(true);
+    expect(sizes.filter(Boolean)).toEqual([10_000, 10_000, 5_000]);
+    expect(task.labels.size).toBe(25_000);
+  });
+
   it("sends a label again when it changed while it was being saved", async () => {
     const session = open();
     const id = session.add(box(1));
