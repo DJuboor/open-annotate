@@ -8,7 +8,7 @@ numpy. How the copies are laid out is described in the server, in openannotate_s
 import json
 import struct
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -67,20 +67,46 @@ class DriveScan:
         points: The points, seen from the sensor.
         pose: The 4 x 4 matrix from this scan to the world, when it is known.
         pictures: What the cameras saw, as JPEG, by the name of the camera.
+        ms: When it was scanned, in milliseconds after the first scan, when that is known.
+        places: The 4 x 4 matrix from the scanner to the world at the moment of each picture, by
+            the name of the camera, where the cameras did not fire with the scanner.
     """
 
     points: Points
     pose: "np.ndarray | None"
     pictures: dict[str, bytes]
+    ms: float | None = None
+    places: dict[str, "np.ndarray"] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Lens:
+    """How a camera sees, with the numbers of OpenCV.
+
+    Attributes:
+        kind: "pinhole", or "fisheye" for cv2.fisheye.
+        matrix: The 3 x 3 matrix from across, down and ahead of the camera to pixels.
+        distortion: How it bends lines. Empty where it does not.
+        pose: The 4 x 4 matrix from the camera to the scan.
+    """
+
+    kind: str
+    matrix: "np.ndarray"
+    distortion: list[float]
+    pose: "np.ndarray"
 
 
 @dataclass(frozen=True)
 class Camera:
-    """A camera of a drive. The 3 x 4 matrix leads from a scan to pixels of its pictures."""
+    """A camera of a drive. The 3 x 4 matrix leads from a scan to pixels of its pictures.
+
+    It knows nothing of how the lens bends lines. Where that is known, lens says it.
+    """
 
     width: int
     height: int
     matrix: "np.ndarray"
+    lens: Lens | None = None
 
 
 @dataclass(frozen=True)
@@ -167,17 +193,31 @@ def _points(header: dict[str, Any], data: memoryview) -> Points:
 def _drive(header: dict[str, Any], data: memoryview) -> Drive:
     import numpy as np
 
+    def square(rows: list[float]) -> "np.ndarray":
+        return np.array([*rows, 0, 0, 0, 1]).reshape(4, 4)
+
+    def lens(said: dict[str, Any]) -> Lens:
+        inner = np.array(said["matrix"]).reshape(3, 3)
+        return Lens(said["kind"], inner, said["distortion"], square(said["pose"]))
+
     scans = []
     for scan in header["scans"]:
         points = read(bytes(data[scan["at"] : scan["at"] + scan["bytes"]]))
         assert isinstance(points, Points)
-        pose = np.array([*scan["pose"], 0, 0, 0, 1]).reshape(4, 4) if "pose" in scan else None
+        pose = square(scan["pose"]) if "pose" in scan else None
         pictures = {
             name: bytes(data[at : at + size]) for name, (at, size) in scan["pictures"].items()
         }
-        scans.append(DriveScan(points, pose, pictures))
+        shots = scan.get("shots", {}).items()
+        places = {name: square(shot["pose"]) for name, shot in shots if "pose" in shot}
+        scans.append(DriveScan(points, pose, pictures, scan.get("ms"), places))
     cameras = {
-        name: Camera(c["width"], c["height"], np.array(c["matrix"]).reshape(3, 4))
+        name: Camera(
+            c["width"],
+            c["height"],
+            np.array(c["matrix"]).reshape(3, 4),
+            lens(c["lens"]) if "lens" in c else None,
+        )
         for name, c in header["cameras"].items()
     }
     return Drive(scans, header["fps"], cameras)

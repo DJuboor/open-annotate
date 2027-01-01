@@ -35,7 +35,38 @@ A drive is one item with a time line. How to add one is described in [Data](../d
 
 An object has one size: changing it in one scan changes it in all. <kbd>G</kbd> fits the box to the
 points of all scans in which it was placed. Under **How things look**, **Scans before and after**
-draws up to ten neighbors as well, when the positions of the sensor are known.
+draws up to ten neighbors as well, when the positions of the sensor are known. Those between two
+labeled scans, such as the sweeps of nuScenes, count too.
+
+Attributes can change along the way, such as whether a car moves. The first value you choose holds in
+every scan. To change it later, go to the scan where it changes and choose the other one: it holds
+**from this scan on**.
+
+### The whole drive at once
+
+<kbd>Shift</kbd>+<kbd>V</kbd> shows all scans added up in the world. Curbs, poles and lanes become
+visible, and so does every parked car. Click one, and its box holds for all scans that see it: one
+box instead of 200.
+
+- Change the box of something that stands still, and it changes in every scan. The same goes for its
+  attributes. What moved less than a meter counts as standing still.
+- Things that moved leave a streak. Once they have a box, their points are left out.
+  <kbd>Shift</kbd>+<kbd>O</kbd> shows them again. To label what moves, go back to one scan.
+- The picture of the camera belongs to the scan in the time line. Select a box that it does not show,
+  and the drive goes to the scan with the best picture of it.
+- Large drives are thinned evenly, to at most 2 million points. Points more than 80 m from the
+  scanner, points of the vehicle itself, and scans that nobody labels are left out.
+
+Drives need the positions of the scanner for this. In drives that were added before this view
+existed, a manager gets it by choosing them in the dataset and **Prepare again**.
+
+### Pictures at speed
+
+Cameras do not fire when the scanner does. At 100 km/h, 40 ms are 1.1 m. When a drive says
+[when each picture was taken](../data.md#drives), boxes are drawn where the objects were at that
+moment: the way of the car comes from its positions, and that of an object from its keyframes around
+the scan. A box with a single keyframe counts as standing still, so follow moving objects before you
+judge their box in the picture. Lenses that bend lines bend the edges of boxes as well.
 
 ## Keys
 
@@ -71,6 +102,8 @@ These are for drives only:
 
 | Keys | What they do |
 |---|---|
+| <kbd>Shift</kbd>+<kbd>V</kbd> | Show the whole drive, or one scan |
+| <kbd>Shift</kbd>+<kbd>O</kbd> | In the whole drive, show or leave out what moved |
 | <kbd>→</kbd>, <kbd>←</kbd> | Next, previous scan |
 | <kbd>Space</kbd>, <kbd>J</kbd>, <kbd>K</kbd>, <kbd>L</kbd> | Play and pause, as in a [video](video.md#keys) |
 | <kbd>↓</kbd>, <kbd>↑</kbd> | Next, previous keyframe |

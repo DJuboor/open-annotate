@@ -656,7 +656,7 @@ oa.serve(too_strong, takes="series", makes="segment", port=8009)
 | `takes` | The function gets | With |
 |---|---|---|
 | `series` | `Series` | `channels` by name, each with `values`, `times` in milliseconds, `rate` and `unit` |
-| `pointcloud` | `Points`, or `Drive` for scans that follow each other | `xyz` in meters, `intensity`, `color`. A drive has `scans` with their points, poses and pictures |
+| `pointcloud` | `Points`, or `Drive` for scans that follow each other | `xyz` in meters, `intensity`, `color`. A drive has `scans` with their points, poses, times and pictures, and `cameras` with their lens |
 | `volume` | `Volume` | `values` as slices x height x width, such as Hounsfield units, and the `matrix` from there to millimeters in the patient |
 
 They are in `openannotate.files`, and need `pip install "openannotate-sdk[images]"`. A model server

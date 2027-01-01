@@ -394,8 +394,16 @@ def test_a_served_function_gets_arrays_of_recordings_drives_and_scans(client, na
     points = np.array([(-10, -5, 0, 0), (10, -5, 1, 1), (10, 5, 2, 1), (-10, 5, 3, 0)], "<f4")
     still, moved = np.eye(4)[:3].tolist(), [[1, 0, 0, 2], [0, 1, 0, 0], [0, 0, 1, 0]]
     drive = {"fps": 5, "cameras": {"front": [[100, -700, 0, 0], [50, 0, -700, 0], [1, 0, 0, 0]]}}
+    inner = [[700, 0, 100], [0, 700, 50], [0, 0, 1]]
+    lens = {"lens": "fisheye", "distortion": [0.1, 0, 0, 0]}
+    drive["cameras"]["wide"] = {"matrix": inner, "pose": still, **lens}
     drive["scans"] = [
-        {"file": f"{n}.bin", "pose": pose, "images": {"front": "a.jpg"}}
+        {
+            "file": f"{n}.bin",
+            "pose": pose,
+            "time": n / 5,
+            "images": {"front": "a.jpg", "wide": {"file": "a.jpg", "time": n / 5 + 0.1}},
+        }
         for n, pose in enumerate([still, moved])
     ]
     picture = io.BytesIO()
@@ -446,6 +454,11 @@ def test_a_served_function_gets_arrays_of_recordings_drives_and_scans(client, na
     assert np.allclose(trip.scans[1].pose[:3], moved)
     assert trip.scans[0].pictures["front"][:2] == b"\xff\xd8"
     assert np.allclose(trip.cameras["front"].matrix, drive["cameras"]["front"])
+    # The wide camera fired when the car had come half of the way to the next scan.
+    assert trip.scans[1].ms == 200 and trip.scans[0].places["wide"][0, 3] == pytest.approx(1)
+    lens = trip.cameras["wide"].lens
+    assert (lens.kind, lens.distortion) == ("fisheye", [0.1, 0, 0, 0])
+    assert np.allclose(lens.matrix, inner) and np.allclose(lens.pose, np.eye(4))
 
     [(kind, scan)] = first_look("volume", "bbox", "*.nii")
     assert kind == "application/vnd.openannotate.volume"

@@ -206,8 +206,9 @@ dataset, with a task of its own.
 
 A ZIP with the scans of a laser scanner that follow each other is one item, a drive, which people
 label [with a time line](labeling/point-clouds.md#drives). ZIP files laid out like KITTI raw, KITTI
-odometry (also SemanticKITTI) and Boreas are taken as they are. Otherwise the scans are in the order
-of their names, and a `drive.json` beside them says the rest:
+odometry (also SemanticKITTI) and Boreas are taken as they are, and [nuScenes](#nuscenes) becomes a
+drive for each scene. Otherwise the scans are in the order of their names, and a `drive.json` beside
+them says the rest:
 
 ```json
 {"fps": 10,
@@ -222,6 +223,46 @@ of their names, and a `drive.json` beside them says the rest:
   its pixels. There can be several cameras, each with a name of your choice.
 - Everything but `scans` and `file` can be left out. Without poses, boxes stay where they are in the
   scan when the car moves on.
+
+Cameras fire at their own moment, and some have a lens that bends lines. Say so, and boxes lie on the
+objects [also at speed](labeling/point-clouds.md#pictures-at-speed):
+
+```json
+{"scans": [{"file": "lidar/0001.pcd", "time": 12.5, "pose": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]],
+            "images": {"front": {"file": "camera/0001.jpg", "time": 12.54}},
+            "between": [{"file": "sweeps/0001.pcd", "time": 12.55}]}],
+ "cameras": {"front": {"matrix": [[700, 0, 600], [0, 700, 180], [0, 0, 1]],
+                       "pose": [[0, 0, 1, 1.5], [-1, 0, 0, 0], [0, -1, 0, -0.3]],
+                       "lens": "pinhole", "distortion": [-0.3, 0.1, 0, 0, 0]}}}
+```
+
+- `time` is in seconds, from any start that is the same for all.
+- A picture can have a `pose` too: where the scanner was at its moment. Without one it is worked out
+  from the poses and times of the scans around it.
+- `matrix` leads from across, down and ahead of the camera to pixels, and `pose` from the camera into
+  the scan.
+- `lens` is `pinhole`, with four, five or eight numbers as `distortion`, or `fisheye` with four, in the
+  order of OpenCV.
+- `between` has scans after this one that nobody labels. People can show them to see more of an
+  object.
+
+Boreas names its files by their time, so its drives get this without a `drive.json`.
+
+### nuScenes
+
+Import a folder or ZIP in the layout of nuScenes, or a bucket with it, and every scene becomes a
+drive. The tables are in `v1.0-trainval`, `v1.0-mini` or the like, with `samples` and `sweeps` beside
+them. T4 of TIER IV, with its tables in `annotation`, works as well.
+
+- The samples are the scans that people label, and the sweeps are there as scans in between.
+- Every camera comes with its calibration, its times and the poses of the car. Radar is left out.
+- A browser packs folders of up to 4 GB. Import more from a bucket: the files stay there.
+- Boxes come in with **Import labels** in a project: give it the same ZIP, or one with only the tables.
+  Every object is one track with its attributes and visibility. Instances keep their tokens.
+
+The template **3D driving scene** has the ten classes of the detection benchmark of nuScenes and what it
+knows about them. Some categories say more than their class, such as `vehicle.bus.bendy`. To keep that,
+give the class a text attribute with the id `category`. nuScenes itself is free for non-commercial use only.
 
 To show a camera picture beside a single scan, add the picture to the same dataset and give the scan
 two metadata values: `calib`, the text of its KITTI calibration file, and `image`, the id of the
@@ -884,6 +925,8 @@ file `README.txt` in the export says what was kept together.
 | NIfTI masks ⇄ | Medical images | Masks and outlines as a label map with the shape and affine of the scan. Where labels overlap, also a file for each class | Boxes, lines, attributes, answers |
 | Measurements (CSV) | Medical images | A row for each label and reader: diameters, area, volume, values and SUV, and how far readers agree | Attributes, answers |
 | DICOM SEG ⇄ | Medical images that came as DICOM | A segment for each label, which refers to the original pictures, with codes of SNOMED CT for common organs | Lines, attributes, answers |
+| nuScenes ⇄ | Point clouds | The tables with an instance for each object and a box in every scan, attributes, visibility, poses, calibration. T4 can be imported | Attributes that nuScenes does not know, answers, how a fisheye bends lines |
+| ASAM OpenLABEL | Point clouds | Cuboids with their attributes scan by scan, cameras with their lens, poses, as OpenLABEL 1.0.0 | Answers |
 | KITTI ⇄ | Point clouds, images | Cuboids and boxes, how much is cut off or hidden | Other attributes, answers, roll and pitch of cuboids |
 | Label Studio ⇄ | All but point clouds | Most labels, with the labeling configuration, and what each person said | Marks on pages, which channels a label is about, how strong a preference is, attributes that change in a track |
 | doccano ⇄ | Text, chat | Spans, relations, or chosen options | Attributes, other answers. What a project of doccano has no place for |
@@ -1001,6 +1044,13 @@ shows it: the intraclass correlation with a range, ICC(2,1) where all readers me
 ICC(1,1) otherwise, and for each two readers the mean difference with the limits of agreement after
 Bland and Altman. The range comes from drawing the things again 1,000 times, so it differs a little
 from that of programs that use the F distribution.
+
+**nuScenes** exports open with `nuscenes-devkit`. Scans and objects that came from nuScenes keep their
+tokens and the files their names, so the tables can take the place of the old ones. Without the files,
+the export has only the tables. `splits.json` has the scenes of each split, for the evaluation: pass
+its names as `eval_set`, which is `all` without splits. Splits that are called `train`, `val` or
+`test` begin with `own_`, because the devkit has scenes of its own under those names.
+`num_lidar_pts` counts the points in each box, and the evaluation skips boxes without any.
 
 **KITTI** describes cuboids as the camera sees them, so to import them, the ZIP file needs `calib/`
 beside `label_2/`. Projects with pictures get the boxes in the picture instead, also those called
