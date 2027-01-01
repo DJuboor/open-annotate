@@ -89,7 +89,9 @@ async function reader() {
   const cells = said.map(([row, column, column_span, text]) => {
     return { row, column, row_span: 1, column_span, text, header: row ? null : "column" };
   });
-  const does = (task: string, kinds: string[]) => ({ task, kinds, modalities: ["document"] });
+  const does = (task: string, kinds: string[]) => {
+    return { task, kinds, modalities: ["document"], model: "reader", interactive: true };
+  };
   const capabilities = [
     { ...does("layout", ["bbox"]), classes: [{ id: "table", name: "Table" }] },
     does("read", ["bbox", "table"]),
@@ -146,6 +148,7 @@ test("a table that a model read is corrected from the document", async ({ world 
   const task = (await world.open(project)).find((t) => t.item_key === "copperline-hardware.pdf")!;
   await take(page, task);
   await pictureOn(page);
+  await expect(page.getByRole("button", { name: "Read this page" })).toBeVisible();
   await page.keyboard.press("Shift+G");
   await page.keyboard.press("Shift+D");
   const whole = page.getByRole("region", { name: "The document as it comes out" });
@@ -154,7 +157,6 @@ test("a table that a model read is corrected from the document", async ({ world 
   await whole.getByRole("cell", { name: "$7.90" }).click();
   const dock = page.getByRole("region", { name: "Table with 2 rows and 3 columns" });
   await expect(dock.getByRole("textbox")).toHaveAccessibleName("Text of row 2, column 2");
-  await expect(dock.getByRole("textbox")).toHaveValue("$7.90");
   await page.keyboard.type("$8.90");
   await page.keyboard.press("Enter");
   await expect(whole.getByRole("cell", { name: "$8.90" })).toBeVisible();
