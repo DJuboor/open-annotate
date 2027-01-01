@@ -168,7 +168,7 @@ class Copies:
 
     def __init__(self, server: Any, folder: Path = BUCKET) -> None:
         self._server, self._copy = server, folder / _COPY
-        self._changes = ""  # the count when the last copy was made
+        self._changes = ""  # what had changed when the last copy was made
         self._lock = threading.Lock()
 
     def _run(self, program: str, *arguments: str) -> str:
@@ -206,8 +206,8 @@ class Copies:
     def make(self) -> None:
         """Copy the database now, unless nothing changed since the last time."""
         with self._lock:
-            # How many transactions wrote something. The statistics of Postgres come too late.
-            changes = self._ask("SELECT pg_snapshot_xmax(pg_current_snapshot())").strip()
+            # Which transactions that write have ended. The statistics of Postgres come too late.
+            changes = self._ask("SELECT pg_current_snapshot()").strip()
             if changes == self._changes:
                 return
             # pg_dump goes back to the beginning of its file, which only works on the disk.

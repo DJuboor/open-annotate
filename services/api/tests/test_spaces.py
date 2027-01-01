@@ -176,18 +176,27 @@ def test_a_copy_in_the_bucket_brings_the_database_back(tmp_path):
         stdout=subprocess.PIPE,
         text=True,
     ) as person:
-        # Two changes right after each other, by somebody who stays connected.
-        for name in ("Borges", "Curie"):
-            person.stdin.write(f"INSERT INTO organizations VALUES ('{name}') RETURNING name;\n")
+
+        def say(words: str) -> None:
+            person.stdin.write(f"{words}\n")
             person.stdin.flush()
             person.stdout.readline()
-            copies.make()
+
+        # Somebody who stays connected, and whose second change begins first and ends last.
+        say("INSERT INTO organizations VALUES ('Borges') RETURNING name;")
+        copies.make()
+        say("BEGIN; INSERT INTO organizations VALUES ('Curie') RETURNING name;")
+        ask(first, "INSERT INTO organizations VALUES ('Darwin')")
+        copies.make()
+        say("COMMIT; SELECT 'done';")
+        copies.make()
         person.stdin.close()
     first.cleanup()
 
     second = pgserver.get_server(tmp_path / "two")
+    names = "Acme Borges Curie Darwin"
     spaces.Copies(second, bucket).bring_back()
-    assert ask(second, "SELECT string_agg(name, ' ') FROM organizations") == "Acme Borges Curie"
+    assert ask(second, "SELECT string_agg(name, ' ') FROM organizations") == names
     spaces.Copies(second, bucket).bring_back()  # a database that is there wins
     second.cleanup()
 
