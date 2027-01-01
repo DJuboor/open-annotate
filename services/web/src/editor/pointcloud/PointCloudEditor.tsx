@@ -412,7 +412,12 @@ function Notes({
       />
       {failed && <NotLoaded retry={() => viewer.player?.retry()}>{NOT_LOADED}</NotLoaded>}
       {thinned && (
-        <p className="absolute top-2 left-3 rounded-sm bg-[#131418]/75 px-1.5 text-caption text-white/80">
+        <p
+          className={cn(
+            "absolute left-3 rounded-sm bg-[#131418]/75 px-1.5 text-caption text-white/80",
+            small ? "bottom-2" : "top-2", // hints are above there
+          )}
+        >
           {thinned}
         </p>
       )}
