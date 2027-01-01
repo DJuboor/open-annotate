@@ -217,16 +217,6 @@ export function Keys({ wave }: { wave: Wave | null }) {
         run: () => tape.splitAtCursor(),
       },
       ...both("j", "Join with the next segment of its class", marking, () => tape.join()),
-      ...(tape.layers.areUsed
-        ? [
-            ...both("r", "Make its words, or its sounds, from the text", marking, () =>
-              tape.makeLower(),
-            ),
-            ...both("q", "Signs of the IPA", marking, () =>
-              tape.set({ signs: tape.state.signs + 1 }),
-            ),
-          ]
-        : []),
       ...both("shift+a", "Move the start to the playhead", marking, () => tape.moveEdge("start")),
       ...both("shift+d", "Move the end to the playhead", marking, () => tape.moveEdge("end")),
       ...edge("z", `Start ${little} earlier, with Shift ${much}`, "start", -10),
@@ -297,12 +287,21 @@ export function Keys({ wave }: { wave: Wave | null }) {
     !readOnly && tape.isMarked && !parts,
     true,
   );
+  // With a box selected, these keys are about its frequencies.
+  const unlessBox = (shortcuts: Shortcut[]) =>
+    shortcuts.map((s) => ({ ...s, when: () => !tape.selected.some((segment) => segment.band) }));
   useShortcuts(
-    both("u", "Next word a model was unsure of", "Finding the way", () => tape.nextUnsure()).map(
-      // With a box selected, this key moves its upper edge.
-      (s) => ({ ...s, when: () => !tape.selected.some((segment) => segment.band) }),
+    unlessBox(
+      both("u", "Next word a model was unsure of", "Finding the way", () => tape.nextUnsure()),
     ),
     tape.isMarked && !tape.onlyBoxes && !parts,
+  );
+  useShortcuts(
+    unlessBox([
+      ...both("y", "Make its words, or its sounds, from the text", marking, () => tape.makeLower()),
+      ...both("i", "Signs of the IPA", marking, () => tape.set({ signs: tape.state.signs + 1 })),
+    ]),
+    !readOnly && tape.isMarked && tape.layers.areUsed && !parts,
   );
   useShortcuts(
     [

@@ -7,9 +7,10 @@ import { useActiveShortcuts } from "@/lib/shortcuts";
 import { TooltipProvider } from "@/ui";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
+import { ItemQuestions } from "../panels/Questions";
 import { Relations } from "../panels/Relations";
 import { EditorSession } from "../session";
-import type { Workspace } from "../types";
+import type { ObjectClass, Workspace } from "../types";
 import { Keys } from "./Keys";
 import { Layers } from "./layers";
 import type { Tape } from "./tape";
@@ -20,6 +21,7 @@ vi.mock("@/lib/media", () => ({ PHONE: "", useMedia: () => false }));
 /** The keys of a project of calls, in which the recording is this one. */
 function show(recording: object) {
   vi.stubGlobal("localStorage", { getItem: () => null });
+  vi.stubGlobal("CSS", { escape: (id: string) => id });
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
     {
@@ -33,6 +35,7 @@ function show(recording: object) {
           { id: "answers", name: "answers" },
           { id: "voice", name: "same voice", means: "same" },
         ],
+        questions: [{ id: "clear", title: "Can you understand it?", type: "boolean" }],
       },
       work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
       annotations: [],
@@ -55,6 +58,7 @@ function show(recording: object) {
       <TooltipProvider>
         <SessionProvider session={session}>
           <TapeContext value={tape}>
+            <ItemQuestions />
             <Relations />
             <Keys wave={null} />
           </TapeContext>
@@ -74,6 +78,21 @@ it("leaves every action a key when the project has relations and the recording h
       "These are the same thing",
       "Play the selected segment",
       "Hear the next channel alone, then all again",
+    ]),
+  );
+  await session.close();
+});
+
+it("leaves every action a key when words lie in sentences and the project has links and questions", async () => {
+  const sentence = { id: "sentence", name: "Sentence", color: "", kinds: ["segment"] };
+  const word = { ...sentence, id: "word", name: "Word", within: "sentence" };
+  const { session, shown } = show({ layers: new Layers([sentence, word] as ObjectClass[]) });
+  expect(shown.help).toEqual(
+    expect.arrayContaining([
+      "Answer questions with the keyboard",
+      "Link to another label, or pair after pair",
+      "Make its words, or its sounds, from the text",
+      "Signs of the IPA",
     ]),
   );
   await session.close();

@@ -31,10 +31,10 @@ export function Interlinear({
           {isWhole ? `Write its ${first.name}` : `Make each ${first.name} from the text`}
         </TextButton>
         <span className="pointer-coarse:hidden group-has-[textarea:focus]/row:hidden">
-          <Kbd keys="r" />
+          <Kbd keys="y" />
         </span>
         <span className="hidden group-has-[textarea:focus]/row:inline pointer-coarse:hidden!">
-          <Kbd keys="hold+r" />
+          <Kbd keys="hold+y" />
         </span>
       </p>
     );

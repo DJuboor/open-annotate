@@ -156,14 +156,14 @@ function LayerButtons({ some }: { some: boolean }) {
       <IconButton
         icon={TextCursorInput}
         label="Make its words, or its sounds, from the text"
-        keys="r"
+        keys="y"
         disabled={!some}
         onClick={() => tape.makeLower()}
       />
       <IconButton
         icon={Languages}
         label="Signs of the IPA"
-        keys="q"
+        keys="i"
         pressed={signs}
         onClick={() => tape.set({ signs: signs ? 0 : 1 })}
       />

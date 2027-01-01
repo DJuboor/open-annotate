@@ -102,9 +102,9 @@ your own, **Lies in** in the label schema says where one belongs.
 
 1. Press <kbd>H</kbd> at a sound that has no sentence yet, and type what is said. The translation is the
    line below it, one <kbd>Enter</kbd> away.
-2. Press <kbd>R</kbd>. The sentence gets its words, at the times that a model heard them or in even
+2. Press <kbd>Y</kbd>. The sentence gets its words, at the times that a model heard them or in even
    parts. While you type, hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) with it.
-3. Press <kbd>R</kbd> again on a word. It gets its sounds: tʰ and t͡ʃ are one each. In a project whose words
+3. Press <kbd>Y</kbd> again on a word. It gets its sounds: tʰ and t͡ʃ are one each. In a project whose words
    are divided into parts such as wui-ri=la, it gets those.
 4. Press <kbd>↓</kbd> and <kbd>↑</kbd> for the next and the previous one in the same layer, and
    <kbd>Shift</kbd> with them for the layer below or above. <kbd>K</kbd> plays the one you are at.
@@ -118,11 +118,11 @@ when you move or delete a sentence. A word that lies in no sentence has a red li
 working. When you submit, you are asked to put it in its place, as you are about gaps in layers that have
 none.
 
-**Signs of the IPA.** <kbd>Q</kbd> shows them below the text, those that this project uses first, then all
+**Signs of the IPA.** <kbd>I</kbd> shows them below the text, those that this project uses first, then all
 by how and where they are made. Press a letter to go to the signs like it, as <kbd>E</kbd> for ɛ, ə and ɘ,
 then <kbd>Enter</kbd> to write one. <kbd>Esc</kbd> brings you back to the text.
 
-**Pitch, formants and loudness.** <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>M</kbd> and
+**Pitch, formants and loudness.** <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>O</kbd> and
 <kbd>Shift</kbd>+<kbd>L</kbd> draw them over the spectrogram, with their values at the playhead. Your
 browser remembers for each project which are on. They are calculated as in Praat: pitch from 75 to
 500 Hz, and five formants below 5,000 Hz. Change both in **How the spectrogram looks**, such as 5,500 Hz
@@ -160,16 +160,16 @@ tier that had no times of its own in ELAN, it gets times, and the export says so
 | <kbd>Z</kbd>, <kbd>X</kbd> | Start 10 ms earlier, later. With <kbd>Shift</kbd> 100 ms |
 | <kbd>V</kbd>, <kbd>B</kbd> | End 10 ms earlier, later. With <kbd>Shift</kbd> 100 ms |
 | <kbd>Shift</kbd>+<kbd>↓</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd> | One layer down, up. While typing with <kbd>Alt</kbd> too |
-| <kbd>R</kbd> | Make the words of a sentence, or the sounds of a word, from its text |
-| <kbd>Q</kbd> | Signs of the IPA |
+| <kbd>Y</kbd> | Make the words of a sentence, or the sounds of a word, from its text |
+| <kbd>I</kbd> | Signs of the IPA |
 | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the segment |
 | <kbd>M</kbd> | Snap to sounds and other edges, on or off |
 | <kbd>F</kbd>, <kbd>Shift</kbd>+<kbd>F</kbd> | Show the whole recording, zoom to the selection |
 | <kbd>+</kbd> or <kbd>=</kbd>, <kbd>-</kbd> | Zoom in, out |
 | <kbd>Page Down</kbd>, <kbd>Page Up</kbd> | Next, previous page of a long recording |
 | <kbd>T</kbd> | Spectrogram |
-| <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>M</kbd>, <kbd>Shift</kbd>+<kbd>L</kbd> | Pitch, formants, loudness |
-| <kbd>I</kbd> | Hear only the frequencies of the selected box |
+| <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>O</kbd>, <kbd>Shift</kbd>+<kbd>L</kbd> | Pitch, formants, loudness |
+| <kbd>I</kbd> | With a box selected: hear only its frequencies |
 | <kbd>U</kbd>, <kbd>Y</kbd> | With a box selected: its highest frequency up, down. With <kbd>Shift</kbd> the lowest |
 
 While you type, letters are text. Hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) to use the keys

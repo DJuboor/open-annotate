@@ -22,7 +22,7 @@ export const LINE: Record<
   },
   formants: {
     name: "Formants",
-    keys: "shift+m",
+    keys: "shift+o",
     color: "var(--trace-3)",
     says: ({ formants }) => {
       const found = formants.slice(0, 3).filter((hz) => hz !== null);

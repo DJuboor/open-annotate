@@ -912,7 +912,7 @@ export class Tape {
     }
     const [lower] = this.layers.below(segment.label.class_id);
     if (step > 0 && lower)
-      toast(`No ${lower.name} is in it yet. Press R to make them from its text`);
+      toast(`No ${lower.name} is in it yet. Press Y to make them from its text`);
   }
 
   /** To the segment before or after. While it plays, that one is heard from its beginning. */
