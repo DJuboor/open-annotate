@@ -266,7 +266,7 @@ class _Served:
             for n, given in enumerate(request.examples):
                 place = Path(folder) / str(n)
                 place.mkdir()
-                labels = [Label.model_validate(x.model_dump()) for x in given.labels]
+                labels = [Label.model_validate(x.model_dump(exclude={"id"})) for x in given.labels]
                 examples.append(Example(self._open(given.item, place), labels))
             self._learn(examples)
 
