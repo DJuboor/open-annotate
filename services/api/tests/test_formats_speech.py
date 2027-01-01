@@ -111,7 +111,7 @@ def test_attributes_that_get_lost_are_reported():
     unsure = label(
         "segment", "bo", {"attributes": {"unclear": True}}, start_ms=0, end_ms=9, text="a"
     )
-    for format_id in ("rttm", "ctm", "textgrid", "webvtt", "srt", "nemo", "sound_events"):
+    for format_id in ("rttm", "ctm", "webvtt", "srt", "nemo", "sound_events"):
         out = write(format_id, CALL, record("audio", unsure, key="b.wav"))
         assert out.warnings['"unclear" was dropped from {n labels}'] == 1, format_id
 
@@ -191,12 +191,17 @@ OLD_SHORT = SHORT.replace('"ooTextFile"', 'File type = "ooTextFile short"')
 
 @pytest.mark.parametrize("content", [LONG, LONG.encode("utf-16"), SHORT, OLD_SHORT])
 def test_textgrids_of_praat_are_read(content):
-    """Given Praat's own examples, in each form and in UTF-16, the interval with text arrives."""
+    """Given Praat's own examples, in each form and in UTF-16, what has text arrives.
+
+    A tier of points has moments.
+    """
     [item], warnings = read("textgrid", content, "song.TextGrid")
+    bell = ("bell", {"start_ms": 1000, "end_ms": 1000, "text": "ding"})
     assert [(s.class_name, s.data) for s in item.labels] == [
-        ("John", {"start_ms": 0, "end_ms": 1100, "text": 'daisy "bell"'})
+        ("John", {"start_ms": 0, "end_ms": 1100, "text": 'daisy "bell"'}),
+        *([] if content in (SHORT, OLD_SHORT) else [bell]),
     ]
-    assert len(warnings) == (0 if content in (SHORT, OLD_SHORT) else 1)
+    assert warnings == {}
     with pytest.raises(ValueError, match="ends in the middle"):
         read("textgrid", LONG[:300], "song.TextGrid")
     with pytest.raises(ValueError, match="Save it as a text file in Praat"):

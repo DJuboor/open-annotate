@@ -1100,10 +1100,14 @@ class Fitter:
         kind, data, attributes = label.kind, label.data, label.attributes
         length = target.duration_ms if kind is Kind.SEGMENT else None
         if length and target.modality != Modality.SERIES and data["start_ms"] >= length:
-            raise ValueError("they start after the recording ends")
+            at_end = data["start_ms"] == data["end_ms"] == length  # a moment
+            if not at_end:
+                raise ValueError("they start after the recording ends")
         if kind not in (Kind.ANSWER, Kind.RELATION):
             owner = self._checker.classes[label.class_name]
             kind, data = self._shape_for(owner, label, target, scale)
+            if kind is Kind.SEGMENT and owner.moments and data["end_ms"] - data["start_ms"] == 1:
+                data = data | {"end_ms": data["start_ms"]}  # ELAN has no moments
             data = self._inside(owner, kind, data, target)
             lost: dict[str, None] = {}  # each once, however many keyframes it is in
             attributes = self._attributes(owner, attributes, lost)
@@ -1387,15 +1391,23 @@ def _scaled(
 _DATE = re.compile(r"\d{4}-\d\d-\d\d")
 
 
-def _attribute(name: str, values: list[Any], uses: int, taken: set[str]) -> dict[str, Any]:
+def _attribute(
+    name: str, values: list[Any], uses: int, taken: set[str], allowed: list[str] | None = None
+) -> dict[str, Any]:
     """Return an attribute of the type its values have.
 
     Those that differ from label to label, such as numbers of houses, are no choice, nor are dates.
+    allowed is what the file says about it: the values to choose from, or none for any text.
     """
     said = [v for v in values if v not in (None, "")]
     texts = [str(v).lower() for v in said]
     id_ = unique_slug(name.lower(), taken, "attribute")
     attribute: dict[str, Any] = {"id": id_, "name": name, "type": "text"}
+    if allowed is not None:
+        ids: set[str] = set()
+        names = dict.fromkeys([*allowed, *map(str, said)]) if allowed else {}
+        options = [{"id": unique_slug(v.lower(), ids, "option"), "name": v} for v in names]
+        return attribute | ({"type": "select", "options": options} if options else {})
     if said and set(texts) <= {"true", "false"}:
         return attribute | {"type": "boolean"}
     if said and all(re.fullmatch(r"-?\d+(\.\d+)?", t) for t in texts):
@@ -1405,12 +1417,18 @@ def _attribute(name: str, values: list[Any], uses: int, taken: set[str]) -> dict
     is_several = any(isinstance(v, list) for v in said)
     said = [each for v in said for each in _as_list(v)]
     if all(isinstance(v, str) for v in said) and len(set(said)) <= 20:
-        ids: set[str] = set()
+        ids = set()
         names = dict.fromkeys(said)
         options = [{"id": unique_slug(v.lower(), ids, "option"), "name": v} for v in names]
         kind = "multiselect" if is_several else "select"
         return attribute | {"type": kind, "options": options}
     return attribute
+
+
+def _can_hold(entry: dict[str, Any], schema: dict[str, Any]) -> bool:
+    """Return whether a class marks stretches of any length, which can lie in each other."""
+    has_parts = entry.get("part_ms") or schema.get("part_ms")
+    return Kind.SEGMENT in entry["kinds"] and not entry.get("bands") and not has_parts
 
 
 def with_new_classes(
@@ -1460,12 +1478,19 @@ def with_new_classes(
             entry["skeleton"] = {"points": joints, "edges": lines}
         taken_here: set[str] = set()
         crowd = {CROWD[0]: [True]} if source.has_crowds else {}
+        fields = source.fields.get(new.name, {})
         entry["attributes"] = [
-            _attribute(n, values, new.uses[n], taken_here) | {"per_frame": n in new.per_frame}
-            for n, values in (crowd | new.values).items()
+            _attribute(n, values, new.uses[n], taken_here, fields.get(n))
+            | {"per_frame": n in new.per_frame}
+            for n, values in ({n: [] for n in fields} | crowd | new.values).items()
         ]
         classes.append(entry)
         by_name[new.name.casefold()] = entry
+    for new in added:
+        upper_name, fills = source.layers.get(new.name, ("", False))
+        upper, entry = by_name.get(upper_name.casefold()), by_name[new.name.casefold()]
+        if upper and all(_can_hold(c, schema) for c in (upper, entry)) and not upper.get("moments"):
+            entry |= {"within": upper["id"], "fills": fills}
     return schema | {"classes": classes}
 
 

@@ -443,7 +443,6 @@ def test_elan_tiers_become_classes():
     assert warnings == {
         "Gave {n annotations} without a time an equal share, as ELAN shows it": 2,
         "Left out {n annotations} whose time is not in the file": 1,
-        "Left out who speaks in {n tiers} whose name does not say it": 1,
     }
     with pytest.raises(ValueError, match=r"a\.eaf is not valid XML"):
         read("elan", ELAN[:300], "a.eaf")

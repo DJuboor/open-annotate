@@ -692,10 +692,14 @@ class _Survey:
         listed = self.source.classes
         known = {n.casefold() for c in base.classes for n in (c.id, c.name)}
         ordered: dict[str, NewClass] = {}
+        held = FORMATS[self.format_id].kinds
+        usual = usual or (list(held) if len(held) == 1 else [Kind.BBOX])
         for name in listed:
             if name and name.casefold() not in known:
                 new = classes.pop(name.casefold(), None)
-                ordered[name.casefold()] = new or NewClass(name, usual or [Kind.BBOX])
+                is_moment = name in self.source.moments
+                unused = NewClass(name, usual, moments=is_moment, bands=False)
+                ordered[name.casefold()] = new or unused
         # Without a list, a frequent class should not be the last one.
         added = [*ordered.values(), *classes.values()]
         schema = with_new_classes(base.model_dump(mode="json"), added, self.source)

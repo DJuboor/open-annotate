@@ -52,6 +52,19 @@ def unique_names(things: Iterable[Any]) -> dict[str, str]:
     return {t.id: t.name if count[t.name.casefold()] == 1 else t.id for t in things}
 
 
+def tier_names(schema: LabelSchema) -> dict[str, str]:
+    """Return what the tier of each class is called, by id.
+
+    Speakers can each have a class Words. As in many corpora, theirs are Words@Ann and Words@Bo.
+    """
+    names, by_id = unique_names(schema.classes), {c.id: c for c in schema.classes}
+    count = Counter(c.name.casefold() for c in schema.classes)
+    for c in schema.classes:
+        if count[c.name.casefold()] > 1 and c.parent:
+            names[c.id] = f"{c.name}@{by_id[c.parent].name}"
+    return names
+
+
 class AttributeNames:
     """Writes the attributes of labels the way people see them: names and options, not ids.
 
@@ -153,6 +166,9 @@ class NameIndex:
 
     def __init__(self, schema: LabelSchema) -> None:
         self._classes = _index(schema.classes)
+        for id_, name in tier_names(schema).items():
+            for spelling in _SPELLINGS:
+                self._classes.setdefault(spelling(name), id_)
         self._relations = _index(schema.relations)
         self._questions = {q.id: q for q in schema.questions}
         self._question_ids = _index(_Named(q.id, q.title) for q in schema.questions)

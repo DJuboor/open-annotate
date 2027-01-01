@@ -15,6 +15,7 @@ import tempfile
 import time
 import uuid
 import zipfile
+from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -467,6 +468,14 @@ class Source:
         self.classes: dict[str, str | None] = {}
         # What classes belong to by the name of the class, such as "vehicle" for "car" in COCO.
         self.parents: dict[str, str] = {}
+        # Where stretches of time lie in others, by the name of the class: what it lies in, and
+        # whether it fills that without gaps.
+        self.layers: dict[str, tuple[str, bool]] = {}
+        # What the file says about attributes, whether a label has them or not: the values that are
+        # allowed, or none for any text. By the name of the class and of the attribute.
+        self.fields: dict[str, dict[str, list[str]]] = defaultdict(dict)
+        # The classes that mark moments, also those that nothing is marked with.
+        self.moments: set[str] = set()
         # COCO calls classes by number. The names of the numbers and the file inside that has them,
         # and the numbers in results of a model that no file here has a name for. YOLO has the same,
         # and counts from 0.

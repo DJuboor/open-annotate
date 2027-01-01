@@ -32,7 +32,7 @@ from openannotate_server.formats.language import (
     split_of,
     write_line,
 )
-from openannotate_server.formats.names import AttributeNames, unique_names
+from openannotate_server.formats.names import AttributeNames, tier_names, unique_names
 from openannotate_server.labels import Kind, Modality
 from openannotate_server.rows import separator_of
 
@@ -43,7 +43,7 @@ _UNNAMED = "speech"
 _SOUND = "sound"  # and a sound without a name
 _EMPTY = ("<NA>", "NA", "-")
 _PAUSE_IN_SPEECH = 0.5  # seconds without a word, after which a new segment begins
-_WORDS = "words"  # the tier of a TextGrid that says when each word of another is said
+WORDS = "words"  # the tier that says when each word of another is said
 _SECOND = "text_"  # before the id of a second text, where a format names its fields
 
 
@@ -64,6 +64,7 @@ class _Segments:
     has_second_text = False  # whether there is a place for what somebody says in another way
     is_exact = False  # it holds times between milliseconds, and frequencies
     has_attributes = False
+    has_moments = False
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive = archive
@@ -82,6 +83,13 @@ class _Segments:
             return
         leave_out_others(self._archive, record, self.kinds)
         found = [label for label in record.labels if label.kind is Kind.SEGMENT]
+        if not self.has_moments:
+            for one in found:
+                if one.data["start_ms"] == one.data["end_ms"]:
+                    self._archive.leave_out(
+                        "Left out {n moments}, because this format holds only what has a length"
+                    )
+            found = [s for s in found if s.data["start_ms"] < s.data["end_ms"]]
         if not self.is_exact:
             found = [_in_whole_ms(segment) for segment in found]
         found.sort(key=lambda s: (s.data["start_ms"], s.data["end_ms"]))
@@ -189,13 +197,15 @@ def add_segment(
     confidence: float | None = None,
     attributes: dict[str, Any] | None = None,
     band: tuple[float, float] | None = None,
+    *,
+    is_moment: bool = False,
 ) -> None:
     """Add a segment whose times are in seconds, and its lowest and highest frequency in hertz."""
     data: dict[str, Any] = {"start_ms": round(start * 1000), "end_ms": round(end * 1000)}
     if band:
         exact = [round(x, 3) for x in (start * 1000, end * 1000, *band)]
         data = dict(zip(("start_ms", "end_ms", "low_hz", "high_hz"), exact, strict=True))
-    if data["end_ms"] <= data["start_ms"]:
+    if data["end_ms"] <= data["start_ms"] and not is_moment:
         source.warn("Left out: a segment without length")
         return
     if text:
@@ -875,49 +885,88 @@ def _second_texts(row: dict[str, Any]) -> dict[str, Any]:
 # --- Praat -------------------------------------------------------------------------------
 
 
+class _Tier(NamedTuple):
+    """A tier of a TextGrid: what is said between two times, or at some, in milliseconds."""
+
+    name: str
+    rows: list[tuple[int, int, str]]
+    has_points: bool = False
+
+    def has_room(self, start: int, end: int) -> bool:
+        """Return whether something can follow the last one. Praat allows no overlap in a tier."""
+        if self.has_points is not (start == end):
+            return False
+        last = self.rows[-1][1] if self.rows else -1
+        return last < start or (last == start and not self.has_points)
+
+
 class _TextGrid(_Segments):
-    """Writes a tier for each class. Praat does not allow overlap in a tier, so there can be more.
+    """Writes a tier for each class, and more where things overlap. What lies in others is below.
 
     A segment without a transcript shows the name of its class in brackets, because an empty
     interval means that there is nothing. Tiers below that of a class say when its words are said,
-    and what it says in another way.
+    and what its attributes are.
     """
 
-    has_second_text = True
+    has_attributes = True
+    has_moments = True
+
+    def __init__(self, archive: Archive, info: ExportInfo) -> None:
+        super().__init__(archive, info)
+        self._names = tier_names(info.schema)
+        self._layers = [c for c, _ in info.schema.layers]
+        self._said = AttributeNames(info.schema)
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
         length = max([record.item.duration_ms or 0, *(s.data["end_ms"] for s in segments)])
         if not length:
             self._archive.warn("Left out: a recording without segments whose length is not known")
             return
-        tiers: list[tuple[str, list[tuple[int, int, str]]]] = []
-        for class_id in dict.fromkeys([*self._classes, *(s.class_id for s in segments)]):
+        by_class: dict[str, list[ExportLabel]] = {c.id: [] for c in self._layers}
+        for s in segments:
+            by_class.setdefault(s.class_id, []).append(s)
+        of_moments = {c.id for c in self._layers if c.moments}
+        tiers: list[_Tier] = []
+        for class_id, own in by_class.items():
             name = self._names.get(class_id, class_id)
-            rows: list[list[tuple[int, int, str]]] = [[]]
-            below: list[dict[str, list[tuple[int, int, str]]]] = [{}]
-            for s in segments:
-                if s.class_id != class_id:
-                    continue
-                start = s.data["start_ms"]
-                row = next((r for r in rows if not r or r[-1][1] <= start), None)
-                if row is None:
-                    row = []
-                    rows.append(row)
-                    below.append({})
-                end = s.data["end_ms"]
-                row.append((start, end, s.data.get("text") or self._in_brackets(s)))
-                own = next(b for r, b in zip(rows, below, strict=True) if r is row)
-                if words := s.data.get("words"):
-                    own.setdefault(_WORDS, []).extend(_with_length(words))
-                for _, title, said in self._second_text(s):
-                    own.setdefault(title, []).append((start, end, said))
-            for n, (row, own) in enumerate(zip(rows, below, strict=True), 1):
-                tier = name if n == 1 else f"{name} ({n})"
-                tiers += [(tier, row), *((f"{tier} - {what}", more) for what, more in own.items())]
+            found = [_Tier(name, [], class_id in of_moments)]
+            below: dict[str, dict[str, _Tier]] = {name: {}}  # by what they say
+            for s in own:
+                start, end = s.data["start_ms"], s.data["end_ms"]
+                tier = next((t for t in found if t.has_room(start, end)), None)
+                if tier is None:
+                    tier = _Tier(f"{name} ({len(found) + 1})", [], start == end)
+                    found.append(tier)
+                tier.rows.append((start, end, s.data.get("text") or self._in_brackets(s)))
+                more = below.setdefault(tier.name, {})
+                for what, rows in self._below(s):
+                    title = f"{tier.name} - {what}"
+                    more.setdefault(what, _Tier(title, [], tier.has_points)).rows.extend(rows)
+            tiers += [t for tier in found for t in (tier, *below[tier.name].values())]
         self._archive.write(self._path(record, "TextGrid"), _text_grid(length, tiers))
 
+    def _below(self, segment: ExportLabel) -> Iterator[tuple[str, list[tuple[int, int, str]]]]:
+        """Yield what else there is to say about a segment: its words, and its attributes."""
+        if words := segment.data.get("words"):
+            yield WORDS, with_length(words)
+        start, end = segment.data["start_ms"], segment.data["end_ms"]
+        for title, text in texts_about(self._said, segment):
+            yield title, [(start, end, text)]
 
-def _with_length(words: list[dict[str, Any]]) -> list[tuple[int, int, str]]:
+
+def texts_about(names: AttributeNames, segment: ExportLabel) -> Iterator[tuple[str, str]]:
+    """Yield the name of each attribute of a segment, and what it says as people read it.
+
+    One that is not ticked says nothing, like one that nobody filled in.
+    """
+    for title, value in names.of(segment.class_id, segment.attributes).items():
+        if value in (None, "", False) or value == []:
+            continue
+        several = value if isinstance(value, list) else ["yes" if value is True else value]
+        yield title, ", ".join(map(str, several))
+
+
+def with_length(words: list[dict[str, Any]]) -> list[tuple[int, int, str]]:
     """Return words as intervals. One without a length, which Praat has not, joins another."""
     found: list[tuple[int, int, str]] = []
     waiting = ""
@@ -933,7 +982,7 @@ def _with_length(words: list[dict[str, Any]]) -> list[tuple[int, int, str]]:
     return found
 
 
-def _text_grid(length: int, tiers: list[tuple[str, list[tuple[int, int, str]]]]) -> str:
+def _text_grid(length: int, tiers: list[_Tier]) -> str:
     def quoted(text: str) -> str:
         return '"' + text.replace('"', '""') + '"'
 
@@ -948,7 +997,18 @@ def _text_grid(length: int, tiers: list[tuple[str, list[tuple[int, int, str]]]])
         f"size = {len(tiers)}",
         "item []:",
     ]
-    for n, (name, segments) in enumerate(tiers, 1):
+    for n, (name, segments, has_points) in enumerate(tiers, 1):
+        head = [f"        name = {quoted(name)}", "        xmin = 0", f"        xmax = {end}"]
+        if has_points:
+            points = f"        points: size = {len(segments)}"
+            lines += [f"    item [{n}]:", '        class = "TextTier"', *head, points]
+            for i, (at, _, text) in enumerate(segments, 1):
+                lines += [
+                    f"        points [{i}]:",
+                    f"            number = {at / 1000}",
+                    f"            mark = {quoted(text)}",
+                ]
+            continue
         intervals = []
         at = 0
         for start, stop, text in segments:
@@ -961,9 +1021,7 @@ def _text_grid(length: int, tiers: list[tuple[str, list[tuple[int, int, str]]]])
         lines += [
             f"    item [{n}]:",
             '        class = "IntervalTier"',
-            f"        name = {quoted(name)}",
-            "        xmin = 0",
-            f"        xmax = {end}",
+            *head,
             f"        intervals: size = {len(intervals)}",
         ]
         for i, (start, stop, text) in enumerate(intervals, 1):
@@ -981,7 +1039,10 @@ _PRAAT_VALUE = re.compile(r'"((?:[^"]|"")*)"|(?<!\S)(-?\d[\d.eE+-]*)(?!\S)|(<\w+
 
 
 def _read_text_grid(source: Source) -> Iterator[ImportItem]:
-    """Read the interval tiers of TextGrid files, in the long and the short form."""
+    """Read the tiers of TextGrid files, in the long and the short form.
+
+    A tier of points becomes a class that marks moments.
+    """
     for name in source.files(".textgrid"):
         with source.open(name) as f:
             if f.read(12) == b"ooBinaryFile":
@@ -993,23 +1054,30 @@ def _read_text_grid(source: Source) -> Iterator[ImportItem]:
             raise ValueError(f"{name} is not a TextGrid file")
         item = ImportItem(name.rpartition(".")[0], [])
         try:
-            tiers = list(_tiers(iter(values[4:]), source))
+            tiers = list(_tiers(iter(values[4:])))
         except (StopIteration, RuntimeError, ValueError) as exc:
             raise ValueError(f"{name} ends in the middle, or is not a TextGrid file") from exc
         # Praat fills the time between two intervals with an empty one.
-        said = {tier: [i for i in intervals if i[2].strip()] for tier, intervals in tiers}
+        said = {
+            tier: [i for i in rows if i[2].strip() or has_points]
+            for tier, rows, has_points in tiers
+        }
+        points = {tier for tier, _, has_points in tiers if has_points}
+        source.moments |= points
         below = {t: owner for t in said if (owner := t.rpartition(" - ")[0]) in said}
         for tier, intervals in said.items():
             if tier in below and _belongs(tier, intervals, said[below[tier]]):
                 continue
             # A second tier of the same class holds what overlaps.
             base = re.sub(r" \(\d+\)$", "", tier)
+            name = base if base in said else tier
+            source.classes.setdefault(name)
             before = len(item.labels)
-            add_tier(item, source, base if base in said else tier, intervals)
+            add_tier(item, source, name, intervals, has_points=tier in points)
             for other, owner in below.items():
                 if owner == tier and _belongs(other, said[other], intervals):
                     what = other.removeprefix(f"{tier} - ")
-                    _add_below(item.labels[before:], what, said[other])
+                    add_below(item.labels[before:], what, said[other])
         yield item
 
 
@@ -1021,18 +1089,18 @@ def _belongs(tier: str, intervals: list[_Interval], owners: list[_Interval]) -> 
 
     Words lie inside of them. Anything else has the same times.
     """
-    if tier.endswith(f" - {_WORDS}"):
+    if tier.endswith(f" - {WORDS}"):
         edges = [(start, end) for start, end, _ in owners]
         return all(any(a <= start and end <= b for a, b in edges) for start, end, _ in intervals)
     return {i[:2] for i in intervals} <= {i[:2] for i in owners}
 
 
-def _add_below(labels: list[ImportLabel], what: str, intervals: list[_Interval]) -> None:
+def add_below(labels: list[ImportLabel], what: str, intervals: list[_Interval]) -> None:
     """Add words with their times, or what is said in another way, to the segments they are of."""
     for label in labels:
         start, end = label.data["start_ms"], label.data["end_ms"]
         own = [i for i in intervals if start <= round(i[0] * 1000) < end]
-        if what != _WORDS:
+        if what != WORDS:
             label.attributes |= {what: own[0][2]} if own else {}
         elif own:
             words = [_Said("", *i) for i in own]
@@ -1045,6 +1113,8 @@ def add_tier(
     source: Source,
     class_name: str,
     intervals: Sequence[tuple[float, float, str]],
+    *,
+    has_points: bool = False,
 ) -> None:
     """Add what a tier says between two times in seconds, as transcripts of a class."""
     said_here = {said.strip() for *_, said in intervals} - {""}
@@ -1052,13 +1122,11 @@ def add_tier(
     no_words = {f"[{class_name}]"} | ({class_name} if said_here == {class_name} else set())
     for start, end, said in intervals:
         transcript = None if said.strip() in no_words | {""} else said
-        add_segment(item, source, class_name, start, end, transcript)
+        add_segment(item, source, class_name, start, end, transcript, is_moment=has_points)
 
 
-def _tiers(
-    values: Iterator[str], source: Source
-) -> Iterator[tuple[str, list[tuple[float, float, str]]]]:
-    """Yield the name and intervals of each tier, from the values after the length."""
+def _tiers(values: Iterator[str]) -> Iterator[tuple[str, list[_Interval], bool]]:
+    """Yield the name and intervals of each tier, and whether they are points, after the length."""
     if next(values) != "<exists>":
         return
     for _ in range(int(next(values))):
@@ -1067,11 +1135,10 @@ def _tiers(
         count = int(next(values))
         if kind == "IntervalTier":
             rows = [(float(next(values)), float(next(values)), next(values)) for _ in range(count)]
-            yield name, rows
         else:
-            source.warn("Left out: a tier of points in time, which have no length")
-            for _ in range(2 * count):
-                next(values)
+            points = [(float(next(values)), next(values)) for _ in range(count)]
+            rows = [(at, at, mark) for at, mark in points]
+        yield name, rows, kind != "IntervalTier"
 
 
 # --- Subtitles ---------------------------------------------------------------------------
@@ -1535,8 +1602,9 @@ _offer(
 _offer(
     "textgrid",
     "Praat TextGrid",
-    "A file for each recording with a tier for each class, and below it one for its words and one "
-    "for its second text. Overlapping segments of a class go to a second tier.",
+    "A file for each recording with a tier for each class, from sentences down to sounds. Under "
+    "each is one for its words and one for each attribute. Moments are tiers of points. What "
+    "overlaps goes to a second tier.",
     _TextGrid,
     _read_text_grid,
 )
