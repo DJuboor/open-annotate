@@ -299,18 +299,30 @@ const Loading = () => (
 
 /** What will happen, for those who have not begun. */
 const promise = (project: Project): Step[] =>
-  hasObjects(project)
+  hasObjects(project) && project.modality === "volume"
     ? [
-        { name: "The model suggests", note: "It labels a few items first" },
-        { name: "People label", note: "The same items, without seeing its labels" },
-        { name: "You see how good it is", note: "And choose whether people start from its labels" },
+        { name: "The model suggests", note: "It outlines what it knows on every slice" },
+        { name: "People correct it", note: "They start from its outlines" },
+        {
+          name: "You see how good it is",
+          note: "In scans that people labeled without seeing them",
+        },
       ]
-    : [
-        { name: "The model suggests", note: "It answers a few items first" },
-        { name: "People check", note: "They answer the same items without seeing what it said" },
-        { name: "You choose", note: "You see how often it is right, and how sure it must be" },
-        { name: "The model finishes", note: "Only what it is sure of. People get the rest" },
-      ];
+    : hasObjects(project)
+      ? [
+          { name: "The model suggests", note: "It labels a few items first" },
+          { name: "People label", note: "The same items, without seeing its labels" },
+          {
+            name: "You see how good it is",
+            note: "And choose whether people start from its labels",
+          },
+        ]
+      : [
+          { name: "The model suggests", note: "It answers a few items first" },
+          { name: "People check", note: "They answer the same items without seeing what it said" },
+          { name: "You choose", note: "You see how often it is right, and how sure it must be" },
+          { name: "The model finishes", note: "Only what it is sure of. People get the rest" },
+        ];
 
 function NothingConnected() {
   const project = useProject();

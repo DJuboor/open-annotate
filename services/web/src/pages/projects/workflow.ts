@@ -20,6 +20,7 @@ export const NEW_WORKFLOW: Workflow = {
   shown_fields: [],
   answers_from_tags: {},
   limits: {},
+  names: {},
   talk: null,
 };
 

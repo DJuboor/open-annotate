@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api, refresh, type Schemas } from "@/api/client";
 import { compact, count, listed, plural } from "@/lib/format";
+import { useMedia } from "@/lib/media";
 import { READ_ON } from "@/pages/settings/models/presets";
 import { costOf, destination, dollars, isBuiltIn, isNearby } from "@/pages/settings/models/words";
 import { useCan } from "@/shell/me";
@@ -21,6 +22,7 @@ import {
 } from "@/ui";
 import { items as itemsOf, things } from "../workflow";
 import { LeftOut, leftOut, Requests } from "./Asked";
+import { Names } from "./Names";
 import { useItemsForModels } from "./rest";
 import { ended, leastSure, mayDiffer } from "./words";
 
@@ -108,7 +110,11 @@ function Wishes({
   const [which, setWhich] = useState<"open" | "finished">(
     found.finished >= 100 || !found.open ? "finished" : "open",
   );
-  const [size, setSize] = useState(300);
+  // In scans people begin with what a model outlined, because that is most of the work.
+  const isHelp = project.modality === "volume" && which === "open";
+  const [size, setSize] = useState(isHelp ? Number.POSITIVE_INFINITY : 300);
+  const isWide = useMedia("(min-width: 1024px)");
+  const [said, setSaid] = useState<Record<string, string[]>>({});
   const model = models.find((m) => m.id === modelId);
   const there = found[which];
   const items = Math.min(size, there);
@@ -128,6 +134,10 @@ function Wishes({
   const differ = mayDiffer(items, 0.95);
   const asksQuestions = !model?.needs_people;
 
+  const names = model && model.knows.length > 0 && (
+    <Names model={model} said={said} onChange={setSaid} />
+  );
+
   return (
     <form
       className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]"
@@ -140,7 +150,8 @@ function Wishes({
             model_connection_id: modelId,
             limit: items,
             finished: which === "finished",
-            compare: which === "open",
+            compare: which === "open" && !isHelp,
+            names: said,
             min_confidence: leastSure(project),
             resume: false,
             prioritize: false,
@@ -150,7 +161,9 @@ function Wishes({
     >
       <div className="space-y-7">
         <h2 className="font-[640] text-title">
-          Try a model on a few {things(2, project.modality)}
+          {isHelp
+            ? "Let a model outline what it knows"
+            : `Try a model on a few ${things(2, project.modality)}`}
         </h2>
         <Field
           label="Model"
@@ -164,7 +177,10 @@ function Wishes({
         >
           <Select
             value={modelId}
-            onChange={setModelId}
+            onChange={(id) => {
+              setModelId(id);
+              setSaid({});
+            }}
             options={models.map((m) => ({
               value: m.id,
               label: m.name,
@@ -175,17 +191,19 @@ function Wishes({
         </Field>
         {model && (
           <div className="space-y-1 text-small">
-            <p>
-              It labels {listed(model.does.slice(0, 8).map((n) => `“${n}”`))}
-              {model.does.length > 8 && ` and ${model.does.length - 8} more`}.
-            </p>
-            {model.left.length > 0 && (
+            {!model.knows.length && (
+              <p>
+                It labels {listed(model.does.slice(0, 8).map((n) => `“${n}”`))}
+                {model.does.length > 8 && ` and ${model.does.length - 8} more`}.
+              </p>
+            )}
+            {model.left.length > 0 && !model.knows.length && (
               <p>
                 Left to people: {listed(model.left.slice(0, 8).map((n) => `“${n}”`))}
                 {model.left.length > 8 && ` and ${model.left.length - 8} more`}.
               </p>
             )}
-            {model.needs_people && (
+            {model.needs_people && !isHelp && (
               <p className="text-ink-2">{model.needs_people}. It can still help them.</p>
             )}
             {model.looks_a_second && (
@@ -216,16 +234,19 @@ function Wishes({
             </p>
           </div>
         )}
+        {!isWide && names}
         <Field
-          label="Try it on"
+          label={isHelp ? "Label" : "Try it on"}
           hint={
-            which === "open"
-              ? "People get these items next, and do not see what the model said until you allow it. Only then does their agreement mean something."
-              : "You see at once how good it is. Nothing about these items changes."
+            isHelp
+              ? "People get these scans with the outlines already in them, and correct what is wrong. Scans that somebody works on or finished are left alone."
+              : which === "open"
+                ? "People get these items next, and do not see what the model said until you allow it. Only then does their agreement mean something."
+                : "You see at once how good it is. Nothing about these items changes."
           }
         >
           <Segmented
-            aria-label="Try it on"
+            aria-label={isHelp ? "Label" : "Try it on"}
             value={which}
             onChange={setWhich}
             className="self-start"
@@ -278,7 +299,7 @@ function Wishes({
             loading={start.isPending}
             disabled={!canAskAny || !!model.problem}
           >
-            Try it on {itemsOf(items, project.modality)}
+            {isHelp ? "Label" : "Try it on"} {itemsOf(items, project.modality)}
           </Button>
           {model && items > 0 && (
             <p className="min-w-0 flex-1 text-ink-3 text-small max-md:hidden">
@@ -288,12 +309,14 @@ function Wishes({
           )}
         </div>
       </div>
-      <Cover
-        looks={project.covers}
-        modality={project.modality}
-        room={5}
-        className="h-full max-h-130 min-h-52 rounded-lg max-lg:hidden"
-      />
+      {(isWide && names) || (
+        <Cover
+          looks={project.covers}
+          modality={project.modality}
+          room={5}
+          className="h-full max-h-130 min-h-52 rounded-lg max-lg:hidden"
+        />
+      )}
     </form>
   );
 }
