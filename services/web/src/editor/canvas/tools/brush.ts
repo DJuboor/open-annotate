@@ -165,8 +165,7 @@ export class BrushTool implements Tool {
     const { stage } = this.board;
     const [width, height] = [Math.ceil(stage.width), Math.ceil(stage.height)];
     if (width * height <= MOST) return { x0: 0, y0: 0, x1: width, y1: height };
-    const { clientWidth, clientHeight } = stage.host;
-    const seen = visiblePart(stage.view, clientWidth, clientHeight);
+    const seen = visiblePart(stage.view, stage.room.width, stage.room.height);
     const part = {
       x0: clamp(Math.floor(seen.x0), 0, width),
       y0: clamp(Math.floor(seen.y0), 0, height),

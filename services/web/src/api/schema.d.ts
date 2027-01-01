@@ -4945,7 +4945,8 @@ export interface paths {
          * @description Say which place in a scan beside the item is the same as in the item.
          *
          *     For scans whose files do not agree on it. Everybody who opens the item sees both at the same
-         *     place from then on, and exports put them on the same voxels.
+         *     place from then on, and exports put them on the same voxels. Where the other one is labeled,
+         *     this one lies beside it at the same place too.
          */
         put: operations["link_beside"];
         post?: never;

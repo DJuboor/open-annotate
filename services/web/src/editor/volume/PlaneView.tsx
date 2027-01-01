@@ -263,9 +263,12 @@ function drawn(
 export function Letters({
   across,
   down,
+  top = "top-1.5",
 }: {
   across: readonly [string, string] | null;
   down: readonly [string, string] | null;
+  /** Where the upper one is, when something else is at the edge. */
+  top?: string;
 }) {
   const letter = (text: string | undefined, place: string) =>
     text && (
@@ -283,7 +286,7 @@ export function Letters({
     <>
       {letter(across?.[0], "-translate-y-1/2 top-1/2 left-2")}
       {letter(across?.[1], "-translate-y-1/2 top-1/2 right-2")}
-      {letter(down?.[0], "-translate-x-1/2 top-1.5 left-1/2")}
+      {letter(down?.[0], cn("-translate-x-1/2 left-1/2", top))}
       {letter(down?.[1], "-translate-x-1/2 bottom-1.5 left-1/2")}
     </>
   );

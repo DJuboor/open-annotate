@@ -134,7 +134,7 @@ export class SmartTool implements Tool {
   /** The part of the picture to look at: all of it, or about what is on screen when zoomed in. */
   private region(): Bounds {
     const whole = wholeOf(this.subject!);
-    const { width, height } = this.board.stage.host.getBoundingClientRect();
+    const { width, height } = this.board.stage.room;
     const seen = visiblePart(this.board.stage.view, width, height);
     const share = Math.max(
       (Math.min(seen.x1, whole.x1) - Math.max(seen.x0, 0)) / whole.x1,

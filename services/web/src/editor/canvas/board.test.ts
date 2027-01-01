@@ -90,11 +90,9 @@ function open(annotations: object[] = [], more: object = {}) {
     );
     board.shapes.forEach(formOf);
     board.move(event(point), false);
-    board.paint(ctx as CanvasRenderingContext2D, board.stage.view, {
-      width: 200,
-      height: 200,
-      ratio: 1,
-    });
+    const size = { width: 200, height: 200, ratio: 1 };
+    board.paint(ctx as CanvasRenderingContext2D, board.stage.view, size);
+    board.paintAtPointer(ctx as CanvasRenderingContext2D, board.stage.view, size);
     return written;
   };
   return { session, board, host, press, drag, boxes, areas, namesAt };

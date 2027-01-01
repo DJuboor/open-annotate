@@ -3,14 +3,16 @@
  * filled in between, or followed to where it ends. An ultrasound loop plays like a video, and an
  * X-ray is a single picture with real gray values.
  */
-import { useEffect, useMemo, useState } from "react";
-import { messageOf, Spinner } from "@/ui";
-import { type BoardOptions, IMAGE } from "../canvas/board";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "zustand";
+import { http } from "@/api/client";
+import { messageOf, Spinner, toastError } from "@/ui";
+import { type Board, type BoardOptions, IMAGE } from "../canvas/board";
 import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
 import { ShapeActions } from "../canvas/ShapeActions";
 import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
 import { useClasses, useEditor, useSession } from "../context";
-import { EditorFrame, useSmall } from "../Frame";
+import { EditorFrame, useEditorActions, useSmall } from "../Frame";
 import { useSmartSlice } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
 import { Preparing } from "../Preparing";
@@ -33,14 +35,17 @@ import { atFrame, attributesAtFrame } from "../video/projection";
 import { Scrub } from "../video/Scrub";
 import { LabelDetails, whereabouts } from "../video/TrackPanel";
 import { Timeline } from "../video/timeline/Timeline";
+import { Beside } from "./beside";
 import { RangeBar, Readout, SliceNumber, WindowKeys, WindowMenu } from "./Controls";
 import { useViewer } from "./context";
-import { paint, Volume } from "./copy";
+import { Volume } from "./copy";
 import { stackOf } from "./cut";
 import { Details, SliceKeys, slicesText, useActs } from "./Details";
 import { Follower } from "./follow";
 import { GrowTool } from "./grow";
+import type { Shift } from "./lead";
 import { sizeOfLabel } from "./measures";
+import { BesideKeys, Layouts, Panes } from "./Panes";
 import { ALL, Letters, PlaneView, SWAPS_WITH } from "./PlaneView";
 import { noteOf, onSlice } from "./projection";
 import { Rail } from "./Rail";
@@ -130,26 +135,33 @@ function Editor({ volume }: { volume: Volume }) {
   const small = useSmall();
   const { item } = useEditor((s) => s.workspace);
   const [failed, setFailed] = useState(false);
+  const [beside, setBeside] = useState<Beside | null>(null);
+  const session = useSession();
+  const sayLink = useSayLink();
 
   useEffect(() => {
     if (!board || !viewer) return;
+    let beside: Beside | null = null;
+    /** The scan that the pointer is on. */
+    const seen = () => beside?.viewer ?? viewer;
     const { stage } = board;
     const at = () => Math.max(0, player?.at ?? 0);
     const plane = viewer.plane("slices");
     stage.tall = plane.tall;
     stage.turning = {
       count: header.slices,
-      turn: (by) => player?.step(by * viewer.down),
-      shade: (dx, dy) => viewer.shade(dx, dy),
+      turn: (by) => beside?.turn(by * viewer.down) || player?.step(by * viewer.down),
+      shade: (dx, dy) => seen().shade(dx, dy),
+      slide: (dx, dy) => !!beside?.slide(dx, dy),
     };
-    board.allowed = () => viewer.allowed(at());
+    board.allowed = () => seen().allowed(at());
     const read = (n: number) =>
       kind === "stack"
         ? onSlice(n, header, classes)
         : {
             ...(kind === "loop" ? atFrame(n, classes) : IMAGE),
-            note: (kind: string, shape: Parameters<typeof noteOf>[1]) =>
-              noteOf(kind, shape, header),
+            note: (kind: string, shape: Parameters<typeof noteOf>[1], id: string) =>
+              noteOf(kind, shape, header, classes.get(id)),
           };
     const show = (n: number) => {
       // What smart select looks for is on the slice that was on the screen.
@@ -160,18 +172,28 @@ function Editor({ volume }: { volume: Volume }) {
       board.setProjection(read(n));
       stage.redraw("picture");
     };
+    const paints = () => board.state.tool === "brush" || board.state.tool === "grow";
     stage.setPicture(
       (ctx, view, size) => {
         const { shades, range } = viewer.state;
         const [x, y] = viewer.state.at;
-        const paints = board.state.tool === "brush" || board.state.tool === "grow";
         const n = Math.max(0, player?.state.frame ?? 0);
-        viewer.screen.draw(ctx, size, plane, [x, y, n + 0.5], view, shades, paints ? range : null);
+        const shown = paints() ? range : null;
+        viewer.screen.draw(ctx, size, plane, [x, y, n + 0.5], view, shades, shown);
       },
       header.width,
       header.height,
     );
     board.setProjection(read(viewer.slices.first.frame));
+    const { item } = session.state.workspace;
+    if (player && kind === "stack" && item.beside?.length) {
+      const name = String(item.metadata.series_name ?? item.key.split("/").at(-1));
+      const others = item.beside.filter((other) => other.name !== name);
+      beside = new Beside(stage, viewer, player, name, others, sayLink, paints, small);
+      if (small) stage.turning.aside = (by) => beside?.next(by);
+      if (import.meta.env.DEV) Object.assign(window, { beside });
+    }
+    setBeside(beside);
     if (player) {
       player.onScan = show;
       void player.show();
@@ -182,7 +204,7 @@ function Editor({ volume }: { volume: Volume }) {
       );
     }
     viewer.slices.start();
-    if (!header.color) board.addTool("grow", new GrowTool(board, viewer, at));
+    if (!header.color) board.addTool("grow", new GrowTool(board, seen, at));
     const { host } = stage;
     const point = () => {
       player?.pause();
@@ -201,14 +223,16 @@ function Editor({ volume }: { volume: Volume }) {
     return () => {
       host.removeEventListener("pointerdown", point);
       for (const stop of stops) stop();
+      beside?.destroy();
       board.onTool = null;
       if (player) player.onScan = null;
     };
-  }, [board, viewer, player, header, kind, classes]);
+  }, [board, viewer, player, header, kind, classes, session, sayLink, small]);
 
   useWhereSelected(player);
 
   const ready = board && scan;
+  const days = Number(item.metadata.days_since_first_scan ?? 0);
   const go = (label: Label) => {
     const frames = player && framesOf(label, player);
     if (frames) player.goto(kind === "stack" ? middleOf(label, header.slices) : frames[0]);
@@ -217,13 +241,13 @@ function Editor({ volume }: { volume: Volume }) {
   const onRight = useRight(go);
   const describe = (label: Label) => {
     if (kind === "loop" && player) return whereabouts(label, player);
-    return sizeOfLabel(label, header) || slicesText(label, header.slices);
+    return sizeOfLabel(label, header, classes) || slicesText(label, header.slices);
   };
   const parts = ready && player ? { viewer: scan.viewer, player, follower: scan.follower } : null;
   const at = () => Math.max(0, player?.at ?? 0);
   const about = ready && (
     <About
-      {...{ board, kind, small, onRight }}
+      {...{ board, beside, kind, small, onRight }}
       viewer={scan.viewer}
       player={player}
       follower={scan.follower}
@@ -247,7 +271,14 @@ function Editor({ volume }: { volume: Volume }) {
       bar={
         ready && (
           <>
-            <WindowMenu viewer={scan.viewer} board={board} at={at} />
+            {beside ? (
+              <>
+                <Layouts beside={beside} />
+                <WindowMenus beside={beside} board={board} at={at} />
+              </>
+            ) : (
+              <WindowMenu viewer={scan.viewer} board={board} at={at} />
+            )}
             <BoardBar board={board} />
           </>
         )
@@ -288,29 +319,39 @@ function Editor({ volume }: { volume: Volume }) {
           {view}
           {ready && (
             <>
-              <Letters
-                across={header.letters && [header.letters.left, header.letters.right]}
-                down={header.letters && [header.letters.top, header.letters.bottom]}
-              />
-              <Readout viewer={scan.viewer} board={board} player={player}>
-                {small && <WindowMenu viewer={scan.viewer} board={board} at={at} onPicture />}
-                <RangeBar viewer={scan.viewer} board={board} at={at} />
-              </Readout>
-              {player && kind === "stack" && <SliceNumber player={player} />}
-              <WindowKeys viewer={scan.viewer} board={board} at={at} />
+              {beside && parts ? (
+                <>
+                  <Panes {...{ beside, board, at, small, days }} player={parts.player} />
+                  <BesideKeys beside={beside} />
+                  <KeysOfSeen beside={beside} board={board} at={at} />
+                </>
+              ) : (
+                <>
+                  <Letters
+                    across={header.letters && [header.letters.left, header.letters.right]}
+                    down={header.letters && [header.letters.top, header.letters.bottom]}
+                  />
+                  <Readout viewer={scan.viewer} board={board} player={player}>
+                    {small && <WindowMenu viewer={scan.viewer} board={board} at={at} onPicture />}
+                    <RangeBar viewer={scan.viewer} board={board} at={at} />
+                  </Readout>
+                  {player && kind === "stack" && <SliceNumber player={player} days={days} />}
+                  <WindowKeys viewer={scan.viewer} board={board} at={at} />
+                </>
+              )}
               {player && kind === "stack" && !small && (
                 <Large viewer={scan.viewer} player={player} />
               )}
               <WithActs parts={kind === "stack" ? parts : null}>
                 {(acts) => <FloatingBar board={board} acts={acts} onRight={onRight} />}
               </WithActs>
-              <SmartSlice board={board} scan={scan} id={item.id} />
+              <SmartSlice board={board} scan={scan} beside={beside} id={item.id} />
               {player && <Loading player={player} />}
               {parts && kind === "stack" && (
                 <SliceKeys
                   {...parts}
                   nudge={(dx, dy) => board.nudge(dx, dy)}
-                  onLarge={small ? null : () => swap(scan.viewer)}
+                  onLarge={small || beside ? null : () => swap(scan.viewer)}
                 />
               )}
               {kind === "loop" && player && (
@@ -322,7 +363,7 @@ function Editor({ volume }: { volume: Volume }) {
         </div>
         {parts && kind === "stack" && <Rail viewer={parts.viewer} player={parts.player} />}
         {parts && kind === "stack" && !small && (
-          <Beside viewer={parts.viewer} player={parts.player} />
+          <OtherPlanes viewer={parts.viewer} player={parts.player} beside={beside} />
         )}
       </div>
     </EditorFrame>
@@ -381,7 +422,69 @@ function Large({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> })
   );
 }
 
-function Beside({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> }) {
+/** The gray values of what is shown, where they are not at each picture. */
+function WindowMenus({ beside, board, at }: { beside: Beside; board: Board; at: () => number }) {
+  const { layout, series, chosen } = useStore(beside.store);
+  if (layout === "beside") return null;
+  const shown = layout === "over" ? [series[0]!, series[chosen]!] : [series[chosen]!];
+  return shown.map(
+    ({ name, viewer }) =>
+      viewer && (
+        <WindowMenu
+          key={name}
+          of={name}
+          isNamed={shown.length > 1}
+          viewer={viewer}
+          board={board}
+          at={at}
+        />
+      ),
+  );
+}
+
+function KeysOfSeen({ beside, board, at }: { beside: Beside; board: Board; at: () => number }) {
+  useStore(beside.store);
+  return <WindowKeys key={beside.active} viewer={beside.viewer} board={board} at={at} />;
+}
+
+/** Keeps which place in another scan is the same, for everybody who opens this one. */
+function useSayLink() {
+  const session = useSession();
+  const isTrial = !!useEditorActions().trial;
+  return useCallback(
+    (name: string, shift: Shift | null) => {
+      if (isTrial) return;
+      const { id } = session.state.workspace.task;
+      http
+        .PUT("/tasks/{task_id}/beside", {
+          params: { path: { task_id: id } },
+          body: { name, shift: shift && [...shift] },
+        })
+        .catch(toastError);
+    },
+    [session, isTrial],
+  );
+}
+
+/** The labeled scan from two other sides. Beside other scans there is no room for them. */
+function OtherPlanes(
+  props: { beside: Beside | null } & { viewer: Viewer; player: ScanPlayer<true> },
+) {
+  return props.beside ? <UnlessBeside {...props} beside={props.beside} /> : <Planes {...props} />;
+}
+function UnlessBeside({
+  beside,
+  ...props
+}: {
+  beside: Beside;
+  viewer: Viewer;
+  player: ScanPlayer<true>;
+}) {
+  const layout = useStore(beside.store, (s) => s.layout);
+  return layout === "beside" ? null : <Planes {...props} />;
+}
+
+function Planes({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> }) {
   const large = useViewer(viewer, (s) => s.large);
   const isShown = useViewer(viewer, (s) => s.hasPlanes);
   const hasSolids = useSolids();
@@ -401,18 +504,21 @@ function About({
   viewer,
   player,
   follower,
+  beside,
   kind,
   small,
   onRight,
 }: {
-  board: NonNullable<ReturnType<typeof useBoard>["board"]>;
+  board: Board;
   viewer: Viewer;
   player: ScanPlayer<true> | null;
   follower: Follower;
+  beside: Beside | null;
   kind: "picture" | "stack" | "loop";
   small: boolean;
   onRight?: () => void;
 }) {
+  const classes = useClasses();
   if (!player)
     return (
       <Inspector
@@ -420,18 +526,21 @@ function About({
         belowList={!small}
         onRight={onRight}
         details={(label) => (
-          <p className="num text-caption text-ink-3">{sizeOfLabel(label, viewer.header)}</p>
+          <p className="num text-caption text-ink-3">
+            {sizeOfLabel(label, viewer.header, classes)}
+          </p>
         )}
         actions={<ShapeActions board={board} />}
       />
     );
-  return <AtSlice {...{ viewer, player, follower, kind, small, onRight }} />;
+  return <AtSlice {...{ viewer, player, follower, beside, kind, small, onRight }} />;
 }
 
 function AtSlice({
   viewer,
   player,
   follower,
+  beside,
   kind,
   small,
   onRight,
@@ -439,6 +548,7 @@ function AtSlice({
   viewer: Viewer;
   player: ScanPlayer<true>;
   follower: Follower;
+  beside: Beside | null;
   kind: "picture" | "stack" | "loop";
   small: boolean;
   onRight?: () => void;
@@ -454,7 +564,7 @@ function AtSlice({
         kind === "loop" ? (
           <LabelDetails label={label} player={player} follow={null} />
         ) : (
-          <Details label={label} viewer={viewer} player={player} follower={follower} />
+          <Details {...{ label, viewer, player, follower, beside }} />
         )
       }
     />
@@ -468,39 +578,39 @@ function AtSlice({
 function SmartSlice({
   board,
   scan,
+  beside,
   id,
 }: {
-  board: NonNullable<ReturnType<typeof useBoard>["board"]>;
+  board: Board;
+  beside: Beside | null;
   scan: NonNullable<ReturnType<typeof useScan>>;
   id: string;
 }) {
   const [place, setPlace] = useState("");
+  /** Between two clicks for one thing it looks at the same scan, also when the pointer leaves it. */
+  const seen = useRef<Viewer>(scan.viewer);
   useEffect(() => {
     const { viewer, player } = scan;
     const tell = () => {
-      const { center, width, inverted } = viewer.state.shades;
+      if (!board.tool.busy) seen.current = beside?.viewer ?? viewer;
+      const { center, width, inverted } = seen.current.state.shades;
       const n = Math.max(0, player?.state.frame ?? 0);
-      setPlace(`${id} ${n} ${center.toFixed(2)} ${width.toFixed(2)} ${inverted}`);
+      const which = beside
+        ? ` ${beside.state.series.findIndex((s) => s.viewer === seen.current)}`
+        : "";
+      setPlace(`${id} ${n} ${center.toFixed(2)} ${width.toFixed(2)} ${inverted}${which}`);
     };
     tell();
-    const stops = [viewer.store.subscribe(tell), player?.store.subscribe(tell)];
+    const stops = [viewer, player, beside, ...(beside ? [board] : [])].map((part) =>
+      part?.store.subscribe(tell),
+    );
     return () => {
       for (const stop of stops) stop?.();
     };
-  }, [scan, id]);
+  }, [scan, id, beside, board]);
   return useSmartSlice(board, place, () => {
-    const { viewer, player } = scan;
-    const { header, volume } = viewer;
-    const slice = volume.now(Math.max(0, player?.at ?? 0));
-    if (!slice) return null;
-    const source = document.createElement("canvas");
-    [source.width, source.height] = [header.width, header.height];
-    const ctx = source.getContext("2d")!;
-    const pixels = ctx.createImageData(header.width, header.height);
-    const { shades } = viewer.state;
-    paint(slice, { ...header, inverted: shades.inverted }, shades, pixels.data);
-    ctx.putImageData(pixels, 0, 0);
-    return { key: place, source, width: header.width, height: header.height };
+    const source = seen.current.picture(Math.max(0, scan.player?.at ?? 0));
+    return source && { key: place, source, width: source.width, height: source.height };
   });
 }
 

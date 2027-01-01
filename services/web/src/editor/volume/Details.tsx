@@ -1,15 +1,18 @@
 /** What the panel says about something that is marked in a scan, and what can be done with it. */
 import { Ellipsis, LoaderCircle, WandSparkles } from "lucide-react";
 import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton, Menu, type MenuEntry, Tooltip } from "@/ui";
-import { useEditor, useSession } from "../context";
-import { isTrack, type Label } from "../types";
+import { useClasses, useEditor, useSession } from "../context";
+import { isTrack, type Label, type Payloads } from "../types";
 import { usePlayer } from "../video/context";
 import type { Playback } from "../video/player";
 import { shapeAt } from "../video/tracks";
 import { ACTS, can, run, toPainted } from "./acts";
+import type { Beside, Series } from "./beside";
+import { useViewer } from "./context";
 import { stackOf } from "./cut";
 import type { Follower } from "./follow";
 import { milliliters, sizeOfShape, volumeOf } from "./measures";
@@ -24,7 +27,14 @@ interface Parts {
 
 export const FOLLOW = "Follow through the slices";
 
-export function Details({ label, viewer, player, follower }: Parts & { label: Label }) {
+export function Details({
+  label,
+  viewer,
+  player,
+  follower,
+  beside,
+}: Parts & { label: Label; beside: Beside | null }) {
+  const classes = useClasses();
   const frame = Math.max(
     0,
     usePlayer(player, (s) => s.calm),
@@ -53,16 +63,50 @@ export function Details({ label, viewer, player, follower }: Parts & { label: La
         <p>
           {volume !== null && <span className="text-ink-2">{milliliters(volume)}</span>}
           {volume !== null && shape && " in all, "}
-          {shape && `${sizeOfShape(shape, viewer.header)} here`}
+          {shape &&
+            `${sizeOfShape(shape, viewer.header, classes.get(label.class_id)?.skeleton)} here`}
         </p>
         <p>
           {first === last ? `Slice ${first}` : `Slices ${first} to ${last}`}
           {isFilled(label.data) && first !== last && `, drawn on ${drawn} of ${slices.size}`}
         </p>
+        {shape && "counts" in shape && (
+          <Uptake mask={shape} n={frame} viewer={viewer} beside={beside} />
+        )}
         {here && <p className="text-ink-2">{here}</p>}
       </div>
       <Acts viewer={viewer} player={player} follower={follower} />
     </>
+  );
+}
+
+/** How much of a tracer is in an area on this slice, from every PET of the patient that is open. */
+function Uptake({
+  mask,
+  n,
+  viewer,
+  beside,
+}: {
+  mask: Payloads["mask"];
+  n: number;
+  viewer: Viewer;
+  beside: Beside | null;
+}) {
+  const others = useStore((beside ?? NONE).store, (s) => s.series);
+  const open = [viewer, ...others.slice(1).flatMap((s) => s.viewer ?? [])];
+  return open.map((pet, i) => pet.header.suv && <Suv key={i} {...{ mask, n, pet }} />);
+}
+const NONE = { store: createStore<{ series: readonly Series[] }>()(() => ({ series: [] })) };
+
+function Suv({ mask, n, pet }: { mask: Payloads["mask"]; n: number; pet: Viewer }) {
+  useViewer(pet, (s) => s.arrived);
+  const found = pet.valuesIn(mask, n);
+  if (!found) return null;
+  const suv = (value: number) => (value * pet.header.suv!).toFixed(2);
+  return (
+    <p>
+      SUV {suv(found.mean)} on average, {suv(found.highest)} at most here
+    </p>
   );
 }
 
@@ -143,7 +187,11 @@ export function SliceKeys({
   follower,
   onLarge,
   nudge,
-}: Parts & { onLarge: (() => void) | null; nudge: (dx: number, dy: number) => void }) {
+}: Parts & {
+  /** Left out where the key does something else. */
+  onLarge: (() => void) | null;
+  nudge: (dx: number, dy: number) => void;
+}) {
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
   const go = (keys: string | string[], label: string, by: number) => ({

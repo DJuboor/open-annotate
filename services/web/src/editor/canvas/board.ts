@@ -88,7 +88,7 @@ export interface Projection {
   /** What is left of a label that was erased in this picture. Without this, nothing is. */
   gone?(label: Label): Label["data"] | null;
   /** What stands beside the name of a shape, such as how long it is. */
-  note?(kind: ShapeKind, data: ShapeData): string;
+  note?(kind: ShapeKind, data: ShapeData, classId: string): string;
 }
 type NewLabel = Parameters<EditorSession["add"]>[0];
 
@@ -162,6 +162,8 @@ export interface Tool {
   give?(owner: ObjectClass): boolean;
   /** The label that the next stroke belongs to, if it is not a new one. */
   readonly goesOn?: string | null;
+  /** What the next click places, for tools that place one thing after another. */
+  readonly places?: string;
   /** The right button does something while drawing, so it opens no menu. */
   readonly usesRight?: boolean;
   /** What a finger is placing exactly right now. */
@@ -465,7 +467,10 @@ export class Board implements Controls {
       kind: label.kind,
       data,
       color: owner?.color ?? "#808080",
-      name: [owner?.name ?? this.session.nameOf(label.class_id), this.noteOf(label.kind, data)]
+      name: [
+        owner?.name ?? this.session.nameOf(label.class_id),
+        this.noteOf(label.kind, data, label.class_id),
+      ]
         .filter(Boolean)
         .join(" "),
       look,
@@ -479,8 +484,8 @@ export class Board implements Controls {
   }
 
   /** What stands beside the name of a shape, also of one that is not a label yet. */
-  noteOf(kind: Label["kind"], data: ShapeData): string {
-    return (isShape(kind) && this.projection.note?.(kind, data)) || "";
+  noteOf(kind: Label["kind"], data: ShapeData, classId = ""): string {
+    return (isShape(kind) && this.projection.note?.(kind, data, classId)) || "";
   }
 
   /** What is being changed right now is drawn on top, so the others stay as they are. */
@@ -715,8 +720,8 @@ export class Board implements Controls {
 
   /** Puts a box into the middle of what is in sight, for those who draw with keys. */
   placeBox(): void {
-    const { clientWidth, clientHeight } = this.stage.host;
-    const seen = visiblePart(this.stage.view, clientWidth, clientHeight);
+    const { width, height } = this.stage.room;
+    const seen = visiblePart(this.stage.view, width, height);
     const [a, b] = [this.inside([seen.x0, seen.y0]), this.inside([seen.x1, seen.y1])];
     const at = (share: number): Point =>
       this.inside([a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]);
@@ -1094,8 +1099,8 @@ export class Board implements Controls {
   show(id: string): boolean {
     const bounds = this.boundsOf([id]);
     if (!bounds) return false;
-    const { view, host } = this.stage;
-    const seen = visiblePart(view, host.clientWidth, host.clientHeight);
+    const { view, room } = this.stage;
+    const seen = visiblePart(view, room.width, room.height);
     const size = Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0) * view.scale;
     if ((size && size < DOT) || shareWithin(bounds, seen) < 0.5) this.stage.reveal(bounds);
     return true;
@@ -1150,7 +1155,6 @@ export class Board implements Controls {
     if (!this.session.state.readOnly) {
       if (this.tool !== this.select) this.tool.paint(ctx, view, size);
       this.select.paint(ctx, view, size);
-      this.paintNext(ctx, view, size);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
@@ -1163,11 +1167,18 @@ export class Board implements Controls {
   }
 
   /** The class of what is drawn next, at the pointer, because that is where people look. */
-  private paintNext(ctx: CanvasRenderingContext2D, view: View, size: StageSize): void {
+  paintAtPointer(ctx: CanvasRenderingContext2D, view: View, size: StageSize): void {
     const { tool, pointer } = this;
-    if (!pointer || tool.busy || tool.goesOn || this.held.mod || this.state.touch) return;
-    const next = this.classFor(...tool.makes);
-    if (next && this.classes.size > 1) tag(ctx, view, size, pointer, next.name, next.color);
+    if (this.session.state.readOnly) return;
+    if (!pointer) return;
+    const { places } = tool;
+    if (tool.busy || tool.goesOn || this.held.mod || this.state.touch) {
+      if (places) tag(ctx, view, size, pointer, places);
+      return;
+    }
+    const next = this.classes.size > 1 ? this.classFor(...tool.makes) : null;
+    const words = [next?.name, places].filter(Boolean).join(": ");
+    if (words) tag(ctx, view, size, pointer, words, next?.color);
   }
 
   /** The other labels of the things that some shapes are. */

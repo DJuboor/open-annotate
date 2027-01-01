@@ -242,6 +242,14 @@ is left out, and you see how much that was.
   them [as labels](#masks-on-medical-images).
 - Values stay what they are, in Hounsfield units for CT. Nothing is resampled or made smaller.
 - When slices are missing or unevenly apart, the item says so.
+- **Whole slides** of a microscope are refused as DICOM. Add them as
+  [SVS, NDPI or a TIFF in tiles](#very-large-pictures).
+
+**The scans of a patient find each other.** Series of one study, MR sequences of one day and files
+numbered as channels for nnU-Net, such as `case_0000.nii.gz` and `case_0001.nii.gz`, lie
+[beside each other](labeling/medical-images.md#several-scans-of-a-patient) when one of them is
+labeled. Each gets the name of what it is, such as FLAIR or PET, in the metadata as `series_name`.
+For data that was added before, press **Find them again** in the settings of the dataset.
 
 #### What happens to the patient's data
 
@@ -252,7 +260,7 @@ stays is a short list of what describes the picture, and everything that is not 
 |---|---|
 | The pixels and how to read them: size, bits, scale, unit, windows, color tables | Names of patients, physicians and staff, birthdays, sex, age, weight, addresses, phone numbers |
 | Where each slice lies: position, direction, spacing, thickness, numbers of slices and phases | Dates and times in all fields |
-| How the picture was taken: kind of scan, body part, side and view, voltage, dose, echo and repetition times, field strength | Hospital, department, device and its serial number, numbers of orders and visits |
+| How the picture was taken: kind of scan, body part, side and view, voltage, echo and repetition times, field strength, what turns a PET into SUV | Hospital, department, device and its serial number, numbers of orders and visits |
 | Maker and model of the scanner, name of the filter | Comments, reports, protocol names, all fields with free text but the two below |
 | The ids (UIDs) of the study, the series and each picture, so that results find their way back | Private fields of the makers, and drawings that lie over the picture |
 
@@ -273,7 +281,8 @@ Three things are replaced:
 What this cannot do:
 
 - **Text in the picture itself** is not found, as on ultrasound. An item whose file says that it has
-  such text carries a warning.
+  such text carries a warning. Ultrasound and photographs whose file says nothing about it ask you to
+  look for names in the picture.
 - **UIDs** stay as they are. The hospital that made them can look them up, and some scanners write the
   day and their serial number into them.
 - **A face** can be made from the slices of a head. Remove it before you upload if that matters to you.
@@ -285,7 +294,9 @@ people a copy without any of this, and never the file itself. An export with **I
 has the cleaned ones, also from a bucket.
 
 Metadata you can filter by: the kind of scan, body part, view, series, maker, model, voltage or field
-strength, whether contrast was given, slices, spacing and the code of the patient.
+strength, whether contrast was given, slices, spacing, the code of the patient, the name of the series
+and `days_since_first_scan`. That counts from the first scan of the patient in the dataset, and the
+dates themselves are not kept. Scans that were added before this existed do not have it.
 
 ### Measurements over time
 
@@ -855,6 +866,7 @@ file `README.txt` in the export says what was kept together.
 | DAVIS and YouTube-VOS masks ⇄ | Video | Masks and outlines with tracks, a picture per frame | Boxes, attributes, moments, answers. What lies under another object |
 | ActivityNet ⇄ | Video, time series | Moments with their class. Results of a detector come in as suggestions with a score | Attributes, texts, boxes, answers |
 | NIfTI masks ⇄ | Medical images | Masks and outlines as a label map with the shape and affine of the scan. Where labels overlap, also a file for each class | Boxes, lines, attributes, answers |
+| Measurements (CSV) | Medical images | A row for each label and reader: diameters, area, volume, values and SUV, and how far readers agree | Attributes, answers |
 | DICOM SEG ⇄ | Medical images that came as DICOM | A segment for each label, which refers to the original pictures, with codes of SNOMED CT for common organs | Lines, attributes, answers |
 | KITTI ⇄ | Point clouds, images | Cuboids and boxes, how much is cut off or hidden | Other attributes, answers, roll and pitch of cuboids |
 | Label Studio ⇄ | All but point clouds | Most labels, with the labeling configuration, and what each person said | Marks on pages, which channels a label is about, how strong a preference is, attributes that change in a track |
@@ -940,8 +952,28 @@ properties become attributes when there are at most eight.
 include the files. `cases.csv` says which file is which item. A scan that came as NIfTI gets its own
 header back. One that came as DICOM gets the matrix that ITK would give it.
 
+The other scans of the patient come along as channels: `_0000` is the labeled one, and `_0001` and
+the next ones are put on its voxels. `dataset.json` names them. nnU-Net wants the same channels in
+every case, so a series that some cases do not have is left out, and the export says so.
+
 **DICOM SEG** files belong to the study of the scan. The number of the patient in them is the code
-from above, so set it back before you send them to an archive that sorts by it.
+from above, so set it back before you send them to an archive that sorts by it. Segments in which
+slices were filled in or found by a model are `SEMIAUTOMATIC`, and those that a model made alone
+`AUTOMATIC`.
+
+#### Measurements for a study
+
+**Measurements (CSV)** has a row for each label of a medical image: the scan, the code of the patient,
+the days since the first scan, the class, the reader, the slice, both diameters, area, volume, and the
+mean, lowest and highest value inside. `suv_mean`, `suv_lowest` and `suv_highest` are the uptake by
+body weight, also for a lesion that was outlined on the CT with a PET beside it.
+
+Choose **What every person and model said** to get a row for each reader. When at least two readers
+measured the same three things, `agreement.csv` says how far they agree, and the page of the export
+shows it: the intraclass correlation with a range, ICC(2,1) where all readers measured everything and
+ICC(1,1) otherwise, and for each two readers the mean difference with the limits of agreement after
+Bland and Altman. The range comes from drawing the things again 1,000 times, so it differs a little
+from that of programs that use the F distribution.
 
 **KITTI** describes cuboids as the camera sees them, so to import them, the ZIP file needs `calib/`
 beside `label_2/`. Projects with pictures get the boxes in the picture instead, also those called

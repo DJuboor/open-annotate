@@ -4,7 +4,6 @@ import type { Board, Buttons, Tool } from "../board";
 import { drawHandle, INK, toScreen, type View } from "../draw";
 import type { Point } from "../geometry";
 import type { StageEvent, StageSize } from "../stage";
-import { label } from "./select";
 
 type Joints = Payloads["keypoints"]["points"];
 
@@ -49,6 +48,17 @@ export class KeypointTool implements Tool {
     if (!this.next) return {};
     const done = this.busy ? { finish: "Done" } : {};
     return { alt: "Hidden", skip: "Leave it out", ...done };
+  }
+
+  /** The name of the joint, and how long the diameters are with it. */
+  get places(): string {
+    const { board, next, joints } = this;
+    const name = this.placing ? "" : (next?.name ?? "");
+    if (!this.busy || !board.pointer) return name;
+    const points: Joints =
+      this.placing || !next ? joints : { ...joints, [next.id]: [...board.pointer, 2] };
+    const note = board.noteOf("keypoints", { points }, board.classFor("keypoints")?.id);
+    return [name, note].filter(Boolean).join(": ");
   }
 
   get aim(): Point | null {
@@ -140,7 +150,5 @@ export class KeypointTool implements Tool {
     ctx.stroke();
     for (const [x, y] of Object.values(joints))
       drawHandle(ctx, view, size.ratio, [x, y], { round: true });
-    const name = this.placing ? null : this.next?.name;
-    if (board.pointer && name) label(ctx, view, size, board.pointer, name);
   }
 }

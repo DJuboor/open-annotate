@@ -21,12 +21,46 @@ How to add scans, and what happens to the names of patients in them, is describe
   down for brighter or darker. <kbd>Shift</kbd>+<kbd>1</kbd> to <kbd>Shift</kbd>+<kbd>9</kbd> choose
   soft tissue, lung, bone and what else fits the scan. <kbd>Shift</kbd>+<kbd>0</kbd> uses what is in
   view. Your choice stays for the next scan.
-- **The value under the pointer** is at the bottom right, in Hounsfield units for CT.
+- **The value under the pointer** is at the bottom right, in Hounsfield units for CT. For a PET whose
+  file says the weight of the patient and the dose, it is the SUV by body weight, beside the Bq/ml.
 - **Three planes:** the two others are beside the slice, with lines where you are. Click in one to go
   there. <kbd>Z</kbd> makes another one large and leads back to the slices, and so does taking a tool.
   You draw in the slices of the file, and labels show in all three.
 - **As solid things:** below the planes is what is marked, seen from the front. Drag to turn it. A
   slice that was forgotten or went wrong shows as a step.
+
+## Several scans of a patient
+
+The sequences of an MR, or the PET and the CT of one visit, open beside each other. Up to four are in
+view, all in the slices of the one that is labeled. So a sagittal T2 is shown axially when the T1 is
+axial. Scrolling, zooming and the mark of the pointer go along in all of them, and the values under
+the pointer are read from each.
+
+![A brain with a tumor in four MR series beside each other. The outlines of the tumor and of the edema are drawn in all four at the same place.](../images/label-series.webp)
+
+The scans in this picture are from [UPENN-GBM](https://www.cancerimagingarchive.net/collection/upenn-gbm/) of The Cancer
+Imaging Archive, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+- **Draw in any of them.** The label belongs to the labeled scan and shows in all. Similar values and
+  painting only some values use the grays of the scan that the pointer is on.
+- **Gray values** are set for each scan by itself, and stay for the next patient.
+- <kbd>G</kbd> goes through the three ways to look: beside each other, one laid over the other, and one
+  alone. <kbd>Z</kbd> makes the scan under the pointer large, and again leads back.
+  <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>4</kbd> show one of them alone.
+- **Laid over each other**, a PET is in colors over the CT. The slider says how much of it is seen.
+- When there are more than four, the name of a scan is a menu that puts another one in its place.
+
+Which scan is labeled is chosen when a project is made, under **Which scan of each patient is
+labeled?** The others are no tasks of their own.
+
+**When the files do not say where the scans lie to each other**, as for some MR of different devices,
+each scrolls by itself at first. Scroll both to the same place, move one with <kbd>Space</kbd> held if
+it lies beside it, and press <kbd>J</kbd>. From then on they go together, for everybody who opens the
+item and in exports. <kbd>J</kbd> again loosens the one under the pointer. Scans are moved, not
+turned or bent.
+
+Work can begin once the labeled scan is there. The others load after it. Three more scans are kept
+in full up to 512 x 512 x 300, and finer ones a little coarser, which the labels never are.
 
 ## Not every slice by hand
 
@@ -65,8 +99,18 @@ running into its neighbor.
 ## Measure
 
 Use a class for lines. Press <kbd>L</kbd> and pull from one end to the other: the length is in
-millimeters. For the longest and the shortest diameter, draw two lines. Outlines and masks show
-their area on this slice and their volume in milliliters.
+millimeters. Outlines and masks show their area on this slice and their volume in milliliters, and
+in a PET the mean and the highest SUV.
+
+**The two diameters of a lesion** have their own template, **Diameters of lesions**. Take
+<kbd>K</kbd> and click both ends of the longest diameter, then both ends of the one across it. The
+length stands at the pointer while you draw.
+
+Of a patient with several visits, the number of days since the first scan is below the number of the
+slice. It is also a filter of the dataset.
+
+For a study, [export the measurements](../data.md#measurements-for-a-study) as a table, with how far
+readers agree.
 
 On an X-ray or a mammogram, sizes are those at the detector. The body is closer to the tube, so the
 real size is a little smaller. Without a distance between pixels in the file, sizes are in pixels.
@@ -81,6 +125,9 @@ Loops, such as ultrasound, play like a [video](video.md), with its timeline and 
 Move one finger up and down to go through the slices. Two fingers zoom when they move apart, and
 change the gray values when they move together. The name of the gray values at the bottom opens the
 others. To correct a mask, choose the brush. The bar at the right still goes through the slices.
+
+Of several scans of a patient one is shown at a time. Swipe to the side for the next one, at the same
+slice.
 
 ## Keys
 
@@ -106,7 +153,11 @@ others. To correct a mask, choose the brush. The bar at the right still goes thr
 | <kbd>Shift</kbd>+<kbd>Y</kbd> | The next gray values that have a name |
 | <kbd>Shift</kbd>+<kbd>0</kbd> | Fit the grays to what is in view |
 | <kbd>I</kbd> | Swap black and white |
-| <kbd>Z</kbd> | Make another plane large, and back |
+| <kbd>Z</kbd> | Make another plane, or the scan under the pointer, large, and back |
+| <kbd>G</kbd> | Several scans: beside each other, over each other, one alone |
+| <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> | Show one of the scans alone |
+| <kbd>J</kbd> | Say that two scans are at the same place, or loosen one again |
+| <kbd>K</kbd> | Diameters |
 | <kbd>Ctrl</kbd> and the wheel | Zoom |
 
 The other keys for [images](images.md#tools) work too. In a loop, the keys are those of a

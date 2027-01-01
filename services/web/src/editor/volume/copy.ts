@@ -39,6 +39,8 @@ export interface Header {
   slope: number;
   intercept: number;
   unit: string | null;
+  /** In a PET: what a value is multiplied with for the SUV by body weight. */
+  suv?: number | null;
   lowest: number;
   highest: number;
   inverted: boolean;
@@ -51,7 +53,7 @@ export type Slice = Int16Array | Uint8Array;
 
 /** Enough for the header and the first slice of nearly every scan. */
 const FIRST = 400_000;
-/** How much of the unpacked slices is kept: 80 with 512 x 512 pixels. */
+/** How many bytes of unpacked slices are kept: 80 with 512 x 512 pixels. */
 const KEPT = 40_000_000;
 
 async function bytesOf(url: string, from: number, to?: number, signal?: AbortSignal) {
@@ -70,9 +72,11 @@ export class Volume {
     readonly header: Header,
     /** Where the slices begin in the file. */
     private base: number,
+    private room: number,
   ) {}
 
-  static async open(url: string, signal?: AbortSignal): Promise<Volume> {
+  /** @param room How many bytes of unpacked slices it keeps. */
+  static async open(url: string, signal?: AbortSignal, room = KEPT): Promise<Volume> {
     const answer = await bytesOf(url, 0, FIRST - 1, signal);
     const start = new Uint8Array(await answer.arrayBuffer());
     const view = new DataView(start.buffer);
@@ -83,7 +87,7 @@ export class Volume {
     const text = base <= start.length ? start.subarray(8, base) : null;
     const whole =
       text ?? new Uint8Array(await (await bytesOf(url, 8, base - 1, signal)).arrayBuffer());
-    const volume = new Volume(url, JSON.parse(new TextDecoder().decode(whole)), base);
+    const volume = new Volume(url, JSON.parse(new TextDecoder().decode(whole)), base, room);
     volume.keep(start, 0);
     return volume;
   }
@@ -135,7 +139,7 @@ export class Volume {
     const slice = await unpackedAside(this.packed.get(n)!, this.header);
     this.ready.set(n, slice);
     for (const old of this.ready.keys()) {
-      if (this.ready.size <= 3 || this.ready.size * slice.byteLength <= KEPT) break;
+      if (this.ready.size <= 3 || this.ready.size * slice.byteLength <= this.room) break;
       this.ready.delete(old);
     }
     return slice;

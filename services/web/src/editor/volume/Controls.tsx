@@ -2,6 +2,7 @@
 import { ChevronDown, Contrast } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, Input, Kbd, Menu, type MenuEntry } from "@/ui";
 import type { Board } from "../canvas/board";
@@ -18,7 +19,7 @@ import { numberOf, type Viewer } from "./viewer";
 function spread(viewer: Viewer, board: Board, n: number): void {
   const { stage } = board;
   const [x0, y0] = board.toPicture([0, 0]);
-  const [x1, y1] = board.toPicture([stage.host.clientWidth, stage.host.clientHeight]);
+  const [x1, y1] = board.toPicture([stage.room.width, stage.room.height]);
   viewer.spread(n, { x0, y0, x1, y1 });
 }
 
@@ -76,8 +77,14 @@ export function WindowMenu({
   board,
   at,
   onPicture,
+  of,
+  isNamed,
 }: {
   viewer: Viewer;
+  /** The name of the scan, where there are several. */
+  of?: string;
+  /** Whether the name stands in front, because nothing else says whose gray values these are. */
+  isNamed?: boolean;
   board: Board;
   at: () => number;
   /** It lies on the picture, which is dark. */
@@ -123,7 +130,8 @@ export function WindowMenu({
           )}
         >
           <Contrast aria-hidden className="size-4 shrink-0" />
-          <span className="sr-only">Gray values</span>
+          <span className="sr-only">Gray values{of && !isNamed && ` of ${of}`}</span>
+          {isNamed && <span className="text-ink">{of}</span>}
           {name ?? <span className="num">{numbers}</span>}
           <ChevronDown aria-hidden className="size-3.5 opacity-60" />
         </button>
@@ -138,10 +146,13 @@ export function RangeBar({
   viewer,
   board,
   at,
+  isPane,
 }: {
   viewer: Viewer;
   board: Board;
   at: () => number;
+  /** It is in one of several panes and has less room. */
+  isPane?: boolean;
 }) {
   const range = useViewer(viewer, (s) => s.range);
   const tool = useBoardState(board, (s) => s.tool);
@@ -176,7 +187,8 @@ export function RangeBar({
     <div
       className={cn(
         "pointer-events-auto z-10 flex w-max max-w-full items-center gap-2 rounded-lg bg-raised p-1.5 text-ink text-small shadow-pop [text-shadow:none]",
-        !touch && "-translate-x-1/2 absolute bottom-10 left-1/2",
+        !touch && "-translate-x-1/2 absolute left-1/2",
+        !touch && (isPane ? "bottom-6" : "bottom-10"),
       )}
     >
       <Button
@@ -238,24 +250,21 @@ function Bound({
 
 const ROUND = [1, 2, 5, 10, 20, 50, 100, 200, 500]; // millimeters
 
-/** How long some millimeters are here, and the value under the pointer. */
-export function Readout({
-  viewer,
+/** The values under the pointer, in each of these scans. */
+export function Values({
+  of,
   board,
   player,
-  children,
 }: {
-  viewer: Viewer;
+  of: { name?: string; viewer: Viewer }[];
   board: Board;
   player: Playback | null;
-  /** What people set with a finger, beside the scale. */
-  children?: ReactNode;
 }) {
-  const scale = useBoardState(board, (s) => s.scale);
-  const { header } = viewer;
   const text = useRef<HTMLSpanElement>(null);
-  const onScreen = scale / spacingOf(header)[0]; // pixels for one millimeter
-  const length = ROUND.findLast((mm) => mm * onScreen <= 130) ?? 1;
+  const shown = useRef(of);
+  shown.current = of;
+  const count = of.length;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: listens again when there is another one
   useEffect(() => {
     const { host } = board.stage;
     let asked = 0;
@@ -263,27 +272,65 @@ export function Readout({
       asked = 0;
       const n = player ? Math.max(0, player.at) : 0;
       const at = board.pointer;
-      const value = at && viewer.valueAt([at[0], at[1], n + 0.5]);
-      if (text.current) text.current.textContent = value ?? "";
+      const lines = shown.current.flatMap(({ name, viewer }) => {
+        const value = at && viewer.valueAt([at[0], at[1], n + 0.5]);
+        return value ? [name ? `${name}: ${value}` : value] : [];
+      });
+      if (text.current) text.current.textContent = lines.join("\n");
     };
     const ask = () => {
       asked ||= requestAnimationFrame(show);
     };
     host.addEventListener("pointermove", ask);
     host.addEventListener("pointerleave", ask);
-    const stop = viewer.store.subscribe(ask);
+    const stops = shown.current.map(({ viewer }) => viewer.store.subscribe(ask));
     const quit = player?.store.subscribe(ask);
     return () => {
       host.removeEventListener("pointermove", ask);
       host.removeEventListener("pointerleave", ask);
-      stop();
+      for (const stop of stops) stop();
       quit?.();
       cancelAnimationFrame(asked);
     };
-  }, [board, viewer, player]);
+  }, [board, player, count]);
   return (
-    // In a narrow place it stays above the hint of the tool.
-    <div className="num @max-[620px]:pointer-fine:bottom-11 pointer-events-none absolute inset-x-3 bottom-2.5 flex flex-wrap-reverse items-end justify-between gap-2 text-caption text-white/80 [text-shadow:0_0_3px_#000]">
+    <span
+      ref={text}
+      translate="no"
+      className="num self-start whitespace-pre-line text-right pointer-coarse:hidden"
+    />
+  );
+}
+
+/** How long some millimeters are here, and the values under the pointer. */
+export function Readout({
+  viewer,
+  board,
+  player,
+  values = [{ viewer }],
+  isPane,
+  children,
+}: {
+  viewer: Viewer;
+  board: Board;
+  player: Playback | null;
+  values?: { name?: string; viewer: Viewer }[];
+  isPane?: boolean;
+  /** What people set with a finger, beside the scale. */
+  children?: ReactNode;
+}) {
+  const scale = useBoardState(board, (s) => s.scale);
+  const { header } = viewer;
+  const onScreen = scale / spacingOf(header)[0]; // pixels for one millimeter
+  const length = ROUND.findLast((mm) => mm * onScreen <= 130) ?? 1;
+  return (
+    <div
+      className={cn(
+        "num pointer-events-none absolute inset-x-3 bottom-2.5 flex flex-wrap-reverse items-end justify-between gap-2 text-caption text-white/80 [text-shadow:0_0_3px_#000]",
+        // In a narrow place it stays above the hint of the tool.
+        !isPane && "@max-[620px]:pointer-fine:bottom-11",
+      )}
+    >
       {header.spacing ? (
         <span>
           <span className="mb-1 block text-center">
@@ -300,17 +347,18 @@ export function Readout({
         <span />
       )}
       {children}
-      <span ref={text} translate="no" className="pointer-coarse:hidden" />
+      <Values of={values} board={board} player={player} />
     </div>
   );
 }
 
-/** Where somebody is, for screens without the bar at the top. */
-export function SliceNumber({ player }: { player: Playback }) {
+/** Where somebody is, and how long after the first scan of the patient this one was made. */
+export function SliceNumber({ player, days }: { player: Playback; days?: number }) {
   const frame = usePlayer(player, (s) => s.frame);
   return (
     <span className="num pointer-events-none absolute top-2 left-2.5 text-caption text-white/80 [text-shadow:0_0_3px_#000]">
       {Math.max(0, frame) + 1} of {player.count}
+      {!!days && <span className="block text-white/60">{plural(days, "day")} after the first</span>}
     </span>
   );
 }

@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
+import { measure } from "../src/editor/canvas/mask";
+import type { Track } from "../src/editor/types";
 import {
   drag,
   expect,
@@ -81,6 +83,47 @@ test("two outlined slices fill those between them, and lie on the scan in NIfTI"
   expect(marked).toHaveLength(8 * 8 * 5);
 });
 
+test("a series beside the labeled one shows the same place, and can be drawn in", async ({
+  world,
+}, info) => {
+  const { page } = world.owner;
+  const folder = info.outputPath("patient-9");
+  await mkdir(folder, { recursive: true });
+  for (const [i, name] of ["t1", "t2_flair"].entries())
+    for (let n = 0; n < 5; n++) await writeFile(`${folder}/${name}${n}`, slice(n, { i, name }));
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/projects/new");
+  const chooser = page.waitForEvent("filechooser");
+  await press("Choose a folder");
+  await (await chooser).setFiles(folder);
+  // One of the two is labeled, so there is one task.
+  await page.getByRole("button", { name: "FLAIR 1" }).click({ timeout: 30_000 });
+  await expect(page.getByText("1 medical image, FLAIR")).toBeVisible();
+  await press("Continue");
+  await expect(page.getByRole("radio", { name: /Organs and lesions/ })).toBeVisible();
+  await page.getByRole("radio", { name: /Organs and lesions/ }).click();
+  await press("Continue");
+  await press("Create project");
+  await page.getByRole("link", { name: "Label", exact: true }).click();
+  await page.waitForURL(/\/tasks\//);
+  await ready(page);
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+
+  await expect(page.getByRole("button", { name: "Show T1 alone" })).toBeVisible();
+  const at = await pictureOn(page);
+  const box = (await page.getByRole("application", { name: /^Picture/ }).boundingBox())!;
+  const aside = box.width / 2 + 1; // the second pane, which T1 is in
+  const there = ([x, y]: Point): Point => [at([x, y])[0] + aside, at([x, y])[1]];
+  await page.keyboard.press("p");
+  const way: Point[] = [[21, 9], [21, 17], [13, 17], [13, 9.5]]; // biome-ignore format: a ring
+  await drag(page, there([13, 9]), ...way.map(there));
+  await expect.poll(async () => (await stored(world.owner, { id })).length).toBe(1);
+  const [label] = await stored(world.owner, { id });
+  const [drawn] = (label!.data as Track).keyframes;
+  const { bounds } = measure(drawn!.shape as Parameters<typeof measure>[0]);
+  expect(bounds).toEqual({ x0: 13, y0: 9, x1: 21, y1: 17 });
+});
+
 /** Makes a project from a folder of DICOM files, and starts to label. Returns the task. */
 async function scanToLabel({ owner }: World, folder: string, slices: number): Promise<string> {
   const { page } = owner;
@@ -103,19 +146,20 @@ async function scanToLabel({ owner }: World, folder: string, slices: number): Pr
   return new URL(page.url()).pathname.split("/").at(-1)!;
 }
 
-/** A slice of a CT with a body in it, as a DICOM file. */
-function slice(n: number): Buffer {
+/** A slice of a CT with a body in it, as a DICOM file, or one of the series of an MR. */
+function slice(n: number, mr?: { i: number; name: string }): Buffer {
   const side = 32;
   const values = Array.from({ length: side * side }, (_, i) =>
     Math.hypot((i % side) - 16, Math.floor(i / side) - 16) < 10 + n ? 1064 + (i % 7) : 0,
   );
   const elements: [group: number, element: number, kind: string, value: string | number[]][] = [
     [0x0008, 0x0016, "UI", "1.2.840.10008.5.1.4.1.1.2"],
-    [0x0008, 0x0018, "UI", `1.2.3.4.${n + 1}`],
-    [0x0008, 0x0060, "CS", "CT"],
+    [0x0008, 0x0018, "UI", `1.2.3.${mr?.i ?? 4}.${n + 1}`],
+    [0x0008, 0x0060, "CS", mr ? "MR" : "CT"],
+    [0x0008, 0x103e, "LO", mr?.name ?? "body"],
     [0x0010, 0x0010, "PN", "Franklin^Rosalind"],
     [0x0020, 0x000d, "UI", "1.2.3"],
-    [0x0020, 0x000e, "UI", "1.2.3.4"],
+    [0x0020, 0x000e, "UI", `1.2.3.${mr?.i ?? 4}`],
     [0x0020, 0x0032, "DS", `0\\0\\${n * 5}`],
     [0x0020, 0x0037, "DS", "1\\0\\0\\0\\1\\0"],
     [0x0028, 0x0002, "US", [1]],

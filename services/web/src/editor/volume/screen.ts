@@ -2,10 +2,12 @@
  * Draws a scan with the graphics card. It holds the measured values themselves, so another window
  * is another number for it and no new picture, and it cuts the other planes out of the slices.
  *
- * One hidden canvas draws every plane, and what it drew is copied to the canvas of the plane.
+ * One hidden canvas draws every plane, and what it drew is copied to the canvas of the plane. A scan
+ * beside another one is cut along the slices of that one, whatever its own direction.
  */
 import type { StageSize } from "../canvas/stage";
 import { type Header, paint, type Slice, type Window } from "./copy";
+import { type Lead, led, turned } from "./lead";
 import type { Place, Plane } from "./planes";
 
 /** Bytes of slices on the graphics card. A phone has less room, and shows one plane only. */
@@ -38,6 +40,8 @@ uniform int taps;
 uniform vec4 shades; // slope, intercept, lowest, one over the width
 uniform bool inverted;
 uniform vec2 range; // values that get a color of their own, when the first is lower
+uniform float heat; // how much it covers what is below, from dark red to white. 0 is gray
+uniform bool numbers; // the stored values themselves, as two bytes
 out vec4 result;
 
 bool missing = false;
@@ -73,12 +77,27 @@ void main() {
   for (int y = 0; y < taps; y++)
     for (int x = 0; x < taps; x++)
       sum += value(p + right * ((float(x) + 0.5) / float(taps) - 0.5) + down * ((float(y) + 0.5) / float(taps) - 0.5));
+  ${color ? "" : "if (numbers && missing) { result = vec4(0.0, 0.0, 1.0, 1.0); return; }"}
   if (missing) { result = vec4(0.0); return; }
   sum /= float(taps * taps);
   ${
     color
+      ? ""
+      : `if (numbers) {
+    float n = floor(sum + 0.5) + 32768.0;
+    result = vec4(floor(n / 256.0) / 255.0, mod(n, 256.0) / 255.0, 0.0, 1.0);
+    return;
+  }`
+  }
+  ${
+    color
       ? "vec3 gray = sum;"
       : "vec3 gray = vec3(clamp((sum * shades.x + shades.y - shades.z) * shades.w, 0.0, 1.0));"
+  }
+  if (heat > 0.0) {
+    float cover = heat * smoothstep(0.0, 0.3, gray.x);
+    result = vec4(clamp(gray * 2.6 - vec3(-0.25, 0.75, 1.6), 0.0, 1.0) * cover, cover);
+    return;
   }
   gray = inverted ? 1.0 - gray : gray;
   ${
@@ -105,6 +124,8 @@ const NAMES = [
   "shades",
   "inverted",
   "range",
+  "heat",
+  "numbers",
 ] as const;
 
 interface Card {
@@ -113,6 +134,18 @@ interface Card {
   /** How many slices fit. */
   most: number;
 }
+
+/** From pixels of the screen to voxels. */
+interface Cut {
+  origin: readonly number[];
+  right: readonly number[];
+  down: readonly number[];
+  fixed: number;
+  squares: boolean;
+  taps: number;
+}
+
+const tapsFor = (voxels: number) => Math.max(1, Math.min(6, Math.ceil(voxels - 0.2)));
 
 export function programOf(gl: WebGL2RenderingContext, vertex: string, code: string): WebGLProgram {
   const program = gl.createProgram();
@@ -156,11 +189,18 @@ export class Screen {
   /** Without a card: the slice as a picture. */
   private readonly plain = document.createElement("canvas");
   private painted = "";
+  /** So many columns and rows are one on the card, where it has too little room for all. */
+  private step = 1;
 
   constructor(
     private readonly header: Header,
     /** The values of a slice, where the page has them. */
     private readonly now: (n: number) => Slice | undefined,
+    /**
+     * Bytes on the card for a scan beside another one. Its slices are all needed at once, so they
+     * are kept coarser when they do not fit.
+     */
+    private readonly room?: number,
   ) {
     try {
       this.card = this.open();
@@ -179,18 +219,20 @@ export class Screen {
   }
 
   private open(): Card | null {
-    const { width, height, slices, color } = this.header;
+    const { slices, color } = this.header;
+    const bytesFor = () => this.width * this.height * (color ? 4 : 2);
+    while (this.room && !color && this.step < 8 && bytesFor() * slices > this.room) this.step *= 2;
+    const { width, height } = this;
     const gl = this.canvas.getContext("webgl2", {
       antialias: false,
       depth: false,
       premultipliedAlpha: true,
     });
     if (!gl || Math.max(width, height) > gl.getParameter(gl.MAX_TEXTURE_SIZE)) return null;
-    const bytes = width * height * (color ? 4 : 2);
     const most = Math.min(
       slices,
       gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS),
-      Math.max(4, Math.floor(roomFor() / bytes)),
+      Math.max(4, Math.floor((this.room ?? roomFor()) / bytesFor())),
     );
     const program = programOf(gl, VERTEX, fragment(color));
     // biome-ignore lint/correctness/useHookAtTopLevel: this is WebGL and no hook
@@ -229,9 +271,26 @@ export class Screen {
     return { gl, at, most };
   }
 
-  /** The other planes need every slice at once. */
+  /** The size of a slice on the card. */
+  private get width(): number {
+    return Math.floor(this.header.width / this.step);
+  }
+  private get height(): number {
+    return Math.floor(this.header.height / this.step);
+  }
+
+  /** Without it only slices as they are can be shown. */
+  get hasCard(): boolean {
+    return !!this.card;
+  }
+
+  /** Other planes, and those of another scan, need every slice at once. */
   get hasPlanes(): boolean {
     return !!this.card && this.card.most >= this.header.slices;
+  }
+
+  get isFull(): boolean {
+    return this.places.size >= this.header.slices;
   }
 
   /** How many slices can be there at once. */
@@ -248,7 +307,8 @@ export class Screen {
     const { card, places } = this;
     if (!card || places.has(n)) return;
     const { gl, most } = card;
-    const { width, height, color } = this.header;
+    const { color } = this.header;
+    const { width, height } = this;
     let place = places.size;
     if (place >= most) {
       let far = n;
@@ -268,9 +328,25 @@ export class Screen {
         pixels[i + 2] = slice[at + 2]!;
       }
       gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, ...area, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-    } else gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, ...area, gl.RED_INTEGER, gl.SHORT, slice);
+    } else
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, ...area, gl.RED_INTEGER, gl.SHORT, this.coarse(slice));
     places.set(n, place);
     this.note(n, place);
+  }
+
+  private coarse(slice: Slice): Slice {
+    const { step, width, height } = this;
+    if (step < 2) return slice;
+    const out = new Int16Array(width * height);
+    for (let y = 0, i = 0; y < height; y++)
+      for (let x = 0; x < width; x++, i++) {
+        let sum = 0;
+        for (let r = 0; r < step; r++)
+          for (let c = 0; c < step; c++)
+            sum += slice[(y * step + r) * this.header.width + x * step + c]!;
+        out[i] = Math.round(sum / (step * step));
+      }
+    return out;
   }
 
   private note(n: number, place: number): void {
@@ -293,19 +369,9 @@ export class Screen {
     const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!w || !h) return;
-    const { card, canvas, header } = this;
-    if (!card) return this.drawPlain(ctx, ratio, at[2], { scale, tall, x, y }, shades);
-    const { gl, at: name } = card;
+    const { canvas } = this;
+    if (!this.card) return this.drawPlain(ctx, ratio, at[2], { scale, tall, x, y }, shades);
     const slice = Math.floor(at[2]);
-    if (canvas.width < w || canvas.height < h) {
-      canvas.width = Math.max(canvas.width, w);
-      canvas.height = Math.max(canvas.height, h);
-    }
-    gl.viewport(0, 0, w, h);
-    gl.enable(gl.SCISSOR_TEST);
-    gl.scissor(0, 0, w, h);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
     const [sx, sy] = [scale * ratio, scale * tall * ratio];
     const origin: [number, number, number] = [at[0], at[1], slice + 0.5];
     const right: [number, number, number] = [0, 0, 0];
@@ -316,13 +382,90 @@ export class Screen {
     };
     right[plane.across.axis] = lay(plane.across, x * ratio, 1 / sx, plane.width);
     down[plane.down.axis] = lay(plane.down, y * ratio, 1 / sy, plane.height);
-    gl.uniform3fv(name.origin, origin);
-    gl.uniform3fv(name.right, right);
-    gl.uniform3fv(name.down, down);
+    const taps = tapsFor(1 / Math.min(sx, sy));
+    const squares = plane.fixed === 2 && Math.min(sx, sy) >= SQUARES;
+    this.cut(w, h, { origin, right, down, fixed: plane.fixed, squares, taps }, shades, range);
+    ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+  }
+
+  /**
+   * Draws what this scan shows at a slice of another one.
+   *
+   * @param lead From voxels of the other scan to voxels of this one.
+   * @param heat With it, in colors over what is there already, which it covers so much.
+   */
+  drawAlong(
+    ctx: CanvasRenderingContext2D,
+    { width, height, ratio }: StageSize,
+    lead: Lead,
+    n: number,
+    { scale, tall = 1, x, y }: Framing,
+    shades: Shades,
+    range: Range | null,
+    heat = 0,
+  ): void {
+    const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
+    if (!w || !h || !this.card) return;
+    const [sx, sy] = [scale * ratio, scale * tall * ratio];
+    this.cut(w, h, this.along(lead, n, 1 / sx, 1 / sy, x * ratio, y * ratio), shades, range, heat);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const { canvas } = this;
+    ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+  }
+
+  /**
+   * The values of this scan at every voxel in a slice of another one. Null until all are here.
+   * What lies outside of this scan has its lowest value.
+   */
+  valuesAlong(lead: Lead, n: number, width: number, height: number): Int16Array | null {
+    if (!this.card) return null;
+    const { gl, at } = this.card;
+    gl.uniform1i(at.numbers, 1);
+    const cut = { ...this.along(lead, n, 1, 1, 0, 0), taps: 1 };
+    this.cut(width, height, cut, { center: 0, width: 1, inverted: false }, null);
+    gl.uniform1i(at.numbers, 0);
+    const bytes = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    const { lowest, slope, intercept } = this.header;
+    const none = Math.round((lowest - intercept) / slope);
+    const out = new Int16Array(width * height);
+    for (let i = 0; i < out.length; i++) {
+      const from = ((height - 1 - Math.floor(i / width)) * width + (i % width)) * 4; // from below
+      if (bytes[from + 2]) return null;
+      out[i] = bytes[from + 3] ? bytes[from]! * 256 + bytes[from + 1]! - 32768 : none;
+    }
+    return out;
+  }
+
+  private along(lead: Lead, n: number, across: number, down: number, x: number, y: number): Cut {
+    const coarse = ([c, r, s]: readonly number[]) => [c! / this.step, r! / this.step, s!];
+    const right = coarse(turned(lead, [across, 0, 0]));
+    const below = coarse(turned(lead, [0, down, 0]));
+    const most = Math.max(...[...right, ...below].map(Math.abs));
+    const origin = coarse(led(lead, [-x * across, -y * down, n + 0.5]));
+    return { origin, right, down: below, fixed: -1, squares: false, taps: tapsFor(most) };
+  }
+
+  private cut(w: number, h: number, cut: Cut, shades: Shades, range: Range | null, heat = 0): void {
+    const { canvas, header } = this;
+    const { gl, at: name } = this.card!;
+    if (canvas.width < w || canvas.height < h) {
+      canvas.width = Math.max(canvas.width, w);
+      canvas.height = Math.max(canvas.height, h);
+    }
+    gl.viewport(0, 0, w, h);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform3fv(name.origin, cut.origin);
+    gl.uniform3fv(name.right, cut.right);
+    gl.uniform3fv(name.down, cut.down);
     gl.uniform1f(name.height, h);
-    gl.uniform1i(name.fixedAxis, plane.fixed);
-    gl.uniform1i(name.squares, plane.fixed === 2 && Math.min(sx, sy) >= SQUARES ? 1 : 0);
-    gl.uniform1i(name.taps, Math.max(1, Math.min(6, Math.ceil(1 / Math.min(sx, sy) - 0.2))));
+    gl.uniform1i(name.fixedAxis, cut.fixed);
+    gl.uniform1i(name.squares, cut.squares ? 1 : 0);
+    gl.uniform1i(name.taps, cut.taps);
+    gl.uniform1f(name.heat, heat);
     gl.uniform4f(
       name.shades,
       header.slope,
@@ -333,7 +476,6 @@ export class Screen {
     gl.uniform1i(name.inverted, shades.inverted ? 1 : 0);
     gl.uniform2f(name.range, range?.[0] ?? 1, range?.[1] ?? 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
   }
 
   private drawPlain(

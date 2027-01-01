@@ -1,10 +1,10 @@
 /** What somebody sees of a scan: the place they are at, the gray values, and how planes are shown. */
-import { createStore } from "zustand/vanilla";
+import { createStore, type StoreApi } from "zustand/vanilla";
 import { formOf } from "../canvas/draw";
 import { round, type Shape } from "../canvas/geometry";
 import { isTrack, type Keyframe, type Label, type Payloads } from "../types";
 import { filledIn } from "./between";
-import type { Header, Volume, Window } from "./copy";
+import { type Header, paint, type Slice, type Volume, type Window } from "./copy";
 import { stackOf } from "./cut";
 import { type Place, type PlaneName, planeOf } from "./planes";
 import { Screen, type Shades } from "./screen";
@@ -27,19 +27,18 @@ export interface ViewerState {
   arrived: number;
 }
 
-const KEPT = "oa-scan";
 /** What somebody chose last. It stays for the next scan of this kind. */
 type Kept = { unit: string | null; window: string | null; shades: Shades; hasPlanes: boolean };
-const kept = (): Partial<Kept> => {
+const keptIn = (place: string): Partial<Kept> => {
   try {
-    return JSON.parse(localStorage.getItem(KEPT) ?? "{}");
+    return JSON.parse(localStorage.getItem(place) ?? "{}");
   } catch {
     return {};
   }
 };
 
 export class Viewer {
-  readonly store;
+  readonly store: StoreApi<ViewerState>;
   readonly screen: Screen;
   readonly slices: Slices;
   readonly presets: Window[];
@@ -47,22 +46,26 @@ export class Viewer {
   /**
    * @param labels What is marked already. It is what somebody wants to see first.
    * @param frame The slice that a link leads to, or 0.
+   * @param kept Where the browser keeps what somebody chose.
+   * @param room Bytes on the graphics card, for a scan beside another one.
    */
   constructor(
     readonly volume: Volume,
     labels: Iterable<Label>,
     frame: number,
+    private readonly kept = "oa-scan",
+    room?: number,
   ) {
     const { header } = volume;
     const marked = frame ? null : middleOfAll(labels, header);
     const start = frame || marked?.[2] || header.start;
     this.presets = header.color ? [] : header.windows;
-    this.screen = new Screen(header, (n) => volume.now(n));
+    this.screen = new Screen(header, (n) => volume.now(n), room);
     this.slices = new Slices(volume, this.screen, start);
     this.slices.onSlice = () => this.set({ arrived: this.state.arrived + 1 });
     const [first] = this.presets;
     const usual = first ?? { center: 127.5, width: 255 };
-    const before = kept();
+    const before = keptIn(kept);
     const named = this.presets.find((w) => w.name === before.window);
     // Numbers of a CT mean the same in every scan. Those of an MR do not.
     const again =
@@ -104,11 +107,36 @@ export class Viewer {
     if (!part.shades && part.hasPlanes === undefined) return;
     const { window, shades, hasPlanes } = this.state;
     const next: Kept = { unit: this.header.unit, window, shades, hasPlanes };
-    localStorage.setItem(KEPT, JSON.stringify(next));
+    localStorage.setItem(this.kept, JSON.stringify(next));
   }
 
   plane(name: PlaneName) {
     return planeOf(this.header, name);
+  }
+
+  /** The size of the slices that are labeled. */
+  get grid(): { width: number; height: number } {
+    return this.header;
+  }
+
+  /** The values at each of their pixels, as the file stores them, where they are here. */
+  numbersOn(n: number): Slice | undefined {
+    return this.volume.now(n);
+  }
+
+  /** The labeled slice as it looks here. */
+  picture(n: number): HTMLCanvasElement | null {
+    const slice = this.volume.now(n);
+    if (!slice) return null;
+    const { header } = this;
+    const { shades } = this.state;
+    const source = document.createElement("canvas");
+    [source.width, source.height] = [header.width, header.height];
+    const ctx = source.getContext("2d")!;
+    const pixels = ctx.createImageData(header.width, header.height);
+    paint(slice, { ...header, inverted: shades.inverted }, shades, pixels.data);
+    ctx.putImageData(pixels, 0, 0);
+    return source;
   }
 
   // --- Gray values -----------------------------------------------------------------------------
@@ -145,10 +173,12 @@ export class Viewer {
 
   /** Spreads the grays over the values in a part of a slice. Without it, over the whole slice. */
   spread(n: number, { x0, y0, x1, y1 }: { x0: number; y0: number; x1: number; y1: number }): void {
-    const { width, height, color, slope, intercept } = this.header;
-    const slice = this.volume.now(n);
+    const { color, slope, intercept } = this.header;
+    const { width, height } = this.grid;
+    const slice = this.numbersOn(n);
     if (!slice || color) {
-      if (!color) void this.volume.slice(n).then(() => this.spread(n, { x0, y0, x1, y1 }));
+      if (!color && this.grid === this.header)
+        void this.volume.slice(n).then(() => this.spread(n, { x0, y0, x1, y1 }));
       return;
     }
     const values: number[] = [];
@@ -176,38 +206,44 @@ export class Viewer {
 
   /** The value at a place, as people read it: "−62 HU". Null while the slice is not there. */
   valueAt([x, y, z]: Place): string | null {
-    const { width, height, slope, intercept, unit, color } = this.header;
-    const slice = this.volume.now(Math.floor(z));
+    const { slope, intercept, color } = this.header;
+    const { width, height } = this.grid;
+    const slice = this.numbersOn(Math.floor(z));
     const [column, row] = [Math.floor(x), Math.floor(y)];
     if (!slice || color || column < 0 || row < 0 || column >= width || row >= height) return null;
-    const value = slice[row * width + column]! * slope + intercept;
-    return `${numberOf(value)}${unit ? ` ${unit}` : ""}`;
+    return inWords(slice[row * width + column]! * slope + intercept, this.header);
   }
 
-  /** The values inside a mask: their mean and how far they spread. */
-  valuesIn(mask: Payloads["mask"], n: number): { mean: number; sd: number } | null {
-    const { width, height, slope, intercept, color } = this.header;
-    const slice = this.volume.now(n);
+  /** The values inside a mask: their mean, the highest, and how far they spread. */
+  valuesIn(
+    mask: Payloads["mask"],
+    n: number,
+  ): { mean: number; sd: number; highest: number } | null {
+    const { slope, intercept, color } = this.header;
+    const { width, height } = this.grid;
+    const slice = this.numbersOn(n);
     if (!slice || color) return null;
     const filled = filledIn(mask, { x0: 0, y0: 0, width, height });
-    let [count, sum, squares] = [0, 0, 0];
+    let [count, sum, squares, highest] = [0, 0, 0, -Infinity];
     for (let i = 0; i < filled.length; i++) {
       if (!filled[i]) continue;
       const value = slice[i]! * slope + intercept;
       count += 1;
       sum += value;
       squares += value * value;
+      highest = Math.max(highest, value);
     }
     if (!count) return null;
     const mean = sum / count;
-    return { mean, sd: Math.sqrt(Math.max(0, squares / count - mean * mean)) };
+    return { mean, sd: Math.sqrt(Math.max(0, squares / count - mean * mean)), highest };
   }
 
   /** Which pixels of a slice can be painted, column by column. Null when all of them can. */
   allowed(n: number): Uint8Array | null {
     const { range } = this.state;
-    const { width, height, slope, intercept } = this.header;
-    const slice = this.volume.now(n);
+    const { slope, intercept } = this.header;
+    const { width, height } = this.grid;
+    const slice = this.numbersOn(n);
     if (!range || !slice) return null;
     const out = new Uint8Array(width * height);
     const [low, high] = range.map((v) => (v - intercept) / slope).sort((a, b) => a - b);
@@ -238,6 +274,12 @@ function middleOfAll(labels: Iterable<Label>, { slices: count }: Header): Place 
 const kindOf = (shape: Keyframe["shape"]): string => {
   if ("points" in shape) return Array.isArray(shape.points) ? "polyline" : "keypoints";
   return "counts" in shape ? "mask" : "rings" in shape ? "polygon" : "bbox";
+};
+
+/** A value with its unit. In a PET, first how much more that is than if it were spread evenly. */
+export const inWords = (value: number, { unit, suv }: Header): string => {
+  const text = `${numberOf(value)}${unit ? ` ${unit}` : ""}`;
+  return suv ? `SUV ${(value * suv).toFixed(2)} by body weight, ${text}` : text;
 };
 
 /** A number as people write it, with a real minus. */

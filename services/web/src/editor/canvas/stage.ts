@@ -5,6 +5,10 @@
  * move of the pointer. Each is drawn only when something on it changed, at most once per screen
  * refresh. When drawing all shapes takes too long to keep up with panning and zooming, the last
  * drawing is moved along instead, and drawn sharp again once the view stands still.
+ *
+ * The same place can be shown several times beside each other, as in the scans of one patient. Each
+ * pane has a picture of its own. The view and the shapes are the same in all of them, and drawing
+ * works in each.
  */
 import { drawShapes, type Look, toPicture, toScreen, type View } from "./draw";
 import { type Bounds, clamp, type Point, type Shape } from "./geometry";
@@ -50,6 +54,8 @@ export interface Controls {
   /** The pointer left, or a second finger made it a zoom. */
   leave(): void;
   paint(ctx: CanvasRenderingContext2D, view: View, size: StageSize): void;
+  /** What belongs to the pointer, which is in one pane only. */
+  paintAtPointer(ctx: CanvasRenderingContext2D, view: View, size: StageSize): void;
 }
 
 /** A picture that is one slice of many, with gray values that people make lighter or darker. */
@@ -60,12 +66,17 @@ export interface Turning {
   readonly count: number;
   /** The right button, or two fingers side by side, moved by so many pixels of the screen. */
   shade(dx: number, dy: number): void;
+  /** A finger went to the side: to the next picture of the same place, or to the one before. */
+  aside?(by: 1 | -1): void;
+  /** Moves only the picture under the pointer, when it can lie elsewhere. Says whether it did. */
+  slide?(dx: number, dy: number): boolean;
 }
 
 /** Draws the picture itself, for pictures made of parts such as the pages of a document. */
 export type Painter = (ctx: CanvasRenderingContext2D, view: View, size: StageSize) => void;
 
 type Layer = "picture" | "shapes" | "overlay";
+type Layers = Record<Layer, CanvasRenderingContext2D>;
 const LAYERS: Layer[] = ["picture", "shapes", "overlay"];
 const MARGIN = 28;
 const TOUCH_MARGIN = 20; // the browser of a phone goes back when somebody swipes from its edge
@@ -81,6 +92,8 @@ const LATE = 22; // ... unless frames come further apart than this
 const PER_SLICE = 24; // pixels of a trackpad for the next slice
 const FAR = 160; // slices at most that a finger goes through from one edge to the other
 const APART = 14; // pixels after which two fingers mean one thing for sure
+const GAP = 2; // pixels between panes
+const ASIDE = 56; // pixels to the side that lead a finger to the next picture
 const RENEW = 300; // while moving on and on, drawn sharp again this often
 
 export class Stage {
@@ -110,8 +123,17 @@ export class Stage {
   source: CanvasImageSource | Painter | null = null;
   /** How long the last full drawing of the shapes took, in ms. */
   cost = 0;
+  /** How many panes are in a row, and which one the pointer is in or was in last. */
+  columns = 1;
+  over = 0;
+  /** One of the two is another one. */
+  onPanes: (() => void) | null = null;
 
-  private readonly layers = {} as Record<Layer, CanvasRenderingContext2D>;
+  private readonly layers: Layers;
+  /** The panes after the first one, each with its picture. */
+  private more: { box: HTMLElement; layers: Layers; paint: Painter }[] = [];
+  /** Where the pointer is in its pane. */
+  private pointed: Point | null = null;
   private readonly stale: Record<Layer, boolean> = { picture: true, shapes: true, overlay: true };
   private size: StageSize = { width: 0, height: 0, ratio: 1 };
   private shapes: readonly Shape[] = [];
@@ -133,6 +155,7 @@ export class Stage {
   private shading: { at: Point; from: Point; moved: boolean } | null = null;
   /** Where a finger goes through the slices from, and what is left over from the last ones. */
   private leafing: { y: number; left: number } | null = null;
+  private aside: Point | null = null;
   private wheeled = 0;
   private held: number | null = null;
   private readonly fingers = new Map<number, Point>();
@@ -152,14 +175,7 @@ export class Stage {
   private readonly stop = new AbortController();
 
   constructor(readonly host: HTMLElement) {
-    for (const layer of LAYERS) {
-      const canvas = document.createElement("canvas");
-      canvas.ariaHidden = "true";
-      canvas.style.cssText =
-        "position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0";
-      host.append(canvas);
-      this.layers[layer] = canvas.getContext("2d", { desynchronized: false })!;
-    }
+    this.layers = layersIn(host);
     const on = { signal: this.stop.signal };
     host.style.setProperty("-webkit-touch-callout", "none");
     host.addEventListener("wheel", this.wheel, { passive: false, ...on });
@@ -211,6 +227,53 @@ export class Stage {
     } else if (other) this.showAll();
   }
 
+  /** Shows the same place in several pictures of one size, in as many rows as make them largest. */
+  setPanes([first, ...others]: readonly Painter[]): void {
+    this.source = first!;
+    const isSame = others.length === this.more.length;
+    for (const { box } of this.more.splice(others.length)) box.remove();
+    others.forEach((paint, i) => {
+      const pane = this.more[i];
+      if (pane) {
+        pane.paint = paint;
+        return;
+      }
+      const box = document.createElement("div");
+      box.style.cssText = "position:absolute;overflow:hidden;pointer-events:none";
+      this.host.append(box);
+      this.more.push({ box, layers: layersIn(box), paint });
+    });
+    if (isSame) return this.redraw("picture");
+    this.over = Math.min(this.over, others.length);
+    this.measure();
+  }
+
+  /** The size of a pane in pixels of the screen. */
+  get room(): { width: number; height: number } {
+    return this.split();
+  }
+
+  /** From the corner of the first pane to that of another one. */
+  private cornerOf(pane: number): Point {
+    const { width, height } = this.size;
+    const row = Math.floor(pane / this.columns);
+    return [(pane % this.columns) * (width + GAP), row * (height + GAP)];
+  }
+
+  private split(): { columns: number; width: number; height: number } {
+    const { clientWidth, clientHeight } = this.host;
+    const count = this.more.length + 1;
+    const all = Array.from({ length: count }, (_, i) => {
+      const [columns, rows] = [i + 1, Math.ceil(count / (i + 1))];
+      const width = Math.floor((clientWidth - GAP * (columns - 1)) / columns);
+      const height = Math.floor((clientHeight - GAP * (rows - 1)) / rows);
+      return { columns, width, height };
+    });
+    const grows = (s: { width: number; height: number }) =>
+      Math.min(s.width / this.width, s.height / (this.height * this.tall));
+    return all.reduce((best, next) => (grows(next) > grows(best) ? next : best));
+  }
+
   setShapes(shapes: readonly Shape[]): void {
     this.shapes = shapes;
     this.redraw("shapes", "overlay");
@@ -218,7 +281,8 @@ export class Stage {
 
   /** Shapes step back behind what is selected, which is drawn on top of them. */
   setDim(dim: boolean): void {
-    this.layers.shapes.canvas.style.opacity = dim ? "0.3" : "";
+    for (const { shapes } of [this.layers, ...this.more.map((pane) => pane.layers)])
+      shapes.canvas.style.opacity = dim ? "0.3" : "";
   }
 
   setLook(look: Look): void {
@@ -237,16 +301,29 @@ export class Stage {
   }
 
   private readonly measure = (): void => {
-    const { clientWidth: width, clientHeight: height } = this.host;
-    if (!width || !height) return;
+    if (!this.host.clientWidth || !this.host.clientHeight) return;
     const before = this.size;
+    const { columns, width, height } = this.split();
     this.size = { width, height, ratio: window.devicePixelRatio || 1 };
+    this.columns = columns;
+    this.onPanes?.();
+    this.more.forEach(({ box }, i) => {
+      const [left, top] = this.cornerOf(i + 1);
+      Object.assign(box.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+      });
+    });
     for (const layer of LAYERS) {
-      const { canvas } = this.layers[layer];
-      canvas.width = Math.round(width * this.size.ratio);
-      canvas.height = Math.round(height * this.size.ratio);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      for (const layers of [this.layers, ...this.more.map((pane) => pane.layers)]) {
+        const { canvas } = layers[layer];
+        canvas.width = Math.round(width * this.size.ratio);
+        canvas.height = Math.round(height * this.size.ratio);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+      }
       this.stale[layer] = true;
     }
     if (this.fitted || !before.width) this.showAll();
@@ -271,18 +348,52 @@ export class Stage {
     if (now - this.movedAt > STILL) this.late = 0;
     else if (now - this.frameAt > LATE && this.drawnAt === this.frameAt) this.late += 1;
     this.frameAt = now;
-    if (this.stale.picture) this.drawPicture();
-    if (this.stale.shapes) this.drawShapes();
-    if (this.stale.overlay) {
-      const ctx = this.clear("overlay");
-      this.controls?.paint(ctx, this.view, this.size);
-      const aim = this.touch && this.held !== null && this.controls?.aim;
-      if (aim) this.drawLoupe(ctx, toScreen(this.view, aim));
+    const { picture, shapes, overlay } = this.stale;
+    if (picture) this.drawPicture();
+    if (shapes) this.drawShapes();
+    if (overlay) this.controls?.paint(this.clear("overlay"), this.view, this.size);
+    for (const { layers, paint } of this.more) {
+      if (picture) paint(emptied(layers.picture), this.view, this.size);
+      if (shapes) {
+        layers.shapes.canvas.style.transform = this.layers.shapes.canvas.style.transform;
+        if (this.drawnAt === now) copied(this.layers.shapes, layers.shapes);
+      }
+      if (overlay) copied(this.layers.overlay, layers.overlay);
     }
+    if (overlay) this.drawPointed();
   };
 
+  /** What is under the finger, and where the pointer is in the other panes. */
+  private drawPointed(): void {
+    const panes = [this.layers, ...this.more.map((pane) => pane.layers)];
+    this.controls?.paintAtPointer(panes[this.over]!.overlay, this.view, this.size);
+    const aim = this.touch && this.held !== null && this.controls?.aim;
+    if (aim) this.drawLoupe(panes[this.over]!, toScreen(this.view, aim));
+    if (!this.pointed || this.touch) return;
+    const [x, y] = this.pointed;
+    for (const { overlay: ctx } of panes) {
+      if (ctx === panes[this.over]!.overlay) continue;
+      ctx.setTransform(this.size.ratio, 0, 0, this.size.ratio, 0, 0);
+      ctx.strokeStyle = "rgb(120 235 245 / 0.9)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        // biome-ignore format: four sides
+        ctx.moveTo(x + dx * 5, y + dy * 5);
+        ctx.lineTo(x + dx * 16, y + dy * 16);
+      }
+      ctx.stroke();
+    }
+  }
+
   /** What is under the finger, larger and beside it. */
-  private drawLoupe(ctx: CanvasRenderingContext2D, [x, y]: Point): void {
+  private drawLoupe(layers: Layers, [x, y]: Point): void {
+    const ctx = layers.overlay;
     const { width, ratio } = this.size;
     const { radius, above, grows } = LOUPE;
     // Without room above, it goes to the side.
@@ -303,7 +414,7 @@ export class Stage {
     ctx.clip();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     for (const layer of LAYERS) {
-      const { canvas } = this.layers[layer];
+      const { canvas } = layers[layer];
       ctx.filter = canvas.style.filter || "none";
       const from = [x * ratio - part, y * ratio - part, part * 2, part * 2] as const;
       const size = radius * 2 * ratio;
@@ -356,10 +467,7 @@ export class Stage {
 
   private clear(layer: Layer): CanvasRenderingContext2D {
     this.stale[layer] = false;
-    const ctx = this.layers[layer];
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    return ctx;
+    return emptied(this.layers[layer]);
   }
 
   private drawPicture(): void {
@@ -535,6 +643,7 @@ export class Stage {
 
   private readonly wheel = (event: WheelEvent): void => {
     event.preventDefault();
+    if (!event.buttons) this.enter(event);
     const at = this.at(event);
     const { deltaX, deltaY, deltaMode } = event;
     if (event.ctrlKey || event.metaKey) {
@@ -565,7 +674,21 @@ export class Stage {
 
   private at(event: MouseEvent): Point {
     const box = this.host.getBoundingClientRect();
-    return [event.clientX - box.left, event.clientY - box.top];
+    const [left, top] = this.cornerOf(this.over);
+    return [event.clientX - box.left - left, event.clientY - box.top - top];
+  }
+
+  /** The pane under the pointer is the one that counts, until something is held down there. */
+  private enter(event: MouseEvent): void {
+    if (!this.more.length) return;
+    const box = this.host.getBoundingClientRect();
+    const { width, height } = this.size;
+    const column = Math.floor((event.clientX - box.left) / (width + GAP));
+    const row = Math.floor((event.clientY - box.top) / (height + GAP));
+    const over = row * this.columns + Math.min(this.columns - 1, column);
+    if (over === this.over || over < 0 || over > this.more.length) return;
+    this.over = over;
+    this.onPanes?.();
   }
 
   private eventOf(event: MouseEvent): StageEvent {
@@ -600,6 +723,7 @@ export class Stage {
 
   private readonly down = (event: PointerEvent): void => {
     cancelAnimationFrame(this.gliding);
+    if (!this.fingers.size && this.held === null) this.enter(event);
     const at = this.at(event);
     const touch = event.pointerType === "touch";
     if (touch !== this.touch) {
@@ -689,13 +813,16 @@ export class Stage {
   }
 
   private readonly move = (event: PointerEvent): void => {
+    if (!event.buttons && !this.fingers.size) this.enter(event);
+    this.pointed = this.at(event);
     if (this.fingers.has(event.pointerId)) this.fingers.set(event.pointerId, this.at(event));
     if (this.waiting?.pointer === event.pointerId) {
       const [[x, y], [fromX, fromY]] = [this.at(event), this.waiting.event.screen];
       if (Math.hypot(x - fromX, y - fromY) < STRAY) return;
       if (this.waiting.scrolls) {
         this.forget();
-        if (this.turning && this.turning.count > 1) this.leafing = { y, left: 0 };
+        if (this.turning?.aside && Math.abs(x - fromX) > Math.abs(y - fromY)) this.aside = [x, y];
+        else if (this.turning && this.turning.count > 1) this.leafing = { y, left: 0 };
         else this.pan = { from: [x, y], view: this.view };
       } else this.begin();
     }
@@ -723,6 +850,10 @@ export class Stage {
     } else if (this.pan) {
       const [x, y] = this.at(event);
       const { from, view } = this.pan;
+      if (this.turning?.slide?.(x - from[0], y - from[1])) {
+        this.pan = { from: [x, y], view };
+        return;
+      }
       this.fitted = false;
       this.show({ scale: view.scale, x: view.x + x - from[0], y: view.y + y - from[1] });
       if (event.pointerType === "touch") this.time([x, y], event.timeStamp);
@@ -755,7 +886,12 @@ export class Stage {
   private readonly up = (event: PointerEvent): void => {
     this.lift(event);
     this.leafing = null;
-    const { shading } = this;
+    const { shading, aside } = this;
+    this.aside = null;
+    if (aside) {
+      const gone = this.at(event)[0] - aside[0];
+      if (Math.abs(gone) > ASIDE - STRAY) this.turning?.aside?.(gone < 0 ? 1 : -1);
+    }
     this.shading = null;
     if (shading && !shading.moved) {
       const at = this.eventOf(event);
@@ -783,6 +919,7 @@ export class Stage {
     this.held = null;
     this.shading = null;
     this.leafing = null;
+    this.aside = null;
     this.controls?.leave();
   };
 
@@ -797,6 +934,7 @@ export class Stage {
   };
 
   private readonly leave = (): void => {
+    this.pointed = null;
     if (this.held === null && !this.pan && !this.waiting && !this.shading) this.controls?.leave();
   };
 
@@ -838,3 +976,25 @@ export class Stage {
     this.redraw("overlay");
   }
 }
+
+/** The canvases of a pane, on top of each other. */
+function layersIn(box: HTMLElement): Layers {
+  const make = () => {
+    const canvas = document.createElement("canvas");
+    canvas.ariaHidden = "true";
+    canvas.style.cssText =
+      "position:absolute;left:0;top:0;pointer-events:none;transform-origin:0 0";
+    box.append(canvas);
+    return canvas.getContext("2d", { desynchronized: false })!;
+  };
+  return { picture: make(), shapes: make(), overlay: make() };
+}
+
+function emptied(ctx: CanvasRenderingContext2D): CanvasRenderingContext2D {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  return ctx;
+}
+
+const copied = (from: CanvasRenderingContext2D, to: CanvasRenderingContext2D): void =>
+  emptied(to).drawImage(from.canvas, 0, 0);

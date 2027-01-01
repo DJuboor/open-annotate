@@ -6,7 +6,7 @@ import { atFrame } from "../video/projection";
 import { shapeAt, trackFrom, withKeyframe } from "../video/tracks";
 import type { Header } from "./copy";
 import { stackOf } from "./cut";
-import { lengthOf } from "./measures";
+import { diametersOf, lengthOf } from "./measures";
 import { isArea, painted, without } from "./stack";
 
 export function onSlice(
@@ -38,10 +38,18 @@ export function onSlice(
       (stackOf(label.data, count).get(n)?.computed != null || !!inVideo.between!(label)),
     goesOn: (label) => isTrack(label.data) && !shapeAt(label.data, n),
     gone: (label) => (isTrack(label.data) ? without(label.data, n, count) : null),
-    note: (kind, shape) => noteOf(kind, shape, header),
+    note: (kind, shape, id) => noteOf(kind, shape, header, classes.get(id)),
   };
 }
 
-/** What stands beside the name of a shape: how long a line is. */
-export const noteOf = (kind: string, shape: ShapeData, header: Header): string =>
-  kind === "polyline" ? lengthOf(shape as Parameters<typeof lengthOf>[0], header) : "";
+/** What stands beside the name of a shape: how long a line is, or two diameters. */
+export function noteOf(
+  kind: string,
+  shape: ShapeData,
+  header: Header,
+  owner: ObjectClass | undefined,
+): string {
+  if (kind === "polyline") return lengthOf(shape as Parameters<typeof lengthOf>[0], header);
+  if (kind !== "keypoints" || !owner?.skeleton) return "";
+  return diametersOf(shape as Parameters<typeof diametersOf>[0], header, owner.skeleton);
+}

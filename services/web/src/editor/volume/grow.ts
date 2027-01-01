@@ -31,7 +31,8 @@ export class GrowTool implements Tool {
 
   constructor(
     private readonly board: Board,
-    private readonly viewer: Viewer,
+    /** The scan whose values count: the one that is pointed at. */
+    private readonly seen: () => Viewer,
     /** The slice that is on the screen. */
     private readonly at: () => number,
   ) {}
@@ -42,12 +43,15 @@ export class GrowTool implements Tool {
       : "Click something of one gray, or pull to its edge. Alt takes away";
   }
 
+  private get viewer(): Viewer {
+    return this.seen();
+  }
+
   private values(): Float32Array | null {
-    const { volume, header } = this.viewer;
-    const slice = volume.now(this.at());
-    if (!slice || header.color) return null;
+    const slice = this.viewer.numbersOn(this.at());
+    if (!slice || this.viewer.header.color) return null;
     if (this.soft?.of === slice) return this.soft.values;
-    const { width, height } = header;
+    const { width, height } = this.viewer.grid;
     let values = Float32Array.from(slice);
     for (let turn = 0; turn < 2; turn++) values = mixed(values, width, height);
     this.soft = { of: slice, values };
@@ -56,7 +60,8 @@ export class GrowTool implements Tool {
 
   down(event: StageEvent): void {
     const values = this.values();
-    const { width, height, slope } = this.viewer.header;
+    const { slope } = this.viewer.header;
+    const { width, height } = this.viewer.grid;
     const [x, y] = event.point.map(Math.floor) as unknown as Point;
     if (!values || x < 0 || y < 0 || x >= width || y >= height) return;
     const near: number[] = [];
@@ -91,7 +96,7 @@ export class GrowTool implements Tool {
   }
 
   private grow(): void {
-    const { width, height } = this.viewer.header;
+    const { width, height } = this.viewer.grid;
     const values = this.values();
     if (!values || !this.pressed) return;
     const { low, high, event } = this.pressed;
