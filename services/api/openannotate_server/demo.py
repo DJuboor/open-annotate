@@ -128,7 +128,7 @@ _PLANS = {
     "assistant-pairs": _Plan(4, 20, 3, 170, due_in=5),
     "rubric": _Plan(9, 19, 2, 260, skipped="I know too little about this field to judge it"),
     "criteria": _Plan(10, 20, 2, 210, due_in=6),
-    "write-rubrics": _Plan(14, 19, 1, 1100, due_in=8),
+    "write-rubrics": _Plan(14, 19, 1, 1100, left=2, due_in=8),
     "agent-traces": _Plan(11, 19, 2, 540, due_in=12),
     "news": _Plan(1, 20, 2, 210),
     "invoices": _Plan(8, 17, 2, 330, due_in=-2, skipped="It is in French, which I do not read"),

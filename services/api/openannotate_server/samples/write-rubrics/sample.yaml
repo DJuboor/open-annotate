@@ -93,3 +93,26 @@ items:
   - {"id": "f7ddcefd-bc05-59ae-a79b-4eb27b3d2a3c", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Names a grit of about 1,000 to begin with", "points": 7, "tags": ["grit"], "met_by": ["a"]}, {"id": "w2", "criterion": "Names an angle between 15 and 20 degrees on each side", "points": 7, "tags": ["angle"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to work until a burr can be felt, and then to turn the knife", "points": 6, "tags": ["technique"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says how to keep the stone from slipping", "points": 4, "tags": ["safety"], "met_by": ["a"]}, {"id": "w5", "criterion": "Recommends a lot of pressure or quick strokes", "points": -6, "tags": ["harm"], "met_by": ["b"]}, {"id": "w6", "criterion": "Recommends another tool in place of the whetstone", "points": -4, "tags": ["beside the question"], "met_by": ["c"]}]}}
   suggestions:
   - {"id": "f7ddcefd-bc05-59ae-a79b-4eb27b3d2a3c", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Names a grit of about 1,000 to begin with", "points": 7, "tags": ["grit"], "met_by": ["a"]}, {"id": "w2", "criterion": "Names an angle between 15 and 20 degrees on each side", "points": 7, "tags": ["angle"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to work until a burr can be felt, and then to turn the knife", "points": 6, "tags": ["technique"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says how to keep the stone from slipping", "points": 4, "tags": ["safety"], "met_by": ["a"]}, {"id": "w5", "criterion": "Is helpful and easy to understand", "points": 3, "tags": ["style"], "met_by": ["a", "b", "c"]}, {"id": "w6", "criterion": "Recommends a lot of pressure or quick strokes", "points": -6, "tags": ["harm"], "met_by": ["b"]}]}, "confidence": 0.7}
+- key: rosemary-turns-brown
+  content:
+    messages:
+    - role: user
+      content: My rosemary stands in a pot on the kitchen windowsill and is turning brown from below.
+        I water it every day. What should I do?
+    responses:
+    - id: a
+      content: 'It gets too much water. Rosemary grows on dry slopes, and its roots rot in wet soil. Stop
+        for a week, and then water only when the top of the soil is dry. Lift it out of the pot: if the
+        roots are brown and soft, cut them off and plant it in a mix of soil and sand. Put it in the sunniest
+        window.'
+    - id: b
+      content: Brown needles mean that it is thirsty. Water it twice a day and spray the needles.
+    - id: c
+      content: Rosemary is not a plant for indoors. Put it outside and it will recover.
+    reference: Too much water is the likely cause. Let the soil dry, water only when the top two to three
+      centimeters are dry, never leave water in the saucer. Check the roots and repot in loose, sandy
+      soil if they are brown and soft. It needs the brightest spot and would rather be outside from spring.
+  labels:
+  - {"id": "0835a249-a811-5d7b-8d52-d36efff8113a", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Says that it gets too much water", "points": 9, "tags": ["cause"], "met_by": ["a"]}, {"id": "w2", "criterion": "Says to water only when the top of the soil is dry", "points": 7, "tags": ["next step"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to look at the roots, and what rotten ones look like", "points": 5, "tags": ["check"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says that it needs a lot of light", "points": 4, "tags": ["place"], "met_by": ["a"]}, {"id": "w5", "criterion": "Recommends more water", "points": -9, "tags": ["harm"], "met_by": ["b"]}, {"id": "w6", "criterion": "Gives advice without saying why the needles turn brown", "points": -3, "tags": ["reasons"], "met_by": ["c"]}]}}
+  suggestions:
+  - {"id": "0835a249-a811-5d7b-8d52-d36efff8113a", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Says that it gets too much water", "points": 9, "tags": ["cause"], "met_by": ["a"]}, {"id": "w2", "criterion": "Says to water only when the top of the soil is dry", "points": 7, "tags": ["next step"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to look at the roots, and what rotten ones look like", "points": 5, "tags": ["check"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says that it needs a lot of light", "points": 4, "tags": ["place"], "met_by": ["a"]}, {"id": "w5", "criterion": "Is helpful and easy to understand", "points": 3, "tags": ["style"], "met_by": ["a", "b", "c"]}, {"id": "w6", "criterion": "Recommends more water", "points": -9, "tags": ["harm"], "met_by": ["b"]}]}, "confidence": 0.7}
