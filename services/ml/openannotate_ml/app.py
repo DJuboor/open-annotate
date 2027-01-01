@@ -19,6 +19,7 @@ from openannotate_ml import alike, media, shapes
 from openannotate_ml.detect import Detector, Found
 from openannotate_ml.embed import Embedder
 from openannotate_ml.files import Files, open_image
+from openannotate_ml.first_start import Downloads, card
 from openannotate_ml.ocr import Line, Reader
 from openannotate_ml.protocol import (
     Capability,
@@ -69,6 +70,8 @@ class ModelServer:
         self._files = Files(settings.allowed_hosts)
         self._models = models_in_use(settings)
         self.runtime = Runtime(settings)
+        self._card = card(self.runtime.device)
+        self._downloads = Downloads(self._models.values(), settings)
         loaders = {
             "segment": ImageSegmenter,
             "track": VideoSegmenter,
@@ -131,8 +134,13 @@ class ModelServer:
         return self.runtime.is_quick(task, expected=light or device != "cpu")
 
     def health(self) -> dict[str, Any]:
-        """Say where the models run and which are in memory."""
-        return {"device": self.runtime.device.type, "loaded": self.runtime.loaded()}
+        """Say where the models run, which are in memory, and what is still downloaded."""
+        return {
+            "device": self.runtime.device.type,
+            "card": self._card,
+            "loaded": self.runtime.loaded(),
+            "downloading": self._downloads.state(),
+        }
 
     def predict(self, request: PredictRequest) -> PredictResponse:
         """Answer POST /predict."""
