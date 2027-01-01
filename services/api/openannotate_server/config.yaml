@@ -11,7 +11,7 @@ server:
   # Signs links and encrypts stored credentials. Generated in data_dir when empty.
   # Set it when you run more than one machine, and back it up.
   secret_key: ${OA_SECRET_KEY:-}
-  # Run background jobs inside the web process. Turn off when you run separate workers.
+  # Run background jobs too, in a process next to the web one. Turn off when you run separate workers.
   inline_worker: ${OA_INLINE_WORKER:-true}
   # How many background jobs run at once. From two on, one place is kept for short ones, such as
   # imports and mails, while the others compute.

@@ -9,6 +9,7 @@ import os
 import secrets
 import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -42,7 +43,8 @@ def _parser() -> argparse.ArgumentParser:
     up.add_argument("--workers", type=int, default=1, help="web processes")
     up.add_argument("--reload", action="store_true", help="restart when the code changes")
     up.add_argument("--no-browser", action="store_true", help="do not open the app in a browser")
-    commands.add_parser("worker", help="run background jobs only")
+    worker = commands.add_parser("worker", help="run background jobs only")
+    worker.add_argument("--beside", action="store_true", help=argparse.SUPPRESS)
     commands.add_parser("migrate", help="bring the database up to date")
     commands.add_parser("copy-files", help="copy the files kept here into the bucket")
     for name, what in _ACCOUNT_COMMANDS.items():
@@ -286,6 +288,35 @@ def _welcome(local: str, *, open_browser: bool) -> None:
     sys.stdout.flush()
 
 
+def _keep_worker(stop: threading.Event) -> None:
+    """Run the background jobs in a process next to this one until stop is set.
+
+    In the same process, reading thousands of files would hold up every page. A worker that a job
+    takes down with it starts again.
+    """
+    command = [sys.executable, "-m", "openannotate_server.cli", "worker", "--beside"]
+    level = logging.getLevelName(logging.getLogger().level)
+    while not stop.is_set():
+        # Its input closes however this process ends. Ctrl+C in a terminal reaches only this one,
+        # because the other has a group of its own.
+        with subprocess.Popen(  # noqa: S603
+            command,
+            stdin=subprocess.PIPE,
+            env=os.environ | {"OA_LOG_LEVEL": level},
+            process_group=0,
+        ) as worker:
+            while worker.poll() is None and not stop.wait(0.5):
+                pass
+            worker.stdin.close()  # type: ignore[union-attr]
+            try:
+                worker.wait(5)
+            except subprocess.TimeoutExpired:  # its jobs are back in the queue by now
+                worker.kill()
+        if not stop.is_set():
+            logging.error("the worker ended with %s and starts again", worker.returncode)
+            stop.wait(2)
+
+
 def _up(args: argparse.Namespace) -> None:
     asyncio.run(_prepare())
     from openannotate_server.buckets import files_kept_here, own_problem
@@ -309,6 +340,13 @@ def _up(args: argparse.Namespace) -> None:
         kwargs={"open_browser": on_own_computer and not args.no_browser},
         daemon=True,
     ).start()
+    stop = threading.Event()
+    worker = threading.Thread(target=_keep_worker, args=(stop,))
+    # With --reload it stays in the web process, to get what changes in the code as well.
+    if cfg_get("server", "inline_worker") and not args.reload:
+        os.environ["OA_INLINE_WORKER"] = "false"
+        reload()
+        worker.start()
     try:
         uvicorn.run(
             "openannotate_server.app:create_app",
@@ -325,6 +363,9 @@ def _up(args: argparse.Namespace) -> None:
             timeout_graceful_shutdown=5 if spaces.is_here() else 30,
         )
     finally:
+        stop.set()
+        if worker.is_alive():
+            worker.join()
         _notes().unlink(missing_ok=True)
 
 
@@ -338,18 +379,27 @@ def _register_jobs() -> None:
         import_module(f"openannotate_server.api.{module.name}")  # registers its job handlers
 
 
-def _worker() -> None:
+def _worker(*, beside: bool) -> None:
     from openannotate_server.queue import run_worker
 
     async def work() -> None:
         # Cancelling returns unfinished jobs to the queue, for the next worker to start at once.
         this = asyncio.current_task()
-        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, this.cancel)  # type: ignore[union-attr]
+        loop = asyncio.get_running_loop()
+        loop.add_signal_handler(signal.SIGTERM, this.cancel)  # type: ignore[union-attr]
+
+        def wait_for_up() -> None:
+            os.read(0, 1)  # returns when "up" closes its end, or is gone
+            loop.call_soon_threadsafe(this.cancel)  # type: ignore[union-attr]
+
+        if beside:
+            threading.Thread(target=wait_for_up, daemon=True).start()
         with contextlib.suppress(asyncio.CancelledError):
             await run_worker(int(cfg_get("server", "worker_concurrency")))
 
     _register_jobs()
-    asyncio.run(work())
+    # The event loop of the web process: it starts programs such as ffmpeg twice as fast.
+    asyncio.run(work(), loop_factory=uvicorn.Config("").get_loop_factory())
 
 
 async def _demo(args: argparse.Namespace) -> None:
@@ -425,7 +475,7 @@ def main() -> None:
         if args.command == "up":
             _up(args)
         elif args.command == "worker":
-            _worker()
+            _worker(beside=args.beside)
         elif args.command == "demo":
             _register_jobs()
             asyncio.run(_demo(args))

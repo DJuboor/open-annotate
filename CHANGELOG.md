@@ -64,7 +64,9 @@ Versioning](https://semver.org).
   editor, **Ask a model** looks through the whole video, or only this frame.
 - Long recordings and documents finish: the time limit grows with their length, and they are sent two
   at a time.
-- While hundreds of recordings are processed, pages load and answers are saved about twice as fast.
+- While files are processed, pages load and answers are saved several times as fast:
+  `openannotate-server up` runs background jobs in a process of their own. One that takes up all
+  memory does not end the app any more.
 - The model server answers people before runs. On an M1 Max, a click during a run that draws outlines
   waits about half a second instead of two. Outlines of large pictures are drawn about ten times as
   fast, with the same result.

@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 
 import asyncpg
 import httpx
+import psutil
 import pytest
 from sqlalchemy import func, update
 from sqlalchemy.exc import TimeoutError as NoneFree
@@ -178,6 +179,31 @@ async def test_up_prepares_an_empty_database_and_stops_when_asked(empty_database
             assert (await client.get("/healthz")).json()["status"] == "ok"
         process.send_signal(signal.SIGTERM)
         assert await asyncio.wait_for(process.wait(), 20) == 0
+
+
+async def test_up_keeps_one_worker_that_ends_with_it(empty_database: str):
+    """Given `up`, its worker starts again after a crash, and is not left behind after another."""
+
+    async def worker_of(process: asyncio.subprocess.Process, but: int = 0) -> int:
+        for _ in range(240):
+            for child in psutil.Process(process.pid).children():
+                if child.pid != but:
+                    return child.pid
+            await asyncio.sleep(0.25)
+        raise AssertionError("it has no worker")
+
+    env = {"DATABASE_URL": empty_database, "OA_FETCH_MODELS": "false", "OA_INLINE_WORKER": "true"}
+    async with _server("up", "--port", str(_free_port()), **env) as process:
+        first = await worker_of(process)
+        os.kill(first, signal.SIGKILL)
+        second = await worker_of(process, but=first)
+        process.kill()
+        await process.wait()
+        for _ in range(240):
+            if not psutil.pid_exists(second):
+                return
+            await asyncio.sleep(0.25)
+        raise AssertionError("the worker was left behind")
 
 
 async def test_a_worker_waits_for_a_database_that_is_away():

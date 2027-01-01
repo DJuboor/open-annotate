@@ -311,7 +311,7 @@ Compose, put `docker compose exec app` in front.
 
 | `openannotate-server` … | Does |
 |---|---|
-| `up` | Brings the database up to date and starts the app. Without a command, this is what happens. `--port`, `--host`, `--workers`, `--no-browser` |
+| `up` | Brings the database up to date and starts the app, with the background jobs in a process next to it. Without a command, this is what happens. `--port`, `--host`, `--workers`, `--no-browser` |
 | `worker` | Runs background jobs only |
 | `migrate` | Brings the database up to date and ends |
 | `reset-link EMAIL` | Prints a link for a new password |
