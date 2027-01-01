@@ -460,7 +460,7 @@ async def test_a_rubric_is_reported_per_criterion_and_as_a_whole(world: World):
 
 
 async def test_criteria_of_their_own_count_together(world: World):
-    """Given two prompts with different criteria, agreement is over all of them together."""
+    """Given prompts with two and three criteria, both prompts weigh the same in agreement."""
     met = {"type": "boolean", "id": "met", "title": "Met?", "scope": "criterion"}
     chats = [
         {
@@ -482,7 +482,7 @@ async def test_criteria_of_their_own_count_together(world: World):
                 person, project, *(answer(v, "met", p) for v, p in zip(values, places, strict=True))
             )
     [row] = (await boss.get(f"/projects/{project.id}/quality"))["classes"]
-    assert row["agreement"] == pytest.approx(3 / 5)
+    assert row["agreement"] == pytest.approx((1 / 2 + 2 / 3) / 2)
     assert row["alpha"] is not None and 0 < row["alpha"] < 1
 
 

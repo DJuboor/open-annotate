@@ -50,6 +50,20 @@ Versioning](https://semver.org).
   **Models** shows how far that is, and on what it runs. With `compose.gpu.yaml`, the chart or
   Terraform, it stops with a reason when it cannot use the NVIDIA card, where it ran on the processor
   unnoticed before. Its NVIDIA image is published for Arm as well.
+- **Agreement says how much of it is more than luck**, for questions and for everything people mark,
+  and between which values that number surely lies. It stands below the percentage. When there are too
+  few tasks to say, the page tells how many more would settle it.
+- **Download for a paper** on the Agreement page gives all numbers with their ranges, what each person
+  answered, without names, and a text that says how each number was computed.
+- Agreement says on how many tasks somebody started from suggestions of a model, and how much people
+  agree on the others.
+- Ticking nothing in a question with several options is an answer now: two people who both tick
+  nothing agree, and votes in a table of answers count them. Each task weighs the same in agreement,
+  however many people labeled it, and people who were asked later because others disagreed do not
+  count. So numbers of agreement can change with this update.
+- API: in `/projects/{id}/quality`, `alpha` of a class is about what people marked, and no longer about
+  whether a task has one at all, which is `presence` now. `kappa` of two people is one number over
+  everything, and Cohen's kappa for each question is in `by_class`.
 - A function of your own can label recordings over time and medical images as well: `oa.serve` with
   `takes="series"` or `"volume"`. It gets them, and point clouds, as arrays of numpy. A function that
   takes point clouds got a path before, to a file that nothing could read.
