@@ -1189,7 +1189,8 @@ async def test_a_long_page_takes_no_more_statements_than_a_short_one(world: Worl
         flow = {"labels_per_item": people, "min_agreement": 0.6, "gold_percent": 100}
         project = await world.project(*everybody, images=size, **flow)
         async with session() as db:
-            tasks = (await db.scalars(select(Task).where(Task.project_id == project.id))).all()
+            of_project = select(Task).where(Task.project_id == project.id).order_by(Task.id)
+            tasks = (await db.scalars(of_project)).all()
             for n, task in enumerate(tasks):
                 if n % 5 == 0:
                     work.make_gold(task, [Annotation(**answer(True), attributes={})])
@@ -1201,8 +1202,8 @@ async def test_a_long_page_takes_no_more_statements_than_a_short_one(world: Worl
                     said = {"id": new_id(), "class_id": "blurry", "kind": "answer"}
                     data = {"data": {"value": False}, "source": "model"}
                     db.add(Annotation(assignment_id=model.id, **about, **said, **data))
-            # Half of them go to a reviewer, in a short page as well as in a long one.
-            draws = sorted(work._draw(t.id) for t in tasks if t.gold is None)
+            # Half of those that everybody agrees on go to a reviewer, in a short page as well.
+            draws = sorted(work._draw(t.id) for t in tasks[1::2] if t.gold is None)
             row = await db.get_one(Project, project.id)
             row.workflow = row.workflow | {"review_percent": draws[len(draws) // 2]}
             await db.commit()
@@ -1211,7 +1212,7 @@ async def test_a_long_page_takes_no_more_statements_than_a_short_one(world: Worl
                 page = await person.post(f"/projects/{project.id}/next-page", {"limit": size})
             assert len(page) == size
             body = []
-            for i, task in enumerate(sorted(page, key=lambda t: t["item_key"])):
+            for i, task in enumerate(sorted(page, key=lambda t: t["task_id"])):
                 own = [] if task["annotations"] and i % 4 else [answer((i + n) % 3 > 0)]
                 body.append({k: task[k] for k in ("task_id", "based_on")} | {"upserts": own})
             with statements() as answering:
