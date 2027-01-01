@@ -1168,7 +1168,10 @@ def _as_alpha(number: Number | None) -> dict[str, float | None]:
 
 
 def _alpha_of(ratings: Ratings, draws: Draws, keep: Keep = None) -> Number | None:
+    """Return alpha, or None for a single thing: what else people say is what luck would give."""
     answers = ratings.only(keep)
+    if len(answers.size) < 2:
+        return None
     return ranged(answers.alpha(draws), answers.items, answers.unseen())
 
 

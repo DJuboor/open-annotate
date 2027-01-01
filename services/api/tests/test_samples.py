@@ -301,9 +301,13 @@ async def test_demo(empty_installation: None, app, monkeypatch):
             quality = await owner.get(f"{path}/quality")
             [origin] = await owner.get(f"{path}/evaluations")
             found = await owner.get(f"{path}/evaluation", params={"origin": origin["origin"]})
-            empty = ("refresh_error", "rubrics", "numbers")
+            empty = ("refresh_error", "rubrics", "numbers", "suggestions", "measures")
             assert _is_full(stats, unless=empty), project["name"]
+            if quality["compared_items"] == 1:
+                empty += ("agreement_low", "agreement_high")  # one task has no range
             assert _is_full(quality, unless=empty), project["name"]
+            is_marked = any(c["metric"] != "alpha" for c in quality["classes"])
+            assert bool(quality["measures"]) == is_marked, project["name"]
             assert found["computed_at"], project["name"]
             assert found["classes"] or found["questions"], project["name"]
             [export] = await owner.get(f"{path}/exports")

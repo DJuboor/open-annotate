@@ -5,6 +5,7 @@ import {
   commonScale,
   fastAndWrong,
   howComputed,
+  howCounted,
   inObjects,
   inParts,
   measuresFor,
@@ -20,6 +21,28 @@ import {
 type Person = Parameters<typeof fastAndWrong>[0][number];
 const person = (minutes: number | null, gold: number | null, tasks = 20) =>
   ({ median_task_ms: minutes && minutes * 60_000, gold_score: gold, gold_count: tasks }) as Person;
+
+describe("how agreement is counted", () => {
+  const cls = (id: string, more: { kinds?: []; interchangeable?: true; parent?: string } = {}) => ({
+    ...{ id, name: id, color: "#0072b2", kinds: ["segment" as const] },
+    ...more,
+  });
+  it("says for speech that its time and words count, and not where it was cut", () => {
+    const heading = cls("who", { kinds: [], interchangeable: true });
+    const speech = { classes: [heading, cls("s1", { parent: "who" })] };
+    expect(howCounted(speech, [])).toMatch(/^Speech is compared by how long/);
+    const words = [{ measure: "words", class_id: "host" }];
+    const mixed = howCounted({ classes: [cls("host"), cls("music")] }, words);
+    expect(mixed).toMatch(/^Speech .* by how much of the marked time is the same/);
+  });
+  it("says what counts in equal parts and for moments", () => {
+    expect(howCounted({ classes: [cls("rem")], part_ms: 30_000 }, [])).toBe(
+      "Each part of a recording counts as the same when both gave it the same name.",
+    );
+    const moments = [{ measure: "moments", class_id: null }];
+    expect(howCounted({ classes: [cls("beat")] }, moments)).toMatch(/150 ms apart\.$/);
+  });
+});
 
 describe("beyond chance", () => {
   it("is a dash where there is nothing to measure, and may be below 0", () => {

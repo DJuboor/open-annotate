@@ -135,7 +135,7 @@ function Head({
       below={
         <>
           <Counted of={data} />
-          <HowCounted />
+          <HowCounted measures={data.measures} />
         </>
       }
       chart={differences && <Spread classes={data.classes} uses={differences.uses} />}
@@ -247,14 +247,14 @@ function Spread({ classes, uses }: { classes: ClassAgreement[]; uses: Use[] }) {
   );
 }
 
-function HowCounted() {
+function HowCounted({ measures }: { measures: Quality["measures"] }) {
   const { label_schema } = useProject();
   return (
     <Popover
       className="w-96 max-w-[90vw] text-small"
       trigger={<TextButton className="mt-1">How this is counted</TextButton>}
     >
-      <p className="text-pretty">{howCounted(label_schema)}</p>
+      <p className="text-pretty">{howCounted(label_schema, measures)}</p>
       <p className="mt-3 text-pretty">
         <strong className="font-semibold">Beyond chance</strong> says how much of the agreement is
         more than luck: 1 is perfect, 0 is what guessing would give, and below 0 is worse than that.

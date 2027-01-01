@@ -18,19 +18,37 @@ const ALIKE: [Kind[], string][] = [
   [["polyline"], "how close the lines are to each other"],
 ];
 
-/** How agreement is counted for the kinds of labels that a project has. */
-export function howCounted(schema: Schema): string {
+/** How agreement is counted for the kinds of labels that a project has, and what was measured. */
+export function howCounted(
+  schema: Schema,
+  measured: Pick<Schemas["MeasureOut"], "measure" | "class_id">[],
+): string {
   const classes = schema.classes ?? [];
-  const kinds = new Set(classes.flatMap((c) => c.kinds));
+  const has = (name: string, id: string | null = null) =>
+    measured.some((m) => m.measure === name && m.class_id === id);
+  // Somebody who speaks: one of several under a heading, or with words written down.
+  const speaks = (c: (typeof classes)[number]) =>
+    c.kinds.includes("segment") &&
+    (has("words", c.id) || !!classes.find((h) => h.id === c.parent)?.interchangeable);
+  const isInParts = schema.part_ms != null;
+  const others = classes.filter((c) => !isInParts && c.kinds.length > 0 && !speaks(c));
+  const kinds = new Set(others.flatMap((c) => c.kinds));
   const said: string[] = [];
-  if (classes.length) {
+  if (isInParts)
+    said.push("Each part of a recording counts as the same when both gave it the same name.");
+  else if (classes.some(speaks))
+    said.push(
+      "Speech is compared by how long both give it to the same speaker. Where somebody cut it does not matter, and neither does who is called the first speaker. Half of the result depends on the words that they wrote down.",
+    );
+  if (others.length) {
     const measures = ALIKE.filter(([of]) => of.some((k) => kinds.has(k))).map(([, how]) => how);
     said.push(
       `Two labels of the same class are compared by ${measures.join(", or ") || "how alike they are"}. A label that only one person made counts as 0%.`,
     );
-    if (classes.some((c) => c.attributes?.length))
-      said.push("Where labels have attributes, half of the result depends on those.");
+    if (has("moments")) said.push("Two marks of one moment count as the same up to 150 ms apart.");
   }
+  if (classes.some((c) => c.attributes?.length))
+    said.push("Where labels have attributes, half of the result depends on those.");
   if (schema.questions?.length)
     said.push(
       "Two answers count as 100% when they are the same. On a scale, answers close to each other count for a part, and an answer that only one person gave counts as 0%.",

@@ -681,6 +681,15 @@ def test_one_question_has_a_number_beyond_chance_with_a_range():
     assert whole["more_items"] is None or whole["more_items"] < 100
 
 
+def test_one_task_cannot_tell_agreement_from_luck():
+    """Given two people who differ in the only task, the number beyond chance is none, not 0."""
+    tally = Tally(asking(type="boolean"))
+    tally.add({"ann": [answer(True)], "ben": [answer(False)]})
+    found = tally.result()
+    assert (found["classes"][0]["agreement"], found["classes"][0]["alpha"]) == (0, None)
+    assert found["beyond_chance"]["value"] is None
+
+
 def test_boxes_that_never_overlap_are_not_perfect():
     """Given 20 images with a box of each person at another place, and 20 without any.
 
