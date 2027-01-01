@@ -70,6 +70,8 @@ interface Geometry {
 const VERTEX = /* glsl */ `
 attribute vec4 tint;
 attribute vec4 owner; // the color of the class whose box a point is in
+attribute float gone; // 1 for a point that is left out
+attribute float base; // the height that counts as 0
 uniform float faint;
 uniform int coloring;
 uniform vec2 range;
@@ -90,11 +92,12 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * at;
   float near = clamp(24.0 / gl_Position.w, 0.8, 2.0);
   gl_PointSize = size * (projectionMatrix[3][3] == 1.0 ? 1.0 : near);
-  float value = coloring == 0 ? at.z : tint.a;
+  float value = coloring == 0 ? at.z - base : tint.a;
   shade = coloring == 2
     ? pow(tint.rgb, vec3(0.8))
     : scale(clamp((value - range.x) / max(range.y - range.x, 1e-3), 0.0, 1.0));
   shade = mix(shade, owner.rgb, owner.a * 0.8) * faint;
+  if (gone > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   if (!boxed) return;
   vec3 place = abs((toBox * at).xyz);
   bool inside = all(lessThanEqual(place, vec3(1.0)));
@@ -168,10 +171,14 @@ export class PointScene {
       const owners = new BufferAttribute(new Uint8Array(cloud.count * 4), 4, true);
       const positions = new BufferAttribute(cloud.positions, 3);
       const tints = new BufferAttribute(cloud.tints, 4, true);
+      const gone = cloud.gone && new BufferAttribute(cloud.gone, 1);
+      const base = cloud.base && new BufferAttribute(cloud.base, 1);
       for (const geometry of [all, close]) {
         geometry.setAttribute("position", positions);
         geometry.setAttribute("tint", tints);
         geometry.setAttribute("owner", owners);
+        if (gone) geometry.setAttribute("gone", gone);
+        if (base) geometry.setAttribute("base", base);
       }
       known = { all, close, owners };
     }
@@ -233,6 +240,12 @@ export class PointScene {
           if (inside(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!)) colors.set(paint, i * 4);
     }
     owners.needsUpdate = true;
+  }
+
+  /** Leaves out the points that are marked as gone. */
+  setGone(cloud: Cloud): void {
+    const gone = this.geometryOf(cloud).all.getAttribute("gone");
+    if (gone) (gone as BufferAttribute).needsUpdate = true;
   }
 
   /** Lines on the ground. */

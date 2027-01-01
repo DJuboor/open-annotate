@@ -9,19 +9,47 @@
 import { prepare, prepared } from "../ahead";
 import type { Payloads, Track } from "../types";
 import { type Cloud, parseCloud } from "./cloud";
-import { carried, inverse, type Pose, STILL, tidied } from "./cuboid";
+import { carried, inverse, joined, type Pose, STILL, tidied } from "./cuboid";
+import { type Glass, Optics } from "./optics";
 
 export interface Camera {
   readonly width: number;
   readonly height: number;
   /** Three rows of four: from a position in the scan to across, down and depth. */
   readonly matrix: Pose;
+  /** What the lens does that no matrix can say. */
+  readonly optics: Optics | null;
+}
+
+interface Part {
+  at: number;
+  bytes: number;
+  /** When it was scanned. */
+  ms?: number;
+  pose?: Pose;
+}
+
+interface Row extends Part {
+  pictures: Record<string, [number, number]>;
+  /** When each picture was taken, and where the scanner was then. */
+  shots?: Record<string, { ms?: number; pose?: Pose }>;
+  /** Scans after this one that nobody labels. */
+  between?: Part[];
 }
 
 interface Header {
   fps: number;
-  scans: { at: number; bytes: number; pose?: Pose; pictures: Record<string, [number, number]> }[];
-  cameras: Record<string, Camera>;
+  scans: Row[];
+  cameras: Record<string, { width: number; height: number; matrix: Pose; lens?: Glass }>;
+  /** All scans added up. Drives that were added before this was made have none. */
+  whole?: [at: number, bytes: number];
+}
+
+/** A scan beside the one that is shown. */
+export interface Beside {
+  readonly pose: Pose;
+  ready(): Cloud | undefined;
+  load(): Promise<Cloud>;
 }
 
 const AHEAD = 4; // scans that are loaded before somebody gets there
@@ -35,8 +63,12 @@ export class Scans {
   /** From each scan to the world. null when nobody knows how the sensor moved. */
   readonly poses: readonly Pose[] | null;
   private readonly back: readonly Pose[];
-  private readonly loading = new Map<number, Promise<Cloud>>();
-  private readonly loaded = new Map<number, Cloud>();
+  /** By the number of a scan, or for those in between by that and their own number. */
+  private readonly loading = new Map<string, Promise<Cloud>>();
+  private readonly loaded = new Map<string, Cloud>();
+  private added: Promise<Cloud> | null = null;
+  /** All scans with the ones in between, in order. */
+  private readonly order: readonly { key: string; part: Part }[];
   private readonly pictures = new Map<string, Promise<ImageBitmap>>();
   private readonly stop = new AbortController();
   /** Gets a new address when the old one expired. */
@@ -52,10 +84,19 @@ export class Scans {
     const scans = header?.scans ?? [];
     this.count = Math.max(1, scans.length);
     this.fps = header?.fps ?? 10;
-    this.cameras = new Map(Object.entries(header?.cameras ?? {}));
+    this.cameras = new Map(
+      Object.entries(header?.cameras ?? {}).map(([name, { lens, ...camera }]) => [
+        name,
+        { ...camera, optics: lens && !Optics.isStraight(lens) ? new Optics(lens) : null },
+      ]),
+    );
+    this.order = scans.flatMap((part, i) => [
+      { key: `${i}`, part },
+      ...(part.between ?? []).map((part, k) => ({ key: `${i}+${k}`, part })),
+    ]);
     this.poses = scans.length > 1 && scans.every((s) => s.pose) ? scans.map((s) => s.pose!) : null;
     this.back = this.poses?.map(inverse) ?? [];
-    this.keep(first.frame, first.cloud);
+    this.keep(`${first.frame}`, first.cloud);
   }
 
   destroy(): void {
@@ -67,32 +108,72 @@ export class Scans {
 
   /** A scan that is there already. */
   ready(frame: number): Cloud | undefined {
-    return this.loaded.get(frame);
+    return this.loaded.get(`${frame}`);
   }
 
   scan(frame: number): Promise<Cloud> {
-    const known = this.loaded.get(frame);
+    return this.load(`${frame}`, this.header!.scans[frame]!);
+  }
+
+  private load(key: string, { at, bytes }: Part): Promise<Cloud> {
+    const known = this.loaded.get(key);
     if (known) {
-      this.keep(frame, known);
+      this.keep(key, known);
       return Promise.resolve(known);
     }
-    let cloud = this.loading.get(frame);
+    let cloud = this.loading.get(key);
     if (!cloud) {
-      const { at, bytes } = this.header!.scans[frame]!;
       cloud = this.part(at, bytes).then((file) => {
         const cloud = parseCloud(file);
-        this.keep(frame, cloud);
+        this.keep(key, cloud);
         return cloud;
       });
-      this.loading.set(frame, cloud);
-      cloud.catch(() => {}).finally(() => this.loading.delete(frame));
+      this.loading.set(key, cloud);
+      cloud.catch(() => {}).finally(() => this.loading.delete(key));
     }
     return cloud;
   }
 
-  private keep(frame: number, cloud: Cloud): void {
-    this.loaded.delete(frame);
-    this.loaded.set(frame, cloud);
+  /** So many scans before and after one, with those in between that nobody labels. */
+  beside(frame: number, most: number): Beside[] {
+    const here = this.order.findIndex((o) => o.key === `${frame}`);
+    return this.order.flatMap(({ key, part }, i) =>
+      i === here || Math.abs(i - here) > most || !part.pose
+        ? []
+        : [
+            {
+              pose: part.pose,
+              ready: () => this.loaded.get(key),
+              load: () => this.load(key, part),
+            },
+          ],
+    );
+  }
+
+  /** Whether the server added all scans up. */
+  get hasWhole(): boolean {
+    return !!this.header?.whole && !!this.poses;
+  }
+
+  /** All scans added up in the world. */
+  whole(): Promise<Cloud> {
+    this.added ??= this.part(...this.header!.whole!).then((file) => {
+      const cloud = parseCloud(file);
+      const base = Float32Array.from(
+        { length: cloud.count },
+        (_, i) => this.toWorld(cloud.seen![i * 3]!)[11]!,
+      );
+      return { ...cloud, base };
+    });
+    this.added.catch(() => {
+      this.added = null;
+    });
+    return this.added;
+  }
+
+  private keep(key: string, cloud: Cloud): void {
+    this.loaded.delete(key);
+    this.loaded.set(key, cloud);
     let points = [...this.loaded.values()].reduce((sum, c) => sum + c.count, 0);
     for (const [old, { count }] of this.loaded) {
       if (points <= MOST_POINTS || this.loaded.size <= LEAST_SCANS) break;
@@ -150,9 +231,25 @@ export class Scans {
 
   // --- Places --------------------------------------------------------------------------------
 
-  /** Moves a point or a box from one scan to where it is in another one. */
-  readonly between = (from: number, to: number): readonly [Pose, Pose] =>
-    this.poses ? [this.poses[from]!, this.back[to]!] : [STILL, STILL];
+  /** From the world to where the scanner was when a camera took its picture of a scan. */
+  toShot(frame: number, camera: string): Pose {
+    const pose = this.poses && this.header?.scans[frame]?.shots?.[camera]?.pose;
+    return pose ? inverse(pose) : this.toScan(frame);
+  }
+
+  /** From a scan to where the scanner was when a camera took its picture of it. */
+  fromScan(frame: number, camera: string): Pose {
+    return joined(this.toShot(frame, camera), this.toWorld(frame));
+  }
+
+  /** When a picture was taken, counted in scans: 3.4 is between the scans 3 and 4. */
+  momentOf(frame: number, camera: string): number {
+    const scans = this.header?.scans ?? [];
+    const [now, shot] = [scans[frame]?.ms, scans[frame]?.shots?.[camera]?.ms];
+    if (now === undefined || shot === undefined || shot === now) return frame;
+    const other = scans[shot > now ? frame + 1 : frame - 1] ?? scans[shot > now ? frame - 1 : 1];
+    return other?.ms === undefined ? frame : frame + (shot - now) / Math.abs(other.ms - now);
+  }
 
   readonly toWorld = (frame: number): Pose => this.poses?.[frame] ?? STILL;
   readonly toScan = (frame: number): Pose => this.back[frame] ?? STILL;

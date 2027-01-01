@@ -39,6 +39,25 @@ export function fromData(data: Payloads["cuboid"], offset: Vec): Box {
 export type Pose = readonly number[];
 export const STILL: Pose = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
+/** Two poses after each other: first b, then a. */
+export function joined(a: Pose, b: Pose): Pose {
+  return [0, 4, 8].flatMap((row) =>
+    [0, 1, 2, 3].map(
+      (i) =>
+        a[row]! * b[i]! +
+        a[row + 1]! * b[i + 4]! +
+        a[row + 2]! * b[i + 8]! +
+        (i === 3 ? a[row + 3]! : 0),
+    ),
+  );
+}
+
+/** A pose for positions that are relative to one offset, with a result relative to another. */
+export function shifted(m: Pose, from: Vec, to: Vec): Pose {
+  const at = add(placed(m, from), to, -1);
+  return m.map((v, i) => (i % 4 === 3 ? at[(i - 3) / 4]! : v));
+}
+
 export const placed = (m: Pose, [x, y, z]: Vec): Vec => [
   m[0]! * x + m[1]! * y + m[2]! * z + m[3]!,
   m[4]! * x + m[5]! * y + m[6]! * z + m[7]!,

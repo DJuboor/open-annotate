@@ -1,5 +1,5 @@
 /** Mouse and fingers on the scan: looking around, selecting, drawing boxes and pulling at them. */
-import { pointUnder } from "./cloud";
+import { type Cloud, pointUnder } from "./cloud";
 import { add, type Box, moved, turned, type Vec } from "./cuboid";
 import type { Lens, Pane, Seen, Side } from "./eye";
 import { groundNear } from "./fit";
@@ -80,14 +80,17 @@ export class Gestures {
 
   /** The scan point under a pixel of the large view, or of the picture, where things are smaller. */
   private pointAt([x, y]: Seen, lens = this.viewer.stage.main): Vec | null {
-    const { cloud, stage, state } = this.viewer;
+    const { cloud, state } = this.viewer;
     const { width, height } = lens.rect;
-    const isPicture = lens !== stage.main;
+    const { isPicture } = lens;
     const pixels = (state.touch ? FINGER.reach : REACH) * (isPicture ? 1 : 2);
     const reach = [pixels / width, pixels / height] as const;
     // The lines of a scan leave wide gaps in a picture, and dark things leave more of them.
     const wider = isPicture ? Math.max(1, (GAP * width) / pixels) : 1;
-    return pointUnder(cloud, lens.project.elements, lens.unit(x, y), reach, wider);
+    const find = (cloud: Cloud, lens: Lens) =>
+      pointUnder(cloud, lens.project.elements, lens.unit(x, y), reach, wider, lens.seen);
+    // Of the whole drive a picture shows what its own scan saw, and nothing behind that.
+    return isPicture ? this.viewer.inScan(lens, find) : find(cloud, lens);
   }
 
   /** Where the ground is under a pixel of the large view, or under the pointer. */
@@ -96,7 +99,7 @@ export class Gestures {
     if (!at || viewer.stage.paneAt(...at) !== "main") return null;
     const { cloud } = viewer;
     const { main } = viewer.stage;
-    let height = viewer.level;
+    let height = viewer.floor;
     let place: Vec | null = null;
     for (let i = 0; i < 3; i++) {
       place = main.onPlane(...at, [0, 0, height], UP);
@@ -165,7 +168,7 @@ export class Gestures {
     if (two.pane !== "main") viewer.stage.zoomSide(two.pane, by);
     else {
       const { eye, main } = viewer.stage;
-      const anchor = main.onPlane(...two.at, [0, 0, viewer.level], UP);
+      const anchor = main.onPlane(...two.at, [0, 0, viewer.floor], UP);
       eye.pan(now.at[0] - two.at[0], now.at[1] - two.at[1], main.rect, anchor);
       eye.zoom(by, eye.look.target);
       if (!eye.flat) eye.around(turned(now.angle - two.angle));
@@ -289,7 +292,7 @@ export class Gestures {
     if (pane !== "main") return viewer.stage.zoomSide(pane, by);
     const { eye, main } = viewer.stage;
     const { target, distance } = eye.look;
-    const ground = main.onPlane(...at, [0, 0, viewer.level], UP);
+    const ground = main.onPlane(...at, [0, 0, viewer.floor], UP);
     const { from, direction } = main.ray(...at);
     const near = ground && Math.hypot(...add(ground, target, -1)) < distance * 4;
     eye.zoom(by, near ? ground : eye.flat ? target : add(from, direction, distance));
@@ -362,7 +365,7 @@ export class Gestures {
 
   private pan(at: Seen): Drag {
     const { viewer } = this;
-    const anchor = viewer.stage.main.onPlane(...at, [0, 0, viewer.level], UP);
+    const anchor = viewer.stage.main.onPlane(...at, [0, 0, viewer.floor], UP);
     let last = at;
     return {
       move: (to) => {
@@ -457,7 +460,7 @@ export class Gestures {
     const from = this.ground(at);
     return {
       move: (to) => {
-        const now = viewer.stage.main.onPlane(...to, from ?? [0, 0, viewer.level], UP);
+        const now = viewer.stage.main.onPlane(...to, from ?? [0, 0, viewer.floor], UP);
         if (!from || !now) return;
         viewer.sketch = { from, to: now, width: null };
         viewer.tell();

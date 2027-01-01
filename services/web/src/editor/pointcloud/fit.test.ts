@@ -129,6 +129,27 @@ describe("fitting", () => {
     }
   });
 
+  it("finds a parked car in many scans added up, beside the trace of what drove past", () => {
+    const parked = car(10, 5, 0);
+    const [half, side] = [2.25, 0.9];
+    // Somebody walked around it, so it has all its sides, and the ground is as thick as poses are off.
+    const points = scene(parked).map(([x, y, z], i) => [x!, y!, z! + (i % 3) * 0.08]);
+    for (let z = 0.1; z < 1.5; z += 0.1)
+      for (let u = -1; u <= 1; u += 0.05)
+        points.push([10 + half * u, 5 + side, 0.2 + z], [10 + half, 5 + side * u, 0.2 + z]);
+    for (let x = 0; x < 20; x += 0.21)
+      for (let y = 2; y < 9; y += 0.43)
+        if (Math.abs(x - 10) > half || Math.abs(y - 5) > side) points.push([x, y, 0.02 * x + 0.9]);
+    for (let x = 0; x < 20; x += 0.05)
+      for (let z = 0.4; z < 1.4; z += 0.3) points.push([x, 5 + side + 0.25, 0.02 * x + z]);
+    const cloud = parseCloud(file(points));
+    expect(fitObject(cloud, [10, 5, 1], { sensor: null })).toBe("too large");
+    const fit = fitObject(cloud, [10, 5, 1], { sensor: null, isAdded: true });
+    if (typeof fit === "string") throw new Error(fit);
+    close(fit.box.center, parked.center, 0.25);
+    close(fit.box.size, parked.size, 0.3);
+  });
+
   it("puts the usual box around the middle of a person", () => {
     const points = scene(car(-10, -5, 0));
     for (let z = 0.4; z < 1.9; z += 0.1)

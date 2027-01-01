@@ -11,6 +11,11 @@ import { type Box, turned, type Vec, within } from "./cuboid";
 const RAD = Math.PI / 180;
 /** Lower than this above the ground, points belong to the ground. */
 export const GROUND_NOISE = 0.14;
+/**
+ * Of many scans added up the ground is thicker, as no pose is exact, and things that went by left
+ * single points between the others. There are also enough points for small gaps.
+ */
+const ADDED = { noise: 0.3, gaps: [0.25, 0.15], least: 3 };
 const MOST_POINTS = 2500;
 const LONGEST = 16;
 const BESIDE = 1.2; // how far from a click the closest point may be
@@ -96,20 +101,25 @@ export interface Hints {
   sensor: Vec | null;
   /** The boxes of other objects. What is in them belongs to those. */
   taken?: readonly Box[];
+  /** The points are those of many scans. */
+  isAdded?: boolean;
 }
 
 export type Fit = { box: Box; points: number } | "nothing" | "too large";
 
 /** Finds the object at a place of the scan, or right beside it, and fits a box around it. */
 export function fitObject(cloud: Cloud, place: Vec, hints: Hints): Fit {
-  const { typical, sensor, taken = [] } = hints;
+  const { typical, sensor, taken = [], isAdded } = hints;
   const range = sensor ? Math.hypot(place[0] - sensor[0], place[1] - sensor[1]) : 20;
   const ground = groundNear(cloud, place[0], place[1]);
   const others = taken.map((box) => within(box, 0.1));
+  const noise = isAdded ? ADDED.noise : GROUND_NOISE;
+  const reach = Math.min(0.35 + range * 0.006, 0.8);
+  const gaps = isAdded ? ADDED.gaps : [1, 0.6, 0.35].map((part) => part * reach);
   const highest = typical ? typical[2] * 1.3 + 0.3 : 5; // without the tree above a car
   const standing = pointsNear(cloud, place, LONGEST, (x, y, z) => {
     const above = z - ground(x, y);
-    return above > GROUND_NOISE && above < highest && !others.some((holds) => holds(x, y, z));
+    return above > noise && above < highest && !others.some((holds) => holds(x, y, z));
   });
   const seed = closest(standing, place);
   if (!seed) return "nothing";
@@ -117,8 +127,8 @@ export function fitObject(cloud: Cloud, place: Vec, hints: Hints): Fit {
   const widest = typical ? Math.min(typical[0], typical[1]) * 1.5 + 0.4 : LONGEST;
   let found: Fit = "nothing";
   // Things that stand close together become one, so try again with smaller gaps.
-  for (const gap of [1, 0.6, 0.35]) {
-    const points = connected(standing, seed, gap * Math.min(0.35 + range * 0.006, 0.8), sensor);
+  for (const gap of gaps) {
+    const points = connected(standing, seed, gap, sensor, isAdded ? ADDED.least : 1);
     if (points.length < 5 * 3) break;
     const plan = planOf(points, 0, 90, yawOfLast(hints) ?? (sensor ? 0 : undefined));
     if (Math.max(...plan.size) > longest || Math.min(...plan.size) > widest) {
@@ -158,8 +168,16 @@ function closest(points: number[], place: Vec): Vec | null {
 /**
  * The points that hang together with a place, seen from above. Far away the beams come in low and
  * leave long gaps behind every edge, so gaps may be longer in the direction of the sensor.
+ *
+ * @param least How many points lie next to each other where something is.
  */
-function connected(points: number[], seed: Vec, gap: number, sensor: Vec | null): number[] {
+function connected(
+  points: number[],
+  seed: Vec,
+  gap: number,
+  sensor: Vec | null,
+  least: number,
+): number[] {
   const cell = gap / 2;
   const [dx, dy] = sensor ? [seed[0] - sensor[0], seed[1] - sensor[1]] : [0, 0];
   const range = Math.hypot(dx, dy);
@@ -176,6 +194,7 @@ function connected(points: number[], seed: Vec, gap: number, sensor: Vec | null)
     if (list) list.push(i);
     else cells.set(k, [i]);
   }
+  for (const [k, there] of cells) if (there.length < least) cells.delete(k);
   const around: number[] = [];
   for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) around.push(x * 100_003 + y);
   const todo = around.filter((k) => cells.has(k));

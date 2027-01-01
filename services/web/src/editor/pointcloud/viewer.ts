@@ -16,19 +16,23 @@ import {
   type Track,
 } from "../types";
 import * as t from "../video/tracks";
-import { type Cloud, cloudOf, countInside, pointsNear } from "./cloud";
+import { type Cloud, cloudOf, countInside, pointsNear, runsNear } from "./cloud";
 import {
   add,
   type Box,
   carried,
   entry,
   fromData,
+  inverse,
+  joined,
   moved,
   type Pose,
   placed,
   placeIn,
   pointOf,
   pushed,
+  STILL,
+  shifted,
   toData,
   turned,
   turnedBy,
@@ -65,6 +69,12 @@ export interface ViewerState {
   touch: boolean;
   /** How many scans before and after this one are drawn as well. */
   others: number;
+  /** All scans of the drive at once, in the world, in place of one of them. */
+  whole: boolean;
+  /** People wait for the whole drive. */
+  adding: boolean;
+  /** In the whole drive, points of things that moved are left out. */
+  hidesMoved: boolean;
   /** How large the picture of the camera is. */
   picture: "off" | "small" | "large";
   /** The camera that somebody chose. Otherwise one that sees the selected box or the pointer. */
@@ -90,6 +100,7 @@ export interface Mark {
   readonly color: string;
   readonly name: string;
   readonly look: "solid" | "dashed" | "ghost";
+  readonly label?: Label;
 }
 
 /** A box somebody is drawing on the ground: first its length, then its width. */
@@ -109,12 +120,15 @@ const KNOWN = "oa-last-cuboids";
 const USUAL_HEIGHT = 1.5;
 const MOST_FOLLOWED = 150; // scans at once
 const MOST_GATHERED = 12; // scans whose points are used to fit a box
+const MOVES = 1; // meters that a thing has to go to count as moving, as boxes are never exact
+const AROUND = 0.2; // meters around a thing that moved where points are its own as well
 type Cuboid = Payloads["cuboid"];
 
 export class Viewer {
   readonly store;
   readonly stage: Stage;
-  readonly sensor: Vec | null;
+  /** The place of the scanner in its scan. null in maps, where that means nothing. */
+  private readonly middle: Vec | null;
   /** The height of the ground in the middle of the scene, where the grid lies. */
   readonly level: number;
   readonly grid;
@@ -124,8 +138,10 @@ export class Viewer {
   edits: ReadonlyMap<string, Box> = new Map();
   /** The side views stand still around this box while it is being changed. */
   frozen: Box | null = null;
-  /** The scan that is shown. */
+  /** What is shown: the scan, or the whole drive. */
   cloud: Cloud;
+  /** The scan that people are at, also while they see the whole drive. */
+  scan: Cloud;
   frame: number;
   shot: Shot | null = null;
   /** The place in the scan under the pointer, and the view it is in. Others show it as well. */
@@ -136,6 +152,12 @@ export class Viewer {
   private readonly classes: ReadonlyMap<string, ObjectClass>;
   /** Boxes and numbers of points in them, for the scan that is shown. */
   private made = new WeakMap<Label, Box | null>();
+  /** How far things went from the scan to its picture, for the camera that is shown. */
+  private drifts = new WeakMap<Label, { by: Vec; turn: number } | null>();
+  /** Tracks of things that stand still, and the points that the others left behind. */
+  private readonly still = new WeakMap<object, boolean>();
+  private readonly trails = new WeakMap<object, number[]>();
+  private gone: readonly object[] = [];
   private counted = new WeakMap<Label, number>();
   private chase: AbortController | null = null;
   private readonly gestures: Gestures;
@@ -152,13 +174,14 @@ export class Viewer {
     readonly host: HTMLElement,
   ) {
     ({ cloud: this.cloud, frame: this.frame } = scans.first);
+    this.scan = this.cloud;
     const { cloud } = this;
     const { offset, min, max } = cloud;
     const inside = [0, 1].every((i) => -offset[i]! >= min[i]! && -offset[i]! <= max[i]!);
-    this.sensor = inside && !offset.some(Boolean) ? [0, 0, 0] : null;
-    const middle = this.sensor ?? [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
+    this.middle = inside && !offset.some(Boolean) ? [0, 0, 0] : null;
+    const middle = this.middle ?? [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
     this.level = groundNear(cloud, middle[0], middle[1])(middle[0], middle[1]);
-    this.grid = gridLines(cloud, this.sensor ?? [0, 0, 0], this.level);
+    this.grid = gridLines(cloud, this.middle ?? [0, 0, 0], this.level);
     this.classes = new Map(session.state.workspace.label_schema.classes?.map((c) => [c.id, c]));
     const kept = JSON.parse(localStorage.getItem(LOOK) ?? "{}") as Partial<
       PointLook & Pick<ViewerState, "picture">
@@ -175,13 +198,16 @@ export class Viewer {
       lost: false,
       touch: window.matchMedia?.("(pointer: coarse)").matches ?? false,
       others: 0,
+      whole: false,
+      adding: false,
+      hidesMoved: true,
       picture: kept.picture ?? "small",
       camera: null,
       shown: [...scans.cameras.keys()][0] ?? null,
       following: null,
     }));
 
-    this.stage = new Stage(host, cloud, this.level, this.sensor, this);
+    this.stage = new Stage(host, cloud, this.level, this);
     this.stage.scene.setGrid(this.grid.lines);
     this.gestures = new Gestures(this, this.stop.signal);
 
@@ -239,14 +265,13 @@ export class Viewer {
   private readonly show = (frame: number, cloud: Cloud): void => {
     this.gestures.cancel();
     const before = this.current;
-    [this.cloud, this.frame, this.made, this.counted] = [
-      cloud,
-      frame,
-      new WeakMap(),
-      new WeakMap(),
-    ];
-    this.edits = new Map();
-    this.spot = null;
+    [this.scan, this.frame] = [cloud, frame];
+    this.forget();
+    if (this.state.whole) {
+      this.refresh();
+      return void this.develop();
+    }
+    this.cloud = cloud;
     const now = this.current ?? this.markOf(before?.id);
     // The view goes along with the selected object, or else with the sensor.
     const by = before && now ? add(now.box.center, before.box.center, -1) : ([0, 0, 0] as const);
@@ -255,6 +280,13 @@ export class Viewer {
     this.refresh();
     void this.develop();
   };
+
+  /** What was worked out for another scan, or for another view of it. */
+  private forget(): void {
+    [this.made, this.counted, this.drifts] = [new WeakMap(), new WeakMap(), new WeakMap()];
+    this.edits = new Map();
+    this.spot = null;
+  }
 
   private markOf(id?: string): Mark | null {
     const label = id && this.session.state.labels.get(id);
@@ -265,35 +297,24 @@ export class Viewer {
   /** Draws the scans around this one, as many as people asked for. */
   private surround(): void {
     const { frame, scans, cloud } = this;
-    const { others } = this.state;
-    const wanted: number[] = [];
-    for (let i = 1; i <= others; i++)
-      wanted.push(...[frame - i, frame + i].filter((f) => f >= 0 && f < scans.count));
+    const { others, whole } = this.state;
+    const wanted = whole ? [] : scans.beside(frame, others);
     const draw = () => {
-      const there = wanted.flatMap((f) => {
-        const other = scans.ready(f);
+      const there = wanted.flatMap(({ pose, ready }) => {
+        const other = ready();
         if (!other) return [];
         // Positions are relative to an offset, which is not the same in every scan.
-        const way = shifted(
-          joined(scans.toScan(frame), scans.toWorld(f)),
-          other.offset,
-          cloud.offset,
-        );
-        const back = shifted(
-          joined(scans.toScan(f), scans.toWorld(frame)),
-          cloud.offset,
-          other.offset,
-        );
-        return [{ cloud: other, way, back }];
+        const way = shifted(joined(scans.toScan(frame), pose), other.offset, cloud.offset);
+        return [{ cloud: other, way, back: inverse(way) }];
       });
       this.stage.scene.setOthers(there);
       this.stage.redraw();
       return there.length === wanted.length;
     };
     if (draw()) return;
-    for (const f of wanted)
-      void scans.scan(f).then(
-        () => frame === this.frame && others === this.state.others && draw(),
+    for (const { load } of wanted)
+      void load().then(
+        () => frame === this.frame && others === this.state.others && !this.state.whole && draw(),
         () => {},
       );
   }
@@ -301,6 +322,183 @@ export class Viewer {
   setOthers(others: number): void {
     this.store.setState({ others });
     this.surround();
+  }
+
+  // --- The whole drive ---------------------------------------------------------------------------
+
+  /** The place of the scanner in what is shown, when distances from it mean something. */
+  get sensor(): Vec | null {
+    return this.store?.getState().whole ? null : this.middle;
+  }
+
+  /** Where the scanner is drawn. */
+  get scanner(): Vec | null {
+    return this.state.whole
+      ? add(placed(this.scans.toWorld(this.frame), [0, 0, 0]), this.cloud.offset, -1)
+      : this.middle;
+  }
+
+  /** The height of the ground around what people look at. Over a whole drive it goes up and down. */
+  get floor(): number {
+    if (!this.state.whole) return this.level;
+    const [x, y] = this.stage.eye.look.target;
+    let [height, least] = [0, Infinity];
+    for (let f = 0; f < this.scans.count; f++) {
+      const [px, py, pz] = add(placed(this.scans.toWorld(f), [0, 0, 0]), this.cloud.offset, -1);
+      const far = Math.hypot(px - x, py - y);
+      if (far < least) [least, height] = [far, pz];
+    }
+    return this.level + height;
+  }
+
+  /** From the world to what is shown: itself, or the scan. */
+  private get here(): Pose {
+    return this.state.whole ? STILL : this.scans.toScan(this.frame);
+  }
+
+  /** Shows all scans at once, or one of them again. The view stays at the same place. */
+  async setWhole(whole: boolean): Promise<void> {
+    const { scans } = this;
+    if (whole === this.state.whole || this.state.adding) return;
+    if (whole && !scans.hasWhole)
+      return this.tell(
+        "This drive has no such view yet. A manager gets it by choosing the drive in the dataset and “Prepare again”",
+      );
+    this.gestures.cancel();
+    this.chase?.abort();
+    let cloud = this.scan;
+    if (whole) {
+      this.store.setState({ adding: true });
+      const added = await scans.whole().catch(() => null);
+      if (this.stop.signal.aborted) return;
+      this.store.setState({ adding: false });
+      if (!added) return this.tell("The whole drive could not be loaded. Try again");
+      cloud = added;
+      cloud.gone ??= new Uint8Array(cloud.count);
+    }
+    const before = this.cloud.offset;
+    const way = whole ? scans.toWorld(this.frame) : scans.toScan(this.frame);
+    this.cloud = cloud;
+    this.forget();
+    this.store.setState({ whole });
+    this.stage.setCloud(cloud, [0, 0, 0]);
+    const { look } = this.stage.eye;
+    this.stage.land();
+    this.stage.eye.look = {
+      ...look,
+      target: placed(shifted(way, before, cloud.offset), look.target),
+      around: look.around + (Math.atan2(way[4]!, way[0]!) * 180) / Math.PI,
+    };
+    this.stage.scene.setGrid(whole ? this.path : this.grid.lines);
+    this.setPoints(this.usualRange(this.points.color));
+    this.surround();
+    this.refresh();
+    this.tell();
+    void this.develop();
+  }
+
+  /** The way that the scanner went, as lines on the ground. */
+  private get path(): Float32Array {
+    const at = Array.from({ length: this.scans.count }, (_, f) =>
+      add(placed(this.scans.toWorld(f), [0, 0, this.level]), this.cloud.offset, -1),
+    );
+    return Float32Array.from(at.slice(1).flatMap((to, i) => [...at[i]!, ...to]));
+  }
+
+  setHidesMoved(hidesMoved: boolean): void {
+    this.store.setState({ hidesMoved });
+    this.refresh();
+  }
+
+  /** Whether a track is of something that stays in its place. */
+  isStill(track: Track): boolean {
+    let still = this.still.get(track);
+    if (still === undefined) {
+      const places = this.scans
+        .open(track)
+        .keyframes.flatMap((k) => (k.hidden ? [] : [(k.shape as Cuboid).center]));
+      const [first] = places;
+      still = places.every((p) => Math.hypot(...p.map((v, i) => v - first![i]!)) < MOVES);
+      this.still.set(track, still);
+    }
+    return still;
+  }
+
+  /** Where a track is in the world. What stands still is there all the time. */
+  private inWorld(track: Track): Cuboid | null {
+    const open = this.scans.open(track);
+    if (!this.isStill(track)) return t.shapeAt(open, this.frame) as Cuboid | null;
+    return (open.keyframes.find((k) => !k.hidden)?.shape as Cuboid | undefined) ?? null;
+  }
+
+  /** Leaves the points out that things left behind while they moved. */
+  private leaveOut(): void {
+    const { cloud } = this;
+    if (!this.state.whole || !cloud.gone) return;
+    const moving = !this.state.hidesMoved
+      ? []
+      : this.labels.flatMap(({ kind, data }) =>
+          kind === "cuboid" && isTrack(data) && !this.isStill(data) ? [data] : [],
+        );
+    if (moving.length === this.gone.length && moving.every((m, i) => m === this.gone[i])) return;
+    this.gone = moving;
+    cloud.gone.fill(0);
+    for (const track of moving) for (const i of this.trailOf(track)) cloud.gone[i] = 1;
+    this.stage.scene.setGone(cloud);
+  }
+
+  /** The points of the whole drive that are of something that moved, each in its own scan. */
+  private trailOf(track: Track): number[] {
+    let trail = this.trails.get(track);
+    if (trail) return trail;
+    trail = [];
+    const { positions: p, seen, offset } = this.cloud;
+    const open = this.scans.open(track);
+    const last = track.end_frame ?? this.scans.count - 1;
+    for (let frame = t.firstFrame(track); frame <= last; frame++) {
+      const shape = t.shapeAt(open, frame) as Cuboid | null;
+      if (!shape) continue;
+      const box = fromData(shape, offset);
+      const inside = within(box, AROUND);
+      const reach = Math.hypot(...box.size) / 2 + AROUND;
+      for (const [start, count] of runsNear(this.cloud, box.center[0], box.center[1], reach))
+        for (let i = start; i < start + count; i++)
+          if (seen![i * 3] === frame && inside(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!))
+            trail.push(i);
+    }
+    this.trails.set(track, trail);
+    return trail;
+  }
+
+  /** The first and the last scan that see a place in the whole drive. */
+  private seenFrom(box: Box): [first: number, last: number] {
+    const { positions: p, seen, gone } = this.cloud;
+    const inside = within(box);
+    let [first, last] = [Infinity, -1];
+    const reach = Math.hypot(...box.size) / 2;
+    for (const [start, count] of runsNear(this.cloud, box.center[0], box.center[1], reach))
+      for (let i = start; i < start + count; i++) {
+        if (gone?.[i] || !inside(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!)) continue;
+        first = Math.min(first, seen![i * 3 + 1]!);
+        last = Math.max(last, seen![i * 3 + 2]!);
+      }
+    return last < 0 ? [this.frame, this.scans.count - 1] : [first, last];
+  }
+
+  /** In the whole drive, goes to the scan with the best picture of what was selected. */
+  private lookFor(): void {
+    const { current, player, cameras, scans } = this;
+    const data = current?.label?.data;
+    if (!this.state.whole || !player || !data || !isTrack(data) || !this.isStill(data)) return;
+    if (cameras.some((c) => this.sees(c, current.box))) return;
+    const last = data.end_frame ?? scans.count - 1;
+    let [best, most] = [-1, 0];
+    for (let frame = t.firstFrame(data); frame <= last; frame++)
+      for (const name of scans.cameras.keys()) {
+        const seen = scans.has(frame, name) ? this.sees(name, current.box, frame) : 0;
+        if (seen > most) [best, most] = [frame, seen];
+      }
+    if (best >= 0) player.goto(best);
   }
 
   // --- The picture of a camera -----------------------------------------------------------------
@@ -325,10 +523,10 @@ export class Viewer {
   }
 
   /** How many pixels of its picture a camera has of a box. Parts outside of it count against it. */
-  private sees(name: string, box: Box): number {
+  private sees(name: string, box: Box, frame = this.frame): number {
     const { width, height } = this.scans.cameras.get(name)!;
     const whole = { x: 0, y: 0, width, height };
-    const all = boundsOf(box, this.through(name, whole, whole));
+    const all = boundsOf(box, this.through(name, whole, whole, frame));
     if (!all) return 0;
     const across = Math.min(all.x + all.width, width) - Math.max(all.x, 0);
     const down = Math.min(all.y + all.height, height) - Math.max(all.y, 0);
@@ -343,8 +541,63 @@ export class Viewer {
   }
 
   /** The view of a camera, of which a part is shown somewhere in the window. */
-  through(name: string, part: Rect, rect: Rect): Lens {
-    return cameraLens(this.scans.cameras.get(name)!.matrix, this.cloud.offset, part, rect);
+  through(name: string, part: Rect, rect: Rect, frame = this.frame): Lens {
+    const { scans, cloud } = this;
+    const way = this.state.whole ? scans.toShot(frame, name) : scans.fromScan(frame, name);
+    return cameraLens(scans.cameras.get(name)!, way, cloud.offset, part, rect);
+  }
+
+  /** Finds a point in the scan that belongs to the picture, and returns where that is here. */
+  inScan(lens: Lens, find: (cloud: Cloud, lens: Lens) => Vec | null): Vec | null {
+    const { photo, shot, scans, frame, scan, cloud } = this;
+    if (!this.state.whole || !photo || !shot) return find(cloud, lens);
+    const way = scans.fromScan(frame, shot.name);
+    const camera = scans.cameras.get(shot.name)!;
+    const at = find(scan, cameraLens(camera, way, scan.offset, photo.part, lens.rect));
+    return at && placed(shifted(scans.toWorld(frame), scan.offset, cloud.offset), at);
+  }
+
+  /**
+   * How far something went from the scan to the picture that is shown, as its keyframes say. Before
+   * the first and after the last one it goes on as it went.
+   */
+  private driftOf(label: Label): { by: Vec; turn: number } | null {
+    let drift = this.drifts.get(label);
+    if (drift !== undefined) return drift;
+    drift = null;
+    const { scans, frame, shot } = this;
+    const moment = shot ? scans.momentOf(frame, shot.name) : frame;
+    if (moment !== frame && label.kind === "cuboid" && isTrack(label.data)) {
+      const track = scans.open(label.data);
+      const at = (f: number) => t.shapeAt(track, f) as Cuboid | null;
+      const next = track.keyframes[t.indexAt(track, frame) + 1];
+      const goes = moment < frame ? frame > t.firstFrame(track) : !!next && !next.hidden;
+      const isPlaced = track.keyframes.some((k) => k.frame === frame);
+      const [now, then] = [at(frame), goes ? at(moment) : isPlaced ? at(2 * frame - moment) : null];
+      if (now && then) {
+        const sign = goes ? 1 : -1;
+        const by = then.center.map((v, i) => sign * (v - now.center[i]!)) as unknown as Vec;
+        const turn = sign * turned((then.rotation?.[2] ?? 0) - (now.rotation?.[2] ?? 0));
+        const axes = this.here.map((v, i) => (i % 4 === 3 ? 0 : v));
+        drift = { by: placed(axes, by), turn };
+      }
+    }
+    this.drifts.set(label, drift);
+    return drift;
+  }
+
+  /** Where a box was at the moment of the picture. */
+  pictured({ label }: Mark, box: Box): Box {
+    const drift = label && this.driftOf(label);
+    return drift ? turnedBy(moved(box, drift.by), 2, drift.turn) : box;
+  }
+
+  /** Whether a box belongs into the picture that is shown. */
+  isPictured({ label, box }: Mark, lens: Lens): boolean {
+    if (!lens.toScreen(box.center)) return false; // behind the camera
+    // What stands still is shown in the whole drive at all times, and in a picture only in its own.
+    const track = this.state.whole && label && isTrack(label.data) ? label.data : null;
+    return !track || t.shapeAt(track, this.frame) !== null;
   }
 
   /** The size of the original picture, in pixels. */
@@ -359,7 +612,9 @@ export class Viewer {
     if (!shot || !rect?.width) return null;
     const { width, height } = this.scans.cameras.get(shot.name)!;
     let part: Rect = { x: 0, y: 0, width, height };
-    const box = frozen ?? current?.box;
+    const now = shot.frame === this.frame;
+    const there = frozen ?? current?.box;
+    const box = there && current ? this.pictured(current, there) : there;
     const seen = box && !held && boundsOf(box, this.through(shot.name, part, part));
     if (held) part = held;
     if (seen) {
@@ -374,7 +629,6 @@ export class Viewer {
           height: height * share,
         };
     }
-    const now = shot.frame === this.frame;
     return { image: shot.image, part, lens: this.through(shot.name, part, rect), now };
   }
 
@@ -386,6 +640,7 @@ export class Viewer {
     const image = camera && (await this.scans.picture(frame, camera)?.catch(() => null));
     if (this.stop.signal.aborted || frame !== this.frame || camera !== this.camera) return;
     this.shot = image && camera ? { name: camera, image, frame } : null;
+    this.drifts = new WeakMap();
     if (camera) this.store.setState({ shown: camera });
     this.stage.redraw("overlay");
   }
@@ -464,6 +719,7 @@ export class Viewer {
     if (state.linking !== before.linking || state.selected !== before.selected) this.tell();
     if (state.selected !== before.selected) {
       this.held = null;
+      this.lookFor();
       void this.develop();
     }
     if (state.activeClass !== before.activeClass) this.stage.redraw("overlay");
@@ -474,7 +730,10 @@ export class Viewer {
     if (label.kind !== "cuboid") return null;
     let box = this.made.get(label);
     if (box === undefined) {
-      const data = isTrack(label.data) ? this.dataAt(label.data, this.frame) : label.data;
+      const { data: own } = label;
+      const at = () =>
+        this.state.whole ? this.inWorld(own as Track) : this.dataAt(own as Track, this.frame);
+      const data = isTrack(own) ? at() : own;
       box = data && fromData(data, this.cloud.offset);
       this.made.set(label, box);
     }
@@ -560,7 +819,7 @@ export class Viewer {
       if (!box || hidden.has(label.id) || hidden.has(label.class_id)) return;
       const owner = this.classes.get(label.class_id);
       const [color, name] = [owner?.color ?? "#808080", owner?.name ?? label.class_id];
-      marks.push({ id: label.id, box, color, name, look });
+      marks.push({ id: label.id, box, color, name, look, label });
     };
     if (!this.state.peeking) {
       const other = workspace.others.find((o) => o.assignment_id === comparing);
@@ -568,6 +827,7 @@ export class Viewer {
       for (const label of labels.values()) show(label, isSuggestion(label) ? "dashed" : "solid");
     }
     this.marks = marks;
+    this.leaveOut();
     this.stage.scene.setOwners(
       this.cloud,
       marks.filter((m) => m.look !== "ghost"),
@@ -624,13 +884,14 @@ export class Viewer {
     const reach = this.state.touch ? 20 : 8;
     const hits: [Mark, number][] = [];
     for (const mark of this.own) {
-      const enters = entry(mark.box, from, direction);
+      if (lens.isPicture && !this.isPictured(mark, lens)) continue;
+      const box = lens.isPicture ? this.pictured(mark, mark.box) : mark.box;
+      const enters = entry(box, from, direction);
       if (enters !== null) hits.push([mark, Math.max(enters, 0)]);
       else {
-        const middle = lens.toScreen(mark.box.center);
+        const middle = lens.toScreen(box.center);
         const near = middle && Math.hypot(middle[0] - x, middle[1] - y) < reach;
-        if (near)
-          hits.push([mark, Math.hypot(...moved(mark.box, from.map((v) => -v) as never).center)]);
+        if (near) hits.push([mark, Math.hypot(...moved(box, from.map((v) => -v) as never).center)]);
       }
     }
     return hits
@@ -690,6 +951,7 @@ export class Viewer {
       known,
       sensor: this.sensor,
       taken: this.own.map((m) => m.box),
+      isAdded: this.state.whole,
     };
   }
 
@@ -703,7 +965,11 @@ export class Viewer {
     );
     const id = this.session.add(this.freshFrom(owner, box, attributes));
     this.session.select([id]);
-    if (this.player && this.frame < this.scans.count - 1)
+    if (this.state.whole) {
+      const [first, last] = this.seenFrom(box);
+      const scans = plural(last - first + 1, "scan");
+      this.tell(`This box holds for ${scans}, from frame ${first} to ${last}`);
+    } else if (this.player && this.frame < this.scans.count - 1)
       this.tell(
         this.state.touch
           ? "Tap the wand to follow it through the scans"
@@ -720,6 +986,12 @@ export class Viewer {
     const [own, changing] = [false, true].map((is) =>
       Object.fromEntries(Object.entries(attributes).filter(([id]) => along.has(id) === is)),
     );
+    if (this.state.whole) {
+      const [first, last] = this.seenFrom(box);
+      const track = t.trackFrom(first, data, changing);
+      const end_frame = last < this.scans.count - 1 ? last : null;
+      return { class_id, kind, attributes: own!, data: this.scans.close({ ...track, end_frame }) };
+    }
     return { class_id, kind, attributes: own!, data: t.trackFrom(this.frame, data, changing) };
   }
 
@@ -795,6 +1067,10 @@ export class Viewer {
     const data = toData(box, this.cloud.offset);
     if (!isTrack(label.data)) return data;
     let track = this.scans.open(label.data);
+    if (this.state.whole && this.isStill(label.data)) {
+      const keyframes = track.keyframes.map((k) => ({ ...k, shape: data }));
+      return this.scans.close({ ...track, keyframes });
+    }
     const before = this.boxOf(label);
     if (before?.size.some((s, i) => Math.abs(s - box.size[i]!) > 0.0005)) {
       // An object has one size. The side that somebody pulled moves in every scan, the others stay.
@@ -805,7 +1081,7 @@ export class Viewer {
       });
       track = { ...track, keyframes };
     }
-    const shape = carried(data, this.scans.toWorld(this.frame));
+    const shape = this.state.whole ? data : carried(data, this.scans.toWorld(this.frame));
     const now = t.shapeAt(track, this.frame) as Cuboid | null;
     const away = now ? Math.hypot(...now.center.map((v, i) => v - shape.center[i]!)) : 1;
     const turn = now
@@ -835,7 +1111,8 @@ export class Viewer {
     const edits = new Map<string, Box>();
     for (const { id, box } of selected) {
       const label = labels.get(id)!;
-      const cloud = isTrack(label.data) ? await this.gathered(label.data, box) : this.cloud;
+      const alone = this.state.whole || !isTrack(label.data);
+      const cloud = alone ? this.cloud : await this.gathered(label.data as Track, box);
       const next = refit(cloud, box, this.sensor);
       if (next) edits.set(id, next);
     }
@@ -889,6 +1166,7 @@ export class Viewer {
     const { player, current, frame, session } = this;
     const label = current && session.state.labels.get(current.id);
     if (!player || session.state.readOnly || !label || !isTrack(label.data)) return false;
+    if (this.state.whole) return false;
     return this.aims(label.data).some((to) => to !== frame);
   }
 
@@ -905,6 +1183,8 @@ export class Viewer {
   /** Finds the selected object in the scans that follow, and before the first with its box. */
   async followOn(): Promise<void> {
     const { current, frame, scans, session } = this;
+    if (this.state.whole)
+      return this.tell("In the whole drive a box stays where it is. Go back to one scan to follow");
     if (!this.canFollow || !current) return;
     const label = session.state.labels.get(current.id)!;
     const track = label.data as Track;
@@ -1047,10 +1327,11 @@ export class Viewer {
     const { linking, readOnly } = this.session.state;
     const { tool, touch, picture } = this.state;
     const both = this.scans.cameras.size > 0 && picture !== "off";
+    const still = this.state.whole ? " that stands still" : "";
     const drawing = !this.sketch
       ? touch
-        ? "Tap an object to fit a box. Two fingers move and turn"
-        : `Click an object${both ? " here or in the picture" : ""} to fit a box, or drag from its back to its front`
+        ? `Tap an object${still} to fit a box. Two fingers move and turn`
+        : `Click an object${still}${both ? " here or in the picture" : ""} to fit a box, or drag from its back to its front`
       : this.sketch.width === null
         ? "Let go at the front of the object"
         : touch
@@ -1124,21 +1405,4 @@ function isSame(a: Label["data"] | undefined, b: Label["data"]): boolean {
     ]);
   });
   return one === two;
-}
-
-/** Two poses after each other: first b, then a. */
-function joined(a: Pose, b: Pose): Pose {
-  const columns = [0, 1, 2].map((i) => {
-    const axis = [b[i]!, b[i + 4]!, b[i + 8]!] as const;
-    const turn = a.map((v, k) => (k % 4 === 3 ? 0 : v));
-    return placed(turn, axis);
-  });
-  const at = placed(a, [b[3]!, b[7]!, b[11]!]);
-  return [0, 1, 2].flatMap((row) => [...columns.map((c) => c[row]!), at[row]!]);
-}
-
-/** A pose for positions that are relative to one offset, with a result relative to another. */
-function shifted(m: Pose, from: Vec, to: Vec): Pose {
-  const at = add(placed(m, from), to, -1);
-  return m.map((v, i) => (i % 4 === 3 ? at[(i - 3) / 4]! : v));
 }

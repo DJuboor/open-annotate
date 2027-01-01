@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   Undo2,
   WandSparkles,
+  Waypoints,
   ZoomIn,
 } from "lucide-react";
 import { useSyncExternalStore } from "react";
@@ -124,6 +125,24 @@ const COLORINGS: Record<Coloring, string> = {
 const togglePicture = (viewer: Viewer) =>
   viewer.setPicture({ picture: viewer.state.picture === "off" ? "small" : "off" });
 
+/** Shows all scans of a drive at once. Without poses nobody knows where they belong. */
+function WholeDrive({ viewer, size }: { viewer: Viewer; size?: "md" }) {
+  const whole = useStore(viewer.store, (s) => s.whole);
+  const adding = useStore(viewer.store, (s) => s.adding);
+  if (!viewer.player || !viewer.scans.poses) return null;
+  return (
+    <IconButton
+      icon={Waypoints}
+      label={whole ? "Show one scan" : "Show the whole drive"}
+      keys={size ? undefined : "shift+v"}
+      size={size}
+      pressed={whole}
+      disabled={adding}
+      onClick={() => void viewer.setWhole(!whole)}
+    />
+  );
+}
+
 export function ViewBar({ viewer }: { viewer: Viewer }) {
   const flat = useStore(viewer.store, (s) => s.flat);
   const picture = useStore(viewer.store, (s) => s.picture);
@@ -144,6 +163,7 @@ export function ViewBar({ viewer }: { viewer: Viewer }) {
         pressed={flat}
         onClick={() => viewer.toggleFlat()}
       />
+      <WholeDrive viewer={viewer} />
       {viewer.scans.cameras.size > 0 && (
         <IconButton
           icon={ImageIcon}
@@ -166,7 +186,7 @@ export function ViewBar({ viewer }: { viewer: Viewer }) {
 
 /** The colors and the size of the points, and which boxes show. */
 function Looks({ viewer }: { viewer: Viewer }) {
-  const { points, names, peeking, others } = useStore(viewer.store);
+  const { points, names, peeking, others, whole, hidesMoved } = useStore(viewer.store);
   const { cloud } = viewer;
   const colorings = coloringsOf(cloud);
   const height = points.color === "height";
@@ -233,7 +253,7 @@ function Looks({ viewer }: { viewer: Viewer }) {
           onChange={(size) => viewer.setPoints({ size })}
         />
       </Adjust>
-      {viewer.player && viewer.scans.poses && (
+      {viewer.player && viewer.scans.poses && !whole && (
         <Adjust label="Scans before and after" value={others ? `${others} each` : "None"}>
           <Slider
             aria-label="Scans before and after"
@@ -244,6 +264,11 @@ function Looks({ viewer }: { viewer: Viewer }) {
             onChange={(others) => viewer.setOthers(others)}
           />
         </Adjust>
+      )}
+      {whole && (
+        <Checkbox checked={hidesMoved} onChange={(hides) => viewer.setHidesMoved(hides)}>
+          Leave out what moved
+        </Checkbox>
       )}
       <Checkbox checked={names} onChange={(names) => viewer.set({ names })}>
         Show the name of every box
@@ -378,6 +403,7 @@ export function ScanBar({
               pressed={flat}
               onClick={() => viewer.toggleFlat()}
             />
+            <WholeDrive viewer={viewer} size="md" />
             <IconButton
               icon={Maximize}
               label="Show the whole scan"
@@ -424,6 +450,22 @@ export function Keys({ viewer }: { viewer: Viewer }) {
       repeat: true,
       run: () => viewer.stage.zoom(1.25),
     },
+    ...(player && viewer.scans.poses
+      ? [
+          {
+            keys: "shift+v",
+            label: "Show the whole drive, or one scan",
+            group: "View",
+            run: () => void viewer.setWhole(!viewer.state.whole),
+          },
+          {
+            keys: "shift+o",
+            label: "In the whole drive, show or leave out what moved",
+            group: "View",
+            run: () => viewer.setHidesMoved(!viewer.state.hidesMoved),
+          },
+        ]
+      : []),
     { keys: "[", label: "Smaller points", group: "View", repeat: true, run: size(-0.5) },
     { keys: "]", label: "Larger points", group: "View", repeat: true, run: size(0.5) },
     {

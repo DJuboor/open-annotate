@@ -2,16 +2,23 @@
 import { type Box, placeIn, pointOf } from "./cuboid";
 
 /** The file the server makes, with these points. */
-export function file(points: number[][], offset = [0, 0, 0]): ArrayBuffer {
+export function file(points: number[][], offset = [0, 0, 0], scans?: number[][]): ArrayBuffer {
   const ends = (pick: (...v: number[]) => number) =>
     [0, 1, 2].map((i) => points.reduce((m, p) => pick(m, p[i]!), points[0]![i]!));
-  const header = { count: points.length, total: points.length, offset, intensity: true };
+  const header = {
+    count: points.length,
+    total: points.length,
+    offset,
+    intensity: true,
+    scans: !!scans,
+  };
   let json = JSON.stringify({ ...header, color: false, min: ends(Math.min), max: ends(Math.max) });
   json = json.padEnd(Math.ceil((json.length + 8) / 4) * 4 - 8);
-  const buffer = new ArrayBuffer(8 + json.length + points.length * 13);
+  const buffer = new ArrayBuffer(8 + json.length + points.length * (scans ? 19 : 13));
   new Uint8Array(buffer).set(new TextEncoder().encode(`OAPC    ${json}`));
   new DataView(buffer).setUint32(4, json.length, true);
   new Float32Array(buffer, 8 + json.length, points.length * 3).set(points.flat());
+  if (scans) new Uint16Array(buffer, 8 + json.length + points.length * 12).set(scans.flat());
   return buffer;
 }
 

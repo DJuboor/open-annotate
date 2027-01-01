@@ -24,6 +24,12 @@ export interface Cloud {
   /** The first points are a sample of the whole scan. */
   readonly sample: number;
   readonly columns: Columns;
+  /** Of all scans of a drive added up: the scan of each point, and the first and last there. */
+  readonly seen: Uint16Array | null;
+  /** 1 for points that are left out, because they are of something that moved. */
+  gone: Uint8Array | null;
+  /** How high the scanner was at the scan of each point. Roads go up and down. */
+  readonly base: Float32Array | null;
 }
 
 interface Columns {
@@ -48,6 +54,7 @@ interface Header {
   max: Vec;
   intensity: boolean;
   color: boolean;
+  scans?: boolean;
 }
 
 /** Reads the file. Throws when it is not one of ours or ends too early. */
@@ -60,10 +67,17 @@ export function parseCloud(file: ArrayBuffer): Cloud {
   let at = 8 + length;
   const positions = new Float32Array(file, at, count * 3);
   at += count * 12;
+  const seen = header.scans ? new Uint16Array(file, at, count * 3) : null;
+  at += seen ? count * 6 : 0;
   const strengths = header.intensity ? new Uint8Array(file, at, count) : null;
   at += strengths ? count : 0;
   const colors = header.color ? new Uint8Array(file, at, count * 3) : null;
-  return { ...header, ...sortIntoColumns(header, positions, strengths, colors) };
+  return {
+    ...header,
+    ...sortIntoColumns(header, positions, strengths, colors, seen),
+    gone: null,
+    base: null,
+  };
 }
 
 function sortIntoColumns(
@@ -71,6 +85,7 @@ function sortIntoColumns(
   positions: Float32Array,
   strengths: Uint8Array | null,
   colors: Uint8Array | null,
+  scans: Uint16Array | null = null,
 ) {
   const [wide, deep] = [max[0] - min[0], max[1] - min[1]];
   const size = Math.max(1, Math.sqrt((wide * deep) / MOST_COLUMNS), Math.max(wide, deep) / 4000);
@@ -99,6 +114,7 @@ function sortIntoColumns(
   const next = [starts[0].slice(), starts[1].slice()] as const;
   const sorted = new Float32Array(count * 3);
   const tints = new Uint8Array(count * 4);
+  const seen = scans && new Uint16Array(count * 3);
   for (let i = 0; i < count; i++) {
     const to = next[isSample(i) ? 0 : 1][columnOf[i]!]!++;
     sorted[to * 3] = positions[i * 3]!;
@@ -110,9 +126,10 @@ function sortIntoColumns(
       tints[to * 4 + 2] = colors[i * 3 + 2]!;
     }
     tints[to * 4 + 3] = strengths?.[i] ?? 255;
+    if (seen) for (let k = 0; k < 3; k++) seen[to * 3 + k] = scans[i * 3 + k]!;
   }
   const columns: Columns = { size, across, along, starts };
-  return { positions: sorted, tints, columns, sample: starts[0].at(-1)! };
+  return { positions: sorted, tints, columns, sample: starts[0].at(-1)!, seen };
 }
 
 // Every eighth point would leave out whole beams of a scanner, so the place shifts.
@@ -149,10 +166,11 @@ export function pointsNear(
   reach: number,
   keep: (x: number, y: number, z: number) => boolean = () => true,
 ): number[] {
-  const { positions: p } = cloud;
+  const { positions: p, gone } = cloud;
   const found: number[] = [];
   for (const [start, count] of runsNear(cloud, x!, y!, reach)) {
     for (let i = start * 3; i < (start + count) * 3; i += 3) {
+      if (gone?.[i / 3]) continue;
       const [px, py, pz] = [p[i]!, p[i + 1]!, p[i + 2]!];
       if (Math.abs(px - x!) <= reach && Math.abs(py - y!) <= reach && keep(px, py, pz))
         found.push(px, py, pz);
@@ -173,7 +191,7 @@ export function cloudOf(points: readonly number[]): Cloud {
   }
   const about = { count, total: count, offset: [0, 0, 0] as const, min, max };
   const header = { ...about, intensity: false, color: false };
-  return { ...header, ...sortIntoColumns(header, positions, null, null) };
+  return { ...header, ...sortIntoColumns(header, positions, null, null), gone: null, base: null };
 }
 
 /** How many points are in a box. */
@@ -181,10 +199,10 @@ export function countInside(cloud: Cloud, box: Box): number {
   const reach = Math.hypot(...box.size) / 2;
   const inside = within(box);
   let count = 0;
-  const { positions: p } = cloud;
+  const { positions: p, gone } = cloud;
   for (const [start, length] of runsNear(cloud, box.center[0], box.center[1], reach))
     for (let i = start * 3; i < (start + length) * 3; i += 3)
-      if (inside(p[i]!, p[i + 1]!, p[i + 2]!)) count += 1;
+      if (inside(p[i]!, p[i + 1]!, p[i + 2]!) && !gone?.[i / 3]) count += 1;
   return count;
 }
 
@@ -196,6 +214,7 @@ export function countInside(cloud: Cloud, box: Box): number {
  * @param reach How far away a point may be, in the same units.
  * @param wider When nothing is within reach, the point that is nearest on the screen counts, up to
  *   so many times as far away.
+ * @param seen Where a point is seen, for lenses that a matrix cannot tell it of.
  */
 export function pointUnder(
   cloud: Cloud,
@@ -203,8 +222,9 @@ export function pointUnder(
   at: readonly [number, number],
   reach: readonly [number, number],
   wider = 1,
+  seen: ((x: number, y: number, z: number) => readonly [number, number] | null) | null = null,
 ): Vec | null {
-  const { positions: p, count } = cloud;
+  const { positions: p, count, gone } = cloud;
   const [a, b, , d, e, f, , h, i, j, , l, m, n, , q] = Array.from(project) as number[];
   let best = -1;
   let least = Infinity;
@@ -213,10 +233,12 @@ export function pointUnder(
   for (let k = 0; k < count * 3; k += 3) {
     const [x, y, z] = [p[k]!, p[k + 1]!, p[k + 2]!];
     const w = d! * x + h! * y + l! * z + q!;
-    if (w <= 0) continue;
-    const dx = Math.abs((a! * x + e! * y + i! * z + m!) / w - at[0]) / reach[0];
+    if (w <= 0 || gone?.[k / 3]) continue;
+    const bent = seen?.(x, y, z);
+    if (seen && !bent) continue;
+    const dx = Math.abs((bent ? bent[0] : (a! * x + e! * y + i! * z + m!) / w) - at[0]) / reach[0];
     if (dx > wider) continue;
-    const dy = Math.abs((b! * x + f! * y + j! * z + n!) / w - at[1]) / reach[1];
+    const dy = Math.abs((bent ? bent[1] : (b! * x + f! * y + j! * z + n!) / w) - at[1]) / reach[1];
     const off = dx * dx + dy * dy;
     if (off > 1) {
       if (off < nearest) [nearest, beside] = [off, k];

@@ -23,6 +23,7 @@ interface Shown {
   readonly current: { readonly id: string; readonly box: Box } | null;
   /** The side views stand still around this box while it is being changed. */
   readonly frozen: Box | null;
+  readonly sensor: Vec | null;
   /** Draws what lies on top of the points. */
   paint(ctx: CanvasRenderingContext2D): void;
   /** The browser took the graphics card away, or gave it back. */
@@ -62,7 +63,6 @@ export class Stage {
     private readonly host: HTMLElement,
     private cloud: Cloud,
     private readonly level: number,
-    private readonly sensor: Vec | null,
     private readonly shown: Shown,
   ) {
     const [picture, drawing] = [0, 1].map(() => {
@@ -126,10 +126,11 @@ export class Stage {
   private wholeScene(): Look {
     const { min, max } = this.cloud;
     const wide = Math.hypot(max[0] - min[0], max[1] - min[1]);
-    const middle = this.sensor ?? [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
+    const { sensor } = this.shown;
+    const middle = sensor ?? [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, 0];
     return {
       target: [middle[0], middle[1], this.level],
-      distance: Math.max(4, this.sensor ? Math.min(45, wide * 0.8) : wide * 0.8),
+      distance: Math.max(4, sensor ? Math.min(45, wide * 0.8) : wide * 0.8),
       around: 0,
       down: 38,
     };

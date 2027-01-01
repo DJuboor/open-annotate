@@ -1,6 +1,19 @@
 /** Where people look at the scan from, and what is where on the screen. */
 import { Matrix4, OrthographicCamera, PerspectiveCamera, Vector3, Vector4 } from "three";
-import { add, axesOf, type Box, cornersOf, dot, type Pose, type Vec } from "./cuboid";
+import {
+  add,
+  axesOf,
+  type Box,
+  cornersOf,
+  dot,
+  inverse,
+  joined,
+  type Pose,
+  placed,
+  shifted,
+  type Vec,
+} from "./cuboid";
+import { type Optics, rayFrom } from "./optics";
 
 const RAD = Math.PI / 180;
 const FOV = 50;
@@ -42,7 +55,7 @@ export class Lens {
   }
 
   /** A line in space as it is seen, without the part behind the camera. */
-  line(from: Vec, to: Vec): readonly [Seen, Seen] | null {
+  line(from: Vec, to: Vec): readonly Seen[] | null {
     const a = new Vector4(...from, 1).applyMatrix4(this.project);
     const b = new Vector4(...to, 1).applyMatrix4(this.project);
     const near = 0.05;
@@ -51,6 +64,13 @@ export class Lens {
     else if (b.w < near) b.lerp(a, (near - b.w) / (a.w - b.w));
     return [this.put(a), this.put(b)];
   }
+
+  /** It looks at the scan as a camera did, at the moment of its picture. */
+  isPicture = false;
+
+  /** Where a point is seen, from -1 to 1, by a lens for which a matrix is not enough. */
+  readonly seen: ((x: number, y: number, z: number) => readonly [number, number] | null) | null =
+    null;
 
   /** From -1 to 1, as the graphics card counts. */
   unit(x: number, y: number): readonly [number, number] {
@@ -180,15 +200,84 @@ export class Eye {
 
 const picturing = new OrthographicCamera();
 picturing.matrixAutoUpdate = false;
+const PIECES = 24; // of an edge that a lens bends
+
+/** Sees as a camera did whose lens bends lines. */
+class BentLens extends Lens {
+  private readonly toCamera: Pose;
+
+  /**
+   * @param way From the positions to the scanner at the moment of the picture.
+   * @param part The part of the picture that is shown, in pixels.
+   */
+  constructor(
+    straight: Lens,
+    private readonly optics: Optics,
+    way: Pose,
+    private readonly part: Rect,
+  ) {
+    super(straight.camera, straight.rect);
+    this.toCamera = joined(optics.toCamera, way);
+  }
+
+  override toScreen(point: Vec): Seen | null {
+    const pixel = this.optics.pixel(placed(this.toCamera, point));
+    if (!pixel) return null;
+    const { part, rect } = this;
+    return [
+      rect.x + ((pixel[0] - part.x) / part.width) * rect.width,
+      rect.y + ((pixel[1] - part.y) / part.height) * rect.height,
+    ];
+  }
+
+  override line(from: Vec, to: Vec): readonly Seen[] | null {
+    const path: Seen[] = [];
+    for (let i = 0; i <= PIECES; i++) {
+      const seen = this.toScreen(add(from, add(to, from, -1), i / PIECES));
+      if (seen) path.push(seen);
+      else if (path.length) break;
+    }
+    return path.length > 1 ? path : null;
+  }
+
+  override ray(x: number, y: number) {
+    const { part, rect } = this;
+    const u = part.x + ((x - rect.x) / rect.width) * part.width;
+    const v = part.y + ((y - rect.y) / rect.height) * part.height;
+    return rayFrom(inverse(this.toCamera), this.optics.direction(u, v));
+  }
+
+  override readonly seen = (x: number, y: number, z: number): readonly [number, number] | null => {
+    const at = this.toScreen([x, y, z]);
+    return at && this.unit(...at);
+  };
+}
 
 /**
  * Sees the scan as a camera did.
  *
- * @param matrix From a position in the scan to across, down and depth in pixels.
+ * @param camera With the way from the scan to across, down and depth in pixels.
+ * @param way From the positions to the scanner at the moment of the picture.
  * @param offset What was taken off the positions of the points.
  * @param part The part of the picture that is shown, in pixels.
  */
-export function cameraLens(matrix: Pose, offset: Vec, part: Rect, rect: Rect): Lens {
+export function cameraLens(
+  camera: { readonly matrix: Pose; readonly optics: Optics | null },
+  way: Pose,
+  offset: Vec,
+  part: Rect,
+  rect: Rect,
+): Lens {
+  const straight = straightLens(joined(camera.matrix, way), offset, part, rect);
+  const { optics } = camera;
+  const lens = optics
+    ? new BentLens(straight, optics, shifted(way, offset, [0, 0, 0]), part)
+    : straight;
+  lens.isPicture = true;
+  return lens;
+}
+
+function straightLens(matrix: Pose, offset: Vec, part: Rect, rect: Rect): Lens {
   const [across, down, deep] = [0, 4, 8].map((i) => {
     const row = matrix.slice(i, i + 4) as [number, number, number, number];
     return [...row.slice(0, 3), row[3] + dot(row.slice(0, 3) as unknown as Vec, offset)];

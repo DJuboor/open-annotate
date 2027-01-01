@@ -25,11 +25,11 @@ import type { Label } from "../types";
 import { framesOf } from "../video/acts";
 import { useFrameOfAddress, useWhereSelected } from "../video/context";
 import type { PlayerState } from "../video/player";
-import { attributesAtFrame } from "../video/projection";
 import { Scrub } from "../video/Scrub";
 import { StretchBar } from "../video/StretchBar";
 import { LabelDetails, TrackActs } from "../video/TrackPanel";
 import { Timeline } from "../video/timeline/Timeline";
+import { attributesOfDrive } from "./attributes";
 import { Keys, ScanBar, useFollowing, ViewBar, ViewTools } from "./Controls";
 import type { Cloud } from "./cloud";
 import { type Pane, SIDE_NAMES, SIDES } from "./eye";
@@ -286,7 +286,8 @@ function About({
 }) {
   const { player } = viewer;
   useCalm(player);
-  const attributes = useMemo(() => player && attributesAtFrame(player), [player]);
+  const attributes = useMemo(() => player && attributesOfDrive(viewer, player), [viewer, player]);
+  useStore(viewer.store, (s) => s.whole);
   const follow = useFollowing(viewer);
   return (
     <Inspector
@@ -316,6 +317,8 @@ function Boxes({
 }) {
   const { player } = viewer;
   useCalm(player);
+  const whole = useStore(viewer.store, (s) => s.whole);
+  const click = small ? "Tap" : "Click";
   return (
     <LabelList
       describe={(label) => {
@@ -331,9 +334,11 @@ function Boxes({
       }}
       onOpen={onOpen}
       empty={
-        player
-          ? `Nothing is labeled yet. ${small ? "Tap" : "Click"} an object in the scan. Its box goes on through the scans after it.`
-          : `Nothing is labeled yet. Choose a class, then ${small ? "tap" : "click"} an object in the scan.`
+        whole
+          ? `Nothing is labeled yet. ${click} something that stands still. Its box holds for every scan that sees it.`
+          : player
+            ? `Nothing is labeled yet. ${click} an object in the scan. Its box goes on through the scans after it.`
+            : `Nothing is labeled yet. Choose a class, then ${small ? "tap" : "click"} an object in the scan.`
       }
     />
   );
@@ -370,6 +375,8 @@ function Notes({
     usual = draws ? "Tap an object to fit a box" : "Tap a box to select it";
   const touch = useStore(viewer.store, (s) => s.touch);
   const following = useStore(viewer.store, (s) => s.following);
+  const adding = useStore(viewer.store, (s) => s.adding);
+  const whole = useStore(viewer.store, (s) => s.whole);
   const failed = useStore(viewer.player?.store ?? NEVER_FAILS, (s) => s.failed);
   const late = useLate(viewer.player);
   const { total, count: shown } = viewer.cloud;
@@ -393,16 +400,22 @@ function Notes({
             ? "The graphics card stopped for a moment. The view comes back by itself"
             : following !== null
               ? `Looking for it in frame ${following}`
-              : late
-                ? "Loading the next scan"
-                : usual
+              : adding
+                ? "Loading the whole drive"
+                : late && !whole
+                  ? "Loading the next scan"
+                  : usual
         }
         touch={touch}
-        busy={lost || following !== null || late}
+        busy={lost || following !== null || adding || (late && !whole)}
         once={view === "main" && !refused}
       />
       {failed && <NotLoaded retry={() => viewer.player?.retry()}>{NOT_LOADED}</NotLoaded>}
-      {thinned && <p className="absolute top-2 left-3 text-caption text-white/80">{thinned}</p>}
+      {thinned && (
+        <p className="absolute top-2 left-3 rounded-sm bg-[#131418]/75 px-1.5 text-caption text-white/80">
+          {thinned}
+        </p>
+      )}
     </div>
   );
 }

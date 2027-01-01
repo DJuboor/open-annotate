@@ -124,20 +124,23 @@ function inside(ctx: CanvasRenderingContext2D, rect: Rect, draw: () => void): vo
   ctx.restore();
 }
 
-function drawDistances(ctx: CanvasRenderingContext2D, { stage, grid, sensor }: Viewer): void {
+function drawDistances(
+  ctx: CanvasRenderingContext2D,
+  { stage, grid, scanner, state }: Viewer,
+): void {
   const { main } = stage;
   ctx.font = QUIET;
   ctx.textBaseline = "middle";
   ctx.textAlign = "center";
   ctx.fillStyle = "#8b8d98";
   let last: Seen = [-1e4, 0];
-  for (const { at, text } of grid.marks) {
+  for (const { at, text } of state.whole ? [] : grid.marks) {
     const seen = main.toScreen(at);
     if (!seen || Math.hypot(seen[0] - last[0], seen[1] - last[1]) < 44) continue;
     last = seen;
     ctx.fillText(text, ...seen);
   }
-  const place = sensor && main.toScreen(sensor);
+  const place = scanner && main.toScreen(scanner);
   if (place) {
     ctx.beginPath();
     ctx.arc(...place, 4.5, 0, 7);
@@ -146,6 +149,9 @@ function drawDistances(ctx: CanvasRenderingContext2D, { stage, grid, sensor }: V
     ctx.stroke();
     ctx.fillStyle = "#c9cad1";
     ctx.textAlign = "left";
+    ctx.strokeStyle = "rgb(0 0 0 / 0.6)";
+    ctx.lineWidth = 3;
+    ctx.strokeText("Sensor", place[0] + 9, place[1]);
     ctx.fillText("Sensor", place[0] + 9, place[1]);
   }
   ctx.textAlign = "left";
@@ -162,8 +168,9 @@ function drawMarks(
   const strong: Mark[] = [];
   for (const mark of viewer.marks) {
     if (near && !reaches(mark.box, near.box, near.side)) continue;
-    if (where === "photo" && !lens.toScreen(mark.box.center)) continue; // behind the camera
-    const box = mark.look === "ghost" ? mark.box : (viewer.edits.get(mark.id) ?? mark.box);
+    if (where === "photo" && !viewer.isPictured(mark, lens)) continue;
+    let box = mark.look === "ghost" ? mark.box : (viewer.edits.get(mark.id) ?? mark.box);
+    if (where === "photo") box = viewer.pictured(mark, box);
     const now = box === mark.box ? mark : { ...mark, box };
     if (mark.look !== "ghost" && (selected.has(mark.id) || mark.id === hovered)) strong.push(now);
     else drawBox(ctx, now, lens, "normal", !near);
@@ -208,8 +215,7 @@ function drawBox(
     const ends = lens.line(from, to);
     if (!ends) return;
     seen = true;
-    ctx.moveTo(...ends[0]);
-    ctx.lineTo(...ends[1]);
+    for (const [i, at] of ends.entries()) i ? ctx.lineTo(...at) : ctx.moveTo(...at);
   };
   for (const [a, b] of EDGES) line(corners[a]!, corners[b]!);
   if (!seen) return;

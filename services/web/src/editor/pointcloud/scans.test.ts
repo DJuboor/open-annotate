@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Payloads } from "../types";
 import { shapeAt, trackFrom, withKeyframe } from "../video/tracks";
-import { type Box, carried, inverse, type Pose, placed } from "./cuboid";
+import { type Box, carried, inverse, type Pose, placed, STILL } from "./cuboid";
 import { follow, neededFrames } from "./follow";
 import { openScans, type Scans } from "./scans";
 import { car, file, scene } from "./testing";
@@ -28,19 +28,39 @@ async function opened(frame = 0): Promise<{ scans: Scans; asked: (string | undef
   const parts = Array.from({ length: FRAMES }, (_, i) =>
     file(scene(carried(moving(i), inverse(pose(i))), 0)),
   );
+  const points = Array.from({ length: FRAMES }, (_, i) => [i, 0, i / 2]);
+  parts.push(
+    file(
+      points,
+      [0, 0, 0],
+      points.map(([i]) => [i!, 0, i!]),
+    ),
+  );
   let at = 0;
-  const rows = parts.map((part, i) => {
-    const row = { at, bytes: part.byteLength, pose: pose(i), pictures: {} };
+  const places = parts.map((part) => {
+    const place = { at, bytes: part.byteLength };
     at += part.byteLength;
-    return row;
+    return place;
   });
-  const text = new TextEncoder().encode(JSON.stringify({ fps: 5, scans: rows, cameras: {} }));
+  // The camera fires 50 ms after each scan, and between the scans 2 and 3 is one that nobody labels.
+  const rows = places.slice(0, FRAMES).map((place, i) => ({
+    ...place,
+    ms: i * 200,
+    pose: pose(i),
+    pictures: {},
+    shots: { front: { ms: i * 200 + 50, pose: pose(i + 0.25) } },
+    ...(i === 2 && { between: [{ ...place, ms: 500, pose: pose(2.5) }] }),
+  }));
+  const camera = { width: 200, height: 100, matrix: STILL };
+  const { at: start, bytes } = places.at(-1)!;
+  const header = { fps: 5, scans: rows, cameras: { front: camera }, whole: [start, bytes] };
+  const text = new TextEncoder().encode(JSON.stringify(header));
   const whole = new Uint8Array(8 + text.length + at);
   whole.set(new TextEncoder().encode("OADR"));
   new DataView(whole.buffer).setUint32(4, text.length, true);
   whole.set(text, 8);
   for (const [i, part] of parts.entries())
-    whole.set(new Uint8Array(part), 8 + text.length + rows[i]!.at);
+    whole.set(new Uint8Array(part), 8 + text.length + places[i]!.at);
   const asked: (string | undefined)[] = [];
   vi.stubGlobal("fetch", (_: string, init: { headers?: { range: string } }) => {
     const range = init.headers?.range;
@@ -63,6 +83,31 @@ describe("a drive", () => {
     await scans.scan(1);
     expect(asked).toHaveLength(3);
     expect(other.count).toBeGreaterThan(1000);
+  });
+
+  it("knows when a picture was taken, and where the scanner was then", async () => {
+    const { scans } = await opened();
+    expect([0, 3, 5].map((f) => scans.momentOf(f, "front"))).toEqual([0.25, 3.25, 5.25]);
+    const way = scans.fromScan(3, "front");
+    for (const point of [[10, 2, 0] as const, [-4, 7, 1] as const]) {
+      const world = placed(pose(3), point);
+      const expected = placed(inverse(pose(3.25)), world);
+      expect(Math.hypot(...placed(way, point).map((v, i) => v - expected[i]!))).toBeLessThan(1e-9);
+    }
+  });
+
+  it("counts the scans that nobody labels among those before and after one", async () => {
+    const { scans } = await opened();
+    const at = (f: number, most: number) => scans.beside(f, most).map((b) => b.pose[3]);
+    expect([at(2, 1), at(3, 2), at(0, 1)]).toEqual([[1, 2.5], [2, 2.5, 4, 5], [1]]);
+  });
+
+  it("loads all scans at once, each point with its scan and how high the scanner was", async () => {
+    const { scans } = await opened();
+    const cloud = await scans.whole();
+    const first = Array.from({ length: cloud.count }, (_, i) => cloud.positions[i * 3]);
+    expect(Array.from({ length: cloud.count }, (_, i) => cloud.seen![i * 3])).toEqual(first);
+    expect([...cloud.base!]).toEqual(Array(FRAMES).fill(0));
   });
 
   it("moves a box in the world between keyframes, and saves it as its scans see it", async () => {
