@@ -72,6 +72,7 @@ const PICTURES = [
   {
     name: "label-image",
     page: "/tasks/{Street and}/winter-square.jpg",
+    size: windowOf(1120, 800), // so that the list of labels is in it
     async steps({ page }) {
       await page.getByRole("button", { name: "Label this" }).click();
       await page.getByRole("button", { name: "Submit" }).waitFor();
@@ -96,9 +97,6 @@ const PICTURES = [
     name: "label-answers",
     page: "/tasks/{Assistant}/tenant-repairs",
     size: windowOf(1180, 860),
-    async steps({ page }) {
-      await page.getByRole("button", { name: /^Which answer is better/ }).click(); // folded in finished work
-    },
   },
   {
     name: "label-conversation",
