@@ -19,9 +19,9 @@ from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from openannotate_server.alike.embedder import _look
 from openannotate_server.arrange import Arrangement, Axes, arrange
 from openannotate_server.doubts import lie_together
-from openannotate_server.embedder import _look
 from PIL import Image
 
 OUT = Path(__file__).resolve().parent / "src" / "site" / "galaxies"

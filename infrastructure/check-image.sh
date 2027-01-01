@@ -31,8 +31,9 @@ assert "<html" in page, "the web app is missing"
 ' || fail "the web app is not served"
 docker exec "$container" python -c '
 import asyncio
-from openannotate_server import embedder, model_files
-assert model_files.installed("browser")
+from openannotate_server import model_files
+from openannotate_server.alike import embedder
+assert not model_files.missing_bytes()
 assert len(asyncio.run(embedder.descriptions(["a harbor"]))[0]) == 768
 ' || fail "the models that come with the app are missing or do not run"
 docker exec "$container" sh -c '
