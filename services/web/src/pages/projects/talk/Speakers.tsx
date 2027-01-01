@@ -71,7 +71,7 @@ export function Speakers({
   const missing = wanted - speakers.length;
   return (
     <>
-      {speakers.length > 0 && (
+      {speakers.length + able.length > 0 && (
         <ol className="space-y-2.5" aria-label="Who answers">
           {speakers.map((s, i) => (
             <Chosen
@@ -82,13 +82,20 @@ export function Speakers({
               onRemove={() => onChange(speakers.filter((_, at) => at !== i))}
             />
           ))}
+          {/* Their places are there before, so the list below stays under the pointer. */}
+          {Array.from({ length: Math.max(0, missing) }, (_, i) => (
+            <li
+              key={`free ${i}`}
+              className="flex h-14.5 items-center rounded-md border border-line-2 border-dashed pl-4 text-body text-ink-3 pointer-coarse:h-16"
+            >
+              {speakers.length + i ? "One more model" : "A model from the list below"}
+            </li>
+          ))}
         </ol>
       )}
       {able.length > 0 && speakers.length < MOST && (
-        <section className={cn(speakers.length > 0 && "mt-7")}>
-          <h2 className="font-[620] text-body">
-            {missing > 0 && speakers.length ? "Choose one more" : "Connected models"}
-          </h2>
+        <section className="mt-7">
+          <h2 className="font-[620] text-body">Connected models</h2>
           {speakers.length > 0 && missing > 0 && able.length === 1 && (
             <p className="mt-1 max-w-[58ch] text-pretty text-ink-2 text-small">
               Connect another one, or add the same again with other instructions to compare those.
