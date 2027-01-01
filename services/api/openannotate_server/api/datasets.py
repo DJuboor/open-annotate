@@ -82,6 +82,11 @@ class DatasetIn(In):
     name: Name
     description: str | None = None
     storage_connection_id: uuid.UUID | None = Field(None, description="Bucket its items live in")
+    keep_dates: bool = Field(
+        False,
+        description="Whether EDF files that are uploaded keep the day on which somebody was "
+        "measured. Names, birth dates and hospitals are always taken out",
+    )
 
 
 class DatasetPatch(In):
@@ -90,6 +95,7 @@ class DatasetPatch(In):
     name: Name | None = None
     description: str | None = None
     storage_connection_id: uuid.UUID | None = None
+    keep_dates: bool = False  # of files that are added from now on
 
 
 class DatasetOut(Out):
@@ -101,6 +107,7 @@ class DatasetOut(Out):
     storage_connection_id: uuid.UUID | None
     item_count: int
     modalities: dict[Modality, int]
+    keep_dates: bool
     covers: list[Look] = Field(description="Up to five pictures, or how as many texts begin")
     created_at: datetime
     updated_at: datetime
@@ -604,6 +611,7 @@ async def _shown(db: AsyncSession, *rows: Dataset) -> list[DatasetOut]:
             storage_connection_id=row.connection_id,
             item_count=row.item_count,
             modalities=row.modalities,
+            keep_dates=row.keep_dates,
             covers=covers[row.id],
             created_at=row.created_at,
             updated_at=row.updated_at,
@@ -716,6 +724,7 @@ async def create_dataset(
         name=body.name,
         description=body.description,
         connection_id=body.storage_connection_id,
+        keep_dates=body.keep_dates,
         created_by=grant.user.id,
     )
     db.add(dataset)

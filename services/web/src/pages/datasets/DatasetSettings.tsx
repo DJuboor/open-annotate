@@ -26,6 +26,7 @@ import { nameOfWay } from "../explore/ways";
 import { usageOf } from "./changes";
 import { useThisDataset } from "./Dataset";
 import { refreshItems, useIndex } from "./data";
+import { KeepDates } from "./Patient";
 import { type Dataset, itemsOf, nounOf, tasksOn } from "./words";
 
 export default function DatasetSettings() {
@@ -46,6 +47,7 @@ export default function DatasetSettings() {
           <Bucket dataset={dataset} />
           <SearchIndex dataset={dataset} />
           {!!dataset.modalities.volume && <Patients dataset={dataset} />}
+          {!!dataset.modalities.series && <KeepDates dataset={dataset} />}
         </Panel>
       </Section>
       <div className="mt-12">

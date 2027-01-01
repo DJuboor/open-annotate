@@ -203,7 +203,7 @@ from openannotate_server.media.files import (
 from openannotate_server.media.images import measure_image, needs_parts, picture_for_text
 from openannotate_server.media.pointclouds import measure_pointcloud
 from openannotate_server.media.series import measure_series
-from openannotate_server.media.signals import files_of, signal_files
+from openannotate_server.media.signals import files_of, signal_files, without_patient
 from openannotate_server.media.volumes import measure_volume
 from openannotate_server.models import Dataset, Item, ItemState, ModelConnection, StorageConnection
 from openannotate_server.queue import Running, enqueue, handler, periodic
@@ -283,6 +283,24 @@ async def _picture_beside(db: AsyncSession, item: Item) -> Source:
             f"The metadata of this scan names the picture {name}, which is not in the dataset"
         )
     return Source(name, connection or None)
+
+
+async def _without_patient(item: Item, path: Path, folder: Path) -> Path:
+    """Put an EDF that does not say who was measured in the place of an upload that does."""
+    if item.media_type != "application/x-edf" or not str(item.uri).startswith(UPLOADS):
+        return path
+    async with session() as db:
+        keep_date = await db.scalar(select(Dataset.keep_dates).where(Dataset.id == item.dataset_id))
+    with path.open("rb") as file:
+        start = without_patient(file, keep_date=bool(keep_date))
+    if start is None:
+        return path
+    cleaned = folder / f"cleaned{'.bdf' if start[:1] == b'\xff' else '.edf'}"
+    await _in_thread(shutil.copyfile, path, cleaned)
+    with cleaned.open("r+b") as file:
+        file.write(start)
+    await _replace(item, cleaned)
+    return cleaned
 
 
 async def _with_signals(
@@ -421,6 +439,7 @@ async def _measure(
         if item.modality == Modality.AUDIO:
             measured = await measure_audio(f"file:{path}", item.media_type, folder)
         elif item.modality == Modality.SERIES:
+            path = await _without_patient(item, path, folder)
             path = await _with_signals(item, connection, path, folder)
             rate = item.meta.get("rate")
             rate = float(rate) if isinstance(rate, int | float) and rate > 0 else None

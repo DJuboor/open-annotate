@@ -18,6 +18,7 @@ import {
   Thumb,
 } from "@/ui";
 import { useFacets } from "../data";
+import { EDF, PatientNote } from "../Patient";
 import { UploadPanel } from "../UploadTray";
 import { type Outgoing, startUpload, useUploads } from "../uploads";
 import { kindsIn } from "../words";
@@ -180,6 +181,7 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
   if (error) return <LoadError error={error} retry={refetch} />;
   if (!data || table) return <Looking>Looking at {plural(dropped.length, "file")}</Looking>;
   const kinds = inside?.kinds ?? sorted.kinds;
+  const hasEdf = inside?.hasEdf ?? sent.some((f) => EDF.test(f.path));
   const number = sent.reduce((sum, f) => sum + (f.holds ?? 1), 0);
   const size = sent.reduce((sum, f) => sum + f.file.size, 0);
   const paths = new Set([...data.about, ...archives].map((f) => f.path));
@@ -203,6 +205,7 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
     ),
     !!kinds.volume &&
       "Every series becomes one item. Names of patients, their numbers, dates and hospitals are taken out before anything is stored.",
+    hasEdf && <PatientNote dataset={dataset} />,
     by.changed.length > 0 &&
       `${plural(by.changed.length, "file has", "files have")} the name of an item but another size, and will replace it. Labels stay.`,
     data.labels.length > 0 && (

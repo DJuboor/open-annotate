@@ -7534,6 +7534,12 @@ export interface components {
              * @description Bucket its items live in
              */
             storage_connection_id?: string | null;
+            /**
+             * Keep Dates
+             * @description Whether EDF files that are uploaded keep the day on which somebody was measured. Names, birth dates and hospitals are always taken out
+             * @default false
+             */
+            keep_dates?: boolean;
         };
         /**
          * DatasetMapStatus
@@ -7620,6 +7626,8 @@ export interface components {
             modalities: {
                 [key: string]: number;
             };
+            /** Keep Dates */
+            keep_dates: boolean;
             /**
              * Covers
              * @description Up to five pictures, or how as many texts begin
@@ -7647,6 +7655,11 @@ export interface components {
             description?: string | null;
             /** Storage Connection Id */
             storage_connection_id?: string | null;
+            /**
+             * Keep Dates
+             * @default false
+             */
+            keep_dates?: boolean;
         };
         /**
          * DayStats

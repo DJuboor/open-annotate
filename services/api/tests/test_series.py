@@ -5,6 +5,8 @@ import io
 import json
 import math
 import struct
+import uuid
+import zipfile
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -23,9 +25,10 @@ from openannotate_server.media.recordings import Recording
 from openannotate_server.media.series import measure_series
 from openannotate_server.media.sheets import recognized
 from openannotate_server.media.signals import Beat, edf_notes, read_beats, read_wfdb, write_beats
-from openannotate_server.models import Annotation, Item, new_id
+from openannotate_server.models import Annotation, Dataset, Item, Project, new_id
 from openannotate_server.series import ms_of, own_time, time_of_day
 from tests.sample_files import ffmpeg, zipped
+from tests.test_exports import download, make
 from tests.test_imports import bucket, run
 from tests.test_media import stored
 from tests.world import World
@@ -279,6 +282,63 @@ def test_the_time_of_day_comes_from_the_header(tmp_path: Path, said: str, expect
     assert axis["clock_ms"] == expected
     later = time_of_day(axis, 4_380_000)
     assert later == ("00:00:05.500" if expected else None)
+
+
+def edf_of_harry() -> bytes:
+    """Return an EDF with the patient that the specification of EDF+ invented."""
+    named = bytearray(edf(4, lambda n: n, lambda n: b""))
+    named[8:88] = b"MCH-0234567 F 02-MAY-1951 Haagse_Harry".ljust(80)
+    named[88:168] = b"Startdate 02-MAR-2002 EMG561 BK/JOP Sony. MNC R Median Nerve.".ljust(80)
+    named[168:184] = b"17.04.0111.25.00"
+    return bytes(named)
+
+
+async def test_who_was_measured_stays_out_of_edf_files(world: World):
+    """Given a name, a birth date and a hospital, uploads lose them, and the day if nobody says."""
+    named = edf_of_harry()
+    maya = await world.person("manager")
+    for keep, patient_and_day in (
+        (False, "X X X X|Startdate X X X X|01.01.8511.25.00"),
+        (True, "X X X X|Startdate 02-MAR-2002 X X X|17.04.0111.25.00"),
+    ):
+        body = {"name": f"Nights {keep}", "keep_dates": keep}
+        made = await maya.post(f"/orgs/{world.org.id}/datasets", body, expect=201)
+        async with session() as db:
+            dataset = await db.get_one(Dataset, uuid.UUID(made["id"]))
+        uri = await world.upload("nights.zip", zipped({"n/night.edf": named}))
+        await run(world, dataset, source="file", uri=uri)
+        await world.run_jobs()
+        [item] = (await world.items_of(dataset)).values()
+        assert (item.state, item.error) == ("ready", None)
+        kept = await stored(item.uri.removeprefix("upload://"))
+        fields = (kept[8:88], kept[88:168], kept[168:184])
+        assert "|".join(f.decode().strip() for f in fields) == patient_and_day
+        assert kept[184:] == named[184:]
+
+
+async def test_an_edf_in_a_bucket_stays_as_it_is_and_nobody_sees_it(world: World):
+    """Given a name in a file of a bucket, neither the item nor an export with files shows it."""
+    maya = await world.person("manager")
+    remote = await bucket(world, {"night.edf": edf_of_harry()})
+    await run(world, remote, source="bucket", path="", pattern="*")
+    [item] = (await world.items_of(remote)).values()
+    assert (await maya.get(f"/items/{item.id}"))["url"] is None, "the original names somebody"
+    await world.run_jobs()
+    [item] = (await world.items_of(remote)).values()
+    assert (item.uri, item.state) == ("s3://photos/night.edf", "ready")
+    project = await maya.post(
+        f"/orgs/{world.org.id}/projects",
+        {"name": "Nights", "modality": "series", "dataset_id": str(remote.id)}
+        | {"label_schema": {"classes": [{"id": "w", "name": "Awake", "kinds": ["segment"]}]}},
+        expect=201,
+    )
+    await world.run_jobs()
+    async with session() as db:
+        project = await db.get_one(Project, uuid.UUID(project["id"]))
+    made = await make(world, maya, project, "openannotate", states=["todo"], include_media=True)
+    archive = zipfile.ZipFile(io.BytesIO(await download(maya, made)))
+    [name] = [n for n in archive.namelist() if n.endswith("night.edf")]
+    assert b"Haagse_Harry" not in archive.read(name) and b"EMG561" not in archive.read(name)
 
 
 HEADER = """100 2 360 4 0:0:0 1/1/2000

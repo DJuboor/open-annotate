@@ -322,9 +322,19 @@ row an item, when you ask for it. Tables with fewer than 20 rows, and Excel file
   item too: drop its folder. Where a segment has no signal, or not all of them, there is a gap. All
   formats of WFDB can be read, also FLAC.
 
+- **EDF files lose who was measured.** As soon as an uploaded EDF, EDF+ or BDF is processed, its
+  header is emptied in the way that EDF+ defines: the name, the number and the birth date of the
+  patient, the hospital, the technician and the equipment. The day of the recording becomes January
+  1, 1985, and the time of day stays. The version that came is deleted. To keep the days, press
+  **Keep the day** before you add the files, or switch on **Days of EDF recordings** in the settings
+  of the dataset. From code, that is `keep_dates` of a dataset. Files in
+  [your own bucket](#use-files-in-a-bucket) are never changed, but nobody sees the original here, and
+  exports with **Include the files** have a cleaned copy. Names of files, annotations inside a file
+  and the headers of PhysioNet records stay as they are, so look at those yourself.
+
 A file may have up to 2,000 channels and be as large as the server allows, which is 2 GB unless
-somebody changed it. The original stays as it is; people see a copy that opens at once however long
-the recording is. From code:
+somebody changed it. The measurements in the original stay as they are. People see a copy that opens
+at once however long the recording is. From code:
 
 ```python
 walks = client.datasets.create("Walks")

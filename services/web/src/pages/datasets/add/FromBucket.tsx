@@ -227,6 +227,12 @@ function Browse({ dataset, storageId }: { dataset: Dataset; storageId: string })
               {plural(left, "other file")} left out: {namesOf(found.skipped)}
             </p>
           )}
+          {!!(found.kinds.volume || found.kinds.series) && (
+            <p className="mb-4 max-w-[70ch] text-ink-2">
+              DICOM and EDF files in the bucket keep what they say about patients. Nobody sees it
+              here, and it is left out of exports.
+            </p>
+          )}
           <Problems errors={found.errors} failed={found.failed} notes={found.notes} />
           <div className="mt-4">
             <Examples preview={found} />

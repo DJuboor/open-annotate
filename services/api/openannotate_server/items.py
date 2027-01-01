@@ -715,7 +715,7 @@ async def view_url(item: Item, connection: StorageConnection | None) -> str | No
     """Return a link to the file an editor should open."""
     if item.view_key:
         return await link(own(), item.view_key)
-    if item.modality == Modality.VOLUME:
+    if item.modality == Modality.VOLUME or item.media_type == "application/x-edf":
         return None  # the original may say who the patient is
     return await item_link(item.uri, connection) if item.uri else None
 

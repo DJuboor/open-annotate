@@ -178,6 +178,37 @@ def edf_notes(file: IO[bytes]) -> list[tuple[float, float | None, str]]:
     return [(start - began, duration, text) for start, duration, text in notes if text]
 
 
+# Where the first 256 bytes of an EDF say who was measured, by whom and where, and on which day.
+_PATIENT, _RECORDING, _DAY = slice(8, 88), slice(88, 168), slice(168, 176)
+_DAY_IN_WORDS = re.compile(rb"Startdate (\d\d-[A-Z]{3}-\d{4}) ")
+
+
+def without_patient(file: IO[bytes], *, keep_date: bool) -> bytes | None:
+    """Return the first bytes of an EDF or BDF file without who was measured, and where.
+
+    EDF+ says what stands there instead: X for everything unknown, and January 1, 1985, for the day.
+    The time of day stays.
+
+    Args:
+        file: The file, which is not changed.
+        keep_date: Whether the day stays too.
+
+    Returns:
+        What to write over the beginning, or None if the file says none of it.
+    """
+    file.seek(0)
+    start = bytearray(file.read(256))
+    if len(start) < 256 or not is_edf(bytes(start)):
+        return None
+    before = bytes(start)
+    day = _DAY_IN_WORDS.match(before[_RECORDING]) if keep_date else None
+    start[_PATIENT] = b"X X X X".ljust(80)
+    start[_RECORDING] = (b"Startdate %s X X X" % (day[1] if day else b"X")).ljust(80)
+    if not keep_date:
+        start[_DAY] = b"01.01.85"
+    return bytes(start) if start != before else None
+
+
 def read_edf(path: Path, folder: Path) -> Recording:
     """Read an EDF, EDF+ or BDF file.
 

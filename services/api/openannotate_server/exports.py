@@ -70,6 +70,7 @@ from openannotate_server.labels import Kind, LabelSchema, Modality
 from openannotate_server.measuring import MEASURES, agreement
 from openannotate_server.media import files_in_bucket
 from openannotate_server.media.files import Source, Unreachable, Unreadable
+from openannotate_server.media.signals import without_patient
 from openannotate_server.media.volumes import nifti_of_copy, nifti_onto, png_of_copy
 from openannotate_server.models import (
     Annotation,
@@ -267,6 +268,10 @@ async def _tasks(
         Item.series,
         Item.origin_key,
         Item.beside,
+        select(Dataset.keep_dates)
+        .where(Dataset.id == Item.dataset_id)
+        .scalar_subquery()
+        .label("keep_dates"),
         group_of(options.keep_together).label("kept_with"),
     )
     for state in dict.fromkeys(options.states):
@@ -635,6 +640,8 @@ class _Build:
                 "origin_key": task.origin_key,
                 "media_type": task.media_type,
             }
+        elif task.media_type == "application/x-edf":
+            place["keep_date"] = task.keep_dates
         if self.format.joins_series:
             place |= {"series": item.series_name, "is_own": True}
             for other in beside:
@@ -868,6 +875,19 @@ async def _fetch(uri: str, connection: StorageConnection | None) -> IO[bytes] | 
     return content
 
 
+async def _fetch_edf(
+    place: dict[str, Any], connection: StorageConnection | None
+) -> IO[bytes] | None:
+    """Return an EDF. One in a bucket may name the patient. What is copied from there does not."""
+    content = await _fetch(place["uri"], connection)
+    if content and (start := without_patient(content, keep_date=place["keep_date"])):
+        content.seek(0)
+        content.write(start)
+    if content:
+        content.seek(0)
+    return content
+
+
 async def _fetch_scan(
     place: dict[str, Any], connection: StorageConnection | None
 ) -> IO[bytes] | None:
@@ -969,6 +989,8 @@ async def _copy_media(job: Running, build: _Build) -> None:
             *(
                 _fetch_scan(p, connections[p["dataset_id"]])
                 if "origin_key" in p
+                else _fetch_edf(p, connections[p["dataset_id"]])
+                if "keep_date" in p
                 else _fetch(p["uri"], connections[p["dataset_id"]])
                 for p in places
             )

@@ -344,6 +344,8 @@ class Dataset(Identified, Updated, Removable, Base):
     # Kept by items.count_items_in, in the transaction that adds or deletes items.
     item_count: Mapped[int] = mapped_column(server_default="0")
     modalities: Mapped[dict[str, Any]] = mapped_column(server_default="{}")  # items by modality
+    # Whether EDF files that are uploaded keep the day on which somebody was measured.
+    keep_dates: Mapped[bool] = mapped_column(server_default="false")
     created_by: Mapped[uuid.UUID | None] = refers_to("users.id")
 
 

@@ -5,6 +5,7 @@
 import { date, listed } from "@/lib/format";
 import { filesIn, pack } from "@/pages/projects/import/pack";
 import type { FoundFile } from "@/ui";
+import { EDF } from "../Patient";
 import type { Outgoing } from "../uploads";
 import {
   check,
@@ -96,6 +97,7 @@ export interface Archives {
   archives: Outgoing[];
   /** What is in them, by the names of the files. */
   kinds: Sorted["kinds"];
+  hasEdf: boolean;
   left: string[];
   /** The first pictures in them. */
   looks: FoundFile[];
@@ -129,5 +131,6 @@ export async function onlyPacked(
   }
   const found = sortOut(names, await check(names, place));
   const parts = await partTables(tables, names);
-  return { archives, kinds: found.kinds, left: leftOut(found), looks, ...parts };
+  const hasEdf = names.some((f) => EDF.test(f.path));
+  return { archives, kinds: found.kinds, hasEdf, left: leftOut(found), looks, ...parts };
 }
