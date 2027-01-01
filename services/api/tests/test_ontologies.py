@@ -15,7 +15,7 @@ from openannotate_server.models import (
 )
 from tests.world import CARS, Person, World
 
-EMPTY = {"classes": [], "questions": [], "relations": [], "part_ms": None}
+EMPTY = {"classes": [], "questions": [], "relations": [], "part_ms": None, "lanes": []}
 
 
 async def _create(world: World, person: Person, schema: dict | None = None) -> dict:
@@ -319,6 +319,36 @@ async def test_who_may_do_what(world: World):
     async with World(world._app) as elsewhere:
         await (await elsewhere.person("owner")).get(path, 404)
         assert isinstance(elsewhere.org, Organization)
+
+
+async def test_what_people_see_of_a_recording_is_set_for_the_project(world: World):
+    """Given two projects with one label schema and a draft, lanes come to one project at once.
+
+    They are the next version, which the other project does not have, and the draft keeps what was
+    in it. Nobody loses what was published in between.
+    """
+    boss, ann = await world.person("manager"), await world.person("annotator")
+    project, other = await world.project(ann), await world.project(ann)
+    async with session() as db:
+        version = await db.get_one(OntologyVersion, project.ontology_version_id)
+        (await db.get_one(Project, other.id)).ontology_version_id = version.id
+        await db.commit()
+    path = f"/ontologies/{version.ontology_id}"
+    await boss.patch(path, {"label_schema": _renamed("Automobile")})
+    source = {"channel": "F4", "minus": ["M1"]}
+    lane = {"name": "Frontal", "sources": [source], "high_pass": 0.3, "low_pass": 35, "scale": 75}
+    assert await ann.put(f"/projects/{project.id}/lanes", {"lanes": [lane]}, expect=403)
+    told = await boss.put(f"/projects/{project.id}/lanes", {"lanes": [lane]})
+    assert (told["ontology"]["version"], told["label_schema"]["lanes"][0]["scale"]) == (2, 75)
+    again = await boss.put(f"/projects/{project.id}/lanes", {"lanes": [lane]})
+    assert again["ontology"]["version"] == 2
+    assert (await boss.get(f"/projects/{other.id}"))["label_schema"]["lanes"] == []
+    draft = (await boss.get(path))["draft"]
+    assert (draft["classes"][0]["name"], draft["lanes"][0]["name"]) == ("Automobile", "Frontal")
+    said = await boss.put(f"/projects/{other.id}/lanes", {"lanes": [lane]}, expect=409)
+    assert said["code"] == "not_latest_version"
+    twice = await boss.put(f"/projects/{project.id}/lanes", {"lanes": [lane, lane]}, expect=422)
+    assert "is there twice" in str(twice)
 
 
 async def test_unfinished_draft_is_kept_with_what_is_wrong(world: World):

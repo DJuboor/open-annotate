@@ -342,6 +342,12 @@ CASES: list[tuple[Edit, str, bool, int]] = [
     ),
     (_set("relations", 0, target=["person"]), "relation.narrowed relations/drives/target", 1, 1),
     (_set(part_ms=30_000), "schema.part_changed part_ms", False, 0),
+    (
+        _set(lanes=[{"name": "x", "sources": [{"channel": "x"}]}]),
+        "schema.lanes_changed lanes",
+        0,
+        0,
+    ),
     (_set("relations", 0, target=[]), "relation.changed relations/drives", False, 1),
     (_set("relations", 0, target=["car", "person"]), "relation.changed relations/drives", 0, 1),
 ]
@@ -403,7 +409,7 @@ def test_every_field_is_compared():
     known: dict[type, set[str]] = {
         ObjectClass: {
             *("id", "name", "color", "kinds", "parent", "description", "attributes", "skeleton"),
-            *("interchangeable", "snaps", "beyond_edges", "moments", "words"),
+            *("interchangeable", "snaps", "beyond_edges", "moments", "words", "part_ms"),
         },
         Attribute: {
             *("id", "name", "type", "options", "required", "default", "per_frame", "show_if")
@@ -417,9 +423,28 @@ def test_every_field_is_compared():
             "show_points",
         },
         RelationType: {"id", "name", "color", "source", "target", "means", "required"},
-        LabelSchema: {"classes", "questions", "relations", "part_ms"},
+        LabelSchema: {"classes", "questions", "relations", "part_ms", "lanes"},
     }
     assert {model: set(model.model_fields) for model in known} == known
+
+
+def test_parts_are_said_once_when_every_class_says_them_for_itself():
+    """Given parts for all classes that move to the classes, nothing else is new.
+
+    When a class has no parts any more, its own line says so.
+    """
+    classes = [
+        {"id": i, "name": i, "color": "#000000", "kinds": ["segment"]} for i in ("n2", "rem")
+    ]
+    old = LabelSchema.model_validate({"classes": classes, "part_ms": 30_000})
+    same = LabelSchema.model_validate({"classes": [c | {"part_ms": 30_000} for c in classes]})
+    assert [c.kind for c in schema_diff.compare(old, same)] == ["schema.part_changed"]
+    less = LabelSchema.model_validate({"classes": [classes[0] | {"part_ms": 30_000}, classes[1]]})
+    [change] = schema_diff.compare(same, less)
+    assert change.path == "classes/rem/part_ms"
+    assert change.message == (
+        "“rem” is marked in stretches of any length, and not in parts of 30 s"
+    )
 
 
 async def test_message_is_for_people(world: World):

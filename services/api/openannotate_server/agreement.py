@@ -17,7 +17,8 @@ same class:
 Half of that depends on the words, all that somebody says in a recording one after the other. It
 weighs as much as the stretches that both made. Recordings in equal parts, such as the half minutes
 of a night, score the share of parts that have the same class for both, of all that at least one
-of them labeled (see timeline.py).
+of them labeled (see timeline.py). What is marked beside the parts, such as an apnea, counts as an
+object like any other.
 
 Beside the score, every comparison carries what papers report about such data, as fractions that
 add up over items (see Comparison).
@@ -242,6 +243,7 @@ class Comparer:
         self.questions = {q.id: q for q in schema.questions}
         self.same = {r.id for r in schema.relations if r.means == "same"}
         self.numbered = _numbered(schema)  # the heading of each class that only tells things apart
+        self.parts = schema.parts  # how long a part is, for the classes that are for whole parts
 
     def counted_as(self, class_id: str) -> str:
         """Return what a class is counted as over many items: itself, or its heading."""
@@ -348,7 +350,7 @@ class Comparer:
             over = over_time(shapes_a, shapes_b, frames) if is_over_time else None  # type: ignore[arg-type]
             pairs = match(over.score if over else similarity(shapes_a, shapes_b, frames))
             partner |= {left[i].id: right[j].id for i, j, _ in pairs}
-            counted, is_part = self.counted_as(class_id), self.schema.part_ms is not None
+            counted, is_part = self.counted_as(class_id), class_id in self.parts
             if (left or right)[0].shape.kind == Kind.SEGMENT and family == "range" and not is_part:
                 _report(found.measures, counted, of_edges(left, right, pairs))
             if self.is_by_time([*left, *right]):
@@ -395,8 +397,15 @@ class Comparer:
         one = marked[0]
         if one.shape.kind != Kind.SEGMENT or one.shape.family == "moment":
             return False
-        is_speaker = one.class_id in self.numbered
-        return self.schema.part_ms is not None or is_speaker or any(m.transcript for m in marked)
+        # Beside the stages of a night, an apnea is a thing that has a beginning and an end.
+        if self.parts:
+            return one.class_id in self.parts
+        return one.class_id in self.numbered or any(m.transcript for m in marked)
+
+    @property
+    def part_ms(self) -> float | None:
+        """How long the parts are that a recording is labeled in, if it has any."""
+        return next(iter(self.parts.values()), None)
 
     def _call(
         self, found: Comparison, left: list[Marked], right: list[Marked], frames: Sequence[int]
@@ -416,15 +425,15 @@ class Comparer:
     def times(self, left: Sequence[Marked], right: Sequence[Marked]) -> Table:
         """Return for how long, or for how many equal parts, what was called what."""
         first, second = ([(m.class_id, *m.shape.range) for m in s] for s in (left, right))  # type: ignore[union-attr]
-        if self.schema.part_ms is not None:
-            first, second = in_parts(first, second, self.schema.part_ms)
+        if self.part_ms is not None:
+            first, second = in_parts(first, second, self.part_ms)
         return side_by_side(first, second)
 
     def _compare_times(
         self, found: Comparison, left: Sequence[Marked], right: Sequence[Marked]
     ) -> None:
         """Compare stretches whose borders say nothing: speech, and recordings in equal parts."""
-        part, table = self.schema.part_ms, self.times(left, right)
+        part, table = self.part_ms, self.times(left, right)
         found.table.update(table)
         marks = Counter(self.counted_as(m.class_id) for m in (*left, *right))
         for counted in marks:
@@ -797,7 +806,7 @@ class Tally:
             self._presence[class_id].add(self._item, k, len(sets))
         self._add_ratings(who, sets)
         self._add_rubrics(who, sets)
-        length = self._comparer.schema.part_ms
+        length = self._comparer.part_ms
         self._add_pairs(who, sets, duration_ms / length if length and duration_ms else None)
         if self._kept_labels < _CHANCE_LABELS:
             self._kept.append(_Kept(self._item, size, sets))

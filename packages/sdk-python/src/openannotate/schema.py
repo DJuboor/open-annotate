@@ -143,12 +143,14 @@ class Schema(_Part):
     """Everything that can be labeled in a project.
 
     With part_ms, recordings are labeled in parts of that length, such as 30000 for a night's sleep.
+    A class can have a part_ms of its own. lanes say which channels people see, with which filters.
     """
 
     classes: list[Class] = []
     questions: list[Question] = []
     relations: list[Relation] = []
     part_ms: float | None = None
+    lanes: list[dict[str, Any]] | None = None
 
     @classmethod
     def read(cls, data: dict[str, Any]) -> "Schema":
@@ -158,6 +160,7 @@ class Schema(_Part):
             questions=[Question(**q) for q in data.get("questions", ())],
             relations=[Relation(**r) for r in data.get("relations", ())],
             part_ms=data.get("part_ms"),
+            lanes=data.get("lanes") or None,
         )
 
     @classmethod

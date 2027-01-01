@@ -44,7 +44,7 @@ from openannotate_server.access import (
 from openannotate_server.answers import name_is
 from openannotate_server.api.auth import Me_, Name
 from openannotate_server.api.datasets import Facet, SignalRange
-from openannotate_server.api.ontologies import SchemaChange, with_counts
+from openannotate_server.api.ontologies import SchemaChange, publish_lanes, with_counts
 from openannotate_server.api.orgs import RoleKey
 from openannotate_server.attention import Attention, attention_of
 from openannotate_server.auth import Caller
@@ -64,7 +64,7 @@ from openannotate_server.items import (
     looks,
     plan_for_words,
 )
-from openannotate_server.labels import KINDS_OF, PLURAL, LabelSchema, Modality, title_of
+from openannotate_server.labels import KINDS_OF, PLURAL, LabelSchema, Lane, Modality, title_of
 from openannotate_server.leaving import OpenWork, open_work
 from openannotate_server.models import (
     Assignment,
@@ -1329,6 +1329,34 @@ async def move_to_version(
         chosen = relabel.parse(moves or [])
         await schema_moves.move(db, project, step, grant.caller, chosen, confirm=confirm)
         await db.commit()
+    return await _detail(db, project, grant.role, grant.permissions)
+
+
+class LanesIn(In):
+    """How the recordings of a project are shown."""
+
+    lanes: list[Lane] = Field(
+        max_length=256, description="From top to bottom. Empty for every channel as it is"
+    )
+
+
+@router.put("/projects/{project_id}/lanes")
+async def set_lanes(
+    body: LanesIn, grant: Annotated[Grant[Project], allow(Project, P.PROJECT_MANAGE)], db: Db
+) -> ProjectDetail:
+    """Say which channels people see in the recordings of a project, and with which filters.
+
+    That belongs to the label schema, so it becomes the next version of it, and the project labels
+    with that from now on. Labels stay as they are.
+    """
+    await db.refresh(grant.row, with_for_update=True)
+    project = grant.row
+    new = await publish_lanes(db, project.ontology_version_id, body.lanes, grant.caller)
+    await db.flush()
+    if new.id != project.ontology_version_id:
+        step = await _step_to(db, project, new.id)
+        await schema_moves.move(db, project, step, grant.caller, {}, confirm=True)
+    await db.commit()
     return await _detail(db, project, grant.role, grant.permissions)
 
 

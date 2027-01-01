@@ -978,7 +978,7 @@ class _Move:
         }
         return LabelSchema.model_validate(
             {part: [x.model_dump(mode="json") for x in things] for part, things in parts.items()}
-            | {"part_ms": wanted.part_ms}
+            | wanted.model_dump(mode="json", include={"part_ms", "lanes"})
         )
 
     async def _dataset(self) -> uuid.UUID:

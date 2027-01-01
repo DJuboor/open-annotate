@@ -46,6 +46,11 @@ class Axis(Out):
     epoch_ms: float | None = Field(None, description="For dates, when the first sample was taken")
     utc: bool = Field(False, description="The dates are in UTC, and not in a local time")
     ms: float = Field(1000, description="Milliseconds in the time of labels for one unit")
+    clock_ms: float | None = Field(
+        None,
+        description="Of a recording that counts seconds and says at what time of day it began: "
+        "milliseconds from midnight to the first sample",
+    )
 
 
 class Clock(Out):
@@ -93,6 +98,19 @@ def own_time(axis: dict[str, Any], ms: float) -> str | int | float:
     digits = max(0, math.ceil(math.log10(axis["ms"])) + 3)
     value = round(value, min(digits, 15))
     return int(value) if value == int(value) and abs(value) < 2**53 else value
+
+
+def time_of_day(axis: dict[str, Any], ms: float) -> str | None:
+    """Return when it was on the clock on the wall, such as 22:47:05, if the recording says so."""
+    began = axis.get("clock_ms")
+    if began is None:
+        began = axis.get("epoch_ms")
+    if began is None:
+        return None
+    micros = round((began + ms) * 1000) % 86_400_000_000
+    minutes, rest = divmod(micros, 60_000_000)
+    seconds = f"{rest / 1e6:09.6f}".removesuffix("000").removesuffix(".000")
+    return f"{minutes // 60:02}:{minutes % 60:02}:{seconds}"
 
 
 def ms_of(axis: dict[str, Any], value: str | float) -> float:

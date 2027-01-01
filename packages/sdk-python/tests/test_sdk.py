@@ -219,11 +219,13 @@ for name, data in sample_scans.ct().items():
     assert (item.key, item.modality, item.metadata["site"]) == ("patient-7", "volume", "Lyon")
 
 
-def test_a_schema_keeps_the_length_of_a_part(tmp_path):
-    """Given a night that is labeled in half minutes, the saved schema still says so."""
+def test_a_schema_keeps_the_length_of_a_part_and_the_channels(tmp_path):
+    """Given a night in half minutes with a filtered channel, the saved schema still says so."""
     file = tmp_path / "schema.json"
-    oa.Schema(classes=[oa.Class("Wake", ["segment"])], part_ms=30_000).save(file)
-    assert oa.Schema.load(file).part_ms == 30_000
+    lanes = [{"name": "Frontal", "sources": [{"channel": "F4", "minus": ["M1"]}], "low_pass": 35}]
+    oa.Schema(classes=[oa.Class("Wake", ["segment"])], part_ms=30_000, lanes=lanes).save(file)
+    again = oa.Schema.load(file)
+    assert (again.part_ms, again.lanes) == (30_000, lanes)
 
 
 def test_a_changed_schema_and_new_rows_reach_the_same_project(client, name, tmp_path):

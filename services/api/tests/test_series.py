@@ -23,7 +23,7 @@ from openannotate_server.media.series import measure_series
 from openannotate_server.media.sheets import recognized
 from openannotate_server.media.signals import Beat, edf_notes, read_beats, write_beats
 from openannotate_server.models import Annotation, Item, new_id
-from openannotate_server.series import ms_of, own_time
+from openannotate_server.series import ms_of, own_time, time_of_day
 from tests.sample_files import zipped
 from tests.test_imports import bucket, run
 from tests.test_media import stored
@@ -260,6 +260,24 @@ def test_edf_keeps_rates_pauses_and_annotations(tmp_path: Path):
     assert times[1][:3].tolist() == [0, 500, 1000]
     with path.open("rb") as file:
         assert edf_notes(file) == [(2.0, 30.0, "Sleep stage W")]
+
+
+@pytest.mark.parametrize(
+    ("said", "expected"), [("22.47.05", 82_025_500), ("00.00.00", None), ("xx.xx.xx", None)]
+)
+def test_the_time_of_day_comes_from_the_header(tmp_path: Path, said: str, expected: float | None):
+    """Given an EDF+ file that begins half a second after the time in its header.
+
+    One that somebody took the time out of begins at no time, and not at midnight.
+    """
+    data = edf(4, lambda n: n + 0.5, lambda n: b"").replace(b"00.00.00", said.encode(), 1)
+    path = tmp_path / "night.edf"
+    path.write_bytes(data)
+    measured = measure_series(path, "application/x-edf", tmp_path)
+    axis = opened(measured.files["view_key"].read_bytes())[0]["axis"]
+    assert axis["clock_ms"] == expected
+    later = time_of_day(axis, 4_380_000)
+    assert later == ("00:00:05.500" if expected else None)
 
 
 HEADER = """100 2 360 4 0:0:0 1/1/2000

@@ -160,6 +160,21 @@ def test_moments_between_equal_parts_count_as_much_as_stretches():
     assert compare(ann, parts(("n2", 0, 60)), SLEEP) == pytest.approx(2 / 3)
 
 
+def test_events_beside_the_parts_of_a_night_are_compared_as_things():
+    """Given 10 parts that are the same, and an apnea of 20 s that Ben begins 5 s later.
+
+    The apnea shares 15 of its 20 s and counts as one thing, whatever stage it is in.
+    """
+    night = schema(("n2", "segment", {"part_ms": 30_000}), ("apnea", "segment"))
+    ann = [*parts(("n2", 0, 10)), turn("apnea", 40_000, 60_000)]
+    ben = [*parts(("n2", 0, 10)), turn("apnea", 45_000, 60_000)]
+    found = compared(ann, ben, night)
+    assert found.table == {("n2", "n2"): 10, ("apnea", "apnea"): 1}
+    assert found.measures["same_time", None] == (10, 10)
+    score, count = found.objects["apnea"]
+    assert score / count == pytest.approx(0.75)
+
+
 # --- Moments and things under another name -----------------------------------------------
 
 

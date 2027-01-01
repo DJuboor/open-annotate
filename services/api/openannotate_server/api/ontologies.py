@@ -20,10 +20,11 @@ from sqlalchemy.orm import aliased
 
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.api.auth import Me_, Name
+from openannotate_server.auth import Caller
 from openannotate_server.db import get_db
 from openannotate_server.errors import FieldError, Problem
 from openannotate_server.events import record
-from openannotate_server.labels import LabelSchema, Modality, problems_in
+from openannotate_server.labels import LabelSchema, Lane, Modality, problems_in
 from openannotate_server.models import (
     AuditEvent,
     Export,
@@ -586,28 +587,69 @@ async def publish_ontology(
     schema = _finished(ontology)
     if not (schema.classes or schema.questions):
         raise Problem(422, "empty_schema", "Add at least one class or question before publishing")
-    ontology.latest_version += 1
     ontology.draft = None
-    db.add(
-        OntologyVersion(
-            ontology_id=ontology.id,
-            version=ontology.latest_version,
-            label_schema=_stored(schema),
-            note=body.note or None,
-            created_by=grant.user.id,
-        )
+    _add_version(db, ontology, schema, body.note, grant.caller)
+    await db.commit()
+    return (await _versions(db, ontology.id, ontology.latest_version))[0]
+
+
+def _add_version(
+    db: AsyncSession, ontology: Ontology, schema: LabelSchema, note: str | None, caller: Caller
+) -> OntologyVersion:
+    ontology.latest_version += 1
+    version = OntologyVersion(
+        ontology_id=ontology.id,
+        version=ontology.latest_version,
+        label_schema=_stored(schema),
+        note=note or None,
+        created_by=caller.user.id,
     )
+    db.add(version)
     record(
         db,
-        grant.org_id,
-        grant.caller,
+        ontology.org_id,
+        caller,
         "ontology.published",
         ontology,
         name=ontology.name,
         version=ontology.latest_version,
     )
-    await db.commit()
-    return (await _versions(db, ontology.id, ontology.latest_version))[0]
+    return version
+
+
+async def publish_lanes(
+    db: AsyncSession, version_id: uuid.UUID, lanes: Sequence[Lane], caller: Caller
+) -> OntologyVersion:
+    """Publish a version that differs from another only in what people see of a recording.
+
+    Somebody may be at work on a draft. It gets the same lanes, and everything else in it stays.
+
+    Raises:
+        Problem: When somebody published other changes since, which this version would take back.
+    """
+    version = await db.get_one(OntologyVersion, version_id)
+    ontology = await db.get_one(Ontology, version.ontology_id)
+    await _lock(db, ontology)
+    schema = LabelSchema.model_validate(version.label_schema)
+    if schema.lanes == list(lanes):
+        return version
+    if version.version != ontology.latest_version:
+        text = (
+            f"This project labels with version {version.version} of “{ontology.name}”, and there "
+            f"is version {ontology.latest_version}. Move the project to it first, in the settings "
+            "of the project"
+        )
+        raise Problem(409, "not_latest_version", text)
+    wanted = {"lanes": [lane.model_dump(mode="json") for lane in lanes]}
+    if ontology.draft is not None:
+        ontology.draft = ontology.draft | wanted
+    try:
+        schema = LabelSchema.model_validate(_stored(schema) | wanted)
+    except ValidationError as exc:
+        raise RequestValidationError(
+            [e | {"loc": ("body", *e["loc"])} for e in exc.errors()]
+        ) from exc
+    return _add_version(db, ontology, schema, "How channels are shown", caller)
 
 
 @router.get("/ontologies/{ontology_id}/versions")

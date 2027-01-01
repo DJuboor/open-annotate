@@ -205,6 +205,83 @@ async def test_the_notes_in_an_edf_file_become_labels(world: World):
     assert plain(labels) == [("off", 1250, 1250), ("wake", 2000, 3000)]
 
 
+NIGHT = {
+    "classes": [
+        {"id": "wake", "name": "Awake", "part_ms": 30_000},
+        {"id": "n2", "name": "N2", "part_ms": 30_000},
+        {"id": "apnea", "name": "Obstructive apnea"},
+    ]
+}
+for each in NIGHT["classes"]:
+    each |= {"color": "#0000ff", "kinds": ["segment"]}
+SERIES = {
+    "axis": {"kind": "time", "unit": "s", "ms": 1000, "start": 0, "clock_ms": 86_340_000},
+    "length": 135_000,
+}
+
+
+def night() -> list[Any]:
+    spans = [("wake", 0, 60_000), ("n2", 60_000, 90_000), ("apnea", 70_500, 84_250, "Flow")]
+    return [
+        files.label(
+            "segment",
+            class_id,
+            start_ms=start,
+            end_ms=end,
+            **({"channels": channels} if channels else {}),
+        )
+        for class_id, start, end, *channels in spans
+    ]
+
+
+def test_a_night_goes_out_as_sleep_software_reads_it():
+    """Given three labeled half minutes of a bit more than four, the clock passes midnight."""
+    written = files.write("parts", NIGHT, files.record("series", *night(), series=SERIES))
+    assert written.text("stages/one.csv").splitlines() == [
+        "epoch,onset,time,stage",
+        "1,0,23:59:00,W",
+        "2,30,23:59:30,W",
+        "3,60,00:00:00,N2",
+        "4,90,00:00:30,UNS",
+        "5,120,00:01:00,UNS",
+    ]
+    assert written.text("events/one.csv").splitlines() == [
+        "onset,duration,time,event,channels,text",
+        "70.5,13.75,00:00:10.500,Obstructive apnea,Flow,",
+    ]
+
+
+def test_annotations_in_edf_have_the_texts_of_the_standard():
+    """Given the same night, what is written can be read, and the file begins at its time."""
+    written = files.write("edf", NIGHT, files.record("series", *night(), series=SERIES))
+    data = (written.folder / "one_labels.edf").read_bytes()
+    assert data[168:184] == b"01.01.8523.59.00"
+    [found], _ = files.read("edf", written.zipped, "night.zip")
+    assert [(x.class_name, x.data) for x in found.labels] == [
+        ("Sleep stage W", {"start_ms": 0, "end_ms": 60_000}),
+        ("Sleep stage N2", {"start_ms": 60_000, "end_ms": 90_000}),
+        ("Obstructive apnea", {"start_ms": 70_500, "end_ms": 84_250, "channels": ["Flow"]}),
+    ]
+
+
+def test_rhythms_and_waves_have_the_codes_of_wfdb():
+    """Given a QRS complex with its peak and an atrial fibrillation, both come back as they were."""
+    names = {"qrs": "QRS complex", "peak": "R peak", "af": "Atrial fibrillation"}
+    classes = [{"id": i, "name": n} | {"color": "#0000ff"} for i, n in names.items()]
+    schema = {"classes": [c | {"kinds": ["segment"]} for c in classes]}
+    spans = [("qrs", 100, 200), ("peak", 150, 150), ("af", 300, 900)]
+    labels = [files.label("segment", c, start_ms=a, end_ms=b) for c, a, b in spans]
+    series = {"clocks": [{"count": 1000, "step": 2}], "channels": [{"name": "II", "clock": 0}]}
+    written = files.write("wfdb", schema, files.record("series", *labels, series=series))
+    beats, _ = read_beats((written.folder / "one.atr").read_bytes())
+    assert [(b.sample, b.code, b.text) for b in beats] == [
+        *((50, 39, ""), (75, 1, ""), (100, 40, "")),
+        *((150, 28, "(AFIB"), (450, 28, "(")),
+    ]
+    [found], _ = files.read("wfdb", written.zipped, "atr.zip")
+    assert [x.class_name for x in found.labels] == list(names.values())
+
+
 async def test_a_project_of_label_studio_with_time_series(world: World):
     """Given its export and the tables, a new project has the labels in the time of the files."""
     owner = await world.person("owner")

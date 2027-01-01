@@ -1,0 +1,234 @@
+id: sleep-study
+name: Sleep study
+description: >-
+  A night with the stage of every half minute, and the arousals, apneas and leg movements between,
+  by the rules of the American Academy of Sleep Medicine. Channels have the usual filters and
+  scales.
+modality: series
+label_schema:
+  classes:
+    - id: wake
+      name: Awake
+      color: "#E69F00"
+      kinds: [segment]
+      part_ms: 30000
+      description: >-
+        Alpha waves of 8 to 13 Hz over the back of the head, or blinks and quick movements of the
+        eyes, for more than half of the part.
+    - id: n1
+      name: N1
+      color: "#56B4E9"
+      kinds: [segment]
+      part_ms: 30000
+      description: >-
+        Alpha waves give way to low waves of mixed frequencies for more than half of the part. The
+        eyes roll slowly.
+    - id: n2
+      name: N2
+      color: "#0072B2"
+      kinds: [segment]
+      part_ms: 30000
+      description: >-
+        A K-complex or a sleep spindle in the first half of the part, or in the last half of the one
+        before.
+    - id: n3
+      name: N3
+      color: "#1B2A6B"
+      kinds: [segment]
+      part_ms: 30000
+      description: Slow waves of 0.5 to 2 Hz and more than 75 µV for at least a fifth of the part.
+    - id: rem
+      name: REM
+      color: "#D55E00"
+      kinds: [segment]
+      part_ms: 30000
+      description: Quick movements of the eyes, a low tone of the chin and low waves in the EEG.
+    - id: arousal
+      name: Arousal
+      color: "#8585F2"
+      kinds: [segment]
+      description: >-
+        The EEG turns to faster waves for 3 seconds or longer, after at least 10 seconds of sleep. In
+        REM the tone of the chin rises too, for at least one second.
+    - id: obstructive_apnea
+      name: Obstructive apnea
+      color: "#A64929"
+      kinds: [segment]
+      description: >-
+        For 10 seconds or longer 90% or more of the airflow is gone, and chest and abdomen go on
+        working against it.
+    - id: central_apnea
+      name: Central apnea
+      color: "#660000"
+      kinds: [segment]
+      description: >-
+        For 10 seconds or longer 90% or more of the airflow is gone, and chest and abdomen do not
+        move either.
+    - id: hypopnea
+      name: Hypopnea
+      color: "#85D7F2"
+      kinds: [segment]
+      description: >-
+        For 10 seconds or longer 30% or more of the airflow is gone, and the oxygen in the blood
+        falls by 3% or an arousal follows.
+    - id: leg_movement
+      name: Leg movement
+      color: "#F2F23D"
+      kinds: [segment]
+      description: >-
+        The muscle of a leg is at least 8 µV more active than at rest, for half a second up to 10
+        seconds.
+    - id: mixed_apnea
+      name: Mixed apnea
+      color: "#2949A6"
+      kinds: [segment]
+      description: An apnea without any effort at first, and with effort towards its end.
+    - id: unscored
+      name: Not scored
+      color: "#999999"
+      kinds: [segment]
+      part_ms: 30000
+      description: The electrodes are off, or a movement hides more than half of the part.
+  lanes:
+    - name: Frontal EEG
+      sources:
+        - {channel: F4-M1}
+        - {channel: F4, minus: [M1]}
+        - {channel: F3-M2}
+        - {channel: F3, minus: [M2]}
+        - {channel: Fpz-Cz}
+      high_pass: 0.3
+      low_pass: 35
+      unit: µV
+      scale: 75
+    - name: Central EEG
+      sources:
+        - {channel: C4-M1}
+        - {channel: C4, minus: [M1]}
+        - {channel: C3-M2}
+        - {channel: C3, minus: [M2]}
+      high_pass: 0.3
+      low_pass: 35
+      unit: µV
+      scale: 75
+    - name: Occipital EEG
+      sources:
+        - {channel: O2-M1}
+        - {channel: O2, minus: [M1]}
+        - {channel: O1-M2}
+        - {channel: O1, minus: [M2]}
+        - {channel: Pz-Oz}
+      high_pass: 0.3
+      low_pass: 35
+      unit: µV
+      scale: 75
+    - name: Left eye
+      sources:
+        - {channel: E1-M2}
+        - {channel: E1, minus: [M2]}
+        - {channel: LOC-M2}
+        - {channel: LOC, minus: [M2]}
+        - {channel: EOG horizontal}
+        - {channel: Left eye}
+        - {channel: LOC}
+      high_pass: 0.3
+      low_pass: 35
+      unit: µV
+      scale: 75
+    - name: Right eye
+      sources:
+        - {channel: E2-M2}
+        - {channel: E2, minus: [M2]}
+        - {channel: E2-M1}
+        - {channel: ROC-M1}
+        - {channel: ROC, minus: [M1]}
+        - {channel: Right eye}
+        - {channel: ROC}
+      high_pass: 0.3
+      low_pass: 35
+      unit: µV
+      scale: 75
+    - name: Chin
+      sources:
+        - {channel: EMG chin}
+        - {channel: Chin1-Chin2}
+        - {channel: Chin1, minus: [Chin2]}
+        - {channel: EMG submental}
+        - {channel: EMG}
+      high_pass: 10
+      low_pass: 100
+      unit: µV
+    - name: ECG
+      sources:
+        - {channel: ECG}
+        - {channel: EKG}
+        - {channel: ECG II}
+        - {channel: ECG1-ECG2}
+        - {channel: ECG1, minus: [ECG2]}
+      high_pass: 0.3
+      low_pass: 70
+    - name: Left leg
+      size: 0.7
+      sources:
+        - {channel: Left leg}
+        - {channel: LAT}
+        - {channel: LLEG}
+        - {channel: LLEG1, minus: [LLEG2]}
+        - {channel: Leg L}
+      high_pass: 10
+      low_pass: 100
+      unit: µV
+    - name: Right leg
+      size: 0.7
+      sources:
+        - {channel: Right leg}
+        - {channel: RAT}
+        - {channel: RLEG}
+        - {channel: RLEG1, minus: [RLEG2]}
+        - {channel: Leg R}
+      high_pass: 10
+      low_pass: 100
+      unit: µV
+    - name: Airflow
+      sources:
+        - {channel: Nasal pressure}
+        - {channel: Airflow}
+        - {channel: Flow}
+        - {channel: Resp oro-nasal}
+        - {channel: Thermistor}
+      low_pass: 15
+    - name: Chest
+      size: 0.7
+      sources:
+        - {channel: Chest}
+        - {channel: Thorax}
+        - {channel: Thor}
+        - {channel: Ribcage}
+        - {channel: Effort THO}
+      high_pass: 0.1
+      low_pass: 15
+    - name: Abdomen
+      size: 0.7
+      sources:
+        - {channel: Abdomen}
+        - {channel: Abdo}
+        - {channel: ABD}
+        - {channel: Effort ABD}
+      high_pass: 0.1
+      low_pass: 15
+    - name: Oxygen
+      size: 0.7
+      sources:
+        - {channel: SpO2}
+        - {channel: SaO2}
+      unit: "%"
+      scale: [70, 100]
+instructions: |
+  Label every half minute of the night, and mark what happens in between where you see it.
+
+  1. Look at the marked part and press the number of its stage, **1** to **5**. The next part
+     follows.
+  2. Put the pointer where an arousal, an apnea or a leg movement begins and press its number, **6**
+     to **0**. Move to its end and press the number again, or click.
+  3. When parts without a label are left, **G** goes to the next one.
+  4. **I** shows the channels without filters, for as long as you need that.

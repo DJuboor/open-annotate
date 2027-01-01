@@ -86,12 +86,27 @@ def compare(old: LabelSchema, new: LabelSchema) -> list[Change]:
     def relation(a: RelationType | None, b: RelationType, where: str) -> Iterator[Change]:
         yield from _relation_changes(a, b, where, new.markable)
 
+    def object_class(a: ObjectClass | None, b: ObjectClass, where: str) -> Iterator[Change]:
+        was, now = old.parts.get(b.id), new.parts.get(b.id)
+        if a is not None and a.part_ms != b.part_ms and was != now:
+            text = f"“{b.name}” is marked {_parts(now)}, and not {_parts(was)}"
+            yield Change("class.part_changed", f"{where}/part_ms", text)
+        yield from _class_changes(a, b, where)
+
     parts = []
     if old.part_ms != new.part_ms:
         text = f"Recordings are labeled {_parts(new.part_ms)}, and not {_parts(old.part_ms)}"
+        kept = {c.id for c in old.classes} & {c.id for c in new.classes}
+        if kept and all(old.parts.get(c) == new.parts.get(c) for c in kept):
+            text = "Each class says for itself whether it is for whole parts of a recording"
         parts.append(Change("schema.part_changed", "part_ms", text))
+    if old.lanes != new.lanes:
+        names = ", ".join(lane.name for lane in new.lanes[:6]) + ", …" * (len(new.lanes) > 6)
+        shown = f"these lines of a recording: {names}" if names else "every channel as it is"
+        text = f"People see {shown}"
+        parts.append(Change("schema.lanes_changed", "lanes", text))
     return [
-        *_in_list("class", old.classes, new.classes, "classes", _class_changes),
+        *_in_list("class", old.classes, new.classes, "classes", object_class),
         *_in_list("question", old.questions, new.questions, "questions", _question_changes),
         *_in_list("relation", old.relations, new.relations, "relations", relation),
         *parts,

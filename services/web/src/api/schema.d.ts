@@ -3414,6 +3414,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/lanes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Lanes
+         * @description Say which channels people see in the recordings of a project, and with which filters.
+         *
+         *     That belongs to the label schema, so it becomes the next version of it, and the project labels
+         *     with that from now on. Labels stay as they are.
+         */
+        put: operations["set_lanes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ontologies/{ontology_id}/versions/{ontology_version_id}/projects": {
         parameters: {
             query?: never;
@@ -5346,7 +5369,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /** @default human */
-            source?: components["schemas"]["Source"];
+            source?: components["schemas"]["openannotate_server__models__Source"];
             /** Confidence */
             confidence?: number | null;
             /**
@@ -5377,7 +5400,7 @@ export interface components {
             attributes: {
                 [key: string]: unknown;
             };
-            source: components["schemas"]["Source"];
+            source: components["schemas"]["openannotate_server__models__Source"];
             /** Confidence */
             confidence: number | null;
             /**
@@ -5930,6 +5953,11 @@ export interface components {
              * @default 1000
              */
             ms?: number;
+            /**
+             * Clock Ms
+             * @description Of a recording that counts seconds and says at what time of day it began: milliseconds from midnight to the first sample
+             */
+            clock_ms?: number | null;
         };
         /**
          * AzureCredentials
@@ -10423,9 +10451,15 @@ export interface components {
             relations?: components["schemas"]["RelationType"][];
             /**
              * Part Ms
-             * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment
+             * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment. It holds for every class that says nothing else
              */
             part_ms?: number | null;
+            /**
+             * Lanes
+             * @description What people see of a recording over time, from top to bottom, and with which filters. Empty for every channel as it is. Labels name the channels of the recording
+             * @default []
+             */
+            lanes?: components["schemas"]["Lane"][];
         };
         /**
          * LabelSet
@@ -10489,6 +10523,91 @@ export interface components {
              * @description Items to which it gave no answer, among those in suggested
              */
             count: number;
+        };
+        /**
+         * Lane
+         * @description A line below the others in a recording over time, and how the signal in it is shown.
+         *
+         *     Channels are found by name. Case, spaces, the kind of signal in front (EEG F4), a common
+         *     reference behind (F4-Ref) and old names of electrodes (A1 for M1) make no difference.
+         */
+        Lane: {
+            /** Name */
+            name: string;
+            /**
+             * Shows
+             * @description line: the signal. change: how fast it changes, in a second. power: how strong the frequencies of band are over time. spectrogram: how strong each frequency of band is. rate: beats a minute, between the moments that are labeled
+             * @default line
+             * @enum {string}
+             */
+            shows?: "line" | "change" | "power" | "spectrogram" | "rate";
+            /**
+             * Sources
+             * @description The first that the recording has is shown. Of a rate there is none
+             * @default []
+             */
+            sources?: components["schemas"]["openannotate_server__labels__Source"][];
+            /**
+             * High Pass
+             * @description Hz. What is slower is taken out
+             */
+            high_pass?: number | null;
+            /**
+             * Low Pass
+             * @description Hz. What is faster is taken out
+             */
+            low_pass?: number | null;
+            /**
+             * Notch
+             * @description Hz. Hum of the mains, taken out
+             */
+            notch?: (50 | 60) | null;
+            /**
+             * Band
+             * @description Hz, from and to, for power and a spectrogram
+             */
+            band?: [
+                number,
+                number
+            ] | null;
+            /**
+             * Unit
+             * @description What scale counts. Signals in V, mV or µV are brought to it
+             */
+            unit?: string | null;
+            /**
+             * Scale
+             * @description How much two thin lines in the lane lie apart, such as 75 for 75 µV, when its height is twice as much around zero. Or the values at its lower and its upper edge
+             */
+            scale?: number | [
+                number,
+                number
+            ] | null;
+            /** Color */
+            color?: string | null;
+            /**
+             * Size
+             * @description How high it is, compared to the others
+             * @default 1
+             */
+            size?: number;
+            /**
+             * Classes
+             * @description For a rate, the classes whose moments are beats. Empty for all moments
+             * @default []
+             */
+            classes?: string[];
+        };
+        /**
+         * LanesIn
+         * @description How the recordings of a project are shown.
+         */
+        LanesIn: {
+            /**
+             * Lanes
+             * @description From top to bottom. Empty for every channel as it is
+             */
+            lanes: components["schemas"]["Lane"][];
         };
         /**
          * Largest
@@ -12259,6 +12378,11 @@ export interface components {
              * @default false
              */
             moments?: boolean;
+            /**
+             * Part Ms
+             * @description This class is for whole parts of a recording, each so long, such as 30000 for the half minutes of a night. Without it, what the label schema says for all classes holds
+             */
+            part_ms?: number | null;
             /** Description */
             description?: string | null;
             /**
@@ -12349,9 +12473,15 @@ export interface components {
                 relations?: components["schemas"]["RelationType"][];
                 /**
                  * Part Ms
-                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment
+                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment. It holds for every class that says nothing else
                  */
                 part_ms?: number | null;
+                /**
+                 * Lanes
+                 * @description What people see of a recording over time, from top to bottom, and with which filters. Empty for every channel as it is. Labels name the channels of the recording
+                 * @default []
+                 */
+                lanes?: components["schemas"]["Lane"][];
             };
             /**
              * Created At
@@ -12382,9 +12512,15 @@ export interface components {
                 relations?: components["schemas"]["RelationType"][];
                 /**
                  * Part Ms
-                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment
+                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment. It holds for every class that says nothing else
                  */
                 part_ms?: number | null;
+                /**
+                 * Lanes
+                 * @description What people see of a recording over time, from top to bottom, and with which filters. Empty for every channel as it is. Labels name the channels of the recording
+                 * @default []
+                 */
+                lanes?: components["schemas"]["Lane"][];
             } | null;
             latest: components["schemas"]["VersionOut"] | null;
             /**
@@ -12414,7 +12550,8 @@ export interface components {
              * @default {
              *       "classes": [],
              *       "questions": [],
-             *       "relations": []
+             *       "relations": [],
+             *       "lanes": []
              *     }
              */
             label_schema?: components["schemas"]["LabelSchema"];
@@ -12468,9 +12605,15 @@ export interface components {
                 relations?: components["schemas"]["RelationType"][];
                 /**
                  * Part Ms
-                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment
+                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment. It holds for every class that says nothing else
                  */
                 part_ms?: number | null;
+                /**
+                 * Lanes
+                 * @description What people see of a recording over time, from top to bottom, and with which filters. Empty for every channel as it is. Labels name the channels of the recording
+                 * @default []
+                 */
+                lanes?: components["schemas"]["Lane"][];
             };
             /**
              * Created At
@@ -12518,9 +12661,15 @@ export interface components {
                 relations?: components["schemas"]["RelationType"][];
                 /**
                  * Part Ms
-                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment
+                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment. It holds for every class that says nothing else
                  */
                 part_ms?: number | null;
+                /**
+                 * Lanes
+                 * @description What people see of a recording over time, from top to bottom, and with which filters. Empty for every channel as it is. Labels name the channels of the recording
+                 * @default []
+                 */
+                lanes?: components["schemas"]["Lane"][];
             };
             /**
              * Base Revision
@@ -14462,9 +14611,15 @@ export interface components {
                 relations?: components["schemas"]["RelationType"][];
                 /**
                  * Part Ms
-                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment
+                 * @description How long a part is where recordings are labeled in parts of the same length, such as 30000 for the half minutes of a night. Parts next to each other with the same class are one segment. It holds for every class that says nothing else
                  */
                 part_ms?: number | null;
+                /**
+                 * Lanes
+                 * @description What people see of a recording over time, from top to bottom, and with which filters. Empty for every channel as it is. Labels name the channels of the recording
+                 * @default []
+                 */
+                lanes?: components["schemas"]["Lane"][];
             } | null;
             /**
              * Problems
@@ -15687,12 +15842,6 @@ export interface components {
             /** Count */
             count: number;
         };
-        /**
-         * Source
-         * @description Who made an annotation first.
-         * @enum {string}
-         */
-        Source: "human" | "model" | "import";
         /**
          * SpaceOut
          * @description The Space of Hugging Face that this installation runs in.
@@ -18108,6 +18257,26 @@ export interface components {
              */
             pictures?: components["schemas"]["ImportPicture"][];
         };
+        /**
+         * Source
+         * @description A channel of a recording, or what one channel measured minus others.
+         */
+        openannotate_server__labels__Source: {
+            /** Channel */
+            channel: string;
+            /**
+             * Minus
+             * @description What is taken away: one channel, or the mean of several. One or two must be in the recording. Of more, such as all electrodes, those that are there count
+             * @default []
+             */
+            minus?: string[];
+        };
+        /**
+         * Source
+         * @description Who made an annotation first.
+         * @enum {string}
+         */
+        openannotate_server__models__Source: "human" | "model" | "import";
         /**
          * Answer
          * @description The answer to a question.
@@ -26597,6 +26766,50 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_lanes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanesIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -1,0 +1,49 @@
+id: ecg-waves
+name: Waves of an ECG
+description: >-
+  Where the P wave, the QRS complex and the T wave of every beat begin and end, and where each has
+  its peak. An export as WFDB has the marks that programs for intervals such as PR and QT read.
+modality: series
+label_schema:
+  classes:
+    - id: p_wave
+      name: P wave
+      color: "#0072B2"
+      kinds: [segment]
+      description: From where the line leaves its level to where it is back, before the QRS complex.
+    - id: qrs
+      name: QRS complex
+      color: "#D55E00"
+      kinds: [segment]
+      description: From the first deflection to the last one, in the lead where it is widest.
+    - id: t_wave
+      name: T wave
+      color: "#009E73"
+      kinds: [segment]
+      description: >-
+        To where its falling side meets the level of the line. A U wave after it does not belong to
+        it.
+    - id: p_peak
+      name: P-wave peak
+      color: "#8F8FCC"
+      kinds: [segment]
+      moments: true
+    - id: r_peak
+      name: R peak
+      color: "#800020"
+      kinds: [segment]
+      moments: true
+      description: The highest point of the QRS complex, or the lowest where it points down.
+    - id: t_peak
+      name: T-wave peak
+      color: "#E6E62E"
+      kinds: [segment]
+      moments: true
+instructions: |
+  Mark the waves of every beat. **Y** shows the paper of an ECG, 25 mm for a second and 10 mm for a
+  millivolt.
+
+  1. Put the pointer where a wave begins and press **1**, **2** or **3**. Move to its end and press
+     the number again, or click.
+  2. Press **4**, **5** or **6** with the pointer near a peak. The mark goes to the peak.
+  3. **K** measures: click twice, and it says how long that is, how many a minute and how high.

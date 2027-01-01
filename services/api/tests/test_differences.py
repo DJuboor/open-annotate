@@ -205,6 +205,19 @@ def test_equal_parts_differ_one_by_one():
     assert not any(r.is_alike for r in found.rows)
 
 
+def test_an_event_beside_the_parts_is_one_thing():
+    """Given the same parts for both, and an arousal that Ben calls an apnea, that is one mix-up."""
+    stage = {"id": "light", "name": "Light", "part_ms": 1000}
+    events = [{"id": c, "name": c} for c in ("arousal", "apnea")]
+    classes = [c | {"color": "#000000", "kinds": ["segment"]} for c in (stage, *events)]
+    differ = Differ(LabelSchema.model_validate({"classes": classes}))
+    night = _turn("light", 0, 4000)
+    found = differ.compare([night, _turn("arousal", 500, 900)], [night, _turn("apnea", 500, 900)])
+    assert found.mixups == {Mixup(None, "arousal", "apnea"): 1}
+    rows = {r.class_id: (r.a_count, r.b_count, r.matched) for r in found.rows}
+    assert rows == {"light": (4, 4, 4), "arousal": (1, 0, 0), "apnea": (0, 1, 0)}
+
+
 async def test_the_heading_of_the_speakers_finds_the_tasks_with_any_of_them(world: World):
     """Given two people who number differently, they agree, and the report leads to the task."""
     ann, ben = await world.person("annotator"), await world.person("annotator")

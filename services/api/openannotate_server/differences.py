@@ -235,7 +235,7 @@ class Differ:
         """Pair the objects of one family, first within their class and then with any other."""
         left_over: tuple[list[Marked], list[Marked]] = ([], [])
         timed: tuple[list[Marked], list[Marked]] = ([], [])
-        in_parts = self._comparer.schema.part_ms is not None
+        in_parts = self._comparer.part_ms is not None
         for class_id in {c for c, f in (*a.objects, *b.objects) if f == family}:
             left, right = (s.objects.get((class_id, family), []) for s in (a, b))
             pairs = match(similarity([m.shape for m in left], [m.shape for m in right], frames))
@@ -262,7 +262,7 @@ class Differ:
                 self._headings(row, [(left[i], right[j]) for i, j, _ in pairs], frames, mixups)
             left_over[0].extend(m for i, m in enumerate(left) if i not in {p[0] for p in pairs})
             left_over[1].extend(m for j, m in enumerate(right) if j not in {p[1] for p in pairs})
-        if in_parts:
+        if in_parts and (timed[0] or timed[1]):
             self._parts(timed, rows, mixups)
         elif timed[0] or timed[1]:
             mixups.update(self._mixed_up_times(*timed))

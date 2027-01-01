@@ -1,56 +1,113 @@
 id: heartbeats
 name: Heartbeats
 description: >-
-  Every beat of an ECG, marked with a click at its R peak. The classes are those of the MIT-BIH
-  Arrhythmia Database under their names in WFDB, so an export has the codes that other tools know.
+  Every beat of an ECG, marked with a click at its R peak, and the stretches with another rhythm. The
+  classes are those of the MIT-BIH Arrhythmia Database, so an export as WFDB has the codes that
+  other tools know.
 modality: series
 label_schema:
   classes:
+    - id: beats
+      name: Beats
+      color: "#0072B2"
+      kinds: []
     - id: normal
       name: Normal beat
       color: "#0072B2"
       kinds: [segment]
       moments: true
+      parent: beats
       description: A narrow QRS complex after a P wave.
     - id: left_bundle
       name: Left bundle branch block beat
       color: "#009E73"
       kinds: [segment]
       moments: true
+      parent: beats
       description: Wide, often with a notch at the top.
     - id: right_bundle
       name: Right bundle branch block beat
       color: "#56B4E9"
       kinds: [segment]
       moments: true
+      parent: beats
       description: Wide, with a second peak in V1.
     - id: atrial_premature
       name: Atrial premature beat
       color: "#CC79A7"
       kinds: [segment]
       moments: true
+      parent: beats
       description: Early, with the shape of a normal beat.
     - id: ventricular_premature
       name: Premature ventricular contraction
       color: "#D55E00"
       kinds: [segment]
       moments: true
+      parent: beats
       description: Early and wide, without a P wave before it.
     - id: fusion
       name: Fusion of ventricular and normal beat
       color: "#F0E442"
       kinds: [segment]
       moments: true
+      parent: beats
       description: The shape lies between that of a normal and that of a ventricular beat.
     - id: paced
       name: Paced beat
       color: "#A53C2D"
       kinds: [segment]
       moments: true
+      parent: beats
       description: Begins with the narrow spike of a pacemaker.
     - id: unclassifiable
       name: Unclassifiable beat
       color: "#1E3CFF"
       kinds: [segment]
       moments: true
+      parent: beats
       description: A beat for certain, but noise hides what it looks like.
+    - id: rhythms
+      name: Rhythms
+      color: "#D55E00"
+      kinds: []
+    - id: afib
+      name: Atrial fibrillation
+      color: "#802000"
+      kinds: [segment]
+      parent: rhythms
+      description: No P waves, and the time between beats changes without a pattern.
+    - id: aflutter
+      name: Atrial flutter
+      color: "#99CC00"
+      kinds: [segment]
+      parent: rhythms
+      description: >-
+        Waves like the teeth of a saw, about 300 a minute, most easily seen in II, III and aVF.
+    - id: vt
+      name: Ventricular tachycardia
+      color: "#5B0099"
+      kinds: [segment]
+      parent: rhythms
+      description: Three or more wide beats in a row at more than 100 a minute.
+    - id: svta
+      name: Supraventricular tachycardia
+      color: "#8585F2"
+      kinds: [segment]
+      parent: rhythms
+      description: >-
+        Three or more narrow beats in a row at more than 100 a minute that do not begin in the sinus
+        node.
+    - id: paced_rhythm
+      name: Paced rhythm
+      color: "#40D5D5"
+      kinds: [segment]
+      parent: rhythms
+      description: A pacemaker starts the beats.
+    - id: noise
+      name: Noise
+      color: "#404A66"
+      kinds: [segment]
+      parent: rhythms
+      description: >-
+        The signal cannot be read here, because an electrode is loose or the person moves.

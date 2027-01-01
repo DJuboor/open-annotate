@@ -24,10 +24,23 @@ _AT_ONCE = 32 * 1024 * 1024
 _NOTES = ("EDF Annotations", "BDF Annotations")
 
 
-def _seconds_axis() -> dict[str, Any]:
+def _seconds_axis(clock_ms: float | None = None) -> dict[str, Any]:
     return {"kind": "time", "name": None, "unit": "s", "start": 0} | (
-        {"epoch_ms": None, "utc": False, "ms": 1000.0}
+        {"epoch_ms": None, "utc": False, "ms": 1000.0, "clock_ms": clock_ms}
     )
+
+
+def _time_of_day(text: str) -> float | None:
+    """Return the milliseconds after midnight of a time such as 22.47.05, 22:47:05 or 47:05.
+
+    Midnight to the second is what remains when somebody took the time out, so it says nothing.
+    """
+    parts = re.split(r"[:.]", text.strip(), maxsplit=2)
+    try:
+        passed = sum(float(part) * 60**i for i, part in enumerate(reversed(parts)))
+    except ValueError:
+        return None
+    return round(passed * 1000, 3) if 0 < passed < 86_400 else None
 
 
 # --- EDF -----------------------------------------------------------------------------------
@@ -45,6 +58,7 @@ class _Edf:
     units: list[str]
     scale: list[tuple[float, float]]  # physical = digital * gain + offset
     samples: list[int]  # in a record
+    clock_ms: float | None  # after midnight, when the recording began
 
     @property
     def width(self) -> int:
@@ -92,7 +106,8 @@ def _edf_header(file: IO[bytes]) -> _Edf:
     # A recording that was interrupted does not know how long it is, and says -1.
     there = (size - header_bytes) // each if each else 0
     records = min(records, there) if records >= 0 else there
-    return _Edf(header_bytes, is_bdf, records, seconds, labels, units, scale, samples)
+    clock_ms = _time_of_day(fixed[176:184].decode("latin-1"))
+    return _Edf(header_bytes, is_bdf, records, seconds, labels, units, scale, samples, clock_ms)
 
 
 def _float(text: str) -> float:
@@ -187,13 +202,16 @@ def read_edf(path: Path, folder: Path) -> Recording:
                     first = _notes_in(record[ends[i] : ends[i + 1]].tobytes())[:1]
                     begins.append(first[0][0] if first else None)
     clocks, clock_of = _edf_clocks(head, signals, begins)
+    began = head.clock_ms
+    if began is not None and begins and begins[0]:  # a part of a second after that of the header
+        began = round(began + begins[0] * 1000, 3) % 86_400_000
     channels = [
         Channel(
             head.labels[i], columns[i].values(), head.units[i] or None, clock_of[head.samples[i]]
         )
         for i in signals
     ]
-    return Recording(_seconds_axis(), clocks, channels)
+    return Recording(_seconds_axis(began), clocks, channels)
 
 
 def _edf_clocks(
@@ -261,8 +279,8 @@ def _header_lines(header: str) -> list[str]:
     return [line for line in header.splitlines() if line.strip() and not line.startswith("#")]
 
 
-def _wfdb_header(text: str) -> tuple[Fraction, int, list[_Signal]]:
-    """Return the frames in a second, the number of frames (0 if unknown), and the signals."""
+def _wfdb_header(text: str) -> tuple[Fraction, int, float | None, list[_Signal]]:
+    """Return the frames in a second, how many (0 if unknown), the time of day, and the signals."""
     lines = _header_lines(text)
     record = lines[0].split()
     if "/" in record[0]:
@@ -273,6 +291,7 @@ def _wfdb_header(text: str) -> tuple[Fraction, int, list[_Signal]]:
     count = int(record[1])
     rate = Fraction(re.split(r"[/(]", record[2])[0]) if len(record) > 2 else Fraction(250)
     frames = int(record[3]) if len(record) > 3 else 0
+    clock_ms = _time_of_day(record[4]) if len(record) > 4 else None
     signals = []
     for n, line in enumerate(lines[1 : count + 1]):
         words = line.split(maxsplit=8)
@@ -297,7 +316,7 @@ def _wfdb_header(text: str) -> tuple[Fraction, int, list[_Signal]]:
                 words[8].strip() if len(words) > 8 else f"Signal {n + 1}",
             )
         )
-    return rate, frames, signals
+    return rate, frames, clock_ms, signals
 
 
 def _samples(data: NDArray[np.uint8], form: int) -> NDArray[Any]:
@@ -352,7 +371,7 @@ def read_wfdb(record: Path, folder: Path) -> Recording:
         raise Unreadable("This ZIP has no header (.hea) of a recording")
     try:
         text = (record / header).read_text("latin-1")
-        rate, frames, signals = _wfdb_header(text)
+        rate, frames, clock_ms, signals = _wfdb_header(text)
     except (ValueError, IndexError) as exc:
         raise Unreadable("The header of this record is damaged") from exc
     if not signals:
@@ -373,7 +392,7 @@ def read_wfdb(record: Path, folder: Path) -> Recording:
     channels = [
         Channel(s.name, c.values(), s.unit, rates.index((s.per_frame, c.count))) for s, c in found
     ]
-    return Recording(_seconds_axis(), clocks, channels)
+    return Recording(_seconds_axis(clock_ms), clocks, channels)
 
 
 def _read_signals(

@@ -9,7 +9,7 @@ import io
 import json
 import re
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -49,7 +49,7 @@ from openannotate_server.media.signals import (
     read_beats,
     write_beats,
 )
-from openannotate_server.series import covered, main_clock, own_time
+from openannotate_server.series import covered, main_clock, own_time, time_of_day
 
 _SERIES = frozenset({Modality.SERIES})
 _SEGMENTS = frozenset({Kind.SEGMENT})
@@ -69,7 +69,7 @@ def _segments(archive: Archive, record: Record) -> list[ExportLabel]:
 
 # --- A table of events -------------------------------------------------------------------
 
-_EVENTS = ["item", "channels", "class", "start", "end", "text"]
+_EVENTS = ["item", "channels", "class", "start", "end", "text", "time_of_day"]
 _NAMED = {
     "item": ("item", "file", "file_name", "filename", "recording", "record", "path"),
     "channels": ("channels", "channel", "signal"),
@@ -108,6 +108,7 @@ class _EventWriter:
                 "start": start,
                 "end": end,
                 "text": label.data.get("text"),
+                "time_of_day": time_of_day(axis, label.data["start_ms"]),
                 "split": record.split,
             }
             for id_, value in label.attributes.items():
@@ -133,7 +134,7 @@ def _read_events(source: Source) -> Iterator[ImportItem]:
         if not {"end", "duration"} & columns.keys():
             continue
         is_one = True
-        used = set(columns.values()) | {"split"}
+        used = set(columns.values()) | {"split", "time_of_day"}
         beside = _BESIDE.sub("", stem(name))
         for row in (first, *rows):
             key = row[columns["item"]] if "item" in columns else beside
@@ -338,6 +339,15 @@ def _runs(values: pa.ChunkedArray) -> Iterator[tuple[str, int, int]]:
 # --- WFDB annotations --------------------------------------------------------------------
 
 _RHYTHM, _COMMENT = 28, 22
+# What the files of PhysioNet call a rhythm, and the name that people know.
+_RHYTHMS = {
+    **{"AFIB": "Atrial fibrillation", "AFL": "Atrial flutter", "P": "Paced rhythm"},
+    **{"SVTA": "Supraventricular tachycardia", "VT": "Ventricular tachycardia"},
+}
+_RHYTHM_CODES = {name: code for code, name in _RHYTHMS.items()}
+# A wave has a mark where it begins, one at its peak, which says what it is, and one where it ends.
+_ONSET, _PEAK, _END = 39, "R peak", 40
+_WAVES = {"p": "P wave", "N": "QRS complex", "t": "T wave"}
 
 
 def _code_of(name: str) -> int | None:
@@ -355,7 +365,9 @@ class _WfdbWriter:
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive = archive
         self._names = unique_names(info.schema.classes)
-        self._codes = {id_: _code_of(name) for id_, name in self._names.items()}
+        self._codes = {
+            id_: _code_of("N" if name == _PEAK else name) for id_, name in self._names.items()
+        }
         warn_about_canary(archive, info)
 
     def add(self, record: Record) -> None:
@@ -374,9 +386,13 @@ class _WfdbWriter:
             own = segment.data.get("channels") or []
             channel = channels.get(own[0], 0) if len(own) == 1 else 0
             name = self._names.get(segment.class_id, segment.class_id)
-            if end > start:
+            if end > start and name in _WAVES.values():
+                beats += [Beat(start, _ONSET, channel=channel), Beat(end, _END, channel=channel)]
+            elif end > start:
                 # Like a rhythm, which lasts until the next one. An empty one ends it.
-                beats.append(Beat(start, _RHYTHM, channel=channel, text=f"({name}"))
+                beats.append(
+                    Beat(start, _RHYTHM, channel=channel, text=f"({_RHYTHM_CODES.get(name, name)}")
+                )
                 later = (s.data["start_ms"] for s in segments[n + 1 :])
                 if not any(round(ms / clock["step"]) == end for ms in later):
                     beats.append(Beat(end, _RHYTHM, channel=channel, text="("))
@@ -409,12 +425,14 @@ def _read_wfdb(source: Source) -> Iterator[ImportItem]:
             raise ValueError(f"{name} has no annotations")
         item = ImportItem(stem(name), [], times="ms" if rate else "row")
         open_: ImportLabel | None = None
+        before = ""
         for beat in beats:
             at: float = round(beat.sample / rate * 1000, 3) if rate else beat.sample
             if beat.code == _RHYTHM:
                 if open_:
                     open_.data["end_ms"] = at
                 said = beat.text.strip().removeprefix("(")
+                said = _RHYTHMS.get(said, said)
                 open_ = ImportLabel(said, Kind.SEGMENT, {"start_ms": at, "end_ms": None})
                 if said:
                     item.labels.append(open_)
@@ -423,6 +441,12 @@ def _read_wfdb(source: Source) -> Iterator[ImportItem]:
             class_name = NAMES.get(symbol, symbol)
             if beat.code == _COMMENT and beat.text.strip():
                 class_name = beat.text.strip()
+            last = item.labels[-2:]
+            if beat.code == _END and before in _WAVES and last[0].class_name == NAMES["("]:
+                last[0].class_name, last[0].data["end_ms"] = _WAVES[before], at
+                last[1].class_name = _PEAK if before == "N" else last[1].class_name
+                continue
+            before = symbol
             item.labels.append(
                 ImportLabel(class_name, Kind.SEGMENT, {"start_ms": at, "end_ms": at})
             )
@@ -431,7 +455,139 @@ def _read_wfdb(source: Source) -> Iterator[ImportItem]:
         yield item
 
 
+# --- Parts and events, as sleep software reads them --------------------------------------
+
+# The names of the American Academy of Sleep Medicine, for the ways in which people write them.
+_STAGES = {
+    **dict.fromkeys(("w", "wake", "awake", "wakefulness", "sleep stage w"), "W"),
+    **dict.fromkeys(("n1", "sleep stage n1"), "N1"),
+    **dict.fromkeys(("n2", "sleep stage n2"), "N2"),
+    **dict.fromkeys(("n3", "sleep stage n3"), "N3"),
+    **dict.fromkeys(("r", "rem", "rem sleep", "sleep stage r"), "R"),
+    **dict.fromkeys(("not scored", "unscored", "unknown", "?", "sleep stage ?"), "UNS"),
+}
+
+
+def _seconds(ms: float) -> float | int:
+    value = round(ms / 1000, 6)
+    return int(value) if value == int(value) else value
+
+
+class _PartWriter:
+    def __init__(self, archive: Archive, info: ExportInfo) -> None:
+        self._archive = archive
+        names = unique_names(info.schema.classes)
+        self._names = {id_: _STAGES.get(name.casefold(), name) for id_, name in names.items()}
+        self._parts = info.schema.parts
+        is_sleep = {_STAGES.get(names[c].casefold()) for c in self._parts} - {None}
+        self._nothing = "UNS" if is_sleep else ""
+        self._values = AttributeNames(info.schema)
+        self._attributes = {a.id: a.name for c in info.schema.classes for a in c.attributes}
+        warn_about_canary(archive, info)
+
+    def add(self, record: Record) -> None:
+        segments = _segments(self._archive, record)
+        if not (series := record.item.series):
+            return
+        where = f"{record.split}/" if record.split else ""
+        name, axis = stem(record.name), series["axis"]
+        if self._parts:
+            rows = self._stages(segments, series["length"], axis)
+            self._write(f"stages/{where}{name}.csv", ["epoch", "onset", "time", "stage"], rows)
+        events = [s for s in segments if s.class_id not in self._parts]
+        columns = ["onset", "duration", "time", "event", "channels", "text"]
+        rows = (self._event(e, axis) for e in events)
+        self._write(f"events/{where}{name}.csv", [*columns, *self._attributes.values()], rows)
+
+    def _stages(
+        self, segments: list[ExportLabel], length: float, axis: dict[str, Any]
+    ) -> Iterator[list[Any]]:
+        """Yield a row for each part, with what takes up most of it."""
+        each = next(iter(self._parts.values()))
+        starts = np.arange(0, length, each)
+        most, stages = np.zeros(len(starts)), np.full(len(starts), self._nothing, object)
+        for segment in segments:
+            if segment.class_id in self._parts:
+                drop_attributes(self._archive, segment)
+                start, end = segment.data["start_ms"], segment.data["end_ms"]
+                shared = np.minimum(starts + each, end) - np.maximum(starts, start)
+                stages[shared > most] = self._names.get(segment.class_id, segment.class_id)
+                most = np.maximum(most, shared)
+        for n, (start, stage) in enumerate(zip(starts.tolist(), stages, strict=True), 1):
+            yield [n, _seconds(start), time_of_day(axis, start), stage]
+
+    def _event(self, event: ExportLabel, axis: dict[str, Any]) -> list[Any]:
+        start, end = event.data["start_ms"], event.data["end_ms"]
+        name = self._names.get(event.class_id, event.class_id)
+        row = [_seconds(start), _seconds(end - start), time_of_day(axis, start), name]
+        row += [";".join(event.data.get("channels") or ()), event.data.get("text")]
+        for id_ in self._attributes:
+            value = self._values.value(event.class_id, id_, event.attributes.get(id_))
+            row.append(json.dumps(value) if isinstance(value, bool | list) else value)
+        return row
+
+    def _write(self, name: str, columns: list[str], rows: Iterable[list[Any]]) -> None:
+        self._archive.write(name, csv_row(columns) + b"".join(map(csv_row, rows)))
+
+    def finish(self) -> None:
+        """Everything is written already."""
+
+
 # --- EDF+ --------------------------------------------------------------------------------
+
+_NOTES_IN_RECORD = 2048  # bytes, more when a single note needs it
+
+
+class _EdfWriter:
+    def __init__(self, archive: Archive, info: ExportInfo) -> None:
+        self._archive = archive
+        self._names = unique_names(info.schema.classes)
+        for id_ in info.schema.parts:
+            if stage := _STAGES.get(self._names[id_].casefold()):
+                self._names[id_] = f"Sleep stage {'?' if stage == 'UNS' else stage}"
+        warn_about_canary(archive, info)
+
+    def add(self, record: Record) -> None:
+        segments = _segments(self._archive, record)
+        if not (series := record.item.series):
+            return
+        notes = []
+        for segment in segments:
+            drop_attributes(self._archive, segment)
+            text = self._names.get(segment.class_id, segment.class_id)
+            if said := segment.data.get("text"):
+                text = f"{text}: {said}"
+            # EDF+ has a place for one channel, by the name it has in the recording.
+            if len(own := segment.data.get("channels") or ()) == 1:
+                text = f"{text}@@{own[0]}"
+            start, end = (_seconds(segment.data[k]) for k in ("start_ms", "end_ms"))
+            long = f"\x15{_seconds(segment.data['end_ms'] - segment.data['start_ms'])}"
+            text = re.sub(r"[\x00-\x1f]+", " ", text)
+            notes.append(f"+{start}{long if end > start else ''}\x14{text}\x14\0".encode())
+        name = f"{stem(record.name)}_labels.edf"
+        self._archive.write(name, _edf_of(notes, time_of_day(series["axis"], 0)))
+
+    def finish(self) -> None:
+        """Everything is written already."""
+
+
+def _edf_of(notes: list[bytes], began: str | None) -> bytes:
+    """Return an EDF+ file with annotations and nothing else. Its day is the one for no day."""
+    begin = b"+0\x14\x14\0"
+    size = max([_NOTES_IN_RECORD, *(len(begin) + len(n) + 1 for n in notes)])
+    size += size % 2
+    records = [begin]
+    for note in notes:
+        if len(records[-1]) + len(note) > size:
+            records.append(begin)
+        records[-1] += note
+    time = (began or "00:00:00")[:8].replace(":", ".")
+    fields = [
+        *(f"{'0':8}{'X X X X':80}{'Startdate X X X X':80}01.01.85{time}{512:<8}"),
+        *(f"{'EDF+C':44}{len(records):<8}{0:<8}{1:<4}{'EDF Annotations':16}{'':80}{'':8}"),
+        *(f"{-1:<8}{1:<8}{-32768:<8}{32767:<8}{'':80}{size // 2:<8}{'':32}"),
+    ]
+    return "".join(fields).encode("ascii") + b"".join(r.ljust(size, b"\0") for r in records)
 
 
 def _read_edf(source: Source) -> Iterator[ImportItem]:
@@ -451,12 +607,21 @@ def _read_edf(source: Source) -> Iterator[ImportItem]:
         yield ImportItem(
             name,
             [
-                ImportLabel(text, Kind.SEGMENT, {"start_ms": round(a, 3), "end_ms": round(b, 3)})
+                ImportLabel(
+                    name_, Kind.SEGMENT, {"start_ms": round(a, 3), "end_ms": round(b, 3)} | about
+                )
                 for (a, b), (*_, text) in zip(times, notes, strict=True)
+                for name_, about in [_on_channel(text)]
             ],
         )
     if not is_one:
         raise ValueError("there is no EDF file with annotations in it")
+
+
+def _on_channel(text: str) -> tuple[str, dict[str, Any]]:
+    """Return what a note says, and the channel it is about, if it names one."""
+    name, _, channel = text.partition("@@")
+    return name, {"channels": [channel]} if channel else {}
 
 
 register(
@@ -478,6 +643,27 @@ register(
             '    data = pandas.read_csv("walk.csv")\n'
             '    for e in events[events["item"] == "walk.csv"].itertuples():\n'
             '        part = data[data["time"].between(e.start, e.end)]'
+        ),
+    )
+)
+register(
+    Format(
+        id="parts",
+        name="Stages and events",
+        description="For a night of sleep: a table with the stage of every part, and one with the "
+        "events, in seconds and with the time of day.",
+        modalities=_SERIES,
+        kinds=_SEGMENTS,
+        writer=_PartWriter,
+        how_to_load=(
+            "stages/ has a table for each recording, with a row for each part. Classes that are\n"
+            "called like a stage of sleep have the names W, N1, N2, N3 and R. Parts without a\n"
+            "label are UNS. events/ has a row for everything else. Times are seconds from the\n"
+            "first sample, and the time of day where the recording says when it began.\n\n"
+            "    import pandas\n"
+            "    import yasa\n\n"
+            '    stages = pandas.read_csv("stages/night.csv")\n'
+            "    print(yasa.sleep_statistics(yasa.hypno_str_to_int(stages.stage), sf_hyp=1 / 30))"
         ),
     )
 )
@@ -531,6 +717,16 @@ register(
         description="The notes in EDF+ and BDF+ files, such as the stages of a night of sleep.",
         modalities=_SERIES,
         kinds=_SEGMENTS,
+        writer=_EdfWriter,
+        how_to_load=(
+            "There is a file such as night_labels.edf for each recording. It holds notes and no\n"
+            "signals, and begins at the same time of day. Classes called like a stage of sleep\n"
+            "have the texts of EDF+, such as Sleep stage N2. EDFbrowser adds them to an open\n"
+            "recording with Tools, Import annotations. In Python:\n\n"
+            "    import mne\n\n"
+            '    night = mne.io.read_raw_edf("night.edf")\n'
+            '    night.set_annotations(mne.read_annotations("night_labels.edf"))'
+        ),
         reader=_read_edf,
     )
 )

@@ -335,6 +335,12 @@ class ObjectClass(Strict):
         description="In time series, a click marks one moment, such as a heartbeat. Other classes "
         "mark stretches of time",
     )
+    part_ms: Number | None = Field(
+        None,
+        ge=100,
+        description="This class is for whole parts of a recording, each so long, such as 30000 for "
+        "the half minutes of a night. Without it, what the label schema says for all classes holds",
+    )
     description: str | None = None
     words: list[Words] = Field(
         [],
@@ -546,6 +552,79 @@ class RelationType(Strict):
     target: list[Slug] = Field([], description="Allowed target classes; empty allows any")
 
 
+class Source(Strict):
+    """A channel of a recording, or what one channel measured minus others."""
+
+    channel: Title
+    minus: list[Title] = Field(
+        [],
+        max_length=256,
+        description="What is taken away: one channel, or the mean of several. One or two must be "
+        "in the recording. Of more, such as all electrodes, those that are there count",
+    )
+
+
+class Lane(Strict):
+    """A line below the others in a recording over time, and how the signal in it is shown.
+
+    Channels are found by name. Case, spaces, the kind of signal in front (EEG F4), a common
+    reference behind (F4-Ref) and old names of electrodes (A1 for M1) make no difference.
+    """
+
+    name: Title
+    shows: Literal["line", "change", "power", "spectrogram", "rate"] = Field(
+        "line",
+        description="line: the signal. change: how fast it changes, in a second. power: how strong "
+        "the frequencies of band are over time. spectrogram: how strong each frequency of band is. "
+        "rate: beats a minute, between the moments that are labeled",
+    )
+    sources: list[Source] = Field(
+        [], description="The first that the recording has is shown. Of a rate there is none"
+    )
+    high_pass: Number | None = Field(None, gt=0, description="Hz. What is slower is taken out")
+    low_pass: Number | None = Field(None, gt=0, description="Hz. What is faster is taken out")
+    notch: Literal[50, 60] | None = Field(None, description="Hz. Hum of the mains, taken out")
+    band: tuple[Number, Number] | None = Field(
+        None, description="Hz, from and to, for power and a spectrogram"
+    )
+    unit: str | None = Field(
+        None, description="What scale counts. Signals in V, mV or µV are brought to it"
+    )
+    scale: Number | tuple[Number, Number] | None = Field(
+        None,
+        description="How much two thin lines in the lane lie apart, such as 75 for 75 µV, when its "
+        "height is twice as much around zero. Or the values at its lower and its upper edge",
+    )
+    color: Color | None = None
+    size: Number = Field(1, gt=0, le=10, description="How high it is, compared to the others")
+    classes: list[Slug] = Field(
+        [], description="For a rate, the classes whose moments are beats. Empty for all moments"
+    )
+
+    @model_validator(mode="after")
+    def _is_consistent(self) -> Self:
+        found: list[Wrong] = []
+        if self.shows == "rate":
+            self.sources = []
+        elif not self.sources:
+            found.append((("sources",), f"Choose the channel that “{self.name}” shows"))
+        if self.shows != "rate":
+            self.classes = []
+        if self.shows not in ("power", "spectrogram"):
+            self.band = None
+        if self.high_pass and self.low_pass and self.high_pass >= self.low_pass:
+            text = f"In “{self.name}” nothing is left between {self.high_pass:g} and {{:g}} Hz"
+            found.append((("low_pass",), text.format(self.low_pass)))
+        if self.band and not 0 <= self.band[0] < self.band[1]:
+            found.append((("band",), f"The band of “{self.name}” ends before it begins"))
+        if isinstance(self.scale, tuple) and self.scale[0] >= self.scale[1]:
+            found.append((("scale",), f"The scale of “{self.name}” ends before it begins"))
+        if isinstance(self.scale, int | float) and self.scale <= 0:
+            found.append((("scale",), f"The scale of “{self.name}” has to be more than zero"))
+        _raise_if_wrong("Lane", found)
+        return self
+
+
 class LabelSchema(Strict):
     """Everything an annotator can label in a project. Published versions never change."""
 
@@ -557,7 +636,13 @@ class LabelSchema(Strict):
         ge=100,
         description="How long a part is where recordings are labeled in parts of the same length, "
         "such as 30000 for the half minutes of a night. Parts next to each other with the same "
-        "class are one segment",
+        "class are one segment. It holds for every class that says nothing else",
+    )
+    lanes: list[Lane] = Field(
+        [],
+        max_length=256,
+        description="What people see of a recording over time, from top to bottom, and with which "
+        "filters. Empty for every channel as it is. Labels name the channels of the recording",
     )
 
     @model_validator(mode="before")
@@ -590,8 +675,37 @@ class LabelSchema(Strict):
                 if unknown := [c for c in getattr(relation, end) if c not in classes]:
                     text = f"“{relation.name}” joins the class “{unknown[0]}”, which does not exist"
                     found.append((("relations", i, end), text))
+        found += self._wrong_parts()
+        found += _repeated_names(self.lanes, "lanes")
+        for i, lane in enumerate(self.lanes):
+            if unknown := [c for c in lane.classes if c not in classes]:
+                text = f"“{lane.name}” counts the class “{unknown[0]}”, which does not exist"
+                found.append((("lanes", i, "classes"), text))
         _raise_if_wrong("LabelSchema", found)
         return self
+
+    @property
+    def parts(self) -> dict[str, float]:
+        """How long a part is, for each class that is for whole parts of a recording."""
+        return {
+            c.id: length
+            for c in self.markable
+            if Kind.SEGMENT in c.kinds
+            and not c.moments
+            and (length := c.part_ms or self.part_ms) is not None
+        }
+
+    def _wrong_parts(self) -> Iterator[Wrong]:
+        """Find parts of different lengths, of which people could not label one after the other."""
+        parts = self.parts
+        first = next(iter(parts), None)
+        for i, c in enumerate(self.classes):
+            if first and parts.get(c.id, parts[first]) != parts[first]:
+                text = (
+                    f"Parts of “{c.name}” are {parts[c.id] / 1000:g} s long and others "
+                    f"{parts[first] / 1000:g} s. All parts in a project have the same length"
+                )
+                yield ("classes", i, "part_ms"), text
 
     @property
     def markable(self) -> list[ObjectClass]:
