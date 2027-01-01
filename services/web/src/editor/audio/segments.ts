@@ -66,7 +66,7 @@ export const sameTimes = (a: readonly Segment[], b: readonly Segment[]): boolean
       );
     }));
 
-const shared = (a: Range, b: Range): number =>
+export const shared = (a: Range, b: Range): number =>
   Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
 /** The names that somebody else's numbered classes have among mine, by who shares most time. */

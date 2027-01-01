@@ -3,7 +3,7 @@ import { FAMILY } from "../names";
 import { isSuggestion } from "../types";
 import type { BlockLook, Colors, Lane } from "./draw";
 import type { Axis } from "./look";
-import type { Area, Segment } from "./segments";
+import { type Area, type Segment, stack } from "./segments";
 import type { TapeView } from "./tape";
 
 const FONT = `11px ${FAMILY}`;
@@ -127,6 +127,8 @@ export function drawBox(
   color: string,
   look: BlockLook,
   colors: Colors,
+  /** The line of its name, where boxes of full height have theirs beside each other. */
+  line = 0,
 ): void {
   const { left, right, top, bottom } = field.cornersOf(area);
   if (right < 0 || left > width) return;
@@ -151,7 +153,7 @@ export function drawBox(
   ctx.strokeRect(left, top, w, h);
   ctx.setLineDash([]);
   // On a small box they would hide the call. Its edges can be taken hold of all the same.
-  if (look.selected && Math.min(w, h) > SMALL)
+  if (look.selected && area.band && Math.min(w, h) > SMALL)
     for (const [x, y] of [
       [left, top],
       [right, top],
@@ -170,7 +172,7 @@ export function drawBox(
   // Above the box, or inside where there is no room above.
   const isAbove = top - 15 >= field.top;
   const x = Math.max(4, left + (isAbove ? 0 : 5));
-  const y = isAbove ? top - 8 : top + 10;
+  const y = isAbove ? top - 8 : top + 10 + line * 15;
   ctx.textBaseline = "middle";
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
@@ -193,6 +195,11 @@ export function drawBoxes(
   const { from, scale } = field.view;
   const until = from + width / scale;
   const last: (() => void)[] = [];
+  // A model of sounds says when and not how high, so these reach from the bottom to the top.
+  const full = lanes.flatMap((l) => l.segments.filter((s) => !s.band));
+  full.sort((a, b) => a.start - b.start);
+  const { rows } = stack(full);
+  const lines = new Map(full.map((s, i) => [s, rows[i]]));
   for (const lane of lanes)
     for (const segment of lane.segments) {
       const area = areaOf(segment);
@@ -204,7 +211,17 @@ export function drawBoxes(
         theirs: lane.theirs,
       };
       const draw = () =>
-        drawBox(ctx, field, width, area, segment.text || lane.name, lane.color, look, colors);
+        drawBox(
+          ctx,
+          field,
+          width,
+          area,
+          segment.text || lane.name,
+          lane.color,
+          look,
+          colors,
+          lines.get(segment),
+        );
       if (look.selected || look.hovered) last.push(draw);
       else draw();
     }

@@ -723,7 +723,8 @@ export class Wave {
     const { selected } = this.tape.session.state;
     const closest = field.closest(mine, x, y, GRIP);
     for (const segment of this.tape.selected) {
-      const sides = mine.includes(segment) && field.sidesAt(segment, x, y, grip);
+      // One without frequencies gets them from a box that is drawn over it.
+      const sides = segment.band && mine.includes(segment) && field.sidesAt(segment, x, y, grip);
       if (!sides) continue;
       const isEdge = sides.x || sides.y;
       // In the middle of a large one, a smaller one can be meant.
@@ -770,7 +771,8 @@ export class Wave {
       return;
     }
     const range: Area = segment ?? { start: from, end: from };
-    const wanted = classId ?? tape.activeClass;
+    const open = tape.withoutHeight;
+    const wanted = open && inside(open, from) ? open.label.class_id : (classId ?? tape.activeClass);
     // What is not selected is chosen with a click. A drag over it draws another one.
     const isOther = canEdit && segment && !sides && !part;
     this.drag = {

@@ -55,6 +55,7 @@ speaks, by what is said, and by what they sound like.
 ## Calls of animals and sounds of machines
 
 Calls lie over each other, so they are boxes: from when to when, and from which frequency to which.
+Add the sample **Birds in a forest** to try it with six recordings that ornithologists boxed.
 Start a project with **Animal calls**, or check **Boxes on the spectrogram** for a class of your own.
 
 1. Drag over a call on the spectrogram. Drag an edge or a corner to size the box.
@@ -82,7 +83,8 @@ pitch changes with the speed; in between it stays. Quiet recordings are made lou
 call alone, select its box and press <kbd>I</kbd>.
 
 A model can go first: [BirdNET+ and PE-A-Frame](../models.md#find-sounds-by-name) find animals and
-other sounds by the names of your classes.
+other sounds by the names of your classes. They say when, and not how high: select what they suggest
+and drag over the call, and it becomes its box.
 
 Recordings can be hours long, and have up to 384,000 samples a second. Only the part in sight is
 loaded, from the original file.

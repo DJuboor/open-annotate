@@ -191,6 +191,11 @@ function Times({ label }: { label: Label }) {
         {((end_ms - start_ms) / 1000).toFixed(3)} s
         {duration_ms != null && end_ms > duration_ms && ". It ends after the recording"}
       </p>
+      {tape?.withoutHeight?.id === label.id && (
+        <p className="text-caption text-ink-2">
+          It has no height yet. Drag over the call on the spectrogram, and this becomes its box.
+        </p>
+      )}
       {tape && segment && (
         <p className="text-caption text-ink-2">
           {small ? "Tap its name in the list" : "Hold Shift with the digit of a speaker"} to say it

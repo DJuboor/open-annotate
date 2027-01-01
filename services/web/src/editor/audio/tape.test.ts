@@ -301,3 +301,22 @@ it("goes on to give words equal shares where all have them, and takes along what
   ]);
   expect(timesOf(tape, "sound")).toEqual(["m 2500-2750", "e 2750-3000"]);
 });
+
+it("gives what a model heard the height of the box that is drawn over it, and the next is new", async () => {
+  const heard = {
+    ...{ id: "l1", class_id: "owl", kind: "segment", attributes: {}, source: "model" },
+    data: { start_ms: 1000, end_ms: 6000 },
+  } as unknown as Label;
+  const of = (id: string) => ({ id, name: id, color: "#D55E00", kinds: ["segment"], bands: true });
+  const { session, tape, said } = await open([heard], { classes: [of("wren"), of("owl")] });
+  const band = { low: 300, high: 900 };
+  tape.add({ start: 8000, end: 9000, band }, "owl"); // nothing is selected
+  expect(said()).toEqual(["owl 1000-6000", "owl 8000-9000"]);
+  session.select(["l1"]);
+  tape.add({ start: 1500, end: 2500, band }, "owl");
+  expect(said()).toEqual(["owl 1500-2500", "owl 8000-9000"]);
+  expect(tape.segments[0]!.band).toEqual(band);
+  expect(isSuggestion(tape.segments[0]!.label)).toBe(false);
+  tape.add({ start: 4000, end: 5000, band }); // the other call that the model heard there
+  expect(said()).toEqual(["owl 1500-2500", "owl 4000-5000", "owl 8000-9000"]);
+});

@@ -35,6 +35,7 @@ import {
   sameVoices,
   segmentsIn,
   segmentsOf,
+  shared,
   splitText,
   tagsIn,
   uncovered,
@@ -283,6 +284,12 @@ export class Tape {
   /** Whether labels of a class are boxes on the spectrogram. */
   isBox(classId: string | undefined): boolean {
     return !this.parts && !!this.classes.find((c) => c.id === classId)?.bands;
+  }
+  /** The selected stretch of a class with boxes, when nobody said yet how high it is. */
+  get withoutHeight(): Segment | undefined {
+    const [segment, more] = this.selected;
+    const isOpen = segment && !more && !segment.band && this.isBox(segment.label.class_id);
+    return isOpen && !this.session.state.readOnly ? segment : undefined;
   }
   get hasBoxes(): boolean {
     return this.classes.some((c) => c.bands);
@@ -1050,6 +1057,12 @@ export class Tape {
 
   add(area: Area, classId = this.activeClass): Segment | null {
     if (!classId || this.session.state.readOnly) return null;
+    const open = this.withoutHeight;
+    if (area.band && open?.label.class_id === classId && shared(area, open)) {
+      this.setTimes(open, area);
+      this.session.store.setState({ activeClass: classId }); // the next call is often like it
+      return this.byId(open.id)!;
+    }
     const band = area.band ?? (this.isBox(classId) ? this.likelyBand(classId) : undefined);
     const data = this.dataOf({ ...this.inUpper(area, classId), band });
     if (!this.isLongEnough(data, classId)) return null;
