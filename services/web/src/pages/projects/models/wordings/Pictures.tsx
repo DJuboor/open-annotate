@@ -67,7 +67,7 @@ function Marks({ picture, drawn: { marks, missed } }: { picture: Picture; drawn:
         </g>
       ))}
       {marks.map(({ box: [x, y, width, height], color, name, confidence }) => (
-        <g key={`${name} ${x} ${y} ${width} ${confidence}`}>
+        <g key={`${name} ${color} ${x} ${y} ${width} ${confidence}`}>
           <rect {...{ x, y, width, height }} stroke="#000" strokeOpacity={0.4} strokeWidth={4} />
           <rect {...{ x, y, width, height }} stroke={color} strokeWidth={2.25} />
         </g>
@@ -222,7 +222,7 @@ export function Large({
         <Marks picture={picture} drawn={what} />
         {named.map(({ box: [x, y], name, color, confidence }) => (
           <span
-            key={`${name} ${x} ${y} ${confidence}`}
+            key={`${name} ${color} ${x} ${y} ${confidence}`}
             className="num absolute flex max-w-48 items-center gap-1.5 rounded-xs bg-black/75 px-1.5 py-0.5 font-[560] text-micro text-white"
             style={{
               left: `${(x / picture.width) * 100}%`,

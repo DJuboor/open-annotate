@@ -224,7 +224,7 @@ function Verdict({
   const left = judged && work(judged);
   return (
     <p className={cn(COLUMNS, "num min-h-7 text-ink-3 text-small")}>
-      <span className="truncate pl-2">
+      <span className="text-pretty pl-2">
         {judged && pictures === reporting ? (
           <>
             In the other {reporting}
