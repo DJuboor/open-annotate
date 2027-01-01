@@ -49,7 +49,6 @@ transformers.logging.disable_progress_bar()
 log = logging.getLogger("openannotate_ml")
 SHAPES = ("mask", "polygon", "bbox")
 _LONGEST_TRACK = 1000  # frames per request
-_WORDS_OF_A_NAME = 12  # a longer description is an instruction for people
 
 # Which model does each task, and what the task takes and gives.
 TASKS: dict[str, tuple[str, list[str], list[str]]] = {
@@ -176,7 +175,7 @@ class ModelServer:
         if request.model:
             return self._detect_as_trained(request, request.model)
         classes = request.classes or [ClassHint(id="", name=request.prompt.text or "")]
-        names = [_name_of(c) for c in classes]
+        names = [c.name for c in classes]  # the description is an instruction for people
         if not any(name.strip() for name in names):
             raise HTTPException(422, "Say what to look for: choose classes or write it down.")
         item, frame = request.item, request.prompt.frame
@@ -470,12 +469,6 @@ class Trainer(Trainings):
 def _kinds_of_found(can_outline: bool) -> list[str]:
     """Return what labels of found objects can be. Finding gives boxes; outlines take a model."""
     return TASKS["detect"][2] if can_outline else ["bbox"]
-
-
-def _name_of(hint: ClassHint) -> str:
-    """Return the words that describe a class to the detector."""
-    description = (hint.description or "").strip()
-    return description if 0 < len(description.split()) <= _WORDS_OF_A_NAME else hint.name
 
 
 def what_to_return(classes: Sequence[ClassHint], able: Sequence[str]) -> tuple[str, str]:

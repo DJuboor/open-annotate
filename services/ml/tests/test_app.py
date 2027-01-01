@@ -10,6 +10,8 @@ import pypdfium2
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
+from openannotate_ml.detect import Detector
+
 BOX = {"box": [20, 20, 60, 50]}
 
 
@@ -94,6 +96,15 @@ def test_objects_are_found_by_name(start, picture, contract, kind):
     for label in answer["labels"]:
         assert label["kind"] == kind
         contract.parse_payload(contract.Kind(kind), label["data"])
+
+
+def test_the_detector_gets_names_and_no_instructions(start, picture, monkeypatch):
+    """Given a class with a short instruction for people, the detector looks for its name."""
+    asked = []
+    monkeypatch.setattr(Detector, "__call__", lambda _, __, names, *___: asked.append(names) or [])
+    classes = named("bbox", description="Cars, vans and SUVs that carry people.")
+    ask(start(), "detect", picture, classes=classes)
+    assert asked == [["cat"]]
 
 
 @pytest.mark.parametrize("kind", ["bbox", "polygon", "mask"])
