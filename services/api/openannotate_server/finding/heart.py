@@ -144,6 +144,6 @@ async def find(job: Running) -> dict[str, Any]:
     except Unreachable as exc:
         raise Temporary(str(exc)) from exc
     return {
-        "labels": [label.model_dump(mode="json") for label in labels],
+        "labels": [label.model_dump(mode="json", exclude={"id"}) for label in labels],
         "seconds": round(time.monotonic() - began, 2),
     }
