@@ -57,9 +57,11 @@ async def get_example_item(
         int, Query(ge=0, le=2, description="Only a chat with at least this many responses")
     ] = 0,
     context: Annotated[bool, Query(description="Only a chat with context documents")] = False,
+    rubric: Annotated[bool, Query(description="Only a chat with criteria of its own")] = False,
 ) -> ItemView | None:
     """Return an item to try a label schema on: the newest one, or without any that of a sample."""
-    needed = [f"$.responses[{responses - 1}]"] * bool(responses) + ["$.context[0]"] * context
+    needed = [f"$.responses[{responses - 1}]"] * bool(responses)
+    needed += ["$.context[0]"] * context + ["$.rubric[0]"] * rubric
     query = (
         select(Item.id)
         .join(Dataset, Dataset.id == Item.dataset_id)
@@ -79,7 +81,7 @@ async def get_example_item(
         query = query.join(Task, Task.item_id == Item.id).where(Task.project_id == project_id)
     if found := await db.scalar(query.offset(skip)) or await db.scalar(query):
         return await item_view(db, found, None)
-    if dataset_id or project_id:
+    if dataset_id or project_id or rubric:  # no sample has criteria
         return None
     return await run_in_threadpool(_from_samples, modality, responses, context)
 

@@ -410,6 +410,11 @@ class Question(Strict):
         description="What people write is a better answer than that of the model, to train models "
         "with, and not a remark about it",
     )
+    show_points: bool = Field(
+        False,
+        description="Say what each criterion of the item counts, and the score so far. Without it "
+        "people only see which ones count against a response, so that points do not steer them",
+    )
     show_if: ShowIf | None = None
 
     @model_validator(mode="after")
@@ -422,6 +427,10 @@ class Question(Strict):
             self.min = self.max = None
         if self.scope != "message":
             self.stop_after = []
+        if self.scope == "criterion":
+            self.weight = None  # each of them has points of its own
+        else:
+            self.show_points = False
         found = list(_wrong_options(self))
         if self.type in ("ranking", "preference") and self.scope != "item":
             text = f"“{self.title}” compares responses, so ask it once about the whole item"
@@ -985,7 +994,11 @@ class Criterion(BaseModel):
     points: Number = Field(
         1, description="What a response gets for meeting it. Below zero, it loses them"
     )
-    tags: list[str] = Field([], description="Criteria with the same first tag stand together")
+    tags: list[str] = Field(
+        [],
+        description="Those with the same first tag stand together, or with the same axis, as "
+        "HealthBench calls it",
+    )
 
 
 class TurnResponse(BaseModel):

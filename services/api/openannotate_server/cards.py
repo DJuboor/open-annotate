@@ -134,7 +134,7 @@ def statements(labels: Sequence[Any], schema: LabelSchema) -> Iterator[tuple[str
     # The name of a class that is not there would read as if it were.
     about_classes = class_lists(schema)
     for q in schema.questions:
-        if q.id in about_classes:
+        if q.id in about_classes or q.scope == "criterion":  # one of many, each in its own words
             continue
         for a in labels:
             if a.kind != Kind.ANSWER or a.class_id != q.id:

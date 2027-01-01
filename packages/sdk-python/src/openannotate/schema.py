@@ -99,7 +99,8 @@ class Question(_Part):
     """Something to answer about an item. With options people choose one of them.
 
     Set type for other answers: multiselect, boolean, rating, number, text, ranking, preference.
-    Set scope to "message", "response" or "context" to ask about each part of a chat.
+    Set scope to "message", "response" or "context" to ask about each part of a chat, or to
+    "criterion" to ask about each criterion that came with it.
 
     >>> oa.Question("Is it urgent?", type="boolean", required=False).type
     'boolean'
@@ -110,7 +111,7 @@ class Question(_Part):
     type: Literal[
         "select", "multiselect", "boolean", "rating", "number", "text", "ranking", "preference"
     ] = "select"
-    scope: Literal["item", "message", "response", "context"] = "item"
+    scope: Literal["item", "message", "response", "context", "criterion"] = "item"
     options: list[Option] = []
     required: bool = True
     help: str | None = None

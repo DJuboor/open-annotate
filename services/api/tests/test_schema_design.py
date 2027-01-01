@@ -77,6 +77,9 @@ async def test_example_has_the_parts_that_questions_are_about(world: World):
     assert not (await ada.get(path))["content"].get("responses")
     assert len((await ada.get(f"{path}&responses=1"))["content"]["responses"]) == 1
     assert len((await ada.get(f"{path}&responses=2"))["content"]["responses"]) >= 2
+    assert await ada.get(f"{path}&rubric=true") is None, "no sample has one"
+    await world.dataset(said | {"rubric": [{"id": "c1", "criterion": "Says hello"}]}, said)
+    assert (await ada.get(f"{path}&rubric=true"))["content"]["rubric"][0]["id"] == "c1"
 
 
 async def test_code_can_be_read_back(world: World):

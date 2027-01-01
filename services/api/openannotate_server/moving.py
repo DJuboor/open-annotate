@@ -309,7 +309,8 @@ class _NewQuestion:
         self.count += 1
         self.is_typed |= label.is_typed or False
         self.is_choice |= label.is_typed is False
-        self.parts[str(label.data.get("target") or "item").partition("/")[0]] += 1
+        place = str(label.data.get("target") or "item")
+        self.parts["criteria" if "criteria/" in place else place.partition("/")[0]] += 1
         if isinstance(value, list) and value and isinstance(value[0], list):
             self.kinds.add("groups")
             return
@@ -326,6 +327,7 @@ class _NewQuestion:
         """Return the question these are answers to."""
         words = self.name.replace("_", " ").replace("-", " ").strip()
         scope = {"responses": "response", "messages": "message", "context": "context"}
+        scope["criteria"] = "criterion"
         found: dict[str, Any] = {
             "id": unique_slug(self.name, taken, "question"),
             "title": (words[:1].upper() + words[1:]) or "Question",

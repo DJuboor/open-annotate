@@ -1,0 +1,14 @@
+id: prompt-rubric
+name: Rubric of each prompt
+description: >-
+  Every prompt brings its own criteria, as in HealthBench and in rubrics for training with rewards.
+  People say for each criterion which of the responses meet it. The criteria come with your data, in
+  a field called rubric, each with its points.
+modality: chat
+label_schema:
+  questions:
+    - id: met
+      title: Does the response do this?
+      type: boolean
+      scope: criterion
+      required: true

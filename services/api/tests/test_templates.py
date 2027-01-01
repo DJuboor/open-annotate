@@ -39,6 +39,7 @@ EXPECTED = {
     "pairwise-preference",
     "chat-quality",
     "rubric-grading",
+    "prompt-rubric",
     "safety-review",
     "retrieval-groundedness",
     "agent-trace",
