@@ -28,7 +28,7 @@ from openannotate_server.auth import Caller
 from openannotate_server.batches import FILL, fill_batch
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.db import engine, session
-from openannotate_server.items import ItemIn, add_items, media_type_of
+from openannotate_server.items import BesideIn, ItemIn, add_items, media_type_of
 from openannotate_server.label_imports import Importer, NewLabel, Problems
 from openannotate_server.labels import LabelSchema, Modality
 from openannotate_server.models import (
@@ -62,6 +62,7 @@ IDS = (
     "voices",
     "heartbeats",
     "lidar",
+    "robot",
     "organs",
     "questions",
     "rhythms",
@@ -81,11 +82,19 @@ class FileSource(In):
     changes: str
 
 
+class Camera(In):
+    """A video of a sample that is shown beside a recording."""
+
+    name: str
+    file: str
+
+
 class SampleItem(In):
     """Something to label, with the right labels and what a model suggested."""
 
     key: str
     file: str | None = None
+    beside: list[Camera] = []
     content: dict[str, Any] | None = None
     metadata: dict[str, Any] = {}
     said: str | None = Field(None, description="What our model writes down for it. Saves minutes")
@@ -276,17 +285,22 @@ def _key(key: str, copy: int) -> str:
 
 async def _rows(chosen: Sample, sample_id: str, dataset: Dataset) -> list[ItemIn]:
     """Store the files of a sample with those of its dataset, and return its items."""
+
+    async def stored(name: str) -> str:
+        key = upload_key(dataset.org_id, dataset.id, filename=name)
+        media_type = media_type_of(name) or "application/octet-stream"
+        await store_file(key, file_of(sample_id, name), media_type)
+        return f"upload://{key}"
+
     rows = []
     for item in chosen.items:
-        uri, metadata = None, dict(item.metadata)
-        if item.file:
-            key = upload_key(dataset.org_id, dataset.id, filename=item.file)
-            media_type = media_type_of(item.file) or "application/octet-stream"
-            await store_file(key, file_of(sample_id, item.file), media_type)
-            uri = f"upload://{key}"
+        metadata = dict(item.metadata)
+        uri = await stored(item.file) if item.file else None
+        beside = [BesideIn(name=b.name, uri=await stored(b.file)) for b in item.beside]
         if item.source:
             metadata |= item.source.model_dump(exclude={"changes"})
-        rows.append(ItemIn(key=item.key, uri=uri, content=item.content, metadata=metadata))
+        about = {"content": item.content, "metadata": metadata, "beside": beside}
+        rows.append(ItemIn(key=item.key, uri=uri, modality=chosen.modality, **about))
     return rows
 
 

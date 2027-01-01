@@ -18,7 +18,10 @@ from openannotate_server.storage import own
 from openannotate_server.tasklist import is_disputed, is_settled
 from tests.world import Visitor, World
 
-FREE = {"CC0-1.0", "Public domain", "CC-BY-4.0", "ODC-BY-1.0", "CDLA-Permissive-1.0"}
+FREE = {
+    *("CC0-1.0", "Public domain", "CC-BY-4.0", "ODC-BY-1.0"),
+    *("CDLA-Permissive-1.0", "Apache-2.0"),
+}
 PASSWORD = "a long demo password"
 NOTHING = {"questions": [{"id": "ok", "title": "OK?", "type": "boolean"}]}
 
@@ -37,6 +40,7 @@ def test_a_sample_is_complete(sample_id: str):
             assert item.source.license in FREE, item.key
             assert all((item.source.page, item.source.author, item.source.changes)), item.key
     files = [*chosen.pictures(), *(i.file for i in chosen.items if i.file)]
+    files += [camera.file for item in chosen.items for camera in item.beside]
     there = [p.name for p in (samples.FOLDER / sample_id).iterdir()]
     if "files.zip" in there:
         there.remove("files.zip")
@@ -62,7 +66,7 @@ def test_an_open_conversation_can_be_held_without_a_model():
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
-    assert size < 40_000_000
+    assert size < 42_000_000
 
 
 async def test_the_public_site_shows_samples_as_the_server_sends_them():
@@ -125,6 +129,24 @@ async def test_add_samples_once(world: World):
         states = select(Item.state, func.count()).join(Task).join(Project)
         states = states.where(Project.org_id == world.org.id).group_by(Item.state)
         assert [state for state, _ in await reader.execute(states)] == ["ready"]
+
+
+async def test_a_sample_with_cameras(world: World):
+    """Given the robot, its episodes come with both videos, and know how to go back to LeRobot."""
+    owner = await world.person("owner")
+    job = await owner.post(f"/orgs/{world.org.id}/samples", {"sample_ids": ["robot"]}, expect=202)
+    await world.run_jobs()
+    project_id = (await owner.get(f"/jobs/{job['id']}"))["result"]["projects"]["robot"]
+    task = await owner.post(f"/projects/{project_id}/next", {"stage": "annotate"})
+    assert [(b["name"], b["fps"], b["error"]) for b in task["item"]["beside"]] == [
+        ("side", 30, None),
+        ("up", 30, None),
+    ]
+    assert task["project"]["workflow"]["shown_fields"] == ["task"]
+    body = {"name": "All", "format": "lerobot", "options": {"states": ["todo"]}}
+    export = await owner.post(f"/projects/{project_id}/exports", body, expect=202)
+    await world.run_jobs()
+    assert (await owner.get(f"/jobs/{export['job']['id']}"))["state"] == "succeeded"
 
 
 async def test_a_sample_with_a_zip(world: World):

@@ -1,0 +1,232 @@
+# From the dataset lerobot/svla_so101_pickplace on the Hugging Face Hub, whose card names the license
+# Apache-2.0, read on 2027-01-01: https://huggingface.co/datasets/lerobot/svla_so101_pickplace. These are
+# its episodes 0, 3, 30, 41 and 46. The .parquet files are what OpenAnnotate makes of an episode when it
+# reads such a dataset. The subtasks were cut where the arm begins to move, the gripper begins to close,
+# the arm lifts, the gripper opens and has closed again, and then compared with the pictures.
+name: A robot picks up a brick
+summary: Five short episodes of a robot arm with two cameras and the position of every joint. Cut them into subtasks.
+modality: series
+instructions: |
+  Five times, a robot arm picks up a brick and puts it into a box. Cut each episode into its **subtasks**, so that a robot can learn what every part of the movement is for.
+
+  1. Press **Space** and watch. The blue line is what a joint was told to do, the dark one what it did.
+  2. When the next subtask begins, press **N** and give it a name. A number takes a name that was used before.
+  3. Answer both questions and submit.
+
+  | Subtask | Begins when |
+  | --- | --- |
+  | wait | The episode begins |
+  | reach for the brick | The arm begins to move |
+  | close the gripper | The gripper begins to close |
+  | carry it to the box | The arm lifts the brick |
+  | let it go | The gripper opens above the box |
+  | go back | The gripper is closed again |
+label_schema:
+  classes:
+  - id: subtask
+    name: Subtask
+    color: '#0072B2'
+    kinds:
+    - segment
+    description: 'One step in a few words, as you would tell it to somebody who stands next to you: reach for the
+      brick, close the gripper, lift the brick. It lasts until the next one begins.'
+  - id: mistake
+    name: Mistake
+    color: '#D55E00'
+    kinds:
+    - segment
+    description: 'From where it goes wrong until the robot is back on track: a grasp that slips, a collision, a
+      detour.'
+  - id: contact
+    name: Contact
+    color: '#009E73'
+    kinds:
+    - segment
+    moments: true
+    description: The moment in which something is touched, taken or let go.
+  questions:
+  - id: success
+    title: Did the robot do its task?
+    type: boolean
+    required: true
+    help: Only what is done at the end counts. Help by a person is no success.
+  - id: problem
+    title: What went wrong?
+    type: multiselect
+    show_if:
+      field: success
+      any_of:
+      - false
+    options:
+    - id: missed
+      name: Missed or dropped it
+    - id: wrong_place
+      name: Put it in the wrong place
+    - id: wrong_object
+      name: Took the wrong thing
+    - id: collision
+      name: Hit something
+    - id: unfinished
+      name: The recording ended too early
+    - id: other
+      name: Something else
+  - id: keep
+    title: Should a robot learn from it?
+    type: boolean
+    required: true
+    help: No, if the movement is hesitant, takes detours, or a camera does not show what happens. When you export
+      to LeRobot, these episodes can be left out.
+workflow:
+  review_percent: 0
+  min_agreement: 1
+  gold_percent: 5
+  shown_fields:
+  - task
+suggested_by: Sample suggestions
+items:
+- key: episode-00.parquet
+  file: episode-00.parquet
+  metadata: {task: pink lego brick into the transparent box, robot: so100_follower, episode: 0}
+  beside:
+  - {name: side, file: episode-00-side.mp4}
+  - {name: up, file: episode-00-up.mp4}
+  labels:
+  - {id: 5b402ef7-14ee-5d62-b29e-1e329c07fd25, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 3100,
+      text: wait}}
+  - {id: 93c68e75-2689-5bad-9827-27c15e249436, class_id: subtask, kind: segment, data: {start_ms: 3100, end_ms: 5567,
+      text: reach for the brick}}
+  - {id: d13c6660-2389-588a-accf-3112c3e23023, class_id: subtask, kind: segment, data: {start_ms: 5567, end_ms: 5967,
+      text: close the gripper}}
+  - {id: da11b0db-cb8c-5721-9d6c-0bc3b48cb807, class_id: subtask, kind: segment, data: {start_ms: 5967, end_ms: 7433,
+      text: carry it to the box}}
+  - {id: 7c6774ae-a659-5adf-b077-f38b6bab5f3c, class_id: subtask, kind: segment, data: {start_ms: 7433, end_ms: 7900,
+      text: let it go}}
+  - {id: 4e403c8b-0a70-5a8a-9015-f01cc547a328, class_id: subtask, kind: segment, data: {start_ms: 7900, end_ms: 10100,
+      text: go back}}
+  - {id: 7198a19b-17fe-5d7b-8b1a-bb0a81314794, class_id: success, kind: answer, data: {value: true}}
+  - {id: 357ddd37-921d-5e11-9761-d89140d73da3, class_id: keep, kind: answer, data: {value: true}}
+  gold: false
+  suggestions:
+  - {id: aae3d928-6770-55aa-94d3-354c7a472a8c, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 3100,
+      text: wait}, confidence: 0.9}
+  - {id: 89805fd7-0132-5ddb-830b-97bbe829d9b7, class_id: subtask, kind: segment, data: {start_ms: 3100, end_ms: 5567,
+      text: reach for the brick}, confidence: 0.9}
+  - {id: de415c13-89ce-57b1-a42c-e43a8bb8a2ba, class_id: subtask, kind: segment, data: {start_ms: 5567, end_ms: 5967,
+      text: close the gripper}, confidence: 0.9}
+  - {id: c8cb9db7-f621-559a-9faf-c435dd5ba8cf, class_id: subtask, kind: segment, data: {start_ms: 5967, end_ms: 7433,
+      text: carry it to the box}, confidence: 0.9}
+  - {id: b5355db6-41b5-5f99-bd73-0f12857c1feb, class_id: subtask, kind: segment, data: {start_ms: 7433, end_ms: 7900,
+      text: let it go}, confidence: 0.9}
+  - {id: 8b2c71b9-a0b5-5f3b-b02a-d2045bb6f5c4, class_id: subtask, kind: segment, data: {start_ms: 7900, end_ms: 10100,
+      text: go back}, confidence: 0.9}
+  source: &id001
+    page: https://huggingface.co/datasets/lerobot/svla_so101_pickplace
+    author: The LeRobot team at Hugging Face
+    license: Apache-2.0
+    changes: Five of its 50 episodes, each in files of its own. The videos are compressed more. The subtasks are
+      ours.
+- key: episode-03.parquet
+  file: episode-03.parquet
+  metadata: {task: pink lego brick into the transparent box, robot: so100_follower, episode: 3}
+  beside:
+  - {name: side, file: episode-03-side.mp4}
+  - {name: up, file: episode-03-up.mp4}
+  labels:
+  - {id: b8761be5-627a-562a-aec3-a09d2120f474, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 467,
+      text: wait}}
+  - {id: b2702fe9-0a18-570e-9e86-2e8c3c1a1b75, class_id: subtask, kind: segment, data: {start_ms: 467, end_ms: 2200,
+      text: reach for the brick}}
+  - {id: c03ce72a-4d1b-5ae6-a86a-0aa5793e46fd, class_id: subtask, kind: segment, data: {start_ms: 2200, end_ms: 2500,
+      text: close the gripper}}
+  - {id: e23029cc-70cd-5965-bb17-54e5e35eb52a, class_id: subtask, kind: segment, data: {start_ms: 2500, end_ms: 3767,
+      text: carry it to the box}}
+  - {id: 26e8307d-592b-5e13-809a-392fd62aea71, class_id: subtask, kind: segment, data: {start_ms: 3767, end_ms: 4167,
+      text: let it go}}
+  - {id: 51a1c1eb-15ba-5823-85ce-ef59660e003f, class_id: subtask, kind: segment, data: {start_ms: 4167, end_ms: 6100,
+      text: go back}}
+  - {id: 5baf56df-5a72-52e0-a6f8-05fb1d6c1a55, class_id: success, kind: answer, data: {value: true}}
+  - {id: 2e005e1e-c67e-5e74-aabb-fa00d4ee3ba7, class_id: keep, kind: answer, data: {value: true}}
+  gold: false
+  source: *id001
+- key: episode-30.parquet
+  file: episode-30.parquet
+  metadata: {task: pink lego brick into the transparent box, robot: so100_follower, episode: 30}
+  beside:
+  - {name: side, file: episode-30-side.mp4}
+  - {name: up, file: episode-30-up.mp4}
+  labels:
+  - {id: 702c1f44-be82-50f2-b63e-021857c7078d, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 1233,
+      text: wait}}
+  - {id: e242a57a-7b9b-585c-aeae-9a5a4a132d04, class_id: subtask, kind: segment, data: {start_ms: 1233, end_ms: 4267,
+      text: reach for the brick}}
+  - {id: b52d7369-65a7-54b4-9d9b-306702727c47, class_id: subtask, kind: segment, data: {start_ms: 4267, end_ms: 4733,
+      text: close the gripper}}
+  - {id: 3fdbdee9-96d3-5a18-b780-2100e8292d80, class_id: subtask, kind: segment, data: {start_ms: 4733, end_ms: 6567,
+      text: carry it to the box}}
+  - {id: bb69b5f7-3bc7-5b9c-8ce4-0dd0808b0c28, class_id: subtask, kind: segment, data: {start_ms: 6567, end_ms: 7000,
+      text: let it go}}
+  - {id: d7d92dce-c483-5dc6-94f6-47a24338962f, class_id: subtask, kind: segment, data: {start_ms: 7000, end_ms: 9600,
+      text: go back}}
+  - {id: eefa7746-df52-530d-bfc4-690dd57635fa, class_id: success, kind: answer, data: {value: true}}
+  - {id: 00ef75e6-79a4-51ed-a300-585884975394, class_id: keep, kind: answer, data: {value: true}}
+  gold: true
+  source: *id001
+- key: episode-41.parquet
+  file: episode-41.parquet
+  metadata: {task: pink lego brick into the transparent box, robot: so100_follower, episode: 41}
+  beside:
+  - {name: side, file: episode-41-side.mp4}
+  - {name: up, file: episode-41-up.mp4}
+  labels:
+  - {id: 02ce1b20-fd81-5b6f-9466-095f0db7b17d, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 867,
+      text: wait}}
+  - {id: f8575319-f1db-5714-ad81-6a3ffdebb98d, class_id: subtask, kind: segment, data: {start_ms: 867, end_ms: 4833,
+      text: reach for the brick}}
+  - {id: 32cbe500-bd4c-520f-88e1-7a1be05a2e33, class_id: subtask, kind: segment, data: {start_ms: 4833, end_ms: 5200,
+      text: close the gripper}}
+  - {id: 28d89218-f9fd-5ee2-998b-729d6d3f74ec, class_id: subtask, kind: segment, data: {start_ms: 5200, end_ms: 7267,
+      text: carry it to the box}}
+  - {id: 4172166e-d99b-5f10-8268-655adb627c25, class_id: subtask, kind: segment, data: {start_ms: 7267, end_ms: 7633,
+      text: let it go}}
+  - {id: 3a117fc1-308b-5066-b36c-fb821367e57e, class_id: subtask, kind: segment, data: {start_ms: 7633, end_ms: 10200,
+      text: go back}}
+  - {id: 3904156d-734b-5157-9bf0-3163c830f2f1, class_id: success, kind: answer, data: {value: true}}
+  - {id: 046d8e93-b49d-50f8-b565-c03ef4ee2fc1, class_id: keep, kind: answer, data: {value: true}}
+  gold: false
+  suggestions:
+  - {id: ab017ecc-d7a0-5a9a-83ad-0eee6ad082b2, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 867,
+      text: wait}, confidence: 0.9}
+  - {id: 1a5d7193-8d59-58a9-aadb-68bdd43a08f7, class_id: subtask, kind: segment, data: {start_ms: 867, end_ms: 4833,
+      text: reach for the brick}, confidence: 0.9}
+  - {id: 5c939d98-54e7-5634-9a73-332ddbe17900, class_id: subtask, kind: segment, data: {start_ms: 4833, end_ms: 5200,
+      text: close the gripper}, confidence: 0.9}
+  - {id: 00591249-c4ec-5aba-9a0b-131b38a77c65, class_id: subtask, kind: segment, data: {start_ms: 5200, end_ms: 7267,
+      text: carry it to the box}, confidence: 0.9}
+  - {id: ac3a5dce-9926-5969-abb5-3fa56cb50296, class_id: subtask, kind: segment, data: {start_ms: 7267, end_ms: 7633,
+      text: let it go}, confidence: 0.9}
+  - {id: ab434767-6ebc-59be-be06-02de933b7c78, class_id: subtask, kind: segment, data: {start_ms: 7633, end_ms: 10200,
+      text: go back}, confidence: 0.9}
+  source: *id001
+- key: episode-46.parquet
+  file: episode-46.parquet
+  metadata: {task: pink lego brick into the transparent box, robot: so100_follower, episode: 46}
+  beside:
+  - {name: side, file: episode-46-side.mp4}
+  - {name: up, file: episode-46-up.mp4}
+  labels:
+  - {id: 6a9fcd66-ed3d-5d08-9aab-fbe461e91005, class_id: subtask, kind: segment, data: {start_ms: 0, end_ms: 2033,
+      text: wait}}
+  - {id: 9948a810-1a7d-52f0-815c-4aca40fae71b, class_id: subtask, kind: segment, data: {start_ms: 2033, end_ms: 5167,
+      text: reach for the brick}}
+  - {id: 050d5c28-da67-5429-8b3c-eb7d94a5ac8b, class_id: subtask, kind: segment, data: {start_ms: 5167, end_ms: 5467,
+      text: close the gripper}}
+  - {id: 1aab57d4-7ef7-5161-a98d-b14718a20c2f, class_id: subtask, kind: segment, data: {start_ms: 5467, end_ms: 7600,
+      text: carry it to the box}}
+  - {id: e6b7922e-da89-5242-aed1-c0d2efcc19ea, class_id: subtask, kind: segment, data: {start_ms: 7600, end_ms: 7967,
+      text: let it go}}
+  - {id: de42047b-ded8-5517-9316-8695dc1fd1ac, class_id: subtask, kind: segment, data: {start_ms: 7967, end_ms: 10100,
+      text: go back}}
+  - {id: 1cd47210-6ef9-5b23-b6a7-0c789e3623f7, class_id: success, kind: answer, data: {value: true}}
+  - {id: 2c0af4a9-2819-5e43-8584-565e2e1bdfbc, class_id: keep, kind: answer, data: {value: true}}
+  gold: true
+  source: *id001

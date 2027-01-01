@@ -134,6 +134,7 @@ _PLANS = {
     "voices": _Plan(10, 10, 3, 480, due_in=3),
     "heartbeats": _Plan(9, 16, 2, 600, due_in=6),
     "lidar": _Plan(12, 17, 2, 900, due_in=7),
+    "robot": _Plan(10, 18, 2, 90, due_in=14),
     "organs": _Plan(14, 18, 2, 1500, due_in=11),
     "questions": _Plan(2, 19, 3, 4, left=96, due_in=3, on_pages=True, last_review=11),
     "rhythms": _Plan(12, 20, 3, 12, left=24, due_in=10, on_pages=True, last_review=16),
