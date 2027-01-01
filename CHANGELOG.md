@@ -58,6 +58,15 @@ Versioning](https://semver.org).
   limit of its own for how sure a model has to be.
 - Fixed: the detector of the model server got the description of a class in place of its name, and
   found less.
+- **Check objects** shows everything a model found of one class as small pictures on one page, from
+  all pictures of the project, the least sure first. One key each says right, wrong or another class,
+  and <kbd>Enter</kbd> says that the rest of the page is right. On a phone, a tap is enough. Whoever
+  opens a picture next starts from that, and another run of a model leaves it alone.
+- That page says how good the model is at each class: how many of its objects are right and how many
+  of those that are there it found, each with a range, or how many more it takes to say. Once a model
+  reaches the goal you set, one button finishes the pictures that are left, and another one opens
+  them again. At least 5 of 100 still go to people who see no suggestions. In the JSON Lines export,
+  `finished_by` names what was finished this way.
 - **Can this model judge for you?** on the Models page shows, for each question, how often people
   agree with each other, how often the model agrees with them, and what its share of yes becomes
   when its errors are taken out.
@@ -71,6 +80,11 @@ Versioning](https://semver.org).
   answered, without names, and a text that says how each number was computed.
 - Agreement says on how many tasks somebody started from suggestions of a model, and how much people
   agree on the others.
+- **One answer from everybody.** Where several people answer the same questions, **Agreement** says
+  what all of them together say, with more weight for those who are more often right about an answer.
+  You see how many final answers that would change and how many waiting tasks it would settle, with
+  examples. One button uses what is sure enough, **Undo** takes it back, and what a reviewer decided
+  stays. **People** says for each person how often they answer what everybody together says.
 - Ticking nothing in a question with several options is an answer now: two people who both tick
   nothing agree, and votes in a table of answers count them. Each task weighs the same in agreement,
   however many people labeled it, and people who were asked later because others disagreed do not
