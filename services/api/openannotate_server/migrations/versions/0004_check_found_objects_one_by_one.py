@@ -7,7 +7,7 @@ Follows: 0003
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
-from sqlalchemy.dialects import postgresql
+
 revision = '0004'
 down_revision = '0003'
 branch_labels = None
