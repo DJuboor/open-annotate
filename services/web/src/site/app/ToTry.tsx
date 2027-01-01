@@ -13,6 +13,7 @@ const TO_TRY: [title: string, project: string, page: string][] = [
   ["Outline organs in a CT scan", "Organs in CT scans", "label"],
   ["Fit boxes in a 3D scan", "Street in 3D", "label"],
   ["Compare two answers", "Assistant answers", "label"],
+  ["Talk with two models", "Talk with the new assistant", "label"],
   ["Judge the steps of an agent", "Agent runs", "label"],
 ];
 

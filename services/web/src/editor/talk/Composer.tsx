@@ -1,14 +1,17 @@
 /** The field for the next message, with what else can be done about the last one. */
 import { ArrowUp, PenLine, Undo2 } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import type { MouseEvent, ReactNode, RefObject } from "react";
 import { useStore } from "zustand";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, Kbd, Textarea, Tooltip } from "@/ui";
+import { Button, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
 import { onButton } from "../reading";
 import type { Talk } from "./talk";
 
 /** Under a thumb, Enter makes a line, as in every other messenger, and the button sends. */
 const TOUCH = "(pointer: coarse)";
+
+/** On a phone a button would move away when the field loses the keyboard before the click. */
+const keepKeyboard = (e: MouseEvent) => e.preventDefault();
 
 export function Composer({
   talk,
@@ -38,6 +41,8 @@ export function Composer({
   const draft = useStore(talk.store, (s) => s.draft);
   const sending = useStore(talk.store, (s) => s.sending);
   const problem = useStore(talk.store, (s) => s.problem);
+  const suggested = useStore(talk.store, (s) => s.suggested);
+  const hasNoAnswer = !!suggested && draft.trim() !== suggested.message;
   const isTouch = matchMedia(TOUCH).matches;
   const input = () => field.current?.querySelector("textarea");
   useShortcuts([
@@ -51,6 +56,7 @@ export function Composer({
   ]);
   const send = () => {
     if (!isReady) return onEarly();
+    if (hasNoAnswer) return;
     // What is pressed next judges the answers.
     (document.activeElement as HTMLElement | null)?.blur();
     void talk.send();
@@ -60,6 +66,14 @@ export function Composer({
       {problem && (
         <p role="alert" className="px-1 pb-2 text-bad">
           {problem}
+        </p>
+      )}
+      {hasNoAnswer && !sending && (
+        <p role="status" className="px-1 pb-2 text-ink-2 text-pretty" onMouseDown={keepKeyboard}>
+          {suggested.note}{" "}
+          {suggested.message && (
+            <TextButton onClick={() => talk.takeSuggested()}>Put it back</TextButton>
+          )}
         </p>
       )}
       <div ref={field} className="relative">
@@ -90,9 +104,8 @@ export function Composer({
         <Button
           variant="primary"
           aria-label="Send"
-          disabled={!draft.trim() || !isReady}
-          // On a phone the button would move away when the field loses the keyboard before the click.
-          onMouseDown={(e) => e.preventDefault()}
+          disabled={!draft.trim() || !isReady || hasNoAnswer}
+          onMouseDown={keepKeyboard}
           onClick={send}
           className="absolute right-2 bottom-2.5 size-9.5 rounded-full px-0 pointer-coarse:size-10"
         >

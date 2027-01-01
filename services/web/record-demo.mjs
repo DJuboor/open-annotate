@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { installation, OWNER, PASSWORD } from "./installation.mjs";
+import { installation, OWNER, PASSWORD, waitingTalks } from "./installation.mjs";
 
 const OUT = join(import.meta.dirname, ".site/recording");
 const AT_ONCE = 12; // requests
@@ -499,6 +499,7 @@ async function record(ask) {
 
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(join(OUT, "files"), { recursive: true });
+  keep("start", "talks", waitingTalks());
   const recorded_at = new Date().toISOString();
   const media = new Map();
   const local = (address) => {

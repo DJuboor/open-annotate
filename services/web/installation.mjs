@@ -1,6 +1,6 @@
 /** An installation with invented work, for the scripts that take pictures of it or record it. */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,18 @@ import { join } from "node:path";
 const API = join(import.meta.dirname, "../api");
 export const PASSWORD = "password-for-pictures";
 export const OWNER = "demo@example.com";
+
+/** What can be said in the open conversations of the demo, where no model answers. */
+export function waitingTalks() {
+  const folder = mkdtempSync(join(tmpdir(), "talks-"));
+  const file = join(folder, "talks.json");
+  const write = ["run", "python", "-m", "openannotate_server.demo_talks", file];
+  const { status } = spawnSync("uv", write, { cwd: API, stdio: ["ignore", "ignore", "inherit"] });
+  if (status) throw new Error("The open conversations could not be read");
+  const talks = JSON.parse(readFileSync(file, "utf-8"));
+  rmSync(folder, { recursive: true });
+  return talks;
+}
 
 /** Starts one that is there until stop() is called, and nowhere afterwards. */
 export async function installation() {

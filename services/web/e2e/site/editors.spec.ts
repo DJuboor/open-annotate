@@ -90,12 +90,27 @@ test("somebody answers for a page of photos and takes all of it back", async ({ 
   await expect(page.getByText(/^[1-9]\d* of \d+ answered/)).toBeVisible();
 });
 
-test("a message to an assistant says that it needs a server, and stays", async ({ page }) => {
+test("somebody holds a whole conversation with the messages that wait for them", async ({
+  page,
+}) => {
   await openProject(page, "Talk with the new assistant");
   await begin(page, "Talk", "Start talking");
-  const message = page.getByRole("textbox", { name: "Your message" });
-  await message.fill("How do I ask for a raise?");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText(/^No server is behind this demo/)).toBeVisible();
-  await expect(message).toHaveValue("How do I ask for a raise?");
+  const field = page.getByRole("textbox", { name: "Your message" });
+  await expect(field).toHaveValue(/^On Thursday/);
+  // Nobody can answer other words, and the page says so before they are sent.
+  await field.fill("What is the weather like?");
+  await expect(page.getByText(/^No model is behind this demo/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Put it back" }).click();
+  for (const next of [/^I get nervous/, /^And what if/, ""]) {
+    await field.press("Enter");
+    const better = page.getByRole("group", { name: "Which answer is better?" });
+    await better.getByRole("button", { name: "B is better", exact: true }).click();
+    await expect(field).toHaveValue(next);
+  }
+  await expect(page.getByText(/^The demo has no answer to another message/)).toBeVisible();
+  const helped = page.getByRole("group", { name: "Did you get the help you wanted?" });
+  await helped.getByRole("button", { name: "Yes" }).click();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
 });

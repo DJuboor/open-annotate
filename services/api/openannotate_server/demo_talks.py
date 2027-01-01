@@ -5,6 +5,8 @@ a model: this writes a file for "Move from another tool" in "New project".
 
     uv run python -m openannotate_server.demo_talks talks.zip
 
+With a name that ends in .json it writes what can be said in the open ones, for the public site.
+
 The people are those of the demo. Where they have no account, they become names.
 """
 
@@ -33,7 +35,6 @@ _SCHEMA = {
             "title": "Which answer is better?",
             "type": "preference",
             "required": True,
-            "explain": True,
         },
         {
             "id": "solved",
@@ -53,8 +54,9 @@ def instructions() -> str:
 
 def packed(now: datetime) -> bytes:
     """Return the conversations as an export of ours, held in the four weeks before now."""
-    talks = yaml.safe_load(Path(__file__).with_suffix(".yaml").read_text("utf-8"))
-    lines = [json.dumps(_line(n, talk, now), ensure_ascii=False) for n, talk in enumerate(talks, 1)]
+    lines = [
+        json.dumps(_line(n, talk, now), ensure_ascii=False) for n, talk in enumerate(_talks(), 1)
+    ]
     about = {
         "format": "openannotate/1",
         "talk": {"models": [{"name": m} for m in _MODELS.values()], "min_turns": 2, "max_turns": 8},
@@ -67,6 +69,33 @@ def packed(now: datetime) -> bytes:
     return file.getvalue()
 
 
+def waiting() -> dict[str, list[dict[str, Any]]]:
+    """Return what can be said in open conversations, by their topics, with the answers to it."""
+    return {
+        talk["topic"]: [
+            {
+                "message": said["me"],
+                "responses": [
+                    {"id": i, "content": said[m]} for i, m in _order(talk["topic"], n).items()
+                ],
+            }
+            for n, said in enumerate(talk["waiting"])
+        ]
+        for talk in _talks()
+        if "waiting" in talk
+    }
+
+
+def _talks() -> list[dict[str, Any]]:
+    return yaml.safe_load(Path(__file__).with_suffix(".yaml").read_text("utf-8"))
+
+
+def _order(key: str, turn: int) -> dict[str, str]:
+    """Return which model is a and which is b, another one from turn to turn."""
+    order = sorted(_MODELS, key=lambda m: hashlib.sha256(f"{key}{turn}{m}".encode()).digest())
+    return dict(zip("ab", order, strict=True))
+
+
 def _line(number: int, talk: dict[str, Any], now: datetime) -> dict[str, Any]:
     key = f"conversation-{number}"
     line = {"key": key, "item": {"content": {"topic": talk["topic"]}}, "labels": []}
@@ -75,16 +104,16 @@ def _line(number: int, talk: dict[str, Any], now: datetime) -> dict[str, Any]:
     turns, labels = [], [_label(key, "solved", talk["solved"])]
     for n, said in enumerate(talk["turns"]):
         place = f"turns/{n}"
-        order = sorted(_MODELS, key=lambda m: hashlib.sha256(f"{key}{n}{m}".encode()).digest())
-        ids = dict(zip(order, "ab", strict=True))
-        better = said["better"] if order[0] == "base" else -said["better"]
+        order = _order(key, n)
+        ids = {m: i for i, m in order.items()}
+        better = said["better"] if order["a"] == "base" else -said["better"]
         note = said.get("note", "").format(**{m: i.upper() for m, i in ids.items()})
         labels.append(_label(key, "better", better, place, note))
         turns.append(
             {
                 "message": said["me"],
                 "responses": [
-                    {"id": ids[m], "model": _MODELS[m], "content": said[m]} for m in order
+                    {"id": i, "model": _MODELS[m], "content": said[m]} for i, m in order.items()
                 ],
                 "chosen": "b" if better > 0 else "a",
                 "rewritten": said.get("rewritten"),
@@ -112,4 +141,8 @@ def _label(key: str, question: str, value: Any, target: str = "", note: str = ""
 
 
 if __name__ == "__main__":
-    Path(sys.argv[1]).write_bytes(packed(datetime.now(UTC)))
+    to = Path(sys.argv[1])
+    if to.suffix == ".json":
+        to.write_text(json.dumps(waiting(), ensure_ascii=False), "utf-8")
+    else:
+        to.write_bytes(packed(datetime.now(UTC)))

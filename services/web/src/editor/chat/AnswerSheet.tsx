@@ -771,7 +771,7 @@ function Below({ asked, letter, part }: { asked: Asked; letter?: string; part?: 
   const session = useSession();
   const { question, key, target } = asked;
   const { answer, disabled, said } = useAsked(asked);
-  const why = question.explain && answer;
+  const why = answer && (question.explain || answer.note);
   return (
     <>
       {letter && part && <Gone question={question} value={answer?.value} />}

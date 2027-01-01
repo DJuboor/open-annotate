@@ -89,7 +89,8 @@ async function finish(
   const state = action === "skip" ? "skipped" : waits ? "review" : "done";
   const at = new Date().toISOString();
   const annotations = [...labels.values()] as unknown as Schemas["AnnotationOut"][];
-  await decide(task.id, { project: project.id, stage, state, at, annotations, comment });
+  const { turns } = start;
+  await decide(task.id, { project: project.id, stage, state, at, annotations, turns, comment });
   finished.unshift({
     ...{ id: work!.id, task_id: task.id, project_id: project.id, project_name: project.name },
     ...{ modality: item.modality, item_key: item.key, thumb_url: item.thumb_url ?? null },

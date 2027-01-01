@@ -18,6 +18,7 @@ import "./map";
 import "./refine";
 import "./rest";
 import { answer, NEEDS_SERVER } from "./server";
+import "./talks";
 import "./tasks";
 import { ToTry } from "./ToTry";
 

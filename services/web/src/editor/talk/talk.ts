@@ -11,12 +11,22 @@ import type { Turn } from "../types";
 import { newTurn } from "./parts";
 import { eventsIn, type News, withNews } from "./stream";
 
+/** What can be said next, where nothing else gets an answer. null when nothing does. */
+export interface Suggested {
+  message: string | null;
+  /** Says so, once something else is in the field. */
+  note: string;
+}
+/** The demo on the public site has no models, and says here what it has answers to. */
+export const script: { next?: (task: string, turn: number) => Promise<Suggested> } = {};
+
 export interface TalkState {
   turns: Turn[];
   /** Ids of answers whose model still thinks, and has written nothing. */
   thinking: ReadonlySet<string>;
   /** What somebody has typed and not sent. */
   draft: string;
+  suggested: Suggested | null;
   /** The message is on its way to the server. */
   sending: boolean;
   /** There is no connection right now. It goes on by itself. */
@@ -51,6 +61,7 @@ export class Talk {
       thinking: NOTHING,
       // The server has it already when the page was closed right after sending it.
       draft: kept === turns.at(-1)?.message ? "" : (kept ?? ""),
+      suggested: null,
       sending: false,
       offline: false,
       problem: null,
@@ -60,10 +71,11 @@ export class Talk {
 
   /** What has to be finished before the conversation can be submitted, besides answers. */
   private unfinished(): string | undefined {
-    const { rewriting, turns, draft } = this.state;
+    const { rewriting, turns, draft, suggested } = this.state;
     if (rewriting !== null) return "Save your better answer first";
     if (turns.some(isWriting)) return "Wait until all answers are complete";
-    return draft.trim() ? "Send the message that you wrote, or delete it" : undefined;
+    const isOwn = draft.trim() && draft.trim() !== suggested?.message;
+    return isOwn ? "Send the message that you wrote, or delete it" : undefined;
   }
 
   private rewritingKey = (turns: number): string => `${this.key}-${turns}`;
@@ -82,6 +94,7 @@ export class Talk {
     const { turns } = this.state;
     const { item, work } = this.session.state.workspace;
     if (this.session.state.readOnly || work?.stage !== "annotate") return;
+    void this.suggest();
     const asked = item.content?.messages as { role: string }[] | undefined;
     if (!turns.length && asked?.at(-1)?.role === "user") void this.ask(null);
     else if (turns.length && isWriting(turns.at(-1)!)) void this.follow(turns.length - 1);
@@ -90,6 +103,19 @@ export class Talk {
   close(): void {
     this.closing.abort();
     this.session.beforeSubmit = null;
+  }
+
+  /** Puts into the field what can be said next, unless somebody has begun to write. */
+  private async suggest(): Promise<void> {
+    const { signal } = this.closing;
+    const number = this.state.turns.length;
+    const suggested = await script.next?.(this.task, number);
+    if (!suggested || signal.aborted || number !== this.state.turns.length) return;
+    this.store.setState({ suggested });
+    if (!this.state.draft.trim()) this.takeSuggested();
+  }
+  takeSuggested(): void {
+    this.type(this.state.suggested?.message ?? "");
   }
 
   type(draft: string): void {
@@ -118,6 +144,7 @@ export class Talk {
     this.store.setState((s) => ({
       turns: [...s.turns, turn],
       draft: "",
+      suggested: null,
       sending: true,
       problem: null,
     }));
@@ -144,6 +171,7 @@ export class Talk {
     } finally {
       this.store.setState({ sending: false, offline: false });
     }
+    void this.suggest();
   }
 
   /** Asks a model again that failed. The other answers stay. */
@@ -234,7 +262,10 @@ export class Talk {
     this.session.forget((l) => l.kind === "answer" && place.test(l.data.target ?? ""));
     this.show(turns.slice(0, number));
     // What somebody has begun to write since then comes after it.
-    if (message) this.type([message, this.state.draft].filter(Boolean).join("\n\n"));
+    const { draft, suggested } = this.state;
+    const begun = draft.trim() === suggested?.message ? "" : draft;
+    if (message) this.type([message, begun].filter(Boolean).join("\n\n"));
+    await this.suggest();
   }
 
   /** Goes on with an answer, or with better words in its place. */

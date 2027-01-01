@@ -22,6 +22,8 @@ interface Decision {
   at: string;
   /** Without it, the labels are as they were. */
   annotations?: Annotation[];
+  /** What was said in a conversation that somebody held. */
+  turns?: Workspace["turns"];
   comment?: string;
   /** Whose labels go back to them, by their assignments. Without it, everybody's. */
   returned?: string[];
@@ -69,6 +71,7 @@ export async function lookAt(task: string): Promise<Workspace> {
     ...look,
     task: { ...look.task, state: now.state },
     annotations: now.labels,
+    turns: now.turns ?? look.turns,
     others: now.sets,
     shown: now.shown,
     returned_because: (isBack && now.comment) || look.returned_because,

@@ -48,6 +48,16 @@ def test_a_sample_is_complete(sample_id: str):
     assert any(i.suggestions for i in chosen.items if not i.gold)
 
 
+def test_an_open_conversation_can_be_held_without_a_model():
+    """Given the open conversations of the demo, one has enough messages with two answers each."""
+    [turns] = demo_talks.waiting().values()
+    assert len(turns) == 3
+    for turn in turns:
+        first, second = turn["responses"]
+        assert [first["id"], second["id"]] == ["a", "b"]
+        assert turn["message"] and first["content"] != second["content"]
+
+
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
