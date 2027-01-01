@@ -17,8 +17,6 @@ jobs:
       matrix:
         image: [app, models, models-cuda]
         platform: [amd64, arm64]
-        exclude:
-          - { image: models-cuda, platform: arm64 }
         include:
           - { image: app, context: ., suffix: "", device: "" }
           - { image: models, context: services/ml, suffix: -models, device: cpu }
@@ -102,7 +100,7 @@ jobs:
           }
           publish "$image" "" digests/app-*
           publish "$image-models" "" digests/models-amd64 digests/models-arm64
-          publish "$image-models" -cuda digests/models-cuda-amd64
+          publish "$image-models" -cuda digests/models-cuda-amd64 digests/models-cuda-arm64
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.3
