@@ -985,6 +985,18 @@ class _Move:
             ]
             for part in ("classes", "questions", "relations")
         }
+        # Without the words in between, the sounds lie in the sentences.
+        gone = {c.id: c for c in (*found.classes, *wanted.classes) if c.id in left_out}
+        for i, c in enumerate(parts["classes"]):
+            within, parent = c.within, c.parent
+            while within in gone:
+                within = gone[within].within
+            while parent in gone:
+                parent = gone[parent].parent
+            fills = c.fills and within is not None
+            parts["classes"][i] = c.model_copy(
+                update={"within": within, "parent": parent, "fills": fills}
+            )
         return LabelSchema.model_validate(
             {part: [x.model_dump(mode="json") for x in things] for part, things in parts.items()}
             | wanted.model_dump(mode="json", include={"part_ms", "lanes"})

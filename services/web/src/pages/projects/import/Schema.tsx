@@ -20,6 +20,15 @@ const KINDS: Record<string, string> = {
   span: "text",
   segment: "time",
 };
+function aboutClass(
+  { kinds, moments, within }: Schemas["ObjectClass"],
+  classes: readonly Schemas["ObjectClass"][],
+): string {
+  const upper = classes.find((c) => c.id === within);
+  if (upper) return `in ${upper.name}`;
+  if (moments) return "moment";
+  return kinds.map((k) => KINDS[k] ?? k).join(", ") || "Heading";
+}
 const TYPES: Record<string, string> = {
   boolean: "yes or no",
   select: "one answer",
@@ -106,10 +115,15 @@ export function SchemaEditor({
               id: c.id,
               name: c.name,
               color: c.color,
-              about: c.kinds.map((k) => KINDS[k] ?? k).join(", ") || "Heading",
+              about: aboutClass(c, classes),
               onName: (name) => onChange({ ...schema, classes: change(classes, c.id, { name }) }),
               onColor: (color) =>
                 onChange({ ...schema, classes: change(classes, c.id, { color }) }),
+              children: !!c.attributes?.length && (
+                <p className="truncate pl-20 text-caption text-ink-3">
+                  with {c.attributes.map((a) => a.name).join(", ")}
+                </p>
+              ),
             }),
           )}
         </Group>

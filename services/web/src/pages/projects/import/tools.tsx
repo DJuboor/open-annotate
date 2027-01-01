@@ -133,6 +133,24 @@ export const TOOLS: Tool[] = [
     ],
   },
   {
+    id: "elan",
+    name: "ELAN and Praat",
+    question: "Add the recordings with their .eaf or TextGrid files",
+    takes: ".eaf and TextGrid files, with their recordings",
+    steps: [
+      <>
+        Add the folder with the recordings and the files beside them. A file belongs to the
+        recording with the same name, and an .eaf file also to the one that it mentions.
+      </>,
+      <>
+        Each tier becomes a class, and lies in another as its tier does: words in sentences, sounds
+        in words. Translations and glosses are texts of what they belong to, lists of values are
+        choices, and points of Praat are moments.
+      </>,
+      <>You can export the project as .eaf files and as TextGrids, with the same tiers.</>,
+    ],
+  },
+  {
     id: "folder",
     name: "COCO, YOLO, VOC",
     question: "Add the folder with your labels",

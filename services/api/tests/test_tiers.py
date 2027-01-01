@@ -152,6 +152,39 @@ def test_elan_keeps_what_lies_in_what():
     assert sorted(fitted(item, SPEECH), key=str) == sorted(given(before, SPEECH), key=str)
 
 
+@pytest.mark.parametrize(("middle", "kind"), [(500, "Symbolic_Subdivision"), (700, "Time")])
+def test_equal_shares_of_elan_stay_what_they_are_until_an_edge_moves(middle: int, kind: str):
+    """Given words that ELAN only counted, they still have no times, unless somebody moved one.
+
+    Then the export says that the tier is of another kind now.
+    """
+    schema = {"classes": [SPEECH["classes"][0], _class("word", within="sentence", fills=True)]}
+    said = [_said("sentence", 0, 1000, "ba do"), _said("word", 0, middle, "ba")]
+    about = {"elan": {"Word": {"constraint": "Symbolic_Subdivision", "in": "Sentence", "place": 0}}}
+    before = record("audio", *said, _said("word", middle, 1000, "do"), key="a.wav", metadata=about)
+    out = write("elan", schema, before)
+    found, _ = _tiers(out.text("a.eaf"))
+    upper, constraint = found["Word"]
+    assert (upper, str(constraint).startswith(kind)) == ("Sentence", True)
+    assert list(out.warnings.values()) == ([] if middle == 500 else [1])
+
+
+def test_tiers_of_elan_keep_their_order():
+    """Given a file with the translation after the sounds, the next one has the same order."""
+    out = write("elan", SPEECH, _spoken())
+    root = ElementTree.fromstring(out.text("a/one.eaf"))
+    tiers = {t.get("TIER_ID"): t for t in root.iter("TIER")}
+    wanted = ["Sentence", "Word", "Sound", "Mood", "Tone", "Translation"]
+    for name in wanted:
+        root.remove(tiers[name])
+    at = len([c for c in root if c.tag in ("LICENSE", "HEADER", "TIME_ORDER")])
+    root[at:at] = [tiers[name] for name in wanted]
+    [item], _ = read("elan", ElementTree.tostring(root), "one.eaf")
+    again = write("elan", SPEECH, _spoken(metadata=item.metadata))
+    found = ElementTree.fromstring(again.text("a/one.eaf")).iter("TIER")
+    assert [t.get("TIER_ID") for t in found] == wanted
+
+
 def test_what_overlaps_or_lies_outside_has_a_tier_of_its_own_in_elan():
     """Given a word over another and one in no sentence, ELAN gets both, and nothing is lost."""
     before = _spoken(_said("word", 500, 700, "uh"), _said("word", 2500, 2600, "hm"))
@@ -236,3 +269,15 @@ async def test_files_of_elan_with_their_recordings_become_a_project_with_layers(
     assert (translation["type"], mood["type"]) == ("text", "select")
     assert [o["name"] for o in mood["options"]] == ["Question", "Statement"]
     assert classes["Sound"]["within"] == lower["id"]
+
+
+async def test_sounds_lie_in_sentences_when_nobody_wants_the_words(world: World):
+    """Given sentences, words and sounds of ELAN, leaving out the words keeps the other two."""
+    owner = await world.person("owner")
+    out = write("elan", SPEECH, _spoken(key="one.wav"))
+    files = {"one.eaf": out.text("one.eaf"), "one.wav": _sound(3000)}
+    moved = await move(world, owner, files, left_out=["word"])
+    project = await owner.get(f"/projects/{moved['project_id']}")
+    classes = {c["name"]: c for c in project["label_schema"]["classes"]}
+    assert "Word" not in classes
+    assert classes["Sound"]["within"] == classes["Sentence"]["id"]

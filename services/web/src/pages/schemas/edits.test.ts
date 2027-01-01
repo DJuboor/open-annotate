@@ -227,3 +227,14 @@ test("the length of a part that somebody else wrote stays when both changed the 
   expect(schema.classes[0]?.name).toBe("Awake");
   expect(clashes).toEqual([]);
 });
+
+test("sounds stay in their words when an id changes, and go to the sentence without the words", () => {
+  const given = make(
+    cls("sentence"),
+    cls("word", { within: "sentence" }),
+    cls("sound", { within: "word", fills: true }),
+  );
+  expect(changeId(given, "classes", "word", "w").classes[2]!.within).toBe("w");
+  const left = without(given, "classes", new Set(["word"]));
+  expect(left.classes.map((c) => c.within)).toEqual([undefined, "sentence"]);
+});

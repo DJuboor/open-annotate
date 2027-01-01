@@ -84,7 +84,11 @@ export function changeId(schema: Full, part: Part, from: string, to: string): Fu
   if (part === "relations") return { ...schema, relations: own(schema.relations) };
   return {
     ...schema,
-    classes: own(schema.classes).map((c) => (c.parent === from ? { ...c, parent: to } : c)),
+    classes: own(schema.classes).map((c) => {
+      if (c.parent !== from && c.within !== from) return c;
+      const follow = (id: string | null | undefined) => (id === from ? to : id);
+      return { ...c, parent: follow(c.parent), within: follow(c.within) };
+    }),
     relations: schema.relations.map((r) => ({
       ...r,
       source: swap(r.source, from, to),
@@ -144,13 +148,19 @@ export function without(schema: Full, part: Part, ids: ReadonlySet<string>): Ful
   if (part === "questions") return { ...schema, questions: rest(schema.questions).map(clear) };
   if (part === "relations") return { ...schema, relations: rest(schema.relations) };
   const parents = new Map(schema.classes.map((c) => [c.id, c.parent]));
+  const uppers = new Map(schema.classes.map((c) => [c.id, c.within]));
   const left = (list: string[] | undefined) => list?.filter((id) => !ids.has(id));
   return {
     ...schema,
     classes: rest(schema.classes).map((c) => {
       let parent = c.parent;
       while (parent && ids.has(parent)) parent = parents.get(parent);
-      return parent === c.parent ? c : { ...c, parent: parent ?? null };
+      const kept = parent === c.parent ? c : { ...c, parent: parent ?? null };
+      let { within } = c;
+      if (!within || !ids.has(within)) return kept;
+      // Without the words in between, the sounds lie in the sentences.
+      while (within && ids.has(within)) within = uppers.get(within);
+      return { ...kept, within: within ?? null, fills: !!within && c.fills };
     }),
     // A relation that joined only these classes would now join any, which nobody meant.
     relations: schema.relations.flatMap((r) => {

@@ -160,8 +160,9 @@ def _read(source: Source) -> Iterator[ImportItem]:
                 "constraint": t.constraint,
                 "in": t.upper,
                 "who": t.element.get("PARTICIPANT"),
+                "place": place,
             }
-            for t in tiers.values()
+            for place, t in enumerate(tiers.values())
         }
         yield item
 
@@ -340,6 +341,7 @@ class _Before:
     constraint: str | None = None
     upper: str | None = None
     who: str = ""
+    place: int | None = None
 
     @classmethod
     def of(cls, said: Any, who: str = "") -> Self:
@@ -351,6 +353,7 @@ class _Before:
             constraint if constraint in _CONSTRAINTS else None,
             said.get("in"),
             str(said.get("who") or who),
+            place if isinstance(place := said.get("place"), int) else None,
         )
 
 
@@ -426,6 +429,11 @@ class _Elan(_Segments):
                 can_be = _constraints(row, [r for r in rows if r.upper is row])
                 was = known[row.name].constraint if row.name in known else None
                 row.constraint = was if was in can_be else can_be[0]
+                if was in _WITHOUT_TIMES and row.constraint not in _WITHOUT_TIMES:
+                    self._archive.warn(
+                        "Gave {n tiers} times of their own. ELAN had equal shares there, and "
+                        "somebody moved an edge"
+                    )
         for row in rows:  # from the highest: below one without times, an empty one has none either
             if row.upper and row.upper.constraint in _WITHOUT_TIMES and not row.labels:
                 row.constraint = _SYMBOLIC
@@ -598,10 +606,20 @@ class _Document:
         SubElement(header, "MEDIA_DESCRIPTOR", address)
         SubElement(header, "PROPERTY", NAME="lastUsedAnnotationId").text = str(self._count)
         self._add_times(SubElement(root, "TIME_ORDER"))
-        root.extend(self._tiers)
+        root.extend(self._in_order())
         self._add_types(root)
         ElementTree.indent(root, "    ")
         return ElementTree.tostring(root, encoding="UTF-8", xml_declaration=True)
+
+    def _in_order(self) -> list[Element]:
+        """Return the tiers as they came. A new one follows the one that is before it here."""
+        places: list[int] = []
+        for tier in self._tiers:
+            before = self._known.get(tier.attrib["TIER_ID"])
+            is_new = before is None or before.place is None
+            places.append(places[-1] if is_new and places else 0 if is_new else before.place)
+        by_place = sorted(zip(places, self._tiers, strict=True), key=lambda pair: pair[0])
+        return [tier for _, tier in by_place]
 
     def _attributes_of(self, row: _Row) -> Iterator[Attribute]:
         """Yield what gets a tier of its own about the annotations of another.
@@ -639,8 +657,8 @@ class _Document:
         for a in self._attributes_of(row):
             title = f"{a.name}{row.suffix}"
             title = title if taken[title] == 1 else f"{a.name}@{first}{row.suffix}"
-            own_voice = self._known[title].who if title in self._known else ""
-            tier = self._tier(title, row.name, _ASSOCIATION, a, own_voice or who)
+            voice = self._known[title].who if title in self._known else who
+            tier = self._tier(title, row.name, _ASSOCIATION, a, voice)
             for (whole, *_), own in zip(made, said, strict=True):
                 if text := own.get(a.name):
                     about = {"ANNOTATION_ID": self._id(), "ANNOTATION_REF": whole}

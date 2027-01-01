@@ -62,7 +62,12 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
   const parentProblem = useProblem(`${at}.parent`);
   const marks = others.filter((c) => c.kinds.length); // nobody sees the color of a heading
   const double = item.kinds.length && marks.length < 60 ? lookalike(item.color, marks) : null;
-  const twin = others.find((c) => c.name.trim().toLowerCase() === item.name.trim().toLowerCase());
+  // Two people can each have sentences, below a heading with their name.
+  const twin = others.find(
+    (c) =>
+      c.name.trim().toLowerCase() === item.name.trim().toLowerCase() &&
+      (c.parent ?? null) === (item.parent ?? null),
+  );
   const edit = (part: Partial<ObjectClass>, key?: string) =>
     draft.update("classes", item.id, (c) => ({ ...(c as ObjectClass), ...part }), key);
   const below = useMemo(() => familyOf(all, [item.id]), [all, item.id]);
@@ -144,6 +149,7 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
         )}
       </FormHead>
       <Kinds classes={[item]} at={at} hasMore={below.size > 1} />
+      <LiesIn item={item} at={at} onChange={edit} />
       {item.kinds.includes("keypoints") && <Joints item={item} at={at} />}
       {item.interchangeable && <Numbered heading={item} />}
       {item.kinds.length > 0 && <Attributes classes={[item]} at={at} />}
@@ -189,6 +195,57 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
         </Fold>
       )}
     </>
+  );
+}
+
+/** The class of stretches in which those of this one lie, such as the sentence of a word. */
+function LiesIn({
+  item,
+  at,
+  onChange,
+}: {
+  item: ObjectClass;
+  at: string;
+  onChange: (part: Partial<ObjectClass>) => void;
+}) {
+  const { classes } = useDraft().schema;
+  const { modality } = useDesigner();
+  const problem = useProblem(`${at}.within`);
+  const inside = new Set([item.id]);
+  for (const _ of classes)
+    for (const c of classes) if (c.within && inside.has(c.within)) inside.add(c.id);
+  const offered = classes.filter(
+    (c) => c.kinds.includes("segment") && !c.bands && !c.moments && !inside.has(c.id),
+  );
+  const isStretch = item.kinds.includes("segment") && !item.bands;
+  if (modality !== "audio" || !isStretch || !(offered.length || item.within)) return null;
+  const headingOf = (c: ObjectClass) => classes.find((h) => h.id === c.parent)?.name;
+  const upper = classes.find((c) => c.id === item.within);
+  return (
+    <FormPart title="Lies in">
+      <div className="space-y-2 pointer-coarse:space-y-3">
+        <Combobox
+          aria-label="Lies in"
+          className="h-9 text-small"
+          value={item.within ?? "none"}
+          onChange={(within) =>
+            onChange(within === "none" ? { within: null, fills: false } : { within })
+          }
+          options={[
+            { value: "none", text: "Nothing, it stands by itself" },
+            ...offered.map((c) => ({ value: c.id, text: c.name, note: headingOf(c) })),
+          ]}
+        />
+        {upper && !item.moments && (
+          <Checkbox checked={!!item.fills} onChange={(fills) => onChange({ fills })}>
+            <span className="text-small">
+              They fill each {upper.name || "one"} without gaps, as sounds fill a word
+            </span>
+          </Checkbox>
+        )}
+        <Wrong>{problem}</Wrong>
+      </div>
+    </FormPart>
   );
 }
 
@@ -529,7 +586,21 @@ function Kinds({
         <>
           <FormPart title="Marked as">
             <div className="space-y-2 pointer-coarse:space-y-3">
-              <Checkbox checked={!!all((c) => c.bands)} onChange={(bands) => edit({ bands })}>
+              <Checkbox
+                checked={!!all((c) => c.moments)}
+                onChange={(moments) => edit(moments ? { moments, bands: false } : { moments })}
+              >
+                <span className="text-small">
+                  Moments, such as a tone or a click. One press marks one, instead of a stretch of
+                  time
+                </span>
+              </Checkbox>
+              <Checkbox
+                checked={!!all((c) => c.bands)}
+                onChange={(bands) =>
+                  edit(bands ? { bands, moments: false, within: null, fills: false } : { bands })
+                }
+              >
                 <span className="text-small">
                   Boxes on the spectrogram, such as the call of a bird, with a lowest and a highest
                   frequency

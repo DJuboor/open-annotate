@@ -42,6 +42,7 @@ export function modalityOf(schema: Schema): Modality {
   );
   if (chat) return "chat";
   if (marks("cuboid")) return "pointcloud";
+  if (classes.some((c) => c.within)) return "audio"; // words in sentences
   if (classes.some((c) => c.moments)) return "series";
   if (marks("table")) return "document";
   if (marks("segment")) return "audio";
@@ -419,6 +420,7 @@ function Measured({ classes }: { classes: ObjectClass[] }) {
 }
 
 function Sound({ classes }: { classes: ObjectClass[] }) {
+  if (classes.some((c) => c.within)) return <Tiers classes={classes} />;
   const parts = [
     { x: 14, w: 104, said: [84, 62] },
     { x: 124, w: 62, said: [48, 30] },
@@ -476,6 +478,47 @@ function Sound({ classes }: { classes: ObjectClass[] }) {
           </g>
         );
       })}
+    </svg>
+  );
+}
+
+/** A sentence, its words and their sounds, one below the other. */
+function Tiers({ classes }: { classes: ObjectClass[] }) {
+  const upper = classes.find((c) => !c.within && classes.some((o) => o.within === c.id));
+  const chain: ObjectClass[] = upper ? [upper] : [];
+  for (let next = upper; next && chain.length < 3; ) {
+    next = classes.find((c) => c.within === next!.id && !c.moments);
+    if (next) chain.push(next);
+  }
+  const cuts = [
+    [14, 306],
+    [14, 88, 196, 306],
+    [14, 50, 88, 122, 160, 196, 232, 270, 306],
+  ];
+  return (
+    <svg aria-hidden="true" viewBox="0 0 320 200" className="absolute inset-0 size-full">
+      {Array.from({ length: 73 }, (_, n) => {
+        const loud = Math.abs(Math.sin(n * 0.52) * Math.cos(n * 0.13)) * 62 + 6;
+        return (
+          <rect key={n} x={14 + n * 4} y={54 - loud / 2} width="2.4" height={loud} rx="1.2" fill={chain[0]?.color} /> // biome-ignore format: one bar
+        );
+      })}
+      {chain.map((of, row) =>
+        cuts[row]!.slice(0, -1).map((x, i) => {
+          const wide = cuts[row]![i + 1]! - x - 2;
+          const y = 100 + row * 29;
+          return (
+            <g key={`${of.id}${x}`}>
+              <rect x={x} y={y} width={wide} height="25" rx="6" fill={of.color} fillOpacity="0.2" />
+              {(row < 2 || i === 0) && (
+                <text x={x + 7} y={y + 16} className="fill-ink font-[600] text-[10px]">
+                  {i ? "" : tagOf(of.name, Math.max(4, Math.floor((wide - 8) / 5.4)))}
+                </text>
+              )}
+            </g>
+          );
+        }),
+      )}
     </svg>
   );
 }
