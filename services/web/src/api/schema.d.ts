@@ -4187,6 +4187,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get The Rest
+         * @description Return how far the last search of this person is, and what it found. null without any.
+         */
+        get: operations["get_the_rest"];
+        put?: never;
+        /**
+         * Find The Rest
+         * @description Look in all open recordings of a project for what looks like a label.
+         *
+         *     It takes the place of what the same person searched before. Nothing is suggested yet.
+         */
+        post: operations["find_the_rest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/rest/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Places
+         * @description Return some of the places that were found, the most alike first.
+         */
+        get: operations["list_places"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/rest/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep The Rest
+         * @description Suggest the most alike places in their recordings, for people to check.
+         *
+         *     They are added to what is suggested there already, and take the place of what was kept of the
+         *     same search before. Recordings that somebody took in the meantime stay as they are.
+         */
+        post: operations["keep_the_rest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/criteria/check": {
         parameters: {
             query?: never;
@@ -15531,6 +15600,184 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /**
+         * RestIn
+         * @description A label in a recording, whose like is wanted in the others.
+         */
+        RestIn: {
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /** Class Id */
+            class_id: string;
+            /** Start Ms */
+            start_ms: number;
+            /**
+             * End Ms
+             * @description The same as start_ms for a moment
+             */
+            end_ms: number;
+            /**
+             * Channels
+             * @description Names of the channels to compare. The first 12 of those with the most samples a second count. Recordings are left out that lack those on which the label shows
+             */
+            channels: string[];
+            /**
+             * About
+             * @description Channels that the label names. The labels that are suggested name them
+             */
+            about?: string[] | null;
+        };
+        /**
+         * RestKeepIn
+         * @description Which places to suggest.
+         */
+        RestKeepIn: {
+            /**
+             * Taken
+             * @description How many of the most alike. 0 takes all suggestions back
+             */
+            taken: number;
+            /**
+             * Without
+             * @description Numbers of places among them that are something else
+             * @default []
+             */
+            without?: number[];
+        };
+        /**
+         * RestKept
+         * @description What is suggested of it now.
+         */
+        RestKept: {
+            /** Places */
+            places: number;
+            /** Recordings */
+            recordings: number;
+            /**
+             * Taken By Others
+             * @description Recordings that somebody took or finished in the meantime
+             */
+            taken_by_others: number;
+            /**
+             * Origin
+             * @description Of the suggestions, to find their tasks
+             */
+            origin: string;
+            /**
+             * Taken
+             * @description How many of the most alike places that was asked for
+             */
+            taken: number;
+            /**
+             * Without
+             * @description Numbers of those among them that were left out
+             */
+            without: number[];
+        };
+        /**
+         * RestOut
+         * @description The last search of a person, and what it found.
+         */
+        RestOut: {
+            job: components["schemas"]["JobOut"] | null;
+            /**
+             * Item Id
+             * Format: uuid
+             */
+            item_id: string;
+            /**
+             * Task Id
+             * @description Of the recording with the label
+             */
+            task_id: string | null;
+            /** Key */
+            key: string;
+            /** Class Id */
+            class_id: string;
+            /** Start Ms */
+            start_ms: number;
+            /** End Ms */
+            end_ms: number;
+            /**
+             * Recordings
+             * @description That were searched
+             */
+            recordings: number;
+            /**
+             * Busy
+             * @description Recordings that are finished or in use, and not searched
+             */
+            busy: number;
+            /**
+             * Without
+             * @description Recordings that lack the channels of the label
+             */
+            without: number;
+            /**
+             * Unread
+             * @description Recordings whose files could not be read
+             */
+            unread: number;
+            /**
+             * Found
+             * @description Places that can be looked at, the most alike ones
+             */
+            found: number;
+            /**
+             * Count
+             * @description Places in all that are somewhat alike
+             */
+            count: number;
+            /**
+             * Likely
+             * @description How many are likely the same, from the most alike on
+             */
+            likely: number;
+            /**
+             * Picture
+             * @description The label as it looks on the channel that shows most of it, with half of its width on both sides: the lowest and the highest value of each column, from 1 to 255. 0 means that nothing was recorded
+             */
+            picture: number[];
+            /**
+             * Marks
+             * @description Where in a picture the label starts and ends, from 0 to 1
+             */
+            marks: [
+                number,
+                number
+            ];
+            kept: components["schemas"]["RestKept"] | null;
+        };
+        /**
+         * RestPlace
+         * @description A place that looks like the label.
+         */
+        RestPlace: {
+            /**
+             * N
+             * @description Its number among all, from 0 for the most alike
+             */
+            n: number;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Key */
+            key: string;
+            /** Start Ms */
+            start_ms: number;
+            /**
+             * Score
+             * @description How much alike it is, from 0.3 to 1
+             */
+            score: number;
+            /** Picture */
+            picture: number[];
         };
         /**
          * ReturnIn
@@ -29398,6 +29645,177 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_the_rest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestOut"] | null;
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    find_the_rest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_places: {
+        parameters: {
+            query?: {
+                first?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestPlace"][];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    keep_the_rest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestKeepIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
             };
             /** @description Something in the request is not valid */
             422: {
