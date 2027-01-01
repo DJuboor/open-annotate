@@ -24,6 +24,8 @@ from numpy.typing import NDArray
 
 DRAWS = 1000
 _SURE = 0.95
+_KNOWN = 0.75  # with fewer draws that have a value, nobody can say where it lies
+_RARE = 0.2  # up to this share of the answers, those that are not the usual one
 _BLOCK = 2048  # rows that are weighted at a time, 16 MB
 _NOTHING = 1e-12
 
@@ -74,6 +76,7 @@ class Draws:
 def ranged(drawn: Floats, items: int, unseen: tuple[float, float] | None = None) -> Number | None:
     """Return a number with its range, from its value in every draw. None when it has no value.
 
+    It has no range when many draws have no value: of two items, half of them hold one item twice.
     Drawing again never finds what did not happen once. Where nobody ever differed, the low end is
     the share of items without a difference at which so many in a row still happen 1 time in 40.
     The same goes for people who never agree.
@@ -87,7 +90,8 @@ def ranged(drawn: Floats, items: int, unseen: tuple[float, float] | None = None)
     if np.isnan(value):
         return None
     known = drawn[1:][~np.isnan(drawn[1:])]
-    if items < 2 or not known.size:
+    is_lost = known.size < _KNOWN * (drawn.size - 1) and not unseen
+    if items < 2 or not known.size or is_lost:
         return Number(value, None, None)
     rest = (1 - _SURE) / 2
     low, high = (float(v) for v in np.quantile(known, [rest, 1 - rest]))
@@ -303,7 +307,7 @@ class Answers(NamedTuple):
         often would. So this adds as many items as may be out there, in which two people give
         another answer than the usual one: once both of them, and once only one.
         """
-        if (found := self.usual()) is None:
+        if (found := self.usual()) is None or found[1].mean() > _RARE:
             return None
         gave = np.bincount(self.unit, found[1], len(self.size))
         return _unseen(gave, self.size, self.items)
@@ -454,7 +458,7 @@ class _Pairs(NamedTuple):
 
     def unseen(self) -> tuple[float, float] | None:
         """Return how low and high kappa may be, see Answers.unseen."""
-        if (found := self.answers.usual()) is None:
+        if (found := self.answers.usual()) is None or found[1].mean() > _RARE:
             return None
         gave = found[1][self.a].astype(float) + found[1][self.b]
         return _unseen(gave, np.full(len(self.a), 2), len(np.unique(self.item)))

@@ -824,7 +824,10 @@ def _guess(kind, random):
 
 @pytest.mark.parametrize("kind", ["boolean", "multiselect", "rating", "number", "bbox", "segment"])
 def test_people_who_guess_agree_by_luck(kind):
-    """Given two people who have not looked, zero is in the range, whatever they agree on."""
+    """Given two people who have not looked, zero is in the range, whatever they agree on.
+
+    The range holds the truth 19 of 20 times. With 100 items it is a little less, so 17 will do.
+    """
     random = np.random.default_rng(8)
     options = [{"id": i, "name": i} for i in "abc"]
     said = {
@@ -833,15 +836,24 @@ def test_people_who_guess_agree_by_luck(kind):
         "rating": lambda: int(random.integers(3, 6)),
         "number": lambda: float(random.uniform(0, 100)),
     }.get(kind)
-    extra = {"options": options} if kind == "multiselect" else {}
-    tally = Tally(asking(type=kind, **extra) if said else OBJECTS)
-    for _ in range(100):
-        ann, ben = ([answer(said())] if said else _guess(kind, random) for _ in range(2))
-        people = {"ann": ann, "ben": ben}
-        is_empty = {
-            p: kind == "multiselect" and not x[0]["data"]["value"] for p, x in people.items()
-        }
-        tally.add(people, nothing_ticked={p: [("q", None)] for p, e in is_empty.items() if e})
-    row = _row(tally, "q" if said else "thing")
-    assert row["low"] < 0 < row["high"] and abs(row["alpha"]) < 0.25
-    assert row["agreement"] == pytest.approx(row["by_chance"], abs=0.12)
+    schema = OBJECTS
+    if said:
+        extra = {"options": options} if kind == "multiselect" else {}
+        schema = asking(type=kind, **extra)
+
+    def compared():
+        tally = Tally(schema)
+        for _ in range(100):
+            people = {p: [answer(said())] if said else _guess(kind, random) for p in ("ann", "ben")}
+            none = {
+                p: [("q", None)] for p, x in people.items() if said and x[0]["data"]["value"] == []
+            }
+            tally.add(people, nothing_ticked=none)
+        return _row(tally, "q" if said else "thing")
+
+    rows = [compared() for _ in range(20)]
+    assert sum(row["low"] <= 0 <= row["high"] for row in rows) >= 17
+    assert abs(np.mean([row["alpha"] for row in rows])) < 0.05
+    assert np.mean([row["agreement"] - row["by_chance"] for row in rows]) == pytest.approx(
+        0, abs=0.1
+    )

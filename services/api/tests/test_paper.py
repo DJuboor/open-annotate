@@ -6,6 +6,7 @@ import zipfile
 
 import pytest
 
+from openannotate_server import reports
 from openannotate_server.chance import krippendorff_alpha
 from tests.test_quality import answer, label
 from tests.world import World, box
@@ -25,6 +26,7 @@ async def test_the_file_for_a_paper_gives_the_numbers_of_the_page(world: World):
     for n in range(6):
         for person, limit in zip(people, (3, 2, 4), strict=True):
             await label(person, project, answer(n < limit), *[box(20 * n)] * (n % 2))
+    await reports.outdate(project.id, "quality")
     page = await boss.get(path)
     for person in people:
         await label(person, project, answer(True))
@@ -37,6 +39,7 @@ async def test_the_file_for_a_paper_gives_the_numbers_of_the_page(world: World):
     assert set(text) == {"README.md", "agreement.csv", "ratings.csv"}
     assert not any(name in "".join(text.values()) for name in ("Zoe", "Quinn", "Yara", "@"))
     numbers = list(csv.DictReader(io.StringIO(text["agreement.csv"])))
+    assert all(r["people"].isdigit() for r in numbers if r["about"] != "rubric")
     found = {(r["about"], r["id"], r["number"]): r for r in numbers}
     row = next(c for c in page["classes"] if c["class_id"] == "blurry")
     alpha = found["question", "blurry", "krippendorff_alpha"]

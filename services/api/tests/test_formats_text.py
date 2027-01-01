@@ -352,8 +352,8 @@ def test_the_table_says_what_is_not_decided_yet():
 def test_answers_of_several_people_come_with_their_votes():
     """Given five people and a reviewer, the shares are those of the five people, by option.
 
-    All five saw the tags, and three of them ticked none. That is an answer, unless the tags were
-    added after they were done. A question that only one person answered has no table of votes.
+    All five saw the tags, and three of them ticked none, which is an answer. A question that only
+    one person answered has no table of votes.
     """
     schema = {
         "questions": [

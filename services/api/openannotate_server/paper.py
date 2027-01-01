@@ -58,8 +58,9 @@ def rows_of(found: dict[str, Any]) -> Iterator[dict[str, Any]]:
         own = key in ("value", "alpha", "kappa")  # others say which number their range is about
         low, high = (source.get(end if own else f"{key}_{end}") for end in ("low", "high"))
         items = {"items": source.get("item_count"), "people": source.get("people")}
+        items = {k: v for k, v in items.items() if isinstance(v, int)}
         row = about | {"number": name, "value": value, "low": low, "high": high}
-        yield row | {k: v for k, v in items.items() if v is not None} | more
+        yield row | items | more
 
     def beyond(about: dict[str, Any], row: dict[str, Any], key: str) -> Iterator[dict[str, Any]]:
         how = {k: row[k] for k in ("level", "distance", "by_chance")}
@@ -204,8 +205,8 @@ def readme(title: str, found: dict[str, Any], computed_at: datetime) -> str:
     """Return a paragraph for the paper, and how each number is computed."""
     people, whole = len(found["people"]), found["beyond_chance"]
     sentences = [
-        f"{people} people labeled {found['compared']:,} items, each at least two of them and on "
-        "their own.",
+        f"{people} people labeled {found['compared']:,} items, each item by at least two of them, "
+        "who did not see each other's work.",
         f"They agree on {found['agreement']:.0%} on average over items"
         + _range(found["agreement_low"], found["agreement_high"], "{:.0%}")
         + ".",
