@@ -66,6 +66,7 @@ const NAMES: Record<string, string> = {
   "labels.export": "Export",
   "labels.import": "Import of labels",
   "model.forget": "Removing a trained model",
+  "objects.finish": "Finishing pictures",
   "pictures.cut": "Cutting pictures into pieces",
   "project.answer": "Answering what is left",
   "project.learn": "Learning from answers",

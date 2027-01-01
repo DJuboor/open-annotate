@@ -2,6 +2,7 @@
 
 import io
 import uuid
+from collections import Counter
 
 import pytest
 from PIL import Image, ImageDraw
@@ -20,6 +21,8 @@ from openannotate_server.models import (
 )
 from openannotate_server.object_quality import Share
 from openannotate_server.protocol import PredictedLabel
+from tests.servers import serve
+from tests.test_exports import make, records_of
 from tests.world import Person, World
 
 
@@ -302,3 +305,79 @@ async def test_how_good_a_model_is_equals_a_count_by_hand(world: World):
 def test_a_range_counts_pictures(pictures, range_):
     share = Share.of(pictures)
     assert (share.low, share.high) == pytest.approx(range_, abs=0.001)
+
+
+async def test_from_a_run_over_checking_to_finished_pictures(world: World):
+    """Given a model that finds every car, and marks a wrong one in each picture that it is less
+    sure of, checking until both numbers reach the goal finishes the pictures that are left with
+    the right labels. They can be told apart everywhere, and opened again all at once.
+    """
+    rosa = await world.person("manager", "Rosa")
+    owner = await world.person("owner", "Olga")
+    project = await world.project(rosa, owner, images=130)
+    here = f"/projects/{project.id}"
+    await rosa.patch(here, {"workflow": {"object_goal": 0.7}})
+    await finished_by_people(project, {t: [0] for t in (await tasks_of(project))[:30]})
+
+    async def answer(call):
+        if call.path == "/capabilities":
+            can = {"task": "detect", "modalities": ["image"], "kinds": ["bbox"], "model": "1"}
+            return 200, {"protocol": 1, "capabilities": [can]}
+        boxes = [found(0, 0.9), found(300, 0.2)]
+        return 200, {"labels": [b.model_dump(mode="json") for b in boxes]}
+
+    async with serve(answer) as url:
+        model = {"name": "Finder", "kind": "http", "url": url}
+        model = await owner.post(f"/orgs/{world.org.id}/models", model, expect=201)
+        for finished in (True, False):
+            asked = {"model_connection_id": model["id"], "finished": finished}
+            await rosa.post(f"{here}/suggestions", asked, expect=202)
+            await world.run_jobs()
+
+    await counts(rosa, project)
+    await rosa.post(f"{here}/objects/finish", {}, expect=409)
+    while True:
+        await reports.outdate(project.id, "objects")
+        now = await rosa.get(f"{here}/objects")
+        if now["finishing"]["is_ready"]:
+            break
+        shown = await page(rosa, project, limit=40)
+        for verdict, place in (("right", 0), ("wrong", 300)):
+            of_it = [o["id"] for o in shown if round(o["rings"][0][0][0]) == place]
+            if of_it:
+                await decide(rosa, project, verdict, *of_it)
+    about = now["finishing"]
+    assert about["unchecked"] > 0
+    await rosa.post(f"{here}/objects/finish", {}, expect=202)
+    await world.run_jobs()
+
+    by_checking = {"finished_by_model": True, "origin": work.CHECKED}
+    async with session() as db:
+        finals = (
+            await db.scalars(
+                select(Assignment)
+                .join(Task, Task.final_assignment_id == Assignment.id)
+                .where(Task.project_id == project.id, Assignment.origin == work.CHECKED)
+            )
+        ).all()
+        labels = await work.labels_of_all(db, finals)
+    assert len(finals) == about["pictures"]
+    # Nobody looked at all of them, but the wrong ones were all found before the sure ones.
+    assert all([round(a.data["x"]) for a in some] == [0] for some in labels.values())
+    assert {a.edited for some in labels.values() for a in some} == {True, False}
+    kept = {t for t in await tasks_of(project) if work.blind_from(t) < 5}
+    async with session() as db:
+        left = select(Task.id).where(Task.project_id == project.id, Task.state == "todo")
+        assert {*await db.scalars(left)} <= kept
+
+    rows = (await rosa.post(f"{here}/tasks/query", {"filter": by_checking}))["items"]
+    assert {row["finished_by"] for row in rows} == {work.CHECKED}
+    lines = await records_of(rosa, await make(world, rosa, project, "openannotate"))
+    told = Counter(line["finished_by"] for line in lines.values())
+    assert told == {work.CHECKED: len(finals), None: 30}
+    done = str(finals[0].task_id)
+    assert (await rosa.get(f"/tasks/{done}/history"))[-1]["action"] == "accept_objects"
+    await rosa.post(f"{here}/tasks/edit", {"action": "reopen", "filter": by_checking})
+    await world.run_jobs()
+    again = (await rosa.get(f"{here}/objects"))["finishing"]
+    assert again == about

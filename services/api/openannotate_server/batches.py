@@ -470,6 +470,7 @@ async def edit_in_background(job: Running) -> dict[str, Any]:
         await count_again(db, project.id)
         await db.commit()
     await reports.outdate(project.id, "first_pass")
+    await reports.outdate(project.id, "objects")
     return {"matched": total, "changed": total - left.total(), "left": dict(left)}
 
 

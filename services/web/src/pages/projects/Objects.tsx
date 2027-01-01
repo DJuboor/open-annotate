@@ -27,6 +27,7 @@ import {
   Waiting,
 } from "@/ui";
 import { checkable, type ObjectClass } from "./objects/checkable";
+import { Finish } from "./objects/Finish";
 import { isRightEnough, Measured, Range } from "./objects/Numbers";
 import { firstSize, Wall } from "./objects/Wall";
 import { leftOf, ObjectsWork } from "./objects/work";
@@ -74,6 +75,8 @@ function Checking({ project, found }: { project: Project; found: Schemas["FoundO
   const about = some.find((c) => c.id === one("class")) ?? first;
   const [work, setWork] = useState<ObjectsWork | null>(null);
   const classId = about?.id;
+  const { finished } = found.finishing;
+  // Finishing pictures takes their objects away, and opening them again brings them back.
   // biome-ignore lint/correctness/useExhaustiveDependencies: another width must not start over
   useEffect(() => {
     if (!classId) return;
@@ -84,7 +87,7 @@ function Checking({ project, found }: { project: Project; found: Schemas["FoundO
     setWork(work);
     void work.fill();
     return () => work.close();
-  }, [project.id, classId]);
+  }, [project.id, classId, finished]);
 
   const open = (id: string) => set({ class: id });
   const turn = (step: 1 | -1) => {
@@ -125,16 +128,7 @@ function Checking({ project, found }: { project: Project; found: Schemas["FoundO
     counted: counts.get(about.id)!.left,
     countedAt: found.computed_at,
   };
-  const list = (
-    <ClassList
-      classes={some}
-      counts={counts}
-      countedAt={found.computed_at}
-      goal={found.goal}
-      work={work}
-      onOpen={open}
-    />
-  );
+  const list = <ClassList classes={some} counts={counts} found={found} work={work} onOpen={open} />;
   return small ? (
     <Phone project={project} about={about} left={<Left {...counting} />} list={list}>
       {wall}
@@ -183,7 +177,7 @@ function Phone({
       <Sheet open={choosing} onOpenChange={setChoosing} title="Check objects">
         {/* biome-ignore lint/a11y/noStaticElementInteractions: closes it after a choice inside */}
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: the choices are buttons */}
-        <div onClick={(e) => (e.target as Element).closest("button") && setChoosing(false)}>
+        <div onClick={(e) => (e.target as Element).closest("li button") && setChoosing(false)}>
           {list}
         </div>
       </Sheet>
@@ -212,20 +206,21 @@ function Left({
 function ClassList({
   classes,
   counts,
-  countedAt,
-  goal,
+  found,
   work,
   onOpen,
 }: {
   classes: readonly ObjectClass[];
   counts: ReadonlyMap<string, FoundClass>;
-  countedAt: string | null;
-  goal: number;
+  found: Schemas["FoundObjects"];
   work: ObjectsWork;
   onOpen: (id: string) => void;
 }) {
   return (
     <>
+      <div className="mb-4 border-b pb-4">
+        <Finish found={found} />
+      </div>
       <p aria-hidden className="flex gap-2 px-3 pb-1 text-caption text-ink-3">
         <span className="flex-1">Class</span>
         <span className="w-15 text-right">Right</span>
@@ -235,7 +230,7 @@ function ClassList({
       <ul className="space-y-0.5">
         {classes.map((c) => {
           const is = c.id === work.classId;
-          const found = counts.get(c.id)!;
+          const n = counts.get(c.id)!;
           return (
             <li key={c.id}>
               <button
@@ -249,13 +244,13 @@ function ClassList({
               >
                 <Swatch color={c.color} />
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <Range share={found.precision} good={isRightEnough(found)} />
-                <Range share={found.recall} good={found.recall.reaches} />
+                <Range share={n.precision} good={isRightEnough(n)} />
+                <Range share={n.recall} good={n.recall.reaches} />
                 <span className="flex w-10 shrink-0 justify-end">
                   {is ? (
-                    <Left work={work} counted={found.left} countedAt={countedAt} />
-                  ) : found.left ? (
-                    <span className="num font-normal text-ink-3">{count(found.left)}</span>
+                    <Left work={work} counted={n.left} countedAt={found.computed_at} />
+                  ) : n.left ? (
+                    <span className="num font-normal text-ink-3">{count(n.left)}</span>
                   ) : (
                     <Check className="size-4 text-good" aria-label="Nothing is left" />
                   )}
@@ -266,7 +261,7 @@ function ClassList({
         })}
       </ul>
       <div className="mt-5 border-t pt-4">
-        <Measured found={counts.get(work.classId)!} goal={goal} />
+        <Measured found={counts.get(work.classId)!} goal={found.goal} />
       </div>
       <p className="mt-5 px-3 pb-2 text-caption text-ink-3">
         <span className="pointer-coarse:hidden">

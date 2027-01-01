@@ -72,7 +72,7 @@ from openannotate_server.models import (
     User,
 )
 from openannotate_server.schemas import AnnotationOut, In, Moment, Out, UserRef
-from openannotate_server.work import BY_AREA, OPEN, times_returned, was_accepted
+from openannotate_server.work import BY_AREA, CHECKED, OPEN, times_returned, was_accepted
 
 # How a task gets skipped: by those who label it, or by somebody who manages the project.
 SKIPS = ("skip", "set_aside")
@@ -110,7 +110,8 @@ class TaskRow(Out):
     skip_reason: str | None = Field(None, description="Why it was skipped, while it is")
     finished_by: str | None = Field(
         description="The model that finished it, when it was sure enough and nobody looked at it. "
-        f"“{BY_AREA}” when a person labeled it together with others on a map"
+        f"“{BY_AREA}” when a person labeled it together with others on a map, "
+        f"“{CHECKED}” when it was finished on the page that checks objects, without opening it"
     )
     updated_at: datetime
     completed_at: datetime | None

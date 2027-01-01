@@ -82,6 +82,7 @@ class _Writer:
             "task_id": str(record.task_id) if record.task_id else None,
             "agreement": record.agreement,
             "completed_at": record.completed_at,
+            "finished_by": record.finished_by,
             "labels": _labels(record.labels),
         }
         if record.turns is not None:

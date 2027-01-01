@@ -2636,6 +2636,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/objects/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Pictures
+         * @description Finish the open pictures without opening them, with what was checked and what a model said.
+         *
+         *     It has to be good enough at every class, see GET objects. Pictures that somebody works on, and
+         *     a share for people who do not see suggestions, stay open. To undo it, reopen the tasks with
+         *     finished_by_model and the origin “Checked object by object”.
+         */
+        post: operations["finish_pictures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schema-templates": {
         parameters: {
             query?: never;
@@ -8450,6 +8474,47 @@ export interface components {
             review: ("open" | "done") | null;
         };
         /**
+         * Finishing
+         * @description The pictures that can be finished without opening them, once the model is good enough.
+         */
+        Finishing: {
+            /**
+             * Is Ready
+             * @description For every class with objects, enough of those it marked are right, and it found enough of those that are there. See precision_left and recall
+             */
+            is_ready: boolean;
+            /**
+             * Never
+             * @description Why this project always needs people to open pictures
+             */
+            never: string | null;
+            /**
+             * Pictures
+             * @description Pictures that would be finished now
+             */
+            pictures: number;
+            /**
+             * Checked
+             * @description Objects in them that somebody decided about
+             */
+            checked: number;
+            /**
+             * Unchecked
+             * @description Objects in them that stay as the model marked them
+             */
+            unchecked: number;
+            /**
+             * Blind Percent
+             * @description Pictures of 100 that go to people without suggestions instead, to go on measuring
+             */
+            blind_percent: number;
+            /**
+             * Finished
+             * @description Pictures that were finished in this way before
+             */
+            finished: number;
+        };
+        /**
          * FirstPass
          * @description Whether a model can finish items of a project without people.
          *
@@ -8759,6 +8824,7 @@ export interface components {
              * @description object_goal of the project
              */
             goal: number;
+            finishing: components["schemas"]["Finishing"];
             /**
              * Computed At
              * @description When these numbers were true. null until they exist: ask again in a moment
@@ -8858,7 +8924,7 @@ export interface components {
             skip_reason?: string | null;
             /**
              * Finished By
-             * @description The model that finished it, when it was sure enough and nobody looked at it. “Labeled by area” when a person labeled it together with others on a map
+             * @description The model that finished it, when it was sure enough and nobody looked at it. “Labeled by area” when a person labeled it together with others on a map, “Checked object by object” when it was finished on the page that checks objects, without opening it
              */
             finished_by: string | null;
             /**
@@ -16533,7 +16599,7 @@ export interface components {
             skip_reason?: string | null;
             /**
              * Finished By
-             * @description The model that finished it, when it was sure enough and nobody looked at it. “Labeled by area” when a person labeled it together with others on a map
+             * @description The model that finished it, when it was sure enough and nobody looked at it. “Labeled by area” when a person labeled it together with others on a map, “Checked object by object” when it was finished on the page that checks objects, without opening it
              */
             finished_by: string | null;
             /**
@@ -24354,6 +24420,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Decided"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    finish_pictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
                 };
             };
             /** @description Something in the request is not valid */

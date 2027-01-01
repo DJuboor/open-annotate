@@ -111,14 +111,15 @@ async def right_among_marked(
         text("""
             WITH undecided AS (
                 SELECT class_id, min(draw) AS draw, min(place) AS place FROM found_objects
-                WHERE project_id = :project_id AND verdict IS NULL GROUP BY class_id
+                WHERE project_id = :project_id AND (verdict IS NULL OR verdict = 'kept')
+                GROUP BY class_id
             )
             SELECT f.class_id, count(*) AS marked,
                 count(*) FILTER (WHERE f.verdict = 'right') AS right,
                 count(*) FILTER (WHERE f.place >= u.place) AS surer,
                 count(*) FILTER (WHERE f.place >= u.place AND f.verdict = 'right') AS surer_right
             FROM found_objects f LEFT JOIN undecided u USING (class_id)
-            WHERE f.project_id = :project_id AND f.verdict IS NOT NULL
+            WHERE f.project_id = :project_id AND f.verdict IN ('right', 'wrong', 'other')
                 AND f.suggestion_id IS NOT NULL AND f.draw < coalesce(u.draw, 2)
                 AND NOT EXISTS (
                     SELECT FROM assignments a WHERE a.task_id = f.task_id

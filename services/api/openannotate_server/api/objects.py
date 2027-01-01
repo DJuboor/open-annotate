@@ -2,6 +2,7 @@
 
 import math
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Self
 
@@ -13,11 +14,13 @@ from openannotate_server import object_quality, objects, quality, tiles, work
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
+from openannotate_server.events import record
 from openannotate_server.labels import Kind, Slug
 from openannotate_server.models import Project
 from openannotate_server.object_quality import Share
+from openannotate_server.queue import enqueue
 from openannotate_server.reports import latest
-from openannotate_server.schemas import In, Out
+from openannotate_server.schemas import In, JobOut, Out
 
 router = APIRouter(tags=["objects"])
 Db = Annotated[AsyncSession, Depends(get_db)]
@@ -85,11 +88,30 @@ class FoundClass(Out):
     )
 
 
+class Finishing(Out):
+    """The pictures that can be finished without opening them, once the model is good enough."""
+
+    is_ready: bool = Field(
+        description="For every class with objects, enough of those it marked are right, and it "
+        "found enough of those that are there. See precision_left and recall"
+    )
+    never: str | None = Field(description="Why this project always needs people to open pictures")
+    pictures: int = Field(description="Pictures that would be finished now")
+    checked: int = Field(description="Objects in them that somebody decided about")
+    unchecked: int = Field(description="Objects in them that stay as the model marked them")
+    blind_percent: int = Field(
+        description="Pictures of 100 that go to people without suggestions instead, to go on "
+        "measuring"
+    )
+    finished: int = Field(description="Pictures that were finished in this way before")
+
+
 class FoundObjects(Out):
     """What models found in a project, class by class."""
 
     classes: list[FoundClass]
     goal: float = Field(description="object_goal of the project")
+    finishing: Finishing
     computed_at: datetime | None = Field(
         description="When these numbers were true. null until they exist: ask again in a moment"
     )
@@ -168,6 +190,14 @@ def _class_out(class_id: str, found: dict[str, Any], goal: float) -> FoundClass:
     )
 
 
+def _is_good_enough(classes: Sequence[FoundClass]) -> bool:
+    """Return whether every class reaches the goal. A class that nobody ever saw says nothing."""
+    seen = [c for c in classes if c.left + c.right + c.wrong + c.other + c.recall.total]
+    return bool(seen) and all(
+        (c.left == 0 or c.precision_left.reaches) and c.recall.reaches for c in seen
+    )
+
+
 @router.get("/projects/{project_id}/objects")
 async def list_found_objects(grant: Reviewed, db: Db) -> FoundObjects:
     """Say how many objects models found of each class, and how many of them are decided."""
@@ -180,11 +210,22 @@ async def list_found_objects(grant: Reviewed, db: Db) -> FoundObjects:
         at_once=await quality.is_small(db, project),
     )
     schema = (await work.checker_for(db, project)).schema
-    goal = work.workflow_of(project).object_goal
+    workflow = work.workflow_of(project)
     known = (found.result or {}).get("classes", {})
+    classes = [
+        _class_out(c.id, known.get(c.id, {}), workflow.object_goal)
+        for c in objects.classes_of(schema)
+    ]
+    counts = (found.result or {}).get("finishing", {})
     return FoundObjects(
-        classes=[_class_out(c.id, known.get(c.id, {}), goal) for c in objects.classes_of(schema)],
-        goal=goal,
+        classes=classes,
+        goal=workflow.object_goal,
+        finishing=Finishing(
+            is_ready=_is_good_enough(classes),
+            never=objects.needs_people(schema),
+            blind_percent=max(workflow.blind_percent, objects.LEAST_BLIND),
+            **{n: counts.get(n, 0) for n in ("pictures", "checked", "unchecked", "finished")},
+        ),
         computed_at=found.computed_at,
         refreshing=found.refreshing,
     )
@@ -216,6 +257,51 @@ async def decide_objects(body: DecideIn, grant: Reviewed, db: Db) -> Decided:
     gone = await objects.decide(db, grant.row, grant.user.id, body.ids, body.verdict, body.class_id)
     await db.commit()
     return Decided(gone=gone, at=datetime.now(UTC))
+
+
+@router.post("/projects/{project_id}/objects/finish", status_code=202)
+async def finish_pictures(
+    grant: Annotated[Grant[Project], allow(Project, P.PROJECT_MANAGE)], db: Db
+) -> JobOut:
+    """Finish the open pictures without opening them, with what was checked and what a model said.
+
+    It has to be good enough at every class, see GET objects. Pictures that somebody works on, and
+    a share for people who do not see suggestions, stay open. To undo it, reopen the tasks with
+    finished_by_model and the origin “Checked object by object”.
+    """
+    project = grant.row
+    now = (await list_found_objects(grant, db)).finishing
+    if now.never:
+        raise Problem(422, "needs_people", f"{now.never}. So people open every picture")
+    if not now.is_ready:
+        raise Problem(
+            409,
+            "not_good_enough",
+            "The model does not surely reach the goal for every class yet. Check more objects, or "
+            "let people label more pictures without suggestions",
+        )
+    if not now.pictures:
+        raise Problem(422, "no_tasks", "No open picture is left to finish")
+    project.workflow = project.workflow | {"blind_percent": now.blind_percent}
+    job = enqueue(
+        db,
+        objects.FINISH,
+        org_id=grant.org_id,
+        project_id=project.id,
+        created_by=grant.user.id,
+    )
+    await db.flush()
+    record(
+        db,
+        grant.org_id,
+        grant.caller,
+        objects.FINISHED,
+        project,
+        **now.model_dump(include={"pictures", "checked", "unchecked", "blind_percent"}),
+        goal=work.workflow_of(project).object_goal,
+    )
+    await db.commit()
+    return JobOut.model_validate(job)
 
 
 @router.get("/tiles", include_in_schema=False)

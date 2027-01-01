@@ -358,8 +358,8 @@ export function Wall({
               )
             }
           >
-            Somebody has decided about everything that a model called {about.name}, in the pictures
-            that nobody is working on.
+            Everything that a model called {about.name} is decided, in the pictures that nobody is
+            working on.
           </Empty>
         )}
         <div

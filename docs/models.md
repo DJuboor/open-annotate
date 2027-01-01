@@ -362,6 +362,24 @@ wider than the number of objects suggests. Below 20 objects in 10 pictures it sa
 about how many more it takes. Pictures that somebody labels by hand do not count for **Right** any
 more.
 
+### Finish the rest without opening it
+
+Set the **goal for every class** above the list, 90% to begin with. Once the lower end of both numbers
+reaches it for every class, people who manage the project can finish the pictures that are left with one
+button. Their labels are what was decided, and what the model marked otherwise. For **Right** it is
+enough that objects as sure as those that are left reach the goal, or that none are left.
+
+- Of 100 pictures, 5 still go to people who do not see suggestions, or more when the project keeps
+  more. So the numbers go on, and show when a model gets worse.
+- Pictures that somebody works on stay open, and so do those where an object lacks an attribute that
+  it needs.
+- Such pictures say in their history and details that nobody opened them. The list of tasks finds them
+  with **Finished by a model**, and the OpenAnnotate JSON Lines export has `finished_by` for each item.
+- **Open them again** takes it back for all of them. What was decided about single objects stays.
+
+It is not there in projects where every picture needs a person: with a required question or relation, or
+with a class whose objects are not marked with boxes, outlines or masks.
+
 ## First pass: let a model finish what it is sure of
 
 A model says how sure it is of each answer. The first pass checks that against people: a sample is

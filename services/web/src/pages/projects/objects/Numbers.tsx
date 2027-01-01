@@ -18,13 +18,16 @@ const rangeOf = ({ low, high }: Share): string | null =>
 /** Whether what is left of a class can be kept without looking at it, as far as it is right. */
 export const isRightEnough = (c: FoundClass) => c.left === 0 || c.precision_left.reaches;
 
+/** Whether both numbers of a class reach the goal. */
+export const isGoodEnough = (c: FoundClass) => isRightEnough(c) && c.recall.reaches;
+
 /** A range in the list of classes. */
 export function Range({ share, good }: { share: Share; good: boolean }) {
   const range = rangeOf(share);
   return (
     <span
       className={cn(
-        "num w-15 shrink-0 text-right text-caption",
+        "num w-15 shrink-0 text-right font-normal text-caption",
         range ? (good ? "text-good" : "text-ink-2") : "text-ink-3",
       )}
     >

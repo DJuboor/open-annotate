@@ -730,7 +730,8 @@ class FoundObject(Identified, Base):
     draw: Mapped[float]  # chance, from 0 to 1. It never changes
     held_by: Mapped[uuid.UUID | None]  # who has it on the screen, so that nobody else gets it
     held_until: Mapped[datetime | None]
-    verdict: Mapped[str | None] = mapped_column(String(8))  # right, wrong or other
+    verdict: Mapped[str | None] = mapped_column(String(8))
+    # right, wrong or other. kept when its picture was finished without anybody looking at it
     became: Mapped[str | None] = mapped_column(String(64))  # the class that a person gave it
     decided_by: Mapped[uuid.UUID | None]  # not a foreign key: this outlives accounts
     decided_at: Mapped[datetime | None]

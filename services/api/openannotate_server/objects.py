@@ -16,6 +16,9 @@ objects are looked at by themselves, as small pictures in a row.
        the model said itself stays as it was. See decide().
     4. When a model looks at the pictures again, its new objects are compared with those that are
        decided, and nobody is asked about one of them twice. See _keep_up().
+    5. Once the model is good enough at every class, the pictures that are left are finished with
+       what people decided and what the model said otherwise. A share still goes to people who do
+       not see suggestions, so the measurement goes on. See finish().
 """
 
 import asyncio
@@ -30,6 +33,7 @@ from sqlalchemy import ColumnElement, and_, delete, insert, or_, select, text, u
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import learned, work
+from openannotate_server.batches import open_project
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
 from openannotate_server.geometry import bounds_of, iou, to_polygon
@@ -56,11 +60,19 @@ from openannotate_server.object_quality import (
     found_among_all,
     right_among_marked,
 )
-from openannotate_server.reports import Progress, computes
+from openannotate_server.quality import labels_by_set
+from openannotate_server.queue import Running, handler
+from openannotate_server.reports import Progress, computes, outdate
 from openannotate_server.suggestions import somebody_works_on_it
 from openannotate_server.tiles import around, tile_of
 
 RIGHT, WRONG, OTHER = "right", "wrong", "other"
+# What the undecided objects of a picture are once it is finished without opening it.
+KEPT = "kept"
+FINISH = "objects.finish"
+FINISHED = "objects.finished"  # what the audit log calls it
+# So many of 100 pictures go to people without suggestions, also when the others are finished.
+LEAST_BLIND = 5
 # One of so many objects on a page is there by chance.
 _BY_CHANCE = 4
 # For so long, nobody else gets what somebody has on the screen.
@@ -112,6 +124,16 @@ _SIDE = """
 """
 
 
+def _open_in(project: Project) -> dict[str, Any]:
+    """Return the values that _OPEN needs."""
+    return {
+        "project_id": project.id,
+        "not_models": [work.BY_AREA, work.CHECKED],
+        "learned": learned.NAME,
+        "blind_percent": work.workflow_of(project).blind_percent,
+    }
+
+
 async def collect(db: AsyncSession, project: Project) -> None:
     """Add what models found since the last time, and leave out what is not open any more.
 
@@ -121,14 +143,14 @@ async def collect(db: AsyncSession, project: Project) -> None:
         text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": f"objects {project.id}"}
     )
     classes = classes_of((await work.checker_for(db, project)).schema)
-    values = {
-        "project_id": project.id,
-        "not_models": [work.BY_AREA, work.CHECKED],
-        "learned": learned.NAME,
-        "blind_percent": work.workflow_of(project).blind_percent,
-        "checked": work.CHECKED,
-    }
-    await _keep_up(db, project, values)
+    values = _open_in(project)
+    reopened = text("""
+        UPDATE found_objects f SET verdict = NULL FROM tasks t
+        WHERE f.project_id = :project_id AND f.verdict = 'kept'
+            AND t.id = f.task_id AND t.state <> 'done'
+    """)
+    await db.execute(reopened, values)
+    await _keep_up(db, project, values | {"checked": work.CHECKED})
     # In this order, and sorted: who decides locks tasks first and then their objects.
     await db.execute(
         text(f"""
@@ -250,6 +272,7 @@ async def report(owner: Report, progress: Progress) -> dict[str, Any]:
         )
         counts = {row.class_id: dict(row._mapping) for row in rows}
         precision, of_left = await right_among_marked(db, project.id)
+        finishing = await _to_finish(db, project)
     recall = await found_among_all(project, progress)
     none = {"left": 0, "right": 0, "wrong": 0, "other": 0}
     return {
@@ -262,8 +285,31 @@ async def report(owner: Report, progress: Progress) -> dict[str, Any]:
                 "recall": as_result(recall.get(c)),
             }
             for c in counts.keys() | recall.keys()
-        }
+        },
+        "finishing": finishing,
     }
+
+
+async def _to_finish(db: AsyncSession, project: Project) -> dict[str, int]:
+    """Count what finish() would do now, and what it did before."""
+    values = _open_in(project)
+    values["blind_percent"] = max(values["blind_percent"], LEAST_BLIND)
+    row = await db.execute(
+        text(f"""
+            WITH open AS MATERIALIZED ({_OPEN})
+            SELECT (SELECT count(*) FROM open) AS pictures,
+                count(*) FILTER (WHERE f.verdict IS NOT NULL) AS checked,
+                count(*) FILTER (WHERE f.verdict IS NULL) AS unchecked,
+                (
+                    SELECT count(*) FROM tasks t JOIN assignments a ON a.id = t.final_assignment_id
+                    WHERE t.project_id = :project_id AND t.state = 'done' AND a.origin = :checked
+                        AND a.stage = 'suggest'
+                ) AS finished
+            FROM open JOIN found_objects f ON f.task_id = open.task_id
+        """),  # noqa: S608
+        values | {"checked": work.CHECKED},
+    )
+    return dict(row.one()._mapping)
 
 
 # --- Looking at them ---------------------------------------------------------------------
@@ -458,6 +504,29 @@ async def decide(
     return [*{*ids} - {*kept}]
 
 
+async def _copies(
+    db: AsyncSession, project: Project, said: Mapping[uuid.UUID, uuid.UUID]
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Return what people start from in tasks: a copy of what the model said, made when missing."""
+    query = select(Assignment.task_id, Assignment.id).where(
+        Assignment.task_id.in_(said),
+        Assignment.stage == Stage.SUGGEST,
+        Assignment.origin == work.CHECKED,
+    )
+    found = dict((await db.execute(query)).all())
+    shared = {"project_id": project.id, "stage": Stage.SUGGEST, "origin": work.CHECKED}
+    shared |= {"state": AssignmentState.SUBMITTED, "version": 1}
+    now = datetime.now(UTC)
+    new = [
+        shared | {"id": new_id(), "task_id": t, "based_on": said[t], "submitted_at": now}
+        for t in said.keys() - found.keys()
+    ]
+    if new:
+        await db.execute(insert(Assignment), new)
+        await work.copy_labels(db, [a["id"] for a in new])
+    return found | {a["task_id"]: a["id"] for a in new}
+
+
 async def _apply(
     db: AsyncSession,
     project: Project,
@@ -472,19 +541,7 @@ async def _apply(
         ids: The objects.
         said: What a model suggested last, for each of their tasks.
     """
-    is_checked = (Assignment.stage == Stage.SUGGEST, Assignment.origin == work.CHECKED)
-    there = select(Assignment.task_id).where(Assignment.task_id.in_(said), *is_checked)
-    missing = said.keys() - {*await db.scalars(there)}
-    if missing:
-        shared = {"project_id": project.id, "stage": Stage.SUGGEST, "origin": work.CHECKED}
-        shared |= {"state": AssignmentState.SUBMITTED, "version": 1}
-        now = datetime.now(UTC)
-        new = [
-            shared | {"id": new_id(), "task_id": t, "based_on": said[t], "submitted_at": now}
-            for t in missing
-        ]
-        await db.execute(insert(Assignment), new)
-        await work.copy_labels(db, [a["id"] for a in new])
+    await _copies(db, project, said)
     values = {"ids": list(ids), "checked": work.CHECKED}
     for statement in (
         """
@@ -516,3 +573,62 @@ async def _apply(
         """,
     ):
         await db.execute(text(statement), values)
+
+
+# --- Finishing ---------------------------------------------------------------------------
+
+
+def needs_people(schema: LabelSchema) -> str | None:
+    """Return why pictures cannot be finished without opening them, however good the model is."""
+    checkable = {c.id for c in classes_of(schema)}
+    if others := [c.name for c in schema.markable if c.id not in checkable]:
+        return f"{others[0]} is not marked with an outline, so it cannot be checked on this page"
+    if asked := next((q.title for q in schema.questions if q.required), None):
+        return f"“{asked}” has to be answered in every picture"
+    if joined := next((r.name for r in schema.relations if r.required), None):
+        return f"“{joined}” has to be given in every picture"
+    return None
+
+
+@handler(FINISH)
+async def finish(job: Running) -> dict[str, Any]:
+    """Finish the open pictures with their objects. Started again, it does what is left."""
+    async with session() as db:
+        project = await open_project(db, job.project_id)
+        checker = await work.checker_for(db, project)
+    values = _open_in(project)
+    async with session() as db:
+        query = text(f"SELECT task_id FROM ({_OPEN}) AS open ORDER BY task_id")  # noqa: S608
+        tasks = (await db.scalars(query, values)).all()
+    finished = for_people = 0
+    for start in range(0, len(tasks), _TOGETHER):
+        ids = tasks[start : start + _TOGETHER]
+        async with session() as db:
+            await work.lock_tasks(db, ids)
+            # Asked after locking, so that it sees whoever took a picture a moment ago.
+            still = text(f"SELECT * FROM ({_OPEN}) AS open WHERE task_id = ANY(:ids)")  # noqa: S608
+            said = dict((await db.execute(still, values | {"ids": ids})).all())
+            finals = await _copies(db, project, said)
+            labels = await labels_by_set(db, list(finals.values()))
+            # People get those that lack something, such as an attribute of an object's new class.
+            finals = {
+                task_id: made
+                for task_id, made in finals.items()
+                if not checker.missing(labels.get(made, []), None)
+            }
+            if finals:
+                by = job.created_by
+                await work.finish_with_model(db, project, finals, by, action="accept_objects")
+            await db.execute(
+                update(FoundObject)
+                .where(FoundObject.task_id.in_(finals), FoundObject.verdict.is_(None))
+                .values(verdict=KEPT),
+                execution_options={"synchronize_session": False},
+            )
+            await db.commit()
+        finished += len(finals)
+        for_people += len(said) - len(finals)
+        done = start + len(ids)
+        await job.progress(done / len(tasks), f"{finished:,} of {len(tasks):,} pictures finished")
+    await outdate(project.id, "objects")
+    return {"finished": finished, "for_people": for_people}

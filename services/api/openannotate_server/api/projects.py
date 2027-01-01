@@ -1892,6 +1892,7 @@ async def edit_tasks(
     await db.commit()
     if done.changed:
         await reports.outdate(project.id, "first_pass")
+        await reports.outdate(project.id, "objects")
     return TasksEdited(
         matched=done.matched,
         changed=done.changed,

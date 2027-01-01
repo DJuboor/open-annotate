@@ -182,6 +182,7 @@ const JOBS: Record<string, string> = {
   "area.undo": "taking back an answer for many tasks",
   "dataset.index": "preparing a dataset for search",
   "dataset.map": "making a map",
+  "objects.finish": "finishing pictures",
   "pictures.cut": "cutting pictures into pieces",
   "project.answer": "the answers of a project's own model",
   "project.learn": "learning from answers",
@@ -394,6 +395,14 @@ export const ACTIONS: { group: string; actions: Record<string, { name: string; s
       "answers.combining_undone": {
         name: "Took everybody's answers back",
         say: (d) => ["took back what everybody's answers decided in ", d.name()],
+      },
+      "objects.finished": {
+        name: "Finished pictures without opening them",
+        say: (d) => [
+          `finished ${plural(d.number("pictures"), "picture")} without opening them in `,
+          d.name(),
+          `: ${plural(d.number("checked"), "object")} checked, ${count(d.number("unchecked"))} as the model marked them`,
+        ],
       },
       "area.labeled": {
         name: "Gave many tasks one answer",

@@ -272,6 +272,7 @@ const PAGES: Record<string, string> = {
   "batch.fill": "tasks",
   "labels.export": "export",
   "labels.import": "tasks",
+  "objects.finish": "objects",
   "pictures.cut": "tasks",
   "project.answer": "models",
   "project.learn": "models",

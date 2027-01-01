@@ -279,7 +279,9 @@ function Facts({ task, batch }: { task: TaskRow; batch?: string }) {
     task.finished_by &&
       (task.finished_by === "Labeled by area"
         ? task.finished_by
-        : `Finished by the model ${task.finished_by}`),
+        : task.finished_by === "Checked object by object"
+          ? "Finished without opening it, after objects were checked one by one"
+          : `Finished by the model ${task.finished_by}`),
   ].filter(Boolean);
   return facts.length ? <p className="num text-ink-2">{facts.join(" · ")}</p> : null;
 }

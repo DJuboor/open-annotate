@@ -145,6 +145,7 @@ class Record:
     task_id: uuid.UUID | None = None
     agreement: float | None = None
     completed_at: str | None = None
+    finished_by: str | None = None  # what made its labels final without a person opening it
     everybody: Sequence[LabelSource] = ()
     canary: str | None = None
     media_path: str | None = None  # where the archive holds the file, when media is included

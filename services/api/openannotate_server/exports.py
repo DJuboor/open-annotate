@@ -527,6 +527,8 @@ class _Build:
             origin = await origin_in(task.origin_key) if task.origin_key else None
             kept = self._of_known_classes(own_labels)
             record = self._record(task, kept, everybody, poses, times, origin)
+            if final and final.stage == Stage.SUGGEST and task.final_assignment_id:
+                record = replace(record, finished_by=final.origin)
             turns = said.get(final.id) if final else None
             records.append(replace(record, turns=turns) if turns else record)
         return records

@@ -19,6 +19,7 @@ const DID: Record<string, string> = {
   take_back: "took it back to go on",
   send_to_review: "sent it to a reviewer",
   accept_model: "let the answers of a model stand",
+  accept_objects: "finished it without opening it, after objects were checked one by one",
   label_area: "labeled it together with others",
   suggest_area: "suggested labels for it, together with others",
   import: "labeled it elsewhere",
