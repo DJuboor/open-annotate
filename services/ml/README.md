@@ -116,8 +116,17 @@ id as `model`.
 Without internet access: run `openannotate-ml download` elsewhere, copy the models folder, and
 set `OA_ML_OFFLINE=1`. `openannotate-ml models` lists everything that can be chosen.
 
-Models load at first use. When memory runs short, the one idle for longest is unloaded. Requests
-wait their turn, and a long video lets clicks through between its frames.
+Models load at first use. When memory runs short, the one idle for longest is unloaded.
+
+**People go first.** The models take turns on the device, one computation at a time. Somebody who
+clicks waits for the one that is running, and then comes before everything that a run over a project
+asked. A long video and a long recording consist of many short computations, so they let clicks through
+as well.
+
+**What waits is computed together**: finding by name, preparing pictures for outlines, and the numbers
+for search. On a card of NVIDIA up to four pictures are looked at at once, and fewer while people
+click. That part was not tried on such a card yet. On a Mac one at a time was as fast and took less
+memory. [`bench/models.py`](../../bench/README.md#models) measures what your machine does.
 
 ## Connect your own model
 
@@ -133,6 +142,13 @@ Three rules:
 - Coordinates are pixels of the original image, times are milliseconds.
 - `class_id` is the id from the request, not the name of the class.
 - Raise `HTTPException(422, "what is wrong")` when you cannot answer. People see the text.
+
+Two things are optional. `at_once` in `capabilities()` says how many requests of a run your server
+wants at the same time. Without it, it gets 8, and 2 for recordings and documents. `is_run` in a
+request says that it belongs to a run, so that you can answer people before it.
+
+In videos, a run asks for `detect` in single frames, with `prompt.frame`, and OpenAnnotate follows
+what was found.
 
 A model that also takes `prompt.examples`, boxes around things to find more of, says so with
 `by_example`. "Find the rest" in the editor then asks it.

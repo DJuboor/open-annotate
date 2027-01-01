@@ -5,21 +5,23 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from numpy.typing import NDArray
 from PIL import Image
 from torch.nn import functional
 from transformers import AutoTokenizer, SiglipModel
 
-from openannotate_ml.runtime import Runtime
+from openannotate_ml.runtime import Runtime, Together
 
-_BATCH = 16
+_AT_ONCE = 16
 
 
 class Embedder:
     """SigLIP 2."""
 
     def __init__(self, runtime: Runtime, folder: Path, device: torch.device) -> None:
-        self._runtime = runtime
         self._device = device
+        self._look = Together(runtime, self._look_at, _AT_ONCE)
+        self._read = Together(runtime, self._read_all, _AT_ONCE)
         self._model = SiglipModel.from_pretrained(folder).to(device).eval()
         self._tokenizer = AutoTokenizer.from_pretrained(folder)
         self._words = self._model.config.text_config.max_position_embeddings
@@ -27,37 +29,29 @@ class Embedder:
 
     def images(self, images: Sequence[Image.Image]) -> list[list[float]]:
         """Return a unit vector for each image."""
-        squares = [i.resize((self.side, self.side), Image.Resampling.BILINEAR) for i in images]
-        vectors: list[list[float]] = []
-        for start in range(0, len(squares), _BATCH):
-            pixels = torch.from_numpy(np.stack([*map(np.asarray, squares[start : start + _BATCH])]))
+        size = (self.side, self.side)
+        return self._look([np.array(i.resize(size, Image.Resampling.BILINEAR)) for i in images])
 
-            def step(pixels: torch.Tensor = pixels) -> list[list[float]]:
-                values = pixels.to(self._device).permute(0, 3, 1, 2).float() / 127.5 - 1
-                return _unit(self._model.get_image_features(values).pooler_output)
-
-            vectors += self._runtime.compute(step)
-        return vectors
+    def _look_at(self, squares: list[NDArray[np.uint8]]) -> list[list[float]]:
+        pixels = torch.from_numpy(np.stack(squares)).to(self._device)
+        values = pixels.permute(0, 3, 1, 2).float() / 127.5 - 1
+        return _unit(self._model.get_image_features(values).pooler_output)
 
     def texts(self, texts: Sequence[str]) -> list[list[float]]:
         """Return a unit vector for each text. Only the first 64 tokens count."""
-        vectors: list[list[float]] = []
-        for start in range(0, len(texts), _BATCH):
-            # Trained on lower case, and always on the full length.
-            tokens = self._tokenizer(
-                [text.lower() for text in texts[start : start + _BATCH]],
-                padding="max_length",
-                truncation=True,
-                max_length=self._words,
-                return_tensors="pt",
-            ).input_ids
+        return self._read(texts)
 
-            def step(tokens: torch.Tensor = tokens) -> list[list[float]]:
-                output = self._model.get_text_features(input_ids=tokens.to(self._device))
-                return _unit(output.pooler_output)
-
-            vectors += self._runtime.compute(step)
-        return vectors
+    def _read_all(self, texts: list[str]) -> list[list[float]]:
+        # Trained on lower case, and always on the full length.
+        tokens = self._tokenizer(
+            [text.lower() for text in texts],
+            padding="max_length",
+            truncation=True,
+            max_length=self._words,
+            return_tensors="pt",
+        ).input_ids
+        output = self._model.get_text_features(input_ids=tokens.to(self._device))
+        return _unit(output.pooler_output)
 
 
 def _unit(vectors: torch.Tensor) -> list[list[float]]:

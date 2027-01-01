@@ -1,4 +1,4 @@
-"""Finding objects by name, and what looks like an example, with MM Grounding DINO."""
+"""Finding objects by name, and what looks like an example, with LLMDet or MM Grounding DINO."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -6,17 +6,20 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from numpy.typing import NDArray
 from PIL import Image
 from torchvision.ops import batched_nms, nms
 from transformers import AutoModelForZeroShotObjectDetection, AutoTokenizer
 
 from openannotate_ml import alike
-from openannotate_ml.runtime import Runtime
+from openannotate_ml.runtime import Runtime, Together
 
 _SHORT_SIDE, _LONG_SIDE = 800, 1333  # what the model was trained on
 _SAME_OBJECT = 0.6  # boxes of one class that overlap more than this are one object
 _SAME_PLACE = 0.85  # boxes of any classes that overlap more than this are one, too
 _MOST_TOKENS = 200  # of all names together; the model reads up to 256
+
+Pixels = NDArray[np.uint8]  # height, width, 3
 
 
 @dataclass(frozen=True)
@@ -29,11 +32,20 @@ class Found:
 
 
 class Detector:
-    """MM Grounding DINO. It reads the names as one text, and scores each box for each word."""
+    """LLMDet, or MM Grounding DINO, which is built the same.
+
+    It reads the names as one text, and scores each box for each word.
+    """
 
     def __init__(self, runtime: Runtime, folder: Path, device: torch.device) -> None:
-        self._runtime = runtime
         self._device = device
+        # Only pictures of one size and with the same names, so each answer is the same as alone.
+        self._look = Together(
+            runtime,
+            self._look_at,
+            runtime.pictures_at_once(),
+            lambda asked: (asked[0].shape, tuple(asked[1])),
+        )
         model = AutoModelForZeroShotObjectDetection.from_pretrained(folder)
         self._model = model.to(device).eval()
         self._tokenizer = AutoTokenizer.from_pretrained(folder)
@@ -44,10 +56,11 @@ class Detector:
         self, image: Image.Image, names: Sequence[str], min_confidence: float
     ) -> list[Found]:
         """Return the objects in an image that have one of the names, the surest first."""
-        pixels = self._pixels(image)
+        pixels = self._small(image)
+        texts = self._texts(names)
         boxes, scores, owners = [], [], []
-        for text, spans in self._texts(names):
-            box, score, _ = self._runtime.compute(lambda text=text: self._look(pixels, text))
+        seen = self._look([(pixels, text) for text, _ in texts])
+        for (_, spans), (box, score, _) in zip(texts, seen, strict=True):
             for name, first, last in spans:
                 boxes.append(box)
                 scores.append(score[:, first:last].amax(1))
@@ -73,10 +86,9 @@ class Detector:
         middles = (examples[:, :2] + examples[:, 2:]) / 2
         known = None
         boxes, scores = [], []
-        for part in alike.parts_for(examples[-1], image.size):
-            pixels = self._pixels(image.crop(part))
-            said = self._runtime.compute(lambda pixels=pixels: self._look(pixels, text))
-            box, score, looks = said
+        parts = alike.parts_for(examples[-1], image.size)
+        said = self._look([(self._small(image.crop(part)), text) for part in parts])
+        for part, (box, score, looks) in zip(parts, said, strict=True):
             low, high = np.array(part[:2]), np.array(part[2:])
             seen = alike.Seen(
                 boxes=box.double().numpy() * np.tile(high - low, 2) + np.tile(low, 2),
@@ -98,29 +110,31 @@ class Detector:
             for (x0, y0, x1, y1), confidence in zip(shares.tolist(), sure.tolist(), strict=True)
         ]
 
-    def _pixels(self, image: Image.Image) -> torch.Tensor:
-        """Return an image in the size and the colors that the model was trained on."""
+    @staticmethod
+    def _small(image: Image.Image) -> Pixels:
+        """Return an image in the size that the model was trained on."""
         scale = min(_SHORT_SIDE / min(image.size), _LONG_SIDE / max(image.size))
         size = [max(32, round(side * scale)) for side in image.size]
-        small = image.resize((size[0], size[1]), Image.Resampling.BILINEAR, reducing_gap=2)
-        pixels = torch.from_numpy(np.array(small)).to(self._device).permute(2, 0, 1).float() / 255
-        return ((pixels - self._mean) / self._deviation)[None]
+        return np.array(image.resize((size[0], size[1]), Image.Resampling.BILINEAR, reducing_gap=2))
 
-    def _look(
-        self, pixels: torch.Tensor, text: list[int]
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def _look_at(
+        self, asked: list[tuple[Pixels, list[int]]]
+    ) -> list[tuple[torch.Tensor, torch.Tensor, torch.Tensor]]:
         """Return the corners of all boxes, their score for each token, and how each one looks."""
-        tokens = torch.tensor([text], device=self._device)
+        tokens = torch.tensor([text for _, text in asked], device=self._device)
+        pixels = torch.from_numpy(np.stack([small for small, _ in asked])).to(self._device)
+        pixels = pixels.permute(0, 3, 1, 2).float() / 255
         output = self._model(
-            pixel_values=pixels,
+            pixel_values=(pixels - self._mean) / self._deviation,
             input_ids=tokens,
             token_type_ids=torch.zeros_like(tokens),
             attention_mask=torch.ones_like(tokens),
         )
-        center, size = output.pred_boxes[0].float().cpu().split(2, dim=1)
-        corners = torch.cat([center - size / 2, center + size / 2], dim=1).clamp(0, 1)
-        looks = output.last_hidden_state[0].float().cpu()
-        return corners, output.logits[0].float().sigmoid().cpu(), looks
+        center, size = output.pred_boxes.float().cpu().split(2, dim=2)
+        corners = torch.cat([center - size / 2, center + size / 2], dim=2).clamp(0, 1)
+        scores = output.logits.float().sigmoid().cpu()
+        looks = output.last_hidden_state.float().cpu()
+        return list(zip(corners, scores, looks, strict=True))
 
     def _texts(self, names: Sequence[str]) -> list[tuple[list[int], list[tuple[int, int, int]]]]:
         """Join names to texts like "person . traffic light .", as many as fit in each.

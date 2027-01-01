@@ -55,7 +55,7 @@ class Transcriber:
         """
         prompt = None
         if hint:
-            prompt = self._processor.get_prompt_ids(hint, return_tensors="pt").to(self._device)
+            prompt = self._processor.get_prompt_ids(hint, return_tensors="pt")
         language = None
         buffer = np.empty(0, np.float32)
         start = 0  # of the buffer, in samples
@@ -82,13 +82,14 @@ class Transcriber:
         """Return what is said in a window, its language, and how many samples are dealt with."""
         features = self._processor.feature_extractor(
             window, sampling_rate=SAMPLE_RATE, return_tensors="pt"
-        ).input_features.to(self._device, self._dtype)
+        ).input_features
 
         def listen() -> tuple[torch.Tensor, torch.Tensor]:
-            states = self._model.get_encoder()(features).last_hidden_state
+            heard = features.to(self._device, self._dtype)
+            states = self._model.get_encoder()(heard).last_hidden_state
             begin = torch.tensor([[self._model.config.decoder_start_token_id]], device=self._device)
             output = self._model(encoder_outputs=(states,), decoder_input_ids=begin)
-            return states, output.logits[0, -1].float()
+            return states, output.logits[0, -1].float().cpu()
 
         states, first = self._runtime.compute(listen)
         no_speech = float(first.softmax(-1)[self._no_speech])
@@ -123,7 +124,7 @@ class Transcriber:
             return_dict_in_generate=True,
             output_logits=True,
             force_unique_generate_call=True,
-            prompt_ids=prompt,
+            prompt_ids=None if prompt is None else prompt.to(self._device),
             temperature=temperature,
             **spoken,
         )

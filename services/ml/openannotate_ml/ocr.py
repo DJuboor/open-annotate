@@ -33,7 +33,7 @@ class Reader:
     def __call__(self, image: Image.Image) -> list[Line]:
         """Return the lines of text in an image."""
         pixels = np.asarray(image)[:, :, ::-1]  # it expects blue first
-        result = self._runtime.compute(lambda: self._engine(pixels))
+        result = self._runtime.compute(lambda: self._engine(pixels), on_processor=True)
         if result.boxes is None:
             return []
         return [

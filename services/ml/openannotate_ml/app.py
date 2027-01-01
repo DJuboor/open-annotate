@@ -34,7 +34,7 @@ from openannotate_ml.protocol import (
     PredictResponse,
 )
 from openannotate_ml.registry import models_in_use
-from openannotate_ml.runtime import Runtime
+from openannotate_ml.runtime import Runtime, is_run
 from openannotate_ml.sam import ImageSegmenter, Size, VideoSegmenter
 from openannotate_ml.serving import create_app, stop_if_nobody_waits
 from openannotate_ml.settings import Settings
@@ -49,6 +49,7 @@ transformers.logging.disable_progress_bar()
 log = logging.getLogger("openannotate_ml")
 SHAPES = ("mask", "polygon", "bbox")
 _LONGEST_TRACK = 1000  # frames per request
+_LONG = ("transcribe", "ocr")  # a recording or document can take many minutes
 
 # Which model does each task, and what the task takes and gives.
 TASKS: dict[str, tuple[str, list[str], list[str]]] = {
@@ -102,7 +103,13 @@ class ModelServer:
                 able["by_example"] = task == "detect"
                 interactive = self._is_interactive(task)
                 found.append(
-                    Capability(task=task, interactive=interactive, license=model.license, **able)
+                    Capability(
+                        task=task,
+                        interactive=interactive,
+                        license=model.license,
+                        at_once=self._at_once(task),
+                        **able,
+                    )
                 )
         return found + (self.trainer.capabilities(can_outline) if self.trainer else [])
 
@@ -132,17 +139,25 @@ class ModelServer:
         light = task in ("segment", "embed", "ocr")
         return self.runtime.is_quick(task, expected=light or device != "cpu")
 
+    def _at_once(self, task: str) -> int:
+        """Return how many requests keep the device busy, with no more of them waiting."""
+        if task in _LONG:
+            return 2
+        return 16 if self.runtime.device.type == "cuda" else 4
+
     def health(self) -> dict[str, Any]:
-        """Say where the models run, which are in memory, and what is still downloaded."""
+        """Say where the models run, which of them are in memory, and what is still downloaded."""
         return {
             "device": self.runtime.device.type,
             "card": self._card,
             "loaded": self.runtime.loaded(),
+            "memory_mb": self.runtime.memory_mb(),
             "downloading": self._downloads.state(),
         }
 
     def predict(self, request: PredictRequest) -> PredictResponse:
         """Answer POST /predict."""
+        is_run.set(request.is_run)
         answer = {
             "segment": self._segment,
             "track": self._track,
@@ -160,15 +175,10 @@ class ModelServer:
         label, kind = what_to_return(request.classes, SHAPES)
         item, frame = request.item, request.prompt.frame
         key = f"{item.id} {frame or 0}"
-        known = self.runtime.peek("segment")
-        # Download the image before waiting for the model, so others are not kept waiting.
-        image = None if known and known.size_of(key) else self._picture(item, frame)
         with self.runtime.use("segment") as model:
-            if model.size_of(key) is None:
-                model.look_at(key, image or self._picture(item, frame))
-            height, width = model.size_of(key)
-            size = (item.height or height, item.width or width)
-            bitmap, score = model.mask_at(key, request.prompt, size)
+            look = model.remembered(key) or model.look_at(key, self._picture(item, frame))
+            size = (item.height or look.size[0], item.width or look.size[1])
+            bitmap, score = model.mask_at(look, request.prompt, size)
         return PredictResponse(labels=labels_of(label, kind, bitmap, score))
 
     def _detect(self, request: PredictRequest) -> PredictResponse:
@@ -270,8 +280,8 @@ class ModelServer:
             own = [(a, b, c - a, d - b) for a, b, c, d in shares.tolist()]
             own_key = key if is_whole else f"{key} {x0} {y0} {x1} {y1}"
             with self.runtime.use("segment") as segmenter:
-                segmenter.look_at(own_key, seen)
-                bitmaps = segmenter.masks_in(own_key, own, (y1 - y0, x1 - x0))
+                look = segmenter.look_at(own_key, seen)
+                bitmaps = segmenter.masks_in(look, own, (y1 - y0, x1 - x0))
             for i, bitmap in zip(inside, bitmaps, strict=True):
                 if not is_whole:
                     bitmap = np.pad(bitmap, ((y0, height - y1), (x0, width - x1)))
@@ -367,6 +377,7 @@ class ModelServer:
 
     def embed(self, request: EmbedRequest) -> EmbedResponse:
         """Answer POST /embed. An image that cannot be read gives null and does not stop others."""
+        is_run.set(len(request.images) > 1)  # nobody searches with more than one
         if "embed" not in self._models:
             raise HTTPException(422, "This server has no model for vectors.")
         with ThreadPoolExecutor(8) as threads:

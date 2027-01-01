@@ -4,6 +4,7 @@ import itertools
 import subprocess
 import threading
 import wave
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pypdfium2
@@ -206,6 +207,7 @@ def test_capabilities_say_what_is_there(start, tmp_path):
     assert tasks["segment"]["model"] == "sam2.1-hiera-tiny"
     assert tasks["segment"]["license"] == "Apache-2.0"
     assert not tasks["track"]["interactive"]  # too slow without a GPU
+    assert tasks["transcribe"]["at_once"] == tasks["ocr"]["at_once"] == 2  # they take long
 
     alone = start(models_dir=tmp_path).get("/capabilities").json()["capabilities"]
     assert [c["task"] for c in alone] == ["ocr"]
@@ -246,6 +248,30 @@ def test_many_requests_at_once_are_all_answered(start, picture):
     for person in people:
         person.join()
     assert len(answers) == 20 and all(answer == answers[0] for answer in answers)
+
+
+def test_a_run_gets_the_same_answers_together_as_alone(start, files):
+    """Given pictures that arrive at the same moment, each gets what it gets when it is alone."""
+    client = start()
+    pictures = []
+    for n in range(6):
+        size = (120, 160, 3) if n < 4 else (160, 120, 3)
+        pixels = np.random.default_rng(n).integers(0, 255, size, np.uint8)
+        Image.fromarray(pixels).save(files.folder / f"{n}.png")
+        pictures.append(item(files, f"{n}.png", "image", "image/png"))
+
+    def find(picture):
+        # Two names for one class, as somebody may describe it in several ways.
+        classes = [*named("bbox"), {"id": "thing", "name": "dog", "kinds": ["bbox"]}]
+        found = ask(client, "detect", picture, classes=classes, min_confidence=0, is_run=True)
+        assert {label["class_id"] for label in found["labels"]} == {"thing"}
+        return sorted([*label["data"].values(), label["confidence"]] for label in found["labels"])
+
+    alone = [find(picture) for picture in pictures]
+    with ThreadPoolExecutor(6) as requests:
+        together = list(requests.map(find, pictures))
+    for one, other in zip(together, alone, strict=True):
+        assert np.array(one) == pytest.approx(np.array(other), abs=0.05)
 
 
 def test_pages_are_drawn_one_at_a_time(files, start):

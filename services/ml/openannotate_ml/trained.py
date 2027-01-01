@@ -18,11 +18,11 @@ from PIL import Image
 from pydantic import BaseModel
 
 from openannotate_ml.detect import Found
-from openannotate_ml.detr import Detr
+from openannotate_ml.detr import Detr, Said
 from openannotate_ml.pictures import DEVIATION, MEAN, as_input, prepare
 from openannotate_ml.protocol import ClassHint, Score
 from openannotate_ml.registry import Model
-from openannotate_ml.runtime import Runtime
+from openannotate_ml.runtime import Runtime, Together
 from openannotate_ml.settings import Settings
 from openannotate_ml.shapes import Bitmap
 
@@ -66,8 +66,9 @@ class TrainedDetector:
     """Finds the objects of its own classes."""
 
     def __init__(self, runtime: Runtime, folder: Path, device: torch.device) -> None:
-        self._runtime, self._device = runtime, device
+        self._device = device
         self._model = Detr.load(folder).to(device).eval()
+        self._look = Together(runtime, self._look_at, runtime.pictures_at_once())
 
     def __call__(
         self, image: Image.Image, min_confidence: float, size: tuple[int, int]
@@ -76,15 +77,16 @@ class TrainedDetector:
 
         Each comes with the outline it drew, if it does, as a bitmap of that height and width.
         """
-        pixels = as_input([prepare(image, self._model.size)]).to(self._device)
-        answers = self._runtime.compute(lambda: self._model.answer(pixels))
-        [said] = answers.said()
+        [said] = self._look([prepare(image, self._model.size)])
         found = []
         for i in np.flatnonzero(said.sureness >= min_confidence):
             x0, y0, x1, y1 = said.boxes[i].tolist()
             one = Found(int(said.classes[i]), (x0, y0, x1 - x0, y1 - y0), float(said.sureness[i]))
             found.append((one, None if said.masks is None else enlarge(said.masks[i], size)))
         return found
+
+    def _look_at(self, squares: list[np.ndarray]) -> list[Said]:
+        return self._model.answer(as_input(squares).to(self._device)).said()
 
 
 def enlarge(mask: np.ndarray, size: tuple[int, int]) -> Bitmap:

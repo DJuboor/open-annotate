@@ -10,7 +10,6 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -22,7 +21,9 @@ from PIL import Image
 from openannotate_ml import shapes, trained, trainer, trainings
 from openannotate_ml.detr import Answers, Detr
 from openannotate_ml.pictures import Known, Pictures
+from openannotate_ml.runtime import Runtime
 from openannotate_ml.scores import Said, Truth, rate
+from openannotate_ml.settings import Settings
 from openannotate_ml.trained import TrainedDetector
 
 CLASSES = [
@@ -213,7 +214,7 @@ def test_a_model_is_checked_as_openannotate_checks_it(kind, monkeypatch, tmp_pat
     trainer.evaluate(model, trainer.Data(pictures, [known], [], [0]), torch.device("cpu"))
 
     [(truth, said)] = counted
-    runtime = SimpleNamespace(compute=lambda ask: ask())
+    runtime = Runtime(Settings(device="cpu"))
     ask = TrainedDetector(runtime, tmp_path / "model", torch.device("cpu"))
     answers = ask(picture, 0.05, (model.size, model.size))
     assert len(answers) == len(said.sureness) > 0

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from openannotate_ml import runtime as runtime_module
 from openannotate_ml.registry import Model
-from openannotate_ml.runtime import Line, Runtime
+from openannotate_ml.runtime import Line, Runtime, Together, is_run
 from openannotate_ml.settings import Settings
 
 
@@ -42,18 +42,114 @@ def test_threads_are_served_in_the_order_they_came():
     assert served.index("click") <= 4
 
 
-def test_one_model_serves_one_request_at_a_time(runtime):
-    """Given ten requests for a model, it is loaded once and never used by two at once."""
+def test_people_go_before_runs():
+    """Given five requests of a run that wait already, somebody who clicks is served next."""
+    line, served = Line(), []
+
+    def ask(name, of_a_run):
+        is_run.set(of_a_run)
+        with line:
+            served.append(name)
+
+    with line:
+        threads = [threading.Thread(target=ask, args=("run", True)) for _ in range(5)]
+        threads.append(threading.Thread(target=ask, args=("click", False)))
+        for thread in threads:
+            thread.start()
+            time.sleep(0.01)
+    for thread in threads:
+        thread.join()
+    assert served == ["click", *["run"] * 5]
+
+
+class Waits:
+    """Asks for things at the same time, and remembers what was computed at once."""
+
+    def __init__(self, runtime, most=4, fits=lambda given: None):
+        self.groups = []
+        self._runtime = runtime
+        self.together = Together(runtime, self.step, most, fits)
+
+    def step(self, some):
+        self.groups.append(some)
+        return [one * 10 for one in some]
+
+    def ask(self, *given, of_a_run=True):
+        """Ask for each in a thread of its own while the device is busy."""
+        made = {}
+
+        def one(number):
+            is_run.set(of_a_run)
+            [made[number]] = self.together([number])
+
+        with self._runtime.turn():
+            threads = [threading.Thread(target=one, args=(number,)) for number in given]
+            for thread in threads:
+                thread.start()
+                time.sleep(0.01)
+        for thread in threads:
+            thread.join()
+        return made
+
+
+def test_what_waits_is_computed_at_once(runtime):
+    """Given ten requests that wait, they are computed four at a time, and each gets its own."""
+    waits = Waits(runtime)
+    assert waits.ask(*range(10)) == {n: n * 10 for n in range(10)}
+    assert [len(group) for group in waits.groups] == [4, 4, 2]
+
+
+def test_only_what_fits_is_computed_at_once(runtime):
+    """Given pictures of two sizes, each group has one size."""
+    waits = Waits(runtime, fits=lambda given: given % 2)
+    waits.ask(1, 2, 3, 4, 5)
+    assert waits.groups == [[1, 3, 5], [2, 4]]
+
+
+def test_while_people_click_little_is_computed_at_once(runtime, monkeypatch):
+    """Given somebody who clicked a moment ago, a run that takes 0.1 s each does one at a time."""
+    waits = Waits(runtime)
+    waits.together._seconds = 0.1
+    monkeypatch.setattr(time, "monotonic", lambda: 1000.0)
+    runtime.compute(lambda: None)  # the click
+    with runtime.turn():
+        group = threading.Thread(target=lambda: (is_run.set(True), waits.together([1, 2, 3])))
+        group.start()
+        time.sleep(0.02)
+    group.join()
+    assert waits.groups[0] == [1]
+
+
+def test_fewer_are_computed_at_once_when_memory_runs_out(runtime):
+    """Given room for two, four that wait are all answered, and later groups have two."""
+    waits = Waits(runtime)
+    step = waits.together._step
+
+    def small(some):
+        if len(some) > 2:
+            raise torch.OutOfMemoryError("CUDA out of memory")
+        return step(some)
+
+    waits.together._step = small
+    assert waits.ask(1, 2, 3, 4) == {1: 10, 2: 20, 3: 30, 4: 40}
+    assert waits.groups == [[1, 2], [3, 4]]
+
+
+def test_requests_share_a_model_and_take_turns_on_the_device(runtime):
+    """Given ten requests for a model, it is loaded once, and computes for one at a time."""
     loads, inside, most = [], [], []
     runtime.register("a", model("a"), lambda folder, device: loads.append(1) or "loaded")
 
     def ask():
-        with runtime.use("a") as loaded:
-            assert loaded == "loaded"
+        def step():
             inside.append(1)
             most.append(len(inside))
             time.sleep(0.005)
             inside.pop()
+
+        with runtime.use("a") as loaded:
+            assert loaded == "loaded"
+            runtime.compute(step)
 
     threads = [threading.Thread(target=ask) for _ in range(10)]
     for thread in threads:
