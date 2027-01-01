@@ -8,6 +8,8 @@ Versioning](https://semver.org).
 - Chats, comparisons, rubrics and agent runs are judged on one page. Everything that is asked stands
   beside the text, with a column for each response, and nothing has to be opened first. An agent's
   steps are in a list, and one key gives all steps without an answer the usual one.
+- Words in chats are labeled in the formatted text, with its headings, lists, tables and formulas.
+  Before, projects with classes for words showed the Markdown itself, and half of it was space.
 - The template for comparing two responses asks two things that are required instead of four, and
   wants no written reason. Projects that exist keep their questions.
 - The whole app can be tried at [openannotate.org/demo](https://openannotate.org/demo), without an

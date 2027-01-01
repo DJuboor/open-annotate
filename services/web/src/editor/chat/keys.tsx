@@ -15,6 +15,7 @@ import type { Attribute, Label } from "../types";
 import { textAt } from "./content";
 import { useChat, useLabeling } from "./context";
 import { isWritten } from "./flow";
+import { formatted as formattedText } from "./markdown";
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 const inside = (event: KeyboardEvent): boolean => {
@@ -277,14 +278,18 @@ export function LabelDetails() {
 
 /** The words of a label, also of one in a part that is not on screen. */
 export function useQuote(): (label: Label) => string {
-  const { content } = useChat();
-  const passages = useMemo(() => new Map<string, Passage>(), []);
+  const { content, formatted } = useChat();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: formatted text has other words
+  const passages = useMemo(() => new Map<string, Passage>(), [formatted]);
   return (label) => {
     if (label.kind !== "span") return "";
     const target = label.data.target ?? "";
     let passage = passages.get(target);
     if (!passage) {
-      passage = new Passage(textAt(content, target));
+      const text = textAt(content, target);
+      const isResult = content.messages[Number(target.split("/")[1])]?.role === "tool";
+      const isPlain = !formatted || (isResult && target.startsWith("messages/"));
+      passage = isPlain ? new Passage(text) : formattedText(text);
       passages.set(target, passage);
     }
     return quoted(passage, label.data);

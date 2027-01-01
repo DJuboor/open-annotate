@@ -18,7 +18,7 @@ export interface Chat {
   names: string[];
   /** Text is drawn as Markdown, or else with every character it has. */
   formatted: boolean;
-  /** The label schema has classes for words, which are marked in the plain text. */
+  /** The label schema has classes for words. */
   marking: boolean;
 }
 

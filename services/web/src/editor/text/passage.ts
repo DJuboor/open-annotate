@@ -1,10 +1,21 @@
 /**
  * A text and the places in it. The server counts Unicode code points and browsers count UTF-16
  * units, so labels are converted when they are read and written; everything in between is units.
+ * Formatted text is what the page shows of some Markdown. Its labels are about the Markdown.
  */
+import type { Place } from "@/ui/places";
+
 export interface Range {
   readonly start: number;
   readonly end: number;
+}
+
+/** What formatted text was made from. */
+export interface Formatted {
+  /** The Markdown of every block, and where the blocks start in what it shows. */
+  markdown: readonly string[];
+  blocks: readonly number[];
+  places: readonly Place[];
 }
 
 interface Token extends Range {
@@ -36,17 +47,25 @@ export class Passage {
   private readonly tokens = new Map<number, Token[]>();
   /** The words of the item, when it says what they are. */
   private readonly given: readonly Token[] | null;
+  /** Formulas are marked as a whole. */
+  private readonly formulas: readonly Range[];
 
   /**
+   * @param text What is on the page.
    * @param words Where each word starts and ends, in code points. An item has them when its labels
    *   have to fit words that somebody else chose, such as those of a benchmark.
    */
   constructor(
     readonly text: string,
     words?: readonly (readonly [number, number])[] | null,
+    readonly formatted?: Formatted,
   ) {
-    for (const match of text.matchAll(/[\u{10000}-\u{10ffff}]/gu)) this.pairs.push(match.index);
-    this.blocks = cut(text);
+    const source = formatted?.markdown.join("") ?? text;
+    for (const match of source.matchAll(/[\u{10000}-\u{10ffff}]/gu)) this.pairs.push(match.index);
+    this.blocks = formatted?.blocks ?? cut(text);
+    this.formulas = (formatted?.places ?? [])
+      .filter((p) => p.isFormula)
+      .map((p) => ({ start: p.at, end: p.at + p.text.length }));
     this.given = words?.length ? this.between(words) : null;
   }
 
@@ -61,7 +80,7 @@ export class Passage {
     };
     let at = 0;
     for (const [from, to] of [...words].sort((a, b) => a[0] - b[0])) {
-      const [start, end] = [Math.max(at, this.toUnits(from)), this.toUnits(to)];
+      const [start, end] = [Math.max(at, this.toUnit(from)), this.toUnit(to)];
       if (end <= start) continue;
       add(at, start, false);
       add(start, end, true);
@@ -71,15 +90,61 @@ export class Passage {
     return tokens;
   }
 
-  /** Code points to units. */
-  toUnits(point: number): number {
-    const before = countUntil(this.pairs, (unit, i) => unit - i < point);
-    return Math.max(0, Math.min(this.text.length, point + before));
+  private toUnit(point: number): number {
+    return Math.max(0, point + countUntil(this.pairs, (unit, i) => unit - i < point));
   }
 
-  /** Units to code points. */
-  toPoints(unit: number): number {
-    return unit - countUntil(this.pairs, (pair) => pair < unit);
+  /** What the page shows of a label. Nothing, when it is about signs such as the ** of bold. */
+  unitsOf({ start, end }: Range): Range {
+    const [from, to] = [this.toUnit(start), this.toUnit(end)];
+    const { places } = this.formatted ?? {};
+    if (!places) {
+      const last = this.text.length;
+      return { start: Math.min(last, from), end: Math.min(last, to) };
+    }
+    let units = { start: Number.POSITIVE_INFINITY, end: -1 };
+    for (const p of places) {
+      if (p.to <= from || p.from >= to) continue;
+      const cut = isSplit(p);
+      units = {
+        start: Math.min(units.start, p.at + (cut ? Math.max(0, from - p.from) : 0)),
+        end: Math.max(units.end, p.at + p.text.length - (cut ? Math.max(0, p.to - to) : 0)),
+      };
+    }
+    if (units.end >= 0) return units;
+    const near = places.find((p) => p.from >= from)?.at ?? this.text.length;
+    return { start: near, end: near };
+  }
+
+  /** Where words of the page stand in the text that labels are about. */
+  pointsOf({ start, end }: Range): Range {
+    let units = { start, end };
+    if (this.formatted) {
+      units = { start: Number.POSITIVE_INFINITY, end: 0 };
+      for (const p of this.formatted.places) {
+        const until = p.at + p.text.length;
+        if (until <= start || p.at >= end) continue;
+        const cut = isSplit(p);
+        // A note stands at the end of the page, and may stand anywhere in the source.
+        units = {
+          start: Math.min(units.start, p.from + (cut ? Math.max(0, start - p.at) : 0)),
+          end: Math.max(units.end, p.to - (cut ? Math.max(0, until - end) : 0)),
+        };
+      }
+    }
+    const point = (unit: number) => unit - countUntil(this.pairs, (pair) => pair < unit);
+    return { start: point(units.start), end: point(units.end) };
+  }
+
+  /** A label with other ends. One that stays keeps its exact place, also among signs. */
+  moved<T extends Range>(label: T, to: Range): T {
+    const before = this.unitsOf(label);
+    const { start, end } = this.pointsOf(to);
+    return {
+      ...label,
+      start: to.start === before.start ? label.start : start,
+      end: to.end === before.end ? label.end : end,
+    };
   }
 
   /** The block that the character at this place belongs to. */
@@ -106,9 +171,25 @@ export class Passage {
           space: !segment.trim(),
           stop: !!isWordLike || SIGN.test(segment),
         }));
+      tokens = this.formulas
+        .filter((f) => f.start >= from && f.end <= to)
+        .reduce(
+          (all, { start, end }) => [
+            ...all.filter((t) => t.end <= start),
+            { start, end, space: false, stop: true },
+            ...all.filter((t) => t.start >= end),
+          ],
+          tokens,
+        );
       this.tokens.set(block, tokens);
     }
     return tokens;
+  }
+
+  /** The same place, or the end of the formula that it lies in. */
+  private outside(unit: number, step: 1 | -1): number {
+    const formula = this.formulas.find((f) => f.start < unit && unit < f.end);
+    return formula?.[step > 0 ? "end" : "start"] ?? unit;
   }
 
   /** The nearest token in a direction that passes a test. */
@@ -139,8 +220,8 @@ export class Passage {
     const text = this.text.slice(start, end);
     if (!text.trim()) return null;
     return {
-      start: end - text.trimStart().length,
-      end: start + text.trimEnd().length,
+      start: this.outside(end - text.trimStart().length, -1),
+      end: this.outside(start + text.trimEnd().length, 1),
     };
   }
 
@@ -172,7 +253,7 @@ export class Passage {
     const beyond = from + step * spaces;
     const letters = step > 0 ? near.slice(spaces, spaces + 40) : near.slice(0, beyond).slice(-40);
     const letter = Array.from(LETTERS.segment(letters), (l) => l.segment).at(step > 0 ? 0 : -1);
-    const next = { ...range, [side]: beyond + step * (letter?.length ?? 0) };
+    const next = { ...range, [side]: this.outside(beyond + step * (letter?.length ?? 0), step) };
     return (letter && next.start < next.end && this.trim(next)) || range;
   }
 
@@ -221,6 +302,9 @@ export class Passage {
     return !!first && RIGHT_TO_LEFT.test(first);
   }
 }
+
+/** Not when a sign is written in another way, such as & as &amp;. */
+const isSplit = ({ from, to, text }: Place): boolean => to - from === text.length;
 
 /** How many items at the start of a sorted list pass a test. */
 function countUntil(list: readonly number[], test: (value: number, index: number) => boolean) {

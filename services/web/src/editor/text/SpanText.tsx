@@ -8,7 +8,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
@@ -17,9 +16,9 @@ import { useEditor, useSession } from "../context";
 import { useSmall } from "../Frame";
 import type { EditorSession } from "../session";
 import { Arrows } from "./Arrows";
-import { Block, measure, type Painted } from "./Block";
+import { Block, type Painted } from "./Block";
 import { Handles } from "./Handles";
-import { placeAt, placeOf, useTextKeys } from "./keys";
+import { useTextKeys } from "./keys";
 import {
   activeClass,
   mark,
@@ -31,7 +30,8 @@ import {
 } from "./marking";
 import { useFinds, useMarks } from "./marks";
 import { Palette } from "./Palette";
-import { Passage, passageOf, type Range } from "./passage";
+import type { Passage, Range } from "./passage";
+import { measure, placeAt, placeOf } from "./pieces";
 import { edgeScroll, missing, scrollerOf } from "./scrolling";
 
 const MANY = 8; // blocks; from here on only what is on screen is in the page
@@ -40,22 +40,22 @@ const LINKED = 8; // more of it, for the lines between labels
 const HOLD = 320; // ms a finger rests on a word before it begins to mark
 
 export function SpanText({
-  text,
+  passage,
   target,
   className,
 }: {
-  text: string;
-  /** The part of a chat item the text is, such as "messages/2". */
+  passage: Passage;
+  /**
+   * The part of a chat the text is, such as "messages/2". A chat is read first and then marked, so
+   * its lines are as close as usual, and a label says its name when somebody points at it.
+   */
   target?: string;
   className?: string;
 }) {
   const session = useSession();
   const part = target ?? "";
-  const content = useEditor((s) => s.workspace.item.content);
-  const passage = useMemo(
-    () => (target === undefined ? passageOf(content) : new Passage(text)),
-    [text, target, content],
-  );
+  const roomy = target === undefined;
+  const { text } = passage;
   const root = useRef<HTMLDivElement>(null);
   const size = useTextSize((s) => s.size);
   const canLabel = useEditor(
@@ -71,12 +71,12 @@ export function SpanText({
   const long = blocks > MANY;
   const small = useSmall();
   const between = canLabel ? LEADING + (hasRelations ? LINKED : 0) : size * 0.5;
-  const line = Math.round(size * 1.2 + between);
+  const line = Math.round(roomy ? size * 1.2 + between : size * 1.65);
 
   // --- Where lines break, and what is on screen --------------------------------------------
 
   const [width, setWidth] = useState(0);
-  const [fonts, setFonts] = useState(false);
+  const [fonts, setFonts] = useState(0);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const [above, setAbove] = useState(0);
   const layout = `${width} ${size} ${fonts}`;
@@ -85,9 +85,14 @@ export function SpanText({
     const observer = new ResizeObserver(() => setWidth(element.clientWidth));
     observer.observe(element);
     setWidth(element.clientWidth);
-    document.fonts?.ready.then(() => setFonts(true));
+    // Those of formulas load with the first one.
+    const load = () => setFonts((n) => n + 1);
+    document.fonts?.addEventListener("loadingdone", load);
     setScroller(scrollerOf(element));
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", load);
+    };
   }, []);
   useLayoutEffect(() => {
     if (!long || !scroller) return;
@@ -133,7 +138,7 @@ export function SpanText({
         }
         return;
       }
-      const [rect] = measure(block, passage.blocks[index]!, { start: unit, end: unit + 1 });
+      const [rect] = measure(block, { start: unit, end: unit + 1 });
       const view = scroller.getBoundingClientRect();
       const top = block.getBoundingClientRect().top + (rect?.y ?? 0) - view.top;
       scroller.scrollBy({ top: missing(top, top + line, scroller.clientHeight) });
@@ -235,7 +240,7 @@ export function SpanText({
     const box = block?.getBoundingClientRect();
     const near =
       box &&
-      measure(block!, passage.blocks[passage.blockAt(word!.start)]!, word!).some(
+      measure(block!, word!).some(
         (r) =>
           Math.abs(event.clientX - box.left - r.x - r.w / 2) <= r.w / 2 + 2 &&
           Math.abs(event.clientY - box.top - r.y - r.h / 2) <= r.h / 2 + slackOf(session),
@@ -336,7 +341,7 @@ export function SpanText({
   };
 
   const press = (event: PointerEvent) => {
-    if (event.button !== 0 || (event.target as Element).closest("[data-handle]")) return;
+    if (event.button !== 0 || (event.target as Element).closest("[data-handle], button, a")) return;
     if (event.pointerType !== "mouse") return touch(event);
     const from = placeAt(event.clientX, event.clientY)?.unit ?? null;
     pinned.current = from === null ? null : passage.blockAt(from);
@@ -381,7 +386,9 @@ export function SpanText({
       }}
       onPointerLeave={() => session.hover(null)}
       className={cn(
-        "max-w-[36em] whitespace-pre-wrap [overflow-wrap:anywhere]",
+        "[overflow-wrap:anywhere]",
+        roomy && "max-w-[36em]",
+        !passage.formatted && "whitespace-pre-wrap",
         canLabel &&
           "cursor-text selection:bg-(--words) pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]",
         linking && "cursor-crosshair",
@@ -389,7 +396,7 @@ export function SpanText({
       )}
       style={{
         fontSize: size,
-        lineHeight: `${line}px`,
+        lineHeight: line / size,
         ["--words" as string]: color && `color-mix(in srgb, ${color} 35%, transparent)`,
       }}
     >
@@ -410,6 +417,7 @@ export function SpanText({
               finds={finds.byBlock.get(index) ?? NONE}
               cursor={cursor && cursor.start < end && cursor.end > start ? cursor : null}
               layout={layout}
+              roomy={roomy}
               onPaint={onPaint}
             />
           );
@@ -427,7 +435,7 @@ export function SpanText({
           );
         })}
         {hasRelations && !comparing && (
-          <Arrows root={root} painted={painted.current} version={paints} />
+          <Arrows root={root} painted={painted.current} roomy={roomy} version={paints} />
         )}
         {held && !linking && !session.state.readOnly && (
           <Handles
@@ -446,11 +454,7 @@ export function SpanText({
               if (!chosenMark) return;
               markingOf(session).setState({ cursor: null });
               if (!next) return;
-              const data = {
-                ...chosenMark.label.data,
-                start: passage.toPoints(next.start),
-                end: passage.toPoints(next.end),
-              };
+              const data = passage.moved(chosenMark.label.data, next);
               session.update(chosenMark.label.id, { data });
             }}
           />

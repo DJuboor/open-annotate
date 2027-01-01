@@ -85,17 +85,16 @@ export function activeClass(session: EditorSession): ObjectClass | undefined {
 export function mark(session: EditorSession, part: Part, passage: Passage, range: Range): boolean {
   const owner = activeClass(session);
   if (!owner || session.state.readOnly) return false;
-  const start = passage.toPoints(range.start);
-  const end = passage.toPoints(range.end);
   let id: string | undefined;
   for (const label of session.state.labels.values()) {
     if (label.kind !== "span" || label.class_id !== owner.id || partOf(label) !== part) continue;
-    if (label.data.start === start && label.data.end === end) id = label.id;
+    const { start, end } = passage.unitsOf(label.data);
+    if (start === range.start && end === range.end) id = label.id;
   }
   id ??= session.add({
     class_id: owner.id,
     kind: "span",
-    data: { start, end, ...(part && { target: part }) },
+    data: { ...passage.pointsOf(range), ...(part && { target: part }) },
     attributes: Object.fromEntries(
       (owner.attributes ?? []).flatMap((a) => (a.default != null ? [[a.id, a.default]] : [])),
     ),

@@ -1,15 +1,17 @@
 /**
- * A piece of the text and what is drawn on it. The text is one text node that never changes;
- * labels are painted around it, so nothing moves when one appears.
+ * A block of the text and what is drawn on it. The text never changes; labels are painted behind
+ * it, so nothing moves when one appears.
  */
 
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { Markdown } from "@/ui";
 import { useClasses, useEditor } from "../context";
 import { thingsIn } from "../same";
 import { isSuggestion } from "../types";
 import type { Span } from "./marking";
 import type { Passage, Range } from "./passage";
+import { measure, type Rect } from "./pieces";
 
 export interface Mark extends Range {
   label: Span;
@@ -24,16 +26,10 @@ export interface Mark extends Range {
   /** The number of the thing it is, when other words are the same thing. */
   thing?: number;
 }
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
 export interface Painted {
   mark: Mark;
   rects: Rect[];
-  /** Where the name of the class stands: above the first word. */
+  /** Where the name of the class stands, when there is room for it above the first word. */
   name: (Rect & { full: number }) | null;
 }
 
@@ -42,38 +38,6 @@ const NAME = 14; // height of a name
 const GAP = 6; // between two names
 const TAG = 18; // the number of a thing, behind the name
 const LEAST = 26; // a name with less room is only a dot
-
-/** The boxes around some words, one per line, relative to the element of the block. */
-export function measure(element: HTMLElement, from: number, { start, end }: Range): Rect[] {
-  const node = element.querySelector("p")?.firstChild;
-  if (!node) return [];
-  const length = node.textContent!.length;
-  const range = document.createRange();
-  range.setStart(node, Math.max(0, start - from));
-  range.setEnd(node, Math.min(length, end - from));
-  const origin = element.getBoundingClientRect();
-  const rects: Rect[] = [];
-  for (const box of range.getClientRects()) {
-    if (box.width < 1) continue;
-    const rect = {
-      x: box.left - origin.left,
-      y: box.top - origin.top,
-      w: box.width,
-      h: box.height,
-    };
-    const last = rects.at(-1);
-    // Texts that mix directions give several boxes for one line.
-    if (
-      last &&
-      Math.abs(last.y - rect.y) < 4 &&
-      rect.x <= last.x + last.w + 1 &&
-      last.x <= rect.x
-    ) {
-      last.w = Math.max(last.w, rect.x + rect.w - last.x);
-    } else rects.push(rect);
-  }
-  return rects;
-}
 
 const FONT = '600 11px "Hanken Grotesk Variable"';
 let pen: CanvasRenderingContext2D | null = null;
@@ -133,16 +97,43 @@ interface Props {
   cursor: Range | null;
   /** Changes when lines break in other places. */
   layout: string;
+  /** There is room for names between the lines. Without it, the one that is pointed at shows. */
+  roomy: boolean;
   onPaint: (index: number, painted: Painted[] | null) => void;
 }
 
+/** Formatted text. Reading it takes long, and labels change often. */
+const Shown = memo(({ markdown, onDrawn }: { markdown: string; onDrawn: () => void }) => (
+  <Markdown className="relative" onDrawn={onDrawn}>
+    {markdown}
+  </Markdown>
+));
+
 export const Block = memo(function Block(props: Props) {
-  const { passage, index, marks, finds, cursor, layout, onPaint } = props;
+  const { passage, index, marks, finds, cursor, roomy, onPaint } = props;
   const from = passage.blocks[index]!;
+  const markdown = passage.formatted?.markdown[index];
   const element = useRef<HTMLDivElement>(null);
   const classes = useClasses();
   const [painted, setPainted] = useState<Painted[]>([]);
   const [boxes, setBoxes] = useState<{ rects: Rect[]; look: string }[]>([]);
+
+  // In formatted text, pictures and formulas get their size late, and wide code scrolls.
+  const [changes, setChanges] = useState(0);
+  const again = useCallback(() => setChanges((n) => n + 1), []);
+  const isFormatted = markdown !== undefined;
+  useEffect(() => {
+    if (!isFormatted) return;
+    const host = element.current!;
+    const watch = new ResizeObserver(again);
+    watch.observe(host);
+    host.addEventListener("scroll", again, true);
+    return () => {
+      watch.disconnect();
+      host.removeEventListener("scroll", again, true);
+    };
+  }, [isFormatted, again]);
+  const layout = `${props.layout} ${changes}`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: layout says that lines moved
   useLayoutEffect(() => {
@@ -150,9 +141,9 @@ export const Block = memo(function Block(props: Props) {
     const next = marks.map(
       (mark): Painted => ({
         mark,
-        rects: measure(host, from, mark),
+        rects: measure(host, mark),
         name:
-          mark.start >= from && !(mark.theirs && mark.agreed)
+          roomy && mark.start >= from && !(mark.theirs && mark.agreed)
             ? { x: 0, y: 0, w: 0, h: 0, full: 0 }
             : null,
       }),
@@ -163,7 +154,7 @@ export const Block = memo(function Block(props: Props) {
     placeNames(next, new Map([...classes].map(([id, c]) => [id, c.name])), passage, room);
     setPainted(next);
     onPaint(index, next);
-  }, [passage, from, index, marks, classes, layout, onPaint]);
+  }, [passage, from, index, marks, classes, layout, roomy, onPaint]);
   useLayoutEffect(() => () => onPaint(index, null), [index, onPaint]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: layout says that lines moved
@@ -171,17 +162,22 @@ export const Block = memo(function Block(props: Props) {
     const host = element.current!;
     setBoxes([
       ...finds.map((f) => ({
-        rects: measure(host, from, f),
+        rects: measure(host, f),
         look: f.current ? "bg-accent/25 ring-2 ring-accent" : "bg-ink/15",
       })),
       ...(cursor
-        ? [{ rects: measure(host, from, cursor), look: "bg-accent-soft ring-2 ring-accent" }]
+        ? [{ rects: measure(host, cursor), look: "bg-accent-soft ring-2 ring-accent" }]
         : []),
     ]);
-  }, [from, finds, cursor, layout]);
+  }, [finds, cursor, layout]);
 
   return (
-    <div ref={element} data-block={index} data-from={from} className="relative">
+    <div
+      ref={element}
+      data-block={index}
+      data-from={from}
+      className={cn("relative", isFormatted && index < passage.blocks.length - 2 && "pb-3")}
+    >
       <div aria-hidden className="pointer-events-none absolute inset-0 select-none">
         {boxes.flatMap(({ rects, look }, i) =>
           rects.map((rect, k) => (
@@ -193,17 +189,32 @@ export const Block = memo(function Block(props: Props) {
           )),
         )}
         {painted.map((p) => (
-          <MarkView key={`${p.mark.theirs} ${p.mark.label.id}`} painted={p} />
+          <MarkView
+            key={`${p.mark.theirs} ${p.mark.label.id}`}
+            painted={p}
+            isFirst={!roomy && p.mark.start >= from}
+          />
         ))}
       </div>
-      <p className="relative [unicode-bidi:plaintext]">
-        {passage.text.slice(from, passage.blocks[index + 1])}
-      </p>
+      {markdown === undefined ? (
+        <p data-at={0} className="relative [unicode-bidi:plaintext]">
+          {passage.text.slice(from, passage.blocks[index + 1])}
+        </p>
+      ) : (
+        <Shown markdown={markdown} onDrawn={again} />
+      )}
     </div>
   );
 });
 
-function MarkView({ painted: { mark, rects, name } }: { painted: Painted }) {
+function MarkView({
+  painted: { mark, rects, name },
+  isFirst,
+}: {
+  painted: Painted;
+  /** Its name may show above these words, over the line before. */
+  isFirst: boolean;
+}) {
   const { label, lane, theirs, start, thing, unlinked } = mark;
   const owner = useClasses().get(label.class_id);
   const selected = useEditor((s) => s.selected.has(label.id));
@@ -218,6 +229,9 @@ function MarkView({ painted: { mark, rects, name } }: { painted: Painted }) {
   const line = suggested
     ? `repeating-linear-gradient(90deg, ${color} 0 4px, transparent 4px 7px)`
     : color;
+  // Dark enough to read on every page, and still the color of the class.
+  const ink = `color-mix(in oklab, ${color} 62%, var(--ink))`;
+  const said = [lit && owner?.name, lit && thing, unlinked && "!"].filter(Boolean).join(" ");
   return (
     <>
       {rects.map((rect, i) => (
@@ -267,8 +281,7 @@ function MarkView({ painted: { mark, rects, name } }: { painted: Painted }) {
             height: NAME,
             fontSize: 11,
             lineHeight: `${NAME}px`,
-            // Dark enough to read on every page, and still the color of the class.
-            color: `color-mix(in oklab, ${color} 62%, var(--ink))`,
+            color: ink,
           }}
         >
           {name.w > DOT || lit ? (
@@ -285,11 +298,7 @@ function MarkView({ painted: { mark, rects, name } }: { painted: Painted }) {
               {thing && !unlinked && (
                 <span
                   className="num ml-1 grid h-3 min-w-3 shrink-0 place-items-center rounded-full px-0.75 text-surface"
-                  style={{
-                    fontSize: 9,
-                    lineHeight: "12px",
-                    background: `color-mix(in oklab, ${color} 62%, var(--ink))`,
-                  }}
+                  style={{ fontSize: 9, lineHeight: "12px", background: ink }}
                 >
                   {thing}
                 </span>
@@ -298,6 +307,24 @@ function MarkView({ painted: { mark, rects, name } }: { painted: Painted }) {
           ) : (
             <span className="size-1.5 rounded-full" style={{ background: color }} />
           )}
+        </span>
+      )}
+      {isFirst && rects[0] && (lit || unlinked) && (
+        <span
+          className={cn(
+            "absolute z-10 whitespace-nowrap rounded-xs px-1.5 font-[600]",
+            lit ? "text-surface" : "bg-need text-on-need",
+            theirs && "italic",
+          )}
+          style={{
+            left: `max(0px, min(${rects[0].x}px, 100% - ${widthOf(said) + 12}px))`,
+            top: rects[0].y - 15,
+            fontSize: 11,
+            lineHeight: "16px",
+            background: lit ? ink : undefined,
+          }}
+        >
+          {said}
         </span>
       )}
     </>

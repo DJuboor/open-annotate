@@ -10,9 +10,9 @@ import { ClassChip, Digit, FindClass } from "../panels/ClassChips";
 import { useClassRows, useClassTree } from "../panels/classList";
 import { LinkButton, SameButton } from "../panels/Relations";
 import { isSuggestion } from "../types";
-import { measure } from "./Block";
 import { markingOf, type Span } from "./marking";
 import type { Passage, Range } from "./passage";
+import { measure } from "./pieces";
 
 const MOST = 10; // classes; beyond that there is a way to find the others
 const EDGE = 12; // pixels between it and the edge of the page
@@ -46,7 +46,7 @@ export function Palette({
     const index = passage.blockAt(range.start);
     const block = host?.querySelector<HTMLElement>(`[data-block="${index}"]`);
     if (!host || !block || !box.current) return setAt(null);
-    const rects = measure(block, passage.blocks[index]!, range);
+    const rects = measure(block, range);
     const [first, last] = [rects[0], rects.at(-1)];
     if (!first || !last) return setAt(null);
     const [area, around] = [block.getBoundingClientRect(), host.getBoundingClientRect()];

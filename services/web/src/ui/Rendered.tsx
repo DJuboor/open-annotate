@@ -1,46 +1,79 @@
 /** Markdown and the formulas in it. Loaded when the first text needs it, see Markdown in text.tsx. */
-import { CircleCheck, CircleX } from "lucide-react";
+import type { Element, ElementContent } from "hast";
+import { ArrowUpRight, CircleCheck, CircleX } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
-import { Children, isValidElement, lazy, type ReactNode, Suspense, useMemo } from "react";
+import { lazy, type ReactNode, Suspense, useLayoutEffect, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/cn";
 import { formulaIn, takeFormulas } from "./formulas";
+import { type Place, placing } from "./places";
 import { CopyButton } from "./text";
 
 const Formula = lazy(() => import("./Formula"));
 
-export default function Rendered({ children }: { children: string }) {
+/** Every piece of text on the page that some Markdown makes, in the order of the page. */
+export function placesIn(source: string): Place[] {
+  const { text, formulas } = takeFormulas(source);
+  const places: Place[] = [];
+  const rehypePlugins = [placing(text, formulas, places)];
+  ReactMarkdown({ children: text, remarkPlugins: [remarkGfm], rehypePlugins });
+  return places;
+}
+
+export default function Rendered({
+  children,
+  onDrawn,
+}: {
+  children: string;
+  onDrawn?: () => void;
+}) {
   const { text, formulas } = useMemo(() => takeFormulas(children), [children]);
+  useLayoutEffect(() => onDrawn?.(), [onDrawn]);
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
+      rehypePlugins={[placing(text, formulas, onDrawn && [])]}
       components={{
-        a: ({ node: _, ...props }) => <a target="_blank" rel="noreferrer noopener" {...props} />,
+        a: ({ node: _, children, ...props }) =>
+          onDrawn ? (
+            // Its words are marked like all others, so an arrow behind them opens it.
+            <>
+              <span className="pr-[1.05em] text-accent-ink underline decoration-accent-ink/40 underline-offset-3">
+                {children}
+              </span>
+              {/* Without a width of its own, it stays on the line of the last word. */}
+              <a
+                href={props.href}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Open the link"
+                title={props.href}
+                className="relative inline-block w-0 text-ink-3! no-underline! hover:text-ink!"
+              >
+                <ArrowUpRight
+                  aria-hidden
+                  className="absolute right-0.5 bottom-[-0.12em] size-[0.9em] rounded-xs hover:bg-hover"
+                />
+                <span className="absolute right-0 bottom-[-0.4em] size-[1.3em] pointer-coarse:size-9 pointer-coarse:-right-2 pointer-coarse:-bottom-2.5" />
+              </a>
+            </>
+          ) : (
+            <a target="_blank" rel="noreferrer noopener" {...props}>
+              {children}
+            </a>
+          ),
         img: ({ src, alt }) => <Shown src={src} alt={alt} />,
         // The dots and numbers of an Arabic list stand at its right.
         ul: ({ node: _, ...props }) => <ul dir="auto" {...props} />,
         ol: ({ node: _, ...props }) => <ol dir="auto" {...props} />,
-        // Line breaks count in a paragraph, but not the one that ends the line of a formula.
-        p: ({ node: _, children, ...props }) => (
-          <p {...props}>
-            {Children.toArray(children).map((child, i, all) => {
-              if (typeof child !== "string") return child;
-              const before = all.slice(0, i).findLast((c) => !isValidElement(c) || c.type !== "br");
-              const isAfterFormula =
-                isValidElement<{ children?: unknown }>(before) &&
-                formulaIn(before.props.children, formulas)?.display;
-              return isAfterFormula ? child.trimStart() : child;
-            })}
-          </p>
-        ),
         pre: CodeBlock,
         code: ({ node: _, ...props }) => {
           const formula = formulaIn(props.children, formulas);
           if (!formula) return <code {...props} />;
           return (
             <Suspense fallback={formula.source}>
-              <Formula {...formula} />
+              <Formula {...formula} onDrawn={onDrawn} />
             </Suspense>
           );
         },
@@ -100,9 +133,11 @@ function Shown({ src, alt = "" }: { src?: string; alt?: string }) {
   );
 }
 
+const textOf = (node: ElementContent): string =>
+  "value" in node ? node.value : node.children.map(textOf).join("");
+
 /** A block of code inside Markdown, with a button to copy it. */
-function CodeBlock({ children }: { children?: ReactNode }) {
-  const code = isValidElement<{ children?: unknown }>(children) ? children.props.children : "";
+function CodeBlock({ node, children }: { node?: Element; children?: ReactNode }) {
   return (
     <div className="group/code relative my-3">
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Safari scrolls with the keyboard only what has the focus */}
@@ -110,7 +145,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
         {children}
       </pre>
       <div className="absolute top-1.5 right-1.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/code:opacity-100 pointer-coarse:opacity-100">
-        <CopyButton text={String(code ?? "")} size="xs" />
+        <CopyButton text={node ? textOf(node) : ""} size="xs" />
       </div>
     </div>
   );

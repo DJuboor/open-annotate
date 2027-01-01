@@ -14,7 +14,7 @@ import {
 } from "./content";
 import { difference } from "./diff";
 import { Flow, flagOf } from "./flow";
-import { pieces } from "./markdown";
+import { formatted, pieces } from "./markdown";
 import { scoreOf } from "./score";
 
 const cut = (text: string, ranges: [number, number][]) => ranges.map(([a, b]) => text.slice(a, b));
@@ -470,6 +470,44 @@ describe("long texts", () => {
       expect(part.match(/```/g)!.length % 2).toBe(0);
       expect(part).toMatch(/^(Some|```js)/);
     }
+  });
+});
+
+describe("words of formatted text", () => {
+  const source = "**Ada** met [Grace](https://x.org/g) &amp; 🎉 `Ada`\n\n- so $a_1$ holds";
+  const passage = formatted(source);
+  const at = (words: string) => {
+    const start = passage.text.indexOf(words);
+    return { start, end: start + words.length };
+  };
+  const inSource = (words: string) => {
+    const { start, end } = passage.pointsOf(at(words));
+    return [...source].slice(start, end).join("");
+  };
+
+  it("are labeled where they stand in the Markdown", () => {
+    expect(passage.text).toBe("Ada met Grace & 🎉 Ada\nso $a_1$ holds\n");
+    expect(inSource("Ada")).toBe("Ada");
+    expect(inSource("Ada met Grace")).toBe("Ada** met [Grace");
+    expect(inSource("& 🎉 Ada")).toBe("&amp; 🎉 `Ada");
+    expect(passage.same(at("Ada"))).toEqual([{ start: 19, end: 22 }]);
+  });
+
+  it("show what they can of a label that was made in the Markdown", () => {
+    const bold = { start: 0, end: 7 };
+    expect(passage.slice(passage.unitsOf(bold))).toBe("Ada");
+    const address = source.indexOf("https");
+    const nothing = passage.unitsOf({ start: address, end: address + 5 });
+    expect(nothing.end).toBe(nothing.start);
+    // The end that nobody moved keeps its place before the stars.
+    expect(passage.moved(bold, at("Ada met"))).toEqual({ start: 0, end: 11 });
+  });
+
+  it("take a formula as a whole", () => {
+    const formula = at("$a_1$");
+    expect(passage.wordAt(formula.start + 2)).toMatchObject(formula);
+    expect(passage.slice(passage.nudge(at("so"), "end", 1))).toBe("so $a_1$");
+    expect(passage.slice(passage.trim({ ...at("so"), end: formula.start + 1 })!)).toBe("so $a_1$");
   });
 });
 

@@ -13,7 +13,7 @@ import { useReadingKeys } from "../reading";
 import type { Label } from "../types";
 import { Find } from "./Find";
 import { canChangeSize, useTextSize } from "./marking";
-import { type Passage, passageOf } from "./passage";
+import { type Passage, passageOf, type Range } from "./passage";
 import { SpanText } from "./SpanText";
 import { ThumbBar } from "./ThumbBar";
 
@@ -86,7 +86,7 @@ export default function TextEditor() {
       <div ref={page} data-page className="h-full overflow-y-auto bg-surface">
         <Legend />
         <SpanText
-          text={text}
+          passage={passage}
           className={cn(
             "mx-auto box-content px-10 pb-[40vh] max-md:px-6 max-md:pt-14",
             isLarge ? "pt-32" : "pt-18",
@@ -106,9 +106,9 @@ export default function TextEditor() {
 }
 
 /** The words of a label on one line. */
-export function quoted(passage: Passage, { start, end }: { start: number; end: number }): string {
-  const units = { start: passage.toUnits(start), end: passage.toUnits(end) };
-  const words = passage.text.slice(units.start, Math.min(units.end, units.start + 200));
+export function quoted(passage: Passage, label: Range): string {
+  const { start, end } = passage.unitsOf(label);
+  const words = passage.text.slice(start, Math.min(end, start + 200));
   return words.replace(/\s+/g, " ");
 }
 

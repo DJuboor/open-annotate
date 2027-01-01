@@ -8,6 +8,7 @@ import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
 import { markingOf } from "./marking";
+import { Passage } from "./passage";
 import { SpanText } from "./SpanText";
 
 vi.mock("@/shell/me", () => ({ useMe: () => ({ id: "me" }), useOrg: () => ({ id: "o" }) }));
@@ -42,7 +43,7 @@ function open(text: string, classes = ["person", "place", "film"]): EditorSessio
     <QueryClientProvider client={queries}>
       <TooltipProvider>
         <SessionProvider session={session}>
-          <SpanText text={text} />
+          <SpanText passage={new Passage(text)} />
         </SessionProvider>
       </TooltipProvider>
     </QueryClientProvider>,

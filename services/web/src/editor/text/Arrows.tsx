@@ -10,8 +10,9 @@ import { Menu } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { thingsIn } from "../same";
 import type { EditorSession } from "../session";
-import type { Painted, Rect } from "./Block";
+import type { Painted } from "./Block";
 import { inOrder, markingOf, partOf } from "./marking";
+import type { Rect } from "./pieces";
 import { DEEP, route, TURN } from "./route";
 import { scrollerOf } from "./scrolling";
 
@@ -40,10 +41,13 @@ const BESIDE = 170; // pixels at the right of the text that a list needs
 export function Arrows({
   root,
   painted,
+  roomy,
   version,
 }: {
   root: RefObject<HTMLElement | null>;
   painted: ReadonlyMap<number, Painted[]>;
+  /** There is room for all links between the lines. Without it, those of a selected label show. */
+  roomy: boolean;
   /** Changes when something was drawn again. */
   version: number;
 }) {
@@ -58,6 +62,7 @@ export function Arrows({
   const [ends, setEnds] = useState<Map<string, { at: Rect; stubs: Stub[] }>>(new Map());
   const [size, setSize] = useState({ width: 0, beside: 0 });
   const scrolled = useScrolled(root);
+  const deep = DEEP[roomy ? "roomy" : "tight"];
   const links = useMemo(() => {
     const types = new Map(schema.relations?.map((r) => [r.id, r]));
     return [...labels.values()].flatMap((label) => {
@@ -106,10 +111,11 @@ export function Arrows({
     const found = new Map<string, { at: Rect; stubs: Stub[] }>();
     for (const { id, name, source, target } of links) {
       const on = lit.has(source) || lit.has(target);
+      if (!on && !roomy) continue;
       const [from, to] = on ? [nearest(source), nearest(target)] : [source, target];
       const [a, b] = [places.get(from), places.get(to)];
       if (a && b && (!on || (isSeen(from) && isSeen(to)))) {
-        next.push({ id, type: name, on, ...route(a, b, next.length) });
+        next.push({ id, type: name, on, ...route(a, b, next.length, deep) });
         continue;
       }
       const near = isSeen(from) ? from : isSeen(to) ? to : null;
@@ -123,7 +129,20 @@ export function Arrows({
     setEnds(found);
     const page = host.closest("[data-page]")?.getBoundingClientRect();
     setSize({ width: origin.width, beside: page ? page.right - origin.right - 24 : 0 });
-  }, [root, painted, version, scrolled, session, schema, labels, links, selected, hovered]);
+  }, [
+    root,
+    painted,
+    roomy,
+    deep,
+    version,
+    scrolled,
+    session,
+    schema,
+    labels,
+    links,
+    selected,
+    hovered,
+  ]);
 
   const focus = arrows.some((a) => a.on) || [...ends.values()].some((e) => e.stubs.length > 0);
   const wide = size.beside >= BESIDE;
@@ -165,7 +184,7 @@ export function Arrows({
         ))}
         {[...ends].map(([id, { at, stubs }]) => {
           const x = at.x + Math.min(at.w / 2, 30);
-          const low = at.y + at.h + DEEP;
+          const low = at.y + at.h + deep;
           const right = stubs.length ? size.width + (wide ? 14 : 0) : x + 22;
           const back = stubs.length > 0 && !wide && isAtEdge(at);
           const way = back ? `${x - TURN} ${low}H0` : `${x + TURN} ${low}H${right}`;
@@ -204,7 +223,7 @@ export function Arrows({
               wide={wide}
               style={
                 wide
-                  ? { left: size.width + 18, top: at.y + at.h + DEEP - 13, width: size.beside - 6 }
+                  ? { left: size.width + 18, top: at.y + at.h + deep - 13, width: size.beside - 6 }
                   : { [isAtEdge(at) ? "left" : "right"]: 0, top: at.y + at.h - 3 }
               }
             />
@@ -289,7 +308,7 @@ function goTo(session: EditorSession, id: string): void {
   if (label?.kind !== "span") return;
   if (!session.state.linkMode) session.select([id]);
   const text = markingOf(session).getState().texts.get(partOf(label));
-  text?.reveal(text.passage.toUnits(label.data.start));
+  text?.reveal(text.passage.unitsOf(label.data).start);
 }
 
 function whereIs(session: EditorSession, near: string, other: string) {
@@ -298,11 +317,11 @@ function whereIs(session: EditorSession, near: string, other: string) {
   if (here?.kind !== "span" || there?.kind !== "span") return { words: "", below: true };
   const { texts } = markingOf(session).getState();
   const passage = texts.get(partOf(there))?.passage;
-  const { start, end } = there.data;
-  const words = passage?.slice({ start: passage.toUnits(start), end: passage.toUnits(end) }) ?? "";
+  const words = passage?.slice(passage.unitsOf(there.data)) ?? "";
   const parts = inOrder(texts).map(([part]) => part);
   const far = parts.indexOf(partOf(there)) - parts.indexOf(partOf(here));
-  return { words: words.replace(/\s+/g, " "), below: (far || start - here.data.start) > 0 };
+  const below = (far || there.data.start - here.data.start) > 0;
+  return { words: words.replace(/\s+/g, " "), below };
 }
 
 /** Changes with every frame in which the page around an element scrolls. */

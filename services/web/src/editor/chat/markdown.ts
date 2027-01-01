@@ -1,4 +1,7 @@
-/** Cutting long texts, so that their beginning shows at once. */
+/** Cutting long texts, so that their beginning shows at once, and reading what Markdown shows. */
+import type { Place } from "@/ui/places";
+import { placesIn } from "@/ui/Rendered";
+import { Passage } from "../text/passage";
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
@@ -25,6 +28,27 @@ export function pieces(text: string, size = 4000): string[] {
   }
   found.push(text.slice(start));
   return found;
+}
+
+/** What the page shows of some Markdown, for marking words in it. */
+export function formatted(source: string): Passage {
+  const markdown = pieces(source);
+  const places: Place[] = [];
+  const blocks = [0];
+  let text = "";
+  let from = 0;
+  for (const piece of markdown) {
+    const start = text.length;
+    for (const place of placesIn(piece)) {
+      const at = start + place.at;
+      text = text.padEnd(at, "\n") + place.text;
+      places.push({ ...place, at, from: from + place.from, to: from + place.to });
+    }
+    text += "\n"; // the next piece begins with another block
+    blocks.push(text.length);
+    from += piece.length;
+  }
+  return new Passage(text, null, { markdown, blocks, places });
 }
 
 /** Cuts plain text at the ends of lines. */

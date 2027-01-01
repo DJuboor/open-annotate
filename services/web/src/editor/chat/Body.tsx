@@ -16,6 +16,7 @@ import { bytes, count } from "@/lib/format";
 import { Markdown, TextButton } from "@/ui";
 import { useEditor } from "../context";
 import { useTextSize } from "../text/marking";
+import { Passage } from "../text/passage";
 import { SpanText } from "../text/SpanText";
 import {
   asJson,
@@ -30,25 +31,16 @@ import {
 } from "./content";
 import { useChat } from "./context";
 import type { Range } from "./diff";
-import { linesOf, pieces } from "./markdown";
+import { formatted as formattedText, linesOf, pieces } from "./markdown";
 
 /** Text to read. target is where words can be marked, when the label schema has classes. */
-export const Reading = memo(function Reading({
-  text,
-  target,
-  className,
-}: {
-  text: string;
-  target?: string;
-  className?: string;
-}) {
+export const Reading = memo(function Reading({ text, target }: { text: string; target?: string }) {
   const { formatted, marking } = useChat();
   const size = useTextSize((s) => s.size);
   if (!text) return <p className="text-ink-3">Empty</p>;
-  if (!formatted && marking && target)
-    return <SpanText text={text} target={target} className={className} />;
+  if (marking && target) return <ToMark text={text} target={target} formatted={formatted} />;
   return (
-    <div translate="no" style={{ fontSize: size, lineHeight: 1.65 }} className={className}>
+    <div translate="no" style={{ fontSize: size, lineHeight: 1.65 }}>
       <InPieces
         text={text}
         cut={formatted ? pieces : linesOf}
@@ -57,6 +49,25 @@ export const Reading = memo(function Reading({
     </div>
   );
 });
+
+/** Text in which words get labels. */
+function ToMark({
+  text,
+  target,
+  formatted,
+  className,
+}: {
+  text: string;
+  target: string;
+  formatted: boolean;
+  className?: string;
+}) {
+  const passage = useMemo(
+    () => (formatted ? formattedText(text) : new Passage(text)),
+    [text, formatted],
+  );
+  return <SpanText passage={passage} target={target} className={className} />;
+}
 
 const drawMarkdown = (text: string) => <Markdown>{text}</Markdown>;
 const drawPlain = (text: string) => (
@@ -275,13 +286,18 @@ function Result({
       </p>
       {content && plainText(content) === null ? (
         <Content content={content} />
-      ) : text && target && marking && !formatted ? (
-        <Clamp target={target}>
-          <Reading text={text} target={target} className="font-mono [&_button]:font-sans" />
-        </Clamp>
       ) : json ? (
         <Clamp>
           <Json value={json} />
+        </Clamp>
+      ) : text && target && marking ? (
+        <Clamp target={target}>
+          <ToMark
+            text={text}
+            target={target}
+            formatted={false}
+            className="font-mono [&_button]:font-sans"
+          />
         </Clamp>
       ) : text ? (
         <LongText text={text} />

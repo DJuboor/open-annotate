@@ -12,7 +12,7 @@ const PROSE = cn(
   // A line break that somebody typed is one, as in chats, and not a space.
   "[&_p]:whitespace-pre-line [&_p>br]:hidden",
   "[&_a]:text-accent-ink [&_a]:underline [&_a]:underline-offset-3 [&_strong]:font-semibold",
-  "[&_blockquote]:my-3 [&_blockquote]:rounded-sm [&_blockquote]:bg-hover [&_blockquote]:px-3 [&_blockquote]:py-2 [&_blockquote]:text-ink-2",
+  "[&_blockquote]:my-3 [&_blockquote]:rounded-sm [&_blockquote]:bg-hover [&_blockquote]:px-3 [&_blockquote]:py-2 [&_blockquote]:text-ink-2 [&_blockquote>:first-child]:mt-0 [&_blockquote>:last-child]:mb-0",
   "[&_:not(pre)>code]:rounded-xs [&_:not(pre)>code]:bg-pressed [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.88em]",
   "[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-sm [&_pre]:bg-hover [&_pre]:p-3.5 [&_pre]:leading-normal",
   "[&_table]:my-3 [&_table]:block [&_table]:overflow-x-auto [&_td]:border-b [&_td]:px-2.5 [&_td]:py-1.5 [&_th]:border-b [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-[600]",
@@ -36,11 +36,23 @@ export const loadMarkdown = (): void => {
 };
 
 /** Markdown and formulas without raw HTML, so text from anybody is safe to show. */
-export function Markdown({ children, className }: { children: string; className?: string }) {
+export function Markdown({
+  children,
+  className,
+  onDrawn,
+}: {
+  children: string;
+  className?: string;
+  /**
+   * For text in which words are marked. Every piece of it is then an element with its place, see
+   * places.ts. Called when they are there, and again when a formula got its final size.
+   */
+  onDrawn?: () => void;
+}) {
   return (
     <div className={cn(PROSE, className)}>
       <Suspense fallback={<div className="whitespace-pre-wrap">{children}</div>}>
-        <Rendered>{children}</Rendered>
+        <Rendered onDrawn={onDrawn}>{children}</Rendered>
       </Suspense>
     </div>
   );

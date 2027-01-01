@@ -46,11 +46,11 @@ describe("Passage", () => {
     const points = [...TEXT];
     for (const words of ["Zoë", "José", "🇫🇷", "Paris", "محمد", "القاهرة", "🎉", "ok"]) {
       const { start, end } = range(TEXT, words);
-      const [a, b] = [passage.toPoints(start), passage.toPoints(end)];
+      const { start: a, end: b } = passage.pointsOf({ start, end });
       expect(points.slice(a, b).join("")).toBe(words);
-      expect([passage.toUnits(a), passage.toUnits(b)]).toEqual([start, end]);
+      expect(passage.unitsOf({ start: a, end: b })).toEqual({ start, end });
     }
-    expect(passage.toUnits(9999)).toBe(TEXT.length);
+    expect(passage.unitsOf({ start: 0, end: 9999 }).end).toBe(TEXT.length);
   });
 
   it("grows a selection to whole words and drops spaces", () => {

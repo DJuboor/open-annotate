@@ -65,12 +65,21 @@ top.
   still read them, and they are asked again when you change the answer.
 - **Several agents:** each has a color, with its name in the list of steps and above the message.
 - **What you found** is red in the list of steps. <kbd>W</kbd> goes from one to the next.
-- **Marking words:** if the project has classes, press <kbd>→</kbd> to start in the text. From then
-  on the keys for [text](text.md#keys) work, except <kbd>Ctrl</kbd>+<kbd>F</kbd>, and
-  <kbd>Enter</kbd> fills in the details of a label. <kbd>Esc</kbd> goes back to the questions.
 
-Formulas between `$` signs, `$$`, `\\( \\)` or `\\[ \\]` are shown as they are printed. <kbd>F</kbd>
-shows their source.
+## Mark words
+
+If the project has classes, select words and choose their class. On a phone, tap a word, or rest a
+finger on it and drag. Headings, lists and tables stay as they are, and each label is saved with its
+place in the original text. Point at a label to see its name.
+
+- **With the keys:** <kbd>→</kbd> starts in the text. From then on the keys for
+  [text](text.md#keys) work, except <kbd>Ctrl</kbd>+<kbd>F</kbd>, and <kbd>Enter</kbd> fills in the
+  details of a label. <kbd>Esc</kbd> goes back to the questions.
+- **Formulas** between `$` signs, `$$`, `\\( \\)` or `\\[ \\]` are shown as they are printed, and
+  marked as a whole.
+- **Links** open with the small arrow behind them.
+- **Every character:** <kbd>F</kbd> shows the text as it was written, for example to mark the `**`
+  around bold words.
 
 ## Keys
 

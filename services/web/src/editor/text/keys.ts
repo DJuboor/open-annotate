@@ -8,6 +8,7 @@ import type { EditorSession } from "../session";
 import { isSuggestion, type Label, newId } from "../types";
 import { inOrder, mark, markingOf, partOf, type Span, setCursor, useMarking } from "./marking";
 import type { Passage, Range } from "./passage";
+import { measure, placeAt } from "./pieces";
 
 const spanIn = (label: Label | undefined, part: string): Span | null =>
   label?.kind === "span" && partOf(label) === part ? label : null;
@@ -36,14 +37,10 @@ export function useTextKeys(part: string, passage: Passage): void {
     const { selected, labels } = session.state;
     return selected.size === 1 ? spanIn(labels.get([...selected][0]!), part) : null;
   };
-  const inUnits = ({ data }: Span): Range => ({
-    start: passage.toUnits(data.start),
-    end: passage.toUnits(data.end),
-  });
   /** The words that keys act on: under the cursor, or of the selected label. */
   const here = (): Range | null => {
     const label = selected();
-    return cursor() ?? (label && inUnits(label));
+    return cursor() ?? (label && passage.unitsOf(label.data));
   };
 
   const walk = (right: boolean) => {
@@ -65,11 +62,7 @@ export function useTextKeys(part: string, passage: Passage): void {
     if (next === at) return;
     if (cursor()) return setCursor(session, { part, start: next.start, end: next.end });
     const label = selected()!;
-    const data = {
-      ...label.data,
-      start: passage.toPoints(next.start),
-      end: passage.toPoints(next.end),
-    };
+    const data = passage.moved(label.data, next);
     session.update(label.id, { data }, `stretch:${label.id}`);
   };
 
@@ -77,23 +70,20 @@ export function useTextKeys(part: string, passage: Passage): void {
   const climb = (step: 1 | -1) => {
     const at = here();
     const root = marking.getState().texts.get(part)?.element;
-    const block = root?.querySelector(`[data-block="${at && passage.blockAt(at.start)}"]`);
-    const node = block?.querySelector("p")?.firstChild;
-    if (!at || !node) return;
-    const range = document.createRange();
-    const from = at.start - passage.blocks[passage.blockAt(at.start)]!;
-    range.setStart(node, from);
-    range.setEnd(node, from + 1);
-    const box = range.getBoundingClientRect();
-    const line = Number.parseFloat(getComputedStyle(block!).lineHeight);
+    const index = at && passage.blockAt(at.start);
+    const block = root?.querySelector<HTMLElement>(`[data-block="${index}"]`);
+    const word = block && measure(block, at!)[0];
+    if (!at || !word) return;
+    const box = block.getBoundingClientRect();
+    const line = Number.parseFloat(getComputedStyle(block).lineHeight);
     for (let k = 1; k <= 3; k++) {
-      const y = box.top + box.height / 2 + step * line * k;
-      const place = placeAt(box.left + 2, y);
+      const y = box.top + word.y + word.h / 2 + step * line * k;
+      const place = placeAt(box.left + word.x + 2, y);
       const next = place?.part === part ? place.unit : null;
-      const word =
+      const near =
         next !== null && (passage.wordAt(next) ?? passage.word(next, -1) ?? passage.word(next, 1));
-      if (word && (step > 0 ? word.start > at.start : word.start < at.start))
-        return setCursor(session, { part, start: word.start, end: word.end });
+      if (near && (step > 0 ? near.start > at.start : near.start < at.start))
+        return setCursor(session, { part, start: near.start, end: near.end });
     }
   };
 
@@ -112,8 +102,8 @@ export function useTextKeys(part: string, passage: Passage): void {
     const chosen = selected();
     let index = chosen ? spans.findIndex((l) => l.id === chosen.id) + step : -1;
     if (!chosen) {
-      const at = passage.toPoints(cursor()?.start ?? 0);
-      const after = spans.findIndex((l) => l.data.start >= at);
+      const at = cursor()?.start ?? 0;
+      const after = spans.findIndex((l) => passage.unitsOf(l.data).start >= at);
       index = step > 0 ? after : (after < 0 ? spans.length : after) - 1;
     }
     const next = spans.at(index < 0 ? index : index % spans.length);
@@ -214,7 +204,7 @@ export function useTextKeys(part: string, passage: Passage): void {
         group: "Editing",
         run: () => {
           const label = selected();
-          const at = label && inUnits(label);
+          const at = label && passage.unitsOf(label.data);
           session.remove(session.state.selected);
           if (at) setCursor(session, { part, ...at });
         },
@@ -238,11 +228,8 @@ export function labelEverywhere(session: EditorSession, label: Label): void {
   const part = partOf(label);
   const passage = markingOf(session).getState().texts.get(part)?.passage;
   if (!passage) return;
-  const range = { start: passage.toUnits(label.data.start), end: passage.toUnits(label.data.end) };
   const others = [...session.state.labels.values()].flatMap((l) => spanIn(l, part) ?? []);
-  const all = passage
-    .same(range)
-    .map((r) => ({ start: passage.toPoints(r.start), end: passage.toPoints(r.end) }));
+  const all = passage.same(passage.unitsOf(label.data)).map((r) => passage.pointsOf(r));
   const there = others.filter(
     ({ class_id, data }) =>
       class_id === label.class_id && all.some((r) => r.start === data.start && r.end === data.end),
@@ -276,27 +263,4 @@ export function labelEverywhere(session: EditorSession, label: Label): void {
     ? `Labeled ${plural(made.length, "more place")}${joined ? " as the same thing" : ""}`
     : `Joined ${plural(there.length + 1, "place")} as the same thing`;
   say(session, more, { undo: true });
-}
-
-/** The place in a text at a point of the window. */
-export function placeAt(x: number, y: number): { part: string; unit: number } | null {
-  const caret = document.caretPositionFromPoint?.(x, y);
-  if (caret) return placeOf(caret.offsetNode, caret.offset);
-  const range = document.caretRangeFromPoint?.(x, y); // Safari before 26
-  return range ? placeOf(range.startContainer, range.startOffset) : null;
-}
-
-/** The place in a text that a selection of the browser starts or ends at. */
-export function placeOf(node: Node, offset: number): { part: string; unit: number } | null {
-  const element = node instanceof Element ? node : node.parentElement;
-  const block = element?.closest<HTMLElement>("[data-from]");
-  const part = block?.closest<HTMLElement>("[data-text]")?.dataset.text;
-  if (!block || part === undefined) return null;
-  const within =
-    node instanceof Text
-      ? offset
-      : offset > 0
-        ? (block.querySelector("p")?.textContent.length ?? 0)
-        : 0;
-  return { part, unit: Number(block.dataset.from) + within };
 }

@@ -1,9 +1,9 @@
 /** The ends of some words, to drag. With a finger they hang below the words, so it covers none. */
 import { type PointerEvent, type RefObject, useLayoutEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { placeAt } from "./keys";
 import { useMarking } from "./marking";
 import type { Passage, Range } from "./passage";
+import { caretAt, placeAt } from "./pieces";
 import { edgeScroll } from "./scrolling";
 
 interface Caret {
@@ -44,19 +44,12 @@ export function Handles({
     const host = root.current;
     if (!host) return;
     const origin = host.getBoundingClientRect();
-    const caret = (side: Caret["side"], unit: number, block: number): Caret[] => {
-      const node = host.querySelector(`[data-block="${block}"] p`)?.firstChild;
-      if (!node) return [];
-      const at = document.createRange();
-      at.setStart(node, unit - passage.blocks[block]!);
-      let box = at.getBoundingClientRect();
-      if (side === "start") {
-        // Between two lines the browser says the end of the first one.
-        at.setEnd(node, at.startOffset + 1);
-        const letter = [...at.getClientRects()].at(-1);
-        if (letter && letter.top > box.top + box.height / 2) box = letter;
-      }
-      return [{ side, x: box.left - origin.left, y: box.top - origin.top, h: box.height }];
+    const caret = (side: Caret["side"], unit: number, index: number): Caret[] => {
+      const block = host.querySelector<HTMLElement>(`[data-block="${index}"]`);
+      const at = block && caretAt(block, unit, side);
+      if (!at) return [];
+      const { left, top } = block.getBoundingClientRect();
+      return [{ side, x: at.x + left - origin.left, y: at.y + top - origin.top, h: at.h }];
     };
     setCarets([
       ...caret("start", range.start, passage.blockAt(range.start)),

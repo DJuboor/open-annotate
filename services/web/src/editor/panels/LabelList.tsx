@@ -245,10 +245,19 @@ export function LabelList({
                     color={owner?.color ?? "var(--ink-4)"}
                     className={cn(off && "opacity-30")}
                   />
-                  <span className={cn("shrink-0 whitespace-nowrap", off && "text-ink-3")}>
-                    {session.nameOf(label.class_id)}{" "}
-                    {numbered && <span className="num text-ink-3">{number}</span>}
-                  </span>
+                  {label.kind === "span" ? (
+                    // Words tell labels apart better than the name and number of their class.
+                    (classes.size > 1 || !owner) && (
+                      <span className="order-1 max-w-2/5 shrink-0 truncate text-caption text-ink-3">
+                        {session.nameOf(label.class_id)}
+                      </span>
+                    )
+                  ) : (
+                    <span className={cn("shrink-0 whitespace-nowrap", off && "text-ink-3")}>
+                      {session.nameOf(label.class_id)}{" "}
+                      {numbered && <span className="num text-ink-3">{number}</span>}
+                    </span>
+                  )}
                   <Says label={label} owner={owner}>
                     {!old.has(label.id)
                       ? describe(label)
@@ -258,13 +267,13 @@ export function LabelList({
                   </Says>
                   {wrong.has(label.id) && (
                     <TriangleAlert
-                      className="size-3.5 shrink-0 text-bad"
+                      className="order-1 size-3.5 shrink-0 text-bad"
                       aria-label="Needs attention"
                     />
                   )}
                   {isSuggestion(label) && (
                     <span
-                      className="num flex shrink-0 items-center gap-1 text-caption text-ink-3 group-hover:hidden"
+                      className="num order-1 flex shrink-0 items-center gap-1 text-caption text-ink-3 group-hover:hidden"
                       title={`Suggested by ${session.suggestedBy(label.id) ?? "a model"}`}
                     >
                       <Sparkles className="size-3" aria-hidden />
@@ -344,7 +353,10 @@ function Says({
   on.sort((a, b) => Number(CROWD.includes(b.id)) - Number(CROWD.includes(a.id)));
   const names = on.map((a) => a.name).join(", ");
   return (
-    <span title={names || undefined} className="min-w-0 flex-1 truncate text-caption text-ink-3">
+    <span
+      title={names || undefined}
+      className={cn("min-w-0 flex-1 truncate", label.kind !== "span" && "text-caption text-ink-3")}
+    >
       {names && <span className="font-[540] text-ink-2">{names}</span>}
       {names && children ? " · " : ""}
       {children}

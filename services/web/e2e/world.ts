@@ -86,13 +86,10 @@ export async function ready(page: Page): Promise<void> {
 export async function placeOf(page: Page, words: string): Promise<[number, number]> {
   await page.locator("[data-text]").first().waitFor();
   return page.evaluate((words) => {
-    const nodes = document.createTreeWalker(
-      document.querySelector("[data-text]")!,
-      NodeFilter.SHOW_TEXT,
-    );
+    const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = nodes.nextNode(); node; node = nodes.nextNode()) {
       const start = node.nodeValue!.indexOf(words);
-      if (start < 0) continue;
+      if (start < 0 || !node.parentElement!.closest("[data-text]")) continue;
       const range = document.createRange();
       range.setStart(node, start);
       range.setEnd(node, start + words.length);

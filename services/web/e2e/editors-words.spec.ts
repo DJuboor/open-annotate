@@ -79,3 +79,69 @@ test("mentions of one person are joined, and a fact is chosen from a list at the
   expect([words.get(source), words.get(target)]).toEqual(["She", "Marylebone"]);
   expect(labels.filter((l) => l.class_id === "same_as")).toHaveLength(2);
 });
+
+test("words of a formatted answer are stored where they stand in its Markdown", async ({
+  world,
+}) => {
+  const { owner, orgId } = world;
+  const { page, api } = owner;
+  const answer =
+    "The **old town** is *compact*.\n\n- See the [city guide](https://example.com/?a=b) first\n- A ticket is 6 PLN &amp; up";
+  const dataset = await api.call<{ id: string }>("POST", `/orgs/${orgId}/datasets`, {
+    name: "Trips",
+  });
+  const content = {
+    messages: [{ role: "user", content: "What should I see?" }],
+    responses: [{ id: "a", content: answer }],
+  };
+  await api.call("POST", `/datasets/${dataset.id}/items`, {
+    items: [{ key: "trip", modality: "chat", content }],
+  });
+  const project = await api.call<Project>("POST", `/orgs/${orgId}/projects`, {
+    name: "Trips",
+    modality: "chat",
+    dataset_id: dataset.id,
+    label_schema: {
+      classes: [{ id: "wrong", name: "Wrong", color: "#D55E00", kinds: ["span"] }],
+    },
+  });
+  await expect.poll(async () => (await world.open(project)).length).toBe(1);
+  const [task] = await world.open(project);
+  await take(page, task!);
+  const marked = async () =>
+    (await stored(owner, task!)).map(({ data }) => {
+      const { start, end, target } = data as Schemas["Span"];
+      expect(target).toBe("responses/a");
+      return answer.slice(start, end);
+    });
+
+  // The first words wait for a class. From then on, words get it at once.
+  await drag(page, await placeOf(page, "old"), await placeOf(page, "compact"));
+  await page.getByRole("toolbar", { name: "Class of these words" }).getByText("Wrong").click();
+  await expect(page.locator("[data-label]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await drag(page, await placeOf(page, "guide"), await placeOf(page, "first"));
+  await page.keyboard.press("Escape");
+  await drag(page, await placeOf(page, "6"), await placeOf(page, "up"));
+  await page.keyboard.press("Escape");
+  expect(await marked()).toEqual([
+    "old town** is *compact",
+    "guide](https://example.com/?a=b) first",
+    "6 PLN &amp; up",
+  ]);
+  await expect(page.getByRole("link", { name: "Open the link" })).toHaveAttribute(
+    "href",
+    "https://example.com/?a=b",
+  );
+
+  // The keyboard goes over the words of the page, and a label can be made longer with it.
+  await page.mouse.click(...(await placeOf(page, "6 PLN")));
+  await page.keyboard.press("Shift+Alt+ArrowLeft");
+  expect((await marked()).at(-1)).toBe("is 6 PLN &amp; up");
+
+  // Every character shows at the press of a key, with the labels where they were.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("f");
+  await expect(page.locator("[data-text]").last()).toContainText("- A ticket is 6 PLN &amp; up");
+  await expect(page.locator("[data-label]")).toHaveCount(3);
+});

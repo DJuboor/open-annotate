@@ -1,7 +1,8 @@
 /** The way of the line that shows a link between two labels. */
-import type { Rect } from "./Block";
+import type { Rect } from "./pieces";
 
-export const DEEP = 11; // pixels below the words, between their underline and the names of the next line
+/** Pixels below the words: between their underline and the names of the next line, or its letters. */
+export const DEEP = { roomy: 11, tight: 5 };
 const MARGIN = 14; // left of the text, where lines go up and down
 export const TURN = 4; // radius of a corner
 
@@ -9,10 +10,15 @@ export const TURN = 4; // radius of a corner
  * A line that never crosses a word: below the words, and from one line of the text to another
  * in the margin. Lines with the same place in the margin lie on top of each other.
  */
-export function route(a: Rect, b: Rect, lane: number): { path: string; middle: [number, number] } {
+export function route(
+  a: Rect,
+  b: Rect,
+  lane: number,
+  deep: number,
+): { path: string; middle: [number, number] } {
   const [x1, x2] = [a.x + Math.min(a.w / 2, 30), b.x + Math.min(b.w / 2, 14)];
   const [y1, y2] = [a.y + a.h + 3, b.y + b.h + 3];
-  const [low, end] = [a.y + a.h + DEEP, b.y + b.h + DEEP];
+  const [low, end] = [a.y + a.h + deep, b.y + b.h + deep];
   if (Math.abs(b.y - a.y) < a.h) {
     const way = x2 > x1 ? 1 : -1;
     const turn = Math.min(TURN, Math.abs(x2 - x1) / 2);

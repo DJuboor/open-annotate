@@ -106,8 +106,7 @@ function GivenChat() {
   }, [item, response_order, schema, session]);
   const { flow, content, order } = base;
 
-  // Offsets of labels count the characters of the text, so words are marked where all of them show.
-  const [formatted, setFormatted] = useKept(marking ? "formatted-marking" : "formatted", !marking);
+  const [formatted, setFormatted] = useKept("formatted", true);
   const [comparing, setComparing] = useState(false);
   const [beside, setBeside] = useKept("documents", true);
   const showSources = useRef(setBeside);
@@ -320,7 +319,7 @@ function Marked({ flow }: { flow: Flow }) {
         }}
         empty={
           small
-            ? "Nothing is marked yet. Tap a word in the plain text, then its class."
+            ? "Nothing is marked yet. Tap a word, then its class."
             : "Nothing is marked yet. Select words, or press the right arrow and choose a class with its number."
         }
       />

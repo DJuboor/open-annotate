@@ -51,8 +51,7 @@ export function useMarks(passage: Passage, part: Part): Marks {
       const isTheirs = i >= mine.length;
       return {
         label,
-        start: passage.toUnits(label.data.start),
-        end: passage.toUnits(label.data.end),
+        ...passage.unitsOf(label.data),
         lane: 0,
         theirs: isTheirs,
         unlinked: !isTheirs && unlinked.has(label.id),
