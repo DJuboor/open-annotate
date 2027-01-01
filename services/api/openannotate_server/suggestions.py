@@ -664,6 +664,8 @@ async def suggest(job: Running) -> dict[str, Any]:
                 request.cancel()
             await reports.outdate(run.job.project_id, "first_pass")
             await reports.compute_again(run.job.project_id, "objects")
+    run.reported_at = 0  # the last word is said even right after another
+    await run.report()
     if run.failed and not run.labeled:
         raise Permanent(f"The model failed at every task. {run.errors[0]['message']}")
     return run.result()

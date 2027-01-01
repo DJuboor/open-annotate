@@ -122,6 +122,7 @@ async def test_a_run_follows_what_it_finds_in_a_video(world: World):
     async with serve(answer) as url:
         job = await _run(owner, world, project, url)
     assert job["result"]["labeled"] == 1, job
+    assert job["message"] == "1 of 1 tasks labeled"
     assert sorted(frame for frame, *_ in asked) == sorted([*range(0, 100, 2)] * 2), "every 0.1 s"
     assert max(together for _, together, _ in asked) == 3, "as many at once as the model wants"
     assert all(is_run for *_, is_run in asked)
