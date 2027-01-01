@@ -568,7 +568,7 @@ def _answer(p: _Running, person: _Person, task: _Work) -> Attempt:
 
 
 def _rows_of(p: _Running, task: _Work, work_id: uuid.UUID, attempt: Attempt) -> list[dict]:
-    """Return labels as rows. Those that a model suggested stay its own, edited or not."""
+    """Return labels as rows. Those that a model suggested stay its own, and count as checked."""
     offered = {label.id: label for label in task.item.suggestions}
     rows = []
     for label in attempt.labels:
@@ -578,7 +578,7 @@ def _rows_of(p: _Running, task: _Work, work_id: uuid.UUID, attempt: Attempt) -> 
         row |= {
             "source": Source.MODEL if old else Source.HUMAN,
             "confidence": old.confidence if old else None,
-            "edited": bool(old and old.data != label.data),
+            "edited": old is not None,
         }
         rows.append(row)
     return rows
@@ -612,8 +612,11 @@ async def _submit(
     spent: int,
 ) -> None:
     upserts, deletes = changes(before, attempt.labels)
+    changed = {label.id for label in upserts}
+    # They looked at the suggestions that they keep, and say so, as with Enter in the editor.
+    kept = [x.model_copy(update={"edited": True}) for x in attempt.labels if x.id not in changed]
     body = task_routes.SubmitIn(
-        base_version=assignment.version, upserts=upserts, deletes=deletes, active_ms=spent
+        base_version=assignment.version, upserts=kept + upserts, deletes=deletes, active_ms=spent
     )
     grant = await samples.grant_for(db, person.user, await db.get_one(Task, task.id))
     done = await task_routes.submit_task(body, grant, db)

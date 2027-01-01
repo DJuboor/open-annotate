@@ -16,7 +16,15 @@ from openannotate_server import db, demo, demo_talks, queue, samples
 from openannotate_server.alike import sound, speech, voice
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.mistakes import Hand
-from openannotate_server.models import Annotation, Assignment, Item, Project, Stage, Task
+from openannotate_server.models import (
+    Annotation,
+    Assignment,
+    Item,
+    Project,
+    Source,
+    Stage,
+    Task,
+)
 from openannotate_server.storage import own
 from openannotate_server.tasklist import is_disputed, is_settled
 from tests.world import Visitor, World
@@ -461,5 +469,9 @@ async def test_demo(empty_installation: None, app, monkeypatch):
         said = select(Item.key, Item.file_text).where(Item.key.startswith("sentence-"))
         known = {item.key: item.said for item in samples.sample("sentences").items}
         assert dict((await reader.execute(said)).all()) == known, "no model has to write it down"
+        final = Annotation.assignment_id == Task.final_assignment_id
+        unchecked = select(func.count()).select_from(Annotation).join(Task, final)
+        unchecked = unchecked.where(Annotation.source == Source.MODEL, ~Annotation.edited)
+        assert not await reader.scalar(unchecked), "people looked at what they finished"
     with pytest.raises(demo.NotEmpty):
         await demo.fill(PASSWORD)
