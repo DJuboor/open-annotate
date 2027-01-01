@@ -96,6 +96,25 @@ const PICTURES = [
     steps: selectLabel,
   },
   { name: "label-document", page: "/tasks/{Invoices}/fenwick-plumbing.pdf", steps: fitWidth },
+  {
+    name: "document-text",
+    page: "/tasks/{Pages of papers}/direct-preference-optimization.pdf",
+    size: windowOf(1240, 760),
+    async steps({ page }) {
+      await page.keyboard.press("Shift+D"); // the text beside the page
+    },
+  },
+  {
+    name: "label-table",
+    page: "/tasks/{Pages of papers}/comfort-in-offices.pdf",
+    size: windowOf(1120, 720),
+    async steps({ page }) {
+      await page
+        .getByRole("button", { name: /^Table 1 / })
+        .last()
+        .click();
+    },
+  },
   { name: "label-text", page: "/tasks/{News}/school-meals" },
   {
     name: "label-answers",
@@ -127,6 +146,7 @@ const PICTURES = [
     },
   },
   { name: "label-audio", page: "/tasks/{Voices}/fire-at-the-haystack.mp3" },
+  { name: "label-calls", page: "/tasks/{Birds}/forest-4.mp3", size: windowOf(1180, 700) },
   {
     name: "label-time-series",
     page: "/tasks/{Heartbeats}/ecg-233.hea",
