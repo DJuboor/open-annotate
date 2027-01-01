@@ -77,7 +77,7 @@ export default function ImageEditor() {
 
   const written = useWritten();
   const reveal = (label: Label) => board?.reveal([label.id]);
-  const onRight = useRight(reveal);
+  const onRight = useRight(reveal, () => !!board?.takesEnter);
   const isPhone = useSmall();
   const oneByOne = useEditor((s) => s.oneByOne);
   const about = !oneByOne && (

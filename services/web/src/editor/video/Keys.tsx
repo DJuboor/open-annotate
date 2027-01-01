@@ -3,6 +3,7 @@ import { useShortcuts } from "@/lib/shortcuts";
 import type { Board } from "../canvas/board";
 import { useEditor, useSession } from "../context";
 import { say } from "../say";
+import { isSuggestion } from "../types";
 import { asTrack, endMoment, here, markFrame, momentClass, startMoment } from "./acts";
 import { usePlayer } from "./context";
 import type { Follow } from "./follow";
@@ -73,7 +74,10 @@ export function Keys({
           const before = session.state.labels;
           board.delete();
           const long = [...before.values()].filter(
-            (l) => !session.state.labels.has(l.id) && (asTrack(l)?.data.keyframes.length ?? 0) > 1,
+            (l) =>
+              !session.state.labels.has(l.id) &&
+              !isSuggestion(l) && // these go one after the other
+              (asTrack(l)?.data.keyframes.length ?? 0) > 1,
           );
           if (long.length)
             say(

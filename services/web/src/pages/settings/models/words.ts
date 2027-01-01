@@ -87,6 +87,9 @@ export const isNearby = (url: string): boolean => {
   return PRIVATE.test(host) || !host.includes(".");
 };
 
+/** Whether a model came with the installation. Nobody connects, changes or pays it. */
+export const isBuiltIn = ({ kind }: { kind: string }): boolean => kind === "built-in";
+
 /** Where the data goes. things is what is sent, such as "Texts". */
 export function destination(url: string, things = "Items"): string {
   const host = hostOf(url);

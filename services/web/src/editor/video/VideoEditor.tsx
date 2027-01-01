@@ -154,7 +154,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
     const frames = player && framesOf(label, player);
     if (frames) player.goto(frames[0]);
   };
-  const onRight = useRight(show);
+  const onRight = useRight(show, () => !!board?.takesEnter);
   const about = player && (
     <Selected player={player} follow={follow} small={small} onRight={onRight} />
   );

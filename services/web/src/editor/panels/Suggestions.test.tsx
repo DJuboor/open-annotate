@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
+import { TooltipProvider } from "@/ui";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
@@ -37,9 +38,11 @@ it.each([
   );
   const session = new EditorSession(task.workspace());
   const page = render(
-    <SessionProvider session={session}>
-      <Suggestions />
-    </SessionProvider>,
+    <TooltipProvider>
+      <SessionProvider session={session}>
+        <Suggestions />
+      </SessionProvider>
+    </TooltipProvider>,
   );
   expect(page.queryByText(line)).not.toBeNull();
   await session.close();

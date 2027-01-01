@@ -1,5 +1,5 @@
 /** The models of an organization: what is connected, what each can do, and connecting another. */
-import { Boxes, MonitorSmartphone, Plus } from "lucide-react";
+import { Boxes, MonitorSmartphone, Plus, Server } from "lucide-react";
 import { api, type Schemas } from "@/api/client";
 import { useAddress } from "@/lib/address";
 import { listed, plural } from "@/lib/format";
@@ -7,7 +7,7 @@ import { useOrg } from "@/shell/me";
 import { Ago, Badge, Button, Empty, LoadError, Section, Skeleton, Waiting } from "@/ui";
 import { ModelSheet } from "./models/ModelSheet";
 import { hostOf, PRESETS } from "./models/presets";
-import { abilities, isNearby, sentence } from "./models/words";
+import { abilities, isBuiltIn, isNearby, sentence } from "./models/words";
 import { Row, Rows, SettingsPage } from "./parts";
 
 type Model = Schemas["ModelOut"];
@@ -27,9 +27,12 @@ function stateOf(models: Model[]): string {
 export default function Models() {
   const org = useOrg();
   const { one, set, openPanel, closePanel } = useAddress();
-  const { data, error, refetch } = api.useQuery("get", "/orgs/{org_id}/models", {
+  const all = api.useQuery("get", "/orgs/{org_id}/models", {
     params: { path: { org_id: org.id } },
   });
+  const { error, refetch } = all;
+  const data = all.data?.filter((m) => !isBuiltIn(m));
+  const builtIn = all.data?.find(isBuiltIn);
   const open = one("model");
   const add = (
     <Button variant="primary" icon={Plus} onClick={() => openPanel({ model: "new" })}>
@@ -96,6 +99,7 @@ export default function Models() {
           key, or a model on your own machine.
         </Empty>
       )}
+      {builtIn && <OnServer name={builtIn.name} license={builtIn.capabilities[0]?.license} />}
       <InBrowser />
       {open && data && (
         <ModelSheet
@@ -107,6 +111,25 @@ export default function Models() {
         />
       )}
     </SettingsPage>
+  );
+}
+
+/** The model that came with the installation. */
+function OnServer({ name, license }: { name: string; license?: string | null }) {
+  return (
+    <Section
+      title="On this server"
+      description="It came with OpenAnnotate and is always there. Nothing is sent anywhere, and it needs no key and no graphics card."
+    >
+      <Rows>
+        <Row
+          picture={<Server className="size-5 shrink-0 self-start text-ink-3" aria-hidden />}
+          title={name}
+          note="Finds 365 kinds of everyday things in pictures, such as people, vehicles, animals and furniture, and follows them through videos. Weak at small things, crowds and dancers."
+          aside={license && <span className="text-ink-3">{license} license</span>}
+        />
+      </Rows>
+    </Section>
   );
 }
 

@@ -3,7 +3,8 @@ import type { Schemas } from "@/api/client";
 import type { Projection } from "../canvas/board";
 import { boundsOf, type Form } from "../canvas/convert";
 import type { ShapeData } from "../canvas/geometry";
-import type { Kind, Label, LabelSchema, Labels, ObjectClass, ShapeKind } from "../types";
+import type { Kind, Label, LabelSchema, Labels, ObjectClass, ShapeKind, Track } from "../types";
+import { firstFrame, shapeAt } from "../video/tracks";
 
 type Task = Schemas["PredictIn"]["task"];
 
@@ -51,7 +52,9 @@ export function offersFor(
   modality: string,
   schema: LabelSchema,
 ): Offer[] {
-  return models.flatMap((model) =>
+  // The built-in one has a button of its own, see FindAll.tsx.
+  const connected = models.filter((m) => m.kind !== "built-in");
+  return connected.flatMap((model) =>
     model.capabilities.flatMap((able): Offer[] => {
       const { task, modalities, interactive } = able;
       const does = task === "embed" || task === "reply" ? undefined : DOES[task];
@@ -94,6 +97,9 @@ type Range = { start: number; end: number; target?: string | null };
 
 const DRAWN: readonly Kind[] = ["bbox", "polygon", "polyline", "keypoints", "mask"];
 const SAME = 0.8;
+/** For shapes, because people draw looser or tighter than a model. Two things rarely share this much. */
+const SAME_PLACE = 0.5;
+const LOOKS = 50; // frames that are compared of two tracks
 
 /** Whether somebody labeled this already, so that asking twice does not label twice. */
 export function isKnown(suggested: Suggested, labels: Labels): boolean {
@@ -123,18 +129,44 @@ export function madeIn(picture: Projection, label: Label): Label {
 function saysTheSame(a: Suggested, b: Suggested): boolean {
   if (a.kind === "answer" && b.kind === "answer") return targetOf(a) === targetOf(b);
   if (DRAWN.includes(a.kind) && DRAWN.includes(b.kind)) {
+    if (isTrack(a.data) && isTrack(b.data)) return goTogether(a, b);
     if (isTrack(a.data) || isTrack(b.data) || pageOf(a) !== pageOf(b)) return false;
-    const [p, q] = [boundsOf(formOf(a)), boundsOf(formOf(b))];
-    const width = Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0);
-    const height = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0);
-    if (width <= 0 || height <= 0) return false;
-    const size = (r: typeof p) => (r.x1 - r.x0) * (r.y1 - r.y0);
-    return width * height > SAME * (size(p) + size(q) - width * height);
+    return overlap(formOf(a), formOf(b)) > SAME_PLACE;
   }
   const [p, q] = [rangeOf(a), rangeOf(b)];
   if (!p || !q || a.kind !== b.kind || (p.target ?? null) !== (q.target ?? null)) return false;
   const shared = Math.min(p.end, q.end) - Math.max(p.start, q.start);
   return shared > 0 && shared > SAME * (p.end - p.start + q.end - q.start - shared);
+}
+
+/** The area that two shapes share, as a part of what both of them cover. */
+function overlap(a: Form, b: Form): number {
+  const [p, q] = [boundsOf(a), boundsOf(b)];
+  const width = Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0);
+  const height = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0);
+  if (width <= 0 || height <= 0) return 0;
+  const size = (r: typeof p) => (r.x1 - r.x0) * (r.y1 - r.y0);
+  return (width * height) / (size(p) + size(q) - width * height);
+}
+
+/** Whether two tracks are in the same place in most of the frames that both have. */
+function goTogether(a: Suggested, b: Suggested): boolean {
+  const [p, q] = [a.data as Track, b.data as Track];
+  const last = (t: Track) => t.end_frame ?? Number.POSITIVE_INFINITY;
+  const from = Math.max(firstFrame(p), firstFrame(q));
+  // A track without an end stays where its last keyframe is.
+  const lastKeyframe = Math.max(p.keyframes.at(-1)!.frame, q.keyframes.at(-1)!.frame);
+  const to = Math.min(last(p), last(q), Math.max(lastKeyframe, from));
+  let both = 0;
+  let same = 0;
+  for (let frame = from; frame <= to; frame += Math.ceil((to - from + 1) / LOOKS)) {
+    const [one, other] = [shapeAt(p, frame), shapeAt(q, frame)];
+    if (!one || !other) continue;
+    both++;
+    const share = overlap(formOf({ ...a, data: one }), formOf({ ...b, data: other }));
+    if (share > SAME_PLACE) same++;
+  }
+  return same > both / 2;
 }
 
 const formOf = ({ kind, data }: Suggested) => ({ kind: kind as ShapeKind, data }) as Form;

@@ -1,5 +1,5 @@
 /** Labels that a model made: how many are left to check, and asking a model for more. */
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { Check, LoaderCircle, MessageCircleQuestionMark, Sparkles, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, http, type Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
@@ -10,6 +10,7 @@ import {
   Button,
   CopyButton,
   IconButton,
+  Kbd,
   Markdown,
   messageOf,
   Notice,
@@ -18,11 +19,14 @@ import {
   Select,
   Swatch,
   Textarea,
+  Tooltip,
 } from "@/ui";
 import type { Projection } from "../canvas/board";
 import { useClasses, useEditor, useSession } from "../context";
 import { useEditorActions } from "../Frame";
+import { say } from "../say";
 import { isSuggestion, type Label, newId } from "../types";
+import { FindAll, useFinder } from "./FindAll";
 import { isKnown, madeIn, type Offer, offersFor, seenIn } from "./suggest";
 
 /** Where somebody is in the item, for models that look at only one page or a part of a recording. */
@@ -46,6 +50,7 @@ export function Suggestions(where: Where) {
   const labels = useEditor((s) => s.labels);
   const readOnly = useEditor((s) => s.readOnly);
   const offers = useOffers();
+  const finder = useFinder(where.part);
   const isReview = session.stage === "review";
   const open = useMemo(
     () =>
@@ -55,20 +60,53 @@ export function Suggestions(where: Where) {
       ),
     [labels, isReview],
   );
-  if (readOnly || (!open.length && !offers.length)) return null;
+  if (readOnly || (!open.length && !offers.length && !finder)) return null;
+  const isEmpty = ![...labels.values()].some((l) => l.kind !== "answer");
+  const ask = offers.length > 0 && (
+    <AskModel offers={offers} {...where} isSmall={open.length > 0} isOther={!!finder} />
+  );
+  if (!open.length) {
+    return (
+      <div className="flex min-h-12 shrink-0 items-start gap-2 border-b py-2.5 pr-2.5 pl-3.5 in-data-[size=peek]:pt-0.5">
+        {finder && <FindAll finder={finder} look={isEmpty ? "full" : "small"} />}
+        {ask}
+      </div>
+    );
+  }
+  const ids = open.map((l) => l.id);
+  const confirmAll = () => {
+    session.confirm(ids);
+    say(session, `Kept ${plural(ids.length, "suggestion")} as right`, { undo: true });
+  };
+  const hasPlaces = open.some((l) => l.kind !== "answer" && l.kind !== "relation");
   return (
-    <div className="flex min-h-12 shrink-0 items-center gap-2 border-b py-2 pr-2.5 pl-3.5">
-      {open.length > 0 && (
-        <>
-          <span className="min-w-0 flex-1 text-ink-2">
-            {plural(open.length, "suggestion")} to check
-          </span>
-          <Button size="xs" onClick={() => session.remove(open.map((l) => l.id))}>
-            Remove all
-          </Button>
-        </>
-      )}
-      {offers.length > 0 && <AskModel offers={offers} {...where} isSmall={open.length > 0} />}
+    <div className="shrink-0 space-y-2 border-b py-2.5 pr-2.5 pl-3.5">
+      <div className="flex items-center gap-1.5">
+        <span className="num min-w-0 flex-1 text-ink-2">
+          {plural(open.length, "suggestion")} to check
+        </span>
+        {finder && finder.progress === null && <FindAll finder={finder} look="icon" />}
+        {ask}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="xs" onClick={confirmAll}>
+          All are right
+        </Button>
+        <Button size="xs" onClick={() => session.remove(ids)}>
+          Remove all
+        </Button>
+        {hasPlaces && (
+          <Tooltip content="Enter says that the selected one is right, Backspace removes it. Both go to the next one.">
+            <span className="ml-auto flex items-center gap-1 text-ink-3 pointer-coarse:hidden">
+              <Kbd keys="enter" />
+              <Check aria-label="right" className="size-3.5" />
+              <Kbd keys="backspace" className="ml-1.5" />
+              <X aria-label="wrong" className="size-3.5" />
+            </span>
+          </Tooltip>
+        )}
+      </div>
+      {finder && finder.progress !== null && <FindAll finder={finder} look="icon" />}
     </div>
   );
 }
@@ -100,9 +138,12 @@ function AskModel({
   part,
   picture,
   isSmall,
+  isOther,
 }: Where & {
   offers: Offer[];
   isSmall: boolean;
+  /** The built-in finder has its own button, and the shortcut. */
+  isOther: boolean;
 }) {
   const session = useSession();
   const [isOpen, setOpen] = useState(false);
@@ -114,9 +155,10 @@ function AskModel({
   const [said, setSaid] = useState<string | null>(null);
   const asking = useRef<AbortController | null>(null);
   useEffect(() => () => asking.current?.abort(), []);
-  useShortcuts([
-    { keys: "shift+g", label: "Ask a model", group: "Editing", run: () => setOpen(true) },
-  ]);
+  useShortcuts(
+    [{ keys: "shift+g", label: "Ask a model", group: "Editing", run: () => setOpen(true) }],
+    !isOther,
+  );
   const classes = useClasses();
   const active = classes.get(useEditor((s) => s.activeClass) ?? "");
   const offer = offers.find((o) => o.key === key) ?? offers[0]!;
@@ -184,11 +226,11 @@ function AskModel({
       align={isSmall ? "end" : "start"}
       className="w-72 space-y-3"
       trigger={
-        isSmall ? (
+        isSmall || isOther ? (
           <IconButton
-            icon={isBusy ? LoaderCircle : Sparkles}
-            label="Ask a model"
-            keys="shift+g"
+            icon={isBusy ? LoaderCircle : isOther ? MessageCircleQuestionMark : Sparkles}
+            label={isOther ? "Ask another model" : "Ask a model"}
+            keys={isOther ? undefined : "shift+g"}
             size="xs"
             className={cn(isBusy && "[&_svg]:animate-spin")}
           />

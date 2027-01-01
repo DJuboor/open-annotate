@@ -14,6 +14,7 @@ import { api, type Permission, type Schemas } from "@/api/client";
 import { ago, listed, plural } from "@/lib/format";
 import { useOrg } from "@/shell/me";
 import { isEnding, isOver } from "./keys/life";
+import { isBuiltIn } from "./models/words";
 import { arrived } from "./webhooks/words";
 
 type SectionId =
@@ -171,7 +172,7 @@ export function useStates(): Partial<Record<SectionId, State>> {
     "sign-in": sso.data && signInState(sso.data, policy.data),
     "api-keys": keys.data && keysState(keys.data),
     storage: storage.data && storageState(storage.data),
-    models: models.data && modelsState(models.data),
+    models: models.data && modelsState(models.data.filter((m) => !isBuiltIn(m))),
     webhooks: hooks.data && webhooksState(hooks.data),
     audit: last && { text: `Last entry ${ago(last.created_at)}`, short: "" },
   };

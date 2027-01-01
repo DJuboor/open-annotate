@@ -88,13 +88,19 @@ async def read_finding(grant: Opened, db: Db) -> FinderOut:
 
     For a video also whether somebody had it looked through, how far that is, and what was found.
     """
-    item, _ = await open_item(grant, db)
     assert grant.project is not None
+    nothing = FinderOut(
+        model_connection_id=finder.ID, finds=[], unknown=[], seconds=None, state="none"
+    )
+    if grant.project.modality not in finder.MODALITIES or finder.model() is None:
+        return nothing
+    try:
+        item, _ = await open_item(grant, db)
+    except Problem as exc:
+        if exc.code == "not_ready":  # the editor says why, and this is no mistake of anybody
+            return nothing
+        raise
     schema = (await work.checker_for(db, grant.project)).schema
-    if item.modality not in finder.MODALITIES or finder.model() is None:
-        return FinderOut(
-            model_connection_id=finder.ID, finds=[], unknown=[], seconds=None, state="none"
-        )
     classes = finder.classes_for(schema)
     job = await finder.job_of(db, grant.row.project_id, item, classes)
     return await _finding(db, grant.row, item, schema, job)

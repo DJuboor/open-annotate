@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { api, refresh, type Schemas } from "@/api/client";
 import { compact, count, listed, plural } from "@/lib/format";
 import { READ_ON } from "@/pages/settings/models/presets";
-import { costOf, destination, dollars, isNearby } from "@/pages/settings/models/words";
+import { costOf, destination, dollars, isBuiltIn, isNearby } from "@/pages/settings/models/words";
 import { useCan } from "@/shell/me";
 import { type Project, useProject } from "@/shell/project";
 import {
@@ -39,6 +39,7 @@ const SIZES = [10, 100, 200, 300, 500];
 
 /** What a run would cost, in a sentence. */
 export function Price({ model, items }: { model: ProjectModel; items: number }) {
+  if (isBuiltIn(model)) return "It costs nothing.";
   const tokens = model.tokens_per_item === null ? null : model.tokens_per_item * items;
   const cost = costOf(model, tokens);
   if (tokens === null) {
@@ -184,7 +185,16 @@ function Wishes({
             {model.needs_people && (
               <p className="text-ink-2">{model.needs_people}. It can still help them.</p>
             )}
-            <p className="text-ink-3">{destination(model.url, thingsOf(project))}</p>
+            {isBuiltIn(model) && (
+              <p className="text-ink-2">
+                It is good at everyday things and weak at small ones, crowds and dancers.
+              </p>
+            )}
+            <p className="text-ink-3">
+              {isBuiltIn(model)
+                ? "It runs on this server, and nothing is sent anywhere."
+                : destination(model.url, thingsOf(project))}
+            </p>
           </div>
         )}
         <Field

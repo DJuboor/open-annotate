@@ -176,7 +176,10 @@ export default function DocumentEditor() {
     board?.pickTool(tool === "order" ? "select" : "order");
   };
 
-  const onRight = useRight((label) => viewer?.open(label));
+  const onRight = useRight(
+    (label) => viewer?.open(label),
+    () => !!board?.takesEnter,
+  );
   const small = useSmall();
   const about = (
     <Inspector

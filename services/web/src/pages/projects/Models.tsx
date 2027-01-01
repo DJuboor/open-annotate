@@ -10,6 +10,7 @@ import { api, refresh } from "@/api/client";
 import { useAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { count, dateTime, plural } from "@/lib/format";
+import { isBuiltIn } from "@/pages/settings/models/words";
 import { isRunning, type Job, JobProgress, useJob } from "@/shell/Jobs";
 import { useCan } from "@/shell/me";
 import { type Project, useCanInProject, useProject } from "@/shell/project";
@@ -114,6 +115,8 @@ export default function Models() {
     );
   }
   const here = models.data;
+  // The one that is always there is no reason to speak of models where it cannot help.
+  const hasModels = here.models.some((m) => !isBuiltIn(m) || !m.problem);
   const trained = training.data?.possible ? training.data : null;
   // What a trained model said to find out how good it is helps nobody with labeling.
   const checks = new Set(trained?.models.map((m) => m.origin));
@@ -141,7 +144,7 @@ export default function Models() {
         >
           Models
         </Button>
-        {here.models.length ? <Trial here={here} onStarted={started} /> : <NothingConnected />}
+        {hasModels ? <Trial here={here} onStarted={started} /> : <NothingConnected />}
       </Page>
     );
   }
@@ -197,7 +200,7 @@ export default function Models() {
         <Run key={origin} origin={origin} here={here} isBusy={isRunning(job)} />
       ) : isRunning(job) && !isAbove ? (
         <Flow steps={promise(project)} at={0} />
-      ) : leads ? null : here.models.length ? (
+      ) : leads ? null : hasModels ? (
         <>
           <Flow steps={promise(project)} at={0} className="mb-12" />
           <Trial here={here} onStarted={started} />
@@ -206,7 +209,7 @@ export default function Models() {
         <NothingConnected />
       )}
       {!own && <Pupils found={learned.data} models={here.models} />}
-      {leads && !isRunning(job) && <OtherWays isConnected={here.models.length > 0} />}
+      {leads && !isRunning(job) && <OtherWays isConnected={hasModels} />}
       {!leads && !isRunning(job) && (
         <p className="mt-10 text-body text-ink-2">
           Did your own model answer already?{" "}

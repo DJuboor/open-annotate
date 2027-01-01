@@ -33,6 +33,28 @@ describe("what a model says", () => {
     );
   });
 
+  it("counts a track once when it goes with one of a person in most frames that both have", () => {
+    const moving = (from: number, x: number, class_id = "car") => ({
+      ...box(0, class_id),
+      data: {
+        keyframes: [
+          { frame: from, shape: { x, y: 0, w: 100, h: 100 } },
+          { frame: from + 100, shape: { x: x + 500, y: 0, w: 100, h: 100 } },
+        ],
+        end_frame: from + 120,
+      },
+    });
+    expect(isKnown(moving(0, 10), labels(moving(0, 0)))).toBe(true);
+    expect(isKnown(moving(50, 260), labels(moving(0, 0)))).toBe(true);
+    expect(isKnown(moving(0, 90), labels(moving(0, 0)))).toBe(false);
+    expect(isKnown(moving(0, 10), labels(moving(0, 0, "bus")))).toBe(false);
+    expect(isKnown(moving(200, 0), labels(moving(0, 0)))).toBe(false);
+    // One that a person drew once stays there to the end of the video.
+    const still = { ...box(0), data: trackFrom(0, { x: 0, y: 0, w: 100, h: 100 }) };
+    expect(isKnown(moving(0, 0), labels(still))).toBe(false);
+    expect(isKnown({ ...still, class_id: "car" }, labels(still))).toBe(true);
+  });
+
   it("never replaces an answer somebody gave", () => {
     const answer = (value: string, target?: string) =>
       ({ class_id: "weather", kind: "answer", data: { value, target } }) as const;

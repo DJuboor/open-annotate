@@ -55,8 +55,11 @@ export function useFollow(): Follow | null {
   );
   const model = useMemo(
     () =>
-      models?.find((m) =>
-        m.capabilities.some((c) => c.task === "track" && c.modalities.includes("video")),
+      // The built-in one finds by itself and takes no object to follow.
+      models?.find(
+        (m) =>
+          m.kind !== "built-in" &&
+          m.capabilities.some((c) => c.task === "track" && c.modalities.includes("video")),
       ),
     [models],
   );

@@ -19,7 +19,7 @@ const box = (id: string, source: string) => ({
   edited: false,
 });
 
-it("says with Enter that a suggestion is right, and goes on until none is left", async () => {
+function opened(...annotations: object[]) {
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
     {
@@ -31,7 +31,7 @@ it("says with Enter that a suggestion is right, and goes on until none is left",
         classes: [{ id: "car", name: "Car", color: "#2563EB", kinds: ["bbox"] }],
       },
       work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
-      annotations: [box("one", "model"), box("mine", "human"), box("two", "model")],
+      annotations,
       others: [],
       comments: [],
     } as unknown as Workspace,
@@ -46,7 +46,15 @@ it("says with Enter that a suggestion is right, and goes on until none is left",
   const left = () =>
     [...session.state.labels.values()].filter((l) => l.source === "model" && !l.edited);
   const enter = () => act(() => fireEvent.keyDown(document.body, { key: "Enter", code: "Enter" }));
+  return { session, show, result, left, enter };
+}
 
+it("says with Enter that a suggestion is right, and goes on until none is left", async () => {
+  const { session, show, result, left, enter } = opened(
+    box("one", "model"),
+    box("mine", "human"),
+    box("two", "model"),
+  );
   act(() => session.select(["mine"]));
   expect(result.current).toBeUndefined();
   act(() => session.select(["two"]));
@@ -56,5 +64,27 @@ it("says with Enter that a suggestion is right, and goes on until none is left",
   enter();
   expect(left()).toEqual([]);
   expect(session.state.selected.size).toBe(0);
+  await session.close();
+});
+
+it("goes to the next one when a suggestion is deleted, and to the first one with Enter", async () => {
+  const { session, show, left, enter } = opened(
+    box("one", "model"),
+    box("two", "model"),
+    box("mine", "human"),
+    box("three", "model"),
+  );
+  const selected = () => [...session.state.selected];
+  enter();
+  expect(selected()).toEqual(["one"]);
+  enter();
+  act(() => session.remove(["two"]));
+  expect(selected()).toEqual(["three"]);
+  expect(show).toHaveBeenLastCalledWith("three");
+  act(() => session.undo()); // brings it back, and goes nowhere
+  expect(left().map((l) => l.id)).toEqual(["two", "three"]);
+  act(() => session.select(["mine"]));
+  act(() => session.remove(["mine"]));
+  expect(selected()).toEqual([]);
   await session.close();
 });
