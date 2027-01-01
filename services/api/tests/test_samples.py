@@ -10,7 +10,7 @@ import obstore
 import pytest
 from sqlalchemy import func, select
 
-from openannotate_server import db, demo, demo_talks, samples
+from openannotate_server import db, demo, demo_talks, queue, samples
 from openannotate_server.alike import sound, speech, voice
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.models import Annotation, Assignment, Item, Project, Stage, Task
@@ -130,6 +130,26 @@ async def test_add_samples_once(world: World):
         states = select(Item.state, func.count()).join(Task).join(Project)
         states = states.where(Project.org_id == world.org.id).group_by(Item.state)
         assert [state for state, _ in await reader.execute(states)] == ["ready"]
+
+
+async def test_the_files_of_samples_wait_for_what_people_add(world: World):
+    """Given samples that were just added, an own project has its tasks before their files are read.
+
+    Otherwise somebody who tries the product with their own data waits for all the samples.
+    """
+    owner = await world.person("owner")
+    await owner.post(f"/orgs/{world.org.id}/samples", {"sample_ids": ["street"]}, expect=202)
+    assert await queue.run_one()
+    own = await world.dataset({"text": "Is it there yet?"})
+    body = {"name": "Mine", "modality": "text", "dataset_id": str(own.id), "label_schema": NOTHING}
+    project = await owner.post(f"/orgs/{world.org.id}/projects", body, expect=201)
+    for _ in range(2):  # the tasks of the sample, which has them already, and those of the project
+        assert await queue.run_one()
+    assert await _counts(project["id"]) == (1, 0, 0)
+    async with db.session() as reader:
+        states = select(Item.state, func.count()).where(Item.org_id == world.org.id)
+        found = dict((await reader.execute(states.group_by(Item.state))).all())
+    assert found == {"processing": len(samples.sample("street").items), "ready": 1}
 
 
 async def test_a_sample_with_cameras(world: World):

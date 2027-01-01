@@ -48,6 +48,8 @@ from openannotate_server.storage import store_file, upload_key
 
 FOLDER = Path(__file__).with_name("samples")
 ADD = "samples.add"
+# The files of samples are measured after what people do with data of their own, and before maps.
+_FILES_LATER = -15
 # In the order in which people see them. The start page shows the first eight.
 IDS = (
     "street",
@@ -249,7 +251,7 @@ async def _create(
     rows = await _rows(chosen, sample_id, dataset)
     for copy in range(copies):
         again = [r.model_copy(update={"key": _key(r.key, copy)}) for r in rows]
-        added = await add_items(db, dataset, again)
+        added = await add_items(db, dataset, again, priority=_FILES_LATER)
         if added.errors:
             raise Permanent(f"{added.errors[0].key}: {added.errors[0].message}")
     said = [(r.uri, item.said) for r, item in zip(rows, chosen.items, strict=True) if item.said]

@@ -128,8 +128,10 @@ _POINTCLOUDS = {"application/x-pcd", "application/x-ply", "application/x-las"} |
     "application/x-kitti-points",
     "application/zip",  # the scans of a drive, see media/drives.py
 }
-# Files are measured this many at a time, so one bad file delays few others.
+# Files are measured this many at a time, so one bad file delays few others, and before most other
+# work, so that people soon see what they added.
 _PROCESS_TOGETHER = 50
+_PROCESS_PRIORITY = 10
 # The job that makes the map of a dataset, see maps.py. It starts by itself for datasets up to this
 # size, when no items came for a while, or after the longest time that people should wait for it.
 MAP = "dataset.map"
@@ -959,11 +961,16 @@ def _prepare(
     }
 
 
-def process(db: AsyncSession, dataset: Dataset, item_ids: Sequence[uuid.UUID]) -> None:
+def process(
+    db: AsyncSession,
+    dataset: Dataset,
+    item_ids: Sequence[uuid.UUID],
+    priority: int = _PROCESS_PRIORITY,
+) -> None:
     """Have the files of items in the state processing measured. The caller commits."""
     for start in range(0, len(item_ids), _PROCESS_TOGETHER):
         chunk = {"item_ids": [str(i) for i in item_ids[start : start + _PROCESS_TOGETHER]]}
-        enqueue(db, "items.process", chunk, org_id=dataset.org_id, priority=10)
+        enqueue(db, "items.process", chunk, org_id=dataset.org_id, priority=priority)
 
 
 async def map_soon(db: AsyncSession, dataset: Dataset) -> None:
@@ -989,10 +996,16 @@ async def map_soon(db: AsyncSession, dataset: Dataset) -> None:
         job.run_at = min(now + _MAP_AFTER, job.created_at + _MAP_AT_MOST_AFTER)
 
 
-async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) -> ItemsAdded:
+async def add_items(
+    db: AsyncSession,
+    dataset: Dataset,
+    rows: Sequence[ItemIn],
+    *,
+    priority: int = _PROCESS_PRIORITY,
+) -> ItemsAdded:
     """Add items, or update those whose key exists, in one statement. The caller commits.
 
-    Files are measured by the "items.process" job, which this enqueues.
+    Files are measured by the "items.process" job, which this enqueues with that priority.
     """
     connection = await connection_of(db, dataset)
     ready: dict[str, dict[str, Any]] = {}
@@ -1077,7 +1090,8 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
     if replaced := [row.id for row in added if row.differs and not row.is_new]:
         # What the model saw is gone. Without its vector, the item is read again.
         await db.execute(delete(ItemEmbedding).where(ItemEmbedding.item_id.in_(replaced)))
-    process(db, dataset, [row.id for row in added if row.state == ItemState.PROCESSING])
+    unread = [row.id for row in added if row.state == ItemState.PROCESSING]
+    process(db, dataset, unread, priority)
     if any(row.differs and row.state == ItemState.READY for row in added):
         await map_soon(db, dataset)
     return ItemsAdded(
