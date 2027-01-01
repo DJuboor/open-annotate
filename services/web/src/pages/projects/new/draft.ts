@@ -290,9 +290,11 @@ export function fitsData(schema: Schema, modality: Modality): boolean {
 export const templateFor = (item: Schemas["ItemView"]): string | undefined =>
   item.modality === "volume" && !item.frame_count
     ? "xray-findings"
-    : item.modality === "chat" && item.content
-      ? templateForChat(item.content)
-      : undefined;
+    : item.modality === "series" && item.beside?.length && item.metadata.episode != null
+      ? "robot-episodes"
+      : item.modality === "chat" && item.content
+        ? templateForChat(item.content)
+        : undefined;
 
 /** A chat has answers to compare, sources, or steps of an agent. */
 function templateForChat(chat: Schemas["ChatContent"]): string | undefined {

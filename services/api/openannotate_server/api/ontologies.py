@@ -167,6 +167,7 @@ class SchemaTemplate(Out):
     talk: Talk | None = Field(None, description="Set when people talk with models: how that goes")
     topics: list[str] = Field([], description="Examples of what people could talk about")
     instructions: str = Field("", description="Markdown for the people who label")
+    shown_fields: list[str] = Field([], description="Metadata to show beside the items")
 
 
 # --- Reading label schemas ---------------------------------------------------------------

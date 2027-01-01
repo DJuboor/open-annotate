@@ -194,6 +194,13 @@ test("an X-ray gets another template than a stack of slices", () => {
   expect(templateFor({ ...scan, frame_count: 305 })).toBeUndefined();
 });
 
+test("an episode of a robot gets the template for robots, and no other recording does", () => {
+  const item = (metadata: object, beside: object[]) =>
+    templateFor({ modality: "series", metadata, beside } as Schemas["ItemView"]);
+  expect(item({ episode: 0 }, [{ name: "front" }])).toBe("robot-episodes");
+  expect(item({ patient: 4 }, [{ name: "bed" }])).toBeUndefined();
+});
+
 test("a chat gets the template that fits what is in it", () => {
   const chat = (content: Schemas["ChatContent"]) =>
     templateFor({ modality: "chat", content } as Schemas["ItemView"]);

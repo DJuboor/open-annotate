@@ -15239,6 +15239,12 @@ export interface components {
              * @default
              */
             instructions?: string;
+            /**
+             * Shown Fields
+             * @description Metadata to show beside the items
+             * @default []
+             */
+            shown_fields?: string[];
         };
         /**
          * Score

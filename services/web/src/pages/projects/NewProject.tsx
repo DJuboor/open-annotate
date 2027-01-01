@@ -152,6 +152,7 @@ function useAnswers() {
     chosen,
     setData,
     best,
+    templates,
     tags,
     photo: tagged?.thumb_url,
     choice,
@@ -165,8 +166,19 @@ function Form() {
   const go = useNavigate();
   const { one, set } = useAddress();
   const answers = useAnswers();
-  const { datasets, arrivalOf, dataset, chosen, setData, best, tags, photo, choice, setSchema } =
-    answers;
+  const {
+    datasets,
+    arrivalOf,
+    dataset,
+    chosen,
+    setData,
+    best,
+    templates,
+    tags,
+    photo,
+    choice,
+    setSchema,
+  } = answers;
   // A table people have dropped here, or on the home page, until its columns are chosen.
   const [table, setTable] = useState<Tables | null>(useLocation().state?.tables ?? null);
   const [designFirst, setDesignFirst] = useReturning("design", false);
@@ -243,10 +255,13 @@ function Form() {
 
   const submit = () => {
     if (!chosen || !choice || missing || waits || create.isPending) return;
+    const isTemplate = choice.kind === "template" && choice.id !== TAGS;
+    const template = isTemplate ? templates?.find((t) => t.id === choice.id) : undefined;
     create.mutate({
       params: { path: { org_id: org.id } },
       body: {
         name: name.trim(),
+        instructions: template?.instructions,
         modality: chosen.modality,
         ...(choice.kind === "existing"
           ? { ontology_version_id: version }
@@ -257,7 +272,7 @@ function Form() {
                 ...workflow,
                 answers_from_tags: answersFromTags(tags, chosen.modality, choice.schema),
               }
-            : workflow,
+            : { ...workflow, shown_fields: template?.shown_fields ?? [] },
         dataset_id: chosen.datasetId,
         items: selectionOf(chosen),
         ...taking(everybody.people, people),

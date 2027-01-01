@@ -50,6 +50,7 @@ label_schema:
       help: >-
         No, if the movement is hesitant, takes detours, or a camera does not show what happens.
         When you export to LeRobot, these episodes can be left out.
+shown_fields: [task]
 instructions: |
   1. Press **Space** and watch. When the next subtask begins, press **N**.
   2. Give it a name: a number takes one that was used before, **Enter** lets you write another one.
