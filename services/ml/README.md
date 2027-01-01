@@ -164,6 +164,9 @@ it (CC BY 4.0). For Japanese it is signs:
 | Minutes for an hour of a long recording, Apple M1 Max | 5.9 to 7.7 | **2.4 to 2.9** | 3.1 to 3.5 |
 | Memory | 2.6 GB | 1.8 GB | 5.7 GB |
 
+The calls were measured one channel at a time. Through the server, which silences a channel where only
+the other person is heard, nano has 10.7 there: it loses a few quiet words.
+
 The nano model is the default, because everybody downloads it. Set
 `OA_ML_VERBATIM=cohere-transcribe-2.0` where there are 6 GB of memory for it, above all for meetings.
 Whisper stays for the other languages: of 100 words of Swedish it wrote 27 wrong.

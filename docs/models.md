@@ -852,14 +852,13 @@ what is said and who says it, and every word has its time. People
   tell things apart**, as in the template **Speech transcription with speakers**, they are numbered at
   once.
 
-What to expect, measured on real recordings. Of 100 words in two doctor's calls, 10 were wrong,
+What to expect, measured on real recordings. Of 100 words in two doctor's calls, 11 were wrong,
 missing or too much, with every "uh" and "um" counted, and in three meetings with one microphone
 24. Nine of ten words begin within a twentieth of a second of where people heard them. Telling voices
 apart was wrong for 15% of the speech in talk shows and debates, and for 20% in meetings, mostly
 because speech was missed where people talk at the same time. It gets worse with many people who each
-say little. An hour of a
-recording took a busy laptop (Apple M1 Max) about three minutes for the words and seven for the
-voices.
+say little. On a busy laptop (Apple M1 Max), 17 minutes of calls took 90 seconds, and 31 minutes of
+meetings with one microphone, where voices have to be told apart, five minutes.
 
 14 languages are written down word for word, and all others that Whisper knows as Whisper writes them,
 without hesitations and with less exact times. [The page of the
