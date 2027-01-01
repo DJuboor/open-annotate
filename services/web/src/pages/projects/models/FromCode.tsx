@@ -49,8 +49,7 @@ job = api.post("/suggestions", json={
     "model_connection_id": "${modelId ?? "ID OF THE MODEL"}",
     "limit": 300,
     "compare": True,
-    "min_confidence": ${leastSure(project)},
-}).raise_for_status().json()
+${leastSure(project) === null ? "" : '    "min_confidence": 0,\n'}}).raise_for_status().json()
 # GET /api/v1/jobs/{id} says how far it is. In the end, result.origin is the name of the run.
 
 ${hasObjects(project) ? measure(run) : finish(run)}`;

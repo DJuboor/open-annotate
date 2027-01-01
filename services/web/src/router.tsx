@@ -54,6 +54,7 @@ export const routes: RouteObject[] = [
                       page("tasks", () => import("@/pages/explore/Explore")),
                       page("finished", () => import("@/pages/projects/Finished")),
                       page("models", () => import("@/pages/projects/Models")),
+                      page("models/words", () => import("@/pages/projects/Words")),
                       page("quality", () => import("@/pages/projects/Quality"), [
                         page("", () => import("@/pages/projects/quality/Agreement")),
                         page("preferred", () => import("@/pages/projects/quality/Preferred")),

@@ -103,9 +103,12 @@ export function runOf(origin: string): { name: string; at: string | null } {
   return name && at ? { name, at: `${at.replace(" ", "T")}Z` } : { name: origin, at: null };
 }
 
-/** From which sureness on suggestions are kept. All answers are, because the curve needs them. */
-export const leastSure = (project: Schemas["ProjectDetail"]): number =>
-  project.label_schema.classes?.length ? 0.3 : 0;
+/**
+ * From which sureness on suggestions are kept. All answers are, because the curve needs them. For
+ * things in pictures the limits of the project count, which people choose beside the words.
+ */
+export const leastSure = (project: Schemas["ProjectDetail"]): number | null =>
+  project.label_schema.classes?.length ? null : 0;
 
 /** Whether there are things to mark. Then a model helps people, but never finishes an item. */
 export const hasObjects = ({ label_schema: schema }: Schemas["ProjectDetail"]): boolean =>

@@ -18,6 +18,7 @@ export const NEW_WORKFLOW: Workflow = {
   blind_review: false,
   shown_fields: [],
   answers_from_tags: {},
+  limits: {},
   talk: null,
 };
 

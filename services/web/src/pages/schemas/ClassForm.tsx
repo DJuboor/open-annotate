@@ -154,6 +154,15 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
           className="px-2.5 py-1.5 text-small"
         />
       </Fold>
+      {item.kinds.length > 0 && (
+        <Fold
+          title="Words for models"
+          value={item.words?.length ? item.words.join(", ") : "Its name"}
+          empty={!item.words?.length}
+        >
+          <WordsForModels item={item} onChange={(words) => edit({ words }, `words:${item.id}`)} />
+        </Fold>
+      )}
       {others.length > 0 && (
         <Fold
           title="Belongs to"
@@ -180,6 +189,39 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
   );
 }
 
+/** What models look for, one wording in each line, when that is not the name. */
+function WordsForModels({
+  item,
+  onChange,
+}: {
+  item: ObjectClass;
+  onChange: (words: string[]) => void;
+}) {
+  const [typed, setTyped] = useState((item.words ?? []).join("\n"));
+  return (
+    <>
+      <Textarea
+        rows={2}
+        aria-label="Words for models"
+        placeholder={item.name}
+        value={typed}
+        onChange={(e) => {
+          setTyped(e.target.value);
+          const lines = e.target.value.split("\n").map((line) => line.trim());
+          const words = new Map(lines.filter(Boolean).map((word) => [word.toLowerCase(), word]));
+          onChange([...words.values()].slice(0, MOST_WORDS));
+        }}
+        className="px-2.5 py-1.5 text-small"
+      />
+      <p className="mt-1.5 text-ink-3 text-small">
+        One in each line, up to {MOST_WORDS}. A model that finds things by name looks for all of
+        them, and for the name only when it is one of them. People do not see this.
+      </p>
+    </>
+  );
+}
+
+const MOST_WORDS = 5; // as on the server
 const MOST = 99;
 const SHORTEST_PART = 100; // ms, as on the server
 

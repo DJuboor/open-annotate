@@ -128,7 +128,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Runs
+         * @description List the last runs of models over a project, the newest first, and what each looked for.
+         */
+        get: operations["list_runs"];
         put?: never;
         /**
          * Suggest Labels
@@ -4994,6 +4998,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/words/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Pictures To Try
+         * @description Return 50 pictures to try words on, always the same. Those that people finished come first.
+         *
+         *     Ask for what a model finds in each of them with POST /tasks/{task_id}/words.
+         */
+        get: operations["list_pictures_to_try"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Words
+         * @description Look for words in the picture of a task. Nothing is saved.
+         *
+         *     The words are asked together, and what else is asked for changes how sure a model is. To see
+         *     what a run would find, give one wording of each class, in the order of the label schema. For a
+         *     second wording of a class ask again, with it in place of the first one.
+         */
+        post: operations["try_words"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Keep Words
+         * @description Keep words in the label schema of a project, and how sure a model has to be of each class.
+         *
+         *     New words make a new version of the label schema, and the project moves to it. They change
+         *     nothing for people who label, and no label. From then on they are used wherever this project
+         *     asks a model: in runs, and in the editor.
+         */
+        put: operations["keep_words"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5368,6 +5442,32 @@ export interface components {
              * @description Those that the project does not have, counted up to 10,000
              */
             count: number;
+        };
+        /**
+         * AskIn
+         * @description Which words to look for in one picture.
+         */
+        AskIn: {
+            /**
+             * Model Connection Id
+             * Format: uuid
+             */
+            model_connection_id: string;
+            /** Words */
+            words: string[];
+        };
+        /**
+         * AskOut
+         * @description What a model found for some words in one picture.
+         */
+        AskOut: {
+            /** Found */
+            found: components["schemas"]["FoundOut"][];
+            /**
+             * Unknown
+             * @description Words that it does not know, counted from 0. Only the built-in finder has such
+             */
+            unknown: number[];
         };
         /**
          * Asked
@@ -6257,6 +6357,24 @@ export interface components {
              * @description How many of those are right
              */
             hits_from?: number[] | null;
+        };
+        /**
+         * ClassWordsIn
+         * @description What models look for to find a class.
+         */
+        ClassWordsIn: {
+            /** Class Id */
+            class_id: string;
+            /**
+             * Name
+             * @description To add a class that is not there, with boxes
+             */
+            name?: string | null;
+            /**
+             * Words
+             * @description Empty to look for the name of the class
+             */
+            words: string[];
         };
         /**
          * Clock
@@ -8162,6 +8280,29 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * FoundOut
+         * @description Something a model found.
+         */
+        FoundOut: {
+            /**
+             * N
+             * @description Which of the words it was found for, counted from 0
+             */
+            n: number;
+            /**
+             * Box
+             * @description x, y, width and height, in pixels
+             */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Confidence */
+            confidence: number;
         };
         /**
          * FullTask
@@ -10341,6 +10482,29 @@ export interface components {
             needs_decision?: boolean;
         };
         /**
+         * MarkedOut
+         * @description Something that people marked in a picture, as a box around it.
+         */
+        MarkedOut: {
+            /** Class Id */
+            class_id: string;
+            /**
+             * Box
+             * @description x, y, width and height, in pixels
+             */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * Is Crowd
+             * @description Many that nobody separated: what is found there is not wrong
+             */
+            is_crowd: boolean;
+        };
+        /**
          * Me
          * @description The signed-in account.
          */
@@ -11406,6 +11570,12 @@ export interface components {
             /** Description */
             description?: string | null;
             /**
+             * Words
+             * @description What models look for in place of the name, such as car, van and pickup truck for the class Vehicle. What any of them finds belongs to the class
+             * @default []
+             */
+            words?: string[];
+            /**
              * Attributes
              * @default []
              */
@@ -12225,6 +12395,52 @@ export interface components {
             url: string;
         };
         /**
+         * PictureToTry
+         * @description A picture of the project, and what people marked in it.
+         */
+        PictureToTry: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Item Key */
+            item_key: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Thumb Url */
+            thumb_url: string | null;
+            /** Url */
+            url: string | null;
+            /**
+             * Is Finished
+             * @description People finished it without seeing suggestions
+             */
+            is_finished: boolean;
+            /** Marked */
+            marked: components["schemas"]["MarkedOut"][];
+            /**
+             * Unsure
+             * @description Classes of which there can be more than people marked, so that what else is found is neither right nor wrong
+             */
+            unsure: string[];
+        };
+        /**
+         * PicturesToTry
+         * @description The pictures to try words on, those that people finished first.
+         */
+        PicturesToTry: {
+            /** Pictures */
+            pictures: components["schemas"]["PictureToTry"][];
+            /**
+             * Lowest
+             * @description How sure a model has to be of what is returned here
+             */
+            lowest: number;
+        };
+        /**
          * Points
          * @description Points of a map, such as those that somebody drew a line around.
          */
@@ -12286,9 +12502,9 @@ export interface components {
             kind?: components["schemas"]["Kind"] | null;
             /**
              * Min Confidence
-             * @default 0.3
+             * @description How sure it has to be of a label. When omitted, the limits of the project for this model count, and for other classes 0.3, or 0.4 for the built-in model
              */
-            min_confidence?: number;
+            min_confidence?: number | null;
             /**
              * Part
              * @description x, y, width and height of the only part to look at, of an image too large for a model (one with levels_url). What it finds is in pixels of the whole image
@@ -12691,7 +12907,8 @@ export interface components {
              *       "blind_percent": 0,
              *       "blind_review": false,
              *       "shown_fields": [],
-             *       "answers_from_tags": {}
+             *       "answers_from_tags": {},
+             *       "limits": {}
              *     }
              */
             workflow?: components["schemas"]["Workflow"];
@@ -12890,6 +13107,11 @@ export interface components {
              * @description It can learn from what people finish here
              */
             learns: boolean;
+            /**
+             * Takes Words
+             * @description It finds things in pictures by words, so they can be tried here. See GET /projects/{project_id}/words/pictures
+             */
+            takes_words: boolean;
         };
         /**
          * ProjectModels
@@ -13882,6 +14104,58 @@ export interface components {
             high?: number | null;
             /** Item Count */
             item_count: number;
+        };
+        /**
+         * RunOut
+         * @description One run of a model over a project, and what it was asked with.
+         */
+        RunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            state: components["schemas"]["JobState"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Origin
+             * @description What its suggestions are called, once it has ended
+             */
+            origin: string | null;
+            /** Model */
+            model: string | null;
+            /**
+             * Version
+             * @description What the model called itself then
+             */
+            version: string | null;
+            /**
+             * Class Prompts
+             * @description What it looked for, by the id of the class
+             */
+            class_prompts: {
+                [key: string]: string | string[];
+            };
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /**
+             * Min Confidence
+             * @description For classes without a limit
+             */
+            min_confidence: number;
+            /**
+             * Labeled
+             * @description Items it labeled
+             */
+            labeled: number | null;
+            /** Labels */
+            labels: number | null;
         };
         /**
          * S3Credentials
@@ -15119,17 +15393,25 @@ export interface components {
             compare?: boolean;
             /**
              * Class Prompts
-             * @description Words that describe each class to the model; its name when omitted
+             * @description What the model looks for to find each class: one wording, or several that are all asked. When omitted, the words for models of the label schema, or else its name
              * @default {}
              */
             class_prompts?: {
-                [key: string]: string;
+                [key: string]: string | string[];
             };
             /**
              * Min Confidence
-             * @default 0.3
+             * @description How sure it has to be of a label. When omitted, the limits of the project for this model count, and 0.3 for classes without one
              */
-            min_confidence?: number;
+            min_confidence?: number | null;
+            /**
+             * Limits
+             * @description How sure it has to be of single classes, in place of min_confidence
+             * @default {}
+             */
+            limits?: {
+                [key: string]: number;
+            };
             /**
              * Prioritize
              * @description Active learning: people get what the model is least sure of first. Its doubt, from 0 to 1, is added to the whole number of each task's priority
@@ -16512,6 +16794,29 @@ export interface components {
             secret?: string | null;
         };
         /**
+         * WordsIn
+         * @description Words that work, and how sure a model has to be.
+         */
+        WordsIn: {
+            /**
+             * Classes
+             * @default []
+             */
+            classes?: components["schemas"]["ClassWordsIn"][];
+            /**
+             * Model Connection Id
+             * Format: uuid
+             */
+            model_connection_id: string;
+            /**
+             * Limits
+             * @description How sure this model has to be of each class. Others get 0.3. Replaces those from before
+             */
+            limits: {
+                [key: string]: number;
+            };
+        };
+        /**
          * WorkInfo
          * @description The caller's own work on the task.
          */
@@ -16628,6 +16933,16 @@ export interface components {
              */
             answers_from_tags?: {
                 [key: string]: string;
+            };
+            /**
+             * Limits
+             * @description How sure a model has to be of a class before what it marks is suggested, by the id of the model and then of the class. 0.3 for the others
+             * @default {}
+             */
+            limits?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
             };
             /** @description For projects of chats that do not exist yet: people talk with models, and judge the answers. It is decided when a project is made */
             talk?: components["schemas"]["Talk"] | null;
@@ -17680,6 +17995,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemsForModels"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"][];
                 };
             };
             /** @description Something in the request is not valid */
@@ -29199,6 +29554,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Findings"];
                 };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_pictures_to_try: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PicturesToTry"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    try_words: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    keep_words: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Something in the request is not valid */
             422: {

@@ -3,7 +3,7 @@
  * any model: how often people agree who did not see them, and what it may therefore finish.
  */
 import { keepPreviousData } from "@tanstack/react-query";
-import { ChevronLeft, FlaskConical, Images, X } from "lucide-react";
+import { ChevronLeft, FlaskConical, Images, Type, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, refresh } from "@/api/client";
@@ -182,6 +182,11 @@ export default function Models() {
             </h2>
           )}
           <span className="flex-1 max-sm:hidden" />
+          {here.models.some((m) => m.takes_words) && (
+            <ButtonLink size="sm" icon={Type} to={`/projects/${project.id}/models/words`}>
+              Words and limits
+            </ButtonLink>
+          )}
           <Button size="sm" icon={Images} onClick={() => openPanel({ look: "all" })}>
             Look at its answers
           </Button>
@@ -210,7 +215,9 @@ export default function Models() {
         <NothingConnected />
       )}
       {!own && <Pupils found={learned.data} models={here.models} />}
-      {leads && !isRunning(job) && <OtherWays isConnected={hasModels} />}
+      {leads && !isRunning(job) && (
+        <OtherWays isConnected={hasModels} canTakeWords={here.models.some((m) => m.takes_words)} />
+      )}
       {!leads && !isRunning(job) && (
         <p className="mt-10 text-body text-ink-2">
           Did your own model answer already?{" "}
@@ -227,7 +234,7 @@ export default function Models() {
 }
 
 /** Where answers can come from, besides what the project learned by itself. */
-function OtherWays({ isConnected }: { isConnected: boolean }) {
+function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTakeWords: boolean }) {
   const project = useProject();
   const mayConnect = useCan("integrations.manage");
   const { openPanel } = useAddress();
@@ -250,6 +257,16 @@ function OtherWays({ isConnected }: { isConnected: boolean }) {
             mayConnect && <ButtonLink to="/settings/models?model=new">Connect a model</ButtonLink>
           )}
         </Setting>
+        {canTakeWords && (
+          <Setting
+            title="Words that a model looks for"
+            description="Type names, see what it finds in 50 pictures, and let it run with those that work."
+          >
+            <ButtonLink icon={Type} to={`/projects/${project.id}/models/words`}>
+              Try words
+            </ButtonLink>
+          </Setting>
+        )}
         <Setting
           title="Predictions in a file"
           description="What your own model said somewhere else is compared with people in the same way."

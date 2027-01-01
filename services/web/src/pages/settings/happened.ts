@@ -328,6 +328,10 @@ export const ACTIONS: { group: string; actions: Record<string, { name: string; s
           return ["moved ", d.name(), ` from version ${from} to version ${to} of its label schema`];
         },
       },
+      "project.words_changed": {
+        name: "Changed what a model looks for",
+        say: (d) => ["changed which words ", { name: d.text("model") }, " looks for in ", d.name()],
+      },
       "batch.created": { name: "Added a batch", say: named("added the batch") },
       "batch.updated": { name: "Changed a batch", say: changedParts("the batch") },
       "batch.deleted": { name: "Deleted a batch", say: named("deleted the batch") },

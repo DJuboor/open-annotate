@@ -193,6 +193,16 @@ function Wishes({
                 It is good at everyday things and weak at small ones, crowds and dancers.
               </p>
             )}
+            {model.takes_words && (
+              <p className="pt-1">
+                <Link
+                  to={`/projects/${project.id}/models/words?model=${model.id}`}
+                  className="text-accent-ink hover:underline"
+                >
+                  See what it finds, and try other words
+                </Link>
+              </p>
+            )}
             <p className="text-ink-3">
               {isBuiltIn(model)
                 ? "It runs on this server, and nothing is sent anywhere."

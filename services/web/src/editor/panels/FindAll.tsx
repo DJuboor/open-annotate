@@ -13,8 +13,6 @@ import { useEditorActions } from "../Frame";
 import { type Label, newId } from "../types";
 import { isKnown } from "./suggest";
 
-/** How sure it has to be of something in a picture. In a video, the server decides. */
-const SURE = 0.4;
 /** Seconds from which on people hear before they begin how long it takes. */
 const LONG = 20;
 const NAMES = 4; // classes that are written out, others are counted
@@ -110,7 +108,6 @@ export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>
           body: {
             ...body,
             class_ids: data.finds,
-            min_confidence: SURE,
             prompt: { points: [] },
             part: part?.(),
           },
