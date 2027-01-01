@@ -317,7 +317,7 @@ and ticked none has answered it, with none of them.
 - `identity`: IDF1, the share of frames in which one object is followed as one.
 - `same_time`: the share of the time that either person labeled in which both gave the same class,
   or of the equal parts of a recording, such as the half minutes of a night.
-- `moments`: F1 of moments at most 150 ms apart. `edges_20`, `edges_50`: the share of the edges of
-  matched stretches that are at most 20 and 50 ms apart.
+- `moments`: F1 of moments at most 150 ms apart. `edges_10`, `edges_20`, `edges_50`: the share
+  of the edges of matched stretches that are at most 10, 20 and 50 ms apart.
 - `words`, `characters`: 1 - edit distance / length of the longer text.
 """

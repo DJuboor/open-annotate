@@ -98,6 +98,8 @@ const FIELDS: Record<string, string> = {
   color: "color",
   kinds: "ways to mark it",
   parent: "parent class",
+  within: "class that it lies in",
+  fills: "whether it fills what it lies in",
   description: "description",
   attributes: "attributes",
   skeleton: "points",

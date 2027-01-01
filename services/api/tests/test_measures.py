@@ -334,6 +334,7 @@ def test_edges_of_sounds_are_compared_in_milliseconds():
     sounds = schema(("bark", "segment"))
     ann = [turn("bark", 1000, 2000), turn("bark", 8000, 9000)]
     found = compared(ann, [turn("bark", 1010, 2030)], sounds)
+    assert found.measures["edges_10", "bark"] == (1, 2)
     assert found.measures["edges_20", "bark"] == (1, 2)
     assert found.measures["edges_50", None] == (2, 2)
 

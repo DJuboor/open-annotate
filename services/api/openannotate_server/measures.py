@@ -76,13 +76,13 @@ def _best_sum(gain: Matrix) -> float:
 
 
 def of_edges(left: Sequence[Marked], right: Sequence[Marked], pairs: Pairs) -> Fractions:
-    """Return how many edges of matched stretches are at most 20 and 50 milliseconds apart."""
+    """Return how many edges of matched stretches are at most 10, 20 and 50 milliseconds apart."""
     apart = [
         abs(x - y)
         for i, j, _ in pairs
         for x, y in zip(left[i].shape.range, right[j].shape.range, strict=True)  # type: ignore[union-attr]
     ]
-    return {f"edges_{ms}": (sum(d <= ms for d in apart), len(apart)) for ms in (20, 50)}
+    return {f"edges_{ms}": (sum(d <= ms for d in apart), len(apart)) for ms in (10, 20, 50)}
 
 
 def of_texts(texts: Iterable[tuple[str, str]]) -> tuple[Fractions, Fractions]:

@@ -351,8 +351,18 @@ class ObjectClass(Strict):
     )
     moments: bool = Field(
         False,
-        description="In time series, a click marks one moment, such as a heartbeat. Other classes "
-        "mark stretches of time",
+        description="In time series and recordings of sound, a click marks one moment, such as a "
+        "heartbeat or a tone. Other classes mark stretches of time",
+    )
+    within: Slug | None = Field(
+        None,
+        description="The class whose stretches hold those of this one, as sentences hold words. "
+        "Words without a sentence can be saved, and not submitted",
+    )
+    fills: bool = Field(
+        False,
+        description="The stretches of this class fill those that they lie in from end to end, as "
+        "sounds fill a word. Otherwise there can be gaps",
     )
     part_ms: Number | None = Field(
         None,
@@ -387,6 +397,8 @@ class ObjectClass(Strict):
             found.append((("skeleton",), f"Add the points of “{self.name}”, or remove keypoints"))
         if self.kinds:
             self.interchangeable = False
+        if self.within is None or self.moments:
+            self.fills = False
         if len({w.casefold() for w in self.words}) < len(self.words):
             found.append((("words",), f"“{self.name}” has the same words for models twice"))
         if sum(a.second_text for a in self.attributes) > 1:
@@ -723,6 +735,7 @@ class LabelSchema(Strict):
                     text = f"“{relation.name}” joins the class “{unknown[0]}”, which does not exist"
                     found.append((("relations", i, end), text))
         found += self._wrong_parts()
+        found += self._wrong_layers()
         found += _repeated_names(self.lanes, "lanes")
         for i, lane in enumerate(self.lanes):
             if unknown := [c for c in lane.classes if c not in classes]:
@@ -753,6 +766,47 @@ class LabelSchema(Strict):
                     f"{parts[first] / 1000:g} s. All parts in a project have the same length"
                 )
                 yield ("classes", i, "part_ms"), text
+
+    def _wrong_layers(self) -> Iterator[Wrong]:
+        """Find classes that lie in something which cannot hold them."""
+        by_id = {c.id: c for c in self.classes}
+        parts = self.parts
+        for i, c in enumerate(self.classes):
+            if c.within is None:
+                continue
+            upper, text = by_id.get(c.within), None
+            seen, above = {c.id}, upper
+            while above is not None and above.id not in seen:
+                seen.add(above.id)
+                above = by_id.get(above.within or "")
+            if upper is None:
+                text = f"“{c.name}” lies in the class “{c.within}”, which does not exist"
+            elif above is not None and above.id == c.id:
+                text = f"“{c.name}” cannot lie in itself"
+            elif other := next((x for x in (c, upper) if not _is_stretch(x, parts)), None):
+                text = (
+                    f"“{c.name}” cannot lie in “{upper.name}”, because “{other.name}” does not "
+                    "mark stretches of time of any length"
+                )
+            elif upper.moments:
+                text = f"“{upper.name}” marks moments, in which nothing can lie"
+            if text:
+                yield ("classes", i, "within"), text
+
+    @property
+    def layers(self) -> list[tuple[ObjectClass, int]]:
+        """The classes that mark time and how deep each lies, every one above those in it."""
+        timed = [c for c in self.classes if Kind.SEGMENT in c.kinds]
+        found: list[tuple[ObjectClass, int]] = []
+
+        def add(upper: str | None, depth: int) -> None:
+            for c in timed:
+                if c.within == upper:
+                    found.append((c, depth))
+                    add(c.id, depth + 1)
+
+        add(None, 0)
+        return found
 
     @property
     def markable(self) -> list[ObjectClass]:
@@ -806,6 +860,10 @@ class LabelSchema(Strict):
                 yield ("classes", i, "parent"), text
             elif parent == c.id:
                 yield ("classes", i, "parent"), f"“{c.name}” cannot belong to itself"
+
+
+def _is_stretch(c: ObjectClass, parts: dict[str, float]) -> bool:
+    return Kind.SEGMENT in c.kinds and not c.bands and c.id not in parts
 
 
 def problems_in(schema: Any) -> list[Wrong]:
@@ -977,9 +1035,10 @@ class Word(Strict):
 class Segment(Strict):
     """A range of time in audio, video or a time series, with its transcript when there is one.
 
-    In a time series both ends may be the same, which marks a moment, and channels names those
-    that the label is about. Without channels it is about all of them. In a recording of sound,
-    low_hz and high_hz make it a box in time and frequency.
+    In a time series both ends may be the same, which marks a moment, and so they may in a recording
+    of sound for a class that marks moments. In a time series, channels names those that the label
+    is about. Without channels it is about all of them. In a recording of sound, low_hz and high_hz
+    make it a box in time and frequency.
 
     words says when each word of the transcript is said. They are in order, lie inside the range,
     and together say the same as text. When they do not, such as after a change by a program that
@@ -1018,9 +1077,9 @@ class Segment(Strict):
         said = "".join("".join(w.text.split()) for w in words)
         return bool(words) and edges == sorted(edges) and said == "".join((self.text or "").split())
 
-    def check_for_media(self) -> None:
+    def check_for_media(self, *, can_be_moment: bool = False) -> None:
         """Raise ValueError for what only a time series can have."""
-        if self.end_ms <= self.start_ms:
+        if self.end_ms <= self.start_ms and not can_be_moment:
             raise ValueError("the end is not after the start")
         is_exact = isinstance(self.start_ms, float) or isinstance(self.end_ms, float)
         if is_exact and self.low_hz is None:

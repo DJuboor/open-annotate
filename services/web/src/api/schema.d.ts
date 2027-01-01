@@ -12449,7 +12449,7 @@ export interface components {
         ModelMeasure: {
             /**
              * Name
-             * @description same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), table_structure and table_text (GriTS), voxels (Dice), identity (IDF1), same_time, moments, edges_20, edges_50, words, characters and overlap, where 1 is perfect, or the errors der, wer and cer, where 0 is
+             * @description same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), table_structure and table_text (GriTS), voxels (Dice), identity (IDF1), same_time, moments, edges_10, edges_20, edges_50, words, characters and overlap, where 1 is perfect, or the errors der, wer and cer, where 0 is
              */
             name: string;
             /**
@@ -13084,10 +13084,21 @@ export interface components {
             beyond_edges?: boolean;
             /**
              * Moments
-             * @description In time series, a click marks one moment, such as a heartbeat. Other classes mark stretches of time
+             * @description In time series and recordings of sound, a click marks one moment, such as a heartbeat or a tone. Other classes mark stretches of time
              * @default false
              */
             moments?: boolean;
+            /**
+             * Within
+             * @description The class whose stretches hold those of this one, as sentences hold words. Words without a sentence can be saved, and not submitted
+             */
+            within?: string | null;
+            /**
+             * Fills
+             * @description The stretches of this class fill those that they lie in from end to end, as sounds fill a word. Otherwise there can be gaps
+             * @default false
+             */
+            fills?: boolean;
             /**
              * Part Ms
              * @description This class is for whole parts of a recording, each so long, such as 30000 for the half minutes of a night. Without it, what the label schema says for all classes holds
@@ -19849,9 +19860,10 @@ export interface components {
          * Segment
          * @description A range of time in audio, video or a time series, with its transcript when there is one.
          *
-         *     In a time series both ends may be the same, which marks a moment, and channels names those
-         *     that the label is about. Without channels it is about all of them. In a recording of sound,
-         *     low_hz and high_hz make it a box in time and frequency.
+         *     In a time series both ends may be the same, which marks a moment, and so they may in a recording
+         *     of sound for a class that marks moments. In a time series, channels names those that the label
+         *     is about. Without channels it is about all of them. In a recording of sound, low_hz and high_hz
+         *     make it a box in time and frequency.
          *
          *     words says when each word of the transcript is said. They are in order, lie inside the range,
          *     and together say the same as text. When they do not, such as after a change by a program that

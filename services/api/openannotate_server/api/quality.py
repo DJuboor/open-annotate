@@ -577,8 +577,8 @@ class ModelMeasure(Out):
     name: str = Field(
         description="same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), "
         "table_structure and table_text (GriTS), voxels (Dice), identity (IDF1), same_time, "
-        "moments, edges_20, edges_50, words, characters and overlap, where 1 is perfect, "
-        "or the errors der, wer and cer, where 0 is"
+        "moments, edges_10, edges_20, edges_50, words, characters and overlap, where 1 is "
+        "perfect, or the errors der, wer and cer, where 0 is"
     )
     class_id: str | None = Field(description="null for everything that was marked")
     value: float

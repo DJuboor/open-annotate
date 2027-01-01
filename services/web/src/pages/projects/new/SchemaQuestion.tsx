@@ -60,6 +60,7 @@ const FIRST = [
   "chat-quality",
   "pairwise-preference",
   "speech-transcription",
+  "words-and-sounds",
   "organs-and-lesions",
 ];
 const rank = (id: string) => (FIRST.includes(id) ? FIRST.indexOf(id) : FIRST.length);

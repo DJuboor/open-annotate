@@ -28,6 +28,7 @@ from openannotate_server.labels import (
     WrittenCriterion,
     parse_payload,
 )
+from openannotate_server.tiers import wrong_places
 
 _TURN = re.compile(r"turns/\d+")
 _RUBRIC = TypeAdapter(list[WrittenCriterion])
@@ -135,9 +136,9 @@ class SchemaChecker:
 
         Args:
             label: What to check.
-            modality: What kind of item it is on. Only in time series may a segment be a moment or
-                name channels, and only there and in a box in time and frequency lie between
-                milliseconds.
+            modality: What kind of item it is on. Only in time series may a segment name channels,
+                only there and in sound may it be a moment, and only there and in a box in time and
+                frequency lie between milliseconds.
 
         Raises:
             ValueError: If the label does not fit the schema. pydantic's ValidationError is one.
@@ -173,7 +174,8 @@ class SchemaChecker:
         payload = parse_payload(kind, label.data)
         if isinstance(payload, Segment):
             if modality != Modality.SERIES:
-                payload.check_for_media()
+                can_be_moment = found.moments and modality != Modality.VIDEO
+                payload.check_for_media(can_be_moment=can_be_moment)
             elif payload.low_hz is not None:
                 raise ValueError("only labels of sound have a lowest and a highest frequency")
         self.check_attributes(found, label.attributes)
@@ -224,7 +226,7 @@ class SchemaChecker:
         first. Answers that nobody asks for any more are not here, because finishing the work
         leaves them out, see still_asked(). Relations that join the wrong classes, or a label that
         is gone, are here and not in check(), because changing or deleting another label can cause
-        that.
+        that. So can words outside of every sentence, see tiers.py.
         """
         labels = self.still_asked(labels, content)
         problems = [Missing(x.id, "class_id", why) for x in labels if (why := self._outdated(x))]
@@ -253,6 +255,7 @@ class SchemaChecker:
                     if (not r.source or owner.id in r.source)
                     and (r.id, str(label.id)) not in started
                 )
+        problems += (Missing(*wrong) for wrong in wrong_places(self.schema, labels))
 
         for q, target in self._asked(answers, content):
             answer = answers.get((q.id, target))

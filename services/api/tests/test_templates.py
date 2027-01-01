@@ -50,6 +50,7 @@ EXPECTED = {
     "tool-calls",
     "translation-mqm",
     "speech-transcription",
+    "words-and-sounds",
     "sound-events",
     "animal-calls",
     "driving-3d",

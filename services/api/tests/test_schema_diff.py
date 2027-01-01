@@ -412,7 +412,7 @@ def test_every_field_is_compared():
         ObjectClass: {
             *("id", "name", "color", "kinds", "parent", "description", "attributes", "skeleton"),
             *("interchangeable", "snaps", "beyond_edges", "moments", "words", "part_ms"),
-            "bands",
+            *("bands", "within", "fills"),
         },
         Attribute: {
             *("id", "name", "type", "options", "required", "default", "per_frame", "show_if"),
@@ -449,6 +449,22 @@ def test_parts_are_said_once_when_every_class_says_them_for_itself():
     assert change.message == (
         "“rem” is marked in stretches of any length, and not in parts of 30 s"
     )
+
+
+def test_what_a_class_lies_in_is_compared():
+    """Given words that lie in sentences now, and then fill them, each change is named."""
+    classes = [
+        {"id": i, "name": i, "color": "#000000", "kinds": ["segment"]} for i in ("line", "word")
+    ]
+    free, held, filled = (
+        LabelSchema.model_validate({"classes": [classes[0], classes[1] | more]})
+        for more in ({}, {"within": "line"}, {"within": "line", "fills": True})
+    )
+    [change] = schema_diff.compare(free, held)
+    assert (change.path, change.breaking) == ("classes/word", False)
+    assert change.message == "“word”: the class that it lies in changed"
+    [change] = schema_diff.compare(held, filled)
+    assert change.message == "“word”: the choice whether it fills what it lies in changed"
 
 
 async def test_message_is_for_people(world: World):

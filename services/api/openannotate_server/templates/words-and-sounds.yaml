@@ -1,0 +1,40 @@
+id: words-and-sounds
+name: Words and sounds
+description: >-
+  Sentences, the words in them, and the sounds in those, each with its time, as in ELAN and Praat.
+  With a translation of each sentence and a gloss for each word. Works for describing a language
+  and for phonetics.
+modality: audio
+label_schema:
+  classes:
+    - id: sentence
+      name: Sentence
+      color: "#0072B2"
+      kinds: [segment]
+      description: >-
+        One sentence of one person, from the first sound to the last. Write what is said, then make
+        the words from it with one key. Two people who talk at once need a class each.
+      attributes:
+        - {id: translation, name: Translation, type: text, second_text: true}
+    - id: word
+      name: Word
+      color: "#E69F00"
+      kinds: [segment]
+      within: sentence
+      description: A pause in a sentence belongs to no word.
+      attributes:
+        - {id: gloss, name: Gloss, type: text, second_text: true}
+    - id: sound
+      name: Sound
+      color: "#009E73"
+      kinds: [segment]
+      within: word
+      fills: true
+      description: >-
+        One sound in the signs of the IPA. Set the edge where the spectrogram changes the most. Where
+        two sounds flow into each other, take the middle.
+  questions:
+    - id: usable
+      title: Is the recording clear enough to tell the sounds apart?
+      type: boolean
+      required: true

@@ -58,6 +58,12 @@ export const MEASURES: Record<string, Measure> = {
     says: (s) => `${percent(s)} of their moments have a partner within 150 ms.`,
     paper: "F1 within 150 ms",
   },
+  edges_10: {
+    title: "Edges within 10 ms",
+    says: (s) =>
+      `Where both marked the same sound, ${percent(s)} of its edges are at most 10 ms apart.`,
+    paper: "Boundaries within 10 ms",
+  },
   edges_20: {
     title: "Edges within 20 ms",
     says: (s) =>
@@ -101,6 +107,7 @@ export const MEASURES: Record<string, Measure> = {
 const ONLY: Record<string, Modality[]> = {
   voxels: ["volume"],
   identity: ["video", "pointcloud"],
+  edges_10: ["audio"],
   edges_20: ["audio"],
   edges_50: ["audio"],
 };
