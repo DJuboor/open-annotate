@@ -244,6 +244,7 @@ asked. When all have submitted, the task gets an *agreement* from 0 to 100%:
 | Moments | 100% up to 150 ms apart, 0% beyond |
 | Joints of a body | how close they are, and for half of it whether the same ones are hidden, when any are |
 | A label only one person made | 0% |
+| Tables | how alike their rows, columns and cells are, and for half of it what these say. Tables in different places share nothing |
 | Attributes | half of the result of a label that has some. Text read in a picture counts by the characters that are the same |
 | Choices, yes or no | 100% when equal, otherwise 0% |
 | Ratings and numbers | a part, when they are close |

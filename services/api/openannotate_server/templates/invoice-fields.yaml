@@ -1,8 +1,9 @@
 id: invoice-fields
 name: Invoices and forms
 description: >-
-  The values on invoices, orders and other forms. A click on a word marks it and fills in its text,
-  and the exported table has a row for each document with a column for each value.
+  The values on invoices, orders and other forms, and their line items as a table. A click on a word
+  marks it and fills in its text, a box around the line items finds their rows and columns, and the
+  exported table has a row for each document with a column for each value.
 modality: document
 label_schema:
   classes:
@@ -29,9 +30,8 @@ label_schema:
       kinds: [bbox]
       description: What has to be paid, with tax.
       attributes: *text
-    - id: line_item
-      name: Line item
+    - id: line_items
+      name: Line items
       color: "#A53C2D"
-      kinds: [bbox]
-      description: One box per line of the table, over all its columns.
-      attributes: *text
+      kinds: [table]
+      description: What was delivered or done, with the titles of the columns and without the sums.

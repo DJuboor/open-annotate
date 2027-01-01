@@ -512,6 +512,7 @@ finished tasks. Choose a class in the table above to see them for that class.
 | Labels | Measures |
 |---|---|
 | Boxes, outlines, masks | F1 at an overlap (IoU) of 0.5 and 0.75 |
+| Tables | GriTS, for which cells there are and for what they say |
 | Marked text | F1 for exactly the same first and last character |
 | Masks in scans | Dice, over all slices |
 | Objects in videos | IDF1, and F1 by the overlap over all frames |
@@ -561,7 +562,7 @@ client.models.connect("keywords", "http://127.0.0.1:8009")
   `volume`. A picture comes as an image of Pillow, a chat as a dict, and a sound, a video or a PDF
   as a path. The last three come as [arrays](#recordings-over-time-point-clouds-and-medical-images).
 - `makes` is what comes back: `answer`, or marks such as `bbox`, `mask` or `span`. The functions
-  `oa.box`, `oa.span` and so on make them.
+  `oa.box`, `oa.span`, `oa.table` and so on make them.
 - When OpenAnnotate runs on another machine or in Docker, pass `host="0.0.0.0"` and an `api_key`,
   and connect with an address that the server can reach. For Docker on the same machine that is
   `http://host.docker.internal:8009`.

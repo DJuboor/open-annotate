@@ -853,6 +853,8 @@ file `README.txt` in the export says what was kept together.
 | Table of answers (Excel, CSV and JSON Lines) ⇄ | Everything | Answers, marked words, transcripts, and shapes whose class has a field for text, as an Excel file. A CSV and a JSON Lines file per question, and the votes where several people answered. [Answers of all kinds of tables](#answers-in-tables) can be imported | Shapes without a text, relations |
 | COCO JSON, LVIS JSON ⇄ | Images, documents | Boxes, outlines, masks, key points, attributes, crowds. Each page of a document is an image | Lines, relations, answers. The box and mask of somebody with key points |
 | COCO panoptic ⇄ | Images | Masks and outlines as pictures, crowds. Every pixel in one of them | Boxes, attributes, answers, what is under another label |
+| Tables (HTML, CSV and JSON) ⇄ | Documents, images | A page of HTML for each item with its tables, merged cells and headers, a CSV file for each table, and every cell with its place and text as JSON Lines. Tables in any HTML can be imported, see below | All but tables and how they go on, attributes |
+| Parts of tables (COCO, as in PubTables-1M) ⇄ | Documents, images | A box for each table, row, column, header and merged cell, to train models that find them. PubTables-1M itself can be imported | Texts, tables that are turned, all but tables |
 | YOLO ⇄ | Images | One kind per export: boxes, outlines, poses or rotated boxes | Attributes, answers. Masks become outlines, and boxes too when there are outlines |
 | Pascal VOC XML ⇄ | Images | Upright boxes in whole pixels | Shapes other than the box around them, answers |
 | LabelMe JSON ⇄ | Images | Boxes, outlines, lines, masks | Attributes other than yes or no, answers |
@@ -896,6 +898,13 @@ file `README.txt` in the export says what was kept together.
 | HealthBench (prompts with criteria) ⇄ | Chat | Prompts with their criteria, and every response with what it meets, why, and its score | Answers about anything else |
 | Rubrics as Rewards | Chat | A question, a reference answer and a rubric with weights | How responses were judged |
 | verl prompts with a rubric (reinforcement learning) | Chat | Each prompt with its rubric, and the responses that people graded by it with their scores | Answers about anything else, prompts with pictures |
+
+**Tables of documents.** In HTML, merged cells have `rowspan` and `colspan`, and headers are `th`, so
+`pandas.read_html` reads them. CSV has no merged cells. There the text is where such a cell begins and
+its other places are empty, so that a sum over a column counts no amount twice. Our own HTML comes
+back as the same tables. HTML from elsewhere does not say where a table is, so each gets the whole
+picture, or the first page, with rows and columns of the same size. Files find their item by their
+name: `report.html` for `report.pdf`. In the COCO files for other programs, a table is its box.
 
 In COCO files, `iscrowd` is the yes-or-no attribute `crowd`, which our templates have. A label with
 it is a group that nobody separated. COCO and the page about models leave such groups out of the
@@ -1041,7 +1050,7 @@ table = review.write_labels("s3://my-bucket/clips.lance", tag="clip-review-1")
 | `label_agreement`, `label_finished_at` | How much people agreed, and when the task was done |
 
 Where a mark is: `box` as x, y, width, height with `angle`; `rings`, `line` and `keypoints`;
-`mask_size` and `mask_counts` as COCO has them; `center`, `size` and `rotation` of cuboids; `start`
+`mask_size` and `mask_counts` as COCO has them; `row_lines`, `column_lines` and `cells` of tables; `center`, `size` and `rotation` of cuboids; `start`
 and `end` in texts; `start_ms`, `end_ms` and `text` in recordings; `keyframes` and `end_frame` of
 tracks. Only those that your classes use are there.
 

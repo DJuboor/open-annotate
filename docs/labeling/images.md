@@ -23,6 +23,8 @@ the next task. Keys that work in every editor are on [Label](../labeling.md#keys
   <kbd>Alt</kbd> and a click, marks a point as hidden, also later. <kbd>Tab</kbd> leaves out a point
   that is not in the picture. The left side is blue and the right side is orange, so you notice when
   they are swapped.
+- **Table** <kbd>T</kbd>: drag a box around a table on a photo or a scan, then add its lines and type
+  what the cells say, see [Tables](documents.md#tables).
 
 Shapes can go beyond the edge of the picture if the class allows it. A right click on a label offers
 more, such as turning a mask into an outline, or choosing among labels that lie on top of each

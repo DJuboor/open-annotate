@@ -6,7 +6,7 @@ attribute for text, it is filled in with these words. With several, it is the on
 
 ![A photographed invoice with labels on the buyer, the dates, each line item and the amounts. The questions about it are on the right.](../images/label-document.webp)
 
-- **Draw freely:** hold <kbd>Alt</kbd>. Classes that do not snap to words, such as tables and
+- **Draw freely:** hold <kbd>Alt</kbd>. Classes that do not snap to words, such as
   pictures, are always drawn freely.
 - **Scanned pages** contain no text that can be read. There you draw the box and type the text
   yourself.
@@ -20,6 +20,48 @@ attribute for text, it is filled in with these words. With several, it is the on
 - **What belongs together**, such as a product, its quantity and its price: see
   [Links between labels](../labeling.md#links-between-labels). When the other end of a link is on
   another page, its name stands next to the selected label. Click it to go there.
+
+## Tables
+
+With **Table** <kbd>T</kbd>, draw a box around a table. Its rows, columns, merged titles and headers
+are proposed from the words and the drawn lines of the page, and below the page is the table as it
+comes out. Correct it in either of the two: what you choose in one is marked in the other.
+
+- **Move a line:** drag it. The texts beside it follow, except those that somebody typed.
+- **Add a line:** click left of the table for a row, above it for a column.
+- **Remove a line:** double-click it, or click it and press <kbd>Backspace</kbd>.
+- **Merge cells:** drag over them and choose **Merge**. One that goes over several places has
+  **Split** there instead.
+- **Headers:** choose a cell in the last row of titles, or drag over several rows, then **Header
+  rows**. **Header columns** is for names at the left.
+- **Correct a text:** choose a cell and type, which replaces it. <kbd>F2</kbd> or a double-click
+  changes what is there. <kbd>Enter</kbd> goes to the next cell.
+- **Move or resize the table:** drag a corner, or hold <kbd>Ctrl</kbd>, on a Mac <kbd>Cmd</kbd>, and
+  drag it. A table that nobody corrected is proposed again for its new box.
+
+On a phone you can read tables, correct texts and move lines.
+
+**On several pages:** draw a table on each page, and join them with the relation **Goes on in** of
+the template **Tables in documents**. Exports say which table goes on in which.
+
+**On scans and pictures** a new table is one cell without text. Add the lines yourself and type what
+the cells say, or [let a model propose tables](../models.md#use-a-function-of-your-own).
+
+Lines go straight from one side of the table to the other. Turn the box for a table that lies
+slanted. Tables with bent lines, as on a crumpled photo, are not supported. A table has up to 5,000
+places.
+
+| Keys in a table | What they do |
+|---|---|
+| <kbd>Enter</kbd> | Go to the first cell, then to the next. <kbd>Shift</kbd>+<kbd>Enter</kbd> goes back |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> | The cell beside this one, or move the chosen line. With <kbd>Shift</kbd> choose more cells, or move the line further |
+| <kbd>Alt</kbd>+<kbd>M</kbd> | Merge the chosen cells, or split one |
+| <kbd>Alt</kbd>+<kbd>H</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Rows, columns are headers, or not |
+| <kbd>F2</kbd> | Change the text instead of replacing it |
+| <kbd>Backspace</kbd> | Empty the cells, or remove the chosen line |
+| <kbd>Esc</kbd> | Leave the cells |
+
+On a Mac it is <kbd>Ctrl</kbd> instead of <kbd>Alt</kbd>.
 
 ## Keys
 
