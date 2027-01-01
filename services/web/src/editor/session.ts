@@ -15,7 +15,7 @@ import { Activity } from "./activity";
 import { type Changes, type Finish, Journal } from "./journal";
 import type { Start } from "./panels/votes";
 import { hasClass, key, missing, outdated } from "./required";
-import { bridges, joining, type Link, sameLinks, thingsIn } from "./same";
+import { bridges, closing, joining, type Link, sameLinks, thingsIn } from "./same";
 import { contentOf } from "./turns";
 import {
   isSuggestion,
@@ -339,8 +339,10 @@ export class EditorSession {
       remove: (id) => {
         if (!labels.delete(id)) return;
         note(id, null);
-        // The other mentions of a thing still belong together.
-        for (const link of bridges(labels, this.state.workspace.label_schema, id)) put(link);
+        // The other mentions of a thing still belong together, and an order has no gap.
+        const schema = this.state.workspace.label_schema;
+        for (const link of [...bridges(labels, schema, id), ...closing(labels, schema, id)])
+          put(link);
         // A relation without one of its ends means nothing.
         for (const other of [...labels.values()]) {
           if (other.kind === "relation" && (other.data.source === id || other.data.target === id)) {

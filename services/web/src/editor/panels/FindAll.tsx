@@ -20,6 +20,10 @@ const NAMES = 4; // classes that are written out, others are counted
 export interface Finder {
   /** What the button says. */
   name: string;
+  /** What it does, where that is not finding things of the classes below. */
+  about?: string;
+  /** What it does now, while that takes long. */
+  doing?: string;
   /** Names of the classes that it looks for, and of those with boxes that it does not know. */
   finds: string[];
   unknown: string[];
@@ -175,13 +179,14 @@ export function FindAll({
   /** full says below what it looks for, icon is for next to the suggestions that are left. */
   look: "full" | "small" | "icon";
 }) {
-  const { name, finds, unknown, looks, seconds, progress, isBusy, message, run, stop } = finder;
+  const { name, doing, finds, unknown, looks, seconds, progress, isBusy, message, run, stop } =
+    finder;
   useShortcuts([{ keys: "shift+g", label: name, group: "Editing", run }], !isConnected);
   if (progress !== null) {
     return (
       <div className="flex min-h-7 flex-1 items-center gap-3">
         <span role="status" className="min-w-0 flex-1 text-ink-2">
-          {isConnected ? "Looking" : "Finding everything"}
+          {doing ?? (isConnected ? "Looking" : "Finding everything")}
         </span>
         <span className="num text-ink-3">{percent(progress)}</span>
         <Meter value={progress} />
@@ -201,13 +206,15 @@ export function FindAll({
       />
     );
   const often = looks ? ` It looks at ${looks} pictures of every second.` : "";
-  const about = `${lookedFor(finds)}${often}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
+  const about =
+    finder.about ??
+    `${lookedFor(finds)}${often}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
   const isFull = look === "full";
   return (
     <div className="min-w-0 flex-1 space-y-2">
       <Tooltip
         content={
-          isConnected
+          isConnected || finder.about
             ? "You can go on labeling while it looks"
             : "Best with everyday things that are not too small. Look for what is tiny or in a crowd yourself."
         }

@@ -62,6 +62,11 @@ const READERS: Record<string, string> = {
   srt: "Video players and editors.",
   ctm: "Tools that score speech recognition by the time of each word.",
   nemo: "NeMo, to train speech recognition.",
+  document_markdown:
+    "Language models, search and every editor: one text for each document, with its headings, lists, tables and formulas in the order of reading.",
+  document_html: "Browsers, and what turns HTML into something else: a page for each document.",
+  document_json:
+    "Your own scripts: each block with its box, text and place in the order, and the links between them.",
   trl_preference: "DPOTrainer and RewardTrainer of TRL: prompt, chosen and rejected.",
   trl_kto: "KTOTrainer of TRL: prompt, completion, and whether it is good.",
   trl_sft:
@@ -95,6 +100,7 @@ const ORDER = [
   "coco",
   "yolo",
   "geojson",
+  "document_markdown",
   "spacy",
   "mot",
   "lerobot",
@@ -280,6 +286,10 @@ const PURPOSES: { name: string; formats: string[] }[] = [
   { name: "Get sizes and values as a table", formats: ["measurements"] },
   { name: "Get the answers as a table", formats: ["classification"] },
   { name: "Train a classifier", formats: ["class_folders", "imagefolder"] },
+  {
+    name: "Read or search the text",
+    formats: ["document_markdown", "document_html", "document_json"],
+  },
   { name: "Find names in text", formats: ["spacy", "conll", "ner_jsonl"] },
   { name: "Recognize speech", formats: ["nemo", "ctm"] },
   { name: "Tell speakers apart", formats: ["rttm", "textgrid"] },

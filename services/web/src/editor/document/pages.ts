@@ -46,6 +46,17 @@ const KEPT = 7; // pages
 const KEPT_THUMBS = 120;
 export const THUMB = 168; // pixels of the longer side
 
+/** A word that a model found on a scan, in points: see page_words.py. */
+export type FoundWord = [
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  text: string,
+  joined: boolean,
+  turn: number,
+];
+
 interface Opening {
   pages: Promise<Pages>;
   close: () => void;
@@ -86,6 +97,8 @@ export class Pages {
     first: readonly [number, number],
     count: number,
     private readonly shut: () => void,
+    /** Where the words are that a model found on pages without text. */
+    private readonly layerUrl: string | null | undefined,
   ) {
     this.sizes = Array(count).fill(first);
     void this.measure();
@@ -96,20 +109,29 @@ export class Pages {
    *
    * @param usual The size to expect when the first page is damaged.
    * @param count How many pages the server found. PDF.js may stop at a damaged one.
+   * @param layerUrl Where the words are that a model found on scanned pages.
    */
-  static open(url: string, usual: readonly [number, number], count: number): Opening {
+  static open(
+    url: string,
+    usual: readonly [number, number],
+    count: number,
+    layerUrl?: string | null,
+  ): Opening {
     const ready = prepared<Opening>("document", url);
     if (ready) return ready;
-    return Pages.start(url, usual, count);
+    return Pages.start(url, usual, count, layerUrl);
   }
 
   /** Opens the document that comes next, and draws its first page. */
-  static prepare(url: string, item: Pick<ItemSize, "width" | "height" | "page_count">): void {
+  static prepare(
+    url: string,
+    item: Pick<ItemSize, "width" | "height" | "page_count" | "words_url">,
+  ): void {
     prepare(
       "document",
       url,
       () => {
-        const opening = Pages.start(url, usualSize(item), item.page_count ?? 1);
+        const opening = Pages.start(url, usualSize(item), item.page_count ?? 1, item.words_url);
         opening.pages.then(
           (pages) => {
             const [x1, y1] = pages.sizes[0]!;
@@ -131,12 +153,17 @@ export class Pages {
   /** What people looked at last, because they look at the next document in the same way. */
   private static scale = 2;
 
-  private static start(url: string, usual: readonly [number, number], count: number): Opening {
+  private static start(
+    url: string,
+    usual: readonly [number, number],
+    count: number,
+    layerUrl: string | null | undefined,
+  ): Opening {
     const { ready, close } = openPdf(url);
     return {
       pages: ready.then(async (pdf) => {
         const size = await pdf.getPage(1).then(sizeOf, () => usual);
-        return new Pages(pdf, size, Math.max(pdf.numPages, count), close);
+        return new Pages(pdf, size, Math.max(pdf.numPages, count), close, layerUrl);
       }),
       close,
     };
@@ -376,7 +403,7 @@ export class Pages {
     return this.lines.get(page) ?? [];
   }
 
-  /** Finds the words of a page. There are none on a scan. */
+  /** Finds the words of a page: those in the file, or those that a model found on a scan. */
   wordsOf(page: number): Promise<void> {
     let words = this.words.get(page);
     if (!words) {
@@ -391,13 +418,41 @@ export class Pages {
     return words;
   }
 
+  /** Takes the words that a model found on a page just now. */
+  async give(page: number, found: readonly FoundWord[]): Promise<void> {
+    const words = await this.lying(page, found);
+    this.words.set(page, Promise.resolve());
+    this.read.set(page, words);
+    this.tell("words", page);
+  }
+
+  private async lying(page: number, found: readonly FoundWord[]): Promise<Word[]> {
+    const proxy = await this.proxy(page);
+    const words = found.map(([x, y, w, h, text, joined, turn]) => ({
+      text,
+      box: { x0: x, y0: y, x1: x + w, y1: y + h },
+      joined,
+      turn,
+    }));
+    return proxy ? turnWords(words, sizeOf(proxy), this.turns[page] ?? 0) : words;
+  }
+
+  private layer: Promise<Record<string, FoundWord[]>> | null = null;
+
+  /** The words that were found on a scan when it was added. */
+  private async foundOn(page: number): Promise<Word[]> {
+    if (!this.layerUrl) return [];
+    this.layer ??= fetch(this.layerUrl).then((answer) => (answer.ok ? answer.json() : {}));
+    return this.lying(page, (await this.layer)[page] ?? []);
+  }
+
   private async findWords(page: number): Promise<Word[]> {
     const proxy = await this.proxy(page);
     if (!proxy || this.closed) return [];
     // The commands of a scan come with its picture, which is large. Look for text first.
     const [{ items }, notes] = await Promise.all([proxy.getTextContent(), proxy.getAnnotations()]);
     if (!items.length && !notes.some((n) => n.subtype === "Widget" || n.subtype === "FreeText"))
-      return [];
+      return this.foundOn(page);
     const commands = await proxy.getOperatorList();
     const viewport = proxy.getViewport({ scale: 1 });
     const fonts = new Map<string, Font | null>();

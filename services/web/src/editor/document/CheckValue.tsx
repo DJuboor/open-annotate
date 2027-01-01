@@ -2,6 +2,7 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { percent } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, Swatch, Textarea, TextButton } from "@/ui";
 import { toScreen } from "../canvas/draw";
@@ -133,6 +134,7 @@ export function CheckValue({
         {series && (
           <>
             <span className="num text-caption text-ink-3">
+              {label.confidence !== null && `${percent(label.confidence)} sure, `}
               {at + 1} of {series.length}
             </span>
             <IconButton

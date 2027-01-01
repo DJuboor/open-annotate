@@ -13,6 +13,7 @@ export function Keys({
   step,
   check,
   order,
+  text,
   find,
 }: {
   viewer: Viewer;
@@ -20,6 +21,8 @@ export function Keys({
   step: (by: 1 | -1) => void;
   check: (() => void) | null;
   order: (() => void) | null;
+  /** Shows the text of the document, or hides it. */
+  text: (() => void) | null;
   find: () => void;
 }) {
   const { board, pages } = viewer;
@@ -72,6 +75,7 @@ export function Keys({
         ]
       : []),
     ...(order ? [{ keys: "n", label: "Reading order", group: "Tools", run: order }] : []),
+    ...(text ? [{ keys: "shift+d", label: "Text of the document", group: "View", run: text }] : []),
   ]);
   return null;
 }

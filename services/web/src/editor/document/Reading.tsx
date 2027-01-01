@@ -21,7 +21,16 @@ export function describe(viewer: Viewer, label: Label, owner: ObjectClass | unde
   return `${Math.round(x1 - x0)} × ${Math.round(y1 - y0)}`;
 }
 
-export function Reading({ viewer, label }: { viewer: Viewer; label: Label }) {
+export function Reading({
+  viewer,
+  label,
+  onRead,
+}: {
+  viewer: Viewer;
+  label: Label;
+  /** Has a model read what is in it. Null without one that can. */
+  onRead: ((label: Label) => void) | null;
+}) {
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
   const owner = useClasses().get(label.class_id);
@@ -46,6 +55,11 @@ export function Reading({ viewer, label }: { viewer: Viewer; label: Label }) {
             </TextButton>
           )}
         </p>
+      )}
+      {field && onRead && !readOnly && (
+        <TextButton className="text-caption" onClick={() => onRead(label)}>
+          {label.attributes[field.id] ? "Read it again" : "Read it"}
+        </TextButton>
       )}
       <p className="num text-caption text-ink-3">
         {Math.round(x1 - x0)} × {Math.round(y1 - y0)} pt at {Math.round(x0)}, {Math.round(y0)} on

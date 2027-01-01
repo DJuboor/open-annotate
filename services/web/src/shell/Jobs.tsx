@@ -64,6 +64,7 @@ const NAMES: Record<string, string> = {
   "duplicates.edit": "Removing duplicates",
   "items.edit": "Changing many items",
   "items.process": "Reading files",
+  "items.find_words": "Reading scanned pages",
   "labels.export": "Export",
   "labels.import": "Import of labels",
   "model.forget": "Removing a trained model",

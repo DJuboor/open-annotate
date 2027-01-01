@@ -27,6 +27,9 @@ const MARGIN = 24;
 
 const NONE: readonly Shape[] = [];
 
+const VALUE = 60; // characters. What is longer, or on several lines, is no single value
+const isSame = (a: unknown, b: string) => String(a).replace(/\s+/g, "") === b.replace(/\s+/g, "");
+
 /** The field that holds the words in a label, when it applies to this one. */
 export const textFieldOf = (
   owner: ObjectClass | undefined,
@@ -488,7 +491,8 @@ export class Viewer {
     const field = textFieldOf(this.classes.get(label.class_id), label);
     if (!field) return label.attributes;
     const { [field.id]: said, ...rest } = label.attributes;
-    if (said && (!label.data || said !== this.textIn(label as Label))) return label.attributes;
+    if (said && (!label.data || !isSame(said, this.textIn(label as Label))))
+      return label.attributes;
     const text = this.textAt(label.kind, data, page);
     return text ? { ...rest, [field.id]: text } : rest;
   }
@@ -518,6 +522,7 @@ export class Viewer {
   private textAt(kind: Label["kind"], data: ShapeData, page: number): string {
     const shape = { kind, data } as Shape;
     const words = (this.pages.known(page) ?? []).filter((w) => contains(shape, middleOf(w.box)));
-    return asValue(textOf(words));
+    const text = textOf(words);
+    return text.length > VALUE || text.includes("\n") ? text : asValue(text);
   }
 }

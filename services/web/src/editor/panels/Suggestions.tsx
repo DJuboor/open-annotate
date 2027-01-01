@@ -48,6 +48,8 @@ interface Where {
   part?: Part;
   /** The picture on the screen, where the item has many of them that share their labels. */
   picture?: () => Projection;
+  /** What finds everything here, where that is not the built-in model. */
+  finder?: Finder | null;
 }
 
 const isRubric = (question: Question) => question.type === "rubric";
@@ -55,9 +57,11 @@ const isRubric = (question: Question) => question.type === "rubric";
 export function Suggestions(where: Where) {
   const session = useSession();
   const labels = useEditor((s) => s.labels);
+  const ordering = useOrdering();
   const readOnly = useEditor((s) => s.readOnly);
   const offers = useOffers();
-  const finder = useFinder(where.part);
+  const builtIn = useFinder(where.part);
+  const finder = where.finder ?? builtIn;
   const [key, setKey] = useState(last.offer);
   const offer = offers.find((o) => o.key === key) ?? offers[0];
   const whole = useFinder(undefined, offer?.follows ? offer.modelId : null);
@@ -67,9 +71,12 @@ export function Suggestions(where: Where) {
     () =>
       [...labels.values()].filter(
         // A reviewer looks at every answer anyway, and the criteria of a rubric are taken one by one.
-        (l) => isSuggestion(l) && !(l.kind === "answer" && (isReview || l.class_id === rubric)),
+        (l) =>
+          isSuggestion(l) &&
+          !(l.kind === "answer" && (isReview || l.class_id === rubric)) &&
+          !(l.kind === "relation" && ordering.has(l.class_id)),
       ),
-    [labels, isReview, rubric],
+    [labels, isReview, rubric, ordering],
   );
   if (readOnly || (!open.length && !offers.length && !finder)) return null;
   const isEmpty = ![...labels.values()].some((l) => l.kind !== "answer");
@@ -94,7 +101,10 @@ export function Suggestions(where: Where) {
   }
   const ids = open.map((l) => l.id);
   const confirmAll = () => {
-    session.confirm(ids);
+    const order = [...labels.values()].filter(
+      (l) => l.kind === "relation" && ordering.has(l.class_id),
+    );
+    session.confirm([...ids, ...order.map((l) => l.id)]);
     say(session, `Kept ${plural(ids.length, "suggestion")} as right`, { undo: true });
   };
   const hasPlaces = open.some((l) => l.kind !== "answer" && l.kind !== "relation");
@@ -131,9 +141,28 @@ export function Suggestions(where: Where) {
 }
 
 function useOffers(): Offer[] {
+  const { item, label_schema } = useEditor((s) => s.workspace);
+  const models = useModels();
+  return useMemo(
+    () => offersFor(models, item.modality, label_schema),
+    [models, item.modality, label_schema],
+  );
+}
+
+/** The relations that only say how things follow each other, which shows at the things. */
+function useOrdering(): ReadonlySet<string> {
+  const { relations } = useEditor((s) => s.workspace.label_schema);
+  return useMemo(
+    () => new Set(relations?.filter((r) => r.means !== "link").map((r) => r.id)),
+    [relations],
+  );
+}
+
+/** The models that can be asked about the open task. */
+export function useModels(): readonly Schemas["ModelOut"][] {
   const { permissions, trial } = useEditorActions();
   const readOnly = useEditor((s) => s.readOnly);
-  const { project, item, label_schema } = useEditor((s) => s.workspace);
+  const { project } = useEditor((s) => s.workspace);
   const { data: detail } = useProjectQuery(trial ? undefined : project.id);
   const { data: models } = api.useQuery(
     "get",
@@ -145,11 +174,9 @@ function useOffers(): Offer[] {
       retry: false,
     },
   );
-  return useMemo(
-    () => offersFor(models ?? [], item.modality, label_schema),
-    [models, item.modality, label_schema],
-  );
+  return models ?? NONE;
 }
+const NONE: readonly Schemas["ModelOut"][] = [];
 
 function AskModel({
   offers,

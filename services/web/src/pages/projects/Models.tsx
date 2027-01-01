@@ -32,6 +32,7 @@ import {
   toastError,
   Waiting,
 } from "@/ui";
+import { Blocks } from "./models/Blocks";
 import { Check } from "./models/Check";
 import { Comparing } from "./models/Comparing";
 import { Differences } from "./models/Differences";
@@ -219,6 +220,7 @@ export default function Models() {
       {leads && !isRunning(job) && (
         <OtherWays isConnected={hasModels} canTakeWords={here.models.some((m) => m.takes_words)} />
       )}
+      <Blocks />
       {!leads && !isRunning(job) && (
         <p className="mt-10 text-body text-ink-2">
           Did your own model answer already?{" "}

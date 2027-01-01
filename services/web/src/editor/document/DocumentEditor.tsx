@@ -1,5 +1,12 @@
 /** Labels on the pages of a PDF: the layout, and fields with the text that is in them. */
-import { ListOrdered, MoveHorizontal, RotateCw, Search, TextCursorInput } from "lucide-react";
+import {
+  FileText,
+  ListOrdered,
+  MoveHorizontal,
+  RotateCw,
+  Search,
+  TextCursorInput,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand";
 import { plural } from "@/lib/format";
@@ -23,15 +30,19 @@ import {
 } from "../panels";
 import { readPlace, writePlace } from "../place";
 import { TableDock, useTable } from "../table/TableDock";
+import { isSuggestion, type Label } from "../types";
 import { CheckValue } from "./CheckValue";
 import { Elsewhere } from "./Elsewhere";
 import { Find, type Found, paintFound } from "./Find";
 import { Keys, PageField } from "./Keys";
 import { ordered, pageOf } from "./layout";
+import { OutcomeView } from "./OutcomeView";
 import { linksOf, OrderTool, orderRelation, paintSteps, stepsOf } from "./order";
 import { PageButtonOfPhone, PageList } from "./PageList";
 import { Pages, usualSize } from "./pages";
 import { describe, Reading } from "./Reading";
+import { usePageReader } from "./readPage";
+import { ScanNotice } from "./ScanNotice";
 import { readTurns } from "./turn";
 import { paintUnlinked } from "./unlinked";
 import { fitPage, textFieldOf, Viewer } from "./viewer";
@@ -40,11 +51,15 @@ import { WordTool } from "./WordTool";
 /** Boxes fit the words exactly, so their lines go around them. */
 const OPTIONS = { linesOutside: true };
 
+/** Whether the text shows beside the pages. The browser remembers it for the next document. */
+const BESIDE = "oa-document-text";
+
 export default function DocumentEditor() {
   const { board, view } = useBoard(undefined, OPTIONS);
   const session = useSession();
   const item = useEditor((s) => s.workspace.item);
   const schema = useEditor((s) => s.workspace.label_schema);
+  const roles = useEditor((s) => s.workspace.block_roles);
   const hasClasses = !!schema.classes?.length;
   const labels = useEditor((s) => s.labels);
   const [viewer, setViewer] = useState<Viewer | null>(null);
@@ -67,7 +82,12 @@ export default function DocumentEditor() {
     if (!board || !item.url) return;
     let viewer: Viewer | null = null;
     let gone = false;
-    const { pages, close } = Pages.open(item.url, usualSize(item), item.page_count ?? 1);
+    const { pages, close } = Pages.open(
+      item.url,
+      usualSize(item),
+      item.page_count ?? 1,
+      item.words_url,
+    );
     pages.then(
       (pages) => {
         if (gone) return pages.close();
@@ -130,12 +150,20 @@ export default function DocumentEditor() {
     () => list.filter((l) => textFieldOf(classes.get(l.class_id), l)),
     [list, classes],
   );
+  // What a model was least sure of comes first. Texts without such a number follow as they stand,
+  // and at the end come headers and page numbers, which are left out of the document.
+  const isRated = readable.some((l) => l.confidence !== null);
+  const series = useMemo(() => {
+    if (!isRated) return readable;
+    const rank = (l: Label) => (roles?.[l.class_id] === "aside" ? 2 : 0) + (l.confidence ?? 1);
+    return readable.toSorted((a, b) => rank(a) - rank(b));
+  }, [readable, isRated, roles]);
   const check = () => {
     const [chosen] = session.state.selected;
     const start =
-      readable.find((l) => l.id === chosen) ??
-      readable.find((l) => pageOf(l) >= page) ??
-      readable[0];
+      series.find((l) => l.id === chosen) ??
+      (isRated ? series.find(isSuggestion) : series.find((l) => pageOf(l) >= page)) ??
+      series[0];
     if (start) setChecking({ id: start.id, all: true });
     else toast("No label here has a text to check");
   };
@@ -169,6 +197,26 @@ export default function DocumentEditor() {
     if (checking && !checked) stopChecking();
   }, [checking, checked, stopChecking]);
 
+  const reader = usePageReader(viewer);
+  const small = useSmall();
+  // The text of a document makes sense where its blocks are labeled, and not for fields of a form.
+  const hasText = Object.keys(roles ?? {}).length > 0;
+  const [isBeside, setBeside] = useState(() => localStorage.getItem(BESIDE) === "1");
+  const isOut = hasText && isBeside;
+  const toggleText = () => {
+    localStorage.setItem(BESIDE, isBeside ? "0" : "1");
+    setBeside(!isBeside);
+  };
+
+  // The pages get another width, and are read there.
+  const wasOut = useRef(false);
+  useEffect(() => {
+    if (!viewer || wasOut.current === isOut || small) return;
+    wasOut.current = isOut;
+    const frame = requestAnimationFrame(() => (isOut ? viewer.fitWidth() : fitPage(viewer.board)));
+    return () => cancelAnimationFrame(frame);
+  }, [viewer, isOut, small]);
+
   const tool = useStateOf(board, (s) => s.tool, "select");
   const close = () => {
     setFinding(false);
@@ -183,14 +231,15 @@ export default function DocumentEditor() {
     (label) => viewer?.open(label),
     () => !!board?.takesEnter,
   );
-  const small = useSmall();
   const table = useTable(board);
   const about = (
     <Inspector
       onRight={onRight}
       rightKeys={readable.length ? null : undefined} // it checks the texts
       belowList={!small}
-      details={(label) => viewer && <Reading label={label} viewer={viewer} />}
+      details={(label) =>
+        viewer && <Reading label={label} viewer={viewer} onRead={reader?.readAgain ?? null} />
+      }
     />
   );
 
@@ -205,6 +254,15 @@ export default function DocumentEditor() {
                 onRight={onRight}
                 aside={
                   <>
+                    {hasText && (
+                      <IconButton
+                        icon={FileText}
+                        label="Show the text of the document"
+                        size="md"
+                        pressed={isOut}
+                        onClick={toggleText}
+                      />
+                    )}
                     <IconButton
                       icon={RotateCw}
                       label="Turn this page"
@@ -293,6 +351,15 @@ export default function DocumentEditor() {
                 onClick={checking ? stopChecking : check}
               />
             )}
+            {hasText && (
+              <IconButton
+                icon={FileText}
+                label="Show the text of the document"
+                keys="shift+d"
+                pressed={isOut}
+                onClick={toggleText}
+              />
+            )}
           </>
         )
       }
@@ -302,7 +369,7 @@ export default function DocumentEditor() {
       panel={
         <>
           {small && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions place={() => ({ page })} />
+          <Suggestions place={() => ({ page })} finder={reader} />
           <Compare />
           <ItemQuestions />
           {!small && <Classes />}
@@ -312,7 +379,8 @@ export default function DocumentEditor() {
             heading={(label) => `Page ${pageOf(label) + 1}`}
             describe={(label) => viewer && describe(viewer, label, classes.get(label.class_id))}
             note={
-              empty.length > 0 && (
+              empty.length > 0 &&
+              !reader?.isBusy && (
                 <>
                   <span className="flex-1">{plural(empty.length, "label")} without text</span>
                   <TextButton onClick={fill}>Fill in from the page</TextButton>
@@ -328,12 +396,13 @@ export default function DocumentEditor() {
       }
     >
       <div className="absolute inset-0 flex">
-        {viewer && viewer.pages.count > 1 && !small && <PageList viewer={viewer} />}
+        {viewer && viewer.pages.count > 1 && !small && !isOut && <PageList viewer={viewer} />}
         <div className="relative min-w-0 flex-1">
           {view}
           {board && <FloatingBar board={board} onRight={onRight} />}
           {viewer && <Elsewhere viewer={viewer} drawn={drawn} />}
           {viewer && small && viewer.pages.count > 1 && <PageButtonOfPhone viewer={viewer} />}
+          {viewer && !checking && !finding && <ScanNotice viewer={viewer} />}
           {viewer && (
             // Again after the keys of the canvas, whenever those start over.
             <Keys
@@ -342,6 +411,7 @@ export default function DocumentEditor() {
               step={step}
               check={readable.length ? check : null}
               order={type ? orderBlocks : null}
+              text={hasText ? toggleText : null}
               find={() => setFinding(true)}
             />
           )}
@@ -359,7 +429,7 @@ export default function DocumentEditor() {
             <CheckValue
               viewer={viewer}
               label={checked}
-              series={checking.all ? readable : null}
+              series={checking.all ? series : null}
               onOpen={(label) => setChecking({ id: label.id, all: true })}
               onClose={stopChecking}
             />
@@ -368,7 +438,27 @@ export default function DocumentEditor() {
             <Spinner className="absolute top-3 left-3 text-ink-3" />
           )}
           {failed && item.state !== "failed" && <NotLoaded>{failed}</NotLoaded>}
+          {viewer && isOut && small && !checking && (
+            <OutcomeView
+              viewer={viewer}
+              page={page}
+              labels={list}
+              reading={reader?.reading}
+              onClose={toggleText}
+              className="absolute inset-0 z-40"
+            />
+          )}
         </div>
+        {viewer && isOut && !small && (
+          <OutcomeView
+            viewer={viewer}
+            page={page}
+            labels={list}
+            reading={reader?.reading}
+            onClose={toggleText}
+            className="w-1/2 border-l"
+          />
+        )}
       </div>
     </EditorFrame>
   );

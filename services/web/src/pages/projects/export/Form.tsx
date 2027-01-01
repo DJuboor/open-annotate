@@ -141,6 +141,8 @@ export interface Wanted {
   unless: string | null;
   /** The question whose no leaves an episode of a robot out. */
   onlyIf: string | null;
+  /** Of documents: headers, footers and page numbers too. */
+  edges: boolean;
 }
 export const USUAL: Wanted = {
   which: "done",
@@ -158,10 +160,15 @@ export const USUAL: Wanted = {
   votes: 0,
   unless: null,
   onlyIf: null,
+  edges: false,
 };
 
 /** Not the id of a question: those have no spaces. */
 const KEEP_ALL = "keep all";
+
+/** Whether a document comes out as one text, where what repeats on every page is in the way. */
+const isText = (format: Format): boolean =>
+  format.id === "document_markdown" || format.id === "document_html";
 
 const hasPairs = (format: Format): boolean => format.id === "trl_preference";
 const hasEpisodes = (format: Format): boolean => format.id === "lerobot";
@@ -219,6 +226,7 @@ export function optionsOf(wanted: Wanted, format: Format, files: Files | null): 
     min_votes: hasPairs(format) ? wanted.votes : 0,
     leave_out_if: hasPairs(format) ? wanted.unless : null,
     keep_if: hasEpisodes(format) ? wanted.onlyIf : null,
+    page_edges: isText(format) && wanted.edges,
   };
 }
 
@@ -446,6 +454,17 @@ export function Contents({
             <IncludeFiles {...{ format, wanted, files, onChange }} />
           </div>
         )}
+        {isText(format) && (
+          <div className="mt-5">
+            <Checkbox
+              checked={wanted.edges}
+              onChange={(edges) => onChange({ edges })}
+              hint="They stand between the end of one page and the start of the next, so a text reads better without them."
+            >
+              Include headers, footers and page numbers
+            </Checkbox>
+          </div>
+        )}
         <Disclosure title="Gold tasks and leak detection" className="mt-4">
           <div className="space-y-3">
             <Checkbox
@@ -621,6 +640,7 @@ export function describe(options: Options, schema: Schemas["LabelSchema"]): stri
     const asked = schema.questions?.find((q) => q.id === options.keep_if);
     parts.push(`without those where “${asked?.title ?? options.keep_if}” is no`);
   }
+  if (options.page_edges) parts.push("with headers and footers");
   if (options.include_media) parts.push("with files");
   if (options.gold) parts.push("with gold tasks");
   const text = parts.join("; ");

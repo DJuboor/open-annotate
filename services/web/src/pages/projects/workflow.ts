@@ -21,6 +21,7 @@ export const NEW_WORKFLOW: Workflow = {
   answers_from_tags: {},
   limits: {},
   names: {},
+  blocks: {},
   talk: null,
 };
 

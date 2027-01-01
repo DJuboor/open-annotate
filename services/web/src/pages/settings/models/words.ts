@@ -45,6 +45,10 @@ function phrase(
       return "writes down speech";
     case "ocr":
       return `reads the text in ${things}`;
+    case "layout":
+      return `finds the blocks of ${things} and their order`;
+    case "read":
+      return `reads tables, formulas and text in ${things}`;
     case "embed":
       return `finds similar ${things}`;
     case "chat":

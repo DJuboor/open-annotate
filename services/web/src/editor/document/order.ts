@@ -46,6 +46,7 @@ export function follow(
   type: string,
   before: string,
   after: string,
+  source: Label["source"] = "human",
 ): boolean {
   const links = linksOf(labels.values(), type);
   const next = new Map(links.map(({ data }) => [data.source, data.target]));
@@ -63,7 +64,7 @@ export function follow(
     kind: "relation",
     data: { source: before, target: after },
     attributes: {},
-    source: "human",
+    source,
     confidence: null,
     edited: false,
   });

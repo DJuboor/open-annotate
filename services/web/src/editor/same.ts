@@ -113,6 +113,19 @@ function same(labels: Labels, schema: LabelSchema, source: string, target: strin
   return type ? linkOf(type.id, source, target) : null;
 }
 
+/** What came before a label in an order comes before the one after it when it goes. */
+export function closing(labels: Labels, schema: LabelSchema, without: string): Link[] {
+  const links = [...labels.values()].filter((l) => l.kind === "relation") as Link[];
+  return (schema.relations ?? []).flatMap(({ id, means }) => {
+    if (means !== "order") return [];
+    const before = links.find((l) => l.class_id === id && l.data.target === without);
+    const after = links.find((l) => l.class_id === id && l.data.source === without);
+    return before && after && before.data.source !== after.data.target
+      ? [linkOf(id, before.data.source, after.data.target)]
+      : [];
+  });
+}
+
 /** The links that keep a thing together when one of its labels goes. */
 export function bridges(labels: Labels, schema: LabelSchema, without: string): Link[] {
   const links = sameLinks(labels, schema, without);

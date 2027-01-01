@@ -117,6 +117,10 @@ export function isKnown(suggested: Suggested, labels: Labels): boolean {
   return false;
 }
 
+/** Whether there is a label in the same place, of whatever class. */
+export const placeTaken = (suggested: Suggested, labels: Iterable<Label>): Label | undefined =>
+  [...labels].find((l) => DRAWN.includes(l.kind) && saysTheSame(suggested, l));
+
 /** The labels as they are in one picture of several, such as a frame of a video. */
 export const seenIn = (picture: Projection, labels: Labels): Labels =>
   new Map(
