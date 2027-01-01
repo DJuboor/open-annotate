@@ -1,7 +1,7 @@
 # OpenAnnotate model server
 
 Suggests labels for OpenAnnotate: masks from a click, boxes from class names, objects followed
-through videos, speech as text, text in pictures, and vectors for search. It also trains detectors
+through videos, names in texts, speech as text, text in pictures, and vectors for search. It also trains detectors
 on the labels of a project. It is optional, and it is the example to copy when you connect your own
 model.
 
@@ -17,7 +17,7 @@ you need [uv](https://docs.astral.sh/uv/), and `ffmpeg` with `ffprobe` for video
 ```bash
 cd services/ml
 uv sync --extra cpu             # with an NVIDIA GPU on Linux: --extra cuda
-uv run --no-sync openannotate-ml download          # about 4.7 GB; without it, the server downloads them when it starts
+uv run --no-sync openannotate-ml download          # about 5.9 GB; without it, the server downloads them when it starts
 OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync openannotate-ml serve    # http://127.0.0.1:8090
 ```
 
@@ -58,6 +58,7 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | `OA_ML_OCR` | **pp-ocr** | Apache-2.0 | installed | `ocr`: text in images and PDF pages |
 | `OA_ML_LAYOUT` | **pp-doclayout-v4** | Apache-2.0 | 138 MB | `layout`: the blocks of a page and the order in which they are read |
 | `OA_ML_READ` | paddleocr-vl-1.8 | Apache-2.0 | 1.9 GB | `read`: tables as HTML, formulas as LaTeX, and text in blocks. Off unless you choose it: see [Reading pages](#reading-pages) |
+| `OA_ML_NAMES` | **gliner2.5-multi** | Apache-2.0 | 1.2 GB | `detect` in texts and chats: names by the names and descriptions of classes |
 | `OA_ML_HEAR` | pe-a-frame-base | Apache-2.0 | 2.2 GB | `detect` in recordings: sounds by any words, with start and end |
 | `OA_ML_ANIMALS` | birdnet-v3.0 | Apache-2.0 | 80 MB | `detect` in recordings: 11,709 animals by their names |
 | `OA_ML_TRAIN` | **rf-detr-nano** | Apache-2.0 | 122 MB | `/train`: what a detector of your own starts from |
@@ -103,7 +104,35 @@ Seconds per request on an Apple M1 Max that was busy with other work, once the m
 | detect, boxes | 1.5 | 0.4 |
 | detect, polygons of 29 objects | 2.1 | 0.8 |
 | track, per frame | 1.1 | 0.6 |
+| detect, a page of text with 360 words | 0.5 to 2.2 | 0.3 |
 | transcribe, 95 seconds of speech (includes loading) | 18 | 10 |
+
+### Names in texts
+
+GLiNER2.5 runs with the package of its authors, [gliner2](https://github.com/fastino-ai/GLiNER2)
+(Apache-2.0): what it has on top of the encoder is 4,000 lines, and it brings nothing else along. No
+code comes with the weights. Here is what it was asked, on up to 500 texts of each public set, at the
+usual limit of 30%, as F1 for exactly the same names:
+
+| | Names | With a description | With other words | With both |
+|---|---|---|---|---|
+| CrossNER politics, English | 60 (58 to 63) | **64** (62 to 67) | 58 | 60 |
+| CrossNER science, English | 58 (55 to 61) | **62** (59 to 65) | 53 | 56 |
+| BC5CDR, drugs and diseases | 63 (61 to 64) | **63** (61 to 65) | | |
+| GermEval 2014, German | 47 (43 to 51) | **48** (43 to 52) | 35 | 39 |
+| WNUT-17, posts in English | 33 (29 to 36) | **38** (34 to 42) | 30 | 36 |
+| MultiCoNER, Chinese | 29 (26 to 32) | **32** (29 to 36) | 29 | 31 |
+| Thai NER | | 38 (34 to 41) | | |
+
+So each request has the name and the description. Other words are asked one after the other, next to
+the names of the other classes, and find the same and more that is wrong. With a limit for each set
+that was chosen on other texts, they did about as well as the description. Names in Chinese and Japanese
+can begin at any letter. Thai is read by its phrases between spaces: letter by letter, the F1 was 14.
+[What that means for the work](../../docs/models.md#mark-names-in-texts-before-anybody-reads-them).
+
+In a minute, the same busy Mac read about 430 paragraphs of 40 words or 115 abstracts of 180 words with its
+GPU, and 300 and 75 to 150 without it. 200,000 characters in one text took 28 seconds and two minutes.
+The server had 2.2 GB in memory.
 
 `python tests/real.py --help` measures your own files on your own machine and draws the answers.
 
@@ -243,8 +272,8 @@ clicks waits for the one that is running, and then comes before everything that 
 asked. A long video and a long recording consist of many short computations, so they let clicks through
 as well.
 
-**What waits is computed together**: finding by name, preparing pictures for outlines, and the numbers
-for search. On a card of NVIDIA up to four pictures are looked at at once, and fewer while people
+**What waits is computed together**: finding by name, preparing pictures for outlines, names in texts,
+and the numbers for search. On a card of NVIDIA up to four pictures are looked at at once, and fewer while people
 click. That part was not tried on such a card yet. On a Mac one at a time was as fast and took less
 memory. [`bench/models.py`](../../bench/README.md#models) measures what your machine does.
 

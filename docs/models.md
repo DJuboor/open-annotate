@@ -18,7 +18,7 @@ just up --models
 ```
 
 They run on the NVIDIA card when the machine has one, on the graphics card of a Mac, and otherwise
-on the processor, which is slow. The first start downloads 4.7 GB. **Settings**, **Models** shows how
+on the processor, which is slow. The first start downloads 5.9 GB. **Settings**, **Models** shows how
 far that is, and on what they run. From then on `just up` alone starts them as well, `just down`
 stops everything, and `just up --no-models` goes back.
 
@@ -49,6 +49,7 @@ in [Terraform](../infrastructure/terraform/README.md).
 | Boxes and outlines like those your people drew | [A model trained on your labels](#train-a-model-on-your-labels) | 20 finished pictures, better a few hundred, and the [model server](#run-the-model-server) |
 | Answers to questions, and how sure they are | A decision model | A key of a provider, or your own machine |
 | Answers, marked words, boxes in pictures | A model with the OpenAI chat API | A key, or Ollama or vLLM on your own machine |
+| People, companies, drugs and other names marked in texts and chats | The [model server](#mark-names-in-texts-before-anybody-reads-them) | A machine. It needs no graphics card |
 | Everyday things in a picture, or followed through a video | [The built-in finder](#find-everything-with-the-built-in-finder) | Nothing, it runs on the server |
 | The heartbeats of ECGs | [The heartbeat finder](#find-the-heartbeats-of-ecgs) | Nothing, it runs on the server |
 | What looks like one label, in all recordings | [Find it in all recordings](#find-what-looks-like-one-label-in-all-recordings) | Nothing, it runs on the server |
@@ -101,8 +102,8 @@ In a picture or a video, click **Find everything** or **Find and follow everythi
 seconds on a laptop, and a minute in Full HD 42. You can label meanwhile.
 
 Then check what it found. <kbd>Enter</kbd> says that the selected one is right,
-<kbd>Backspace</kbd> removes it, and both go to the next one. **All are right** keeps the others
-together. What you labeled before is not suggested again.
+<kbd>Backspace</kbd> removes it, and both go to the next one. **All are right** (<kbd>Shift</kbd>
+<kbd>Enter</kbd>) keeps the others together. What you labeled before is not suggested again.
 
 It knows 365 everyday things, such as people, cars, buses, boats, dogs, chairs, cups and traffic
 signs. It understands the names of your classes in about 15 languages, also wide ones such as
@@ -182,6 +183,58 @@ place, such as a normal beat, the new one takes its place. **Take them back** un
 400 recordings of ten minutes with two channels and 1,000 samples a second, in which the same jolt came
 8,000 times, took 39 seconds on an Apple M1 Max that had much other work. It found 7,957 places.
 Another run took 103 seconds.
+
+## Mark names in texts before anybody reads them
+
+The [model server](#run-the-model-server) finds people, companies, places, drugs, or whatever your
+classes are called, in texts and chats. It needs no key, no training and no graphics card.
+`just up --models` starts and connects it.
+
+1. In a project whose classes mark words, open **Models**, choose **Model server** and try it on a few
+   texts. People then get them with the names marked.
+2. Say in the **description** of each class what belongs to it and what does not, in the label schema.
+   The model reads it, and that helped in most of what we measured.
+3. Open [**Words and limits**](#try-which-words-a-model-understands) to see what it marks in 50 texts,
+   and how sure it should be for each class.
+4. Run it on the others.
+
+Whoever labels goes from one suggestion to the next. <kbd>Enter</kbd> says that it is right,
+<kbd>Backspace</kbd> removes it, and another digit gives it another class. <kbd>Shift</kbd>
+<kbd>Enter</kbd> takes all that are left, and <kbd>Shift</kbd> <kbd>Backspace</kbd> removes them. For a
+single text, <kbd>Shift</kbd> <kbd>G</kbd> asks the model.
+
+What to expect, measured on public texts that people had marked, up to 500 of each, with a
+description for each class and at the usual limit of 30%:
+
+| | Found | Right | Same names | Work left |
+|---|---|---|---|---|
+| Articles about politics in English, 8 classes ([CrossNER](https://github.com/zliucr/CrossNER)) | 80% | 60% | 64 (62 to 67) | 33 (30 to 36) |
+| Articles about science in English, 16 classes (the same) | 75% | 58% | 62 (59 to 65) | 38 (35 to 42) |
+| Drugs and diseases in English abstracts ([BC5CDR](https://ftp.ncbi.nlm.nih.gov/pub/lu/BC5CDR/)) | 71% | 69% | 63 (61 to 65) | 39 (37 to 41) |
+| Sentences from German news and Wikipedia, 4 classes ([GermEval 2014](https://huggingface.co/datasets/GermanEval/germeval_14)) | 72% | 39% | 48 (43 to 52) | 52 (47 to 59) |
+| Short posts in English, 6 classes ([WNUT-17](https://github.com/leondz/emerging_entities_17)) | 61% | 32% | 38 (34 to 42) | 68 (62 to 75) |
+| Sentences in Chinese, 5 classes ([MultiCoNER](https://multiconer.github.io)) | 50% | 36% | 32 (29 to 36) | 74 (69 to 78) |
+| News in Thai, 7 classes ([Thai NER](https://huggingface.co/datasets/pythainlp/thainer-corpus-v2.2)) | 42% | 63% | 38 (34 to 41) | 68 (65 to 72) |
+
+*Same names* is the F1 for names with exactly the same words and class. *Work left* counts a missing
+name as 1, one to correct as half, and one to remove as a fifth, where marking everything by hand is
+100. In brackets is the range that it likely lies in with other texts of the same kind.
+
+- **It is best in articles and abstracts**, and weak in short posts full of slang.
+- **Many wrong finds** come where most texts have no name at all, as in the German sentences and the
+  posts. There a limit of 90% was best for the F1, and about 50% for the work that is left.
+- **English and German work best, Chinese and Thai are weak.** In Thai it marks whole phrases between
+  two spaces. Try other languages on your own texts first. It was trained on many, but we measured
+  only these.
+- **Names only.** It does not say who works where, and it does not fill in the attributes of a label.
+- **Describe a class before you give it more words.** With other words as well, it found 88 in
+  place of 80 of 100 names in the articles about politics, and half of its finds were wrong in place of
+  40%. The work left was the same, in German more, and it took three to five times as long.
+- Of one class, names never overlap. Names of two classes can lie inside each other.
+
+Where that is not enough, try a large language model, see [Connect a model](#connect-a-model). A small
+one is no help: Qwen3.5-0.8B, of 1.7 GB, left more to do than marking everything by hand, in English
+posts and in German.
 
 ## Let the project learn while people label
 
@@ -298,11 +351,12 @@ labels](data.md#import-labels).
 ## Try which words a model understands
 
 A detector finds things by their name, and another word for the same thing can find more of them. In
-a project with pictures, open **Models** and click **Words and limits**. You need a detector, such
-as the one of the [model server](#run-the-model-server), or the built-in finder.
+a project with pictures, texts or chats, open **Models** and click **Words and limits**. You need the
+[model server](#run-the-model-server), or for pictures the built-in finder.
 
 1. Type what to look for and press <kbd>Enter</kbd>. The boxes appear on 50 pictures, one picture
-   after the other. Pictures that people finished come first.
+   after the other, and in texts the names in their colors. What people finished comes first. Of a
+   long text you see the places around what was found.
 2. Type another wording below a class. Each has its own color. Point at one to see only what it
    finds. A class can have five.
 3. Move the slider of a class to say how sure the model has to be. The pictures change at once.
@@ -322,7 +376,8 @@ better: they also bring more wrong finds.
 **Runs so far** shows the words, the limits and the model of each run, and marks what was not the
 same in the run before. The wordings are part of the label schema. You can also edit them there,
 under **Words for models**, and they travel with its exports. The description of a class is for
-people and language models. A detector does not get it.
+people, for language models, and for the model that [finds names in
+texts](#mark-names-in-texts-before-anybody-reads-them). A detector for pictures does not use it.
 
 In the API, `class_prompts` gives other words for one run, one or a list for each class, and
 `limits` how sure the model has to be for each class. What you leave out is taken from the project.
@@ -993,7 +1048,7 @@ a machine with more memory, which gets 18 of 100 words wrong in the meetings.
 
 ## Run the model server
 
-It comes with OpenAnnotate and has open models for pictures, video, sound and documents:
+It comes with OpenAnnotate and has open models for pictures, video, texts, sound and documents:
 
 | It does | With |
 |---|---|
@@ -1001,6 +1056,7 @@ It comes with OpenAnnotate and has open models for pictures, video, sound and do
 | Boxes from any names of classes, also those that the built-in finder does not know, and the same followed through videos | LLMDet |
 | [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
 | [Speech as text, when each word is said, and who speaks](#speech-as-text) | Cohere Transcribe 2.0, Whisper, and for voices pyannote segmentation 3.0 and ReDimNet2 |
+| [Names in texts and chats](#mark-names-in-texts-before-anybody-reads-them) | GLiNER2.5 |
 | Text in pictures and PDF pages, and the words of scans | PP-OCR |
 | [Blocks of pages and their order](labeling/documents.md#from-pages-to-text) | PP-DocLayoutV4 |
 | Tables, formulas and text in the blocks of pages, if you [switch it on](../services/ml/README.md#reading-pages) | PaddleOCR-VL |

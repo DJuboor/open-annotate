@@ -15,6 +15,8 @@ class right away.
 - **Many classes in groups:** press <kbd>Shift</kbd> and a digit for the group, then the digit of
   the class. <kbd>C</kbd> finds a class by its name, right at the words.
 - **Suggestions:** <kbd>Tab</kbd> goes to the next one, and <kbd>Enter</kbd> says that it is right.
+  <kbd>Shift</kbd>+<kbd>Enter</kbd> says so of all that are left. A model on your own machine [can make
+  them](../models.md#mark-names-in-texts-before-anybody-reads-them).
 - **Who is meant, and who belongs to whom:** see [Links between
   labels](../labeling.md#links-between-labels). When the other end of a link is out of sight, its
   name stands next to the selected label. Click it to go there.
@@ -29,6 +31,7 @@ class right away.
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Move its start |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Move the end by one letter, with <kbd>Alt</kbd> as well the start |
 | <kbd>Enter</kbd> | Label these words with the current class, or say that a suggestion is right |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd>, <kbd>Shift</kbd>+<kbd>Backspace</kbd> | Keep, remove all suggestions that are left |
 | <kbd>A</kbd> | Label the same words everywhere |
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label |
 | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the label |
