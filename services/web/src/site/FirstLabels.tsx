@@ -34,7 +34,7 @@ const FOUND = [
   },
   {
     what: "What a sentence describes, such as “the cup on the left”",
-    on: "198 sentences about things in photos",
+    on: "265 sentences about photos, 67 of them about something that is not there",
     score: "66%",
     measure: "fully right",
   },
