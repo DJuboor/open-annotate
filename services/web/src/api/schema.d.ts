@@ -1923,7 +1923,7 @@ export interface paths {
         };
         /**
          * Read Finding
-         * @description Say what the built-in finder can look for in the open task.
+         * @description Say what a model can look for in the open task, by itself the built-in finder.
          *
          *     For a video also whether somebody had it looked through, how far that is, and what was found.
          */
@@ -6241,6 +6241,11 @@ export interface components {
              * @default []
              */
             classes?: components["schemas"]["ClassHint"][];
+            /**
+             * At Once
+             * @description How many requests of a run it wants at the same time. null leaves it open: then it gets 8, and 2 when they are about recordings or documents
+             */
+            at_once?: number | null;
         };
         /**
          * Card
@@ -8343,7 +8348,7 @@ export interface components {
         };
         /**
          * FinderOut
-         * @description What the built-in finder looks for in a picture or a video, and how far it is.
+         * @description What a model looks for in a picture or a video, and how far it is.
          */
         FinderOut: {
             /**
@@ -8364,9 +8369,14 @@ export interface components {
             unknown: string[];
             /**
              * Seconds
-             * @description About how long it takes for this video
+             * @description About how long it takes for this video. null when that is not known
              */
             seconds: number | null;
+            /**
+             * Looks A Second
+             * @description How many frames of each second it looks at, when this is a video
+             */
+            looks_a_second: number;
             /**
              * State
              * @description Of looking through this video for these classes, whoever asked for it
@@ -13726,6 +13736,11 @@ export interface components {
              * @description It finds things in pictures by words, so they can be tried here. See GET /projects/{project_id}/words/pictures
              */
             takes_words: boolean;
+            /**
+             * Looks A Second
+             * @description How many frames of each second of a video it looks at to find objects, before they are followed in between. null for everything else
+             */
+            looks_a_second: number | null;
         };
         /**
          * ProjectModels
@@ -22806,7 +22821,10 @@ export interface operations {
     };
     read_finding: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in finder */
+                model_connection_id?: string;
+            };
             header?: never;
             path: {
                 task_id: string;
@@ -22846,7 +22864,10 @@ export interface operations {
     };
     start_finding: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in finder */
+                model_connection_id?: string;
+            };
             header?: never;
             path: {
                 task_id: string;
@@ -22886,7 +22907,10 @@ export interface operations {
     };
     stop_finding: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A connected model that finds objects by name in videos. Leave it out for the built-in finder */
+                model_connection_id?: string;
+            };
             header?: never;
             path: {
                 task_id: string;
