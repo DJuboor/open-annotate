@@ -182,10 +182,11 @@ def test_columns_of_others_are_never_replaced(path):
 
 
 def test_marks_of_every_kind_have_a_type():
-    """Given tracks, spans, relations and attributes that differ by class, all of it is kept."""
+    """Given tracks, spans, moments, relations and attributes that differ by class, all is kept."""
     classes = [
         {"id": "car", "kinds": ["bbox"], "attributes": [{"id": "color", "type": "select"}]},
         {"id": "word", "kinds": ["span"], "attributes": [{"id": "color", "type": "multiselect"}]},
+        {"id": "beat", "kinds": ["segment"], "attributes": []},
     ]
     part = TOPIC | {"id": "fits", "type": "boolean", "scope": "response"}
     rubric = TOPIC | {"id": "rubric", "type": "rubric"}
@@ -200,17 +201,19 @@ def test_marks_of_every_kind_have_a_type():
         ("c", "relation", "names", {"source": "b", "target": "a"}, {}),
         ("d", "answer", "fits", {"value": True, "target": "responses/x"}, {}),
         ("e", "answer", "rubric", {"value": [{"id": "1", "criterion": "Short", "points": 2}]}, {}),
+        ("f", "segment", "beat", {"start_ms": 2.778, "end_ms": 2.778}, {}),
     ]
     fields = ("id", "kind", "class_id", "data", "attributes")
     labels = [dict(zip(fields, one, strict=True)) for one in given]
     task = {"key": "1", "agreement": 0.5, "completed_at": None, "labels": labels}
     labels = lance_table.Labels(iter([task]), columns)
     [row] = labels.of(pa.array(["1"]), "id", columns.names, b"").to_pylist()
-    car, word = row["marks"]
+    car, word, beat = row["marks"]
     [frame] = car["keyframes"]
     assert (car["end_frame"], frame["frame"], frame["box"]) == (9, 5, [1, 2, 3, 4])
     assert (car["attributes"], word["start"], word["end"]) == ({"color": "red"}, 0, 3)
     assert json.loads(word["attributes"]["color"]) == ["red", "blue"]
+    assert (beat["start_ms"], beat["end_ms"]) == (2.778, 2.778)
     assert row["relations"] == [{"relation": "names", "source": 1, "target": 0}]
     short = {"criterion": "Short", "description": None, "points": 2, "tags": None}
     assert row["rubric"] == [short]
