@@ -204,7 +204,7 @@ export class Beside {
           problem: canShow
             ? g.url
               ? null
-              : (g.error ?? "It is still being prepared.")
+              : (g.error ?? "It is still being prepared. Open the task again in a minute.")
             : "This browser cannot cut scans, because it has no WebGL. Another browser can.",
           isLinked: g.placed || !!g.shift,
         })),
