@@ -5069,6 +5069,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/sound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sound
+         * @description Return samples of a recording at the rate of its file, as a spectrogram needs them.
+         */
+        get: operations["read_sound"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/likely": {
         parameters: {
             query?: never;
@@ -13016,6 +13036,12 @@ export interface components {
              * @description This class is for whole parts of a recording, each so long, such as 30000 for the half minutes of a night. Without it, what the label schema says for all classes holds
              */
             part_ms?: number | null;
+            /**
+             * Bands
+             * @description In recordings, a box in time and frequency on the spectrogram, such as the call of a bird. Other classes mark stretches of time
+             * @default false
+             */
+            bands?: boolean;
             /** Description */
             description?: string | null;
             /**
@@ -19682,7 +19708,8 @@ export interface components {
          * @description A range of time in audio, video or a time series, with its transcript when there is one.
          *
          *     In a time series both ends may be the same, which marks a moment, and channels names those
-         *     that the label is about. Without channels it is about all of them.
+         *     that the label is about. Without channels it is about all of them. In a recording of sound,
+         *     low_hz and high_hz make it a box in time and frequency.
          *
          *     words says when each word of the transcript is said. They are in order, lie inside the range,
          *     and together say the same as text. When they do not, such as after a change by a program that
@@ -19717,6 +19744,18 @@ export interface components {
              * @default null
              */
             voice?: number | null;
+            /**
+             * Low Hz
+             * @description The lowest frequency of a sound
+             * @default null
+             */
+            low_hz?: number | null;
+            /**
+             * High Hz
+             * @description The highest frequency of it
+             * @default null
+             */
+            high_hz?: number | null;
         };
         /**
          * Span
@@ -31687,6 +31726,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Workspace"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    read_sound: {
+        parameters: {
+            query?: {
+                /** @description The first sample */
+                start?: number;
+                /** @description Of a piece */
+                length?: number;
+                /** @description How many pieces */
+                count?: number;
+                /** @description Samples between two starts of pieces */
+                every?: number;
+                /** @description Without it, all together */
+                channel?: number | null;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Little-endian 16-bit numbers. X-Sample-Rate says how many of them are a second, and X-Loudest which amplitude 32767 stands for, where 1 is full volume */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
                 };
             };
             /** @description Something in the request is not valid */
