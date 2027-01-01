@@ -109,7 +109,7 @@ _TOKEN = re.compile(
     r"((?:/|%2F)(?:invite|(?<!orgs/)invitations|reset|email)(?:/|%2F))[^/?&%]+", re.IGNORECASE
 )
 # Addresses whose query has a signature for a file, or what single sign-on hands from page to page.
-_SEALED = re.compile(r"/files/|/api/v1/(auth/)?sso/|/settings/sign-in/")
+_SEALED = re.compile(r"/files/|/api/v1/tiles|/api/v1/(auth/)?sso/|/settings/sign-in/")
 _SEAL = re.compile(r"([?&](?:s|code|state|ticket|result|test)=)[^&]+")
 
 

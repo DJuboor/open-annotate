@@ -320,6 +320,26 @@ before anybody moved the slider, and how much of what it showed was right, on av
 It does better on photos of everyday things and aerial pictures than on blood cells, which were part
 of it. With the slider at its best place, 67% and 74% of what it shows are right.
 
+## Check what was found, object by object
+
+Judging a box takes a moment, drawing one or opening its picture takes much longer. **Check objects**
+in a project shows everything a model suggested of one class as a wall of small pictures, across all
+pictures that nobody is working on. It is there for boxes, outlines and masks in images, for
+everybody who may review.
+
+- <kbd>R</kbd> says right and <kbd>W</kbd> wrong. <kbd>C</kbd> and the key of a class say what it is
+  instead. <kbd>O</kbd> opens the picture, <kbd>Space</kbd> shows more of what is around the object,
+  and <kbd>⌘Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the last step.
+- Point at an object and press the key. Drag over many, or hold <kbd>Shift</kbd> with the arrows, and
+  the key is for all of them. What is decided leaves, and the next ones move up.
+- <kbd>Enter</kbd> says that everything else on the page is right.
+- On a phone, tap what is wrong, or sweep over it, and say with one button that the rest is right.
+  Hold a finger on an object to see it large and to give it another class.
+
+The least sure come first, and objects of about the same size together. One in four comes by chance
+instead, without a sign on it. Several people can check one class at the same time: nobody gets what
+somebody else has on the screen.
+
 ## First pass: let a model finish what it is sure of
 
 A model says how sure it is of each answer. The first pass checks that against people: a sample is

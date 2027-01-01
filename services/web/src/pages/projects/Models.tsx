@@ -3,7 +3,7 @@
  * any model: how often people agree who did not see them, and what it may therefore finish.
  */
 import { keepPreviousData } from "@tanstack/react-query";
-import { ChevronLeft, FlaskConical, Images, Type, X } from "lucide-react";
+import { ChevronLeft, FlaskConical, Images, ScanSearch, Type, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, refresh } from "@/api/client";
@@ -58,6 +58,7 @@ import {
   runOf,
   sure,
 } from "./models/words";
+import { checkable } from "./objects/checkable";
 import { useTasks } from "./tasks/data";
 import { items, things } from "./workflow";
 
@@ -647,6 +648,8 @@ function Objects({ found, model, isBusy }: Props) {
   const project = useProject();
   const rest = useRest(model?.id);
   const isForPeople = isShownToPeople(project) && found.open > 0;
+  const canCheck = checkable(project).length > 0 && found.open > 0;
+  const more = !!model && found.unanswered > 0;
   return (
     <Stand
       before="Labeled"
@@ -662,22 +665,37 @@ function Objects({ found, model, isBusy }: Props) {
         />
       }
       action={
-        model && found.unanswered > 0 ? (
-          <Button
-            size="lg"
-            variant="primary"
-            loading={rest.isPending}
-            disabled={isBusy}
-            onClick={rest.start}
-          >
-            Let it label the other {items(found.unanswered, project.modality)}
-          </Button>
+        canCheck || more ? (
+          <div className="flex flex-wrap gap-2">
+            {canCheck && (
+              <ButtonLink
+                size="lg"
+                variant={more ? "secondary" : "primary"}
+                icon={ScanSearch}
+                to={`/projects/${project.id}/objects`}
+              >
+                Check what it found
+              </ButtonLink>
+            )}
+            {more && (
+              <Button
+                size="lg"
+                variant="primary"
+                loading={rest.isPending}
+                disabled={isBusy}
+                onClick={rest.start}
+              >
+                Let it label the other {items(found.unanswered, project.modality)}
+              </Button>
+            )}
+          </div>
         ) : undefined
       }
     >
       <p className="text-pretty text-body text-ink-2">
-        People look at every item here. A model can say how sure it is of what it marked, but not
-        whether it missed something.
+        {canCheck
+          ? "Check what it marked one by one, across all pictures. That is much quicker than opening each of them, but it does not show what the model missed."
+          : "People look at every item here. A model can say how sure it is of what it marked, but not whether it missed something."}
       </p>
       <div>
         <p className="text-pretty text-body">

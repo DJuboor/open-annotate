@@ -48,6 +48,7 @@ PUBLIC = {
     "saml_metadata",
     "complete_saml",
     "read_file",
+    "read_tile",
     "write_file",
 }
 # These concern nobody but the caller, or are the same for everybody.

@@ -2573,6 +2573,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Found Objects
+         * @description Say how many objects models found of each class, and how many of them are decided.
+         */
+        get: operations["list_found_objects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/objects/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get Next Objects
+         * @description Return the next objects of a class to decide about, the least sure first.
+         *
+         *     Some are there by chance, to measure how good the model is. Nobody else gets the same ones in
+         *     the next minutes.
+         */
+        post: operations["get_next_objects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/objects/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Objects
+         * @description Say that objects are right, wrong or of another class, or take that back.
+         */
+        post: operations["decide_objects"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/schema-templates": {
         parameters: {
             query?: never;
@@ -6889,6 +6952,27 @@ export interface components {
             height: number | null;
         };
         /**
+         * CutOut
+         * @description A part of a picture as a file of its own.
+         */
+        CutOut: {
+            /**
+             * Box
+             * @description Left, top, width and height of the part in pixels of the picture
+             */
+            box: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /**
+             * Url
+             * @description Opens without signing in, until it expires
+             */
+            url: string;
+        };
+        /**
          * DatasetIn
          * @description A new dataset.
          */
@@ -7046,6 +7130,41 @@ export interface components {
             completed: number;
             /** Active Ms */
             active_ms: number;
+        };
+        /**
+         * DecideIn
+         * @description What somebody says about objects.
+         */
+        DecideIn: {
+            /** Ids */
+            ids: string[];
+            /**
+             * Verdict
+             * @description other when it is an object of another class. null takes back what was said
+             */
+            verdict: ("right" | "wrong" | "other") | null;
+            /**
+             * Class Id
+             * @description The other class
+             */
+            class_id?: string | null;
+        };
+        /**
+         * Decided
+         * @description What came of a decision.
+         */
+        Decided: {
+            /**
+             * Gone
+             * @description Objects that it does not count for, because somebody labels their picture by now or a model looked at it again
+             */
+            gone: string[];
+            /**
+             * At
+             * Format: date-time
+             * @description Numbers computed after this have it
+             */
+            at: string;
         };
         /**
          * Decision
@@ -8563,6 +8682,82 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * FoundClass
+         * @description A class, and how far people are with what models found of it.
+         */
+        FoundClass: {
+            /** Class Id */
+            class_id: string;
+            /**
+             * Left
+             * @description Objects nobody has decided about, in pictures that are open
+             */
+            left: number;
+            /** Right */
+            right: number;
+            /** Wrong */
+            wrong: number;
+            /**
+             * Other
+             * @description People gave these another class
+             */
+            other: number;
+        };
+        /**
+         * FoundObjectOut
+         * @description An object that a model found, to decide about.
+         */
+        FoundObjectOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Name
+             * @description The name of its picture
+             */
+            name: string;
+            kind: components["schemas"]["Kind"];
+            /** Confidence */
+            confidence: number | null;
+            /**
+             * Rings
+             * @description Its outline in pixels of the picture, holes included
+             */
+            rings: [
+                number,
+                number
+            ][][];
+            /** @description The object with a little of what is around it */
+            near: components["schemas"]["CutOut"];
+            /** @description The same with more around it, and larger */
+            wide: components["schemas"]["CutOut"];
+        };
+        /**
+         * FoundObjects
+         * @description What models found in a project, class by class.
+         */
+        FoundObjects: {
+            /** Classes */
+            classes: components["schemas"]["FoundClass"][];
+            /**
+             * Computed At
+             * @description When these numbers were true. null until they exist: ask again in a moment
+             */
+            computed_at: string | null;
+            /**
+             * Refreshing
+             * @description Newer numbers are on their way
+             */
+            refreshing: boolean;
         };
         /**
          * FoundOut
@@ -11818,6 +12013,31 @@ export interface components {
              * @description The one that the caller still works on. Then nothing new is given out while fewer tasks are open than people can do them
              */
             skip_task_id?: string | null;
+        };
+        /**
+         * NextObjectsIn
+         * @description Which objects to get next.
+         */
+        NextObjectsIn: {
+            /** Class Id */
+            class_id: string;
+            /**
+             * Limit
+             * @default 60
+             */
+            limit?: number;
+            /**
+             * Side
+             * @description How large they are shown, in pixels
+             * @default 320
+             */
+            side?: number;
+            /**
+             * Besides
+             * @description Those that are on the screen already
+             * @default []
+             */
+            besides?: string[];
         };
         /**
          * NumberSpread
@@ -23949,6 +24169,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapItem"][];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_found_objects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundObjects"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_next_objects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextObjectsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundObjectOut"][];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    decide_objects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decided"];
                 };
             };
             /** @description Something in the request is not valid */

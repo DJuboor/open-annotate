@@ -266,7 +266,7 @@ async def delete_files(keys: Sequence[str]) -> None:
             await obstore.delete_async(store, key)
 
 
-def _window() -> tuple[int, int]:
+def window() -> tuple[int, int]:
     """Return when links issued now expire, and how long that is at most.
 
     Links issued in the same period are identical, so browsers can cache what they load.
@@ -284,7 +284,7 @@ def opens_in_bucket(place: Place, key: str) -> bool:
 
 async def link(place: Place, key: str, *, method: str = "GET") -> str:
     """Return a link to a file that works without signing in, until it expires."""
-    expires, seconds = _window()
+    expires, seconds = window()
     if not opens_in_bucket(place, key):
         signature = sign("file", f"{method}\n{place.id}\n{key}\n{expires}")
         # Ad blockers stop files with names like summer_300x250.jpg, and look for the dot.

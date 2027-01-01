@@ -30,6 +30,7 @@ import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
+import { checkable } from "@/pages/projects/objects/checkable";
 import { type Project, useProjectQuery } from "@/shell/project";
 import { ShortcutHelp } from "@/shell/ShortcutHelp";
 import {
@@ -141,6 +142,9 @@ export default function GridPage() {
         action={
           <>
             <ButtonLink to={`/projects/${projectId}`}>Go to the project</ButtonLink>
+            {checkable(project).length > 0 && project.permissions.includes("task.review") && (
+              <ButtonLink to={`/projects/${projectId}/objects`}>Check objects</ButtonLink>
+            )}
             {allowed && (
               <ButtonLink to={`/projects/${projectId}/label`} variant="primary">
                 Label one by one

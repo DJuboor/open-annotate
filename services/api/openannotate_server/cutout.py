@@ -106,7 +106,7 @@ async def cut(item: Item, part: Part) -> AsyncIterator[Cutout]:
         level += 1
     scale = 1 << level
     box = (left // scale, top // scale, -(-right // scale), -(-bottom // scale))
-    picture = await _read(item.levels_key, level, box)
+    picture = await read(item.levels_key, level, box)
     out = io.BytesIO()
     await asyncio.to_thread(picture.save, out, "JPEG", quality=92)
     key = upload_key(item.org_id, item.dataset_id, filename="part.jpg")
@@ -133,7 +133,7 @@ async def cut(item: Item, part: Part) -> AsyncIterator[Cutout]:
         await delete_files([key])
 
 
-async def _read(key: str, level: int, box: tuple[int, int, int, int]) -> Image.Image:
+async def read(key: str, level: int, box: tuple[int, int, int, int]) -> Image.Image:
     """Return a box of a level of a copy in squares, see media/__init__.py for the layout."""
     store = own().store
     first = bytes(await obstore.get_range_async(store, key, start=0, length=_HEAD))

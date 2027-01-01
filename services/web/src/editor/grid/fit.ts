@@ -1,5 +1,6 @@
 /** Which projects can be answered with many items on one page, and how that page is laid out. */
 import type { Schemas } from "@/api/client";
+import { checkable } from "@/pages/projects/objects/checkable";
 import { choicesOf } from "../panels/answerKeys";
 import type { Question } from "../types";
 
@@ -16,6 +17,8 @@ export const gridQuestions = (schema: ProjectLike["label_schema"]): Question[] =
 export function whyNoGrid({ modality, label_schema: schema }: ProjectLike): string | null {
   if (modality !== "image" && modality !== "text")
     return "Only images and texts can be judged from a small preview.";
+  if (checkable({ modality, label_schema: schema }).length)
+    return "Its pictures need labels drawn, which takes the editor. What a model found in them has a page of its own.";
   if (schema.classes?.length) return "Its items need labels drawn or marked, not only answers.";
   const questions = schema.questions ?? [];
   const odd = questions.find((q) => q.required && !fits(q));

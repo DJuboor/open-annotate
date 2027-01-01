@@ -4,6 +4,7 @@ import { createContext, type ReactNode, use, useEffect } from "react";
 import { Outlet, useParams } from "react-router";
 import { api, type Permission, queries, type Schemas } from "@/api/client";
 import { isEmpty } from "@/pages/projects/new/draft";
+import { checkable } from "@/pages/projects/objects/checkable";
 import { ButtonLink, Cover, LoadError, NamedAbove, Skeleton, Waiting } from "@/ui";
 import { WithBar } from "./bar";
 import { switchOrg } from "./me";
@@ -85,6 +86,9 @@ function Bar({
         can("analytics.read") && { to: `${at}/quality`, label: "Quality" },
         // Where people talk with models, there is nothing that a model could label before.
         can("project.manage") && !project.workflow?.talk && { to: `${at}/models`, label: "Models" },
+        can("task.review") &&
+          !!project.has_suggestions &&
+          checkable(project).length > 0 && { to: `${at}/objects`, label: "Check objects" },
         can("labels.export") && { to: `${at}/export`, label: "Export" },
         can("project.manage") && { to: `${at}/settings`, label: "Settings" },
       ]}

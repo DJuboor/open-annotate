@@ -684,6 +684,58 @@ class Annotation(Updated, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class FoundObject(Identified, Base):
+    """An object that a model suggested, and what somebody said who looked at it by itself.
+
+    There is one for every object in pictures that are still to be labeled, in the order in which
+    they are looked at. What was decided stays when the picture is finished, and when the model runs
+    again: it says how good the model is. See objects.py.
+    """
+
+    __tablename__ = "found_objects"
+    __table_args__ = (
+        UniqueConstraint("task_id", "label_id"),
+        Index(
+            "ix_found_objects_least_sure",
+            "project_id",
+            "class_id",
+            "place",
+            "id",
+            postgresql_where=text("verdict IS NULL"),
+        ),
+        Index(
+            "ix_found_objects_by_chance",
+            "project_id",
+            "class_id",
+            "draw",
+            postgresql_where=text("verdict IS NULL"),
+        ),
+        Index(
+            "ix_found_objects_decided",
+            "project_id",
+            "task_id",
+            postgresql_where=text("verdict IS NOT NULL"),
+        ),
+    )
+
+    project_id: Mapped[uuid.UUID]  # copied from the task
+    task_id: Mapped[uuid.UUID] = owned_by("tasks.id")
+    suggestion_id: Mapped[uuid.UUID | None]  # where the model said it; none when it no longer does
+    label_id: Mapped[uuid.UUID]
+    class_id: Mapped[str] = mapped_column(String(64))  # what the model said
+    kind: Mapped[str] = mapped_column(String(16))
+    data: Mapped[dict[str, Any] | None]  # its shape, kept from the decision on
+    confidence: Mapped[float | None]
+    place: Mapped[float]  # from the least sure to the surest, and from small to large
+    draw: Mapped[float]  # chance, from 0 to 1. It never changes
+    held_by: Mapped[uuid.UUID | None]  # who has it on the screen, so that nobody else gets it
+    held_until: Mapped[datetime | None]
+    verdict: Mapped[str | None] = mapped_column(String(8))  # right, wrong or other
+    became: Mapped[str | None] = mapped_column(String(64))  # the class that a person gave it
+    decided_by: Mapped[uuid.UUID | None]  # not a foreign key: this outlives accounts
+    decided_at: Mapped[datetime | None]
+
+
 class Turn(Updated, Base):
     """What a person wrote to models while labeling, and what they answered.
 
