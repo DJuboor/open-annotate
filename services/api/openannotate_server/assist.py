@@ -16,7 +16,8 @@ import io
 import json
 import re
 import uuid
-from collections.abc import AsyncGenerator, Collection, Sequence
+from collections import Counter
+from collections.abc import AsyncGenerator, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -61,6 +62,10 @@ from openannotate_server.storage import UPLOADS, Place, is_upload_of, locate, ow
 
 WAIT_FOR_PERSON = 60.0  # seconds that somebody in front of a screen waits for a model
 
+USUALLY_SURE = 0.3  # from which confidence on suggestions are kept, when nobody said otherwise
+# Of the same class, what overlaps more than this is one thing that was found under two wordings.
+_SAME_THING = 0.6
+
 _MAX_ANSWER = 64 * 1024 * 1024
 _MAX_PICTURE = 100 * 1024 * 1024
 _PICTURE_SIDE = 1536  # pixels; larger pictures cost tokens and add little
@@ -71,6 +76,9 @@ _TURNS_INTO: dict[str, set[Kind]] = {
     Kind.MASK: {Kind.MASK, Kind.POLYGON, Kind.BBOX},
     Kind.POLYGON: {Kind.POLYGON, Kind.MASK, Kind.BBOX},
 }
+
+
+_AREAS = {Kind.BBOX, Kind.POLYGON, Kind.MASK}
 
 
 class ModelError(Exception):
@@ -794,6 +802,10 @@ def _refuse_unseen(model: ModelConnection, item: Item) -> None:
 # --- What to ask -------------------------------------------------------------------------
 
 
+# What to call a class for a model, by its id: one wording, or several that are all asked.
+Prompts = Mapping[str, str | list[str]]
+
+
 @dataclass
 class Plan:
     """What a model is asked about each item of a project."""
@@ -804,9 +816,9 @@ class Plan:
     instructions: str
     questions: list[Question] = field(default_factory=list)
     classes: list[ObjectClass] = field(default_factory=list)
-    class_prompts: dict[str, str] = field(default_factory=dict)
+    class_prompts: dict[str, str] = field(default_factory=dict)  # for models that read language
     calls: list[tuple[str, list[ClassHint]]] = field(default_factory=list)  # http: task, classes
-    min_confidence: float = 0.3
+    min_confidence: float = USUALLY_SURE
     tokens: int = 0  # read by the model so far, when it says so
     # For each comparison, how often it was asked in both orders, and how often both said the same.
     orders: dict[str, list[int]] = field(default_factory=dict)
@@ -837,14 +849,11 @@ def _can_label(
     model: ModelConnection,
     able: Capability,
     wanted: ObjectClass,
-    kind: Kind | None = None,
-    called: str | None = None,
+    kind: Kind | None,
+    prompts: Prompts,
 ) -> bool:
-    """Return whether a model knows a class, and makes this kind of labels, or one that it takes.
-
-    called is the name of the class for this model, when it is not its own.
-    """
-    if model.kind == finder.KIND and not finder.knows(called or wanted.name):
+    """Return whether a model knows a class, and makes this kind of labels, or one that it takes."""
+    if model.kind == finder.KIND and not finder.knows(", ".join(words_for(wanted, prompts))):
         return False
     if able.classes and not any(
         c.id == wanted.id or c.name.casefold() == wanted.name.casefold() for c in able.classes
@@ -853,14 +862,42 @@ def _can_label(
     return _can_become(able.kinds, [kind] if kind else wanted.kinds)
 
 
-def class_hint(c: ObjectClass, prompts: dict[str, str]) -> ClassHint:
-    """Describe a class to a model server."""
-    name = prompts.get(c.id) or c.name
-    return ClassHint(id=c.id, name=name, description=c.description, kinds=[str(k) for k in c.kinds])
+def words_for(c: ObjectClass, prompts: Prompts) -> list[str]:
+    """Return what models look for to find a class: its words for models, or else its name."""
+    given = prompts.get(c.id)
+    return [given] if isinstance(given, str) and given else list(given or c.words or [c.name])
 
 
-def _question_hint(q: Question, prompts: dict[str, str]) -> ClassHint:
-    name, options = prompts.get(q.id) or q.title, [o.id for o in q.options]
+def class_hint(c: ObjectClass) -> ClassHint:
+    """Describe a class to a model server that learns it."""
+    return ClassHint(
+        id=c.id, name=c.name, description=c.description, kinds=[str(k) for k in c.kinds]
+    )
+
+
+def rounds(
+    able: Capability, classes: Sequence[ObjectClass], prompts: Prompts
+) -> list[list[ClassHint]]:
+    """Describe classes to a model server that looks for them, with one wording of each at a time.
+
+    Detectors read all names as one text, where names of the same thing take its confidence from
+    each other: next to "automobile" and "van", "car" found 1 of 139 cars. So each round has another
+    wording, and the first one of the classes that have no more, because other names help.
+    """
+    # A model with classes of its own knows them by name.
+    words = [[c.name] if able.classes else words_for(c, prompts) for c in classes]
+    return [
+        [
+            class_hint(c).model_copy(update={"name": own[n] if n < len(own) else own[0]})
+            for c, own in zip(classes, words, strict=True)
+        ]
+        for n in range(max(map(len, words), default=0))
+    ]
+
+
+def _question_hint(q: Question, prompts: Prompts) -> ClassHint:
+    given, options = prompts.get(q.id), [o.id for o in q.options]
+    name = given if isinstance(given, str) and given else q.title
     return ClassHint(id=q.id, name=name, description=q.help, kinds=[Kind.ANSWER], options=options)
 
 
@@ -883,7 +920,7 @@ def plan_run(
     model: ModelConnection,
     project: Project,
     checker: SchemaChecker,
-    class_prompts: dict[str, str],
+    class_prompts: Prompts,
     min_confidence: float,
 ) -> Plan:
     """Decide what a model can label by itself in a project.
@@ -896,7 +933,8 @@ def plan_run(
     """
     modality, schema = Modality(project.modality), checker.schema
     plan = Plan(model, modality, checker, _instructions(model, project))
-    plan.class_prompts, plan.min_confidence = class_prompts, min_confidence
+    plan.class_prompts = {k: v for k, v in class_prompts.items() if isinstance(v, str)}
+    plan.min_confidence = min_confidence
     able = [c for c in capabilities_of(model) if modality in c.modalities]
     waiting = list(schema.classes)
     for c in able:
@@ -906,10 +944,11 @@ def plan_run(
         elif c.task in ("chat", "embed") or (c.task in ("segment", "track") and c.interactive):
             continue
         else:
-            chosen = [x for x in waiting if _can_label(model, c, x, None, class_prompts.get(x.id))]
+            chosen = [x for x in waiting if _can_label(model, c, x, None, class_prompts)]
             waiting = [x for x in waiting if x not in chosen]
             plan.classes += chosen
-            hints = [class_hint(x, class_prompts) for x in chosen]
+            plan.calls += [(c.task, hints) for hints in rounds(c, chosen, class_prompts)]
+            continue
         if hints:
             plan.calls.append((c.task, hints))
     if not plan.calls:
@@ -920,6 +959,24 @@ def plan_run(
             f"{model.name} cannot label anything in this project. {why}",
         )
     return plan
+
+
+def words_in(plan: Plan) -> dict[str, list[str]]:
+    """Return the words that a plan looks for, by class. Models that read language get none."""
+    found: dict[str, list[str]] = {}
+    ids = {c.id for c in plan.classes} if plan.model.kind != "openai" else set()
+    for _, hints in plan.calls:
+        for hint in hints:
+            if hint.id in ids and hint.name not in found.setdefault(hint.id, []):
+                found[hint.id].append(hint.name)
+    return found
+
+
+def version_of(plan: Plan) -> str:
+    """Return what the model that a plan asks calls itself, such as mm-grounding-dino-tiny."""
+    tasks = {task for task, _ in plan.calls}
+    able = [c for c in capabilities_of(plan.model) if plan.modality in c.modalities]
+    return ", ".join(dict.fromkeys(c.model for c in able if c.task in tasks))
 
 
 def other_classes(model: ModelConnection, modality: Modality, schema: LabelSchema) -> str | None:
@@ -1021,26 +1078,29 @@ def plan_question(
     if task == "classify":
         chosen = [q for q in schema.questions if not class_ids or q.id in class_ids]
         plan.questions = _answerable(model, chosen)
-        hints = [_question_hint(q, {}) for q in plan.questions]
+        plan.calls = (
+            [(task, [_question_hint(q, {}) for q in plan.questions])] if plan.questions else []
+        )
     else:
         plan.classes = [
             c
             for c in schema.classes
             if (not class_ids or c.id in class_ids)
             and (kind is None or kind in c.kinds)
-            and any(_can_label(model, a, c, kind) for a in able)
+            and any(_can_label(model, a, c, kind, {}) for a in able)
         ]
-        hints = [class_hint(c, {}) for c in plan.classes]
-        if kind:
-            hints = [hint.model_copy(update={"kinds": [str(kind)]}) for hint in hints]
-    if not hints:
+        kinds = {"kinds": [str(kind)]} if kind else {}
+        plan.calls = [
+            (task, [hint.model_copy(update=kinds) for hint in hints])
+            for hints in rounds(able[0], plan.classes, {})
+        ]
+    if not plan.calls:
         what = "questions" if task == "classify" else "classes"
         raise Problem(
             422,
             "model_cannot_help",
             f"None of these {what} can be labeled by {model.name}. {describe(model)}",
         )
-    plan.calls = [(task, hints)]
     return plan
 
 
@@ -1071,7 +1131,12 @@ async def ask(
     reference = await item_ref(item, connection, plan.model.url)
     labels: list[PredictedLabel] = []
     texts = []
-    for task, hints in plan.calls:
+    asked: set[tuple[str, str]] = set()
+    # Where somebody points at a thing or says what it is, other wordings change nothing.
+    is_shown = prompt.points or prompt.box or prompt.examples or prompt.text
+    for task, hints in plan.calls[:1] if is_shown else plan.calls:
+        new = {h.id for h in hints if (h.id, h.name) not in asked}
+        asked |= {(h.id, h.name) for h in hints}
         request = PredictRequest(
             task=task,  # type: ignore[arg-type]
             item=reference,
@@ -1089,9 +1154,10 @@ async def ask(
             raise ModelError(
                 f"The answer does not follow the protocol: {where}: {first['msg']}"
             ) from exc
-        labels += fit(plan.checker, found.labels, hints)
+        labels += [x for x in fit(plan.checker, found.labels, hints) if x.class_id in new]
         texts += [found.text] if found.text else []
-    return labels, "\n".join(texts) or None
+    wordings = Counter(class_id for class_id, _ in asked)
+    return surest(labels, {id_ for id_, n in wordings.items() if n > 1}), "\n".join(texts) or None
 
 
 async def teach(
@@ -1108,7 +1174,7 @@ async def teach(
     request = LearnRequest(
         classes=[
             *(_question_hint(q, {}) for q in schema.questions),
-            *(class_hint(c, {}) for c in schema.classes),
+            *(class_hint(c) for c in schema.classes),
         ],
         examples=[
             Example(item=await item_ref(item, connection, model.url), labels=labels)
@@ -1121,8 +1187,8 @@ async def teach(
 async def _ask_finder(
     plan: Plan, item: Item, connection: StorageConnection | None
 ) -> list[PredictedLabel]:
-    [(_, hints)] = plan.calls
-    classes = {hint.id: hint.name for hint in hints}
+    # It reads a name such as "car, van" as both.
+    classes = {id_: ", ".join(names) for id_, names in words_in(plan).items()}
     try:
         if item.modality == Modality.VIDEO:
             found = await finder.in_video(item, connection, classes)
@@ -1132,7 +1198,7 @@ async def _ask_finder(
             )
     except (Unreadable, Unreachable) as exc:
         raise ModelError(str(exc)) from exc
-    return fit(plan.checker, found, hints)
+    return fit(plan.checker, found, plan.calls[0][1])
 
 
 async def _ask_openai(
@@ -1260,6 +1326,35 @@ def fit(
         raise ModelError(f"Nothing in the answer fits the label schema: {problem}")
     # That none of the options applies is an answer, but nothing that somebody could check.
     return [*kept, *(a for a in answers.values() if not is_empty(a.data["value"]))]
+
+
+def is_sure(label: PredictedLabel, limits: Mapping[str, float], otherwise: float) -> bool:
+    """Return whether a model is sure enough of a label, by the limit of its class or the other."""
+    return label.confidence is None or label.confidence >= limits.get(label.class_id, otherwise)
+
+
+def surest(labels: list[PredictedLabel], several: Collection[str]) -> list[PredictedLabel]:
+    """Return the labels without what was found again under another wording of its class.
+
+    several are the classes with more than one wording.
+    """
+    if not several:
+        return labels
+    kept: list[PredictedLabel] = []
+    for label in sorted(labels, key=lambda one: -(one.confidence or 0)):
+        is_known = label.class_id in several and any(
+            one.class_id == label.class_id and _is_same_thing(one, label) for one in kept
+        )
+        if not is_known:
+            kept.append(label)
+    return kept
+
+
+def _is_same_thing(a: PredictedLabel, b: PredictedLabel) -> bool:
+    is_area = {a.kind, b.kind} <= _AREAS and "keyframes" not in a.data and "keyframes" not in b.data
+    if not is_area or a.data.get("page") != b.data.get("page"):
+        return a.data == b.data
+    return geometry.iou(a.kind, a.data, b.kind, b.data) > _SAME_THING
 
 
 def _repair(checker: SchemaChecker, label: PredictedLabel, hints: Sequence[ClassHint]) -> None:

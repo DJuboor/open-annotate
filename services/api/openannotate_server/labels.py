@@ -301,6 +301,15 @@ class Skeleton(Strict):
         return self
 
 
+# What a model is told to look for.
+Words = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    _or_say("Words for models have 1 to 100 letters"),
+]
+MOST_WORDS = 5
+
+
 class ObjectClass(Strict):
     """Something an annotator marks: a car, a person's name, a cough.
 
@@ -327,6 +336,12 @@ class ObjectClass(Strict):
         "mark stretches of time",
     )
     description: str | None = None
+    words: list[Words] = Field(
+        [],
+        max_length=MOST_WORDS,
+        description="What models look for in place of the name, such as car, van and pickup truck "
+        "for the class Vehicle. What any of them finds belongs to the class",
+    )
     attributes: list[Attribute] = []
     skeleton: Skeleton | None = None
 
@@ -342,6 +357,8 @@ class ObjectClass(Strict):
             found.append((("skeleton",), f"Add the points of “{self.name}”, or remove keypoints"))
         if self.kinds:
             self.interchangeable = False
+        if len({w.casefold() for w in self.words}) < len(self.words):
+            found.append((("words",), f"“{self.name}” has the same words for models twice"))
         found += _repeated_ids(self.attributes, "attributes")
         found += _wrong_conditions(self.attributes, "attributes")
         _raise_if_wrong("ObjectClass", found)

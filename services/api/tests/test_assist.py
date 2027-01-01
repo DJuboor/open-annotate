@@ -26,7 +26,7 @@ from openannotate_server.models import (
 )
 from openannotate_server.protocol import PredictedLabel
 from tests.servers import serve
-from tests.world import World, box, connected, uid
+from tests.world import CARS, World, box, connected, uid
 
 DETECTOR = {
     "protocol": 1,
@@ -296,7 +296,10 @@ async def test_a_short_outage_is_waited_out(world: World):
 
 
 async def test_doubtful_items_come_first(world: World):
-    """Given prioritize, people get what the model doubts first, within what managers decided."""
+    """Given prioritize, people get what the model doubts first, within what managers decided.
+
+    Where it found nothing it may have missed something, so that does not come last.
+    """
     owner = await world.person()
     project = await world.project(owner, images=5)
     confidences = {"00000": 0.99, "00001": 0.5, "00002": 0.15, "00003": 0.99, "00004": None}
@@ -316,13 +319,77 @@ async def test_doubtful_items_come_first(world: World):
             job = await _suggest(owner, world, project, model, prioritize=True)
     assert job["result"]["labels"] == 3, "labels below min_confidence are only used to rank"
     priorities = [round(t.priority, 2) for t in await _tasks(project)]
-    assert priorities == [0.02, 1.0, 0.3, 5.02, 0]
+    assert priorities == [0.02, 1.0, 0.3, 5.02, 0.5]
     order = []
     for _ in range(5):
         space = await owner.post(f"/projects/{project.id}/next", {})
         order.append(space["item"]["key"][:5])
         await owner.post(f"/tasks/{space['task']['id']}/submit", {"base_version": 0})
-    assert order == ["00003", "00001", "00002", "00000", "00004"]
+    assert order == ["00003", "00001", "00004", "00002", "00000"]
+
+
+async def test_all_wordings_of_a_class_are_asked(world: World):
+    """Given a class with words for models, each is asked, and a thing found twice is kept once."""
+    owner, asked = await world.person(), []
+    cars = CARS["classes"][0] | {"words": ["van", "small car"], "description": "Not trams."}
+    project = await world.project(owner, images=1, schema={"classes": [cars, CARS["classes"][1]]})
+
+    async def predict(request):
+        asked.append([(c["id"], c["name"]) for c in request["classes"]])
+        if asked[-1][0][1] == "small car":
+            return [car(0.8, x=3), car(0.7, x=200), car(0.9) | {"class_id": "person"}]
+        return [car(0.6), car(0.5) | {"class_id": "person"}]
+
+    async with detector(predict) as url:
+        model = await _connect(owner, world, url)
+        await _suggest(owner, world, project, model)
+        [task] = await _tasks(project)
+        [made] = await _suggested(owner, task)
+        found = sorted((a["class_id"], a["confidence"]) for a in made["annotations"])
+        assert found == [("car", 0.7), ("car", 0.8), ("person", 0.5)]
+        await _suggest(owner, world, project, model, class_prompts={"car": "tram"})
+        await _suggest(owner, world, project, model, class_prompts={"car": ["bus", "tram"]})
+    names = ["van", "small car", "tram", "bus", "tram"]
+    assert asked == [[("car", name), ("person", "Person")] for name in names], "one at a time"
+    runs = await owner.get(f"/projects/{project.id}/suggestions")
+    assert [r["class_prompts"]["car"] for r in runs] == [
+        ["bus", "tram"],
+        ["tram"],
+        ["van", "small car"],
+    ]
+    assert {(r["model"], r["version"]) for r in runs} == {("Fake", "fake-1")}
+
+
+async def test_each_class_has_its_own_limit(world: World):
+    """Given limits of the project for a model, runs and the editor keep what reaches them."""
+    owner, asked = await world.person(), []
+    project = await world.project(owner, images=2)
+
+    async def predict(request):
+        asked.append(request["min_confidence"])
+        people = [car(c, x=100) | {"class_id": "person"} for c in (0.25, 0.35)]
+        return [car(0.15), car(0.25, x=300), *people]
+
+    async def kept(task):
+        [made] = await _suggested(owner, task)
+        return sorted(a["confidence"] for a in made["annotations"])
+
+    async with detector(predict) as url:
+        model = await _connect(owner, world, url)
+        body = {"model_connection_id": model["id"], "limits": {"car": 0.2}}
+        await owner.put(f"/projects/{project.id}/words", body, expect=204)
+        _first, second = await _tasks(project)
+        await _suggest(owner, world, project, model)
+        assert asked.pop() == 0.2, "the lowest of them"
+        assert await kept(second) == [0.25, 0.35]
+        await _suggest(owner, world, project, model, limits={"car": 0.1, "person": 0.2})
+        assert await kept(second) == [0.15, 0.25, 0.25, 0.35]
+        await _suggest(owner, world, project, model, min_confidence=0.3)
+        assert await kept(second) == [0.35], "a number for all wins over the limits of the project"
+        space = await owner.post(f"/projects/{project.id}/next", {})
+        question = {"model_connection_id": model["id"], "task": "detect"}
+        answer = await owner.post(f"/tasks/{space['task']['id']}/predict", question)
+    assert sorted(a["confidence"] for a in answer["annotations"]) == [0.25, 0.35]
 
 
 async def test_a_run_can_be_cancelled_and_is_not_started_twice(world: World):

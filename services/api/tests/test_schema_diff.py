@@ -293,6 +293,7 @@ CASES: list[tuple[Edit, str, bool, int]] = [
     (_set("classes", 0, description="Four wheels"), "class.changed classes/car", False, 5),
     (_set("classes", 0, snaps=False), "class.changed classes/car", False, 5),
     (_set("classes", 0, beyond_edges=True), "class.changed classes/car", False, 5),
+    (_set("classes", 0, words=["van"]), "class.words_changed classes/car/words", False, 0),
     (_set("classes", 0, moments=True), "class.changed classes/car", False, 5),
     (_set("classes", 2, interchangeable=True), "class.changed classes/living", False, 0),
     (
@@ -396,7 +397,7 @@ def test_every_field_is_compared():
     known: dict[type, set[str]] = {
         ObjectClass: {
             *("id", "name", "color", "kinds", "parent", "description", "attributes", "skeleton"),
-            *("interchangeable", "snaps", "beyond_edges", "moments"),
+            *("interchangeable", "snaps", "beyond_edges", "moments", "words"),
         },
         Attribute: {
             *("id", "name", "type", "options", "required", "default", "per_frame", "show_if")

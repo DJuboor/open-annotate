@@ -78,7 +78,7 @@ def knows(name: str) -> bool:
 
 def classes_for(schema: LabelSchema) -> dict[str, str]:
     """Return the names of the classes that it can look for, by id: those marked with boxes."""
-    boxed = {c.id: c.name for c in schema.classes if Kind.BBOX in c.kinds}
+    boxed = {c.id: ", ".join(c.words) or c.name for c in schema.classes if Kind.BBOX in c.kinds}
     found = set(names.plan(boxed).values())
     return {id_: name for id_, name in boxed.items() if id_ in found}
 

@@ -26,6 +26,7 @@ from openannotate_server import (
     net,
     suggestions,
     training,
+    words,
     work,
 )
 from openannotate_server.access import Grant, P, allow
@@ -37,7 +38,7 @@ from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
 from openannotate_server.events import record
 from openannotate_server.finding import finder
-from openannotate_server.labels import PLURAL, Kind, LabelSchema, Modality
+from openannotate_server.labels import MOST_WORDS, PLURAL, Kind, LabelSchema, Modality, Words
 from openannotate_server.models import (
     Assignment,
     Dataset,
@@ -56,7 +57,7 @@ from openannotate_server.models import (
 from openannotate_server.protocol import Capability, Prompt
 from openannotate_server.queue import enqueue
 from openannotate_server.response_order import in_letters
-from openannotate_server.schemas import In, JobOut, Out
+from openannotate_server.schemas import In, JobOut, Limits, Out
 from openannotate_server.security import encrypt
 from openannotate_server.tasklist import TaskFilter, shuffled
 
@@ -161,10 +162,21 @@ class SuggestIn(In):
         description="Measure the model: people get these tasks next, and answer without seeing "
         "the suggestions. Sets the blind_percent of the project to 100",
     )
-    class_prompts: dict[str, str] = Field(
-        {}, description="Words that describe each class to the model; its name when omitted"
+    class_prompts: dict[str, str | Annotated[list[Words], Field(max_length=MOST_WORDS)]] = Field(
+        {},
+        description="What the model looks for to find each class: one wording, or several that are "
+        "all asked. When omitted, the words for models of the label schema, or else its name",
     )
-    min_confidence: float = Field(0.3, ge=0, le=1)
+    min_confidence: float | None = Field(
+        None,
+        ge=0,
+        le=1,
+        description="How sure it has to be of a label. When omitted, the limits of the project for "
+        "this model count, and 0.3 for classes without one",
+    )
+    limits: Limits = Field(
+        {}, description="How sure it has to be of single classes, in place of min_confidence"
+    )
     prioritize: bool = Field(
         False,
         description="Active learning: people get what the model is least sure of first. Its doubt, "
@@ -211,6 +223,10 @@ class ProjectModel(Out):
         description="It takes the pictures in chats. Otherwise chats with pictures are left out"
     )
     learns: bool = Field(description="It can learn from what people finish here")
+    takes_words: bool = Field(
+        description="It finds things in pictures by words, so they can be tried here. See "
+        "GET /projects/{project_id}/words/pictures"
+    )
 
 
 class ProjectModels(Out):
@@ -273,7 +289,13 @@ class PredictIn(In):
     kind: Kind | None = Field(
         None, description="The kind of labels to make, of those a class takes"
     )
-    min_confidence: float = Field(0.3, ge=0, le=1)
+    min_confidence: float | None = Field(
+        None,
+        ge=0,
+        le=1,
+        description="How sure it has to be of a label. When omitted, the limits of the project for "
+        "this model count, and for other classes 0.3, or 0.4 for the built-in model",
+    )
     part: Part | None = Field(
         None,
         description="x, y, width and height of the only part to look at, of an image too large for "
@@ -540,9 +562,15 @@ async def list_project_models(
     return ProjectModels(
         models=found,
         job=JobOut.model_validate(last) if last else None,
-        rest=await suggestions.rest_of(db, last)
-        if last and last.kind == suggestions.SUGGEST
-        else None,
+        rest=await _rest_of(db, last) if last and last.kind == suggestions.SUGGEST else None,
+    )
+
+
+async def _rest_of(db: AsyncSession, run: Job) -> SuggestIn | None:
+    """Return what to ask for to finish a run, with the same words and limits."""
+    rest = await suggestions.rest_of(db, run)
+    return (
+        SuggestIn.model_validate({k: v for k, v in rest.items() if k != "model"}) if rest else None
     )
 
 
@@ -624,6 +652,7 @@ def _in_project(
         requests_per_item=requests,
         sees_pictures=assist.sees_pictures(model),
         learns=bool(model.config.get("learns")) and bool(does),
+        takes_words=project.modality == Modality.IMAGE and words.can_be_asked(model),
     )
 
 
@@ -673,7 +702,11 @@ async def suggest_labels(
     model = await _find(db, grant, body.model_connection_id)
     await _know(db, model)
     checker = await work.checker_for(db, project)
-    assist.plan_run(model, project, checker, body.class_prompts, body.min_confidence)
+    plan = assist.plan_run(model, project, checker, body.class_prompts, 0)
+    least, limits = body.min_confidence, body.limits
+    if least is None:
+        least = assist.USUALLY_SURE
+        limits = work.workflow_of(project).limits.get(str(model.id), {}) | limits
     which = suggestions.finished_tasks if body.finished else suggestions.open_tasks
     if not await db.scalar(select(exists().where(*which(project.id, body.tasks)))):
         why = "No open task matches. Tasks people work on do not count"
@@ -695,7 +728,11 @@ async def suggest_labels(
     job = enqueue(
         db,
         suggestions.SUGGEST,
-        body.model_dump(mode="json") | {"origin": origin},
+        # A run keeps what it was asked with, whatever changes later.
+        body.model_dump(mode="json")
+        | {"origin": origin, "min_confidence": least, "limits": limits}
+        | {"class_prompts": body.class_prompts | assist.words_in(plan)}
+        | {"model": {"name": model.name, "version": assist.version_of(plan)}},
         org_id=grant.org_id,
         project_id=project.id,
         created_by=grant.user.id,
@@ -774,6 +811,9 @@ async def accept_suggestions(
     return JobOut.model_validate(job)
 
 
+_SURE_IN_EDITOR = 0.4  # the built-in finder, for what nobody set a limit for
+
+
 async def open_item(grant: Grant[Task], db: AsyncSession) -> tuple[Item, StorageConnection | None]:
     """Return the item of a task for somebody who asks a model about it, and its bucket.
 
@@ -816,7 +856,13 @@ async def predict(
     await _know(db, model)
     checker = await work.checker_for(db, project)
     plan = assist.plan_question(model, project, checker, body.task, body.class_ids, body.kind)
-    plan.min_confidence, plan.soon = body.min_confidence, True
+    least, limits = body.min_confidence, dict[str, float]()
+    if least is None:
+        least = _SURE_IN_EDITOR if model.kind == finder.KIND else assist.USUALLY_SURE
+        # Next to examples, a confidence says how much alike something is.
+        if not body.prompt.examples:
+            limits = work.workflow_of(project).limits.get(str(model.id), {})
+    plan.min_confidence, plan.soon = min(least, *limits.values(), 1), True
     if model.kind == finder.KIND and item.modality == Modality.VIDEO:
         raise Problem(
             422, "takes_longer", "A video takes longer. Start with POST /tasks/{id}/find instead"
@@ -834,6 +880,8 @@ async def predict(
                 labels, text = await assist.ask(http, plan, item, connection, body.prompt)
     except assist.ModelError as exc:
         raise Problem(502, "model_failed", f"{model.name}: {exc}") from exc
+    if limits:
+        labels = [x for x in labels if x.kind == Kind.ANSWER or assist.is_sure(x, limits, least)]
     for label in labels:
         if note := label.data.get("note"):
             label.data["note"] = in_letters(note, task.id, item.content)

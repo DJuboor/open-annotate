@@ -511,7 +511,7 @@ async def train(job: Running) -> dict[str, Any]:
                 request = TrainRequest(
                     id=str(id_),
                     name=row.name,
-                    classes=[assist.class_hint(c, {}) for c in lesson.classes],
+                    classes=[assist.class_hint(c) for c in lesson.classes],
                     examples=await _examples(schema, lesson, server),
                     outlines=lesson.outlines,
                 )

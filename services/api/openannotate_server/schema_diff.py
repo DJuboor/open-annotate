@@ -253,6 +253,9 @@ def _class_changes(old: ObjectClass | None, new: ObjectClass, path: str) -> Iter
     if (old.skeleton is None) != (new.skeleton is None):
         words["skeleton"] = "skeleton"
     yield from _described("class", old, new, path, words, new.id)
+    if old.words != new.words:
+        text = f"“{new.name}”: models look for other words"
+        yield Change("class.words_changed", f"{path}/words", text)
     for kind in old.kinds:
         if kind not in new.kinds:
             text = f"“{new.name}” can no longer be marked with {_KIND_WORDS[kind]}"

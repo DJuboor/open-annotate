@@ -27,6 +27,8 @@ class In(BaseModel):
 
 
 Percent = Annotated[int, Field(ge=0, le=100)]
+# How sure a model has to be, from 0 to 1, by the id of the class.
+Limits = dict[Slug, Annotated[float, Field(ge=0, le=1)]]
 
 
 class Speaker(In):
@@ -114,6 +116,11 @@ class Workflow(In):
         "project with these tags get the answer as a suggestion. A tag with a slash at the end, "
         "as in cat/, is the folder that an item is in. Each value is the id of a question, a "
         "colon, and the id of an option, as in topic:billing",
+    )
+    limits: dict[str, Limits] = Field(
+        {},
+        description="How sure a model has to be of a class before what it marks is suggested, by "
+        "the id of the model and then of the class. 0.3 for the others",
     )
     talk: Talk | None = Field(
         None,

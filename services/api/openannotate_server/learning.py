@@ -702,6 +702,7 @@ async def _teach(project: Project, schema: LabelSchema) -> bool:
                     "compare": False,
                     "class_prompts": {},
                     "min_confidence": 0.3 if schema.classes else 0,
+                    "limits": work.workflow_of(project).limits.get(str(model.id), {}),
                     "prioritize": not row.asks_first,
                     "origin": None,
                 }

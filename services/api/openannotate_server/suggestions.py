@@ -44,6 +44,7 @@ from openannotate_server.assist import (
     ModelRefused,
     Plan,
     ask,
+    is_sure,
     model_of,
     plan_run,
 )
@@ -238,7 +239,12 @@ class _Sure(Protocol):
 
 
 def uncertainty(labels: Sequence[_Sure]) -> float:
-    """Return how much a model doubts an item, from 0 (sure) to 1. See the top of this module."""
+    """Return how much a model doubts an item, from 0 (sure) to 1. See the top of this module.
+
+    Where it found nothing, nobody knows whether it was sure or missed something.
+    """
+    if not labels:
+        return 0.5
     doubts = [0.0]
     for label in labels:
         if label.confidence is None:
@@ -279,6 +285,7 @@ class _Run:
     is_trial: bool
     is_finished: bool  # these are tasks that people finished
     min_confidence: float
+    limits: dict[str, float]  # the same for classes that have their own, by their ids
     prioritize: bool
     front: int | None  # the priority of its tasks, when people should answer them first
     labeled: int = 0
@@ -347,8 +354,8 @@ async def _start_run(job: Running) -> _Run:
             raise Permanent("This model was disconnected")
         if project is None or project.deleted_at:
             raise Permanent("This project was deleted")
-        threshold = options["min_confidence"]
-        asked = min(threshold, _DOUBT_FROM) if options["prioritize"] else threshold
+        threshold, limits = options["min_confidence"], options.get("limits") or {}
+        asked = min(threshold, *limits.values(), _DOUBT_FROM if options["prioritize"] else 1)
         checker = await checker_for(db, project)
         try:
             plan = plan_run(model, project, checker, options["class_prompts"], asked)
@@ -384,6 +391,7 @@ async def _start_run(job: Running) -> _Run:
         is_trial=options["limit"] is not None,
         is_finished=options["finished"],
         min_confidence=threshold,
+        limits=limits,
         prioritize=options["prioritize"],
         front=front,
         labeled=labeled,
@@ -490,11 +498,7 @@ async def save(
 async def _save(run: _Run, answers: Sequence[_Answer]) -> None:
     """Save suggestions for tasks that are still open and in nobody's hands, or still finished."""
     kept = {
-        a.task_id: [
-            label
-            for label in a.labels
-            if label.confidence is None or label.confidence >= run.min_confidence
-        ]
+        a.task_id: [label for label in a.labels if is_sure(label, run.limits, run.min_confidence)]
         for a in answers
     }
     assert run.job.project_id is not None
