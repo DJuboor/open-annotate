@@ -16,6 +16,7 @@ import { EditorFrame, PanelHint, useSmall } from "../Frame";
 import { RestButton, RestCard, useFindRest, useIsFinding } from "../image/FindRest";
 import { useSegmenter } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
+import { Preparing } from "../Preparing";
 import {
   Classes,
   Compare,
@@ -50,15 +51,7 @@ const OPTIONS: BoardOptions = {
 export default function VideoEditor() {
   const { url, fps, frame_count, state } = useEditor((s) => s.workspace.item);
   if (url && fps && frame_count) return <Editor url={url} fps={fps} count={frame_count} />;
-  return (
-    <EditorFrame panel={<ItemQuestions />}>
-      {state !== "failed" && (
-        <p className="absolute inset-x-0 top-1/3 text-center text-ink-2">
-          The server is still getting this video ready. Open it again in a moment.
-        </p>
-      )}
-    </EditorFrame>
-  );
+  return <EditorFrame panel={<ItemQuestions />}>{state !== "failed" && <Preparing />}</EditorFrame>;
 }
 
 /** The player, and the frame in the address: a link leads to the same picture. */
