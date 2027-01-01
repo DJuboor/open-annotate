@@ -211,6 +211,8 @@ export interface paths {
          * @description Ask a model about the open task.
          *
          *     text answers "chat", which needs prompt.text, and holds what "transcribe" and "ocr" read.
+         *     "layout" finds the blocks of a page (prompt.page) and how they follow each other, and "read"
+         *     what is written in some boxes, which come back with their ids.
          */
         post: operations["predict"];
         delete?: never;
@@ -4097,6 +4099,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Blocks
+         * @description List what connected models find on pages, and which class each becomes in a project.
+         *
+         *     Empty in projects that are not about documents, and without such a model. To decide it, send
+         *     workflow.blocks with PATCH /projects/{project_id}.
+         */
+        get: operations["list_blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/pages/{page}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Words Of Page
+         * @description Find the words of a page that has no text with it, and keep them with the document.
+         *
+         *     Each is [x, y, width, height, text, joined, turn] in points, in the order of reading. Joined,
+         *     it follows the word before it without a space. Turn is the way it runs: 0 to the right, 1 down,
+         *     2 to the left and 3 up.
+         */
+        post: operations["find_words_of_page"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/report": {
         parameters: {
             query?: never;
@@ -5612,10 +5661,9 @@ export interface components {
             confidence?: number | null;
             /**
              * Edited
-             * @description A person confirmed a suggestion as it is
-             * @default false
+             * @description Whether a person changed or confirmed what a model suggested. Without it, a change to a label that was saved counts as one
              */
-            edited?: boolean;
+            edited?: boolean | null;
         };
         /**
          * AnnotationOut
@@ -6423,6 +6471,31 @@ export interface components {
              */
             more_items: number | null;
         };
+        /**
+         * BlockOut
+         * @description Something that a model finds on pages, and what it becomes in a project.
+         */
+        BlockOut: {
+            /**
+             * Id
+             * @description What the model calls it
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Class Id
+             * @description The class it becomes. null leaves it out
+             */
+            class_id: string | null;
+            /**
+             * Is Guess
+             * @description By the names, because nobody has decided it
+             */
+            is_guess: boolean;
+        };
         /** Body_finish_saml */
         Body_finish_saml: {
             /** Samlresponse */
@@ -6449,6 +6522,29 @@ export interface components {
             model: string | null;
             /** People */
             people: string | null;
+        };
+        /**
+         * BoxIn
+         * @description A box on a page of a document, in points.
+         */
+        BoxIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Class Id */
+            class_id: string;
+            /** Page */
+            page: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
         };
         /**
          * BrowserCheckIn
@@ -6525,7 +6621,7 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "detect" | "segment" | "track" | "classify" | "transcribe" | "ocr" | "embed" | "chat" | "reply";
+            task: "detect" | "segment" | "track" | "classify" | "transcribe" | "ocr" | "layout" | "read" | "embed" | "chat" | "reply";
             /** Modalities */
             modalities: string[];
             /**
@@ -8398,7 +8494,8 @@ export interface components {
              *       "suggestions": false,
              *       "gold": false,
              *       "canary": false,
-             *       "min_votes": 0
+             *       "min_votes": 0,
+             *       "page_edges": false
              *     }
              */
             options?: components["schemas"]["ExportOptions"];
@@ -8501,6 +8598,12 @@ export interface components {
              * @default 0
              */
             min_votes?: number;
+            /**
+             * Page Edges
+             * @description Headers, footers and page numbers too, in documents as Markdown or HTML
+             * @default false
+             */
+            page_edges?: boolean;
         };
         /**
          * ExportOut
@@ -8645,7 +8748,8 @@ export interface components {
              *       "suggestions": false,
              *       "gold": false,
              *       "canary": false,
-             *       "min_votes": 0
+             *       "min_votes": 0,
+             *       "page_edges": false
              *     }
              */
             options?: components["schemas"]["ExportOptions"];
@@ -10360,6 +10464,11 @@ export interface components {
              * @description Waveform: 100 signed bytes a second. For a recording with channels that differ, as many for each channel follow
              */
             peaks_url?: string | null;
+            /**
+             * Words Url
+             * @description Words that a model found on scanned pages: JSON with a list for each page that was read, by its number from 0, as POST /tasks/{task_id}/pages/{page}/words returns it
+             */
+            words_url?: string | null;
             /**
              * Beside
              * @default []
@@ -13800,11 +13909,13 @@ export interface components {
              * Task
              * @enum {string}
              */
-            task: "detect" | "segment" | "track" | "classify" | "transcribe" | "ocr" | "chat";
+            task: "detect" | "segment" | "track" | "classify" | "transcribe" | "ocr" | "layout" | "read" | "chat";
             /**
              * @default {
              *       "points": [],
-             *       "examples": []
+             *       "examples": [],
+             *       "words": false,
+             *       "blocks": []
              *     }
              */
             prompt?: components["schemas"]["Prompt"];
@@ -13821,6 +13932,12 @@ export interface components {
              * @description How sure it has to be of a label. When omitted, the limits of the project for this model count, and for other classes 0.3, or 0.4 for the built-in model
              */
             min_confidence?: number | null;
+            /**
+             * Boxes
+             * @description What to read, for the task read. They come back with text
+             * @default []
+             */
+            boxes?: components["schemas"]["BoxIn"][];
             /**
              * Part
              * @description x, y, width and height of the only part to look at, of an image too large for a model (one with levels_url). What it finds is in pixels of the whole image
@@ -14224,7 +14341,8 @@ export interface components {
              *       "shown_fields": [],
              *       "answers_from_tags": {},
              *       "limits": {},
-             *       "names": {}
+             *       "names": {},
+             *       "blocks": {}
              *     }
              */
             workflow?: components["schemas"]["Workflow"];
@@ -14736,6 +14854,18 @@ export interface components {
             frame?: number | null;
             /** Page */
             page?: number | null;
+            /**
+             * Words
+             * @description ocr: each word by itself, instead of whole lines
+             * @default false
+             */
+            words?: boolean;
+            /**
+             * Blocks
+             * @description read: what to read
+             * @default []
+             */
+            blocks?: components["schemas"]["TextBlock"][];
             /** Start Ms */
             start_ms?: number | null;
             /** End Ms */
@@ -17670,6 +17800,31 @@ export interface components {
             people: number;
         };
         /**
+         * TextBlock
+         * @description A block of a page to read, in points.
+         */
+        TextBlock: {
+            /** Id */
+            id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** Page */
+            page: number;
+            /**
+             * Holds
+             * @description A table is returned as HTML and a formula as LaTeX
+             * @default text
+             * @enum {string}
+             */
+            holds?: "text" | "table" | "formula";
+        };
+        /**
          * ToLabel
          * @description Items to put into a project.
          */
@@ -17759,11 +17914,8 @@ export interface components {
             attributes?: {
                 [key: string]: unknown;
             };
-            /**
-             * Edited
-             * @default false
-             */
-            edited?: boolean;
+            /** Edited */
+            edited?: boolean | null;
         };
         /**
          * TrainIn
@@ -18561,6 +18713,14 @@ export interface components {
                     [key: string]: string[];
                 };
             };
+            /**
+             * Blocks
+             * @description Which class each block becomes that a model finds on pages, by what the model calls it, and null to leave it out. The others are guessed by their names, see GET /projects/{project_id}/blocks
+             * @default {}
+             */
+            blocks?: {
+                [key: string]: string | null;
+            };
             /** @description For projects of chats that do not exist yet: people talk with models, and judge the answers. It is decided when a project is made */
             talk?: components["schemas"]["Talk"] | null;
         };
@@ -18581,6 +18741,14 @@ export interface components {
              */
             response_order: string[];
             label_schema: components["schemas"]["LabelSchema"];
+            /**
+             * Block Roles
+             * @description Of a document: what the areas of each class are in the text that comes out. aside is what repeats on every page and is left out. Empty in projects that do not label the blocks of pages
+             * @default {}
+             */
+            block_roles?: {
+                [key: string]: "title" | "heading" | "text" | "list" | "table" | "formula" | "code" | "picture" | "caption" | "footnote" | "aside";
+            };
             /**
              * Former Parts
              * @description What annotations use although label_schema does not have it any more
@@ -29019,6 +29187,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrgStats"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockOut"][];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    find_words_of_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page: number;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": [
+                        number,
+                        number,
+                        number,
+                        number,
+                        string,
+                        boolean,
+                        number
+                    ][];
                 };
             };
             /** @description Something in the request is not valid */
