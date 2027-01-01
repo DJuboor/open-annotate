@@ -450,6 +450,13 @@ How a language model is asked: each question with a **weight** is a request of i
 is not told the weight. All others share one request. That makes a rubric with ten criteria cost about
 ten times as much to read, and the price before a run counts all of it, both orders included.
 
+[Criteria that came with a prompt](data.md#criteria-for-each-prompt) are asked the same way: one
+request for each, about all responses, without its points. Before a run, the page says how many
+requests an item needs, and with 20 criteria it is 20. All criteria of all prompts are one question
+here. An item is finished only when the model is sure enough about every criterion of every response,
+so with many of them few items are. Let people check those answers instead, which is much faster than
+answering.
+
 In a simulation of 1,000 projects with a known share and models that err in different ways, 96 of 100
 of these ranges held the truth.
 

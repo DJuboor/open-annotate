@@ -32,6 +32,8 @@ stand beside them and the window has no room for columns, the responses are belo
 
 ## What an answer has to do
 
+![A question about the tax on a laptop and two of three answers side by side. Beside them, five criteria that came with the question, each with a tick or a cross for the answers A, B and C.](../images/label-criteria.webp)
+
 Some prompts bring their own list of what a good answer does. Each criterion is a row with a mark for
 every response, which shows its letter until you press it.
 
@@ -51,6 +53,31 @@ When all of them meet a criterion, <kbd>1</kbd> says so and goes on. When none d
   you go through the list for A first, and then for B.
 
 Other questions with yes or no about two to four responses work the same way.
+
+## Write what an answer has to do
+
+![A question about a rosemary that turns brown, and an answer. Beside them, criteria with their points, a tag and the letters of the answers that meet each of them. Two are taken, and the others are suggested.](../images/label-rubric.webp)
+
+Here you write the criteria yourself, for the question at hand. Others grade by them later and cannot
+ask you, so each one says a single thing that can be seen in an answer.
+
+1. Press <kbd>C</kbd>, or **Add a criterion**, and write what a good answer does.
+2. Say what it counts: <kbd>7</kbd> is 7 points and <kbd>0</kbd> is 10. <kbd>-</kbd> makes it count
+   against the answer, for mistakes.
+3. Give it a tag if you like. Those that others used in this project are offered as you type.
+
+**When a model is connected**, **Draft criteria** (<kbd>Shift</kbd>+<kbd>G</kbd>) lets it write the
+first ones, from the question, the reference and the answers. Nothing of it counts yet. Press
+<kbd>Enter</kbd> on those that are right, <kbd>Backspace</kbd> on the others, and change the words of
+any. You submit when none is left unchecked.
+
+Beside each criterion stand the letters of the answers that meet it, as the same model sees them.
+A criterion that all of them meet, or none, does not tell them apart: make it stricter, or take it
+out. After you change the words, the model looks again. <kbd>M</kbd> asks it about criteria that
+you wrote.
+
+You can also paste a list, with one criterion on each line. Points at the beginning or the end, such as
+`+5` or `(-3)`, are read.
 
 ## Talk with models
 
@@ -136,6 +163,21 @@ place in the original text. Point at a label to see its name.
 | <kbd>T</kbd> | In a ranking: the next response ties with the last one |
 | <kbd>Backspace</kbd> | In a ranking: take the last one back |
 | <kbd>+</kbd> or <kbd>=</kbd>, <kbd>-</kbd> | Larger, smaller text |
+
+When you write criteria:
+
+| Keys | What they do |
+|---|---|
+| <kbd>C</kbd> | A new criterion below this one |
+| <kbd>↑</kbd>, <kbd>↓</kbd> | Previous, next criterion |
+| <kbd>Enter</kbd> | Say that a suggested one is right, or change the words |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | All suggested ones are right |
+| <kbd>1</kbd> to <kbd>9</kbd>, <kbd>0</kbd> | That many points, 0 for 10 |
+| <kbd>-</kbd> | Count against the answer, or for it |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move it up, down |
+| <kbd>Backspace</kbd> | Take it out |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Draft criteria with the model |
+| <kbd>M</kbd> | Ask the model which answers meet them |
 
 ### Responses that are videos
 

@@ -72,10 +72,11 @@ group of the map, such as each voice.
 For everything else, open **Schemas** in the menu. **New label schema** starts from a template, empty,
 from a pasted list or file, or from one of yours.
 
-There are 36 templates, from boxes around objects to grading answers. Three of them for language
+There are 37 templates, from boxes around objects to grading answers. Four of them for language
 models: **Steps of a solution** asks whether each step is right and stops at the first mistake, as
 process reward models are trained. **Rubric of each prompt** judges responses by criteria that differ
-from prompt to prompt. **Failures of several agents** has the 14 kinds of failure from the MAST study,
+from prompt to prompt, and **Write a rubric for each prompt** is how [such criteria are
+made](#rubrics-for-your-prompts). **Failures of several agents** has the 14 kinds of failure from the MAST study,
 each marked at its step.
 
 In the designer, classes, questions and relations stand at the left. Drag them into order, or drop
@@ -178,6 +179,30 @@ person go on where they stopped.
 
 [Export them](data.md#load-them) as pairs (DPO), as good and bad answers (KTO), or as whole
 conversations (SFT).
+
+## Rubrics for your prompts
+
+Some prompts need criteria of their own: what a good answer says about this dose, this contract or
+this bridge. An expert writes them, a second one checks them, and then others, or a model, grade by them.
+
+1. Make a project with your prompts and the template **Write a rubric for each prompt**. Prompts with
+   two to four responses are best, because they show whether a criterion tells good from bad. A
+   reference answer helps too.
+2. Connect a [language model](models.md#connect-a-model) if you have one. It [drafts
+   criteria](labeling/chats.md#write-what-an-answer-has-to-do), and people take, change or remove each
+   one. Without one, people write everything themselves.
+3. Each rubric gets a review. The reviewer changes it in the same place, or sends it back with a
+   comment.
+4. On the **Overview**, click **Grade by these rubrics**. This makes a dataset of all prompts whose
+   rubric is finished, and opens a new project for it with the template **Rubric of each prompt**.
+
+The new dataset holds a copy. Changing a rubric later in the first project changes nothing for those
+who grade. For training, both projects export prompts with their rubrics, for
+[verl, HealthBench or Rubrics as Rewards](data.md#formats).
+
+**Quality** in the grading project counts all criteria of all prompts as one question. **Criteria that
+people read differently** lists those on which they disagree most, with who said what. The words are
+often the reason, so write them anew before you blame the people.
 
 ## Who gets which task
 

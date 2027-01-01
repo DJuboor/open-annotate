@@ -124,6 +124,15 @@ a response, but not how many points each is worth, so that points do not steer t
 **Show what each one counts, and the score** shows them. In other projects with such data, the
 criteria stand beside the conversation to read.
 
+When nobody has written such criteria yet, people can do it here, see
+[Rubrics for your prompts](projects.md#rubrics-for-your-prompts). Once somebody has graded an item by
+its criteria, they no longer change: an import with others for it is refused, and says so.
+
+**Verdicts that exist already**, such as the graded rows of HealthBench with `criteria_met` and
+`explanation`, come in with **Import labels**. A row is found by its prompt and its response, and a
+criterion by its words. What is about a criterion or a response that the item does not have is left
+out, and the import says how many labels that were.
+
 To bring in what a model said, or to read answers from an export: an answer is about
 `responses/1/criteria/c2`. Responses without an `id` are called 1, 2 and so on, and criteria c1, c2 and
 so on.
@@ -872,6 +881,9 @@ file `README.txt` in the export says what was kept together.
 | TRL conversations (SFT) | Chat | Chats with accepted or rewritten responses and messages. A conversation with models is one row, as it went on. Pictures | Responses that nobody accepted, and what follows a bad answer in a conversation |
 | TRL stepwise supervision (process reward models) ⇄ | Chat | Yes or no, or a rating, for each step | Steps after one without an answer, results of tools |
 | Rubric grades | Chat | Every response with its criteria, points and score. Pictures of the prompt | Answers about anything else |
+| HealthBench (prompts with criteria) ⇄ | Chat | Prompts with their criteria, and every response with what it meets, why, and its score | Answers about anything else |
+| Rubrics as Rewards | Chat | A question, a reference answer and a rubric with weights | How responses were judged |
+| verl prompts with a rubric (reinforcement learning) | Chat | Each prompt with its rubric, and the responses that people graded by it with their scores | Answers about anything else, prompts with pictures |
 
 In COCO files, `iscrowd` is the yes-or-no attribute `crowd`, which our templates have. A label with
 it is a group that nobody separated. COCO and the page about models leave such groups out of the
@@ -903,7 +915,12 @@ for steps, is in TRL up to version 1.13.
 
 **Scores of rubrics** are the points that a response reached, divided by the
 sum of all positive weights, and never below 0. This is how HealthBench counts. A criterion with a
-negative weight takes points off when it is met. Criteria that nobody answered are left out.
+negative weight takes points off when it is met. Criteria that nobody answered are left out. The public
+code of HealthBench lets a single response go below 0, and only cuts the mean over all of them off.
+
+**Training with rubrics.** verl has no reward function for them: yours gets the criteria in
+`extra_info`, and the README in the export has one to begin with. The responses that people graded are in
+each row as well, so you can test a model as the judge before it gives rewards.
 
 **At the edge.** Labels that go beyond the picture are cut there in YOLO and Pascal VOC, and the
 export says how many. MOT has a visibility for each box: where nobody labeled it, it is worked out
