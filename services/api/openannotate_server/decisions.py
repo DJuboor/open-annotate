@@ -76,6 +76,8 @@ class Round:
 
 def can_ask(question: Question) -> bool:
     """Return whether a question has a fixed set of answers that a model can weigh."""
+    if question.scope == "criterion":
+        return False
     if question.type in ("select", "multiselect"):
         return len(question.options) < _MOST_OPTIONS
     return question.type in ("boolean", "rating", "preference")

@@ -393,13 +393,18 @@ def _where(record: Record, label: ExportLabel) -> str | None:
         # In a conversation with models they stand in the order of their ids.
         is_shuffled = record.task_id and record.turns is None
         letters = letters_of(record.task_id, item.content) if is_shuffled else {}
+        names = {"messages": "message", "turns": "turn"}
+        criteria = {c["id"]: c["criterion"] for c in (item.content or {}).get("rubric") or []}
+
+        def name_of(kind: str, which: str) -> str:
+            if kind == "responses":
+                return f"response {letters.get(which, which.upper())}"
+            if kind == "criteria":
+                return f"criterion “{criteria.get(which, which)}”"
+            return f"{names.get(kind, 'document')} {int(which) + 1}"
+
         parts = target.split("/")
-        names = {"messages": "message", "responses": "response", "turns": "turn"}
-        said = ", ".join(
-            f"{names.get(kind, 'document')} "
-            f"{letters.get(which, which.upper()) if kind == 'responses' else int(which) + 1}"
-            for kind, which in zip(parts[::2], parts[1::2], strict=True)
-        )
+        said = ", ".join(map(name_of, parts[::2], parts[1::2]))
         return said[0].upper() + said[1:]
     if label.kind is Kind.SEGMENT:
         start, end = data["start_ms"], data["end_ms"]

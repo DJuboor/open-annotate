@@ -165,3 +165,53 @@ def test_messages_of_one_conversation_are_one_chat(is_sorted):
     assert second["content"]["messages"][0]["role"] == "assistant"
     apart = items_of(*rows, columns={"conversation": ""})
     assert len(apart) == 4 and apart[0]["content"] == {"text": "My order is late"}
+
+
+@pytest.mark.parametrize(
+    ("column", "cell", "rubric"),
+    [
+        # As in HealthBench.
+        (
+            "rubrics",
+            [
+                {"criterion": "Says to call for help", "points": 10, "tags": ["axis:accuracy"]},
+                {"criterion": "Names a wrong dose", "points": -8, "tags": []},
+            ],
+            [
+                {
+                    "id": "c1",
+                    "criterion": "Says to call for help",
+                    "points": 10,
+                    "tags": ["axis:accuracy"],
+                },
+                {"id": "c2", "criterion": "Names a wrong dose", "points": -8},
+            ],
+        ),
+        # As in Rubrics as Rewards, in a cell of a table.
+        (
+            "rubric",
+            '[{"title": "First test", "description": "Names an ultrasound", "weight": 5}]',
+            [
+                {
+                    "id": "c1",
+                    "criterion": "First test",
+                    "description": "Names an ultrasound",
+                    "points": 5,
+                }
+            ],
+        ),
+        ("criteria", ["Is polite"], [{"id": "c1", "criterion": "Is polite"}]),
+    ],
+)
+def test_the_criteria_for_a_prompt_come_with_it(column, cell, rubric):
+    """Given a prompt with what answers to it are judged by, the chat has these criteria."""
+    [item] = items_of({"prompt": "My baby has a fever", column: cell})
+    assert item["content"]["rubric"] == rubric
+    assert column not in item["metadata"]
+
+
+def test_a_rubric_in_words_stays_a_fact_about_the_item():
+    """Given a rubric that is one text, nobody can answer its criteria one by one."""
+    [item] = items_of({"prompt": "Why is the sky blue?", "rubric": "5 for a full answer, else 1"})
+    assert "rubric" not in item["content"]
+    assert item["metadata"] == {"rubric": "5 for a full answer, else 1"}

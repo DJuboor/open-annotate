@@ -676,6 +676,29 @@ def test_messages_after_the_first_mistake_need_no_answer():
     assert left(True, False) == []
 
 
+async def test_responses_are_judged_by_the_criteria_of_their_item(world: World):
+    """Given a prompt with two criteria of its own and two responses, four answers are needed."""
+    met = {"id": "met", "title": "Does it?", "type": "boolean", "scope": "criterion"}
+    rubric = [
+        {"id": "c1", "criterion": "Greets back", "points": 2},
+        {"id": "c2", "criterion": "Is rude", "points": -5, "tags": ["axis:tone"]},
+    ]
+    ann = await world.person("annotator")
+    schema = {"questions": [met | {"required": True}]}
+    project = await world.project(ann, contents=(CHAT | {"rubric": rubric},), schema=schema)
+    space = await ann.post(f"/projects/{project.id}/next", {"stage": "annotate"})
+    assert space["item"]["content"]["rubric"] == rubric
+    url = f"/tasks/{space['task']['id']}/submit"
+    places = [f"responses/{r}/criteria/{c}" for c in ("c1", "c2") for r in "ab"]
+
+    some = [answer(True, "met", place) for place in places[:2]]
+    sent = await ann.post(url, {"base_version": space["work"]["version"], "upserts": some})
+    assert [p["field"] for p in sent["problems"]] == [f"met@{place}" for place in places[2:]]
+    rest = [answer(False, "met", place) for place in places[2:]]
+    sent = await ann.post(url, {"base_version": sent["version"], "upserts": rest})
+    assert sent["problems"] == []
+
+
 async def test_people_who_label_see_the_metadata_chosen_for_them(world: World):
     """Given a project that shows one field, annotators get that one and managers get them all."""
     ann, owner = await world.person("annotator"), await world.person("owner")

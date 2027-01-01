@@ -356,6 +356,9 @@ def targets_of(question: Question, content: dict[str, Any]) -> list[str | None]:
     asked at every turn with several answers, a question about messages about what the person
     wrote, and one about responses about every answer that is complete.
     """
+    if question.scope == "criterion":
+        judged = [f"responses/{r['id']}/" for r in content.get("responses") or []] or [""]
+        return [f"{part}criteria/{c['id']}" for c in content.get("rubric") or [] for part in judged]
     if (turns := content.get("turns")) is not None and question.scope != "context":
         return _targets_in_turns(question, turns)
     if question.scope == "item":

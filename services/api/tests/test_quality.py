@@ -456,6 +456,33 @@ async def test_a_rubric_is_reported_per_criterion_and_as_a_whole(world: World):
     assert 0.8 < rubric["alpha"] < 1
 
 
+async def test_criteria_of_their_own_count_together(world: World):
+    """Given two prompts with different criteria, agreement is over all of them together."""
+    met = {"type": "boolean", "id": "met", "title": "Met?", "scope": "criterion"}
+    chats = [
+        {
+            "messages": [{"role": "user", "content": f"Question {n}"}],
+            "responses": [{"id": "a", "content": "Hello"}],
+            "rubric": [{"id": f"c{i}", "criterion": f"Point {i}"} for i in range(n + 1)],
+        }
+        for n in (1, 2)
+    ]
+    ann, ben = await world.person("annotator", "Ann"), await world.person("annotator", "Ben")
+    boss = await world.person("manager", "Boss")
+    wanted = {"schema": {"questions": [met]}, "labels_per_item": 2}
+    project = await world.project(ann, ben, contents=tuple(chats), **wanted)
+    for person, last in ((ann, True), (ben, False)):
+        for n in (1, 2):
+            values = [i != 0 for i in range(n)] + [last]
+            places = [f"responses/a/criteria/c{i}" for i in range(n + 1)]
+            await label(
+                person, project, *(answer(v, "met", p) for v, p in zip(values, places, strict=True))
+            )
+    [row] = (await boss.get(f"/projects/{project.id}/quality"))["classes"]
+    assert row["agreement"] == pytest.approx(3 / 5)
+    assert row["alpha"] is not None and 0 < row["alpha"] < 1
+
+
 async def test_gold_results_and_scoring_again(world: World):
     """Given a gold answer that was wrong, scoring again corrects scores and daily totals."""
     ann, boss = await world.person("annotator", "Ann"), await world.person("manager", "Boss")

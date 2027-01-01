@@ -518,6 +518,12 @@ class _LabelStudio:
         question = self._questions.get(label.class_id)
         if question is None:
             return []
+        if question.scope == "criterion":
+            self._archive.leave_out(
+                "Left out: an answer about a criterion of one item. Label Studio asks the same"
+                " about all items"
+            )
+            return []
         value, target = label.data["value"], label.data.get("target")
         part = self._part(record, target)
         control = label.class_id
@@ -588,7 +594,7 @@ class _LabelStudio:
                 self._configure_question(root, question, control, name)
             elif modality is Modality.CHAT and question.scope == "message":
                 self._configure_question(root, question, control, name, perItem="true")
-            elif modality is Modality.CHAT:
+            elif modality is Modality.CHAT and question.scope != "criterion":
                 for part in parts[question.scope]:
                     self._configure_question(root, question, f"{control}__{part}", part)
         if self._schema.relations:

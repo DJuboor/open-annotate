@@ -454,6 +454,7 @@ _SCOPE_WORDS = {
     "item": "the whole item",
     "message": "each message",
     "response": "each response",
+    "criterion": "each criterion",
     "context": "each context document",
 }
 

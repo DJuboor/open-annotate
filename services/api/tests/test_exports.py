@@ -7,6 +7,7 @@ import uuid
 import zipfile
 from typing import Any
 
+import openpyxl
 import pytest
 from sqlalchemy import func, select, update
 
@@ -14,6 +15,8 @@ from openannotate_server import exports
 from openannotate_server.db import session
 from openannotate_server.exports import ExportOptions, split_of
 from openannotate_server.formats import FORMATS
+from openannotate_server.formats.base import ExportLabel
+from openannotate_server.labels import Kind, Modality
 from openannotate_server.models import (
     AuditEvent,
     Batch,
@@ -23,6 +26,7 @@ from openannotate_server.models import (
     Task,
     Webhook,
     WebhookDelivery,
+    new_id,
 )
 from openannotate_server.queue import Running
 from openannotate_server.voxels import Origin
@@ -578,6 +582,26 @@ FACTS: dict[str, dict[str, Any]] = {
         "origin": Origin(width=48, height=40, slices=6),
     },
 }
+
+
+@pytest.mark.parametrize(
+    "format_id", [f.id for f in FORMATS.values() if f.writer and Modality.CHAT in f.modalities]
+)
+def test_every_format_takes_answers_about_criteria(format_id: str):
+    """Given a response that was judged by the criteria of its prompt, no format fails."""
+    met = {"id": "met", "title": "Does it?", "type": "boolean", "scope": "criterion"}
+    chat = {
+        "messages": [{"role": "user", "content": "Hi"}],
+        "responses": [{"id": "a", "content": "Hello"}],
+        "rubric": [{"id": "c1", "criterion": "Greets back", "points": 2}],
+    }
+    about = {"value": True, "target": "responses/a/criteria/c1"}
+    label = ExportLabel(new_id(), "met", Kind.ANSWER, about)
+    written = write(format_id, {"questions": [met]}, record("chat", label, content=chat))
+    if format_id == "classification":
+        [sheet] = openpyxl.load_workbook(written.folder / "answers.xlsx").worksheets[:1]
+        said = {str(cell) for row in sheet.values for cell in row}
+        assert "Response A, criterion “Greets back”" in said
 
 
 @pytest.mark.parametrize("format_id", [f.id for f in FORMATS.values() if f.writer])

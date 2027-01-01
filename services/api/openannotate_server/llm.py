@@ -96,7 +96,7 @@ def build(
         q.id if target is None else f"{q.id}__{part_name(target, names)}": (q, target)
         for q in questions
         for target in targets_of(q, content)
-        if q.type not in ("ranking", "preference") or len(names) > 1
+        if q.scope != "criterion" and (q.type not in ("ranking", "preference") or len(names) > 1)
     }
     kind = MARKS.get(modality)
     parts = _parts(modality, content, names)

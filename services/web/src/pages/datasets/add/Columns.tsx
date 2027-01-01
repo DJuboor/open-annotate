@@ -16,6 +16,7 @@ const NAMES: Record<string, string> = {
   tools: "Tools the model could call",
   context: "Retrieved documents",
   reference: "Reference answer",
+  rubric: "Criteria for the responses",
   image: "Image",
   audio: "Audio",
   video: "Video",

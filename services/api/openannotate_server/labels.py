@@ -360,7 +360,8 @@ class Question(Strict):
     """Something an annotator answers, about the item or about each part of it.
 
     Scope decides how often the question is asked: once per item, or once for every message,
-    response or context document of a chat item.
+    response or context document of a chat item. With "criterion" it is asked for every criterion in
+    the rubric of the item, about each of its responses, or about the whole item when it has none.
     """
 
     id: Slug
@@ -368,7 +369,7 @@ class Question(Strict):
     type: Literal[
         "select", "multiselect", "boolean", "rating", "number", "text", "ranking", "preference"
     ]
-    scope: Literal["item", "message", "response", "context"] = "item"
+    scope: Literal["item", "message", "response", "context", "criterion"] = "item"
     options: list[Option] = []
     min: Number | None = None
     max: Number | None = Field(
@@ -398,7 +399,7 @@ class Question(Strict):
     def _is_consistent(self) -> Self:
         if self.type not in ("select", "multiselect"):
             self.options = []
-        if self.type != "text" or self.scope == "context":
+        if self.type != "text" or self.scope in ("context", "criterion"):
             self.rewrites = False
         if self.type not in ("rating", "number", "preference"):
             self.min = self.max = None
@@ -739,11 +740,12 @@ class Answer(Strict):
     """The answer to a question.
 
     target is the part the answer is about, "messages/2", "responses/a" or "context/0", and is
-    absent for questions about the whole item. In a conversation that somebody held with models
-    while labeling, "turns/0" is its first turn, for a comparison of the answers in it and for
-    questions about what the person wrote, and "turns/0/responses/a" is one of those answers. The
-    value depends on the question type: an
-    option id, a list of option ids, a boolean, a number or text; for a ranking, groups of
+    absent for questions about the whole item. "responses/a/criteria/c3" is a response and a
+    criterion of the rubric that came with the item, and "criteria/c3" the criterion for an item
+    without responses. In a conversation that somebody held with models while labeling, "turns/0" is
+    its first turn, for a comparison of the answers in it and for questions about what the person
+    wrote, and "turns/0/responses/a" is one of those answers. The value depends on the question
+    type: an option id, a list of option ids, a boolean, a number or text; for a ranking, groups of
     response ids from best to worst where a group holds ties; for a preference, a number that is
     below zero when the first response is better and above when the second is, up to 3 for much
     better.
@@ -955,6 +957,20 @@ class ContextDocument(BaseModel):
     url: str | None = None
 
 
+class Criterion(BaseModel):
+    """One thing that a good response to this item does, or that a bad one does."""
+
+    model_config = ConfigDict(extra="allow")
+
+    id: Slug
+    criterion: str = Field(min_length=1, description="What a response has to do to meet it")
+    description: str | None = None
+    points: Number = Field(
+        1, description="What a response gets for meeting it. Below zero, it loses them"
+    )
+    tags: list[str] = Field([], description="Criteria with the same first tag stand together")
+
+
 class TurnResponse(BaseModel):
     """What a model answered in a conversation that somebody held with it."""
 
@@ -996,12 +1012,14 @@ class ChatContent(BaseModel):
     responses: list[Response] = []
     context: list[ContextDocument] = []
     reference: str | None = None
+    rubric: list[Criterion] = Field([], description="By what the responses to it are judged")
 
     @model_validator(mode="after")
     def _has_something_to_label(self) -> Self:
         if not (self.messages or self.responses or self.context) and self.topic is None:
             raise ValueError("a chat item needs a topic, messages, responses or context")
-        ids = [r.id for r in self.responses]
-        if len(set(ids)) != len(ids):
-            raise ValueError("response ids must be unique")
+        for name, parts in (("response", self.responses), ("criterion", self.rubric)):
+            ids = [part.id for part in parts]
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"{name} ids must be unique")
         return self

@@ -20,6 +20,7 @@ import hashlib
 import io
 import json
 import lzma
+import math
 import re
 import tempfile
 import zipfile
@@ -89,6 +90,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "tools": ("tools",),
     "context": ("context", "contexts", "documents", "passages", "retrieved_contexts"),
     "reference": ("reference", "reference_answer", "ground_truth", "expected_output"),
+    "rubric": ("rubric", "rubrics", "criteria"),
     "image": ("image", "image_url", "image_path", "img", "picture", "photo"),
     "audio": ("audio", "audio_url", "audio_path", "speech", "recording"),
     "video": ("video", "video_url", "video_path", "videos"),
@@ -1208,6 +1210,9 @@ class Columns:
             chat["tools"] = tools
         if (reference := found.pop("reference", None)) is not None:
             chat["reference"] = as_text(reference)
+        if criteria := _criteria(found.get("rubric")):
+            del found["rubric"]
+            chat["rubric"] = criteria
         if "topic" in self._chosen:  # without being asked, it is only something known about it
             chat["topic"] = as_text(found.pop("topic", ""))
         return present(chat)
@@ -1377,6 +1382,48 @@ def _documents(value: Any) -> list[Record]:
         elif one not in (None, ""):
             found.append({"text": as_text(one)})
     return found
+
+
+def _criteria(value: Any) -> list[Record]:
+    """Return what responses are judged by, or nothing when the cell holds something else.
+
+    HealthBench has a criterion with points and tags. In Rubrics as Rewards it is a title with a
+    description and a weight.
+    """
+    found: list[Record] = []
+    listed = parsed(value)
+    for n, one in enumerate(listed if isinstance(listed, list) else [], 1):
+        about = {"criterion": one} if isinstance(one, str) else one
+        if not isinstance(about, dict):
+            return []
+        left = dict(about)
+        named = next((c for c in ("criterion", "title", "name", "description") if left.get(c)), "")
+        words = left.pop(named, None)
+        if not isinstance(words, str) or not words.strip():
+            return []
+        own, others = str(left.pop("id", "")), {c["id"] for c in found}
+        usable = re.fullmatch(r"[a-zA-Z0-9][\w.\-]{0,63}", own) and own not in others
+        criterion: Record = {"id": own if usable else f"c{n}", "criterion": words}
+        for name in ("points", "weight"):
+            if (points := _number(left.get(name))) is not None:
+                criterion["points"] = points
+                del left[name]
+                break
+        tags = left.pop("tags", None)
+        tags = [tags] if isinstance(tags, str) else tags
+        found.append(present(criterion | {"tags": [str(t) for t in tags or ()]} | left))
+    return found
+
+
+def _number(cell: Any) -> float | None:
+    """Return the number in a cell, also when it is written as text."""
+    try:
+        number = None if isinstance(cell, bool) else float(cell)
+    except (TypeError, ValueError):
+        return None
+    if number is None or not math.isfinite(number):
+        return None
+    return int(number) if number.is_integer() else number
 
 
 def _transcript(value: Any) -> list[Record]:
