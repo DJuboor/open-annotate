@@ -59,6 +59,23 @@ resource "aws_iam_role_policy_attachment" "model_server_shell" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+data "aws_iam_policy_document" "model_server" {
+  count = var.model_server ? 1 : 0
+
+  statement {
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [aws_secretsmanager_secret.generated["model-server-key"].arn]
+  }
+}
+
+resource "aws_iam_role_policy" "model_server" {
+  count = var.model_server ? 1 : 0
+
+  name   = "key"
+  role   = aws_iam_role.model_server[0].id
+  policy = data.aws_iam_policy_document.model_server[0].json
+}
+
 resource "aws_iam_instance_profile" "model_server" {
   count = var.model_server ? 1 : 0
 
@@ -81,7 +98,13 @@ resource "aws_instance" "model_server" {
     #!/bin/bash
     set -euo pipefail
     systemctl enable --now docker
+    # A new role takes some seconds until it may read.
+    until key=$(aws secretsmanager get-secret-value --region ${var.region} --output text \
+      --query SecretString --secret-id ${aws_secretsmanager_secret.generated["model-server-key"].name}); do
+      sleep 5
+    done
     docker run --detach --name models --restart always --gpus all \
+      --env OA_ML_DEVICE=cuda --env OA_ML_KEY="$key" \
       --publish 8090:8090 --volume models:/models ${var.model_server_image}
   SCRIPT
 
@@ -99,5 +122,9 @@ resource "aws_instance" "model_server" {
     ignore_changes = [ami] # a newer image must not replace a running server by itself
   }
 
-  depends_on = [aws_route.nat]
+  depends_on = [
+    aws_route.nat,
+    aws_iam_role_policy.model_server,
+    aws_secretsmanager_secret_version.generated,
+  ]
 }

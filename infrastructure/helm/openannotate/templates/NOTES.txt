@@ -13,9 +13,7 @@ Then reach it from this machine at http://localhost:8080 with:
 Open it before you tell others: the first visitor creates the administrator's account.
 {{- if .Values.models.enabled }}
 
-Connect the model server on the Models page, with this address:
-
-  http://{{ include "oa.name" . }}-models:8090
+The model server connects itself. Settings, Models shows how far its first download is.
 {{- end }}
 {{- if .Values.postgres.enabled }}
 

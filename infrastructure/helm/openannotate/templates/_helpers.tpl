@@ -19,6 +19,12 @@ helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 {{ .Values.existingSecret | default (include "oa.name" .) }}
 {{- end }}
 
+{{/* What the app and its model server both know. A Secret of your own can go without it. */}}
+{{- define "oa.modelKey" -}}
+valueFrom:
+  secretKeyRef: { name: {{ include "oa.secret" . }}, key: OA_ML_KEY, optional: true }
+{{- end }}
+
 {{- define "oa.serviceAccount" -}}
 {{- if .Values.serviceAccount.create }}{{ .Values.serviceAccount.name | default (include "oa.name" .) }}{{ else }}{{ .Values.serviceAccount.name | default "default" }}{{ end }}
 {{- end }}
@@ -127,6 +133,12 @@ env:
     value: {{ include "oa.singlePod" . | default "false" | quote }}
   - name: OA_WORKER_CONCURRENCY
     value: {{ .Values.worker.concurrency | quote }}
+  {{- if and .Values.models.enabled (not .Values.env.OA_MODEL_SERVER) }}
+  - name: OA_MODEL_SERVER
+    value: http://{{ include "oa.name" . }}-models:8090
+  - name: OA_MODEL_SERVER_KEY
+    {{- include "oa.modelKey" . | nindent 4 }}
+  {{- end }}
   # The networks of clusters. Trusting everybody would let clients invent their address.
   - name: FORWARDED_ALLOW_IPS
     value: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7

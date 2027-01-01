@@ -9,13 +9,17 @@ locals {
     # The load balancer adds the address of the client to what the client sent. Trusting everybody
     # would believe the client.
     FORWARDED_ALLOW_IPS = var.vpc_cidr
-  }, var.settings)
+    }, var.model_server ? {
+    OA_MODEL_SERVER = "http://${aws_instance.model_server[0].private_ip}:8090"
+  } : {}, var.settings)
 
   secrets = merge({
     DATABASE_URL      = aws_secretsmanager_secret.database_url.arn
     OA_SECRET_KEY     = aws_secretsmanager_secret.generated["secret-key"].arn
     OA_ADMIN_PASSWORD = aws_secretsmanager_secret.generated["admin-password"].arn
-  }, var.secret_settings)
+    }, var.model_server ? {
+    OA_MODEL_SERVER_KEY = aws_secretsmanager_secret.generated["model-server-key"].arn
+  } : {}, var.secret_settings)
 
   services = {
     web = {

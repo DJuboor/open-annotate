@@ -40,7 +40,7 @@ helm lint --strict openannotate "${production[@]}"
 passes trial 'kind: StatefulSet' 'type: Recreate' '!release-openannotate-worker' '!PodDisruptionBudget' \
   'claimName: release-openannotate-files' -- --set publicUrl=http://localhost:8080
 passes production 'release-openannotate-worker' 'maxUnavailable: 0' 'value: "s3://bucket"' 'PodDisruptionBudget' \
-  'name: mine, key: DATABASE_URL' '!StatefulSet' '!kind: Secret' '!claimName' -- "${production[@]}" --set web.replicas=3
+  'name: mine, key: DATABASE_URL' '!StatefulSet' '!kind: Secret' '!claimName' '!OA_MODEL_SERVER' -- "${production[@]}" --set web.replicas=3
 passes autoscaling 'kind: HorizontalPodAutoscaler' '!  replicas: ' -- "${production[@]}" \
   --set web.autoscaling.enabled=true,worker.autoscaling.enabled=true
 passes shared-volume 'ReadWriteMany' 'release-openannotate-worker' -- \
@@ -50,10 +50,13 @@ passes role 'eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/files' -
 passes ingress 'host: "labels.example.com"' 'secretName: certificate' 'proxy-body-size: "0"' -- \
   --set publicUrl=https://labels.example.com,ingress.enabled=true,ingress.tlsSecret=certificate
 passes models 'open-annotate-models:[0-9.]+-cuda$' 'nvidia.com/gpu: 1' 'containerPort: 8090' \
-  'value: "release-openannotate.labels.svc,"' -- --set models.enabled=true
+  'value: "release-openannotate.labels.svc,"' 'value: http://release-openannotate-models:8090' \
+  'name: release-openannotate, key: OA_ML_KEY, optional: true' '^  OA_ML_KEY: [A-Za-z0-9]{48}$' 'value: cuda' -- \
+  --set models.enabled=true
 passes models-with-own-storage 'value: "release-openannotate.labels.svc,minio"' 'name: OA_ML_OFFLINE' -- \
   --set models.enabled=true,models.env.OA_ML_ALLOWED_HOSTS=minio,models.env.OA_ML_OFFLINE=true
-passes models-without-gpu 'open-annotate-models:[0-9.]+$' '!nvidia.com/gpu: ' -- --set models.enabled=true,models.gpu=0,models.tolerations=null
+passes models-without-gpu 'open-annotate-models:[0-9.]+$' '!nvidia.com/gpu: ' '!value: cuda' -- --set models.enabled=true,models.gpu=0,models.tolerations=null
+passes models-with-own-secret 'name: mine, key: OA_ML_KEY, optional: true' -- "${production[@]}" --set models.enabled=true
 
 refused local-files-twice 'web.replicas asks for several pods.*storage.url' --set web.replicas=2
 refused local-files-scaled 'web.autoscaling and worker.autoscaling' \

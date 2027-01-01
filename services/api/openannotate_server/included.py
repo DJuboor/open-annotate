@@ -84,8 +84,11 @@ async def _connect(wanted: Included) -> None:
             had = org.settings.get("included_models", [])
             org.settings = org.settings | {"included_models": [*had, wanted.id]}
             mine = [m for m in models if m.org_id == org.id]
-            if any(_is_same(m, wanted) for m in mine):
-                continue  # a person was faster, and looks after it
+            if same := [m for m in mine if _is_same(m, wanted)]:
+                for model in same:  # a person was faster, and looks after it
+                    if wanted.key and not model.secret:  # the server may ask for one since then
+                        model.secret = encrypt(wanted.key)
+                continue
             model = ModelConnection(
                 id=new_id(),
                 org_id=org.id,

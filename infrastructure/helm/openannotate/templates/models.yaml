@@ -47,6 +47,14 @@ spec:
             # Files come from the app, which has a private address here, unless a bucket holds them.
             - name: OA_ML_ALLOWED_HOSTS
               value: {{ printf "%s.%s.svc,%s" (include "oa.name" $) $.Release.Namespace (.env.OA_ML_ALLOWED_HOSTS | default "") | quote }}
+            {{- if not .env.OA_ML_KEY }}
+            - name: OA_ML_KEY
+              {{- include "oa.modelKey" $ | nindent 14 }}
+            {{- end }}
+            {{- if and (gt (int .gpu) 0) (not .env.OA_ML_DEVICE) }}
+            - name: OA_ML_DEVICE # stop with a reason, where it would run on the processor unnoticed
+              value: cuda
+            {{- end }}
             {{- range $key, $value := omit .env "OA_ML_ALLOWED_HOSTS" }}
             - name: {{ $key }}
               value: {{ $value | quote }}

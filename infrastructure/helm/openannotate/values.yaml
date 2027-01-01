@@ -98,7 +98,7 @@ postgres:
     requests: { cpu: 500m, memory: 2Gi }
     limits: { memory: 4Gi }
 
-# The model server that suggests labels. Connect its address on the Models page of the app.
+# The model server that suggests labels. The app connects it by itself.
 models:
   enabled: false
   image: "" # that of the app with -models added, for the hardware chosen here

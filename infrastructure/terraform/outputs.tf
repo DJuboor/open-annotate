@@ -24,6 +24,6 @@ output "alarm_topic" {
 }
 
 output "model_server_url" {
-  description = "The address to connect on the Models page of the app."
+  description = "Where the model server is. The app connects it by itself."
   value       = var.model_server ? "http://${aws_instance.model_server[0].private_ip}:8090" : null
 }

@@ -153,7 +153,7 @@ async def test_a_server_that_moved_is_found_again(world: World, settings):
 
 
 async def test_one_that_a_person_connected_is_not_connected_twice(world: World, settings):
-    """Given a server that somebody connected before it was in the settings, nothing is added."""
+    """Given a server that somebody connected before the settings named it, it only gets the key."""
     owner = await world.person("owner")
     server = Server()
     async with serve(server) as url:
@@ -161,12 +161,13 @@ async def test_one_that_a_person_connected_is_not_connected_twice(world: World, 
         mine = await owner.post(f"/orgs/{world.org.id}/models", body, expect=201)
         said = await owner.post(f"/models/{mine['id']}/check")
         assert said["error"] == "It is downloading its models, 2.1 of 3.6 GB"
-        settings(OA_MODEL_SERVER=url)
+        settings(OA_MODEL_SERVER=url, OA_MODEL_SERVER_KEY="made-by-the-chart")
         server.downloading = None
         await included.connect_included()
         [model] = await _models(owner, world)
     assert (model["name"], model["included"]) == ("Mine", False)
     assert model["capabilities"] and model["downloading"] is None
+    assert "Bearer made-by-the-chart" in server.keys
 
 
 async def test_a_language_model_is_found_by_its_address(world: World, settings):

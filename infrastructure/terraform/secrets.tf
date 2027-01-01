@@ -2,11 +2,13 @@
 # they are in neither the state nor the plan. Raising a version makes a new one.
 
 locals {
-  generated = {
+  generated = merge({
     database-password = "The password of the database"
     secret-key        = "Signs links and encrypts stored credentials. Losing it means entering those again"
     admin-password    = "The first password of ${var.admin_email}"
-  }
+    }, var.model_server ? {
+    model-server-key = "What the app shows the model server"
+  } : {})
 }
 
 ephemeral "random_password" "generated" {

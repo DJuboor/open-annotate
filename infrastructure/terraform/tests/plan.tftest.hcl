@@ -101,6 +101,10 @@ run "large_with_everything" {
     condition     = strcontains(aws_instance.model_server[0].user_data, var.model_server_image)
     error_message = "The instance starts the model server."
   }
+  assert {
+    condition     = strcontains(aws_instance.model_server[0].user_data, "openannotate/model-server-key") && contains(keys(aws_secretsmanager_secret.generated), "model-server-key")
+    error_message = "The model server and the app have a key that was made for them."
+  }
 }
 
 run "certificate_or_zone_is_required" {

@@ -2,7 +2,7 @@
 
 Creates a network, an encrypted Postgres (RDS), a bucket, a load balancer with TLS, containers for
 web and worker on Fargate, generated passwords, logs and alarms. With `model_server = true`, also
-an instance with a GPU.
+an instance with a GPU, whose models the app connects by itself.
 
 | Size | Web | Worker | Database | If a zone fails |
 |---|---|---|---|---|
