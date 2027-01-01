@@ -27,14 +27,35 @@ sam2.1-hiera-large:
   size_mb: 898
   files: [config.json, model.safetensors]
 
-mm-grounding-dino-tiny:
+llmdet-tiny:
   role: detect
   default: true
+  license: Apache-2.0
+  source: iSEE-Laboratory/llmdet_tiny
+  revision: d05199165a19320a9236396e20fca0a5e065189c
+  size_mb: 692
+  files: &detector
+    - config.json
+    - model.safetensors
+    - vocab.txt
+    - tokenizer_config.json
+    - special_tokens_map.json
+
+llmdet-large:
+  role: detect
+  license: Apache-2.0
+  source: iSEE-Laboratory/llmdet_large
+  revision: bec37f296f05b22f6c6b39bc05a6c611239f4e31
+  size_mb: 1376
+  files: *detector
+
+mm-grounding-dino-tiny:
+  role: detect
   license: Apache-2.0
   source: openmmlab-community/mm_grounding_dino_tiny_o365v1_goldg_v3det
   revision: ef2053aa1e0cc9d9cee1df31ca919ee9aae4fc8e
   size_mb: 692
-  files: [config.json, model.safetensors, vocab.txt, tokenizer_config.json, special_tokens_map.json]
+  files: *detector
 
 siglip2-base-patch16-224:
   role: embed

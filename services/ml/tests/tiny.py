@@ -18,7 +18,7 @@ def save_all(models_dir: Path) -> None:
     folders = {name: m.folder(Settings(models_dir=models_dir)) for name, m in all_models().items()}
     sam().save_pretrained(folders["sam2.1-hiera-tiny"])
     for part in detector():
-        part.save_pretrained(folders["mm-grounding-dino-tiny"])
+        part.save_pretrained(folders["llmdet-tiny"])
     for part in embedder():
         part.save_pretrained(folders["siglip2-base-patch16-224"])
     for part in whisper():

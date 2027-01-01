@@ -46,7 +46,9 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | `OA_ML_SEGMENT` | **sam2.1-hiera-tiny** | Apache-2.0 | 156 MB | `segment` and `track`: masks and polygons from points or a box, followed through a video |
 | | sam2.1-hiera-base-plus | Apache-2.0 | 324 MB | |
 | | sam2.1-hiera-large | Apache-2.0 | 898 MB | |
-| `OA_ML_DETECT` | **mm-grounding-dino-tiny** | Apache-2.0 | 692 MB | `detect`: boxes from class names, masks and polygons with the model above |
+| `OA_ML_DETECT` | **llmdet-tiny** | Apache-2.0 | 692 MB | `detect`: boxes from class names, masks and polygons with the model above |
+| | llmdet-large | Apache-2.0 | 1.4 GB | |
+| | mm-grounding-dino-tiny | Apache-2.0 | 692 MB | |
 | `OA_ML_EMBED` | **siglip2-base-patch16-224** | Apache-2.0 | 1.5 GB | `embed`: 768 numbers for an image or a text |
 | `OA_ML_TRANSCRIBE` | **whisper-small** | Apache-2.0 | 972 MB | `transcribe`: speech of any length, in segments |
 | | whisper-large-v3-turbo | MIT | 1.6 GB | |
@@ -56,7 +58,27 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 
 **Bold** is the default. Set a role to another name, or to `off`.
 
-Detectors compared on 60 random COCO val2017 images, with all 80 class names:
+LLMDet tiny is the default because it leaves people the least to do of the models that answer in about
+a second on a Mac. It has the size and speed of MM Grounding DINO tiny, the default before. On 100
+pictures with 602 objects of COCO and LVIS, asked for 4 to 10 names each, at confidence 0.3:
+
+| | Found | Right | Work left | For rarer things (LVIS) | Seconds on a busy M1 Max |
+|---|---|---|---|---|---|
+| LLMDet large | 72% | 67% | **41** | **55** | 4.2 |
+| **LLMDet tiny** | 70% | 65% | 44 | 63 | 1.1 |
+| MM Grounding DINO tiny | 63% | 68% | 48 | 74 | 1.4 |
+| Falcon Perception, at confidence 0.5 | 63% | 65% | 52 | 70 | |
+
+Work left is what is to draw, to correct and to remove, where 100 is drawing everything by hand.
+Correcting a box counts as half of drawing one, removing one as a fifth. With other pictures, LLMDet
+tiny could leave between 9 less and 2 more than MM Grounding DINO tiny, and LLMDet large between 7 less
+and as much as LLMDet tiny. The large one took up to 14 GB of memory on that Mac. Choose it with
+`OA_ML_DETECT=llmdet-large` if you have a card for it.
+
+[Find the rest](../../docs/models.md#find-the-rest) was as good with both tiny models: with the name of
+the class, 67% and 66% of 218 others were found and 65% were right.
+
+An earlier comparison on 60 random COCO val2017 images, with all 80 class names:
 
 | | mAP | AP50 | Recall at confidence 0.3 |
 |---|---|---|---|
