@@ -161,7 +161,7 @@ class ModelServer:
                     interactive=self.runtime.is_quick("names", expected=True),
                     model=self._models["names"].name,
                     license=self._models["names"].license,
-                    at_once=self._at_once("names"),
+                    at_once=16,  # short texts are read together
                 )
             )
         return found + (self.trainer.capabilities(can_outline) if self.trainer else [])

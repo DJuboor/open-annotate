@@ -22,12 +22,12 @@ def classes(*names):
     [
         ("Zoë met\n👩‍👧 Åsa-Maria.", ["Zoë", "met", "👩", "\u200d", "👧", "Åsa-Maria", "."]),
         ("苹果公司CEO库克", ["苹", "果", "公", "司", "CEO", "库", "克"]),
-        ("ที่กรุง", ["ที่", "ก", "รุ", "ง"]),
+        ("เขาไปกรุงเทพฯ วันที่ 3", ["เขาไปกรุงเทพฯ", "วันที่", "3"]),
         ("التقى الرئيس", ["التقى", "الرئيس"]),
     ],
 )
 def test_names_can_begin_at_words_or_at_letters_where_no_spaces_are_written(text, words):
-    """Given a text, its words are where they stand in code points, and letters keep their marks."""
+    """Given a text, its words are where they stand in code points."""
     found = list(words_in(text, lower=False))
     assert [word for word, _, _ in found] == words
     assert all(text[start:end] == word for word, start, end in found)
@@ -43,6 +43,8 @@ def test_long_texts_are_read_in_pieces_that_end_with_a_sentence(monkeypatch):
     assert all(a < start <= end for (a, end), (start, _) in pairwise(pieces))
     assert text[slice(*pieces[0])].endswith("four.") and text[pieces[1][0] :].startswith("One")
     assert list(pieces_of(" \n")) == []
+    long = ("ก" * 150 + " ") * 9
+    assert all(end - start <= entities._MOST_LETTERS for start, end in pieces_of(long * 9))
 
 
 def test_a_name_counts_once():

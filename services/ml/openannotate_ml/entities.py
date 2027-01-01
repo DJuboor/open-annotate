@@ -18,22 +18,19 @@ from gliner2.processing.word_splitter import WhitespaceTokenSplitter
 from openannotate_ml.protocol import ItemRef
 from openannotate_ml.runtime import Runtime, Together
 
-# Languages that write without spaces: Thai, Lao, Burmese, Khmer, Chinese and Japanese. There a name
-# can begin at any letter. What follows a letter above or below it belongs to it.
-_LETTERS = (
-    "\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff"
-    "\U00020000-\U0003ffff"
-)
+# Chinese and Japanese, which write without spaces. There a name can begin at any letter. Thai has
+# spaces between phrases: with those as its words the model finds most, and single letters it cannot
+# read.
+_LETTERS = "\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
 _HAS_LETTERS = re.compile(f"[{_LETTERS}]")
-_MARKS = (  # above, below and after a letter
-    "\u0e31\u0e34-\u0e3a\u0e47-\u0e4e\u0eb1\u0eb4-\u0ebc\u0ec8-\u0ecd\u102b-\u103e\u17b4-\u17d3"
-)
-_LETTER = re.compile(f"[{_LETTERS}][{_MARKS}]*|[^{_LETTERS}]+")
+_LETTER = re.compile(f"[{_LETTERS}]|[^{_LETTERS}]+")
 _END = re.compile(r"(?<=[.!?؟।။។…])[\"'”)\]]*\s+|(?<=[。\uff01\uff1f])[”」』]*|\n\s*")
 
 _BY_SPACES = WhitespaceTokenSplitter()
 _MOST_WORDS = 256  # in a piece of a text
+_MOST_LETTERS = 3000  # the same, for languages whose words are long
 _OVERLAP = 48  # words of a piece that the next one reads again
+_IN_LINE = 32  # pieces that wait at once, so that a long text lets others through
 
 
 @dataclass(frozen=True)
@@ -84,7 +81,12 @@ class NameFinder:
         names do not overlap: the surest counts, also where two pieces of a text read it.
         """
         pieces = [(n, *piece) for n, text in enumerate(texts) for piece in pieces_of(text)]
-        said = self._read([_Asked(texts[n][a:b], tuple(wanted)) for n, a, b in pieces])
+        asked = [_Asked(texts[n][a:b], tuple(wanted)) for n, a, b in pieces]
+        said = [
+            mentions
+            for first in range(0, len(asked), _IN_LINE)
+            for mentions in self._read(asked[first : first + _IN_LINE])
+        ]
         found: list[list[Mention]] = [[] for _ in texts]
         for (n, begin, _), mentions in zip(pieces, said, strict=True):
             found[n] += [
@@ -169,12 +171,14 @@ def pieces_of(text: str) -> Iterator[tuple[int, int]]:
     begins = sorted({0, *(bisect_left(words, (m.end(), 0)) for m in _END.finditer(text))})
     first = 0
     while first < len(words):
-        last = first + _MOST_WORDS
+        most = bisect_right(words, words[first][0] + _MOST_LETTERS, first + 1, key=lambda w: w[1])
+        last = min(first + _MOST_WORDS, most)
         if last >= len(words):
             yield words[first][0], words[-1][1]
             return
         sentence = begins[bisect_right(begins, last) - 1]
-        cut = sentence if sentence > first + _MOST_WORDS // 2 else last
+        cut = sentence if sentence > (first + last) // 2 else last
+        overlap = _OVERLAP * (last - first) // _MOST_WORDS
         yield words[first][0], words[cut - 1][1]
-        again = begins[bisect_left(begins, cut - _OVERLAP)] if sentence == cut else 0
-        first = again or cut - _OVERLAP
+        again = begins[bisect_left(begins, cut - overlap)] if sentence == cut else 0
+        first = again or cut - overlap
