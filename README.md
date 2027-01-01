@@ -4,8 +4,8 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-2563EB.svg)](LICENSE)
 
 **Open-source data labeling that you host yourself**: images, video, medical scans, time series,
-text, chats and agent runs, audio, documents and point clouds. Review, agreement, single sign-on and
-the audit log are included, because there is no other edition.
+robot episodes, text, chats and agent runs, audio, documents and point clouds. Review, agreement,
+single sign-on and the audit log are included, because there is no other edition.
 
 **[Open the demo](https://openannotate.org/demo)**: the whole app with an invented team at work. It
 runs in your browser, without an account.
@@ -48,6 +48,17 @@ Kubernetes and on AWS: [all ways to run it](infrastructure/README.md).
   the others like it ([how good that is](docs/models.md#find-the-rest)).
 - **What you draw in a video follows its object by itself**, several at once, in your browser and
   without another server. You only correct it ([how](docs/labeling/video.md#what-you-draw-is-followed)).
+- **Say what to look for, then check what was found.** Type "traffic cone" for photos or "drug" for
+  texts, see what a model marks in 50 of them, and let it go through the whole project. What it found
+  in pictures comes up on one page, object by object, the least sure first
+  ([how](docs/models.md#try-which-words-a-model-understands)).
+- **Models label first, on your own machines.** `just up --models` starts some that find objects and
+  names by words, write down who says what with the time of each word, and outline what you click.
+  More are a setting away: organs in CT and MR, scanned pages with their tables and formulas, the
+  calls of 11,709 kinds of animals. Heartbeats are found without any of them
+  ([which, and how good they are](docs/models.md#which-model-for-what)).
+- **Agreement as a paper needs it**: beyond chance, for everything people mark, with the range it may
+  lie in, and all of it in one file ([how](docs/projects.md#where-people-disagree)).
 - **It stays fast.** On one laptop, 500 simulated people worked in a project of a million images. 99
   of 100 saves took 17 ms or less, and the next image came within 19 ms
   ([load test](bench/README.md#load-test)).
@@ -75,13 +86,14 @@ Kubernetes and on AWS: [all ways to run it](infrastructure/README.md).
 | **Images** | Boxes (also rotated), polygons, lines, keypoints, masks, outlines from a click. Mosaics from drones and slides of a microscope with billions of pixels, like a map, measured in meters or micrometers |
 | **Video** | The same shapes as tracks that follow their object by themselves, moments in time, and clips compared side by side |
 | **Text** | Spans, relations between them, and which mentions are the same thing |
-| **Chats and agent runs** | Ratings, preferences, rankings and rubrics, for the whole run or for each step, and marked passages. Responses can be videos |
+| **Chats and agent runs** | Ratings, preferences and rankings, for the whole run or for each step, and marked passages. A rubric for each prompt: people or a model write what a good answer has to do, and others grade by it. Responses can be videos |
 | **Conversations with models** | People write, one or more models answer, and people say which answer is better or write one. Out come pairs and conversations to train on |
-| **Audio** | Segments with speakers and transcripts, with a wave for each microphone |
-| **Time series** | Stretches and moments on all channels or some, for sensors and ECGs. Mark one, and everything that looks like it is found |
-| **Documents** | Boxes, polygons and lines on PDF pages |
-| **Point clouds** | Cuboids, in one scan or followed through a drive, with the pictures of its cameras beside it |
-| **Medical images** | Organs and lesions through the slices of CT and MR, filled in between those you draw, with sizes in millimeters. X-ray, mammography, ultrasound |
+| **Audio** | Segments with speakers, transcripts and the time of each word, with a wave for each microphone. Sentences, words and sounds below each other with pitch and formants, for linguists. Boxes in time and frequency, for birds, bats and whales |
+| **Time series** | Stretches and moments on all channels or some, for sensors, ECGs and nights of sleep, with the filters and scales that your field uses. Mark one, and everything that looks like it is found |
+| **Robot episodes** | Cameras and joints side by side, cut into named steps, and whether it worked. LeRobot datasets go in and come back with your labels |
+| **Documents** | Boxes, polygons and lines on PDF pages and scans, tables with their rows, columns and merged cells, and whole pages as Markdown |
+| **Point clouds** | Cuboids, in one scan or followed through a drive, with the pictures of its cameras beside it. nuScenes goes in and out |
+| **Medical images** | Organs and lesions through the slices of CT and MR, filled in between those you draw, with sizes in millimeters, and several scans of a patient side by side. X-ray, mammography, ultrasound |
 
 Questions with fixed or free answers work on all of them. How to do it fast, with every key:
 [Labeling](docs/labeling.md).
@@ -107,8 +119,8 @@ Questions with fixed or free answers work on all of them. How to do it fast, wit
 | **Training** | One click makes a detector from your boxes and outlines, on your own machine: it labels the rest, answers your programs, and is yours to download ([Models](docs/models.md#train-a-model-on-your-labels)) |
 | **Which model is better** | People compare your models blind while they talk with them, and you see which one they prefer and how sure that is ([Projects](docs/projects.md#conversations-with-models)) |
 | **First pass** | A model finishes the answers it is sure of, but only after it was measured against people on your data |
-| **Data** | Folders, tables, buckets, the Hugging Face Hub, agent traces; search by meaning; 49 formats ([Data](docs/data.md)) |
-| **Moving in** | Label Studio, CVAT, Labelbox, SageMaker Ground Truth, Argilla, Roboflow, doccano, Prodigy, LabelMe, VIA, COCO, YOLO, VOC, masks, tables, a folder for each class ([Moving](docs/moving.md)) |
+| **Data** | Folders, tables, buckets, the Hugging Face Hub, agent traces; search by meaning; 63 formats ([Data](docs/data.md)) |
+| **Moving in** | Label Studio, CVAT, Labelbox, SageMaker Ground Truth, Argilla, Roboflow, doccano, Prodigy, LabelMe, VIA, ELAN, Praat, Raven, COCO, YOLO, VOC, masks, tables, a folder for each class ([Moving](docs/moving.md)) |
 | **Organization** | Roles, OpenID Connect and SAML, second factor, audit log ([Administration](docs/administration.md)) |
 | **Automation** | REST API, webhooks, Python SDK, command line, MCP server for agents ([API](docs/api.md)) |
 
