@@ -76,6 +76,7 @@ export default function DocumentEditor() {
   const steps = useMemo(() => stepsOf(links), [links]);
   const unlinked = useUnlinked();
   const drawn = useRef<(() => void) | null>(null);
+  const tableDrawn = useRef<(id: string) => void>(() => {});
 
   const [first] = useState(() => Math.max(0, readPlace("page") - 1));
   useEffect(() => {
@@ -93,7 +94,10 @@ export default function DocumentEditor() {
         if (gone) return pages.close();
         viewer = new Viewer(board, pages, first);
         board.tools.set("box", new WordTool(viewer, (id) => setChecking({ id, all: false })));
-        board.tools.set("table", new BoxTool(board, viewer.tableIn));
+        board.tools.set(
+          "table",
+          new BoxTool(board, viewer.tableIn, (id) => tableDrawn.current(id)),
+        );
         if (type) {
           board.tools.set("order", new OrderTool(board, type));
           board.unlinked.add(type.id);
@@ -177,8 +181,7 @@ export default function DocumentEditor() {
   );
   const fill = () =>
     session.change((draft) => {
-      for (const { label, field, text } of empty)
-        draft.put({ ...label, attributes: { ...label.attributes, [field]: text } });
+      for (const { filled } of empty) draft.put(filled());
     });
   const step = (by: 1 | -1) => {
     if (!viewer || !list.length) return;
@@ -198,6 +201,7 @@ export default function DocumentEditor() {
   }, [checking, checked, stopChecking]);
 
   const reader = usePageReader(viewer);
+  tableDrawn.current = reader.readDrawn;
   const small = useSmall();
   // The text of a document makes sense where its blocks are labeled, and not for fields of a form.
   const hasText = Object.keys(roles ?? {}).length > 0;
@@ -231,14 +235,14 @@ export default function DocumentEditor() {
     (label) => viewer?.open(label),
     () => !!board?.takesEnter,
   );
-  const table = useTable(board);
+  const { cells, label: table } = useTable(board);
   const about = (
     <Inspector
       onRight={onRight}
       rightKeys={readable.length ? null : undefined} // it checks the texts
       belowList={!small}
       details={(label) =>
-        viewer && <Reading label={label} viewer={viewer} onRead={reader?.readAgain ?? null} />
+        viewer && <Reading label={label} viewer={viewer} onRead={reader.again(label)} />
       }
     />
   );
@@ -364,12 +368,23 @@ export default function DocumentEditor() {
         )
       }
       bottom={
-        board && viewer && table && <TableDock key={table.label.id} board={board} {...table} />
+        board &&
+        cells &&
+        viewer &&
+        table && (
+          <TableDock
+            key={table.id}
+            board={board}
+            cells={cells}
+            label={table}
+            isBeingRead={reader.reading.has(table.id)}
+          />
+        )
       }
       panel={
         <>
           {small && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions place={() => ({ page })} finder={reader} />
+          <Suggestions place={() => ({ page })} finder={reader.finder} />
           <Compare />
           <ItemQuestions />
           {!small && <Classes />}
@@ -380,7 +395,8 @@ export default function DocumentEditor() {
             describe={(label) => viewer && describe(viewer, label, classes.get(label.class_id))}
             note={
               empty.length > 0 &&
-              !reader?.isBusy && (
+              !reader.finder?.isBusy &&
+              !reader.reading.size && (
                 <>
                   <span className="flex-1">{plural(empty.length, "label")} without text</span>
                   <TextButton onClick={fill}>Fill in from the page</TextButton>
@@ -438,23 +454,25 @@ export default function DocumentEditor() {
             <Spinner className="absolute top-3 left-3 text-ink-3" />
           )}
           {failed && item.state !== "failed" && <NotLoaded>{failed}</NotLoaded>}
-          {viewer && isOut && small && !checking && (
+          {viewer && cells && isOut && small && !checking && (
             <OutcomeView
               viewer={viewer}
+              cells={cells}
               page={page}
               labels={list}
-              reading={reader?.reading}
+              reading={reader.reading}
               onClose={toggleText}
               className="absolute inset-0 z-40"
             />
           )}
         </div>
-        {viewer && isOut && !small && (
+        {viewer && cells && isOut && !small && (
           <OutcomeView
             viewer={viewer}
+            cells={cells}
             page={page}
             labels={list}
-            reading={reader?.reading}
+            reading={reader.reading}
             onClose={toggleText}
             className="w-1/2 border-l"
           />

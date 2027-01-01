@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Label, LabelSchema } from "../types";
-import { flow, itemsIn, outcomeOf, runsIn, tableIn, whole, withCell } from "./outcome";
+import { flow, itemsIn, outcomeOf, rowsIn, runsIn, tableIn, whole, withCell } from "./outcome";
 import examples from "./paragraphs.json";
 
 const attributes = [{ id: "text", name: "Text", type: "text" }];
@@ -60,6 +60,24 @@ describe("outcome", () => {
       { number: 1, text: "by ear" },
       { number: 2, text: "by eye" },
     ]);
+  });
+
+  it("shows the rows of a table label, and nothing of one that nobody has divided", () => {
+    const table = (cells: object[], row_lines: number[] = []) => {
+      const data = { page: 0, x: 0, y: 0, w: 9, h: 9, row_lines, cells };
+      return rowsIn(made([{ ...block("a", ""), kind: "table", data } as never], []).loose[0]!);
+    };
+    const title = { row: 0, column: 0, column_span: 2, header: "column", text: "Birds" };
+    const cells = [title, { row: 1, column: 0, text: "1" }, { row: 1, column: 1, text: null }];
+    const plain = { wide: 1, high: 1, isHeader: false };
+    expect(table(cells, [4])).toEqual([
+      [{ text: "Birds", wide: 2, high: 1, isHeader: true, at: { row: 0, column: 0 } }],
+      [
+        { ...plain, text: "1", at: { row: 1, column: 0 } },
+        { ...plain, text: "", at: { row: 1, column: 1 } },
+      ],
+    ]);
+    expect(table([{ row: 0, column: 0, text: null }])).toBeNull();
   });
 
   it("changes one cell of a table and nothing else", () => {

@@ -1,6 +1,8 @@
 /**
  * Having a model read the page that is open: first the blocks and how they follow each other, which
- * takes a moment, and then, a few at a time, what is written in those that have no text yet.
+ * takes a moment, and then, a few at a time, what is written in those that have no text yet. Tables
+ * have the rows and columns that the browser proposes until the model has read them, also those
+ * that somebody draws.
  */
 import { useEffect, useRef, useState } from "react";
 import { http, type Schemas } from "@/api/client";
@@ -10,7 +12,8 @@ import { useClasses, useEditor, useSession } from "../context";
 import type { Finder } from "../panels/FindAll";
 import { useModels } from "../panels/Suggestions";
 import { placeTaken } from "../panels/suggest";
-import { isSuggestion, type Label, type LabelSchema, type Labels, newId } from "../types";
+import { isBlank } from "../table/grid";
+import { isSuggestion, type Label, type Labels, newId } from "../types";
 import { boundsOf, pageOf } from "./layout";
 import { follow, linksOf, orderRelation, stepsOf } from "./order";
 import type { FoundWord } from "./pages";
@@ -77,28 +80,39 @@ export function around(labels: Labels, type: string, page: number) {
 export const goesOn = (before: string, after: string): boolean =>
   !!before.trim() && !/[.!?:;][^\p{L}\p{N}]*$/u.test(before) && /^\s*\p{Ll}/u.test(after);
 
-export interface PageReader extends Finder {
-  /** Labels whose text a model is reading now. */
+export interface PageReader {
+  /** Takes the open page apart. Null without such a model, or where nobody labels what it finds. */
+  finder: Finder | null;
+  /** Labels that a model is reading now. */
   reading: ReadonlySet<string>;
   /** Reads what is in one label again. Null without a model that can. */
-  readAgain: ((label: Label) => void) | null;
+  again: (label: Label) => (() => void) | null;
+  /** Reads a table that somebody has just drawn. */
+  readDrawn: (id: string) => void;
 }
 
-/** null where no connected model can do it, or the project is not about the blocks of pages. */
-export function usePageReader(viewer: Viewer | null): PageReader | null {
+export function usePageReader(viewer: Viewer | null): PageReader {
   const session = useSession();
   const models = useModels();
   const classes = useClasses();
-  const { task, block_roles: roles } = useEditor((s) => s.workspace);
-  const [doing, setDoing] = useState<{ done: number; of: number } | "looking" | null>(null);
+  const { task, block_roles: roles, label_schema: schema } = useEditor((s) => s.workspace);
+  const [doing, setDoing] = useState<
+    { done: number; of: number; what: "text" | "table" | "block" } | "looking" | null
+  >(null);
   const [reading, setReading] = useState<ReadonlySet<string>>(new Set());
   const [message, setMessage] = useState<Finder["message"]>(null);
   const asking = useRef<AbortController | null>(null);
+  /** Tables that were drawn while a model read something else, as they were then. */
+  const waiting = useRef<Label[]>([]);
   useEffect(() => () => asking.current?.abort(), []);
 
   const finder = ableTo(models, "layout");
   const reader = ableTo(models, "read");
-  if (!viewer || !finder || !Object.keys(roles ?? {}).length) return null;
+  const readsTables = !!reader?.capabilities.some(
+    (c) => c.task === "read" && c.kinds?.includes("table"),
+  );
+  const isAboutPages = Object.keys(roles ?? {}).length > 0;
+  const hasTables = !!schema.classes?.some((c) => c.kinds.includes("table"));
 
   const params = { path: { task_id: task.id } };
   const ask = async (body: Omit<Schemas["PredictIn"], "prompt">, signal: AbortSignal, page = 0) => {
@@ -110,50 +124,72 @@ export function usePageReader(viewer: Viewer | null): PageReader | null {
     return data!.annotations as unknown as Label[];
   };
   const fieldOf = (label: Label) => textFieldOf(classes.get(label.class_id), label);
+  /** Whether the model can read what is in a label. It does not read tables that are turned. */
+  const canRead = (label: Label): boolean =>
+    label.kind === "table" ? readsTables && !label.data.r : !!reader && !!fieldOf(label);
   const textOf = (id: string): string => {
     const label = session.state.labels.get(id);
     const field = label && fieldOf(label);
     return String((field && label.attributes[field.id]) ?? "");
   };
 
-  /** Has the texts of labels read. What somebody typed meanwhile stays. */
-  const readTexts = async (labels: readonly Label[], signal: AbortSignal, again = false) => {
-    if (!reader || !labels.length) return;
-    setReading(new Set(labels.map((l) => l.id)));
+  /** Has what is in labels read. What somebody typed or changed meanwhile stays. */
+  const readTexts = async (wanted: readonly Label[], signal: AbortSignal, again = false) => {
+    const all = wanted.filter(canRead);
+    if (!reader || !all.length) return;
+    // A table takes as long as many texts, so they come last and one by one.
+    const isTable = (l: Label) => l.kind === "table";
+    const [texts, tables] = [all.filter((l) => !isTable(l)), all.filter(isTable)];
+    const parts: Label[][] = [];
+    for (let at = 0; at < texts.length; at += TOGETHER) parts.push(texts.slice(at, at + TOGETHER));
+    parts.push(...tables.map((l) => [l]));
+    setReading(new Set(all.map((l) => l.id)));
     let done = 0;
-    setDoing({ done, of: labels.length });
-    for (let at = 0; at < labels.length; at += TOGETHER) {
-      const some = labels.slice(at, at + TOGETHER).flatMap((l) => {
+    const what = tables.length === all.length ? "table" : tables.length ? "block" : "text";
+    setDoing({ done, of: all.length, what });
+    for (const part of parts) {
+      const some = part.flatMap((l) => {
         const now = session.state.labels.get(l.id);
-        return now ? [now] : [];
+        return now && (!isTable(l) || now.data === l.data) ? [now] : [];
       });
       const boxes = some.map((l) => {
         const { x0, y0, x1, y1 } = boundsOf(l)!;
         const { id, class_id } = l;
-        return { id, class_id, page: pageOf(l), x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        const kind = isTable(l) ? ("table" as const) : ("bbox" as const);
+        return { id, kind, class_id, page: pageOf(l), x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       });
+      const before = new Map(some.map((l) => [l.id, l.data]));
       const model = { model_connection_id: reader.id, task: "read" as const };
       const answer = boxes.length ? await ask({ ...model, boxes }, signal) : [];
       if (signal.aborted) return;
       session.change((draft) => {
         for (const read of answer) {
           const label = draft.get(read.id);
-          const field = label && fieldOf(label);
-          if (!label || !field || (label.attributes[field.id] && !again)) continue;
+          if (!label) continue;
+          const confidence = label.source === "model" ? read.confidence : label.confidence;
+          if (label.kind === "table") {
+            if (read.kind !== "table" || label.data !== before.get(label.id)) continue;
+            const { row_lines, column_lines, cells } = read.data;
+            const data = { ...label.data, row_lines, column_lines, cells };
+            draft.put({ ...label, data, confidence }, true);
+            continue;
+          }
+          const field = fieldOf(label);
+          if (!field || (label.attributes[field.id] && !again)) continue;
           draft.put(
             {
               ...label,
               class_id: label.edited ? label.class_id : read.class_id,
               attributes: { ...label.attributes, ...read.attributes },
-              confidence: label.source === "model" ? read.confidence : label.confidence,
+              confidence,
             } as Label,
             true,
           );
         }
       });
-      done += some.length;
-      setDoing({ done, of: labels.length });
-      setReading((before) => new Set([...before].filter((id) => !some.some((l) => l.id === id))));
+      done += part.length;
+      setDoing({ done, of: all.length, what });
+      setReading((before) => new Set([...before].filter((id) => !part.some((l) => l.id === id))));
     }
   };
 
@@ -171,38 +207,45 @@ export function usePageReader(viewer: Viewer | null): PageReader | null {
         asking.current = null;
         setDoing(null);
         setReading(new Set());
+        if (waiting.current.length && !controller.signal.aborted)
+          void during((next) => readTexts(waiting.current.splice(0), next));
       }
     }
   };
 
-  const readPage = async (signal: AbortSignal) => {
+  const readPage = async (viewer: Viewer, finder: Model, signal: AbortSignal) => {
     const { page } = viewer;
-    const schema = session.state.workspace.label_schema;
     setDoing("looking");
     if (viewer.words && !viewer.words.length) void findWords(viewer, task.id).catch(() => {});
     const model = { model_connection_id: finder.id, task: "layout" as const };
     const found = await ask(model, signal, page);
     if (signal.aborted) return;
-    const { added, order, links } = fresh(found, session.state.labels);
-    if (added.length)
-      session.change((draft) => place(draft, { added, order, links }, schema, page));
+    const { added: blocks, order, links } = fresh(found, session.state.labels);
+    const added = blocks.map((l) => (l.kind === "table" ? viewer.filled(l) : l));
+    if (added.length) session.change((draft) => place(draft, { added, order, links }, page));
     else {
-      const text = order.length ? "Every block it found is labeled already." : "It found nothing.";
+      const what = isAboutPages ? "block" : "table";
+      const text = order.length
+        ? `Every ${what} it found is labeled already.`
+        : isAboutPages
+          ? "It found nothing."
+          : "It found no table on this page.";
       setMessage({ tone: "info", text });
     }
     // Also what somebody drew before, as long as nothing is written there.
-    const empty = order.flatMap((id) => {
+    const isNew = new Set(added.map((l) => l.id));
+    const empty = order.flatMap((id): Label[] => {
       const label = session.state.labels.get(id);
+      if (label?.kind === "table") return isNew.has(id) || isBlank(label.data) ? [label] : [];
       const field = label && fieldOf(label);
       return field && !label.attributes[field.id] ? [label] : [];
     });
     await readTexts(empty, signal);
-    if (!signal.aborted) joinOver(page, schema);
+    if (!signal.aborted) joinOver(page);
   };
   const place = (
     draft: Parameters<Parameters<typeof session.change>[0]>[0],
     { added, order, links }: ReturnType<typeof fresh>,
-    schema: LabelSchema,
     page: number,
   ) => {
     const { labels } = session.state;
@@ -221,7 +264,7 @@ export function usePageReader(viewer: Viewer | null): PageReader | null {
     }
   };
   /** A paragraph that ends on the next page is one with its end. */
-  const joinOver = (page: number, schema: LabelSchema) => {
+  const joinOver = (page: number) => {
     const same = schema.relations?.find((r) => r.means === "same");
     const type = orderRelation(schema);
     if (!same || !type) return;
@@ -249,25 +292,44 @@ export function usePageReader(viewer: Viewer | null): PageReader | null {
 
   const suggested = [...session.state.labels.values()].some(isSuggestion);
   return {
-    name: "Read this page",
-    about: reader
-      ? "Finds the blocks of the page, their order, and what is written in them."
-      : "Finds the blocks of the page and their order. Text comes from the file, where it has some.",
-    doing:
-      doing && doing !== "looking"
-        ? `Reading ${plural(doing.of, "text")}`
-        : "Finding the blocks of the page",
-    limits: "You can go on labeling while it looks",
-    unknown: [],
-    looks: null,
-    seconds: null,
-    progress: doing && doing !== "looking" ? doing.done / doing.of : doing ? 0 : null,
-    isBusy: doing !== null,
-    message: suggested && message?.tone === "info" ? null : message,
-    run: () => void during(readPage),
-    stop: () => asking.current?.abort(),
+    finder:
+      viewer && finder && (isAboutPages || hasTables)
+        ? {
+            name: isAboutPages ? "Read this page" : "Find the tables of this page",
+            about: isAboutPages
+              ? reader
+                ? "Finds the blocks of the page, their order, and what is written in them."
+                : "Finds the blocks of the page and their order. Text comes from the file, where it has some."
+              : readsTables
+                ? "Finds the tables of the page, with their rows, columns and what each cell says."
+                : "Finds the tables of the page. Rows and columns come from its words, where it has some.",
+            doing:
+              doing && doing !== "looking"
+                ? `Reading ${plural(doing.of, doing.what)}`
+                : `Finding the ${isAboutPages ? "blocks" : "tables"} of the page`,
+            limits: "You can go on labeling while it looks",
+            unknown: [],
+            looks: null,
+            seconds: null,
+            progress: doing && doing !== "looking" ? doing.done / doing.of : doing ? 0 : null,
+            isBusy: doing !== null,
+            message: suggested && message?.tone === "info" ? null : message,
+            run: () => void during((signal) => readPage(viewer, finder, signal)),
+            stop: () => {
+              waiting.current = [];
+              asking.current?.abort();
+            },
+          }
+        : null,
     reading,
-    readAgain: reader ? (label) => void during((s) => readTexts([label], s, true)) : null,
+    again: (label) =>
+      canRead(label) ? () => void during((s) => readTexts([label], s, true)) : null,
+    readDrawn: (id) => {
+      const label = session.state.labels.get(id);
+      if (!label || !canRead(label)) return;
+      waiting.current.push(label);
+      if (!asking.current) void during((signal) => readTexts(waiting.current.splice(0), signal));
+    },
   };
 }
 

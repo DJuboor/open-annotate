@@ -110,6 +110,16 @@ describe("texts", () => {
     expect(said(refilled(kept, withLineAt(kept, "column", 0, 40), page))).toEqual(["left RIGHT"]);
   });
 
+  it("follow the page where a model put other spaces between the words", () => {
+    const empty = tableFrom(BOX, [], [30]);
+    const before = refilled(empty, empty, page);
+    const read = {
+      ...before,
+      cells: before.cells.with(1, { ...before.cells[1]!, text: "ri ght" }),
+    };
+    expect(said(refilled(read, withLineAt(read, "column", 0, 60), page))).toEqual(["left right "]);
+  });
+
   it("come from the page for cells that a new line makes", () => {
     const one = tableFrom(BOX);
     const before = refilled(one, one, page);

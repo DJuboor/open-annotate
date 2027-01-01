@@ -135,9 +135,29 @@ it("lists what is stored, and says when that is nothing", async () => {
   ]);
   expect(says()).toEqual(["No text", "Acme", "Acme Inc.", "No text"]);
   // There is something to fill in only where the page has words and nobody wrote others.
-  expect(viewer.withoutText().map(({ label, text }) => [label.id, text])).toEqual([
-    ["a", "Acme Inc."],
+  expect(viewer.withoutText().map(({ label, filled }) => [label.id, filled().attributes])).toEqual([
+    ["a", { Written_as: "Acme Inc." }],
   ]);
+});
+
+/**
+ * Given two tables of one cell, drawn before the words of a scan were found, the empty one gets its
+ * rows and texts from them, and the one in which somebody wrote stays. So it is in a new box too.
+ */
+it("fills in tables that were drawn before the words of the page were there", async () => {
+  const table = (id: string, text: string | null) => ({
+    ...label(id, "table", { x0: 5, y0: 5, x1: 90, y1: 55 }),
+    kind: "table",
+    data: { x: 5, y: 5, w: 85, h: 50, r: 0, page: 0, cells: [{ row: 0, column: 0, text }] },
+  });
+  const { viewer, board, all } = await open([table("a", null), table("b", "Ours")]);
+  const textsOf = (l: Label) => (l.data as Payloads["table"]).cells.map((c) => c.text);
+  const [found, ...others] = viewer.withoutText();
+  expect([found!.label.id, others]).toEqual(["a", []]);
+  expect(textsOf(found!.filled())).toEqual(["Acme Inc.", "90 days."]);
+  const [a, b] = ["a", "b"].map((id) => ({ ...board.shape(id)!.data, h: 48 }) as ShapeData);
+  board.apply(new Map([["a", a!], ["b", b!]])); // biome-ignore format: two tables
+  expect(all().map(textsOf)).toEqual([["Acme Inc.", "90 days."], ["Ours"]]);
 });
 
 /**

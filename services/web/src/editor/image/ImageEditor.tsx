@@ -80,7 +80,7 @@ export default function ImageEditor() {
   const reveal = (label: Label) => board?.reveal([label.id]);
   const onRight = useRight(reveal, () => !!board?.takesEnter);
   const isPhone = useSmall();
-  const table = useTable(board);
+  const { cells, label: table } = useTable(board);
   const oneByOne = useEditor((s) => s.oneByOne);
   const about = !oneByOne && (
     <Inspector
@@ -139,7 +139,10 @@ export default function ImageEditor() {
         )
       }
       bottom={
-        board && table && !oneByOne && <TableDock key={table.label.id} board={board} {...table} />
+        board &&
+        cells &&
+        table &&
+        !oneByOne && <TableDock key={table.id} board={board} cells={cells} label={table} />
       }
       panel={
         <>

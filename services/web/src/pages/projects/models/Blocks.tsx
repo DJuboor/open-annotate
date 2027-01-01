@@ -34,9 +34,11 @@ export function Blocks() {
     });
   const guessed = blocks.filter((b) => b.is_guess);
   const left = blocks.filter((b) => b.class_id === null).length;
-  const classes = project.label_schema.classes?.filter((c) =>
-    c.kinds.some((k) => k === "bbox" || k === "polygon"),
-  );
+  // What the model calls a table can also be one with rows and columns.
+  const classesFor = (block: string) =>
+    project.label_schema.classes?.filter((c) =>
+      c.kinds.some((k) => k === "bbox" || k === "polygon" || (k === "table" && block === "table")),
+    ) ?? [];
   return (
     <Section
       title="What is found on pages"
@@ -68,7 +70,7 @@ export function Blocks() {
               onChange={(value) => keep(id, value === NOTHING ? null : value)}
               options={[
                 { value: NOTHING, label: "Leave it out" },
-                ...(classes ?? []).map((c) => ({ value: c.id, label: c.name })),
+                ...classesFor(id).map((c) => ({ value: c.id, label: c.name })),
               ]}
             />
           </li>

@@ -25,7 +25,10 @@ interface Draft {
 }
 
 /** Lets people correct tables on a board, and returns the selected one to show it with TableDock. */
-export function useTable(board: Board | null): { cells: CellTool; label: LabelOf<"table"> } | null {
+export function useTable(board: Board | null): {
+  cells: CellTool | null;
+  label: LabelOf<"table"> | null;
+} {
   const cells = useMemo(() => board && new CellTool(board), [board]);
   useEffect(() => {
     if (!board) return;
@@ -39,17 +42,20 @@ export function useTable(board: Board | null): { cells: CellTool; label: LabelOf
     const label = id && s.selected.size === 1 ? s.labels.get(id) : undefined;
     return label?.kind === "table" ? label : null;
   });
-  return cells && label ? { cells, label } : null;
+  return { cells, label };
 }
 
 export function TableDock({
   board,
   cells,
   label,
+  isBeingRead = false,
 }: {
   board: Board;
   cells: CellTool;
   label: LabelOf<"table">;
+  /** By a model, whose answer takes the place of what is here unless somebody changes it. */
+  isBeingRead?: boolean;
 }) {
   const session = useSession();
   const owner = useClasses().get(label.class_id);
@@ -239,9 +245,17 @@ export function TableDock({
         <span className="num shrink-0 max-md:hidden text-caption text-ink-2">
           {plural(rows, "row")}, {plural(columns, "column")}
         </span>
-        <span className="mr-auto min-w-0 truncate px-3 text-caption text-ink-3 max-md:hidden">
-          {!readOnly &&
-            "Drag a line to move it, double-click to remove it. Click above or left of the table to add one."}
+        <span
+          role={isBeingRead ? "status" : undefined}
+          className={cn(
+            "mr-auto min-w-0 truncate px-3 text-caption text-ink-3",
+            isBeingRead ? "max-md:px-0" : "max-md:hidden",
+          )}
+        >
+          {isBeingRead
+            ? "A model is reading this table. If you change it now, yours stays."
+            : !readOnly &&
+              "Drag a line to move it, double-click to remove it. Click above or left of the table to add one."}
         </span>
         {!readOnly && (
           <>

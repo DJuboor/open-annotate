@@ -13,9 +13,9 @@ import { type Bounds, overlaps, type Shape, type ShapeData } from "../canvas/geo
 import type { StageSize } from "../canvas/stage";
 import { shownAttributes } from "../required";
 import type { EditorState } from "../session";
-import { placeAt, placesOf, refilled, type Table } from "../table/grid";
+import { isBlank, placeAt, placesOf, refilled, type Table } from "../table/grid";
 import { isProposal, proposed, tightened } from "../table/propose";
-import type { Attribute, Label, ObjectClass, Payloads } from "../types";
+import type { Attribute, Label, LabelOf, ObjectClass, Payloads } from "../types";
 import { extentOf, offset, pageAt, pageOf, stack } from "./layout";
 import { OrderTool } from "./order";
 import type { Pages } from "./pages";
@@ -444,10 +444,21 @@ export class Viewer {
   /** The table that the page suggests for a box somebody drew around one. */
   readonly tableIn = (box: Payloads["bbox"]): Table => {
     const { page, words = [] } = this;
-    const ruled = this.pages.ruled(page);
-    const table = proposed(tightened(box, words, ruled), words, ruled);
-    return refilled(table, table, this.saidOn(page));
+    return this.suggested(tightened(box, words, this.pages.ruled(page)), page);
   };
+
+  private suggested(box: Payloads["bbox"], page: number): Table {
+    const table = proposed(box, this.pages.known(page) ?? [], this.pages.ruled(page));
+    return refilled(table, table, this.saidOn(page));
+  }
+
+  /** A table in its box again, with the rows, columns and texts that the page suggests. */
+  filled(label: LabelOf<"table">): LabelOf<"table"> {
+    const { x, y, w, h, r } = this.read(label) as Table;
+    const page = pageOf(label);
+    const data = this.projection(page).fresh(this.suggested({ x, y, w, h, r: r ?? 0 }, page));
+    return { ...label, data: data as Table };
+  }
 
   /**
    * A table after a change: its texts follow the page, as long as nobody typed them. In another box
@@ -457,10 +468,10 @@ export class Viewer {
     const said = this.saidOn(page);
     const [words, ruled] = [this.pages.known(page) ?? [], this.pages.ruled(page)];
     const isResized = before.w !== after.w || before.h !== after.h;
-    if (isResized && words.length && isProposal(before, words, ruled, said)) {
+    const isUntouched = () => isBlank(before) || isProposal(before, words, ruled, said);
+    if (isResized && words.length && isUntouched()) {
       const { x, y, w, h, r } = after;
-      const next = proposed({ x, y, w, h, r: r ?? 0 }, words, ruled);
-      return refilled(next, next, said);
+      return this.suggested({ x, y, w, h, r: r ?? 0 }, page);
     }
     return refilled(before, after, said);
   }
@@ -498,18 +509,24 @@ export class Viewer {
   }
 
   /**
-   * Labels whose field for the words is empty, although the page has words there. Pages that
-   * nobody read yet are read for it, and `drawn` says when.
+   * Labels whose field for the words is empty, and tables with a single empty cell, although the
+   * page has words there. Pages that nobody read yet are read for it, and `drawn` says when.
    */
-  withoutText(): { label: Label; field: string; text: string }[] {
+  withoutText(): { label: Label; filled: () => Label }[] {
     return [...this.board.session.state.labels.values()].flatMap((label) => {
       if (!isShape(label.kind)) return [];
       const field = textFieldOf(this.classes.get(label.class_id), label)?.id;
-      if (!field || label.attributes[field]) return [];
+      const isTable = label.kind === "table" && isBlank(label.data);
+      if (!isTable && (!field || label.attributes[field])) return [];
       const page = pageOf(label);
       if (page < this.pages.count) void this.pages.wordsOf(page);
       const text = this.textIn(label);
-      return text ? [{ label, field, text }] : [];
+      if (!text) return [];
+      const filled = (): Label =>
+        isTable
+          ? this.filled(label)
+          : { ...label, attributes: { ...label.attributes, [field!]: text } };
+      return [{ label, filled }];
     });
   }
 

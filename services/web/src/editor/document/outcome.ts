@@ -3,6 +3,7 @@
  * paragraph put together. formats/documents.py writes the files, and follows the same rules.
  */
 import type { Schemas } from "@/api/client";
+import { countOf, isBlank, type Table } from "../table/grid";
 import type { Attribute, Label, LabelSchema, ObjectClass } from "../types";
 import { orderRelation, stepsOf } from "./order";
 
@@ -176,6 +177,26 @@ export interface Cell {
   wide: number;
   high: number;
   isHeader: boolean;
+  /** Where it is in a table label, which is corrected in the editor for tables. */
+  at?: { readonly row: number; readonly column: number };
+}
+
+/** The rows of a table, or null when nobody has divided or read it yet. */
+export const rowsIn = ({ label, text }: Block): Cell[][] | null =>
+  label.kind === "table" ? rowsOf(label.data) : tableIn(text);
+
+function rowsOf(table: Table): Cell[][] | null {
+  if (isBlank(table)) return null;
+  const rows = Array.from({ length: countOf(table, "row") }, (): Cell[] => []);
+  for (const { row, column, text, header, row_span, column_span } of table.cells)
+    rows[row]?.push({
+      text: text ?? "",
+      wide: column_span ?? 1,
+      high: row_span ?? 1,
+      isHeader: !!header,
+      at: { row, column },
+    });
+  return rows;
 }
 
 /** The rows of a table that is written as HTML, or null when it is something else. */

@@ -14,10 +14,14 @@ export class BoxTool implements Tool {
   private to: Point = [0, 0];
   private pressed: Point | null = null;
 
-  /** @param tableIn Makes a table of the box that was drawn. */
+  /**
+   * @param tableIn Makes a table of the box that was drawn.
+   * @param onTable Hears of each new one.
+   */
   constructor(
     private readonly board: Board,
     private readonly tableIn?: (box: Payloads["bbox"]) => Payloads["table"],
+    private readonly onTable?: (id: string) => void,
   ) {
     this.makes = [tableIn ? "table" : "bbox"];
   }
@@ -73,7 +77,8 @@ export class BoxTool implements Tool {
     if (large) {
       this.from = null;
       const data: ShapeData = this.tableIn?.(box) ?? box;
-      this.board.create(this.makes[0], data);
+      const id = this.board.create(this.makes[0], data);
+      if (id) this.onTable?.(id);
     } else if (event.touch) {
       this.from = null;
       if (far < 12) this.board.select.click(event);

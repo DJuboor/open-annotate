@@ -1,6 +1,7 @@
 /**
  * The document as it would come out, beside its pages. A click on a block goes to its box, and
- * another one corrects what is written in it.
+ * another one corrects what is written in it. In a table with rows and columns of its own, it goes to
+ * the cell, which is corrected in the editor for tables.
  */
 import { Image, X } from "lucide-react";
 import {
@@ -14,11 +15,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { IconButton, Textarea, TextButton } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { useSmall } from "../Frame";
+import type { CellTool } from "../table/CellTool";
+import { rangeOf } from "../table/grid";
 import type { Label } from "../types";
 import {
   type Block,
@@ -28,8 +32,8 @@ import {
   outcomeOf,
   partsOf,
   type Role,
+  rowsIn,
   runsIn,
-  tableIn,
   whole,
   withCell,
 } from "./outcome";
@@ -61,6 +65,7 @@ const LOOKS: Partial<Record<Role, string>> = {
 
 export function OutcomeView({
   viewer,
+  cells,
   page: open,
   labels,
   reading,
@@ -68,6 +73,7 @@ export function OutcomeView({
   onClose,
 }: {
   viewer: Viewer;
+  cells: CellTool;
   /** The one that is open, counted from 0. */
   page: number;
   /** All labels, from the top of the first page to the end of the last. */
@@ -111,18 +117,29 @@ export function OutcomeView({
     return () => clearTimeout(wait);
   }, [open, isHere, isChosenHere]);
 
+  /** Goes to a cell on the page and in the table below it. Another click changes what it says. */
+  const goToCell = (label: Label, at: Place) => {
+    const before = chosen === label.id ? cells.cell : undefined;
+    if (chosen !== label.id) viewer.open(label);
+    cells.chooseCell(at);
+    if (before && before === cells.cell && !readOnly) cells.edit();
+  };
   const show = (block: Block) => (
     <BlockView
       key={block.label.id}
       block={block}
+      cells={cells}
       chosen={partsOf(block).some((part) => part.label.id === chosen) ? chosen : null}
       isEditing={editing !== null && partsOf(block).some((part) => part.label.id === editing)}
       isBeingRead={!!reading && partsOf(block).some((part) => reading.has(part.label.id))}
-      onPick={(label) => {
-        if (chosen === label.id && !readOnly) setEditing(label.id);
+      onPick={(label, at) => {
+        if (at) goToCell(label, at);
+        else if (label.kind === "table") viewer.open(label);
+        else if (chosen === label.id && !readOnly) setEditing(label.id);
         else viewer.open(label);
       }}
       onEdit={(label) => {
+        if (label.kind === "table") return goToCell(label, { row: 0, column: 0 });
         if (readOnly) return;
         viewer.open(label);
         setEditing(label.id);
@@ -207,8 +224,11 @@ const PageMark = ({ page }: { page: number }) => (
   </p>
 );
 
+type Place = NonNullable<Cell["at"]>;
+
 function BlockView({
   block,
+  cells,
   chosen,
   isEditing,
   isBeingRead,
@@ -217,11 +237,13 @@ function BlockView({
   onDone,
 }: {
   block: Block;
+  cells: CellTool;
   /** The part of it that is selected. */
   chosen: string | null;
   isEditing: boolean;
   isBeingRead: boolean;
-  onPick: (label: Label) => void;
+  /** at is the cell that was clicked, in a table with cells of its own. */
+  onPick: (label: Label, at?: Place) => void;
   onEdit: (label: Label) => void;
   onDone: () => void;
 }) {
@@ -229,8 +251,8 @@ function BlockView({
   const box = useRef<HTMLDivElement>(null);
   const { role, label } = block;
   const parts = partsOf(block);
-  const isTable = role === "table" && !!tableIn(block.text);
-  const canEdit = !!block.field;
+  const isTable = role === "table" && !!rowsIn(block);
+  const canEdit = !!block.field || label.kind === "table";
   const wasEditing = useRef(false);
   useEffect(() => {
     if (wasEditing.current && !isEditing && document.activeElement === document.body)
@@ -248,8 +270,12 @@ function BlockView({
       data-parts={parts.map((part) => part.label.id).join(" ")}
       onClick={(event) => {
         if (isEditing || getSelection()?.toString()) return;
-        const part = (event.target as Element).closest<HTMLElement>("[data-part]")?.dataset.part;
-        onPick(parts.find((p) => p.label.id === part)?.label ?? label);
+        const target = event.target as Element;
+        const part = target.closest<HTMLElement>("[data-part]")?.dataset.part;
+        const [row, column] =
+          target.closest<HTMLElement>("[data-at]")?.dataset.at?.split(" ").map(Number) ?? [];
+        const at = row === undefined || column === undefined ? undefined : { row, column };
+        onPick(parts.find((p) => p.label.id === part)?.label ?? label, at);
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && isEditing) onDone();
@@ -272,7 +298,13 @@ function BlockView({
       {isEditing && !isTable && canEdit ? (
         <EditText parts={parts} first={chosen ?? label.id} role={role} onDone={onDone} />
       ) : (
-        <Content block={block} isEditing={isEditing} isBeingRead={isBeingRead} />
+        <Content
+          block={block}
+          cells={cells}
+          chosen={chosen}
+          isEditing={isEditing}
+          isBeingRead={isBeingRead}
+        />
       )}
     </div>
   );
@@ -280,10 +312,14 @@ function BlockView({
 
 function Content({
   block,
+  cells,
+  chosen,
   isEditing,
   isBeingRead,
 }: {
   block: Block;
+  cells: CellTool;
+  chosen: string | null;
   isEditing: boolean;
   isBeingRead: boolean;
 }) {
@@ -301,6 +337,21 @@ function Content({
       </div>
     );
   }
+  if (role === "table" && rowsIn(block))
+    return partsOf(block).map((part) => {
+      const rows = rowsIn(part);
+      const { id, kind } = part.label;
+      if (!rows) return null;
+      return (
+        <div key={id} data-part={id} className={cn(isBeingRead && "animate-pulse")}>
+          {kind === "table" ? (
+            <LabelTable rows={rows} cells={cells} isChosen={chosen === id} />
+          ) : (
+            <Table block={part} rows={rows} isEditing={isEditing} />
+          )}
+        </div>
+      );
+    });
   if (isBeingRead && !text) return <p className="animate-pulse text-ink-3">Reading</p>;
   if (!text)
     return (
@@ -320,8 +371,6 @@ function Content({
       </div>
     );
   }
-  const rows = role === "table" && tableIn(block.text);
-  if (rows) return <Table block={block} rows={rows} isEditing={isEditing} />;
   if (role === "list")
     return (
       <ul dir="auto" className="space-y-1">
@@ -438,7 +487,76 @@ function EditText({
   );
 }
 
-/** A table as it is printed. To correct it, people type into its cells. */
+/** A table with rows and columns of its own. What is chosen in the table below the page is so here. */
+function LabelTable({
+  rows,
+  cells,
+  isChosen,
+}: {
+  rows: readonly (readonly Cell[])[];
+  cells: CellTool;
+  isChosen: boolean;
+}) {
+  useStore(cells.store);
+  const chosen = isChosen ? cells.cell : undefined;
+  const { row, column } = chosen ? rangeOf(chosen) : { row: -1, column: -1 };
+  return (
+    <div className="overflow-x-auto py-1">
+      <table className="border-collapse text-small">
+        <tbody>
+          {rows.map((cellsOfRow, r) => (
+            <tr key={r}>
+              {cellsOfRow.map((cell) => (
+                <CellOf
+                  key={cell.at!.column}
+                  cell={cell}
+                  isChosen={r === row && cell.at!.column === column}
+                />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CellOf({
+  cell: { text, wide, high, isHeader, at },
+  isChosen = false,
+  children = inline(text),
+}: {
+  cell: Cell;
+  isChosen?: boolean;
+  children?: ReactNode;
+}) {
+  const Name = isHeader ? "th" : "td";
+  const box = useRef<HTMLTableCellElement>(null);
+  // The table below makes the document lower, which can hide the cell that was just clicked.
+  useEffect(() => {
+    if (!isChosen) return;
+    const wait = setTimeout(() => box.current?.scrollIntoView({ block: "nearest" }), 200);
+    return () => clearTimeout(wait);
+  }, [isChosen]);
+  return (
+    <Name
+      ref={box}
+      data-at={at && `${at.row} ${at.column}`}
+      colSpan={wide}
+      rowSpan={high}
+      className={cn(
+        "border border-line-2 px-2 py-1 text-left align-top",
+        isHeader ? "font-[620]" : "font-normal",
+        at && "h-8 min-w-8 max-md:h-11",
+        isChosen && "ring-2 ring-accent ring-inset",
+      )}
+    >
+      {children}
+    </Name>
+  );
+}
+
+/** A table that is written in a text. To correct it, people type into its cells. */
 function Table({
   block,
   rows,
@@ -460,30 +578,17 @@ function Table({
         <tbody>
           {rows.map((row, r) => (
             <tr key={r}>
-              {row.map((cell, c) => {
-                const Name = cell.isHeader ? "th" : "td";
-                return (
-                  <Name
-                    key={c}
-                    colSpan={cell.wide}
-                    rowSpan={cell.high}
-                    className={cn(
-                      "border border-line-2 px-2 py-1 text-left align-top",
-                      cell.isHeader ? "font-[620]" : "font-normal",
-                    )}
-                  >
-                    {isEditing ? (
-                      <CellText
-                        text={cell.text}
-                        label={`Row ${r + 1}, cell ${c + 1}`}
-                        onWrite={(text) => write(block, withCell(rows as Cell[][], [r, c], text))}
-                      />
-                    ) : (
-                      inline(cell.text)
-                    )}
-                  </Name>
-                );
-              })}
+              {row.map((cell, c) => (
+                <CellOf key={c} cell={cell}>
+                  {isEditing ? (
+                    <CellText
+                      text={cell.text}
+                      label={`Row ${r + 1}, cell ${c + 1}`}
+                      onWrite={(text) => write(block, withCell(rows as Cell[][], [r, c], text))}
+                    />
+                  ) : undefined}
+                </CellOf>
+              ))}
             </tr>
           ))}
         </tbody>

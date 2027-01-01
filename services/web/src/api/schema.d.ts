@@ -6649,6 +6649,13 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kind
+             * @description A table comes back with its rows, columns and cells
+             * @default bbox
+             * @enum {string}
+             */
+            kind?: "bbox" | "table";
             /** Class Id */
             class_id: string;
             /** Page */
@@ -18203,6 +18210,13 @@ export interface components {
              * @enum {string}
              */
             holds?: "text" | "table" | "formula";
+            /**
+             * Kind
+             * @description table: return its rows, columns and cells as a label of this kind
+             * @default bbox
+             * @enum {string}
+             */
+            kind?: "bbox" | "table";
         };
         /**
          * TextToTry

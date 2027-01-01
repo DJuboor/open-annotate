@@ -46,6 +46,9 @@ const both = (a: Range, b: Range): Range => ({
   toColumn: Math.max(a.toColumn, b.toColumn),
 });
 
+/** Nobody has divided it yet, or said anything of what is in it. */
+export const isBlank = (t: Table): boolean => t.cells.length === 1 && !t.cells[0]!.text;
+
 /** The cell that a place of the grid belongs to. */
 export const cellAt = (t: Table, row: number, column: number): Cell | undefined =>
   t.cells.find((c) => meet(rangeOf(c), { row, column, toRow: row, toColumn: column }));
@@ -272,7 +275,9 @@ export function fitted(t: Table, box: Box): Table {
  */
 export function refilled(before: Table, after: Table, said: Said): Table {
   const [was, now] = [said(before), said(after)];
-  const isTyped = before.cells.map((c, i) => !!c.text && c.text !== was[i]);
+  // Models and browsers put spaces between the words of a page in different places.
+  const isSame = (a: string, b: string) => a.replace(/\s+/g, "") === b.replace(/\s+/g, "");
+  const isTyped = before.cells.map((c, i) => !!c.text && !isSame(c.text, was[i]!));
   const isBlank = before.cells.every((c) => !c.text);
   const isGrid = (["row", "column"] as const).every(
     (s) => countOf(before, s) === countOf(after, s),
