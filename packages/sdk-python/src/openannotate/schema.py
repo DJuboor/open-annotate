@@ -98,7 +98,8 @@ class Class(_Part):
 class Question(_Part):
     """Something to answer about an item. With options people choose one of them.
 
-    Set type for other answers: multiselect, boolean, rating, number, text, ranking, preference.
+    Set type for other answers: multiselect, boolean, rating, number, text, ranking, preference,
+    rubric. With rubric, people write criteria with points for a conversation.
     Set scope to "message", "response" or "context" to ask about each part of a chat, or to
     "criterion" to ask about each criterion that came with it.
 
@@ -109,7 +110,15 @@ class Question(_Part):
     id: str = ""
     title: str
     type: Literal[
-        "select", "multiselect", "boolean", "rating", "number", "text", "ranking", "preference"
+        "select",
+        "multiselect",
+        "boolean",
+        "rating",
+        "number",
+        "text",
+        "ranking",
+        "preference",
+        "rubric",
     ] = "select"
     scope: Literal["item", "message", "response", "context", "criterion"] = "item"
     options: list[Option] = []

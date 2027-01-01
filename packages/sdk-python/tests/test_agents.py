@@ -169,6 +169,30 @@ def test_marks_are_found_by_their_words(ask, client, name):
     assert (mark.data["start"], mark.data["end"]) == (8, 11)
 
 
+def test_an_agent_judges_the_criteria_of_each_prompt(ask, client, name):
+    """Given a prompt with a rubric, an agent sees it and says what a response meets."""
+    data = client.datasets.create(name)
+    rubric = [{"criterion": "Names the fridge", "points": 5, "tags": []}]
+    data.add(
+        [{"id": "a", "prompt": "How do I keep insulin?", "response": "Cold", "rubric": rubric}]
+    )
+    client.projects.create(name, dataset=data, schema="prompt-rubric")
+
+    async def story(call):
+        about = await call("get_project", project=name)
+        assert about["questions"]["met"]["about"].startswith("each criterion")
+        [task] = (await call("read_tasks", project=name))["tasks"]
+        [criterion] = task["content"]["rubric"]
+        [response] = task["content"]["responses"]
+        part = f"responses/{response['id']}/criteria/{criterion['id']}"
+        one = {"key": "a", "answers": {f"met ({part})": False}, "reason": "It says only cold"}
+        assert (await call("suggest_labels", project=name, suggestions=[one]))["labels"] == 1
+        read = await call("read_task", project=name, key="a")
+        assert read["said"][0]["labels"] == {f"met ({part})": False, "reason": one["reason"]}
+
+    ask(story)
+
+
 def test_read_only_agents_can_only_look(ask):
     """Given --read-only, tools that change something are not even offered."""
 

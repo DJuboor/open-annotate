@@ -188,7 +188,8 @@ def test_marks_of_every_kind_have_a_type():
         {"id": "word", "kinds": ["span"], "attributes": [{"id": "color", "type": "multiselect"}]},
     ]
     part = TOPIC | {"id": "fits", "type": "boolean", "scope": "response"}
-    schema = {"questions": [part], "classes": classes, "relations": [{"id": "names"}]}
+    rubric = TOPIC | {"id": "rubric", "type": "rubric"}
+    schema = {"questions": [part, rubric], "classes": classes, "relations": [{"id": "names"}]}
     columns = lance_table.label_columns(schema, "video", "")
     shape = {"x": 1, "y": 2, "w": 3, "h": 4}
     track = {"keyframes": [{"frame": 5, "shape": shape}], "end_frame": 9}
@@ -198,6 +199,7 @@ def test_marks_of_every_kind_have_a_type():
         ("b", "span", "word", {"start": 0, "end": 3}, colors),
         ("c", "relation", "names", {"source": "b", "target": "a"}, {}),
         ("d", "answer", "fits", {"value": True, "target": "responses/x"}, {}),
+        ("e", "answer", "rubric", {"value": [{"id": "1", "criterion": "Short", "points": 2}]}, {}),
     ]
     fields = ("id", "kind", "class_id", "data", "attributes")
     labels = [dict(zip(fields, one, strict=True)) for one in given]
@@ -210,4 +212,6 @@ def test_marks_of_every_kind_have_a_type():
     assert (car["attributes"], word["start"], word["end"]) == ({"color": "red"}, 0, 3)
     assert json.loads(word["attributes"]["color"]) == ["red", "blue"]
     assert row["relations"] == [{"relation": "names", "source": 1, "target": 0}]
+    short = {"criterion": "Short", "description": None, "points": 2, "tags": None}
+    assert row["rubric"] == [short]
     assert row["fits"] == [{"target": "responses/x", "value": True, "note": None}]

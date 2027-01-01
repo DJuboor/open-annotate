@@ -154,6 +154,11 @@ def label_columns(schema: dict[str, Any], modality: str, prefix: str) -> "pa.Sch
         "rating": whole,
         "preference": whole,
         "ranking": pa.list_(pa.list_(text)),
+        "rubric": pa.list_(
+            pa.struct(
+                {"criterion": text, "description": text, "points": number, "tags": pa.list_(text)}
+            )
+        ),
     }
     found: list[tuple[str, str, pa.DataType]] = []
     for question in schema["questions"]:

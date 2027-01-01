@@ -8,6 +8,7 @@ details for one task when they are asked for.
 import functools
 import io
 import json
+import re
 import tempfile
 import warnings
 from collections.abc import Callable
@@ -38,6 +39,12 @@ _HIDDEN = (
     "can be compared with what they say. Somebody who manages the project can change that on its "
     "page Models, with “Show people what the model said”"
 )
+_ABOUT = {
+    "message": "each message of the model",
+    "response": "each response",
+    "context": "each document",
+    "criterion": "each criterion in the rubric of the item, for each response",
+}
 _PICTURE_SIDE = 1024
 _SHOWN_CHARACTERS = 20_000
 
@@ -64,7 +71,11 @@ class Suggestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     key: str = Field(description="Key of the item, as read_tasks gives it")
-    answers: dict[str, Any] = Field({}, description="By question: an option, a list, true, 3, …")
+    answers: dict[str, Any] = Field(
+        {},
+        description="By question: an option, a list, true, 3, … In chats a question can be about "
+        "each part. Name the part as read_task does: met (responses/a/criteria/c1)",
+    )
     marks: list[Mark] = []
     confidence: float | None = Field(None, ge=0, le=1, description="How sure the answers are")
     reason: str | None = Field(None, description="Shown to people with the answers. Be brief")
@@ -189,7 +200,7 @@ class _Tools:
                     "title": q.title,
                     "type": q.type,
                     "options": [_named(o.id, o.name) for o in q.options],
-                    "about": None if q.scope == "item" else f"each {q.scope}",
+                    "about": _ABOUT.get(q.scope),
                     "optional": not q.required or None,
                     "help": q.help,
                 }
@@ -448,10 +459,7 @@ class _Tools:
         labels: dict[str, list[Label]] = {}
         problems = []
         for one in suggestions:
-            made = [
-                oa.answer(question, value, note=one.reason, confidence=one.confidence)
-                for question, value in one.answers.items()
-            ]
+            made = [_answered(question, value, one) for question, value in one.answers.items()]
             for mark in one.marks:
                 try:
                     made.append(_marked(mark, texts.get(one.key)))
@@ -572,6 +580,13 @@ def _shown(content: dict[str, Any] | None, most: int) -> Any:
 
 def _cut(text: str, most: int) -> str:
     return text if len(text) <= most else f"{text[:most]}… ({len(text) - most:,} characters more)"
+
+
+def _answered(question: str, value: Any, one: Suggestion) -> Label:
+    """Return an answer, which is about a part when the name of the question ends with one."""
+    found = re.fullmatch(r"(.+) \(((?:messages|responses|context|criteria)/\S+)\)", question)
+    question, target = found.groups() if found else (question, None)
+    return oa.answer(question, value, target=target, note=one.reason, confidence=one.confidence)
 
 
 def _said(labels: list[Label], task: oa.Task) -> dict[str, Any]:
