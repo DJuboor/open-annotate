@@ -31,13 +31,16 @@ the other. Then choose **Create account**. You are now the owner of this install
 ## 2. Try a sample
 
 **Home** offers samples: photos, video, sound, texts, chats, agent runs, documents, heartbeats, point
-clouds and scans. Click one to add it, or choose **Add 17 sample projects**. The first
+clouds and scans. Click one to add it, or choose **Add 18 sample projects**. The first
 ones appear on this page within a minute. Point at "Street and harbor" and choose **Label**.
 
 Five of them have hundreds of items and show what a map does: **Sentences read aloud**, **Everyday
 sounds**, **Heart rhythms**, **Questions to a bank** and **Aerial photos**. Open one, then **Explore**
 and **Map**. Maps of sound take some minutes after the sample was added, because a model listens to
 every recording first.
+
+**Wildlife cameras** has what a real detector found in photos of zebras, wildebeest, gazelles, elephants
+and buffalo. Open it, then **Check objects**, to go through that animal by animal.
 
 The instructions of the project are at the left. Close them with **Start labeling** or
 <kbd>Esc</kbd>. The dashed shapes are suggestions of a model. Correct what is wrong, then choose **Submit**, and the next photo opens.

@@ -18,7 +18,7 @@ from openannotate_server.storage import own
 from openannotate_server.tasklist import is_disputed, is_settled
 from tests.world import Visitor, World
 
-FREE = {"CC0-1.0", "Public domain", "CC-BY-4.0", "ODC-BY-1.0"}
+FREE = {"CC0-1.0", "Public domain", "CC-BY-4.0", "ODC-BY-1.0", "CDLA-Permissive-1.0"}
 PASSWORD = "a long demo password"
 NOTHING = {"questions": [{"id": "ok", "title": "OK?", "type": "boolean"}]}
 
@@ -62,7 +62,7 @@ def test_an_open_conversation_can_be_held_without_a_model():
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
-    assert size < 37_000_000
+    assert size < 40_000_000
 
 
 async def test_the_public_site_shows_samples_as_the_server_sends_them():
@@ -158,6 +158,23 @@ def test_everybody_is_heard_often_enough_for_the_map_of_voices():
     readers = Counter(i.metadata["reader"] for i in chosen.items)
     assert set(readers.values()) == {8} and len(readers) == 40
     assert sum(i.labels[0].data["value"] != "clean" for i in chosen.items) == 80
+
+
+def test_a_real_model_looked_at_the_wildlife():
+    """Given photos with five kinds of animals, most of what a model found is right, and one kind is
+    much harder for it than the others.
+    """
+    chosen = samples.sample("wildlife")
+    said, right = Counter(), Counter()
+    for item in chosen.items:
+        for found in item.suggestions:
+            said[found.class_id] += 1
+            right[found.class_id] += demo._class_of(item, found.id) == found.class_id
+    assert set(said) == {"zebra", "wildebeest", "gazelle", "elephant", "buffalo"}
+    assert right.total() > 0.6 * said.total()
+    assert right["zebra"] > 0.9 * said["zebra"] and right["buffalo"] < 0.5 * said["buffalo"]
+    words = {c.id: len(c.words) for c in chosen.label_schema.classes if c.words}
+    assert words == {"wildebeest": 3, "gazelle": 2, "buffalo": 2}
 
 
 async def test_samples_show_what_is_in_them(world: World):
@@ -273,6 +290,22 @@ async def _photos_need_decisions(project_id: str) -> None:
     assert sum(pairs[pair] for pair in expected) > 0.8 * pairs.total()
 
 
+async def _found_animals_are_left_to_check(owner: Visitor, project_id: str) -> None:
+    """Check the wildlife: how good the model is at zebras is known, and much is left to check."""
+    found = await owner.get(f"/projects/{project_id}/objects")
+    assert found["computed_at"]
+    classes = {c["class_id"]: c for c in found["classes"]}
+    zebra = classes["zebra"]
+    assert zebra["precision"]["low"] < found["goal"] < zebra["precision"]["high"]
+    assert zebra["recall"]["low"] and classes["gazelle"]["recall"]["low"]
+    assert zebra["right"] and zebra["wrong"] and not zebra["left"]
+    many = [c["left"] for c in classes.values() if c["left"] > 50]
+    assert len(many) >= 3 and sum(many) >= 230
+    assert sum(c["left"] for c in classes.values()) >= 250
+    pictures = (await owner.get(f"/projects/{project_id}/words/pictures"))["pictures"]
+    assert sum(p["is_finished"] for p in pictures) >= 30
+
+
 async def test_demo(empty_installation: None, app, monkeypatch):
     """Given an empty installation, the demo leaves a team at work and no report empty."""
     # Part of the work is enough to see that, and listening to recordings takes minutes.
@@ -314,6 +347,11 @@ async def test_demo(empty_installation: None, app, monkeypatch):
             assert export["job"]["state"] == "succeeded", project["name"]
     [photos] = [p["id"] for p in projects if p["name"] == samples.sample("aerial").name]
     await _photos_need_decisions(photos)
+    async with World(app).client() as client:
+        owner = Visitor(client)
+        await owner.post("/auth/login", {"email": demo.EMAIL, "password": PASSWORD})
+        [animals] = [p["id"] for p in projects if p["name"] == samples.sample("wildlife").name]
+        await _found_animals_are_left_to_check(owner, animals)
     async with db.session() as reader:
         said = select(Item.key, Item.file_text).where(Item.key.startswith("sentence-"))
         known = {item.key: item.said for item in samples.sample("sentences").items}

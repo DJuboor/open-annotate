@@ -23,19 +23,23 @@ from openannotate_server import (
     demo_talks,
     items,
     moving,
+    objects,
     queue,
     samples,
     stats,
     work,
 )
+from openannotate_server.access import Grant
 from openannotate_server.api import doubts as doubt_routes
 from openannotate_server.api import exports as export_routes
+from openannotate_server.api import objects as object_routes
 from openannotate_server.api import projects as project_routes
 from openannotate_server.api import quality as quality_routes
 from openannotate_server.api import tasks as task_routes
 from openannotate_server.batches import TasksEdit
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.db import session
+from openannotate_server.geometry import iou
 from openannotate_server.mistakes import Attempt, Hand, changes
 from openannotate_server.models import (
     Annotation,
@@ -43,6 +47,7 @@ from openannotate_server.models import (
     AssignmentState,
     Base,
     Batch,
+    FoundObject,
     Item,
     Job,
     JobState,
@@ -56,6 +61,7 @@ from openannotate_server.models import (
     User,
     new_id,
 )
+from openannotate_server.object_quality import SAME
 from openannotate_server.security import hash_password
 from openannotate_server.storage import UPLOADS, store_file, upload_key
 
@@ -64,6 +70,7 @@ _ORGANIZATION = "Northlight Labs"
 _OWNER = "Nora Lindqvist"
 _WEEKS = 4
 _REPORT_JOBS = 4  # at the same time
+_OBJECTS_ON_A_PAGE = 16
 _TOMORROW = 5 * _WEEKS + 1  # as a working day, of which the first is 0
 
 
@@ -109,11 +116,15 @@ class _Plan:
     skipped: str | None = None  # why somebody skips one of the tasks
     on_pages: bool = False  # label many items at once, and review only what people differ about
     last_review: int = 20  # day; what comes in later still waits for a reviewer
+    # Pages of found objects that a reviewer checks, by class. With these, people label without
+    # seeing suggestions until the last day, and from the next one on a page of each is checked.
+    checks: dict[str, int] = field(default_factory=dict)
 
 
 _PLANS = {
     "street": _Plan(6, 20, 2, 420, due_in=9),
     "animals": _Plan(2, 17, 3, 20, left=8, due_in=2),
+    "wildlife": _Plan(6, 15, 2, 150, left=42, due_in=6, checks={"zebra": 5, "elephant": 1}),
     "assistant-pairs": _Plan(4, 20, 3, 170, due_in=5),
     "rubric": _Plan(9, 19, 2, 260, skipped="I know too little about this field to judge it"),
     "agent-traces": _Plan(11, 19, 2, 540, due_in=12),
@@ -329,8 +340,8 @@ async def _start(
     for person in PEOPLE:
         await accounts.add_membership(db, project.org_id, person.user.id, person.role, [project_id])
     grant = await samples.grant_for(db, owner, project)
-    workflow = work.workflow_of(project).model_copy(update={"labels_per_item": plan.people})
-    await project_routes.update_project(project_routes.ProjectPatch(workflow=workflow), grant, db)
+    workflow = {"labels_per_item": plan.people, "blind_percent": 100 if plan.checks else 0}
+    await _change_workflow(db, project, grant, workflow)
     batch = (await db.scalars(select(Batch).where(Batch.project_id == project_id))).one()
     if plan.due_in is not None:
         due_at = datetime.combine(stats.today() + timedelta(days=plan.due_in), time(17), UTC)
@@ -359,6 +370,13 @@ async def _start(
         task.starts = plan.first_day + n * span // max(1, len(begun) - 1)
     checker = await work.checker_for(db, project)
     return _Running(sample_id, project, plan, checker, rng, normal, tests)
+
+
+async def _change_workflow(
+    db: AsyncSession, project: Project, grant: Grant[Project], change: dict[str, int]
+) -> None:
+    workflow = work.workflow_of(project).model_copy(update=change)
+    await project_routes.update_project(project_routes.ProjectPatch(workflow=workflow), grant, db)
 
 
 async def _add_talks(org: Organization, owner: User) -> None:
@@ -421,6 +439,14 @@ async def _work_a_day(p: _Running, day: int, *, today: bool) -> None:
         p.to_review.append(task)
         if (talk := _TALK.get(p.sample_id)) and talk[0] == task.item.key:
             await _talk(p, task, talk[1], talk[2])
+    if p.plan.checks and day == p.plan.last_day:
+        async with session() as db:
+            project = await db.get_one(Project, p.project.id)
+            grant = await samples.grant_for(db, _MANAGER.user, project)
+            await _change_workflow(db, project, grant, {"blind_percent": 0})
+    for class_id, pages in p.plan.checks.items():
+        if 0 < day - p.plan.last_day <= pages:
+            await _check_objects(p, class_id)
 
 
 async def _begin(
@@ -625,9 +651,46 @@ async def _talk(p: _Running, task: _Work, question: str, answer: str) -> None:
             await task_routes.add_comment(task_routes.CommentIn(body=body), grant, db)
 
 
+async def _check_objects(p: _Running, class_id: str) -> None:
+    """Decide about a page of what the model found of a class. Some mistakes are overlooked."""
+    reviewer = p.rng.choice(_REVIEWERS)
+    items = {task.id: task.item for task in p.to_start}
+    async with session() as db:
+        project = await db.get_one(Project, p.project.id)
+        await objects.collect(db, project)
+        page = await objects.next_page(
+            db, project, reviewer.user.id, class_id, limit=_OBJECTS_ON_A_PAGE, side=240, besides=()
+        )
+        query = select(FoundObject.id, FoundObject.task_id, FoundObject.label_id)
+        decided: dict[str | None, list[uuid.UUID]] = {}
+        for id_, task_id, label_id in await db.execute(
+            query.where(FoundObject.id.in_([found.id for found in page]))
+        ):
+            really = _class_of(items[task_id], label_id)
+            if p.rng.random() < reviewer.errors:
+                really = class_id
+            decided.setdefault(really, []).append(id_)
+        for really, ids in decided.items():
+            verdict = objects.RIGHT if really == class_id else objects.WRONG
+            if really not in (class_id, None):
+                verdict = objects.OTHER
+            became = really if verdict == objects.OTHER else None
+            await objects.decide(db, project, reviewer.user.id, ids, verdict, became)
+        await db.commit()
+
+
+def _class_of(item: samples.SampleItem, label_id: uuid.UUID) -> str | None:
+    """Return what is really there, where a model suggested something."""
+    said = next(label for label in item.suggestions if label.id == label_id)
+    there = [(iou(said.kind, said.data, x.kind, x.data), x.class_id) for x in item.labels]
+    share, class_id = max(there, default=(0, None))
+    return class_id if share >= SAME else None
+
+
 async def _leave_work_open(running: list[_Running]) -> None:
     """Today somebody is in the middle of a task here and there, and the manager gave some out."""
-    for n, p in enumerate(p for p in running if p.to_start):
+    # A picture that somebody labels is none whose objects are checked, so those stay free.
+    for n, p in enumerate(p for p in running if p.to_start and not p.plan.checks):
         task, person = p.to_start[0], _ANNOTATORS[n % len(_ANNOTATORS)]
         async with session() as db:
             if n % 2:
@@ -685,6 +748,8 @@ async def _compute_reports(running: list[_Running], org: Organization, owner: Us
             await quality_routes.get_project_stats(grant, db)
             await quality_routes.get_quality(grant, db)
             await doubt_routes.list_doubts(grant, db)
+            if p.plan.checks:
+                await object_routes.list_found_objects(grant, db)
             for origin in await quality_routes.list_origins(grant, db):
                 await quality_routes.evaluate_origin(grant, db, origin.origin)
     await _run_jobs()

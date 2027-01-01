@@ -1,0 +1,1817 @@
+name: Wildlife cameras
+summary: 79 photos that cameras in the Serengeti took by themselves. People box every animal, and check
+  what a model found.
+modality: image
+instructions: |
+  Draw a box around every zebra, wildebeest, gazelle, elephant and buffalo.
+
+  - **Each animal gets its own box**, also where they overlap. Draw it around what you see, horns and tail included. Do not guess the part that is hidden.
+  - **Leave an animal out** when only a leg, an ear or the tip of a horn shows, and far away when it is less than about 20 pixels high.
+  - **Wildebeest or buffalo?** Wildebeest have a beard, a mane and thin legs. Buffalo are heavy, and their horns hang down before they turn up.
+  - Calves count as well. Leave out all other animals.
+
+  ![Right: a box for each of the two zebras](each-right.webp) ![Wrong: one box for both](each-wrong.webp)
+
+  ![A buffalo](buffalo.webp) ![A wildebeest](wildebeest.webp)
+label_schema:
+  classes:
+  - id: zebra
+    name: Zebra
+    color: '#0072B2'
+    kinds:
+    - bbox
+  - id: wildebeest
+    name: Wildebeest
+    color: '#D55E00'
+    kinds:
+    - bbox
+    description: Narrow body, dark stripes on the shoulders, a mane and a beard.
+    words:
+    - wildebeest
+    - bull
+    - cow
+  - id: gazelle
+    name: Gazelle
+    color: '#E69F00'
+    kinds:
+    - bbox
+    description: Thomson’s and Grant’s gazelles.
+    words:
+    - gazelle
+    - antelope
+  - id: elephant
+    name: Elephant
+    color: '#009E73'
+    kinds:
+    - bbox
+  - id: buffalo
+    name: Buffalo
+    color: '#CC79A7'
+    kinds:
+    - bbox
+    description: Heavy and black or brown. The horns of bulls meet on the forehead.
+    words:
+    - buffalo
+    - cow
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: MM Grounding DINO tiny
+items:
+- key: serengeti-01.avif
+  file: serengeti-01.avif
+  source: &photos
+    page: https://lila.science/datasets/snapshot-serengeti
+    author: Snapshot Serengeti (Swanson et al. 2015, doi.org/10.1038/sdata.2015.26)
+    license: CDLA-Permissive-1.0
+    changes: Cropped, made smaller, saved as AVIF and renamed. The boxes of the dataset were corrected by
+      hand. The license is at https://cdla.dev/permissive-1-0/.
+  metadata:
+    original: S2/M04/M04_R2/S2_M04_R2_IMAG0780.JPG
+    taken: '2011-07-01 10:25'
+  gold: true
+  labels:
+  - {"id": "d731d567-9464-5c1a-b738-3a6284fda80a", "class_id": "zebra", "kind": "bbox", "data": {"x": 76, "y": 53, "w": 325, "h": 225}}
+  - {"id": "ee3665b4-633d-5566-bb72-4638fff0b7ae", "class_id": "zebra", "kind": "bbox", "data": {"x": 465, "y": 66, "w": 314, "h": 183}}
+  - {"id": "c02b0dcf-46b6-5457-b994-ffce5960f723", "class_id": "zebra", "kind": "bbox", "data": {"x": 906, "y": 73, "w": 334, "h": 144}}
+- key: serengeti-02.avif
+  file: serengeti-02.avif
+  source: *photos
+  metadata:
+    original: S6/N02/N02_R1/S6_N02_R1_IMAG0664.JPG
+    taken: '2012-12-24 14:46'
+  gold: true
+  labels:
+  - {"id": "ee0fcc0d-e14c-50b1-9fd5-f6f0ba791638", "class_id": "buffalo", "kind": "bbox", "data": {"x": 108, "y": 88, "w": 188, "h": 206}}
+  - {"id": "187d5ffe-8f49-5677-9789-beef30cf4c37", "class_id": "buffalo", "kind": "bbox", "data": {"x": 559, "y": 111, "w": 310, "h": 175}}
+  - {"id": "4a725b49-75cc-5c74-af2b-ca9d8fd0273a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 859, "y": 104, "w": 112, "h": 182}}
+- key: serengeti-03.avif
+  file: serengeti-03.avif
+  source: *photos
+  metadata:
+    original: S3/Q06/Q06_R11/S3_Q06_R11_IMAG0172.JPG
+    taken: '2011-10-06 12:28'
+  gold: true
+  labels:
+  - {"id": "b501c7ae-d2d7-58be-9b9d-56bd57949a2a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 28, "w": 146, "h": 186}}
+  - {"id": "0f29ced1-9d7e-5910-b5b5-f70303f38f08", "class_id": "gazelle", "kind": "bbox", "data": {"x": 281, "y": 115, "w": 142, "h": 145}}
+  - {"id": "e210e792-bbbd-5176-9483-29faedd06ce7", "class_id": "gazelle", "kind": "bbox", "data": {"x": 406, "y": 57, "w": 163, "h": 177}}
+  - {"id": "b02e57f2-7f71-5d57-9b65-0da4449f9105", "class_id": "gazelle", "kind": "bbox", "data": {"x": 509, "y": 126, "w": 168, "h": 123}}
+  - {"id": "530e3f1b-e352-5155-9384-c5501c7a6050", "class_id": "gazelle", "kind": "bbox", "data": {"x": 822, "y": 128, "w": 85, "h": 149}}
+  - {"id": "bb8c00a0-7ee8-562c-b50f-2126a06d7096", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1147, "y": 148, "w": 70, "h": 112}}
+  - {"id": "6e2e68ba-e880-5f8a-87e9-1eee0da62c03", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1205, "y": 152, "w": 45, "h": 79}}
+- key: serengeti-04.avif
+  file: serengeti-04.avif
+  source: *photos
+  metadata:
+    original: S5/U12/U12_R4/S5_U12_R4_IMAG0205.JPG
+    taken: '2012-11-14 11:12'
+  gold: true
+  labels:
+  - {"id": "e1826ec2-0c6e-5a3a-8c21-a5f1580b0040", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 22, "y": 178, "w": 355, "h": 296}}
+  - {"id": "28d93e39-c7f5-54e8-a4e2-19c9c2977714", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 276, "y": 16, "w": 760, "h": 518}}
+  - {"id": "7fd9c4fb-4621-57b2-b450-b158b09a2550", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 914, "y": 196, "w": 223, "h": 146}}
+  - {"id": "ee1c0b68-baf2-54fd-b5b8-9a6ac9bec53a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1125, "y": 216, "w": 101, "h": 106}}
+- key: serengeti-05.avif
+  file: serengeti-05.avif
+  source: *photos
+  metadata:
+    original: S5/K02/K02_R3/S5_K02_R3_IMAG0126.JPG
+    taken: '2012-10-08 08:42'
+  labels:
+  - {"id": "198657fd-9839-5093-9023-162646bb86c7", "class_id": "elephant", "kind": "bbox", "data": {"x": 29, "y": 185, "w": 85, "h": 77}}
+  - {"id": "2951e1fd-f83e-5ea3-98df-98803588d844", "class_id": "elephant", "kind": "bbox", "data": {"x": 106, "y": 194, "w": 64, "h": 69}}
+  - {"id": "5b9fa437-933f-50a7-b29a-16b06ef33474", "class_id": "elephant", "kind": "bbox", "data": {"x": 243, "y": 167, "w": 240, "h": 130}}
+  - {"id": "0e79e091-5096-5f80-9e39-1f7e94baee86", "class_id": "elephant", "kind": "bbox", "data": {"x": 495, "y": 51, "w": 313, "h": 378}}
+  - {"id": "ffb951d4-4576-5f56-8a1d-ce07cfa69dd8", "class_id": "elephant", "kind": "bbox", "data": {"x": 777, "y": 226, "w": 115, "h": 129}}
+  - {"id": "f7272331-f301-5d91-a4ca-146acce877bb", "class_id": "elephant", "kind": "bbox", "data": {"x": 1034, "y": 223, "w": 170, "h": 154}}
+  suggestions:
+  - {"id": "0e79e091-5096-5f80-9e39-1f7e94baee86", "class_id": "elephant", "kind": "bbox", "data": {"x": 495.2, "y": 50.5, "w": 313.1, "h": 377.5}, "confidence": 0.77}
+  - {"id": "5b9fa437-933f-50a7-b29a-16b06ef33474", "class_id": "elephant", "kind": "bbox", "data": {"x": 242.6, "y": 166.5, "w": 238.8, "h": 128.9}, "confidence": 0.66}
+  - {"id": "f7272331-f301-5d91-a4ca-146acce877bb", "class_id": "elephant", "kind": "bbox", "data": {"x": 1036.7, "y": 224.5, "w": 167.1, "h": 152.7}, "confidence": 0.43}
+  - {"id": "ffb951d4-4576-5f56-8a1d-ce07cfa69dd8", "class_id": "elephant", "kind": "bbox", "data": {"x": 776.8, "y": 227.0, "w": 123.2, "h": 128.2}, "confidence": 0.36}
+- key: serengeti-06.avif
+  file: serengeti-06.avif
+  source: *photos
+  metadata:
+    original: S3/S08/S08_R11/S3_S08_R11_IMAG0435.JPG
+    taken: '2011-10-04 09:23'
+  labels:
+  - {"id": "65f153d6-b73b-5ed9-ba99-239caa2e0173", "class_id": "gazelle", "kind": "bbox", "data": {"x": 41, "y": 125, "w": 224, "h": 163}}
+  - {"id": "a1082140-28ec-5700-a418-4e6666780f82", "class_id": "gazelle", "kind": "bbox", "data": {"x": 764, "y": 57, "w": 293, "h": 259}}
+  - {"id": "2dafc46d-5558-5595-b3a4-149581a8fc50", "class_id": "gazelle", "kind": "bbox", "data": {"x": 909, "y": 109, "w": 333, "h": 266}}
+  suggestions:
+  - {"id": "65f153d6-b73b-5ed9-ba99-239caa2e0173", "class_id": "gazelle", "kind": "bbox", "data": {"x": 40.4, "y": 122.0, "w": 224.6, "h": 166.9}, "confidence": 0.9}
+  - {"id": "a1082140-28ec-5700-a418-4e6666780f82", "class_id": "gazelle", "kind": "bbox", "data": {"x": 762.7, "y": 57.1, "w": 329.2, "h": 260.4}, "confidence": 0.77}
+  - {"id": "2dafc46d-5558-5595-b3a4-149581a8fc50", "class_id": "gazelle", "kind": "bbox", "data": {"x": 909.1, "y": 109.4, "w": 332.8, "h": 263.6}, "confidence": 0.74}
+- key: serengeti-07.avif
+  file: serengeti-07.avif
+  source: *photos
+  metadata:
+    original: S6/J04/J04_R1/S6_J04_R1_IMAG0119.JPG
+    taken: '2012-12-11 14:26'
+  labels:
+  - {"id": "bc921216-e314-54e1-99f0-9487cd273859", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 82, "y": 55, "w": 416, "h": 665}}
+  - {"id": "7f00b3eb-a080-534b-bf5c-9c45579ac623", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 490, "y": 296, "w": 74, "h": 190}}
+  - {"id": "a4e40f9a-ba01-51cb-af15-5d05db35ec7e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 489, "y": 217, "w": 230, "h": 333}}
+  - {"id": "bcdab229-c1fb-5bd2-97fe-ec2f6f8322f4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 704, "y": 258, "w": 96, "h": 194}}
+  - {"id": "8fa9af6e-8e77-537f-b7e1-23824e5c2d43", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 794, "y": 304, "w": 59, "h": 93}}
+  - {"id": "2eb83a4a-ef32-5444-a90c-cae9773d6323", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 834, "y": 307, "w": 41, "h": 80}}
+  - {"id": "f6663a93-f2a9-54d1-a142-6533a10c59e3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 864, "y": 303, "w": 79, "h": 108}}
+  suggestions:
+  - {"id": "bc921216-e314-54e1-99f0-9487cd273859", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 81.9, "y": 55.0, "w": 417.3, "h": 664.2}, "confidence": 0.61}
+  - {"id": "a4e40f9a-ba01-51cb-af15-5d05db35ec7e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 489.1, "y": 217.4, "w": 231.2, "h": 332.8}, "confidence": 0.57}
+  - {"id": "f6663a93-f2a9-54d1-a142-6533a10c59e3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 864.4, "y": 300.9, "w": 78.9, "h": 111.4}, "confidence": 0.44}
+  - {"id": "8fa9af6e-8e77-537f-b7e1-23824e5c2d43", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 792.6, "y": 304.9, "w": 58.7, "h": 87.4}, "confidence": 0.44}
+  - {"id": "bcdab229-c1fb-5bd2-97fe-ec2f6f8322f4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 703.8, "y": 258.4, "w": 94.8, "h": 191.6}, "confidence": 0.44}
+  - {"id": "0b4b8e93-0a1b-549b-b703-a72edc61a2f2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 488.5, "y": 217.2, "w": 232.9, "h": 333.9}, "confidence": 0.39}
+  - {"id": "2eb83a4a-ef32-5444-a90c-cae9773d6323", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 834.9, "y": 306.7, "w": 37.2, "h": 79.2}, "confidence": 0.36}
+- key: serengeti-08.avif
+  file: serengeti-08.avif
+  source: *photos
+  metadata:
+    original: S3/J04/J04_R12/S3_J04_R12_IMAG0009.JPG
+    taken: '2011-11-03 11:49'
+  labels:
+  - {"id": "c843b9af-33f4-5f09-9c93-06259fab26f8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0, "y": 123, "w": 237, "h": 277}}
+  - {"id": "2b5e2370-14b2-5e3e-9c21-fc3ebc84ce0c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 265, "y": 233, "w": 135, "h": 69}}
+  - {"id": "110c6021-ca91-5be3-baad-3d323686d462", "class_id": "buffalo", "kind": "bbox", "data": {"x": 602, "y": 170, "w": 299, "h": 192}}
+  - {"id": "061d786b-bf5a-5724-9bc8-ab73f0e9b8e8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 631, "y": 215, "w": 180, "h": 104}}
+  - {"id": "2decf1db-ea10-58b6-9505-b1a4d1cf9fe7", "class_id": "buffalo", "kind": "bbox", "data": {"x": 829, "y": 150, "w": 395, "h": 219}}
+  suggestions:
+  - {"id": "8eb07d3c-2d91-530a-9ae8-d1d9aca48166", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 834.7, "y": 150.3, "w": 388.4, "h": 218.7}, "confidence": 0.52}
+  - {"id": "4f1af1de-7d9b-5b90-aab5-a6064a1886ec", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 264.4, "y": 232.3, "w": 136.1, "h": 77.1}, "confidence": 0.52}
+  - {"id": "4464a0c9-5ae0-5100-a100-49ed1a71c19c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 601.4, "y": 170.1, "w": 300.0, "h": 195.7}, "confidence": 0.52}
+  - {"id": "3d6d9088-e394-5631-8b7a-9866b2b786c0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.2, "y": 122.8, "w": 237.2, "h": 277.6}, "confidence": 0.51}
+  - {"id": "c843b9af-33f4-5f09-9c93-06259fab26f8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 122.8, "w": 237.0, "h": 277.2}, "confidence": 0.47}
+  - {"id": "2decf1db-ea10-58b6-9505-b1a4d1cf9fe7", "class_id": "buffalo", "kind": "bbox", "data": {"x": 834.9, "y": 150.3, "w": 388.0, "h": 218.5}, "confidence": 0.47}
+  - {"id": "110c6021-ca91-5be3-baad-3d323686d462", "class_id": "buffalo", "kind": "bbox", "data": {"x": 601.6, "y": 170.2, "w": 299.4, "h": 194.7}, "confidence": 0.45}
+  - {"id": "2b5e2370-14b2-5e3e-9c21-fc3ebc84ce0c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 264.2, "y": 232.2, "w": 136.3, "h": 77.6}, "confidence": 0.45}
+- key: serengeti-09.avif
+  file: serengeti-09.avif
+  source: *photos
+  metadata:
+    original: S3/D04/D04_R11/S3_D04_R11_IMAG0757.JPG
+    taken: '2011-09-04 13:11'
+  labels:
+  - {"id": "fec9a37e-278c-5bde-ab5c-4656811833fb", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 52, "w": 145, "h": 418}}
+  - {"id": "473200b9-cc89-566e-a085-ff83cf9602ed", "class_id": "gazelle", "kind": "bbox", "data": {"x": 434, "y": 46, "w": 71, "h": 86}}
+  - {"id": "2997f8c6-5a9e-57c6-8941-73e4278350ba", "class_id": "gazelle", "kind": "bbox", "data": {"x": 508, "y": 40, "w": 97, "h": 81}}
+  - {"id": "4ba1d481-978a-5fef-92d0-f079b26cf036", "class_id": "gazelle", "kind": "bbox", "data": {"x": 645, "y": 73, "w": 66, "h": 65}}
+  - {"id": "4866165e-42ca-570b-bc7c-5d3b30c0c7f9", "class_id": "gazelle", "kind": "bbox", "data": {"x": 770, "y": 63, "w": 88, "h": 57}}
+  - {"id": "fb6f0dc6-dc96-52a5-b76d-902cb9db9c5a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 790, "y": 193, "w": 490, "h": 344}}
+  - {"id": "737d5cd8-5d6b-5ba8-97fa-8f89d15a2b00", "class_id": "gazelle", "kind": "bbox", "data": {"x": 834, "y": 41, "w": 126, "h": 89}}
+  - {"id": "1846f233-c77b-5b6f-ad5c-3829aa8afd8f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 858, "y": 92, "w": 96, "h": 122}}
+  suggestions:
+  - {"id": "fec9a37e-278c-5bde-ab5c-4656811833fb", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.2, "y": 52.5, "w": 145.2, "h": 416.3}, "confidence": 0.84}
+  - {"id": "fb6f0dc6-dc96-52a5-b76d-902cb9db9c5a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 790.0, "y": 192.6, "w": 489.6, "h": 345.1}, "confidence": 0.76}
+  - {"id": "473200b9-cc89-566e-a085-ff83cf9602ed", "class_id": "gazelle", "kind": "bbox", "data": {"x": 434.9, "y": 45.8, "w": 70.7, "h": 85.2}, "confidence": 0.72}
+  - {"id": "2997f8c6-5a9e-57c6-8941-73e4278350ba", "class_id": "gazelle", "kind": "bbox", "data": {"x": 507.7, "y": 38.6, "w": 97.2, "h": 83.7}, "confidence": 0.72}
+  - {"id": "1846f233-c77b-5b6f-ad5c-3829aa8afd8f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 858.2, "y": 91.8, "w": 93.6, "h": 120.9}, "confidence": 0.66}
+  - {"id": "737d5cd8-5d6b-5ba8-97fa-8f89d15a2b00", "class_id": "gazelle", "kind": "bbox", "data": {"x": 834.0, "y": 40.6, "w": 125.7, "h": 94.0}, "confidence": 0.63}
+  - {"id": "4866165e-42ca-570b-bc7c-5d3b30c0c7f9", "class_id": "gazelle", "kind": "bbox", "data": {"x": 770.3, "y": 62.1, "w": 87.7, "h": 57.5}, "confidence": 0.6}
+- key: serengeti-10.avif
+  file: serengeti-10.avif
+  source: *photos
+  metadata:
+    original: S6/B05/B05_R2/S6_B05_R2_IMAG0671.JPG
+    taken: '2013-03-14 07:29'
+  labels:
+  - {"id": "e73d7fa8-7eb9-5304-b02c-5557e454856f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 29, "w": 205, "h": 452}}
+  - {"id": "961d0985-f56a-5ebf-9348-4564746b89c5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 481, "y": 177, "w": 117, "h": 103}}
+  - {"id": "b469623e-ac1b-5aed-8d1c-e9016f4a213d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 597, "y": 137, "w": 144, "h": 190}}
+  - {"id": "6644884c-3a61-520b-9ac1-08ea226d418d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 766, "y": 182, "w": 152, "h": 111}}
+  - {"id": "643df6d3-cbba-5bd6-bdb5-48e9831e4168", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 986, "y": 194, "w": 80, "h": 100}}
+  suggestions:
+  - {"id": "6644884c-3a61-520b-9ac1-08ea226d418d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 768.9, "y": 181.3, "w": 143.8, "h": 110.4}, "confidence": 0.54}
+  - {"id": "961d0985-f56a-5ebf-9348-4564746b89c5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 482.1, "y": 177.5, "w": 117.7, "h": 104.5}, "confidence": 0.52}
+  - {"id": "643df6d3-cbba-5bd6-bdb5-48e9831e4168", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 986.4, "y": 194.8, "w": 82.2, "h": 100.5}, "confidence": 0.51}
+  - {"id": "b469623e-ac1b-5aed-8d1c-e9016f4a213d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 598.3, "y": 140.6, "w": 144.1, "h": 178.2}, "confidence": 0.47}
+  - {"id": "e73d7fa8-7eb9-5304-b02c-5557e454856f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 24.8, "w": 206.0, "h": 457.7}, "confidence": 0.41}
+  - {"id": "2f9a5d0e-ddb8-5513-a412-44a3ab1000ae", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 22.1, "w": 206.0, "h": 460.0}, "confidence": 0.39}
+  - {"id": "147428bf-5192-5e7c-8011-313b2437a158", "class_id": "buffalo", "kind": "bbox", "data": {"x": 986.4, "y": 195.0, "w": 81.2, "h": 100.0}, "confidence": 0.37}
+  - {"id": "b9b4182c-f36e-5bff-8a46-909c74466161", "class_id": "buffalo", "kind": "bbox", "data": {"x": 482.9, "y": 177.5, "w": 116.8, "h": 104.9}, "confidence": 0.36}
+- key: serengeti-11.avif
+  file: serengeti-11.avif
+  source: *photos
+  metadata:
+    original: S6/D02/D02_R2/S6_D02_R2_IMAG0352.JPG
+    taken: '2013-03-06 08:01'
+  labels:
+  - {"id": "a0317309-cb0f-55e3-8cd3-3e05527a6e25", "class_id": "buffalo", "kind": "bbox", "data": {"x": 20, "y": 98, "w": 231, "h": 112}}
+  - {"id": "c5be14e0-8d55-5856-8abf-dcb816dac4c2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 309, "y": 82, "w": 289, "h": 168}}
+  - {"id": "8128ad04-23a0-5c9e-a283-f0f18d3fccd1", "class_id": "buffalo", "kind": "bbox", "data": {"x": 470, "y": 42, "w": 678, "h": 380}}
+  - {"id": "12ba6b4d-1914-5491-aa87-16f6132d0d0d", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1129, "y": 178, "w": 72, "h": 62}}
+  suggestions:
+  - {"id": "c58b5a98-4253-5387-a4cd-de100d5721d6", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 19.4, "y": 97.2, "w": 231.2, "h": 111.4}, "confidence": 0.55}
+  - {"id": "61790496-e928-56f6-bb73-836cca17704d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 469.4, "y": 41.6, "w": 678.5, "h": 379.8}, "confidence": 0.52}
+  - {"id": "565fffa3-d60c-5398-8412-900fdc5da11d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 308.5, "y": 82.2, "w": 289.1, "h": 168.6}, "confidence": 0.52}
+  - {"id": "3b293714-3c9a-5f90-98a8-40ee9246208a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1124.8, "y": 177.9, "w": 76.1, "h": 63.2}, "confidence": 0.47}
+  - {"id": "a0317309-cb0f-55e3-8cd3-3e05527a6e25", "class_id": "buffalo", "kind": "bbox", "data": {"x": 19.4, "y": 97.4, "w": 231.2, "h": 111.2}, "confidence": 0.47}
+  - {"id": "c5be14e0-8d55-5856-8abf-dcb816dac4c2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 308.4, "y": 82.4, "w": 289.3, "h": 168.1}, "confidence": 0.46}
+  - {"id": "12ba6b4d-1914-5491-aa87-16f6132d0d0d", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1123.8, "y": 177.9, "w": 77.0, "h": 63.5}, "confidence": 0.45}
+  - {"id": "8128ad04-23a0-5c9e-a283-f0f18d3fccd1", "class_id": "buffalo", "kind": "bbox", "data": {"x": 469.5, "y": 42.0, "w": 678.3, "h": 377.9}, "confidence": 0.45}
+- key: serengeti-12.avif
+  file: serengeti-12.avif
+  source: *photos
+  metadata:
+    original: S1/V13/V13_R1/S1_V13_R1_PICT0040.JPG
+    taken: '2010-09-13 12:13'
+  labels:
+  - {"id": "e22347a6-6f35-5f1f-b67c-2406bcfb10a3", "class_id": "zebra", "kind": "bbox", "data": {"x": 34, "y": 176, "w": 180, "h": 100}}
+  - {"id": "77e517ab-2270-566a-9459-cfa5e60b7c33", "class_id": "zebra", "kind": "bbox", "data": {"x": 209, "y": 183, "w": 74, "h": 62}}
+  - {"id": "2d00d4a5-c92c-5602-bcb9-b49595735114", "class_id": "zebra", "kind": "bbox", "data": {"x": 784, "y": 84, "w": 239, "h": 134}}
+  - {"id": "59b3f93e-d05a-5a71-ad65-344f8dd292f5", "class_id": "zebra", "kind": "bbox", "data": {"x": 1032, "y": 88, "w": 121, "h": 67}}
+  - {"id": "6ac8f10b-f83d-575e-9d26-18e0e98c5967", "class_id": "zebra", "kind": "bbox", "data": {"x": 1089, "y": 49, "w": 190, "h": 156}}
+  suggestions:
+  - {"id": "2d00d4a5-c92c-5602-bcb9-b49595735114", "class_id": "zebra", "kind": "bbox", "data": {"x": 783.7, "y": 83.8, "w": 240.1, "h": 134.4}, "confidence": 0.78}
+  - {"id": "e22347a6-6f35-5f1f-b67c-2406bcfb10a3", "class_id": "zebra", "kind": "bbox", "data": {"x": 33.7, "y": 174.6, "w": 180.3, "h": 99.5}, "confidence": 0.61}
+  - {"id": "6ac8f10b-f83d-575e-9d26-18e0e98c5967", "class_id": "zebra", "kind": "bbox", "data": {"x": 1089.4, "y": 48.4, "w": 190.3, "h": 155.4}, "confidence": 0.58}
+  - {"id": "77e517ab-2270-566a-9459-cfa5e60b7c33", "class_id": "zebra", "kind": "bbox", "data": {"x": 210.3, "y": 182.3, "w": 72.3, "h": 61.9}, "confidence": 0.58}
+  - {"id": "59b3f93e-d05a-5a71-ad65-344f8dd292f5", "class_id": "zebra", "kind": "bbox", "data": {"x": 1030.5, "y": 87.7, "w": 124.5, "h": 70.3}, "confidence": 0.38}
+  - {"id": "a0a94135-c4cb-5729-83bb-f7b403e268ea", "class_id": "zebra", "kind": "bbox", "data": {"x": 1029.6, "y": 87.5, "w": 192.3, "h": 80.1}, "confidence": 0.37}
+- key: serengeti-13.avif
+  file: serengeti-13.avif
+  source: *photos
+  metadata:
+    original: S2/M07/M07_R3/S2_M07_R3_IMAG0015.JPG
+    taken: '2011-06-16 16:18'
+  labels:
+  - {"id": "1f183a39-2d9c-5dc1-a56a-f788e93d5561", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 114, "w": 97, "h": 60}}
+  - {"id": "4e5150de-934f-5d9e-95d7-65916dcd6133", "class_id": "gazelle", "kind": "bbox", "data": {"x": 89, "y": 85, "w": 235, "h": 245}}
+  - {"id": "7ad9bd61-0fbc-59ff-8c6c-5ea7d101d545", "class_id": "gazelle", "kind": "bbox", "data": {"x": 367, "y": 112, "w": 216, "h": 102}}
+  - {"id": "c0bdb5b2-1ffb-55e3-b275-8163235e2aa6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 692, "y": 54, "w": 143, "h": 76}}
+  - {"id": "fd051f5e-d2ad-5179-858e-acf96666a39f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 758, "y": 80, "w": 180, "h": 94}}
+  - {"id": "8e7141d3-d95c-5759-a52e-0327e96a006d", "class_id": "gazelle", "kind": "bbox", "data": {"x": 830, "y": 82, "w": 173, "h": 74}}
+  - {"id": "670f484d-3b87-5961-8eeb-134d58b7c3b1", "class_id": "gazelle", "kind": "bbox", "data": {"x": 999, "y": 71, "w": 206, "h": 106}}
+  - {"id": "2d513eba-fd53-54c1-aa4e-97df3c8a3503", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1084, "y": 58, "w": 160, "h": 74}}
+  suggestions:
+  - {"id": "4e5150de-934f-5d9e-95d7-65916dcd6133", "class_id": "gazelle", "kind": "bbox", "data": {"x": 88.2, "y": 82.6, "w": 235.4, "h": 246.5}, "confidence": 0.74}
+  - {"id": "7ad9bd61-0fbc-59ff-8c6c-5ea7d101d545", "class_id": "gazelle", "kind": "bbox", "data": {"x": 381.5, "y": 112.8, "w": 201.8, "h": 100.2}, "confidence": 0.63}
+  - {"id": "1f183a39-2d9c-5dc1-a56a-f788e93d5561", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.2, "y": 113.6, "w": 96.4, "h": 59.5}, "confidence": 0.6}
+  - {"id": "2d513eba-fd53-54c1-aa4e-97df3c8a3503", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1083.8, "y": 57.6, "w": 160.2, "h": 75.7}, "confidence": 0.55}
+  - {"id": "670f484d-3b87-5961-8eeb-134d58b7c3b1", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1004.2, "y": 73.2, "w": 200.5, "h": 114.9}, "confidence": 0.53}
+  - {"id": "c4a1d6c8-4b1a-59c5-816a-0dcac6811858", "class_id": "gazelle", "kind": "bbox", "data": {"x": 916.7, "y": 73.3, "w": 127.0, "h": 82.2}, "confidence": 0.49}
+  - {"id": "c0bdb5b2-1ffb-55e3-b275-8163235e2aa6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 692.0, "y": 53.9, "w": 153.4, "h": 74.6}, "confidence": 0.46}
+  - {"id": "fd051f5e-d2ad-5179-858e-acf96666a39f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 759.1, "y": 79.4, "w": 177.0, "h": 91.0}, "confidence": 0.44}
+- key: serengeti-14.avif
+  file: serengeti-14.avif
+  source: *photos
+  metadata:
+    original: S5/D05/D05_R1/S5_D05_R1_IMAG4325.JPG
+    taken: '2012-06-07 09:08'
+  labels:
+  - {"id": "81b0e252-be9c-5a8a-b370-9a26d2306c2e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 28, "w": 159, "h": 369}}
+  - {"id": "8e16457b-3de0-5a9a-9b31-1e0e40bdb895", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 326, "y": 126, "w": 118, "h": 46}}
+  - {"id": "922e40ac-fc5b-5e05-b3c2-d83d239f113e", "class_id": "zebra", "kind": "bbox", "data": {"x": 449, "y": 125, "w": 157, "h": 43}}
+  - {"id": "283e76f1-0b13-5615-a24a-548b7e3d69f0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 560, "y": 138, "w": 52, "h": 30}}
+  - {"id": "ada954cd-60a3-5ad6-9c2a-cae1df1af1d0", "class_id": "zebra", "kind": "bbox", "data": {"x": 610, "y": 121, "w": 118, "h": 52}}
+  - {"id": "41dee423-c21f-5b15-9f89-5b070bb3c45a", "class_id": "zebra", "kind": "bbox", "data": {"x": 792, "y": 124, "w": 106, "h": 43}}
+  - {"id": "9417fa7d-f0e0-570c-939b-a453b6f0e4f3", "class_id": "zebra", "kind": "bbox", "data": {"x": 899, "y": 127, "w": 64, "h": 35}}
+  - {"id": "c752dcb4-2f48-55c5-885f-61619ce21763", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 956, "y": 29, "w": 283, "h": 298}}
+  - {"id": "f4a2c94b-451f-50af-bd69-8be64ac8ca1f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1208, "y": 57, "w": 72, "h": 165}}
+  suggestions:
+  - {"id": "ada954cd-60a3-5ad6-9c2a-cae1df1af1d0", "class_id": "zebra", "kind": "bbox", "data": {"x": 610.6, "y": 120.6, "w": 118.0, "h": 53.9}, "confidence": 0.66}
+  - {"id": "41dee423-c21f-5b15-9f89-5b070bb3c45a", "class_id": "zebra", "kind": "bbox", "data": {"x": 793.9, "y": 123.8, "w": 105.0, "h": 40.9}, "confidence": 0.57}
+  - {"id": "8e16457b-3de0-5a9a-9b31-1e0e40bdb895", "class_id": "zebra", "kind": "bbox", "data": {"x": 326.1, "y": 128.2, "w": 118.7, "h": 44.0}, "confidence": 0.52}
+  - {"id": "922e40ac-fc5b-5e05-b3c2-d83d239f113e", "class_id": "zebra", "kind": "bbox", "data": {"x": 450.2, "y": 124.7, "w": 156.7, "h": 42.2}, "confidence": 0.46}
+  - {"id": "9417fa7d-f0e0-570c-939b-a453b6f0e4f3", "class_id": "zebra", "kind": "bbox", "data": {"x": 899.8, "y": 126.9, "w": 64.7, "h": 31.6}, "confidence": 0.44}
+  - {"id": "81b0e252-be9c-5a8a-b370-9a26d2306c2e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 27.8, "w": 159.0, "h": 368.8}, "confidence": 0.42}
+  - {"id": "c752dcb4-2f48-55c5-885f-61619ce21763", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 957.3, "y": 29.7, "w": 276.2, "h": 297.4}, "confidence": 0.42}
+  - {"id": "f4a2c94b-451f-50af-bd69-8be64ac8ca1f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1206.9, "y": 56.5, "w": 73.0, "h": 169.7}, "confidence": 0.4}
+  - {"id": "e366432c-6ca0-5a56-be2f-fdcfc5ca296e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.1, "y": 27.7, "w": 158.6, "h": 368.8}, "confidence": 0.39}
+  - {"id": "0cd1f1b2-ba61-5337-9c93-8d9125c1e02b", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1206.8, "y": 56.5, "w": 73.1, "h": 169.9}, "confidence": 0.39}
+  - {"id": "8890aca1-5ff1-5c7e-9209-dad635ed1a4e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 957.2, "y": 29.7, "w": 276.5, "h": 297.6}, "confidence": 0.33}
+- key: serengeti-15.avif
+  file: serengeti-15.avif
+  source: *photos
+  metadata:
+    original: S5/E01/E01_R3/S5_E01_R3_IMAG1697.JPG
+    taken: '2012-10-03 12:24'
+  labels:
+  - {"id": "9bd7988c-2bbd-5758-a82c-8d69f4d20551", "class_id": "zebra", "kind": "bbox", "data": {"x": 10, "y": 72, "w": 132, "h": 62}}
+  - {"id": "156e8893-17ea-534c-89b2-89bd9a8ae327", "class_id": "zebra", "kind": "bbox", "data": {"x": 141, "y": 82, "w": 116, "h": 70}}
+  - {"id": "b613eb7c-0052-51e3-853e-c7550f125621", "class_id": "zebra", "kind": "bbox", "data": {"x": 246, "y": 57, "w": 254, "h": 119}}
+  - {"id": "b62302c7-e0ac-5823-a945-7289ba893903", "class_id": "zebra", "kind": "bbox", "data": {"x": 733, "y": 40, "w": 291, "h": 177}}
+  - {"id": "644010a2-9eff-546f-9387-d3d5fbd83528", "class_id": "zebra", "kind": "bbox", "data": {"x": 1002, "y": 90, "w": 277, "h": 146}}
+  suggestions:
+  - {"id": "b62302c7-e0ac-5823-a945-7289ba893903", "class_id": "zebra", "kind": "bbox", "data": {"x": 732.4, "y": 39.8, "w": 292.2, "h": 174.9}, "confidence": 0.81}
+  - {"id": "b613eb7c-0052-51e3-853e-c7550f125621", "class_id": "zebra", "kind": "bbox", "data": {"x": 246.5, "y": 56.6, "w": 253.7, "h": 121.0}, "confidence": 0.73}
+  - {"id": "644010a2-9eff-546f-9387-d3d5fbd83528", "class_id": "zebra", "kind": "bbox", "data": {"x": 1001.8, "y": 89.3, "w": 277.9, "h": 145.5}, "confidence": 0.71}
+  - {"id": "9bd7988c-2bbd-5758-a82c-8d69f4d20551", "class_id": "zebra", "kind": "bbox", "data": {"x": 10.3, "y": 71.5, "w": 133.3, "h": 62.7}, "confidence": 0.68}
+  - {"id": "156e8893-17ea-534c-89b2-89bd9a8ae327", "class_id": "zebra", "kind": "bbox", "data": {"x": 141.0, "y": 81.8, "w": 113.5, "h": 66.4}, "confidence": 0.65}
+- key: serengeti-16.avif
+  file: serengeti-16.avif
+  source: *photos
+  metadata:
+    original: S2/F06/F06_R3/S2_F06_R3_IMAG0058.JPG
+    taken: '2011-04-28 09:01'
+  labels:
+  - {"id": "0c2bec4d-cb8c-50d5-92eb-4ba56dbc043b", "class_id": "buffalo", "kind": "bbox", "data": {"x": 232, "y": 215, "w": 260, "h": 146}}
+  - {"id": "79c481c8-472a-5af8-85dd-241058601671", "class_id": "buffalo", "kind": "bbox", "data": {"x": 642, "y": 160, "w": 494, "h": 231}}
+  suggestions:
+  - {"id": "941fadbc-ee6d-5bba-9beb-ea5950ddc709", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 642.1, "y": 159.4, "w": 494.9, "h": 244.8}, "confidence": 0.48}
+  - {"id": "0c2bec4d-cb8c-50d5-92eb-4ba56dbc043b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 230.9, "y": 215.1, "w": 261.4, "h": 148.2}, "confidence": 0.47}
+  - {"id": "79c481c8-472a-5af8-85dd-241058601671", "class_id": "buffalo", "kind": "bbox", "data": {"x": 642.1, "y": 159.3, "w": 495.0, "h": 244.6}, "confidence": 0.44}
+- key: serengeti-17.avif
+  file: serengeti-17.avif
+  source: *photos
+  metadata:
+    original: S4/D06/D06_R2/S4_D06_R2_IMAG1493.JPG
+    taken: '2012-02-24 10:56'
+  labels:
+  - {"id": "5197d03f-ce7f-5b35-a14f-536dc531ecff", "class_id": "zebra", "kind": "bbox", "data": {"x": 40, "y": 191, "w": 289, "h": 248}}
+  - {"id": "eade4c94-a92e-5513-baa2-bbcf1beb2e88", "class_id": "zebra", "kind": "bbox", "data": {"x": 402, "y": 135, "w": 452, "h": 305}}
+  - {"id": "315d8f06-4f94-56c5-9de3-7b3dbefd7a15", "class_id": "zebra", "kind": "bbox", "data": {"x": 488, "y": 160, "w": 302, "h": 278}}
+  - {"id": "2fc00a8d-9427-5450-a9d0-87e6e753b7ef", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 832, "y": 32, "w": 448, "h": 539}}
+  suggestions:
+  - {"id": "5197d03f-ce7f-5b35-a14f-536dc531ecff", "class_id": "zebra", "kind": "bbox", "data": {"x": 40.3, "y": 190.6, "w": 289.4, "h": 245.1}, "confidence": 0.81}
+  - {"id": "2fc00a8d-9427-5450-a9d0-87e6e753b7ef", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 831.8, "y": 31.6, "w": 448.0, "h": 538.9}, "confidence": 0.55}
+  - {"id": "eade4c94-a92e-5513-baa2-bbcf1beb2e88", "class_id": "zebra", "kind": "bbox", "data": {"x": 462.6, "y": 134.8, "w": 392.6, "h": 324.1}, "confidence": 0.44}
+  - {"id": "7448f303-3c61-5dc7-b7c7-f1f38ac80d37", "class_id": "zebra", "kind": "bbox", "data": {"x": 402.3, "y": 169.6, "w": 151.3, "h": 231.0}, "confidence": 0.39}
+  - {"id": "bdc21913-6c80-584f-9d74-a7cbdefba1b8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 831.9, "y": 31.7, "w": 447.8, "h": 538.8}, "confidence": 0.37}
+- key: serengeti-18.avif
+  file: serengeti-18.avif
+  source: *photos
+  metadata:
+    original: S1/S09/S09_R1/S1_S09_R1_PICT0015.JPG
+    taken: '2010-09-14 17:58'
+  labels:
+  - {"id": "4db3502a-f157-5c09-a772-d506fb3f15ec", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 119, "w": 54, "h": 84}}
+  - {"id": "c07e61c8-f0e6-510e-bf65-51929fbc8e44", "class_id": "gazelle", "kind": "bbox", "data": {"x": 41, "y": 53, "w": 115, "h": 168}}
+  - {"id": "14807351-bf6d-5906-ba8e-0f50cc1c809e", "class_id": "gazelle", "kind": "bbox", "data": {"x": 180, "y": 94, "w": 88, "h": 95}}
+  - {"id": "332bcfcd-4d82-5ca1-b6ef-d0257393a4bc", "class_id": "gazelle", "kind": "bbox", "data": {"x": 295, "y": 90, "w": 91, "h": 86}}
+  - {"id": "87afb7ea-2041-502b-8516-1ba2516575a6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 479, "y": 73, "w": 66, "h": 131}}
+  - {"id": "d72bd30c-590a-53ef-9cdf-8ecde4a5cd8d", "class_id": "gazelle", "kind": "bbox", "data": {"x": 567, "y": 81, "w": 53, "h": 109}}
+  - {"id": "eb8d3027-36cf-5636-a2fd-3323099268e8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 591, "y": 1, "w": 301, "h": 302}}
+  - {"id": "08b2fea0-356d-59b7-b36f-bd0a200fce52", "class_id": "gazelle", "kind": "bbox", "data": {"x": 979, "y": 74, "w": 301, "h": 274}}
+  suggestions:
+  - {"id": "eb8d3027-36cf-5636-a2fd-3323099268e8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 590.4, "y": 0.9, "w": 302.3, "h": 302.8}, "confidence": 0.8}
+  - {"id": "14807351-bf6d-5906-ba8e-0f50cc1c809e", "class_id": "gazelle", "kind": "bbox", "data": {"x": 179.7, "y": 94.3, "w": 86.3, "h": 93.6}, "confidence": 0.79}
+  - {"id": "87afb7ea-2041-502b-8516-1ba2516575a6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 478.7, "y": 73.9, "w": 66.2, "h": 130.4}, "confidence": 0.78}
+  - {"id": "c07e61c8-f0e6-510e-bf65-51929fbc8e44", "class_id": "gazelle", "kind": "bbox", "data": {"x": 41.4, "y": 53.1, "w": 114.3, "h": 167.8}, "confidence": 0.78}
+  - {"id": "08b2fea0-356d-59b7-b36f-bd0a200fce52", "class_id": "gazelle", "kind": "bbox", "data": {"x": 979.4, "y": 74.2, "w": 300.4, "h": 274.7}, "confidence": 0.77}
+  - {"id": "332bcfcd-4d82-5ca1-b6ef-d0257393a4bc", "class_id": "gazelle", "kind": "bbox", "data": {"x": 298.8, "y": 90.5, "w": 87.2, "h": 84.3}, "confidence": 0.71}
+  - {"id": "4db3502a-f157-5c09-a772-d506fb3f15ec", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.1, "y": 118.8, "w": 57.3, "h": 88.4}, "confidence": 0.68}
+  - {"id": "d72bd30c-590a-53ef-9cdf-8ecde4a5cd8d", "class_id": "gazelle", "kind": "bbox", "data": {"x": 568.1, "y": 120.9, "w": 48.0, "h": 72.1}, "confidence": 0.64}
+- key: serengeti-19.avif
+  file: serengeti-19.avif
+  source: *photos
+  metadata:
+    original: S2/C05/C05_R3/S2_C05_R3_IMAG0310.JPG
+    taken: '2011-05-13 11:43'
+  labels:
+  - {"id": "83067594-7cc9-5cad-88b7-e213d3c70042", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 19, "w": 507, "h": 658}}
+  - {"id": "10d8e1b6-a752-5f0e-9167-425d8991d7c4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 552, "y": 213, "w": 421, "h": 375}}
+  - {"id": "404eb8f2-fbb0-5c9c-b3d1-67b47f48d6dc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 884, "y": 65, "w": 396, "h": 557}}
+  - {"id": "09ccdd78-0e8f-5ec5-8fd4-337e11ad1ae3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1190, "y": 167, "w": 90, "h": 122}}
+  suggestions:
+  - {"id": "10d8e1b6-a752-5f0e-9167-425d8991d7c4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 551.6, "y": 213.5, "w": 421.3, "h": 375.3}, "confidence": 0.5}
+  - {"id": "83067594-7cc9-5cad-88b7-e213d3c70042", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.2, "y": 16.6, "w": 506.8, "h": 661.1}, "confidence": 0.49}
+  - {"id": "404eb8f2-fbb0-5c9c-b3d1-67b47f48d6dc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 883.4, "y": 64.5, "w": 396.2, "h": 559.8}, "confidence": 0.49}
+  - {"id": "51425de5-85b0-589e-a1a5-a259b5735bdc", "class_id": "buffalo", "kind": "bbox", "data": {"x": 551.4, "y": 213.4, "w": 421.8, "h": 375.4}, "confidence": 0.4}
+  - {"id": "c40f1e73-18b6-5bf9-830f-cba125772234", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.1, "y": 17.5, "w": 506.8, "h": 660.2}, "confidence": 0.4}
+  - {"id": "09ccdd78-0e8f-5ec5-8fd4-337e11ad1ae3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1190.3, "y": 166.5, "w": 89.5, "h": 120.6}, "confidence": 0.31}
+- key: serengeti-20.avif
+  file: serengeti-20.avif
+  source: *photos
+  metadata:
+    original: S2/E03/E03_R3/S2_E03_R3_IMAG0068.JPG
+    taken: '2011-04-16 11:17'
+  labels:
+  - {"id": "1a1e2fec-4bb4-5b6a-a5e9-5163ba463a0a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 188, "y": 151, "w": 507, "h": 488}}
+  - {"id": "aa3b4c5d-82a6-554a-86b8-5448f58ba861", "class_id": "buffalo", "kind": "bbox", "data": {"x": 695, "y": 302, "w": 303, "h": 166}}
+  suggestions:
+  - {"id": "c9ec3431-bdbd-5c3f-89c8-b56f56acfbca", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 190.4, "y": 154.9, "w": 478.2, "h": 487.1}, "confidence": 0.61}
+  - {"id": "679fc076-8f78-5b6a-8fb7-9ff2bf96c902", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 695.0, "y": 301.1, "w": 303.6, "h": 169.3}, "confidence": 0.52}
+  - {"id": "aa3b4c5d-82a6-554a-86b8-5448f58ba861", "class_id": "buffalo", "kind": "bbox", "data": {"x": 695.5, "y": 301.5, "w": 302.8, "h": 167.7}, "confidence": 0.48}
+  - {"id": "1a1e2fec-4bb4-5b6a-a5e9-5163ba463a0a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 190.3, "y": 154.8, "w": 490.8, "h": 485.4}, "confidence": 0.47}
+- key: serengeti-21.avif
+  file: serengeti-21.avif
+  source: *photos
+  metadata:
+    original: S2/F06/F06_R3/S2_F06_R3_IMAG0924.JPG
+    taken: '2011-05-22 15:23'
+  labels:
+  - {"id": "6835b92c-6ada-51d3-ac6f-ec1de016d332", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 54, "w": 154, "h": 194}}
+  - {"id": "e1f2c3b8-c586-5f1e-8050-2215568e8438", "class_id": "zebra", "kind": "bbox", "data": {"x": 42, "y": 39, "w": 427, "h": 250}}
+  - {"id": "2fbcbe9e-5b90-5ce6-867b-a5ed1b7cff0c", "class_id": "zebra", "kind": "bbox", "data": {"x": 769, "y": 134, "w": 36, "h": 18}}
+  - {"id": "42372568-b3bf-5b17-a4ca-9cf9831c17d2", "class_id": "zebra", "kind": "bbox", "data": {"x": 954, "y": 64, "w": 326, "h": 248}}
+  suggestions:
+  - {"id": "42372568-b3bf-5b17-a4ca-9cf9831c17d2", "class_id": "zebra", "kind": "bbox", "data": {"x": 952.6, "y": 63.9, "w": 327.2, "h": 249.5}, "confidence": 0.81}
+  - {"id": "6835b92c-6ada-51d3-ac6f-ec1de016d332", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.2, "y": 54.0, "w": 156.1, "h": 205.0}, "confidence": 0.54}
+  - {"id": "e1f2c3b8-c586-5f1e-8050-2215568e8438", "class_id": "zebra", "kind": "bbox", "data": {"x": 114.5, "y": 38.1, "w": 352.5, "h": 247.8}, "confidence": 0.5}
+- key: serengeti-22.avif
+  file: serengeti-22.avif
+  source: *photos
+  metadata:
+    original: S1/E06/E06_R4/S1_E06_R4_PICT1017.JPG
+    taken: '2010-09-06 13:16'
+  labels:
+  - {"id": "85701c55-6fa6-5f9b-91f4-a2969fa4c0e5", "class_id": "gazelle", "kind": "bbox", "data": {"x": 39, "y": 210, "w": 401, "h": 231}}
+  - {"id": "7c139968-1e0a-5a24-b3fc-489e10f75b1e", "class_id": "zebra", "kind": "bbox", "data": {"x": 190, "y": 56, "w": 48, "h": 63}}
+  - {"id": "3fac6450-8b27-54a3-adca-9cb92604960a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 219, "y": 271, "w": 153, "h": 350}}
+  - {"id": "5e736973-601f-5605-94a3-29f751c44cf5", "class_id": "zebra", "kind": "bbox", "data": {"x": 223, "y": 53, "w": 109, "h": 66}}
+  - {"id": "84e601b8-9aa5-5a9b-a411-9c20ff86c216", "class_id": "gazelle", "kind": "bbox", "data": {"x": 551, "y": 279, "w": 362, "h": 246}}
+  - {"id": "26ffc8ee-f0eb-5d9f-9a41-2f570c1ba6e8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 632, "y": 207, "w": 279, "h": 124}}
+  - {"id": "c54f5e86-c94a-5639-ac50-6ee4d75f4c50", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1117, "y": 106, "w": 72, "h": 175}}
+  - {"id": "ff4a9a31-f1b8-504d-9dec-d21863b3dc33", "class_id": "zebra", "kind": "bbox", "data": {"x": -20, "y": 54, "w": 46, "h": 55}}
+  - {"id": "9ef9c686-f40f-5d21-827d-9df3ea3c4bad", "class_id": "zebra", "kind": "bbox", "data": {"x": 24, "y": 45, "w": 41, "h": 64}}
+  suggestions:
+  - {"id": "c54f5e86-c94a-5639-ac50-6ee4d75f4c50", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1116.6, "y": 129.9, "w": 71.2, "h": 150.4}, "confidence": 0.78}
+  - {"id": "85701c55-6fa6-5f9b-91f4-a2969fa4c0e5", "class_id": "gazelle", "kind": "bbox", "data": {"x": 39.8, "y": 210.0, "w": 399.7, "h": 232.2}, "confidence": 0.78}
+  - {"id": "3fac6450-8b27-54a3-adca-9cb92604960a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 219.4, "y": 270.3, "w": 151.9, "h": 349.6}, "confidence": 0.69}
+  - {"id": "84e601b8-9aa5-5a9b-a411-9c20ff86c216", "class_id": "gazelle", "kind": "bbox", "data": {"x": 551.1, "y": 279.4, "w": 362.8, "h": 243.7}, "confidence": 0.69}
+  - {"id": "7c139968-1e0a-5a24-b3fc-489e10f75b1e", "class_id": "zebra", "kind": "bbox", "data": {"x": 191.0, "y": 57.7, "w": 45.5, "h": 63.0}, "confidence": 0.55}
+  - {"id": "8e567418-fd9f-5997-8409-75d92d2c00f7", "class_id": "gazelle", "kind": "bbox", "data": {"x": 633.1, "y": 208.5, "w": 278.7, "h": 260.2}, "confidence": 0.54}
+  - {"id": "9ef9c686-f40f-5d21-827d-9df3ea3c4bad", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.1, "y": 45.0, "w": 65.6, "h": 60.4}, "confidence": 0.42}
+  - {"id": "5e736973-601f-5605-94a3-29f751c44cf5", "class_id": "zebra", "kind": "bbox", "data": {"x": 226.2, "y": 53.1, "w": 106.5, "h": 65.0}, "confidence": 0.4}
+  - {"id": "26ffc8ee-f0eb-5d9f-9a41-2f570c1ba6e8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 633.2, "y": 207.8, "w": 278.6, "h": 121.5}, "confidence": 0.32}
+- key: serengeti-23.avif
+  file: serengeti-23.avif
+  source: *photos
+  metadata:
+    original: S5/E04/E04_R1/S5_E04_R1_IMAG3555.JPG
+    taken: '2012-07-26 09:11'
+  labels:
+  - {"id": "dd2d680a-c24d-5551-89a9-35e798ee29c9", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 69, "w": 98, "h": 126}}
+  - {"id": "177bf550-64ff-5053-8500-3d0353dcd98f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 198, "y": 40, "w": 229, "h": 172}}
+  - {"id": "4b21dcdd-3bba-5649-9aec-24584affcb32", "class_id": "gazelle", "kind": "bbox", "data": {"x": 414, "y": 109, "w": 865, "h": 409}}
+  - {"id": "00745c76-439b-5bb3-abad-169a309f56b0", "class_id": "gazelle", "kind": "bbox", "data": {"x": 782, "y": 120, "w": 142, "h": 93}}
+  - {"id": "981ab843-cce5-5d41-8e4b-0dcf95a119ee", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1060, "y": 99, "w": 145, "h": 123}}
+  - {"id": "b006bab3-195d-5107-82d9-ff8550cc5343", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1142, "y": 166, "w": 138, "h": 178}}
+  suggestions:
+  - {"id": "177bf550-64ff-5053-8500-3d0353dcd98f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 198.2, "y": 39.7, "w": 228.9, "h": 171.0}, "confidence": 0.78}
+  - {"id": "4b21dcdd-3bba-5649-9aec-24584affcb32", "class_id": "gazelle", "kind": "bbox", "data": {"x": 413.5, "y": 108.0, "w": 866.0, "h": 409.6}, "confidence": 0.71}
+  - {"id": "dd2d680a-c24d-5551-89a9-35e798ee29c9", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.2, "y": 69.6, "w": 96.4, "h": 125.5}, "confidence": 0.71}
+  - {"id": "00745c76-439b-5bb3-abad-169a309f56b0", "class_id": "gazelle", "kind": "bbox", "data": {"x": 782.3, "y": 120.7, "w": 142.0, "h": 92.9}, "confidence": 0.61}
+  - {"id": "981ab843-cce5-5d41-8e4b-0dcf95a119ee", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1060.7, "y": 110.4, "w": 144.0, "h": 109.1}, "confidence": 0.46}
+  - {"id": "dd676d96-1e3c-5381-99b6-440c20932407", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1060.6, "y": 114.4, "w": 219.2, "h": 228.0}, "confidence": 0.4}
+  - {"id": "b006bab3-195d-5107-82d9-ff8550cc5343", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1143.2, "y": 169.1, "w": 136.7, "h": 173.1}, "confidence": 0.35}
+- key: serengeti-24.avif
+  file: serengeti-24.avif
+  source: *photos
+  metadata:
+    original: S3/I09/I09_R12/S3_I09_R12_IMAG0225.JPG
+    taken: '2011-11-17 17:03'
+  labels:
+  - {"id": "d15ee0f7-8a9c-5e02-b2ce-4c26e5ec4fc4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 66, "y": 36, "w": 250, "h": 100}}
+  - {"id": "6ccc3c9b-254a-5d3b-98bb-e893f11dbb94", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 362, "y": 100, "w": 35, "h": 28}}
+  - {"id": "4b95fab4-1586-56d2-be94-54bdd4832b3b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 483, "y": 110, "w": 56, "h": 37}}
+  - {"id": "d3fdcde8-d81a-51c6-bc37-44d85b235b4c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 677, "y": 115, "w": 76, "h": 71}}
+  - {"id": "e4d99539-4f9d-5b1e-87ee-cc85a8a34923", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 750, "y": 138, "w": 40, "h": 41}}
+  - {"id": "f12fe840-4fe7-58ef-8d3e-163e70e784a5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 830, "y": 138, "w": 64, "h": 57}}
+  - {"id": "f396e74c-e49b-5194-95a4-8fb8f6742d58", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 882, "y": 130, "w": 154, "h": 81}}
+  - {"id": "da163189-1fb9-5645-9e56-15e1a8db9bf6", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1044, "y": 159, "w": 41, "h": 54}}
+  - {"id": "b902f1af-ad20-595a-a10e-124fa2b2afe5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1071, "y": 160, "w": 181, "h": 68}}
+  suggestions:
+  - {"id": "4b95fab4-1586-56d2-be94-54bdd4832b3b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 482.0, "y": 110.2, "w": 55.6, "h": 36.7}, "confidence": 0.47}
+  - {"id": "d15ee0f7-8a9c-5e02-b2ce-4c26e5ec4fc4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 66.2, "y": 36.4, "w": 248.4, "h": 99.5}, "confidence": 0.45}
+  - {"id": "8df184a5-eb91-5ad7-b56b-63c72b26ea34", "class_id": "buffalo", "kind": "bbox", "data": {"x": 66.2, "y": 36.4, "w": 247.8, "h": 99.0}, "confidence": 0.43}
+  - {"id": "0254e315-0f21-5f29-9b8c-5180aa5e4baf", "class_id": "buffalo", "kind": "bbox", "data": {"x": 482.1, "y": 110.2, "w": 55.4, "h": 36.4}, "confidence": 0.42}
+  - {"id": "081861e2-a4f1-5bb7-8ebd-d7b156f5a7bf", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1044.6, "y": 158.4, "w": 206.8, "h": 68.8}, "confidence": 0.4}
+  - {"id": "b902f1af-ad20-595a-a10e-124fa2b2afe5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1044.3, "y": 158.4, "w": 207.2, "h": 69.2}, "confidence": 0.39}
+  - {"id": "e4d99539-4f9d-5b1e-87ee-cc85a8a34923", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 750.5, "y": 138.8, "w": 38.9, "h": 37.8}, "confidence": 0.38}
+  - {"id": "f567c201-5ca9-5a77-bd70-aa3e83c1408d", "class_id": "buffalo", "kind": "bbox", "data": {"x": 677.1, "y": 114.3, "w": 75.5, "h": 70.9}, "confidence": 0.38}
+  - {"id": "529463a6-fb8f-5fd0-9b8e-3f1f3c9498dc", "class_id": "buffalo", "kind": "bbox", "data": {"x": 829.8, "y": 130.1, "w": 202.2, "h": 81.0}, "confidence": 0.37}
+  - {"id": "d3fdcde8-d81a-51c6-bc37-44d85b235b4c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 677.2, "y": 114.2, "w": 75.5, "h": 71.3}, "confidence": 0.37}
+  - {"id": "f396e74c-e49b-5194-95a4-8fb8f6742d58", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 829.7, "y": 130.0, "w": 201.6, "h": 81.6}, "confidence": 0.37}
+  - {"id": "42d074f8-9a5b-5c2c-bb52-5ae4e276627a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 363.2, "y": 99.2, "w": 35.2, "h": 27.2}, "confidence": 0.36}
+  - {"id": "6ccc3c9b-254a-5d3b-98bb-e893f11dbb94", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 363.2, "y": 99.3, "w": 34.0, "h": 26.7}, "confidence": 0.35}
+  - {"id": "d74feaca-d255-5bd0-83d1-3b1447cece93", "class_id": "buffalo", "kind": "bbox", "data": {"x": 750.6, "y": 138.9, "w": 38.9, "h": 37.8}, "confidence": 0.34}
+  - {"id": "56198686-ffa9-5f12-9d0e-798bb45509fc", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.1, "y": 62.6, "w": 31.8, "h": 56.9}, "confidence": 0.3}
+- key: serengeti-25.avif
+  file: serengeti-25.avif
+  source: *photos
+  metadata:
+    original: S4/B09/B09_R1/S4_B09_R1_IMAG1238.JPG
+    taken: '2012-03-03 11:58'
+  labels:
+  - {"id": "b6ff6ebd-439d-5278-9234-78cf6ce6409c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 53, "y": 96, "w": 273, "h": 181}}
+  - {"id": "e0b08368-6bb1-51e4-ab1b-dd0fe6144ed4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 335, "y": 175, "w": 46, "h": 19}}
+  - {"id": "4d042dff-250f-5606-9c2d-3720094b4e73", "class_id": "buffalo", "kind": "bbox", "data": {"x": 341, "y": 195, "w": 100, "h": 77}}
+  - {"id": "0eb9eb44-b9c3-55f8-b2f0-f0972452d402", "class_id": "buffalo", "kind": "bbox", "data": {"x": 391, "y": 177, "w": 54, "h": 20}}
+  - {"id": "c5c0e83b-1a33-532b-bc50-5c3d87246ea4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 485, "y": 151, "w": 169, "h": 120}}
+  - {"id": "729854f9-fc99-5744-9ca4-402aa2976c47", "class_id": "buffalo", "kind": "bbox", "data": {"x": 706, "y": 171, "w": 65, "h": 55}}
+  - {"id": "612572d3-1e7f-5939-8fab-8063c368878c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 857, "y": 179, "w": 47, "h": 51}}
+  suggestions:
+  - {"id": "de9b48f5-1bac-529b-b7f7-baf6931f3cf6", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 53.2, "y": 96.0, "w": 273.5, "h": 183.6}, "confidence": 0.57}
+  - {"id": "6562a019-df1e-5fee-ad08-93494177f601", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 484.3, "y": 150.6, "w": 172.1, "h": 119.6}, "confidence": 0.56}
+  - {"id": "0b143276-f740-5ecc-8c5f-3b7a23ef1ff0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 340.4, "y": 194.7, "w": 100.8, "h": 76.7}, "confidence": 0.55}
+  - {"id": "abaa782e-927f-59c4-8f71-aaf1fa17f973", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 856.8, "y": 179.1, "w": 46.6, "h": 50.1}, "confidence": 0.55}
+  - {"id": "1b0d0196-49c2-5894-b8a3-f41058bddee3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 705.9, "y": 171.2, "w": 64.8, "h": 57.1}, "confidence": 0.52}
+  - {"id": "b6ff6ebd-439d-5278-9234-78cf6ce6409c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 53.3, "y": 96.0, "w": 273.2, "h": 181.7}, "confidence": 0.5}
+  - {"id": "c5c0e83b-1a33-532b-bc50-5c3d87246ea4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 484.4, "y": 150.6, "w": 172.6, "h": 118.7}, "confidence": 0.48}
+  - {"id": "729854f9-fc99-5744-9ca4-402aa2976c47", "class_id": "buffalo", "kind": "bbox", "data": {"x": 706.1, "y": 171.2, "w": 64.4, "h": 55.9}, "confidence": 0.47}
+  - {"id": "4d042dff-250f-5606-9c2d-3720094b4e73", "class_id": "buffalo", "kind": "bbox", "data": {"x": 340.7, "y": 194.8, "w": 100.5, "h": 76.0}, "confidence": 0.46}
+  - {"id": "612572d3-1e7f-5939-8fab-8063c368878c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 856.8, "y": 179.1, "w": 46.6, "h": 50.6}, "confidence": 0.44}
+  - {"id": "07c77582-3541-55e2-968b-729bb17967e6", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 390.7, "y": 176.9, "w": 55.5, "h": 21.5}, "confidence": 0.38}
+  - {"id": "0eb9eb44-b9c3-55f8-b2f0-f0972452d402", "class_id": "buffalo", "kind": "bbox", "data": {"x": 390.9, "y": 177.1, "w": 55.3, "h": 21.1}, "confidence": 0.36}
+  - {"id": "e97215e6-a98a-5571-8d0e-d3f114a202fc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 334.9, "y": 174.3, "w": 46.4, "h": 20.1}, "confidence": 0.35}
+  - {"id": "e0b08368-6bb1-51e4-ab1b-dd0fe6144ed4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 335.1, "y": 174.4, "w": 45.9, "h": 19.6}, "confidence": 0.33}
+- key: serengeti-26.avif
+  file: serengeti-26.avif
+  source: *photos
+  metadata:
+    original: S2/H06/H06_R3/S2_H06_R3_IMAG0434.JPG
+    taken: '2011-07-23 13:12'
+  labels:
+  - {"id": "ecef2c99-d46f-58b1-b526-a6425743a661", "class_id": "gazelle", "kind": "bbox", "data": {"x": 53, "y": 56, "w": 140, "h": 58}}
+  - {"id": "42ac2fab-03d7-5bbf-81fb-5f83d57af25c", "class_id": "gazelle", "kind": "bbox", "data": {"x": 67, "y": 112, "w": 540, "h": 468}}
+  - {"id": "54cb9a4c-007b-5c0a-a600-848b4e1613ff", "class_id": "gazelle", "kind": "bbox", "data": {"x": 172, "y": 62, "w": 76, "h": 50}}
+  - {"id": "e0450dfc-4186-5b8a-b3d0-677f5b438689", "class_id": "gazelle", "kind": "bbox", "data": {"x": 874, "y": 165, "w": 181, "h": 250}}
+  - {"id": "2f190921-de8c-53bc-b836-e3bccf3cbdb1", "class_id": "gazelle", "kind": "bbox", "data": {"x": 904, "y": 61, "w": 145, "h": 79}}
+  - {"id": "c0fa1af9-6fe7-565f-9964-3e3c09ce4031", "class_id": "gazelle", "kind": "bbox", "data": {"x": 960, "y": 87, "w": 149, "h": 99}}
+  - {"id": "81c689a1-4b93-5ba7-8652-5718ff21e26b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1030, "y": 123, "w": 250, "h": 229}}
+  suggestions:
+  - {"id": "42ac2fab-03d7-5bbf-81fb-5f83d57af25c", "class_id": "gazelle", "kind": "bbox", "data": {"x": 66.4, "y": 110.6, "w": 540.9, "h": 469.2}, "confidence": 0.8}
+  - {"id": "e0450dfc-4186-5b8a-b3d0-677f5b438689", "class_id": "gazelle", "kind": "bbox", "data": {"x": 874.2, "y": 164.4, "w": 181.1, "h": 250.1}, "confidence": 0.74}
+  - {"id": "81c689a1-4b93-5ba7-8652-5718ff21e26b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1028.7, "y": 122.2, "w": 251.2, "h": 230.9}, "confidence": 0.72}
+  - {"id": "c0fa1af9-6fe7-565f-9964-3e3c09ce4031", "class_id": "gazelle", "kind": "bbox", "data": {"x": 959.6, "y": 86.0, "w": 149.8, "h": 100.7}, "confidence": 0.64}
+  - {"id": "2f190921-de8c-53bc-b836-e3bccf3cbdb1", "class_id": "gazelle", "kind": "bbox", "data": {"x": 903.2, "y": 62.0, "w": 146.0, "h": 101.0}, "confidence": 0.59}
+  - {"id": "ecef2c99-d46f-58b1-b526-a6425743a661", "class_id": "gazelle", "kind": "bbox", "data": {"x": 53.2, "y": 55.9, "w": 142.4, "h": 62.9}, "confidence": 0.46}
+  - {"id": "54cb9a4c-007b-5c0a-a600-848b4e1613ff", "class_id": "gazelle", "kind": "bbox", "data": {"x": 162.7, "y": 60.6, "w": 103.0, "h": 57.8}, "confidence": 0.41}
+  - {"id": "f2a4a285-2eb4-58b0-bed7-e76f4924d4cd", "class_id": "gazelle", "kind": "bbox", "data": {"x": 52.7, "y": 56.0, "w": 76.4, "h": 46.5}, "confidence": 0.33}
+- key: serengeti-27.avif
+  file: serengeti-27.avif
+  source: *photos
+  metadata:
+    original: S4/C12/C12_R1/S4_C12_R1_IMAG0600.JPG
+    taken: '2012-02-08 17:44'
+  labels:
+  - {"id": "5880dfdc-e892-5cc7-9145-3ff21288cc79", "class_id": "zebra", "kind": "bbox", "data": {"x": 58, "y": 29, "w": 91, "h": 195}}
+  - {"id": "70896842-7919-565d-92ea-a000ac96c0e9", "class_id": "zebra", "kind": "bbox", "data": {"x": 143, "y": 26, "w": 97, "h": 196}}
+  - {"id": "6f2be9c7-bfe5-5453-a9c3-465a5404a44c", "class_id": "zebra", "kind": "bbox", "data": {"x": 220, "y": 29, "w": 134, "h": 204}}
+  - {"id": "e33fe406-981a-5ef1-b53f-3bfc7feab1f0", "class_id": "zebra", "kind": "bbox", "data": {"x": 313, "y": 88, "w": 155, "h": 155}}
+  - {"id": "70343953-1d29-5efc-a2eb-30711f4759c3", "class_id": "zebra", "kind": "bbox", "data": {"x": 452, "y": 91, "w": 121, "h": 158}}
+  - {"id": "e348b5a5-2869-5070-9060-c63fca1dae05", "class_id": "zebra", "kind": "bbox", "data": {"x": 530, "y": 108, "w": 243, "h": 158}}
+  - {"id": "6022f5b4-db25-5d24-be7f-86b085a0ed12", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 768, "y": 167, "w": 86, "h": 82}}
+  - {"id": "09ce3f97-bb92-5ab4-a3f5-3385cd30a559", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 944, "y": 168, "w": 132, "h": 91}}
+  - {"id": "4dd4773a-f503-5ab3-8add-e361257ddaa3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1133, "y": 200, "w": 125, "h": 67}}
+  - {"id": "42a16225-83e0-5b8a-b99c-61b8e6bc2c1a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 853, "y": 181, "w": 94, "h": 67}}
+  - {"id": "b4ac4a33-149b-56ac-9fd8-3d4bf93df159", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1063, "y": 204, "w": 68, "h": 55}}
+  suggestions:
+  - {"id": "e348b5a5-2869-5070-9060-c63fca1dae05", "class_id": "zebra", "kind": "bbox", "data": {"x": 529.7, "y": 109.4, "w": 244.0, "h": 155.8}, "confidence": 0.52}
+  - {"id": "5880dfdc-e892-5cc7-9145-3ff21288cc79", "class_id": "zebra", "kind": "bbox", "data": {"x": 57.8, "y": 27.4, "w": 174.9, "h": 199.3}, "confidence": 0.37}
+  - {"id": "6f2be9c7-bfe5-5453-a9c3-465a5404a44c", "class_id": "zebra", "kind": "bbox", "data": {"x": 220.0, "y": 29.9, "w": 131.6, "h": 206.0}, "confidence": 0.36}
+  - {"id": "70343953-1d29-5efc-a2eb-30711f4759c3", "class_id": "zebra", "kind": "bbox", "data": {"x": 418.6, "y": 91.0, "w": 156.3, "h": 159.8}, "confidence": 0.3}
+  - {"id": "e33fe406-981a-5ef1-b53f-3bfc7feab1f0", "class_id": "zebra", "kind": "bbox", "data": {"x": 315.4, "y": 88.9, "w": 150.8, "h": 150.1}, "confidence": 0.3}
+- key: serengeti-28.avif
+  file: serengeti-28.avif
+  source: *photos
+  metadata:
+    original: S4/D11/D11_R2/S4_D11_R2_IMAG1175.JPG
+    taken: '2012-04-22 13:10'
+  labels:
+  - {"id": "2e362d81-26df-5c35-bb6f-075ad55664f0", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0, "y": 160, "w": 81, "h": 108}}
+  - {"id": "b9e9e18e-b33b-5454-9fc7-d1145af5e06c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 73, "y": 147, "w": 266, "h": 134}}
+  - {"id": "b04e9b1a-cf81-5f00-836f-823efe982b68", "class_id": "buffalo", "kind": "bbox", "data": {"x": 212, "y": 213, "w": 188, "h": 113}}
+  - {"id": "47244c18-42ab-5844-a939-c6da25e29887", "class_id": "buffalo", "kind": "bbox", "data": {"x": 418, "y": 226, "w": 140, "h": 55}}
+  - {"id": "6a7049f5-bf94-5be9-81fe-a5b7b7033087", "class_id": "buffalo", "kind": "bbox", "data": {"x": 542, "y": 188, "w": 360, "h": 299}}
+  - {"id": "d1afaa5b-b8d0-5416-9094-4a7bf3e9836f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 988, "y": 79, "w": 292, "h": 360}}
+  suggestions:
+  - {"id": "d558cffb-6003-5fe0-904f-305375ae1c34", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 542.5, "y": 188.4, "w": 359.6, "h": 299.7}, "confidence": 0.56}
+  - {"id": "b2acabf4-ebd9-5fe1-902a-ca30404ce8b0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 417.3, "y": 225.2, "w": 141.6, "h": 55.8}, "confidence": 0.53}
+  - {"id": "2718e697-1ec2-582b-82bd-584272a46e86", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 987.1, "y": 79.9, "w": 292.9, "h": 359.8}, "confidence": 0.53}
+  - {"id": "9fb1f5d2-afba-512e-891a-bb2c1986dc26", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 212.6, "y": 212.3, "w": 187.8, "h": 113.2}, "confidence": 0.5}
+  - {"id": "037effe5-b727-5bb1-8a9a-8d6dff699c25", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 72.8, "y": 147.4, "w": 266.7, "h": 137.8}, "confidence": 0.47}
+  - {"id": "2514a437-bb26-5511-9756-120d368d6c04", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 160.4, "w": 107.2, "h": 108.2}, "confidence": 0.45}
+  - {"id": "47244c18-42ab-5844-a939-c6da25e29887", "class_id": "buffalo", "kind": "bbox", "data": {"x": 417.4, "y": 225.4, "w": 141.5, "h": 55.5}, "confidence": 0.43}
+  - {"id": "6a7049f5-bf94-5be9-81fe-a5b7b7033087", "class_id": "buffalo", "kind": "bbox", "data": {"x": 542.4, "y": 188.4, "w": 359.9, "h": 299.3}, "confidence": 0.41}
+  - {"id": "d1afaa5b-b8d0-5416-9094-4a7bf3e9836f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 986.9, "y": 79.7, "w": 292.9, "h": 360.0}, "confidence": 0.41}
+  - {"id": "b04e9b1a-cf81-5f00-836f-823efe982b68", "class_id": "buffalo", "kind": "bbox", "data": {"x": 212.1, "y": 212.3, "w": 188.3, "h": 113.3}, "confidence": 0.39}
+  - {"id": "b9e9e18e-b33b-5454-9fc7-d1145af5e06c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 72.2, "y": 147.1, "w": 267.4, "h": 139.4}, "confidence": 0.34}
+  - {"id": "2e362d81-26df-5c35-bb6f-075ad55664f0", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 160.0, "w": 101.7, "h": 104.9}, "confidence": 0.3}
+- key: serengeti-29.avif
+  file: serengeti-29.avif
+  source: *photos
+  metadata:
+    original: S3/B06/B06_R11/S3_B06_R11_IMAG0341.JPG
+    taken: '2011-11-12 16:05'
+  labels:
+  - {"id": "ffb5198c-e178-5274-b8f3-6d037bc4e5bd", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 22, "w": 173, "h": 601}}
+  - {"id": "c0a5a545-4d70-552d-8fe4-a89b8743f6fe", "class_id": "zebra", "kind": "bbox", "data": {"x": 331, "y": 290, "w": 71, "h": 113}}
+  - {"id": "e5dd8b78-32ca-5948-a306-c702c7b4aaec", "class_id": "zebra", "kind": "bbox", "data": {"x": 583, "y": 305, "w": 92, "h": 101}}
+  - {"id": "2b6f55a4-d397-5940-8625-b627a339351f", "class_id": "zebra", "kind": "bbox", "data": {"x": 701, "y": 304, "w": 67, "h": 104}}
+  - {"id": "7c701660-878f-52a5-b73e-31647fe8423a", "class_id": "zebra", "kind": "bbox", "data": {"x": 979, "y": 287, "w": 50, "h": 155}}
+  - {"id": "edac694f-3116-51c8-a74c-b0983bbbcf98", "class_id": "zebra", "kind": "bbox", "data": {"x": 1002, "y": 205, "w": 240, "h": 392}}
+  suggestions:
+  - {"id": "c0a5a545-4d70-552d-8fe4-a89b8743f6fe", "class_id": "zebra", "kind": "bbox", "data": {"x": 331.3, "y": 289.2, "w": 72.8, "h": 113.0}, "confidence": 0.8}
+  - {"id": "2b6f55a4-d397-5940-8625-b627a339351f", "class_id": "zebra", "kind": "bbox", "data": {"x": 700.3, "y": 304.4, "w": 67.8, "h": 103.8}, "confidence": 0.6}
+  - {"id": "ffb5198c-e178-5274-b8f3-6d037bc4e5bd", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.1, "y": 24.1, "w": 173.7, "h": 599.6}, "confidence": 0.6}
+  - {"id": "edac694f-3116-51c8-a74c-b0983bbbcf98", "class_id": "zebra", "kind": "bbox", "data": {"x": 1002.1, "y": 203.8, "w": 241.0, "h": 392.1}, "confidence": 0.57}
+  - {"id": "e5dd8b78-32ca-5948-a306-c702c7b4aaec", "class_id": "zebra", "kind": "bbox", "data": {"x": 582.1, "y": 305.1, "w": 93.7, "h": 101.2}, "confidence": 0.47}
+  - {"id": "7c701660-878f-52a5-b73e-31647fe8423a", "class_id": "zebra", "kind": "bbox", "data": {"x": 978.4, "y": 286.1, "w": 49.7, "h": 155.8}, "confidence": 0.45}
+- key: serengeti-30.avif
+  file: serengeti-30.avif
+  source: *photos
+  metadata:
+    original: S2/G04/G04_R4/S2_G04_R4_IMAG1332.JPG
+    taken: '2011-06-10 17:44'
+  labels:
+  - {"id": "7340786c-4b64-54ce-9763-b0804a20d4c5", "class_id": "gazelle", "kind": "bbox", "data": {"x": 71, "y": 83, "w": 107, "h": 80}}
+  - {"id": "54b1a864-9481-556e-9033-da75741b01a0", "class_id": "gazelle", "kind": "bbox", "data": {"x": 182, "y": 78, "w": 93, "h": 86}}
+  - {"id": "57a8e97f-1c40-53f7-8b42-018e9099d81b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 362, "y": 80, "w": 210, "h": 190}}
+  - {"id": "bb4d2e3b-caa3-565f-bb98-0ed96f8d1049", "class_id": "gazelle", "kind": "bbox", "data": {"x": 727, "y": 87, "w": 75, "h": 81}}
+  - {"id": "b06a186b-57f6-5b65-b389-e2428b315660", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1141, "y": 89, "w": 80, "h": 82}}
+  suggestions:
+  - {"id": "57a8e97f-1c40-53f7-8b42-018e9099d81b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 361.2, "y": 79.3, "w": 205.9, "h": 191.3}, "confidence": 0.85}
+  - {"id": "7340786c-4b64-54ce-9763-b0804a20d4c5", "class_id": "gazelle", "kind": "bbox", "data": {"x": 71.0, "y": 82.7, "w": 106.6, "h": 80.4}, "confidence": 0.78}
+  - {"id": "bb4d2e3b-caa3-565f-bb98-0ed96f8d1049", "class_id": "gazelle", "kind": "bbox", "data": {"x": 726.8, "y": 86.0, "w": 76.9, "h": 87.2}, "confidence": 0.77}
+  - {"id": "54b1a864-9481-556e-9033-da75741b01a0", "class_id": "gazelle", "kind": "bbox", "data": {"x": 181.8, "y": 78.4, "w": 92.7, "h": 84.9}, "confidence": 0.77}
+  - {"id": "b06a186b-57f6-5b65-b389-e2428b315660", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1140.4, "y": 88.3, "w": 79.6, "h": 86.6}, "confidence": 0.74}
+- key: serengeti-31.avif
+  file: serengeti-31.avif
+  source: *photos
+  metadata:
+    original: S3/Q08/Q08_R12/S3_Q08_R12_IMAG0505.JPG
+    taken: '2011-11-11 14:07'
+  labels:
+  - {"id": "e5d5e9c0-4ca8-5e82-b4b1-69f634adb549", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 45, "y": 90, "w": 183, "h": 103}}
+  - {"id": "aa0fe60e-d054-512f-a58a-ce5dc75079fe", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 284, "y": 86, "w": 182, "h": 114}}
+  - {"id": "91420f95-ec86-57cf-9c23-39187ba829e1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 431, "y": 97, "w": 166, "h": 99}}
+  - {"id": "f19bcd36-dbec-562e-8afb-13cf5c0c295b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 495, "y": 90, "w": 140, "h": 95}}
+  - {"id": "3d5810e8-3f33-50d5-ab90-55850c752d71", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 689, "y": 92, "w": 165, "h": 87}}
+  - {"id": "f74173bb-713e-57b7-add9-60a1c3ef7005", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 866, "y": 91, "w": 151, "h": 69}}
+  - {"id": "a4675e84-d4cb-5c92-ae37-41da300db197", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1106, "y": 105, "w": 64, "h": 54}}
+  - {"id": "2c14584e-5aad-59eb-bbdd-cbf8861f9e2b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1160, "y": 105, "w": 93, "h": 52}}
+  suggestions:
+  - {"id": "e5d5e9c0-4ca8-5e82-b4b1-69f634adb549", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 46.1, "y": 90.0, "w": 181.9, "h": 103.3}, "confidence": 0.49}
+  - {"id": "aa0fe60e-d054-512f-a58a-ce5dc75079fe", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 284.4, "y": 85.8, "w": 184.6, "h": 110.3}, "confidence": 0.41}
+  - {"id": "a4675e84-d4cb-5c92-ae37-41da300db197", "class_id": "zebra", "kind": "bbox", "data": {"x": 1106.2, "y": 105.0, "w": 73.3, "h": 53.8}, "confidence": 0.4}
+  - {"id": "fd33b0a1-155c-52d1-9a94-d1a413445b99", "class_id": "buffalo", "kind": "bbox", "data": {"x": 865.5, "y": 91.4, "w": 151.1, "h": 71.1}, "confidence": 0.39}
+  - {"id": "d7084520-1313-504b-b143-bff4363c0b51", "class_id": "buffalo", "kind": "bbox", "data": {"x": 688.7, "y": 91.6, "w": 165.0, "h": 86.8}, "confidence": 0.39}
+  - {"id": "3d5810e8-3f33-50d5-ab90-55850c752d71", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 688.6, "y": 91.3, "w": 165.1, "h": 87.6}, "confidence": 0.37}
+  - {"id": "2c14584e-5aad-59eb-bbdd-cbf8861f9e2b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1161.2, "y": 110.2, "w": 93.2, "h": 45.0}, "confidence": 0.35}
+  - {"id": "91420f95-ec86-57cf-9c23-39187ba829e1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 430.9, "y": 98.9, "w": 167.1, "h": 97.6}, "confidence": 0.35}
+  - {"id": "f74173bb-713e-57b7-add9-60a1c3ef7005", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 865.6, "y": 91.1, "w": 150.9, "h": 71.8}, "confidence": 0.34}
+  - {"id": "f19bcd36-dbec-562e-8afb-13cf5c0c295b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 493.9, "y": 90.0, "w": 142.0, "h": 95.5}, "confidence": 0.32}
+  - {"id": "a4fc9e2c-7631-583a-8d74-289a23ff2676", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1161.6, "y": 111.2, "w": 92.8, "h": 43.8}, "confidence": 0.32}
+- key: serengeti-32.avif
+  file: serengeti-32.avif
+  source: *photos
+  metadata:
+    original: S5/Q07/Q07_R1/S5_Q07_R1_IMAG0043.JPG
+    taken: '2012-05-07 12:01'
+  labels:
+  - {"id": "940bed93-b0ac-5c15-b4e6-c4064d945420", "class_id": "zebra", "kind": "bbox", "data": {"x": 48, "y": 86, "w": 124, "h": 144}}
+  - {"id": "bfb03fdd-2a63-5ae5-8c13-52dc55b865e1", "class_id": "zebra", "kind": "bbox", "data": {"x": 110, "y": 38, "w": 204, "h": 173}}
+  - {"id": "b7af506a-d8a1-5fb3-9f9f-a996b23dbd9b", "class_id": "zebra", "kind": "bbox", "data": {"x": 264, "y": 85, "w": 256, "h": 153}}
+  - {"id": "75700d5c-c060-5232-b65d-bf81b9469635", "class_id": "zebra", "kind": "bbox", "data": {"x": 872, "y": 105, "w": 364, "h": 196}}
+  suggestions:
+  - {"id": "75700d5c-c060-5232-b65d-bf81b9469635", "class_id": "zebra", "kind": "bbox", "data": {"x": 872.0, "y": 104.5, "w": 371.1, "h": 195.9}, "confidence": 0.86}
+  - {"id": "b7af506a-d8a1-5fb3-9f9f-a996b23dbd9b", "class_id": "zebra", "kind": "bbox", "data": {"x": 263.4, "y": 85.8, "w": 256.9, "h": 146.6}, "confidence": 0.63}
+  - {"id": "940bed93-b0ac-5c15-b4e6-c4064d945420", "class_id": "zebra", "kind": "bbox", "data": {"x": 41.2, "y": 38.1, "w": 159.4, "h": 200.6}, "confidence": 0.43}
+  - {"id": "bfb03fdd-2a63-5ae5-8c13-52dc55b865e1", "class_id": "zebra", "kind": "bbox", "data": {"x": 109.9, "y": 37.9, "w": 201.8, "h": 171.3}, "confidence": 0.36}
+- key: serengeti-33.avif
+  file: serengeti-33.avif
+  source: *photos
+  metadata:
+    original: S3/H09/H09_R11/S3_H09_R11_IMAG0046.JPG
+    taken: '2011-10-10 11:10'
+  labels:
+  - {"id": "22472d38-de71-59a0-aac0-af27317f6797", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 42, "w": 225, "h": 261}}
+  - {"id": "88015848-a128-5061-a18a-222a2a4a0cf6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 26, "y": 98, "w": 53, "h": 35}}
+  - {"id": "5a6bb8d9-c56c-51d6-b195-de43b12bbd3c", "class_id": "gazelle", "kind": "bbox", "data": {"x": 659, "y": 142, "w": 91, "h": 62}}
+  - {"id": "b2c32942-a683-5c4d-bba7-58b92d504976", "class_id": "gazelle", "kind": "bbox", "data": {"x": 748, "y": 88, "w": 164, "h": 124}}
+  - {"id": "074d4cfd-350f-5e94-8ef2-ce1615606569", "class_id": "gazelle", "kind": "bbox", "data": {"x": 862, "y": 101, "w": 56, "h": 76}}
+  - {"id": "40f8bf89-7c7d-584f-bddb-a9494d2691ea", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1218, "y": 127, "w": 62, "h": 108}}
+  suggestions:
+  - {"id": "22472d38-de71-59a0-aac0-af27317f6797", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.3, "y": 42.1, "w": 225.3, "h": 254.2}, "confidence": 0.79}
+  - {"id": "b2c32942-a683-5c4d-bba7-58b92d504976", "class_id": "gazelle", "kind": "bbox", "data": {"x": 728.0, "y": 84.8, "w": 187.9, "h": 127.3}, "confidence": 0.72}
+  - {"id": "88015848-a128-5061-a18a-222a2a4a0cf6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 26.2, "y": 97.7, "w": 53.3, "h": 35.3}, "confidence": 0.45}
+  - {"id": "5a6bb8d9-c56c-51d6-b195-de43b12bbd3c", "class_id": "gazelle", "kind": "bbox", "data": {"x": 659.4, "y": 141.2, "w": 97.2, "h": 65.5}, "confidence": 0.43}
+  - {"id": "40f8bf89-7c7d-584f-bddb-a9494d2691ea", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1221.9, "y": 126.9, "w": 58.0, "h": 108.5}, "confidence": 0.37}
+- key: serengeti-34.avif
+  file: serengeti-34.avif
+  source: *photos
+  metadata:
+    original: S2/G04/G04_R2/S2_G04_R2_IMAG0087.JPG
+    taken: '2011-03-10 11:26'
+  labels:
+  - {"id": "035efd17-3d9d-5fef-941e-af43255f0db5", "class_id": "buffalo", "kind": "bbox", "data": {"x": 89, "y": 280, "w": 187, "h": 69}}
+  - {"id": "803366ed-e9c3-587e-b1d6-c867442b7677", "class_id": "buffalo", "kind": "bbox", "data": {"x": 181, "y": 213, "w": 187, "h": 134}}
+  - {"id": "d8cfbe32-d195-582d-9dcd-d4b7b97345e9", "class_id": "buffalo", "kind": "bbox", "data": {"x": 366, "y": 215, "w": 151, "h": 131}}
+  - {"id": "a9c2f318-67a7-5106-9a44-fa7ba932b4a5", "class_id": "buffalo", "kind": "bbox", "data": {"x": 438, "y": 201, "w": 352, "h": 175}}
+  - {"id": "925af896-4688-5e54-84ac-78d9be2f34a0", "class_id": "buffalo", "kind": "bbox", "data": {"x": 826, "y": 201, "w": 120, "h": 142}}
+  - {"id": "561b7076-5216-53f1-9653-143d2de9d76c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1023, "y": 256, "w": 42, "h": 45}}
+  suggestions:
+  - {"id": "6d88a6b3-d0fd-5396-b38f-ace36b0d8774", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 826.0, "y": 201.0, "w": 120.1, "h": 142.2}, "confidence": 0.52}
+  - {"id": "fd3726bb-ac97-56e0-85bf-f28a027042a9", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 441.8, "y": 200.2, "w": 350.2, "h": 177.8}, "confidence": 0.48}
+  - {"id": "925af896-4688-5e54-84ac-78d9be2f34a0", "class_id": "buffalo", "kind": "bbox", "data": {"x": 826.0, "y": 200.9, "w": 119.9, "h": 142.4}, "confidence": 0.42}
+  - {"id": "803366ed-e9c3-587e-b1d6-c867442b7677", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 181.2, "y": 214.5, "w": 332.2, "h": 134.4}, "confidence": 0.41}
+  - {"id": "a9c2f318-67a7-5106-9a44-fa7ba932b4a5", "class_id": "buffalo", "kind": "bbox", "data": {"x": 441.6, "y": 200.3, "w": 350.5, "h": 178.4}, "confidence": 0.4}
+  - {"id": "561b7076-5216-53f1-9653-143d2de9d76c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1022.1, "y": 255.2, "w": 42.8, "h": 45.7}, "confidence": 0.35}
+- key: serengeti-35.avif
+  file: serengeti-35.avif
+  source: *photos
+  metadata:
+    original: S5/P05/P05_R3/S5_P05_R3_IMAG0465.JPG
+    taken: '2012-11-20 14:35'
+  labels:
+  - {"id": "08c2dfa0-932a-5742-bc25-c6444a42c7f7", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 44, "w": 302, "h": 515}}
+  - {"id": "eabfd1f0-6e99-5f47-8bc9-86772be336bb", "class_id": "zebra", "kind": "bbox", "data": {"x": 1, "y": 239, "w": 407, "h": 378}}
+  - {"id": "981357a9-3bae-5d48-ba72-a532933e2460", "class_id": "zebra", "kind": "bbox", "data": {"x": 254, "y": 179, "w": 277, "h": 343}}
+  - {"id": "411a95f6-cbf1-587b-b96c-1c8bd5794e70", "class_id": "zebra", "kind": "bbox", "data": {"x": 455, "y": 346, "w": 38, "h": 51}}
+  - {"id": "978e75ea-102d-5b0c-bd19-fe73403aaf96", "class_id": "zebra", "kind": "bbox", "data": {"x": 491, "y": 332, "w": 101, "h": 56}}
+  - {"id": "6e422922-ccac-5dc2-a96f-02afc3ba9c3a", "class_id": "zebra", "kind": "bbox", "data": {"x": 810, "y": 9, "w": 470, "h": 663}}
+  - {"id": "facd89c0-3b83-5f85-9ccd-04fb1a9f05e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 1149, "y": 379, "w": 57, "h": 40}}
+  suggestions:
+  - {"id": "6e422922-ccac-5dc2-a96f-02afc3ba9c3a", "class_id": "zebra", "kind": "bbox", "data": {"x": 809.8, "y": 9.0, "w": 469.9, "h": 662.8}, "confidence": 0.74}
+  - {"id": "978e75ea-102d-5b0c-bd19-fe73403aaf96", "class_id": "zebra", "kind": "bbox", "data": {"x": 491.2, "y": 332.5, "w": 100.7, "h": 56.6}, "confidence": 0.58}
+  - {"id": "411a95f6-cbf1-587b-b96c-1c8bd5794e70", "class_id": "zebra", "kind": "bbox", "data": {"x": 455.2, "y": 345.9, "w": 38.0, "h": 53.2}, "confidence": 0.55}
+  - {"id": "eabfd1f0-6e99-5f47-8bc9-86772be336bb", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.6, "y": 229.3, "w": 409.0, "h": 385.7}, "confidence": 0.5}
+  - {"id": "facd89c0-3b83-5f85-9ccd-04fb1a9f05e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 1150.0, "y": 379.1, "w": 56.6, "h": 39.6}, "confidence": 0.46}
+  - {"id": "981357a9-3bae-5d48-ba72-a532933e2460", "class_id": "zebra", "kind": "bbox", "data": {"x": 261.8, "y": 181.7, "w": 268.1, "h": 343.6}, "confidence": 0.32}
+- key: serengeti-36.avif
+  file: serengeti-36.avif
+  source: *photos
+  metadata:
+    original: S5/T08/T08_R1/S5_T08_R1_IMAG0240.JPG
+    taken: '2012-07-26 09:30'
+  labels:
+  - {"id": "8f9fc53f-5a6a-5b3c-8bdc-419b11dc5672", "class_id": "gazelle", "kind": "bbox", "data": {"x": 36, "y": 111, "w": 296, "h": 193}}
+  - {"id": "75ec1ea1-2102-58f6-bd41-6c5dca901a5e", "class_id": "gazelle", "kind": "bbox", "data": {"x": 80, "y": 55, "w": 649, "h": 394}}
+  - {"id": "949cbcbe-4718-5a07-8956-fd1c5faf8dd0", "class_id": "gazelle", "kind": "bbox", "data": {"x": 892, "y": 160, "w": 388, "h": 262}}
+  suggestions:
+  - {"id": "75ec1ea1-2102-58f6-bd41-6c5dca901a5e", "class_id": "gazelle", "kind": "bbox", "data": {"x": 76.1, "y": 54.9, "w": 652.9, "h": 391.9}, "confidence": 0.7}
+  - {"id": "8f9fc53f-5a6a-5b3c-8bdc-419b11dc5672", "class_id": "gazelle", "kind": "bbox", "data": {"x": 36.8, "y": 111.0, "w": 294.6, "h": 190.6}, "confidence": 0.53}
+  - {"id": "949cbcbe-4718-5a07-8956-fd1c5faf8dd0", "class_id": "gazelle", "kind": "bbox", "data": {"x": 892.0, "y": 159.1, "w": 387.7, "h": 264.5}, "confidence": 0.51}
+- key: serengeti-37.avif
+  file: serengeti-37.avif
+  source: *photos
+  metadata:
+    original: S4/P12/P12_R2/S4_P12_R2_IMAG0136.JPG
+    taken: '2012-03-10 10:31'
+  labels:
+  - {"id": "a7fa8108-1507-5205-b270-f4567545448e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 24, "y": 39, "w": 261, "h": 276}}
+  - {"id": "0d85fd80-c083-532d-add1-3531cf93f2f7", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 176, "y": 81, "w": 72, "h": 142}}
+  - {"id": "6cb1f979-babf-5d76-b7ef-22c7d22dff3d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 307, "y": 134, "w": 67, "h": 100}}
+  - {"id": "75333c7c-d575-5da2-9e1c-4f1f8912b539", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 364, "y": 119, "w": 123, "h": 156}}
+  - {"id": "09c607de-7936-5400-a70f-4be45cf50589", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 476, "y": 82, "w": 167, "h": 220}}
+  - {"id": "ab7e3e7d-a2c0-580b-a72d-5375d284942e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 626, "y": 143, "w": 64, "h": 86}}
+  - {"id": "c8401c0a-bf45-5b99-bed1-b721654f27e7", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 676, "y": 113, "w": 103, "h": 157}}
+  - {"id": "e180e1c3-001f-515d-9232-eee5482be3c6", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 770, "y": 168, "w": 58, "h": 78}}
+  - {"id": "ba663a35-5e6d-5234-8182-a13179ef5f72", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 880, "y": 127, "w": 203, "h": 143}}
+  - {"id": "738eb702-c3ee-59dd-b06e-0324b07aa75b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1080, "y": 144, "w": 189, "h": 127}}
+  - {"id": "7a884acd-7c34-5d92-9d1e-ecf5a557d78e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 92, "w": 38, "h": 160}}
+  - {"id": "c245fae3-363e-5bcb-8dda-35414b88f80c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 829, "y": 137, "w": 86, "h": 125}}
+  suggestions:
+  - {"id": "738eb702-c3ee-59dd-b06e-0324b07aa75b", "class_id": "elephant", "kind": "bbox", "data": {"x": 1081.7, "y": 144.4, "w": 187.6, "h": 127.9}, "confidence": 0.5}
+  - {"id": "09c607de-7936-5400-a70f-4be45cf50589", "class_id": "elephant", "kind": "bbox", "data": {"x": 476.2, "y": 81.8, "w": 166.1, "h": 215.7}, "confidence": 0.49}
+  - {"id": "ba663a35-5e6d-5234-8182-a13179ef5f72", "class_id": "elephant", "kind": "bbox", "data": {"x": 813.3, "y": 127.6, "w": 270.1, "h": 141.9}, "confidence": 0.48}
+  - {"id": "75333c7c-d575-5da2-9e1c-4f1f8912b539", "class_id": "elephant", "kind": "bbox", "data": {"x": 365.4, "y": 119.4, "w": 120.9, "h": 152.7}, "confidence": 0.47}
+  - {"id": "6cb1f979-babf-5d76-b7ef-22c7d22dff3d", "class_id": "elephant", "kind": "bbox", "data": {"x": 307.4, "y": 134.1, "w": 67.5, "h": 98.1}, "confidence": 0.47}
+  - {"id": "a7fa8108-1507-5205-b270-f4567545448e", "class_id": "elephant", "kind": "bbox", "data": {"x": 27.0, "y": 30.8, "w": 259.3, "h": 279.1}, "confidence": 0.38}
+  - {"id": "e180e1c3-001f-515d-9232-eee5482be3c6", "class_id": "elephant", "kind": "bbox", "data": {"x": 771.5, "y": 168.3, "w": 52.5, "h": 58.2}, "confidence": 0.36}
+  - {"id": "c8401c0a-bf45-5b99-bed1-b721654f27e7", "class_id": "elephant", "kind": "bbox", "data": {"x": 677.5, "y": 113.2, "w": 102.4, "h": 159.5}, "confidence": 0.34}
+  - {"id": "cc2beea1-b5f0-5370-9747-030110919935", "class_id": "elephant", "kind": "bbox", "data": {"x": 628.1, "y": 113.5, "w": 195.7, "h": 158.4}, "confidence": 0.3}
+- key: serengeti-38.avif
+  file: serengeti-38.avif
+  source: *photos
+  metadata:
+    original: S1/R10/R10_R2/S1_R10_R2_PICT0383.JPG
+    taken: '2010-10-26 10:16'
+  labels:
+  - {"id": "70903aae-9504-5e64-a188-cccfd0011e72", "class_id": "zebra", "kind": "bbox", "data": {"x": 32, "y": 162, "w": 145, "h": 135}}
+  - {"id": "c1b9f43a-0bb9-56e0-b481-c055b1b1a914", "class_id": "zebra", "kind": "bbox", "data": {"x": 116, "y": 128, "w": 172, "h": 167}}
+  - {"id": "0b878e7d-ebbd-5a6b-aed3-2c7e69b0f5fe", "class_id": "zebra", "kind": "bbox", "data": {"x": 295, "y": 154, "w": 76, "h": 111}}
+  - {"id": "17b95275-cb65-52e3-9912-bf8650596943", "class_id": "zebra", "kind": "bbox", "data": {"x": 408, "y": 149, "w": 102, "h": 88}}
+  - {"id": "04a2590d-9648-5390-bf47-7160d2584a18", "class_id": "zebra", "kind": "bbox", "data": {"x": 567, "y": 97, "w": 169, "h": 144}}
+  - {"id": "3b0000b2-4a0c-58a8-9fc8-122fbb0aea24", "class_id": "zebra", "kind": "bbox", "data": {"x": 692, "y": 117, "w": 183, "h": 103}}
+  - {"id": "ffe66a4e-0cbc-56f0-946b-eef949fb4d62", "class_id": "zebra", "kind": "bbox", "data": {"x": 934, "y": 59, "w": 165, "h": 170}}
+  - {"id": "59a7d873-caec-5ec4-ae66-35912140c80f", "class_id": "zebra", "kind": "bbox", "data": {"x": 1112, "y": 44, "w": 132, "h": 182}}
+  suggestions:
+  - {"id": "17b95275-cb65-52e3-9912-bf8650596943", "class_id": "zebra", "kind": "bbox", "data": {"x": 408.6, "y": 148.8, "w": 101.8, "h": 87.0}, "confidence": 0.74}
+  - {"id": "59a7d873-caec-5ec4-ae66-35912140c80f", "class_id": "zebra", "kind": "bbox", "data": {"x": 1112.6, "y": 44.1, "w": 131.2, "h": 181.1}, "confidence": 0.68}
+  - {"id": "0b878e7d-ebbd-5a6b-aed3-2c7e69b0f5fe", "class_id": "zebra", "kind": "bbox", "data": {"x": 297.9, "y": 153.6, "w": 73.3, "h": 111.2}, "confidence": 0.67}
+  - {"id": "3b0000b2-4a0c-58a8-9fc8-122fbb0aea24", "class_id": "zebra", "kind": "bbox", "data": {"x": 694.7, "y": 117.0, "w": 180.5, "h": 101.7}, "confidence": 0.64}
+  - {"id": "04a2590d-9648-5390-bf47-7160d2584a18", "class_id": "zebra", "kind": "bbox", "data": {"x": 567.3, "y": 97.7, "w": 161.6, "h": 146.9}, "confidence": 0.64}
+  - {"id": "ffe66a4e-0cbc-56f0-946b-eef949fb4d62", "class_id": "zebra", "kind": "bbox", "data": {"x": 933.7, "y": 59.0, "w": 165.1, "h": 170.4}, "confidence": 0.63}
+  - {"id": "c1b9f43a-0bb9-56e0-b481-c055b1b1a914", "class_id": "zebra", "kind": "bbox", "data": {"x": 118.0, "y": 128.1, "w": 170.5, "h": 166.8}, "confidence": 0.5}
+  - {"id": "70903aae-9504-5e64-a188-cccfd0011e72", "class_id": "zebra", "kind": "bbox", "data": {"x": 33.4, "y": 162.2, "w": 145.0, "h": 136.5}, "confidence": 0.44}
+- key: serengeti-39.avif
+  file: serengeti-39.avif
+  source: *photos
+  metadata:
+    original: S4/I08/I08_R2/S4_I08_R2_IMAG0484.JPG
+    taken: '2012-04-06 12:51'
+  labels:
+  - {"id": "b8398a96-24f3-5447-800e-8780ea6f5953", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 168, "w": 92, "h": 264}}
+  - {"id": "e785d481-7aa8-5b6e-9f89-dc71475686c5", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 71, "w": 257, "h": 351}}
+  - {"id": "1af1d697-034a-5ef3-9aa1-9651e514b886", "class_id": "elephant", "kind": "bbox", "data": {"x": 245, "y": 91, "w": 367, "h": 341}}
+  - {"id": "0722b7e2-5434-5408-b29d-bdd96d0c3ec1", "class_id": "elephant", "kind": "bbox", "data": {"x": 552, "y": 112, "w": 188, "h": 302}}
+  - {"id": "2de794ce-9157-5f82-9ade-61d87c03040b", "class_id": "elephant", "kind": "bbox", "data": {"x": 716, "y": 175, "w": 64, "h": 194}}
+  - {"id": "bfb9b052-2034-597e-9e99-3e8d6b599551", "class_id": "elephant", "kind": "bbox", "data": {"x": 761, "y": 143, "w": 209, "h": 223}}
+  - {"id": "1c6b0daf-b8ed-58bc-98dd-64bdd9b931b2", "class_id": "elephant", "kind": "bbox", "data": {"x": 935, "y": 303, "w": 66, "h": 59}}
+  - {"id": "5ca8d12a-3a7d-5d99-8bea-9283e8181414", "class_id": "elephant", "kind": "bbox", "data": {"x": 1000, "y": 285, "w": 57, "h": 72}}
+  - {"id": "13a4a56f-d803-5c29-8c62-7b2262f7908d", "class_id": "elephant", "kind": "bbox", "data": {"x": 1022, "y": 185, "w": 203, "h": 187}}
+  suggestions:
+  - {"id": "13a4a56f-d803-5c29-8c62-7b2262f7908d", "class_id": "elephant", "kind": "bbox", "data": {"x": 1021.5, "y": 184.8, "w": 203.2, "h": 186.0}, "confidence": 0.64}
+  - {"id": "e785d481-7aa8-5b6e-9f89-dc71475686c5", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.2, "y": 70.9, "w": 254.6, "h": 351.2}, "confidence": 0.63}
+  - {"id": "b8398a96-24f3-5447-800e-8780ea6f5953", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.1, "y": 168.1, "w": 91.6, "h": 263.9}, "confidence": 0.59}
+  - {"id": "bfb9b052-2034-597e-9e99-3e8d6b599551", "class_id": "elephant", "kind": "bbox", "data": {"x": 761.2, "y": 143.2, "w": 209.4, "h": 223.6}, "confidence": 0.56}
+  - {"id": "5ca8d12a-3a7d-5d99-8bea-9283e8181414", "class_id": "elephant", "kind": "bbox", "data": {"x": 999.7, "y": 285.2, "w": 57.0, "h": 72.2}, "confidence": 0.56}
+  - {"id": "1c6b0daf-b8ed-58bc-98dd-64bdd9b931b2", "class_id": "elephant", "kind": "bbox", "data": {"x": 932.4, "y": 302.8, "w": 68.2, "h": 59.5}, "confidence": 0.54}
+  - {"id": "2de794ce-9157-5f82-9ade-61d87c03040b", "class_id": "elephant", "kind": "bbox", "data": {"x": 716.6, "y": 174.9, "w": 63.3, "h": 194.2}, "confidence": 0.49}
+  - {"id": "1af1d697-034a-5ef3-9aa1-9651e514b886", "class_id": "elephant", "kind": "bbox", "data": {"x": 143.1, "y": 90.6, "w": 588.2, "h": 339.1}, "confidence": 0.46}
+- key: serengeti-40.avif
+  file: serengeti-40.avif
+  source: *photos
+  metadata:
+    original: S5/P10/P10_R1/S5_P10_R1_IMAG0101.JPG
+    taken: '2012-05-20 14:54'
+  labels:
+  - {"id": "859e1f48-4713-5dbe-8d09-ef7ed3d1a7c9", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 2, "y": 51, "w": 120, "h": 48}}
+  - {"id": "4fef998c-10d7-5bd7-a32b-bc8f8d61385a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 172, "y": 77, "w": 54, "h": 34}}
+  - {"id": "f3f1884d-387f-5e95-926c-6687d2ff8847", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 250, "y": 70, "w": 81, "h": 47}}
+  - {"id": "00b501a4-02cd-585a-998d-0021b4dce94f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 310, "y": 66, "w": 90, "h": 56}}
+  - {"id": "d2b14df3-cc23-5a0f-a4a6-4f00c5c67147", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 396, "y": 61, "w": 168, "h": 63}}
+  - {"id": "8f8d789d-7c41-5916-ae36-f772af0e3b70", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 532, "y": 70, "w": 110, "h": 55}}
+  - {"id": "6d41ae98-7f01-50a8-80bf-c10b17cf58cd", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 701, "y": 62, "w": 150, "h": 81}}
+  - {"id": "4a25cf71-defa-5ac2-b2b2-341f97ecba16", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 845, "y": 91, "w": 68, "h": 38}}
+  - {"id": "b01bac6c-bc12-5032-a961-c710a4ae64e4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 931, "y": 100, "w": 53, "h": 26}}
+  - {"id": "06869e2b-f9bd-5b7d-9f73-e65f23e1d15c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 982, "y": 102, "w": 52, "h": 28}}
+  - {"id": "d176cc7e-d3b4-53cd-b5a7-9bb5f702631f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1022, "y": 69, "w": 137, "h": 56}}
+  - {"id": "1e89586e-6303-5bdd-a1d7-267d32421c4c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1157, "y": 100, "w": 89, "h": 29}}
+  suggestions:
+  - {"id": "f9fe601f-5442-58d3-aacc-2db62cd640e5", "class_id": "buffalo", "kind": "bbox", "data": {"x": 701.3, "y": 62.1, "w": 148.1, "h": 80.9}, "confidence": 0.49}
+  - {"id": "8e1185b8-c861-57ad-9289-82370ed21f89", "class_id": "buffalo", "kind": "bbox", "data": {"x": 531.3, "y": 69.5, "w": 111.1, "h": 54.8}, "confidence": 0.45}
+  - {"id": "48bffde5-3d8a-5cbb-87f2-fa7e7bbde140", "class_id": "buffalo", "kind": "bbox", "data": {"x": 396.6, "y": 61.9, "w": 163.8, "h": 62.8}, "confidence": 0.44}
+  - {"id": "028764c5-2ccf-5da6-8929-48b1370f5c9b", "class_id": "buffalo", "kind": "bbox", "data": {"x": 172.4, "y": 76.7, "w": 54.0, "h": 36.6}, "confidence": 0.43}
+  - {"id": "4fef998c-10d7-5bd7-a32b-bc8f8d61385a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 172.6, "y": 76.8, "w": 53.7, "h": 36.3}, "confidence": 0.42}
+  - {"id": "8f8d789d-7c41-5916-ae36-f772af0e3b70", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 531.1, "y": 69.7, "w": 111.2, "h": 54.7}, "confidence": 0.41}
+  - {"id": "a6e18644-0d24-593c-ae5a-ad08ba967ecb", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1021.7, "y": 69.5, "w": 135.3, "h": 53.9}, "confidence": 0.41}
+  - {"id": "a43bf4e9-7b00-5a2c-81dd-567527d3072a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 2.0, "y": 51.0, "w": 127.4, "h": 48.2}, "confidence": 0.4}
+  - {"id": "6d41ae98-7f01-50a8-80bf-c10b17cf58cd", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 701.1, "y": 62.1, "w": 148.3, "h": 81.2}, "confidence": 0.4}
+  - {"id": "d2b14df3-cc23-5a0f-a4a6-4f00c5c67147", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 396.5, "y": 62.1, "w": 163.9, "h": 62.6}, "confidence": 0.4}
+  - {"id": "d176cc7e-d3b4-53cd-b5a7-9bb5f702631f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1021.6, "y": 69.3, "w": 135.7, "h": 54.1}, "confidence": 0.38}
+  - {"id": "56f92130-bc5d-5a34-923f-aa7d8bbe2866", "class_id": "buffalo", "kind": "bbox", "data": {"x": 844.5, "y": 90.5, "w": 70.6, "h": 37.5}, "confidence": 0.37}
+  - {"id": "4a25cf71-defa-5ac2-b2b2-341f97ecba16", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 844.4, "y": 90.8, "w": 70.8, "h": 36.8}, "confidence": 0.36}
+  - {"id": "859e1f48-4713-5dbe-8d09-ef7ed3d1a7c9", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1.5, "y": 51.8, "w": 131.9, "h": 47.1}, "confidence": 0.35}
+  - {"id": "1e89586e-6303-5bdd-a1d7-267d32421c4c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1172.4, "y": 100.0, "w": 73.1, "h": 29.0}, "confidence": 0.35}
+  - {"id": "063a0bf8-e316-5df6-9486-3fa952a2fec1", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1171.4, "y": 99.9, "w": 73.9, "h": 29.3}, "confidence": 0.34}
+  - {"id": "133f00fd-43ae-565a-8023-d0013c9eb8d7", "class_id": "buffalo", "kind": "bbox", "data": {"x": 244.0, "y": 66.6, "w": 156.0, "h": 55.8}, "confidence": 0.33}
+  - {"id": "00b501a4-02cd-585a-998d-0021b4dce94f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 242.7, "y": 66.4, "w": 157.5, "h": 56.1}, "confidence": 0.31}
+- key: serengeti-41.avif
+  file: serengeti-41.avif
+  source: *photos
+  metadata:
+    original: S6/E01/E01_R1/S6_E01_R1_IMAG0114.JPG
+    taken: '2012-11-23 09:09'
+  labels:
+  - {"id": "04a6896c-1ce6-502e-a43a-7ce440f17783", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0, "y": 79, "w": 623, "h": 689}}
+  - {"id": "e8a7d0be-f8c0-5f55-8169-0a147351e5bf", "class_id": "buffalo", "kind": "bbox", "data": {"x": 475, "y": 295, "w": 150, "h": 127}}
+  - {"id": "b7e28aca-d534-5215-a01f-369bea5fd834", "class_id": "buffalo", "kind": "bbox", "data": {"x": 517, "y": 329, "w": 261, "h": 177}}
+  - {"id": "9bff48d6-bd77-509c-a149-da9146d2bb0e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 707, "y": 337, "w": 92, "h": 83}}
+  - {"id": "b1e23745-5dad-5b9f-93db-4ad1260b8bde", "class_id": "buffalo", "kind": "bbox", "data": {"x": 741, "y": 354, "w": 59, "h": 65}}
+  - {"id": "f8d3f71e-5bce-5fc3-977e-eb91915e73ed", "class_id": "buffalo", "kind": "bbox", "data": {"x": 802, "y": 278, "w": 288, "h": 221}}
+  - {"id": "522b408f-6a5b-562b-983b-2bf3d1326a19", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1054, "y": 341, "w": 56, "h": 64}}
+  - {"id": "7a0640f0-4797-5c5f-b555-b5911c744bd7", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1123, "y": 323, "w": 60, "h": 64}}
+  suggestions:
+  - {"id": "e0fa71d1-32ef-5ff4-b414-5275b3094f4f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1123.6, "y": 322.6, "w": 59.6, "h": 60.5}, "confidence": 0.46}
+  - {"id": "f8d3f71e-5bce-5fc3-977e-eb91915e73ed", "class_id": "buffalo", "kind": "bbox", "data": {"x": 800.6, "y": 278.3, "w": 287.1, "h": 224.8}, "confidence": 0.46}
+  - {"id": "04a6896c-1ce6-502e-a43a-7ce440f17783", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 79.6, "w": 623.3, "h": 696.9}, "confidence": 0.44}
+  - {"id": "5e3257d9-cff0-5b75-9960-a5669534c8b0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 800.1, "y": 278.1, "w": 288.4, "h": 227.9}, "confidence": 0.43}
+  - {"id": "d929cfb1-30a9-5743-b446-2d5e8c40da66", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 517.1, "y": 329.0, "w": 262.2, "h": 180.4}, "confidence": 0.43}
+  - {"id": "c3028bf1-9a58-5bc6-9a66-22d7c75e0405", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 475.8, "y": 294.9, "w": 149.3, "h": 128.3}, "confidence": 0.43}
+  - {"id": "e8a7d0be-f8c0-5f55-8169-0a147351e5bf", "class_id": "buffalo", "kind": "bbox", "data": {"x": 475.5, "y": 295.0, "w": 149.4, "h": 127.8}, "confidence": 0.42}
+  - {"id": "eb7dce35-9cc6-5c08-b2e5-f0706f1174ec", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 79.9, "w": 623.5, "h": 701.7}, "confidence": 0.41}
+  - {"id": "b7e28aca-d534-5215-a01f-369bea5fd834", "class_id": "buffalo", "kind": "bbox", "data": {"x": 517.5, "y": 329.2, "w": 261.6, "h": 180.0}, "confidence": 0.4}
+  - {"id": "7a0640f0-4797-5c5f-b555-b5911c744bd7", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1123.9, "y": 322.8, "w": 59.0, "h": 58.8}, "confidence": 0.4}
+  - {"id": "9bff48d6-bd77-509c-a149-da9146d2bb0e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 705.1, "y": 335.1, "w": 95.3, "h": 85.4}, "confidence": 0.37}
+  - {"id": "df06b858-1d79-5d85-a208-b099071528fc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 704.5, "y": 334.9, "w": 97.6, "h": 86.1}, "confidence": 0.36}
+- key: serengeti-42.avif
+  file: serengeti-42.avif
+  source: *photos
+  metadata:
+    original: S6/E01/E01_R1/S6_E01_R1_IMAG0177.JPG
+    taken: '2012-11-28 13:45'
+  labels:
+  - {"id": "45434b5d-ff0f-5316-9e95-9c861141283a", "class_id": "zebra", "kind": "bbox", "data": {"x": 38, "y": 42, "w": 739, "h": 406}}
+  - {"id": "d5f0d4f6-3945-5842-bf6e-659cc091c7ce", "class_id": "zebra", "kind": "bbox", "data": {"x": 627, "y": 91, "w": 268, "h": 224}}
+  - {"id": "1b5ba5ea-97e0-58d4-b3f3-096583ca0029", "class_id": "zebra", "kind": "bbox", "data": {"x": 891, "y": 106, "w": 264, "h": 201}}
+  - {"id": "74d2c615-c5b4-5851-b300-2e169f1316e5", "class_id": "zebra", "kind": "bbox", "data": {"x": 1107, "y": 135, "w": 173, "h": 140}}
+  suggestions:
+  - {"id": "45434b5d-ff0f-5316-9e95-9c861141283a", "class_id": "zebra", "kind": "bbox", "data": {"x": 29.9, "y": 41.9, "w": 748.8, "h": 406.4}, "confidence": 0.74}
+  - {"id": "d5f0d4f6-3945-5842-bf6e-659cc091c7ce", "class_id": "zebra", "kind": "bbox", "data": {"x": 626.7, "y": 90.6, "w": 268.1, "h": 225.6}, "confidence": 0.74}
+  - {"id": "1b5ba5ea-97e0-58d4-b3f3-096583ca0029", "class_id": "zebra", "kind": "bbox", "data": {"x": 890.5, "y": 106.5, "w": 264.2, "h": 199.8}, "confidence": 0.72}
+  - {"id": "74d2c615-c5b4-5851-b300-2e169f1316e5", "class_id": "zebra", "kind": "bbox", "data": {"x": 1115.0, "y": 134.8, "w": 164.8, "h": 139.7}, "confidence": 0.69}
+- key: serengeti-43.avif
+  file: serengeti-43.avif
+  source: *photos
+  metadata:
+    original: S1/H06/H06_R3/S1_H06_R3_PICT0770.JPG
+    taken: '2010-08-20 12:11'
+  labels:
+  - {"id": "370cb3fb-e73e-5e2f-bfc6-3da0f7fa9331", "class_id": "gazelle", "kind": "bbox", "data": {"x": 84, "y": 170, "w": 165, "h": 429}}
+  - {"id": "0edabf7f-3f26-5044-815e-41ff24526169", "class_id": "gazelle", "kind": "bbox", "data": {"x": 228, "y": 105, "w": 82, "h": 210}}
+  - {"id": "48a4db64-a617-513b-9f93-68bcbd89ecc8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 218, "y": 207, "w": 339, "h": 378}}
+  - {"id": "973b5e14-4896-5209-a728-854a8a3c815f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 410, "y": 206, "w": 250, "h": 319}}
+  - {"id": "618d4f62-d3dd-55ab-93b9-86ac5808bd4f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 472, "y": 98, "w": 264, "h": 359}}
+  - {"id": "58b2da98-3ff3-5e8a-b574-e7e678733992", "class_id": "gazelle", "kind": "bbox", "data": {"x": 540, "y": 60, "w": 698, "h": 659}}
+  - {"id": "83542125-4caf-50f2-b3c1-4cf8c3045dc8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 747, "y": 90, "w": 96, "h": 200}}
+  - {"id": "082d3dac-5549-52ef-9fb0-b08f58822b2f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1001, "y": 125, "w": 279, "h": 282}}
+  - {"id": "7c08e39a-6fa7-5676-b350-7bdb3182e31b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1086, "y": 47, "w": 193, "h": 181}}
+  suggestions:
+  - {"id": "370cb3fb-e73e-5e2f-bfc6-3da0f7fa9331", "class_id": "gazelle", "kind": "bbox", "data": {"x": 84.0, "y": 170.9, "w": 164.3, "h": 428.6}, "confidence": 0.7}
+  - {"id": "58b2da98-3ff3-5e8a-b574-e7e678733992", "class_id": "gazelle", "kind": "bbox", "data": {"x": 542.8, "y": 59.8, "w": 694.7, "h": 658.4}, "confidence": 0.69}
+  - {"id": "48a4db64-a617-513b-9f93-68bcbd89ecc8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 217.2, "y": 206.4, "w": 338.1, "h": 377.5}, "confidence": 0.66}
+  - {"id": "7c08e39a-6fa7-5676-b350-7bdb3182e31b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1086.7, "y": 47.1, "w": 192.9, "h": 181.4}, "confidence": 0.61}
+  - {"id": "082d3dac-5549-52ef-9fb0-b08f58822b2f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1000.3, "y": 125.5, "w": 279.5, "h": 278.9}, "confidence": 0.59}
+  - {"id": "83542125-4caf-50f2-b3c1-4cf8c3045dc8", "class_id": "gazelle", "kind": "bbox", "data": {"x": 746.7, "y": 89.5, "w": 95.8, "h": 199.8}, "confidence": 0.56}
+  - {"id": "0edabf7f-3f26-5044-815e-41ff24526169", "class_id": "gazelle", "kind": "bbox", "data": {"x": 227.4, "y": 103.9, "w": 83.8, "h": 211.9}, "confidence": 0.41}
+  - {"id": "5f0cc153-4835-532f-9b22-bf763627eb1b", "class_id": "gazelle", "kind": "bbox", "data": {"x": 153.8, "y": 103.8, "w": 157.2, "h": 212.7}, "confidence": 0.36}
+  - {"id": "ed87fcbb-9d28-5590-b17e-5018c899a6ee", "class_id": "gazelle", "kind": "bbox", "data": {"x": 472.8, "y": 99.1, "w": 263.0, "h": 167.6}, "confidence": 0.33}
+  - {"id": "618d4f62-d3dd-55ab-93b9-86ac5808bd4f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 471.8, "y": 98.5, "w": 266.2, "h": 357.7}, "confidence": 0.33}
+  - {"id": "973b5e14-4896-5209-a728-854a8a3c815f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 410.0, "y": 206.2, "w": 254.4, "h": 318.6}, "confidence": 0.33}
+- key: serengeti-44.avif
+  file: serengeti-44.avif
+  source: *photos
+  metadata:
+    original: S2/E06/E06_R1/S2_E06_R1_IMAG0618.JPG
+    taken: '2011-03-15 16:44'
+  labels:
+  - {"id": "4eab5bfd-e36e-5d66-9ef0-eed36b389c93", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 190, "w": 199, "h": 154}}
+  - {"id": "20bf6455-131a-5093-9e26-97cc92e2d2b4", "class_id": "elephant", "kind": "bbox", "data": {"x": 74, "y": 139, "w": 224, "h": 166}}
+  - {"id": "8dd9bffe-715a-531e-8b15-a30ddfb0d7a1", "class_id": "elephant", "kind": "bbox", "data": {"x": 293, "y": 124, "w": 223, "h": 184}}
+  - {"id": "f953ebb4-7cf2-5681-88ec-b1fbae0fffc7", "class_id": "elephant", "kind": "bbox", "data": {"x": 477, "y": 199, "w": 40, "h": 99}}
+  - {"id": "95c2cdf7-b244-5f15-a663-1df4f9317ff3", "class_id": "elephant", "kind": "bbox", "data": {"x": 503, "y": 46, "w": 356, "h": 299}}
+  - {"id": "6d10a58e-e999-5f80-9ac3-86f594943619", "class_id": "elephant", "kind": "bbox", "data": {"x": 766, "y": 151, "w": 182, "h": 131}}
+  - {"id": "09d9358c-c16b-53bc-9ca7-2b9bd1973165", "class_id": "elephant", "kind": "bbox", "data": {"x": 1017, "y": 180, "w": 123, "h": 98}}
+  - {"id": "f0e38688-c792-5768-a9fd-1f6baad28146", "class_id": "elephant", "kind": "bbox", "data": {"x": 1113, "y": 81, "w": 166, "h": 229}}
+  suggestions:
+  - {"id": "4eab5bfd-e36e-5d66-9ef0-eed36b389c93", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.3, "y": 189.7, "w": 199.0, "h": 155.0}, "confidence": 0.66}
+  - {"id": "20bf6455-131a-5093-9e26-97cc92e2d2b4", "class_id": "elephant", "kind": "bbox", "data": {"x": 73.6, "y": 139.2, "w": 224.2, "h": 167.1}, "confidence": 0.66}
+  - {"id": "95c2cdf7-b244-5f15-a663-1df4f9317ff3", "class_id": "elephant", "kind": "bbox", "data": {"x": 503.3, "y": 45.7, "w": 356.2, "h": 299.6}, "confidence": 0.65}
+  - {"id": "8dd9bffe-715a-531e-8b15-a30ddfb0d7a1", "class_id": "elephant", "kind": "bbox", "data": {"x": 292.2, "y": 123.8, "w": 223.9, "h": 184.9}, "confidence": 0.63}
+  - {"id": "f0e38688-c792-5768-a9fd-1f6baad28146", "class_id": "elephant", "kind": "bbox", "data": {"x": 1113.3, "y": 81.5, "w": 166.5, "h": 229.2}, "confidence": 0.59}
+  - {"id": "6d10a58e-e999-5f80-9ac3-86f594943619", "class_id": "elephant", "kind": "bbox", "data": {"x": 767.0, "y": 151.1, "w": 184.2, "h": 131.0}, "confidence": 0.47}
+  - {"id": "09d9358c-c16b-53bc-9ca7-2b9bd1973165", "class_id": "elephant", "kind": "bbox", "data": {"x": 1016.5, "y": 179.2, "w": 123.2, "h": 98.4}, "confidence": 0.43}
+  - {"id": "a38b1769-17bf-5114-993c-1aef247e0fa7", "class_id": "elephant", "kind": "bbox", "data": {"x": 1016.0, "y": 179.1, "w": 230.1, "h": 100.1}, "confidence": 0.33}
+  - {"id": "f953ebb4-7cf2-5681-88ec-b1fbae0fffc7", "class_id": "elephant", "kind": "bbox", "data": {"x": 476.8, "y": 197.7, "w": 40.3, "h": 100.4}, "confidence": 0.32}
+- key: serengeti-45.avif
+  file: serengeti-45.avif
+  source: *photos
+  metadata:
+    original: S5/T11/T11_R1/S5_T11_R1_IMAG0669.JPG
+    taken: '2012-05-15 10:49'
+  labels:
+  - {"id": "53647c91-a055-590c-b0e1-d17212005e05", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 26, "y": 25, "w": 90, "h": 45}}
+  - {"id": "2d51ba85-47d1-5a21-8156-23fb1fe3fa0b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 147, "y": 40, "w": 65, "h": 31}}
+  - {"id": "a063293c-08ba-5ef8-9290-3e7ed295f9e4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 186, "y": 16, "w": 91, "h": 79}}
+  - {"id": "f645a40b-32da-5deb-9b36-cef6630d38c6", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 274, "y": 42, "w": 72, "h": 42}}
+  - {"id": "4870501a-8728-5c6b-a6b7-71c6cf86f4b0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 346, "y": 49, "w": 64, "h": 48}}
+  - {"id": "ef87ba86-ccd9-5b44-be5a-2de01452d5ed", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 376, "y": 48, "w": 73, "h": 52}}
+  - {"id": "d464c610-5d0a-5e0a-a0dd-978ff1ae197c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 452, "y": 56, "w": 63, "h": 47}}
+  - {"id": "136d05a2-4aab-51b9-95f2-64ab64079e3e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 538, "y": 58, "w": 55, "h": 52}}
+  - {"id": "f93aaf4d-6f30-5f59-9cbb-511a553cf0d8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 607, "y": 68, "w": 146, "h": 98}}
+  - {"id": "74b61b19-5306-5057-a36a-553597be9571", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 739, "y": 67, "w": 148, "h": 103}}
+  - {"id": "4e77406f-f616-5113-b15f-611d2d789d7d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 866, "y": 93, "w": 32, "h": 35}}
+  - {"id": "c043cbcc-763a-5f23-88f5-f43e269b9e5a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 897, "y": 84, "w": 161, "h": 132}}
+  - {"id": "139a41fa-a598-568d-8cc2-0c3745494a36", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1032, "y": 100, "w": 63, "h": 46}}
+  - {"id": "efb156fe-8b00-50aa-b08b-fdba98064a5f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1090, "y": 85, "w": 189, "h": 121}}
+  - {"id": "f4202e80-799c-5f61-b17f-2d9c01cb5c9a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 597, "y": 32, "w": 128, "h": 103}}
+  suggestions:
+  - {"id": "fa5f1b02-2064-5fd5-b071-619561333966", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1091.1, "y": 84.5, "w": 188.7, "h": 120.3}, "confidence": 0.45}
+  - {"id": "c043cbcc-763a-5f23-88f5-f43e269b9e5a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 897.1, "y": 85.3, "w": 161.8, "h": 132.6}, "confidence": 0.44}
+  - {"id": "e0dff736-2074-5664-98f8-53716ee4839d", "class_id": "buffalo", "kind": "bbox", "data": {"x": 897.3, "y": 85.0, "w": 161.4, "h": 132.4}, "confidence": 0.44}
+  - {"id": "efb156fe-8b00-50aa-b08b-fdba98064a5f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1090.7, "y": 84.7, "w": 189.0, "h": 121.6}, "confidence": 0.44}
+  - {"id": "3934c148-b3d7-5a7c-910a-bf44cb6afcc2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 732.7, "y": 66.5, "w": 154.1, "h": 103.3}, "confidence": 0.37}
+  - {"id": "53647c91-a055-590c-b0e1-d17212005e05", "class_id": "buffalo", "kind": "bbox", "data": {"x": 15.9, "y": 22.2, "w": 99.2, "h": 47.3}, "confidence": 0.33}
+  - {"id": "4e77406f-f616-5113-b15f-611d2d789d7d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 865.4, "y": 93.3, "w": 32.6, "h": 34.0}, "confidence": 0.33}
+  - {"id": "74b61b19-5306-5057-a36a-553597be9571", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 730.8, "y": 67.4, "w": 156.8, "h": 102.5}, "confidence": 0.32}
+  - {"id": "f93aaf4d-6f30-5f59-9cbb-511a553cf0d8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 607.1, "y": 65.9, "w": 146.4, "h": 101.1}, "confidence": 0.32}
+  - {"id": "81bf0cbc-31fd-5be6-93c4-d888033b7259", "class_id": "buffalo", "kind": "bbox", "data": {"x": 607.3, "y": 65.4, "w": 145.8, "h": 100.5}, "confidence": 0.32}
+  - {"id": "4cdfb7e7-509e-5821-9a89-3c8654512554", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1031.1, "y": 99.2, "w": 63.9, "h": 47.5}, "confidence": 0.32}
+  - {"id": "139a41fa-a598-568d-8cc2-0c3745494a36", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1031.3, "y": 99.6, "w": 63.9, "h": 47.1}, "confidence": 0.32}
+  - {"id": "2d51ba85-47d1-5a21-8156-23fb1fe3fa0b", "class_id": "buffalo", "kind": "bbox", "data": {"x": 145.6, "y": 39.9, "w": 49.7, "h": 29.5}, "confidence": 0.31}
+  - {"id": "a063293c-08ba-5ef8-9290-3e7ed295f9e4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 186.7, "y": 16.4, "w": 93.0, "h": 79.3}, "confidence": 0.3}
+- key: serengeti-46.avif
+  file: serengeti-46.avif
+  source: *photos
+  metadata:
+    original: S2/E13/E13_R1/S2_E13_R1_IMAG3600.JPG
+    taken: '2011-05-12 11:13'
+  labels:
+  - {"id": "d1bc0521-eebf-5d1f-86bc-ae8d61e23627", "class_id": "zebra", "kind": "bbox", "data": {"x": 39, "y": 202, "w": 162, "h": 136}}
+  - {"id": "0841e1fe-ffcb-5019-ac70-51c24eef6768", "class_id": "zebra", "kind": "bbox", "data": {"x": 331, "y": 157, "w": 79, "h": 148}}
+  - {"id": "6aa3236c-1155-51d9-bad4-1b3262944015", "class_id": "zebra", "kind": "bbox", "data": {"x": 391, "y": 163, "w": 147, "h": 178}}
+  - {"id": "6284215d-56eb-547d-a1d1-431ff4261561", "class_id": "zebra", "kind": "bbox", "data": {"x": 427, "y": 112, "w": 349, "h": 254}}
+  - {"id": "bbb45dcd-e855-524b-bf4e-799b1250ec0a", "class_id": "zebra", "kind": "bbox", "data": {"x": 797, "y": 43, "w": 286, "h": 281}}
+  - {"id": "7e17f05d-b255-5605-bce9-e2ec6dea7c6b", "class_id": "zebra", "kind": "bbox", "data": {"x": 1051, "y": 31, "w": 228, "h": 285}}
+  suggestions:
+  - {"id": "d1bc0521-eebf-5d1f-86bc-ae8d61e23627", "class_id": "zebra", "kind": "bbox", "data": {"x": 39.4, "y": 201.8, "w": 161.8, "h": 135.9}, "confidence": 0.7}
+  - {"id": "7e17f05d-b255-5605-bce9-e2ec6dea7c6b", "class_id": "zebra", "kind": "bbox", "data": {"x": 1050.7, "y": 31.3, "w": 229.2, "h": 287.3}, "confidence": 0.68}
+  - {"id": "bbb45dcd-e855-524b-bf4e-799b1250ec0a", "class_id": "zebra", "kind": "bbox", "data": {"x": 797.1, "y": 43.1, "w": 287.3, "h": 282.0}, "confidence": 0.63}
+  - {"id": "6284215d-56eb-547d-a1d1-431ff4261561", "class_id": "zebra", "kind": "bbox", "data": {"x": 419.1, "y": 111.9, "w": 358.0, "h": 256.1}, "confidence": 0.61}
+  - {"id": "741b7428-4acd-5b01-81b8-5de065ecb82a", "class_id": "zebra", "kind": "bbox", "data": {"x": 206.9, "y": 231.5, "w": 37.0, "h": 30.1}, "confidence": 0.59}
+  - {"id": "0841e1fe-ffcb-5019-ac70-51c24eef6768", "class_id": "zebra", "kind": "bbox", "data": {"x": 330.6, "y": 157.0, "w": 79.5, "h": 145.5}, "confidence": 0.52}
+  - {"id": "6aa3236c-1155-51d9-bad4-1b3262944015", "class_id": "zebra", "kind": "bbox", "data": {"x": 390.7, "y": 162.6, "w": 148.1, "h": 175.4}, "confidence": 0.44}
+  - {"id": "128fa262-94e8-5dc1-9571-447f691620f9", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 207.1, "y": 231.6, "w": 36.9, "h": 29.9}, "confidence": 0.4}
+- key: serengeti-47.avif
+  file: serengeti-47.avif
+  source: *photos
+  metadata:
+    original: S5/J03/J03_R1/S5_J03_R1_IMAG0632.JPG
+    taken: '2012-05-29 14:18'
+  labels:
+  - {"id": "2630583c-7941-5501-a5b1-ebbba19f2832", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0, "y": 123, "w": 165, "h": 192}}
+  - {"id": "c09742e4-ebf9-56b8-a045-e4d28dd3c0dc", "class_id": "buffalo", "kind": "bbox", "data": {"x": 68, "y": 205, "w": 152, "h": 112}}
+  - {"id": "6b73af4d-aefc-54d1-bb26-1165b21d5609", "class_id": "buffalo", "kind": "bbox", "data": {"x": 253, "y": 106, "w": 391, "h": 228}}
+  - {"id": "0a4afff2-a69a-5e32-8b86-9dd135161b5a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 705, "y": 177, "w": 113, "h": 80}}
+  - {"id": "991af6f4-21e5-538f-a4ca-788f4d78eb4f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1105, "y": 177, "w": 175, "h": 76}}
+  suggestions:
+  - {"id": "b82c337e-e2e6-5eee-8ba6-0dd9bc9e2d13", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 254.6, "y": 107.8, "w": 386.5, "h": 225.9}, "confidence": 0.54}
+  - {"id": "d4a5525d-99eb-58af-a994-a83db5caa44f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 703.6, "y": 176.6, "w": 115.6, "h": 82.5}, "confidence": 0.51}
+  - {"id": "0a4afff2-a69a-5e32-8b86-9dd135161b5a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 703.8, "y": 176.7, "w": 115.2, "h": 81.8}, "confidence": 0.46}
+  - {"id": "6b73af4d-aefc-54d1-bb26-1165b21d5609", "class_id": "buffalo", "kind": "bbox", "data": {"x": 254.7, "y": 107.7, "w": 386.4, "h": 225.5}, "confidence": 0.46}
+  - {"id": "991af6f4-21e5-538f-a4ca-788f4d78eb4f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1141.7, "y": 176.5, "w": 138.1, "h": 74.5}, "confidence": 0.41}
+  - {"id": "2630583c-7941-5501-a5b1-ebbba19f2832", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.1, "y": 123.5, "w": 219.6, "h": 200.8}, "confidence": 0.41}
+  - {"id": "7692166b-9b9a-592e-8196-eac0e2747b5f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 123.3, "w": 219.7, "h": 201.7}, "confidence": 0.39}
+  - {"id": "769e661a-f645-5ade-9300-c9cb3b9da912", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1141.4, "y": 176.6, "w": 138.5, "h": 74.7}, "confidence": 0.39}
+  - {"id": "c09742e4-ebf9-56b8-a045-e4d28dd3c0dc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 68.1, "y": 205.1, "w": 151.5, "h": 114.2}, "confidence": 0.33}
+- key: serengeti-48.avif
+  file: serengeti-48.avif
+  source: *photos
+  metadata:
+    original: S5/B06/B06_R2/S5_B06_R2_IMAG0199.JPG
+    taken: '2012-08-22 12:53'
+  labels:
+  - {"id": "72d237d4-4ea5-5697-9bad-ab5757d9fcd0", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 54, "w": 143, "h": 202}}
+  - {"id": "1ea8e999-7125-5443-b4fe-cb65088deb98", "class_id": "elephant", "kind": "bbox", "data": {"x": 135, "y": 136, "w": 33, "h": 80}}
+  - {"id": "c7e8a300-1b1d-58bb-a858-a8d1880b7448", "class_id": "elephant", "kind": "bbox", "data": {"x": 163, "y": 145, "w": 62, "h": 83}}
+  - {"id": "ca290f85-50fa-549c-8c46-49bbd32a4a3d", "class_id": "elephant", "kind": "bbox", "data": {"x": 218, "y": 90, "w": 118, "h": 141}}
+  - {"id": "d32c7315-ffc9-5123-8869-8c3b76fb3004", "class_id": "elephant", "kind": "bbox", "data": {"x": 235, "y": 174, "w": 54, "h": 59}}
+  - {"id": "49faf70f-4a3d-528d-bb8a-904e6a256709", "class_id": "elephant", "kind": "bbox", "data": {"x": 286, "y": 151, "w": 86, "h": 94}}
+  - {"id": "5f62f146-834d-5494-9183-75a4c712a236", "class_id": "elephant", "kind": "bbox", "data": {"x": 315, "y": 81, "w": 131, "h": 168}}
+  - {"id": "1936823e-f7ca-5156-af6f-0687bc5ac81c", "class_id": "elephant", "kind": "bbox", "data": {"x": 531, "y": 96, "w": 121, "h": 163}}
+  - {"id": "fcc28b27-ebff-5c90-974e-f42d868f4e12", "class_id": "elephant", "kind": "bbox", "data": {"x": 615, "y": 58, "w": 301, "h": 222}}
+  - {"id": "70057d2d-99d8-5d3d-85df-407f7b0c4a7b", "class_id": "elephant", "kind": "bbox", "data": {"x": 862, "y": 147, "w": 159, "h": 107}}
+  - {"id": "74f7d47f-e70f-519e-a92e-069cb97ce9ed", "class_id": "elephant", "kind": "bbox", "data": {"x": 990, "y": 73, "w": 214, "h": 184}}
+  suggestions:
+  - {"id": "70057d2d-99d8-5d3d-85df-407f7b0c4a7b", "class_id": "elephant", "kind": "bbox", "data": {"x": 864.9, "y": 146.4, "w": 155.9, "h": 106.7}, "confidence": 0.68}
+  - {"id": "74f7d47f-e70f-519e-a92e-069cb97ce9ed", "class_id": "elephant", "kind": "bbox", "data": {"x": 982.0, "y": 72.5, "w": 216.8, "h": 184.4}, "confidence": 0.66}
+  - {"id": "fcc28b27-ebff-5c90-974e-f42d868f4e12", "class_id": "elephant", "kind": "bbox", "data": {"x": 611.0, "y": 57.8, "w": 304.5, "h": 222.6}, "confidence": 0.64}
+  - {"id": "1936823e-f7ca-5156-af6f-0687bc5ac81c", "class_id": "elephant", "kind": "bbox", "data": {"x": 531.7, "y": 96.2, "w": 121.1, "h": 162.6}, "confidence": 0.57}
+  - {"id": "72d237d4-4ea5-5697-9bad-ab5757d9fcd0", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.3, "y": 53.6, "w": 144.2, "h": 201.7}, "confidence": 0.51}
+  - {"id": "5f62f146-834d-5494-9183-75a4c712a236", "class_id": "elephant", "kind": "bbox", "data": {"x": 310.4, "y": 81.5, "w": 136.8, "h": 167.5}, "confidence": 0.47}
+  - {"id": "49faf70f-4a3d-528d-bb8a-904e6a256709", "class_id": "elephant", "kind": "bbox", "data": {"x": 285.9, "y": 151.3, "w": 86.3, "h": 92.8}, "confidence": 0.42}
+  - {"id": "ca290f85-50fa-549c-8c46-49bbd32a4a3d", "class_id": "elephant", "kind": "bbox", "data": {"x": 219.4, "y": 90.0, "w": 116.8, "h": 140.1}, "confidence": 0.4}
+  - {"id": "d32c7315-ffc9-5123-8869-8c3b76fb3004", "class_id": "elephant", "kind": "bbox", "data": {"x": 235.2, "y": 174.0, "w": 54.0, "h": 59.7}, "confidence": 0.35}
+- key: serengeti-49.avif
+  file: serengeti-49.avif
+  source: *photos
+  metadata:
+    original: S2/L04/L04_R4/S2_L04_R4_IMAG0492.JPG
+    taken: '2011-05-24 10:22'
+  labels:
+  - {"id": "cea5bc5a-17ed-5028-a184-62738f4868f7", "class_id": "zebra", "kind": "bbox", "data": {"x": 71, "y": 80, "w": 233, "h": 160}}
+  - {"id": "351f34d8-10af-5a43-8a5e-2086570a78b1", "class_id": "zebra", "kind": "bbox", "data": {"x": 301, "y": 64, "w": 135, "h": 148}}
+  - {"id": "aee37d46-170c-5778-b060-c8f75fb7fb83", "class_id": "zebra", "kind": "bbox", "data": {"x": 432, "y": 143, "w": 34, "h": 68}}
+  - {"id": "4f79f199-80c9-5972-b744-c35a667386b9", "class_id": "zebra", "kind": "bbox", "data": {"x": 671, "y": 122, "w": 99, "h": 79}}
+  - {"id": "7ba3a11c-5587-5eaa-b2d6-bb45a9739456", "class_id": "zebra", "kind": "bbox", "data": {"x": 819, "y": 121, "w": 40, "h": 64}}
+  - {"id": "d3e63cff-00f7-5fbd-94b5-6cde0d92793d", "class_id": "zebra", "kind": "bbox", "data": {"x": 860, "y": 115, "w": 58, "h": 90}}
+  - {"id": "b00e9e72-ee97-5f53-bc1e-f21855a3087d", "class_id": "zebra", "kind": "bbox", "data": {"x": 911, "y": 117, "w": 76, "h": 70}}
+  - {"id": "1d280416-7666-5ba4-bc23-91d747868c9f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1101, "y": 113, "w": 51, "h": 90}}
+  - {"id": "10be6cf5-e9c9-514e-aabf-9a089b7cb88f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1149, "y": 91, "w": 78, "h": 161}}
+  - {"id": "110454b0-982d-5f55-97ea-28f11725511d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1203, "y": 132, "w": 77, "h": 126}}
+  - {"id": "bfa1ed92-b380-50d8-a739-fc9ec9f09640", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1219, "y": 91, "w": 61, "h": 69}}
+  suggestions:
+  - {"id": "4f79f199-80c9-5972-b744-c35a667386b9", "class_id": "zebra", "kind": "bbox", "data": {"x": 670.8, "y": 121.5, "w": 103.8, "h": 80.5}, "confidence": 0.64}
+  - {"id": "cea5bc5a-17ed-5028-a184-62738f4868f7", "class_id": "zebra", "kind": "bbox", "data": {"x": 71.5, "y": 79.2, "w": 232.3, "h": 164.3}, "confidence": 0.62}
+  - {"id": "d3e63cff-00f7-5fbd-94b5-6cde0d92793d", "class_id": "zebra", "kind": "bbox", "data": {"x": 819.7, "y": 113.9, "w": 99.2, "h": 96.1}, "confidence": 0.39}
+  - {"id": "351f34d8-10af-5a43-8a5e-2086570a78b1", "class_id": "zebra", "kind": "bbox", "data": {"x": 300.1, "y": 64.7, "w": 104.2, "h": 147.8}, "confidence": 0.39}
+  - {"id": "f006f339-d368-54d3-9b85-c53144317bb0", "class_id": "zebra", "kind": "bbox", "data": {"x": 145.8, "y": 106.4, "w": 49.1, "h": 27.5}, "confidence": 0.36}
+  - {"id": "b00e9e72-ee97-5f53-bc1e-f21855a3087d", "class_id": "zebra", "kind": "bbox", "data": {"x": 911.1, "y": 115.9, "w": 78.8, "h": 72.8}, "confidence": 0.35}
+  - {"id": "8d419b5d-e894-534e-8880-3b81ed76df58", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1197.7, "y": 132.7, "w": 82.2, "h": 125.6}, "confidence": 0.32}
+  - {"id": "110454b0-982d-5f55-97ea-28f11725511d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1197.6, "y": 132.8, "w": 82.3, "h": 125.1}, "confidence": 0.31}
+  - {"id": "7ba3a11c-5587-5eaa-b2d6-bb45a9739456", "class_id": "zebra", "kind": "bbox", "data": {"x": 819.2, "y": 118.4, "w": 51.7, "h": 66.5}, "confidence": 0.31}
+  - {"id": "06e00f36-f60d-54bd-9d52-ceab903aae98", "class_id": "zebra", "kind": "bbox", "data": {"x": 381.8, "y": 88.4, "w": 110.7, "h": 136.7}, "confidence": 0.31}
+  - {"id": "10be6cf5-e9c9-514e-aabf-9a089b7cb88f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1147.5, "y": 92.7, "w": 132.2, "h": 161.4}, "confidence": 0.3}
+- key: serengeti-50.avif
+  file: serengeti-50.avif
+  source: *photos
+  metadata:
+    original: S5/K07/K07_R3/S5_K07_R3_IMAG0062.JPG
+    taken: '2012-10-29 08:09'
+  labels:
+  - {"id": "5993d0bd-7f8b-5b93-af4d-33f485c944a3", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 62, "w": 30, "h": 66}}
+  - {"id": "7ecd3cc9-daf5-50dd-be67-06dbbf6c232a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 28, "y": 66, "w": 56, "h": 62}}
+  - {"id": "4b09f9d7-e3dc-5724-8d80-c249d07c8d69", "class_id": "gazelle", "kind": "bbox", "data": {"x": 267, "y": 72, "w": 87, "h": 60}}
+  - {"id": "1dd58552-1121-5f11-9fc0-58239d9af30a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 478, "y": 53, "w": 142, "h": 125}}
+  - {"id": "77b995e6-502c-55fa-aef1-8135dc624d35", "class_id": "gazelle", "kind": "bbox", "data": {"x": 485, "y": 69, "w": 81, "h": 52}}
+  - {"id": "c3e9839d-b58d-5bbc-881d-252918558cc3", "class_id": "gazelle", "kind": "bbox", "data": {"x": 689, "y": 51, "w": 119, "h": 94}}
+  - {"id": "cd597346-f103-562d-ac9f-e6bdc2072a4c", "class_id": "gazelle", "kind": "bbox", "data": {"x": 883, "y": 56, "w": 96, "h": 67}}
+  - {"id": "4cf672ad-b31a-50e6-a3e0-a35ccf0fbdb6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1116, "y": 58, "w": 101, "h": 73}}
+  - {"id": "701cfb44-1420-5477-b5c9-a3208ea86fcc", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1146, "y": 99, "w": 123, "h": 109}}
+  suggestions:
+  - {"id": "c3e9839d-b58d-5bbc-881d-252918558cc3", "class_id": "gazelle", "kind": "bbox", "data": {"x": 688.9, "y": 50.6, "w": 119.1, "h": 101.6}, "confidence": 0.8}
+  - {"id": "4b09f9d7-e3dc-5724-8d80-c249d07c8d69", "class_id": "gazelle", "kind": "bbox", "data": {"x": 267.4, "y": 71.1, "w": 86.3, "h": 60.5}, "confidence": 0.79}
+  - {"id": "701cfb44-1420-5477-b5c9-a3208ea86fcc", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1146.7, "y": 99.0, "w": 122.8, "h": 108.2}, "confidence": 0.79}
+  - {"id": "4cf672ad-b31a-50e6-a3e0-a35ccf0fbdb6", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1116.5, "y": 57.9, "w": 100.8, "h": 71.8}, "confidence": 0.74}
+  - {"id": "cd597346-f103-562d-ac9f-e6bdc2072a4c", "class_id": "gazelle", "kind": "bbox", "data": {"x": 882.7, "y": 55.8, "w": 96.6, "h": 67.0}, "confidence": 0.72}
+  - {"id": "1dd58552-1121-5f11-9fc0-58239d9af30a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 477.8, "y": 52.6, "w": 142.4, "h": 124.5}, "confidence": 0.7}
+  - {"id": "7ecd3cc9-daf5-50dd-be67-06dbbf6c232a", "class_id": "gazelle", "kind": "bbox", "data": {"x": 13.9, "y": 64.3, "w": 70.8, "h": 50.0}, "confidence": 0.69}
+  - {"id": "5993d0bd-7f8b-5b93-af4d-33f485c944a3", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.1, "y": 55.9, "w": 29.4, "h": 71.9}, "confidence": 0.52}
+  - {"id": "77b995e6-502c-55fa-aef1-8135dc624d35", "class_id": "gazelle", "kind": "bbox", "data": {"x": 483.9, "y": 68.1, "w": 80.9, "h": 52.1}, "confidence": 0.42}
+  - {"id": "a680d17a-8124-5cc7-852b-e9c21c98a232", "class_id": "gazelle", "kind": "bbox", "data": {"x": 478.7, "y": 68.3, "w": 86.8, "h": 83.8}, "confidence": 0.32}
+- key: serengeti-51.avif
+  file: serengeti-51.avif
+  source: *photos
+  metadata:
+    original: S5/F05/F05_R1/S5_F05_R1_IMAG0009.JPG
+    taken: '2012-05-05 07:59'
+  labels:
+  - {"id": "fbc03205-36e3-563a-94b3-69032208667f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 43, "y": 192, "w": 245, "h": 179}}
+  - {"id": "8c18dc45-03fc-5032-849f-f29b8a9769bc", "class_id": "buffalo", "kind": "bbox", "data": {"x": 289, "y": 237, "w": 231, "h": 114}}
+  - {"id": "862503d0-9a1c-5005-97b7-4c2c27efa90f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 606, "y": 75, "w": 596, "h": 395}}
+  - {"id": "026465dd-4605-5c1a-8c0d-d3d28f22fe94", "class_id": "buffalo", "kind": "bbox", "data": {"x": 505, "y": 241, "w": 102, "h": 75}}
+  suggestions:
+  - {"id": "acd0039f-e107-5dd5-96c2-aa6ef5a04c69", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 610.6, "y": 75.0, "w": 591.9, "h": 394.2}, "confidence": 0.5}
+  - {"id": "c0d6f99f-3765-5c17-9e47-28c581159d80", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 35.3, "y": 190.4, "w": 564.0, "h": 173.9}, "confidence": 0.45}
+  - {"id": "862503d0-9a1c-5005-97b7-4c2c27efa90f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 610.3, "y": 74.9, "w": 592.4, "h": 394.2}, "confidence": 0.38}
+  - {"id": "74e26fee-a3a1-5724-bc76-5a82c6916c4b", "class_id": "buffalo", "kind": "bbox", "data": {"x": 33.4, "y": 190.2, "w": 566.1, "h": 173.7}, "confidence": 0.34}
+- key: serengeti-52.avif
+  file: serengeti-52.avif
+  source: *photos
+  metadata:
+    original: S6/N11/N11_R1/S6_N11_R1_IMAG0401.JPG
+    taken: '2012-12-28 12:47'
+  labels:
+  - {"id": "d88bc257-072f-578f-a7b6-93844536d193", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 170, "w": 46, "h": 107}}
+  - {"id": "3de33446-bc6d-517b-a167-cb8a21931d93", "class_id": "zebra", "kind": "bbox", "data": {"x": 38, "y": 147, "w": 96, "h": 182}}
+  - {"id": "b8b7dffa-58c8-5014-b3dc-bca39f8fd2a4", "class_id": "zebra", "kind": "bbox", "data": {"x": 104, "y": 51, "w": 426, "h": 392}}
+  - {"id": "3ed6fdc9-1d56-5aba-961d-aff024cc4229", "class_id": "zebra", "kind": "bbox", "data": {"x": 352, "y": 52, "w": 540, "h": 386}}
+  - {"id": "ddcfce4c-5144-52a0-a14b-dd14a94c0896", "class_id": "zebra", "kind": "bbox", "data": {"x": 784, "y": 181, "w": 138, "h": 122}}
+  - {"id": "e32a66b9-769a-5ba5-be9d-5241e04a48bb", "class_id": "zebra", "kind": "bbox", "data": {"x": 930, "y": 215, "w": 104, "h": 83}}
+  - {"id": "6e45761b-ace5-5040-b7ce-00dea261cdec", "class_id": "zebra", "kind": "bbox", "data": {"x": 1072, "y": 195, "w": 175, "h": 106}}
+  suggestions:
+  - {"id": "ddcfce4c-5144-52a0-a14b-dd14a94c0896", "class_id": "zebra", "kind": "bbox", "data": {"x": 783.4, "y": 180.6, "w": 139.3, "h": 128.5}, "confidence": 0.7}
+  - {"id": "e32a66b9-769a-5ba5-be9d-5241e04a48bb", "class_id": "zebra", "kind": "bbox", "data": {"x": 929.6, "y": 215.5, "w": 103.5, "h": 83.5}, "confidence": 0.69}
+  - {"id": "b8b7dffa-58c8-5014-b3dc-bca39f8fd2a4", "class_id": "zebra", "kind": "bbox", "data": {"x": 104.2, "y": 50.5, "w": 425.7, "h": 401.8}, "confidence": 0.62}
+  - {"id": "3ed6fdc9-1d56-5aba-961d-aff024cc4229", "class_id": "zebra", "kind": "bbox", "data": {"x": 371.5, "y": 52.0, "w": 520.2, "h": 386.8}, "confidence": 0.59}
+  - {"id": "6e45761b-ace5-5040-b7ce-00dea261cdec", "class_id": "zebra", "kind": "bbox", "data": {"x": 1072.4, "y": 194.6, "w": 173.2, "h": 106.8}, "confidence": 0.51}
+  - {"id": "d88bc257-072f-578f-a7b6-93844536d193", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.1, "y": 170.6, "w": 45.9, "h": 108.2}, "confidence": 0.49}
+  - {"id": "3de33446-bc6d-517b-a167-cb8a21931d93", "class_id": "zebra", "kind": "bbox", "data": {"x": 36.8, "y": 147.1, "w": 96.6, "h": 189.9}, "confidence": 0.38}
+- key: serengeti-53.avif
+  file: serengeti-53.avif
+  source: *photos
+  metadata:
+    original: S5/K03/K03_R2/S5_K03_R2_IMAG0360.JPG
+    taken: '2012-08-22 12:06'
+  labels:
+  - {"id": "2ee9ead1-56c3-5244-a1fe-b90b12381825", "class_id": "elephant", "kind": "bbox", "data": {"x": 40, "y": 129, "w": 156, "h": 110}}
+  - {"id": "f33bcfc0-5785-5ffb-87f2-29c1e0b22296", "class_id": "elephant", "kind": "bbox", "data": {"x": 246, "y": 125, "w": 118, "h": 92}}
+  - {"id": "76a51d4e-b2b5-5a7d-909d-13f167da221f", "class_id": "elephant", "kind": "bbox", "data": {"x": 247, "y": 176, "w": 177, "h": 98}}
+  - {"id": "84410077-4d12-5442-9d13-54db60b88758", "class_id": "elephant", "kind": "bbox", "data": {"x": 418, "y": 180, "w": 107, "h": 100}}
+  - {"id": "46a73a68-90c6-55e7-83f5-c44c6320e34b", "class_id": "elephant", "kind": "bbox", "data": {"x": 513, "y": 134, "w": 126, "h": 152}}
+  - {"id": "bc6b3645-e83b-5757-a02a-e87da4a6e566", "class_id": "elephant", "kind": "bbox", "data": {"x": 668, "y": 217, "w": 84, "h": 93}}
+  - {"id": "e233c390-5df6-547a-80ca-eb3fcca7a9f5", "class_id": "elephant", "kind": "bbox", "data": {"x": 742, "y": 248, "w": 73, "h": 74}}
+  - {"id": "7fdaa798-fa65-5496-adfc-66bbd053ddd6", "class_id": "elephant", "kind": "bbox", "data": {"x": 783, "y": 269, "w": 67, "h": 58}}
+  - {"id": "589632c7-d1b2-5762-8555-2b2f7aa424a2", "class_id": "elephant", "kind": "bbox", "data": {"x": 842, "y": 46, "w": 217, "h": 400}}
+  - {"id": "d66b04e5-e61d-5741-91a1-16e866370688", "class_id": "elephant", "kind": "bbox", "data": {"x": 1009, "y": 222, "w": 94, "h": 142}}
+  - {"id": "4dcd5387-ebe5-545c-bc80-128d50658f8e", "class_id": "elephant", "kind": "bbox", "data": {"x": 1153, "y": 317, "w": 96, "h": 60}}
+  suggestions:
+  - {"id": "4dcd5387-ebe5-545c-bc80-128d50658f8e", "class_id": "elephant", "kind": "bbox", "data": {"x": 1153.6, "y": 317.6, "w": 96.0, "h": 58.1}, "confidence": 0.74}
+  - {"id": "2ee9ead1-56c3-5244-a1fe-b90b12381825", "class_id": "elephant", "kind": "bbox", "data": {"x": 39.5, "y": 129.2, "w": 156.7, "h": 109.8}, "confidence": 0.7}
+  - {"id": "589632c7-d1b2-5762-8555-2b2f7aa424a2", "class_id": "elephant", "kind": "bbox", "data": {"x": 841.9, "y": 46.5, "w": 217.1, "h": 399.5}, "confidence": 0.68}
+  - {"id": "d66b04e5-e61d-5741-91a1-16e866370688", "class_id": "elephant", "kind": "bbox", "data": {"x": 1008.7, "y": 222.4, "w": 93.8, "h": 141.2}, "confidence": 0.65}
+  - {"id": "76a51d4e-b2b5-5a7d-909d-13f167da221f", "class_id": "elephant", "kind": "bbox", "data": {"x": 247.7, "y": 175.6, "w": 176.3, "h": 97.9}, "confidence": 0.53}
+  - {"id": "46a73a68-90c6-55e7-83f5-c44c6320e34b", "class_id": "elephant", "kind": "bbox", "data": {"x": 513.4, "y": 134.3, "w": 126.7, "h": 149.0}, "confidence": 0.41}
+  - {"id": "84410077-4d12-5442-9d13-54db60b88758", "class_id": "elephant", "kind": "bbox", "data": {"x": 417.8, "y": 179.7, "w": 107.2, "h": 100.8}, "confidence": 0.41}
+  - {"id": "f33bcfc0-5785-5ffb-87f2-29c1e0b22296", "class_id": "elephant", "kind": "bbox", "data": {"x": 245.7, "y": 124.2, "w": 117.3, "h": 69.7}, "confidence": 0.36}
+  - {"id": "2b144df7-e64c-53f9-917e-7802ae890466", "class_id": "elephant", "kind": "bbox", "data": {"x": 713.1, "y": 241.6, "w": 137.6, "h": 87.2}, "confidence": 0.33}
+  - {"id": "9946a90b-0d55-5c1a-b1a7-37501ba25f7d", "class_id": "elephant", "kind": "bbox", "data": {"x": 664.9, "y": 216.7, "w": 186.1, "h": 112.1}, "confidence": 0.31}
+- key: serengeti-54.avif
+  file: serengeti-54.avif
+  source: *photos
+  metadata:
+    original: S4/F02/F02_R1/S4_F02_R1_IMAG0116.JPG
+    taken: '2012-02-12 17:30'
+  labels:
+  - {"id": "dae34ae5-f4e1-5bf1-bae7-ae279a930e85", "class_id": "zebra", "kind": "bbox", "data": {"x": 34, "y": 125, "w": 97, "h": 76}}
+  - {"id": "db1440f7-30db-5a4d-891b-c03768a19d23", "class_id": "zebra", "kind": "bbox", "data": {"x": 102, "y": 127, "w": 137, "h": 77}}
+  - {"id": "f9b79ac6-3f10-5d72-be3e-f992c7eb8119", "class_id": "zebra", "kind": "bbox", "data": {"x": 314, "y": 128, "w": 111, "h": 92}}
+  - {"id": "b06d6000-0960-5ea7-93ba-82dbdf6be0b0", "class_id": "zebra", "kind": "bbox", "data": {"x": 417, "y": 100, "w": 211, "h": 91}}
+  - {"id": "7ee157ca-6363-5b29-9ca0-0a3ad9d86018", "class_id": "zebra", "kind": "bbox", "data": {"x": 487, "y": 97, "w": 166, "h": 77}}
+  - {"id": "84521916-4469-5305-a891-fe0005311486", "class_id": "zebra", "kind": "bbox", "data": {"x": 676, "y": 88, "w": 70, "h": 101}}
+  - {"id": "7945e365-d789-556a-8661-b267213ea48e", "class_id": "zebra", "kind": "bbox", "data": {"x": 730, "y": 79, "w": 231, "h": 122}}
+  - {"id": "abb5d55c-7b57-5e79-97bf-76408f1f8a0c", "class_id": "zebra", "kind": "bbox", "data": {"x": 908, "y": 92, "w": 64, "h": 44}}
+  - {"id": "a9afe1fd-ae29-5134-9d51-9b276224e20f", "class_id": "zebra", "kind": "bbox", "data": {"x": 953, "y": 46, "w": 259, "h": 150}}
+  suggestions:
+  - {"id": "a9afe1fd-ae29-5134-9d51-9b276224e20f", "class_id": "zebra", "kind": "bbox", "data": {"x": 953.6, "y": 45.5, "w": 284.8, "h": 148.1}, "confidence": 0.53}
+  - {"id": "dae34ae5-f4e1-5bf1-bae7-ae279a930e85", "class_id": "zebra", "kind": "bbox", "data": {"x": 34.8, "y": 124.8, "w": 97.2, "h": 74.0}, "confidence": 0.49}
+  - {"id": "db1440f7-30db-5a4d-891b-c03768a19d23", "class_id": "zebra", "kind": "bbox", "data": {"x": 102.0, "y": 128.6, "w": 137.8, "h": 76.9}, "confidence": 0.46}
+  - {"id": "7945e365-d789-556a-8661-b267213ea48e", "class_id": "zebra", "kind": "bbox", "data": {"x": 729.5, "y": 79.5, "w": 231.7, "h": 120.1}, "confidence": 0.45}
+  - {"id": "84521916-4469-5305-a891-fe0005311486", "class_id": "zebra", "kind": "bbox", "data": {"x": 677.2, "y": 90.2, "w": 67.9, "h": 97.3}, "confidence": 0.39}
+  - {"id": "f9b79ac6-3f10-5d72-be3e-f992c7eb8119", "class_id": "zebra", "kind": "bbox", "data": {"x": 313.2, "y": 128.3, "w": 110.5, "h": 93.8}, "confidence": 0.35}
+- key: serengeti-55.avif
+  file: serengeti-55.avif
+  source: *photos
+  metadata:
+    original: S4/S07/S07_R2/S4_S07_R2_IMAG0091.JPG
+    taken: '2012-04-15 15:45'
+  labels:
+  - {"id": "937e7311-24fc-5050-9857-a081ee5626f8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 56, "w": 256, "h": 111}}
+  - {"id": "fb7b10ab-6e41-5af9-97a1-320a987a7185", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 230, "y": 74, "w": 153, "h": 71}}
+  - {"id": "0163873b-4a48-5cff-9fc3-14bf5c1f6c78", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 346, "y": 74, "w": 126, "h": 66}}
+  - {"id": "ae3d2167-7381-5310-8a0d-53fbdcf61f64", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 455, "y": 88, "w": 52, "h": 48}}
+  - {"id": "b462dd33-3e32-54d9-acd1-08de7a293067", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 505, "y": 84, "w": 129, "h": 61}}
+  - {"id": "c7b09c9a-e407-5b67-94e8-1b147b1b4892", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 725, "y": 82, "w": 164, "h": 72}}
+  - {"id": "a03b28d5-9bec-525b-93fc-e1fd2a893c54", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 912, "y": 102, "w": 73, "h": 42}}
+  - {"id": "1e75ab36-f3ed-5767-b799-a01f4ca8101a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 972, "y": 100, "w": 103, "h": 48}}
+  - {"id": "7474d9ed-bf3c-5341-bade-41eea0c90fa8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1084, "y": 108, "w": 38, "h": 37}}
+  - {"id": "b9bcfc80-b73c-5edb-aecb-da00cfe728bc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1115, "y": 103, "w": 93, "h": 50}}
+  suggestions:
+  - {"id": "7f5ba4f6-e3bc-539c-9648-e5c78022c61a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 727.5, "y": 81.9, "w": 160.9, "h": 71.2}, "confidence": 0.48}
+  - {"id": "c7b09c9a-e407-5b67-94e8-1b147b1b4892", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 727.1, "y": 82.0, "w": 161.4, "h": 71.3}, "confidence": 0.45}
+  - {"id": "f219cd21-a03a-5597-8926-27ba0bef1c6c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 502.9, "y": 83.4, "w": 130.9, "h": 62.8}, "confidence": 0.42}
+  - {"id": "b462dd33-3e32-54d9-acd1-08de7a293067", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 502.8, "y": 83.8, "w": 131.0, "h": 62.5}, "confidence": 0.37}
+  - {"id": "e3957ee3-9c98-5266-9c0a-eaeb7bddeb7c", "class_id": "buffalo", "kind": "bbox", "data": {"x": 966.7, "y": 101.3, "w": 106.9, "h": 47.2}, "confidence": 0.36}
+  - {"id": "c071b631-a247-5308-a9e5-7fe8a1d5bde8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1084.2, "y": 103.0, "w": 123.7, "h": 50.5}, "confidence": 0.35}
+  - {"id": "b9bcfc80-b73c-5edb-aecb-da00cfe728bc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1083.8, "y": 103.2, "w": 124.2, "h": 50.3}, "confidence": 0.33}
+  - {"id": "1e75ab36-f3ed-5767-b799-a01f4ca8101a", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 968.1, "y": 101.4, "w": 105.6, "h": 47.0}, "confidence": 0.33}
+  - {"id": "fb7b10ab-6e41-5af9-97a1-320a987a7185", "class_id": "buffalo", "kind": "bbox", "data": {"x": 227.9, "y": 73.0, "w": 155.0, "h": 70.7}, "confidence": 0.33}
+  - {"id": "a03b28d5-9bec-525b-93fc-e1fd2a893c54", "class_id": "buffalo", "kind": "bbox", "data": {"x": 910.8, "y": 102.4, "w": 76.5, "h": 39.0}, "confidence": 0.31}
+- key: serengeti-56.avif
+  file: serengeti-56.avif
+  source: *photos
+  metadata:
+    original: S5/H09/H09_R1/S5_H09_R1_IMAG0140.JPG
+    taken: '2012-06-11 09:52'
+  labels:
+  - {"id": "6fda6edb-6886-59c9-b620-eb1a301709e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 25, "w": 124, "h": 104}}
+  - {"id": "fc4e5532-6b59-5397-8295-223f47d1f6e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 157, "y": 43, "w": 184, "h": 154}}
+  - {"id": "cea9865e-317e-51ab-8e28-c13fb9b4742d", "class_id": "zebra", "kind": "bbox", "data": {"x": 334, "y": 152, "w": 128, "h": 100}}
+  - {"id": "eeff457d-c8c1-5134-85d0-a02232df2d47", "class_id": "zebra", "kind": "bbox", "data": {"x": 455, "y": 158, "w": 67, "h": 115}}
+  - {"id": "4272e020-0f26-54e2-a634-3d768a6cb88f", "class_id": "zebra", "kind": "bbox", "data": {"x": 513, "y": 163, "w": 164, "h": 161}}
+  - {"id": "55568a89-82dc-51a2-a8c2-baecf0f7446f", "class_id": "zebra", "kind": "bbox", "data": {"x": 728, "y": 231, "w": 107, "h": 140}}
+  - {"id": "dad4f26f-6a76-592c-ad39-47736e216b40", "class_id": "zebra", "kind": "bbox", "data": {"x": 834, "y": 291, "w": 35, "h": 67}}
+  - {"id": "b1284fd6-5eda-5731-9bd1-80215d81d359", "class_id": "zebra", "kind": "bbox", "data": {"x": 838, "y": 317, "w": 85, "h": 72}}
+  - {"id": "9220d260-7405-55e0-96fd-42c3dcdb96e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 1044, "y": 355, "w": 236, "h": 160}}
+  suggestions:
+  - {"id": "6fda6edb-6886-59c9-b620-eb1a301709e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.1, "y": 25.7, "w": 122.8, "h": 99.5}, "confidence": 0.6}
+  - {"id": "eeff457d-c8c1-5134-85d0-a02232df2d47", "class_id": "zebra", "kind": "bbox", "data": {"x": 454.7, "y": 158.2, "w": 67.0, "h": 114.4}, "confidence": 0.49}
+  - {"id": "4272e020-0f26-54e2-a634-3d768a6cb88f", "class_id": "zebra", "kind": "bbox", "data": {"x": 513.4, "y": 162.7, "w": 163.9, "h": 158.8}, "confidence": 0.47}
+  - {"id": "cea9865e-317e-51ab-8e28-c13fb9b4742d", "class_id": "zebra", "kind": "bbox", "data": {"x": 337.8, "y": 152.0, "w": 125.7, "h": 100.8}, "confidence": 0.41}
+  - {"id": "9220d260-7405-55e0-96fd-42c3dcdb96e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 1042.8, "y": 354.9, "w": 237.0, "h": 165.4}, "confidence": 0.37}
+  - {"id": "fc4e5532-6b59-5397-8295-223f47d1f6e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 156.5, "y": 43.2, "w": 184.4, "h": 163.2}, "confidence": 0.37}
+  - {"id": "b1284fd6-5eda-5731-9bd1-80215d81d359", "class_id": "zebra", "kind": "bbox", "data": {"x": 839.3, "y": 316.7, "w": 83.1, "h": 72.4}, "confidence": 0.36}
+  - {"id": "55568a89-82dc-51a2-a8c2-baecf0f7446f", "class_id": "zebra", "kind": "bbox", "data": {"x": 727.9, "y": 231.8, "w": 144.4, "h": 140.0}, "confidence": 0.31}
+- key: serengeti-57.avif
+  file: serengeti-57.avif
+  source: *photos
+  metadata:
+    original: S6/L02/L02_R1/S6_L02_R1_IMAG0080.JPG
+    taken: '2012-12-13 07:53'
+  labels:
+  - {"id": "11a9e488-2ba8-5eb9-91f1-c52cc704153a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 29, "y": 260, "w": 155, "h": 272}}
+  - {"id": "b12c0d42-3866-5507-a636-e75afa142c95", "class_id": "buffalo", "kind": "bbox", "data": {"x": 478, "y": 308, "w": 119, "h": 60}}
+  - {"id": "7834f405-00f8-5353-954c-fed806e34b2f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 573, "y": 60, "w": 410, "h": 688}}
+  - {"id": "cb87d7c0-5520-5a05-bb17-9954ec60c390", "class_id": "buffalo", "kind": "bbox", "data": {"x": 972, "y": 196, "w": 308, "h": 224}}
+  suggestions:
+  - {"id": "7834f405-00f8-5353-954c-fed806e34b2f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 572.1, "y": 59.0, "w": 411.7, "h": 688.8}, "confidence": 0.53}
+  - {"id": "44b5086c-4561-533b-8733-bd6f96198d8e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 27.1, "y": 260.2, "w": 157.4, "h": 276.8}, "confidence": 0.47}
+  - {"id": "41f78a16-3371-574d-9684-0607bf8950e1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 971.5, "y": 196.7, "w": 308.3, "h": 223.1}, "confidence": 0.42}
+  - {"id": "11a9e488-2ba8-5eb9-91f1-c52cc704153a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 27.1, "y": 260.3, "w": 157.2, "h": 274.3}, "confidence": 0.41}
+  - {"id": "d0e81091-0a90-591c-a4c1-f41107e84fa1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 479.0, "y": 306.8, "w": 117.2, "h": 61.2}, "confidence": 0.38}
+  - {"id": "cb87d7c0-5520-5a05-bb17-9954ec60c390", "class_id": "buffalo", "kind": "bbox", "data": {"x": 971.7, "y": 196.7, "w": 308.1, "h": 222.6}, "confidence": 0.37}
+  - {"id": "b12c0d42-3866-5507-a636-e75afa142c95", "class_id": "buffalo", "kind": "bbox", "data": {"x": 479.3, "y": 306.9, "w": 116.8, "h": 60.7}, "confidence": 0.35}
+- key: serengeti-58.avif
+  file: serengeti-58.avif
+  source: *photos
+  metadata:
+    original: S4/O09/O09_R2/S4_O09_R2_IMAG0014.JPG
+    taken: '2012-02-25 10:38'
+  labels:
+  - {"id": "bd47e401-8ff9-5b2f-8741-d9bd6229f8b0", "class_id": "elephant", "kind": "bbox", "data": {"x": 41, "y": 111, "w": 265, "h": 177}}
+  - {"id": "9168a6eb-de04-5d82-8343-965de0e1f689", "class_id": "elephant", "kind": "bbox", "data": {"x": 285, "y": 71, "w": 367, "h": 214}}
+  - {"id": "533f4f76-c56d-52b8-921f-a5649d9e6fd1", "class_id": "elephant", "kind": "bbox", "data": {"x": 326, "y": 128, "w": 252, "h": 163}}
+  - {"id": "66108aed-ca6a-5bf4-9491-025b9cd48e67", "class_id": "elephant", "kind": "bbox", "data": {"x": 647, "y": 176, "w": 117, "h": 88}}
+  - {"id": "c1b22e7b-dda8-5b08-8545-3b4c0ca2ed01", "class_id": "elephant", "kind": "bbox", "data": {"x": 755, "y": 135, "w": 203, "h": 130}}
+  - {"id": "1dde8430-5a78-56bf-99c9-ba9cccef02c6", "class_id": "elephant", "kind": "bbox", "data": {"x": 1020, "y": 105, "w": 260, "h": 178}}
+  - {"id": "b8cd7769-2964-5aa8-8ce4-972e00fb413e", "class_id": "elephant", "kind": "bbox", "data": {"x": 733, "y": 105, "w": 264, "h": 157}}
+  suggestions:
+  - {"id": "bd47e401-8ff9-5b2f-8741-d9bd6229f8b0", "class_id": "elephant", "kind": "bbox", "data": {"x": 41.8, "y": 111.0, "w": 264.0, "h": 175.9}, "confidence": 0.73}
+  - {"id": "1dde8430-5a78-56bf-99c9-ba9cccef02c6", "class_id": "elephant", "kind": "bbox", "data": {"x": 1020.8, "y": 104.8, "w": 258.9, "h": 177.7}, "confidence": 0.67}
+  - {"id": "533f4f76-c56d-52b8-921f-a5649d9e6fd1", "class_id": "elephant", "kind": "bbox", "data": {"x": 327.8, "y": 128.2, "w": 249.6, "h": 163.1}, "confidence": 0.66}
+  - {"id": "9168a6eb-de04-5d82-8343-965de0e1f689", "class_id": "elephant", "kind": "bbox", "data": {"x": 287.2, "y": 71.1, "w": 364.5, "h": 211.9}, "confidence": 0.63}
+  - {"id": "c1b22e7b-dda8-5b08-8545-3b4c0ca2ed01", "class_id": "elephant", "kind": "bbox", "data": {"x": 753.4, "y": 134.6, "w": 204.2, "h": 131.1}, "confidence": 0.59}
+  - {"id": "66108aed-ca6a-5bf4-9491-025b9cd48e67", "class_id": "elephant", "kind": "bbox", "data": {"x": 646.5, "y": 176.1, "w": 119.8, "h": 87.5}, "confidence": 0.55}
+  - {"id": "b8cd7769-2964-5aa8-8ce4-972e00fb413e", "class_id": "elephant", "kind": "bbox", "data": {"x": 724.0, "y": 104.3, "w": 272.4, "h": 172.4}, "confidence": 0.48}
+- key: serengeti-59.avif
+  file: serengeti-59.avif
+  source: *photos
+  metadata:
+    original: S5/S07/S07_R1/S5_S07_R1_IMAG0078.JPG
+    taken: '2012-05-19 09:35'
+  labels:
+  - {"id": "1511759e-aed1-5472-bea3-4ab55a264484", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 43, "y": 168, "w": 88, "h": 53}}
+  - {"id": "3ea9e3ee-7a40-5393-95b2-f985e0785d84", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 177, "y": 172, "w": 27, "h": 79}}
+  - {"id": "2d696e79-b858-516b-8648-5ac76bec1d50", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 187, "y": 154, "w": 76, "h": 103}}
+  - {"id": "f783d272-3d63-5f41-9be4-1f7621d2f834", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 255, "y": 180, "w": 47, "h": 66}}
+  - {"id": "a7312482-9f06-5aab-91d9-9932135ddc30", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 307, "y": 181, "w": 37, "h": 51}}
+  - {"id": "702088ad-0c2e-5f72-873a-993698d7e4df", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 365, "y": 125, "w": 126, "h": 172}}
+  - {"id": "c1c1025a-d710-5f9a-9fef-383a505ddf30", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 449, "y": 154, "w": 91, "h": 135}}
+  - {"id": "e295f76a-74ea-56a7-8905-e986c10cf69e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 509, "y": 159, "w": 138, "h": 146}}
+  - {"id": "ba555c7e-bf67-515b-bc3a-be8bfd3c8670", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 619, "y": 161, "w": 59, "h": 88}}
+  - {"id": "8750a322-8596-5a38-9180-11bb39c373d3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 662, "y": 194, "w": 37, "h": 54}}
+  - {"id": "440deb4c-4c69-5584-a566-ae30a92b9200", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 824, "y": 22, "w": 409, "h": 403}}
+  suggestions:
+  - {"id": "440deb4c-4c69-5584-a566-ae30a92b9200", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 826.7, "y": 22.7, "w": 403.8, "h": 405.2}, "confidence": 0.59}
+  - {"id": "228e510b-6768-5783-8ca5-ba965771714e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 827.0, "y": 22.7, "w": 403.4, "h": 406.4}, "confidence": 0.42}
+  - {"id": "1511759e-aed1-5472-bea3-4ab55a264484", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 43.1, "y": 167.7, "w": 88.9, "h": 54.9}, "confidence": 0.38}
+  - {"id": "79e10c40-faa8-59d3-bae8-44e87b83bf62", "class_id": "buffalo", "kind": "bbox", "data": {"x": 43.0, "y": 167.6, "w": 89.2, "h": 55.2}, "confidence": 0.33}
+  - {"id": "702088ad-0c2e-5f72-873a-993698d7e4df", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 364.5, "y": 124.7, "w": 129.0, "h": 173.6}, "confidence": 0.32}
+- key: serengeti-60.avif
+  file: serengeti-60.avif
+  source: *photos
+  metadata:
+    original: S2/E12/E12_R2/S2_E12_R2_IMAG0545.JPG
+    taken: '2011-05-13 10:20'
+  labels:
+  - {"id": "76e0abdf-0948-5ee3-9317-02fd3d99a7e5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 51, "w": 48, "h": 48}}
+  - {"id": "4a54f06f-c401-5254-9f6c-46088057b569", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 48, "y": 62, "w": 64, "h": 25}}
+  - {"id": "147fd75d-4846-5353-af3b-9780522b2e95", "class_id": "zebra", "kind": "bbox", "data": {"x": 177, "y": 63, "w": 136, "h": 68}}
+  - {"id": "dfd647a5-caea-5875-897d-bc3785a8b841", "class_id": "zebra", "kind": "bbox", "data": {"x": 323, "y": 74, "w": 146, "h": 71}}
+  - {"id": "bc683206-48d3-5627-acfc-1deef54ba77c", "class_id": "zebra", "kind": "bbox", "data": {"x": 415, "y": 80, "w": 68, "h": 47}}
+  - {"id": "bb99aec1-6fe1-5370-958b-26e205f3fb18", "class_id": "zebra", "kind": "bbox", "data": {"x": 571, "y": 88, "w": 69, "h": 41}}
+  - {"id": "4fc2f5d2-0a32-53bb-9b4e-5eecba517f97", "class_id": "zebra", "kind": "bbox", "data": {"x": 630, "y": 85, "w": 36, "h": 45}}
+  - {"id": "db8de738-4af8-5fcc-bee4-4a8615857edb", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 636, "y": 26, "w": 239, "h": 316}}
+  - {"id": "2cf81e48-845d-5919-9b29-d74d48786590", "class_id": "zebra", "kind": "bbox", "data": {"x": 804, "y": 111, "w": 39, "h": 28}}
+  - {"id": "f2ce50ad-b2e5-5e2c-b521-6068b018aea3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1053, "y": 341, "w": 227, "h": 239}}
+  suggestions:
+  - {"id": "bb99aec1-6fe1-5370-958b-26e205f3fb18", "class_id": "zebra", "kind": "bbox", "data": {"x": 571.1, "y": 88.4, "w": 68.5, "h": 41.1}, "confidence": 0.6}
+  - {"id": "dfd647a5-caea-5875-897d-bc3785a8b841", "class_id": "zebra", "kind": "bbox", "data": {"x": 322.7, "y": 73.4, "w": 144.3, "h": 71.9}, "confidence": 0.51}
+  - {"id": "db8de738-4af8-5fcc-bee4-4a8615857edb", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 638.6, "y": 27.2, "w": 234.9, "h": 310.9}, "confidence": 0.51}
+  - {"id": "147fd75d-4846-5353-af3b-9780522b2e95", "class_id": "zebra", "kind": "bbox", "data": {"x": 176.9, "y": 62.9, "w": 134.1, "h": 67.2}, "confidence": 0.5}
+  - {"id": "f2ce50ad-b2e5-5e2c-b521-6068b018aea3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1053.2, "y": 341.0, "w": 226.7, "h": 247.8}, "confidence": 0.48}
+  - {"id": "0c3efa54-33ef-5071-8971-8b78c8f45a96", "class_id": "zebra", "kind": "bbox", "data": {"x": 237.6, "y": 52.1, "w": 33.3, "h": 19.9}, "confidence": 0.43}
+  - {"id": "4fc2f5d2-0a32-53bb-9b4e-5eecba517f97", "class_id": "zebra", "kind": "bbox", "data": {"x": 630.1, "y": 85.2, "w": 35.8, "h": 45.6}, "confidence": 0.41}
+  - {"id": "bc683206-48d3-5627-acfc-1deef54ba77c", "class_id": "zebra", "kind": "bbox", "data": {"x": 413.9, "y": 79.2, "w": 69.9, "h": 51.2}, "confidence": 0.39}
+  - {"id": "3d7d956d-ab20-5c33-a278-9c1ac2c71161", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 521.8, "y": 77.3, "w": 32.4, "h": 23.0}, "confidence": 0.34}
+  - {"id": "e97b2663-2978-566b-88d1-b6f5ab0dc423", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1053.4, "y": 115.7, "w": 26.8, "h": 17.7}, "confidence": 0.33}
+  - {"id": "0773ba1f-857a-5a93-9f25-28a7b8f40c19", "class_id": "buffalo", "kind": "bbox", "data": {"x": 521.8, "y": 77.4, "w": 32.4, "h": 22.8}, "confidence": 0.32}
+- key: serengeti-61.avif
+  file: serengeti-61.avif
+  source: *photos
+  metadata:
+    original: S2/S09/S09_R2/S2_S09_R2_IMAG0765.JPG
+    taken: '2011-05-02 12:15'
+  labels:
+  - {"id": "d8c813ad-ef96-508d-98cb-f4489738a22d", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0, "y": 50, "w": 197, "h": 563}}
+  - {"id": "e5c19027-ae1c-5ce6-a797-114c9bbe4ab2", "class_id": "gazelle", "kind": "bbox", "data": {"x": 20, "y": 231, "w": 183, "h": 206}}
+  - {"id": "650e971d-ae4d-5f28-b242-99c2458c6631", "class_id": "gazelle", "kind": "bbox", "data": {"x": 739, "y": 207, "w": 126, "h": 192}}
+  - {"id": "ad12f351-b5a9-508f-8acb-b6e83f302555", "class_id": "gazelle", "kind": "bbox", "data": {"x": 748, "y": 213, "w": 319, "h": 375}}
+  - {"id": "712dc2be-3551-5934-b78c-2957209c5587", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1062, "y": 96, "w": 218, "h": 370}}
+  suggestions:
+  - {"id": "712dc2be-3551-5934-b78c-2957209c5587", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1061.7, "y": 95.9, "w": 218.1, "h": 372.2}, "confidence": 0.76}
+  - {"id": "650e971d-ae4d-5f28-b242-99c2458c6631", "class_id": "gazelle", "kind": "bbox", "data": {"x": 739.5, "y": 206.9, "w": 126.0, "h": 192.7}, "confidence": 0.71}
+  - {"id": "ad12f351-b5a9-508f-8acb-b6e83f302555", "class_id": "gazelle", "kind": "bbox", "data": {"x": 747.5, "y": 212.9, "w": 319.4, "h": 376.4}, "confidence": 0.7}
+  - {"id": "64ac188f-ca0c-57d2-a15b-6bcc2dcf132f", "class_id": "gazelle", "kind": "bbox", "data": {"x": 107.6, "y": 231.1, "w": 94.7, "h": 190.0}, "confidence": 0.68}
+  - {"id": "d8c813ad-ef96-508d-98cb-f4489738a22d", "class_id": "gazelle", "kind": "bbox", "data": {"x": 0.1, "y": 49.5, "w": 196.8, "h": 562.9}, "confidence": 0.45}
+- key: serengeti-62.avif
+  file: serengeti-62.avif
+  source: *photos
+  metadata:
+    original: S3/Q06/Q06_R12/S3_Q06_R12_IMAG0849.JPG
+    taken: '2011-12-29 15:13'
+  labels:
+  - {"id": "887b8875-1e70-533e-8c0b-0bb5a374bd20", "class_id": "buffalo", "kind": "bbox", "data": {"x": 141, "y": 204, "w": 149, "h": 73}}
+  - {"id": "0694ae21-f6ac-546b-bf43-6f1b42f5ca90", "class_id": "buffalo", "kind": "bbox", "data": {"x": 216, "y": 63, "w": 313, "h": 327}}
+  - {"id": "38cb5889-f00f-584d-b595-dc31baf6012f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 546, "y": 153, "w": 206, "h": 208}}
+  - {"id": "1092cacb-e542-5c61-b7bc-0c3f06cc56b4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 897, "y": 244, "w": 60, "h": 77}}
+  - {"id": "d1849f50-5949-5afc-9d07-8544d1e1733f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 982, "y": 267, "w": 64, "h": 36}}
+  - {"id": "5f6354c6-4388-5823-a9fc-528f9e6bf018", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1098, "y": 272, "w": 50, "h": 27}}
+  - {"id": "58892f90-409d-55c6-aefe-e6c70068e592", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1140, "y": 259, "w": 100, "h": 73}}
+  suggestions:
+  - {"id": "b1fdd43c-84d3-5461-9caa-305816fe0f16", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 538.1, "y": 152.9, "w": 213.8, "h": 210.2}, "confidence": 0.44}
+  - {"id": "ef87ad09-b89c-533f-9074-5f63d55d4626", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1139.9, "y": 258.8, "w": 99.0, "h": 73.5}, "confidence": 0.44}
+  - {"id": "58892f90-409d-55c6-aefe-e6c70068e592", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1140.2, "y": 258.9, "w": 98.8, "h": 72.9}, "confidence": 0.43}
+  - {"id": "1092cacb-e542-5c61-b7bc-0c3f06cc56b4", "class_id": "buffalo", "kind": "bbox", "data": {"x": 897.6, "y": 244.2, "w": 59.7, "h": 71.7}, "confidence": 0.42}
+  - {"id": "88738edf-8bc0-5aac-bfa2-3a376e884afc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 271.9, "y": 63.0, "w": 256.4, "h": 324.0}, "confidence": 0.41}
+  - {"id": "38cb5889-f00f-584d-b595-dc31baf6012f", "class_id": "buffalo", "kind": "bbox", "data": {"x": 550.3, "y": 153.1, "w": 201.7, "h": 208.7}, "confidence": 0.4}
+  - {"id": "887b8875-1e70-533e-8c0b-0bb5a374bd20", "class_id": "buffalo", "kind": "bbox", "data": {"x": 141.8, "y": 203.7, "w": 147.9, "h": 73.6}, "confidence": 0.37}
+  - {"id": "34408d4a-eced-5f07-8d51-1ce8f70ae827", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 897.4, "y": 244.5, "w": 59.9, "h": 76.7}, "confidence": 0.36}
+  - {"id": "5f6354c6-4388-5823-a9fc-528f9e6bf018", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1099.9, "y": 271.2, "w": 49.6, "h": 27.1}, "confidence": 0.34}
+  - {"id": "0ed8368b-0c2d-56e3-86e2-c48b89d9fadc", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1099.9, "y": 271.1, "w": 49.9, "h": 27.3}, "confidence": 0.34}
+  - {"id": "0694ae21-f6ac-546b-bf43-6f1b42f5ca90", "class_id": "buffalo", "kind": "bbox", "data": {"x": 271.5, "y": 62.8, "w": 256.9, "h": 324.6}, "confidence": 0.34}
+  - {"id": "d1849f50-5949-5afc-9d07-8544d1e1733f", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 979.5, "y": 266.5, "w": 67.3, "h": 37.6}, "confidence": 0.34}
+  - {"id": "441c32f0-329d-51a7-a646-f70bd9b0773c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 160.1, "y": 203.6, "w": 129.1, "h": 70.1}, "confidence": 0.33}
+- key: serengeti-63.avif
+  file: serengeti-63.avif
+  source: *photos
+  metadata:
+    original: S4/K03/K03_R2/S4_K03_R2_IMAG0301.JPG
+    taken: '2012-03-26 13:22'
+  labels:
+  - {"id": "3cda7531-09f2-515d-b44f-f4f4a8def00e", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 60, "w": 314, "h": 804}}
+  - {"id": "dc3eaa9f-49ff-557e-8ec2-0e8986b84535", "class_id": "elephant", "kind": "bbox", "data": {"x": 172, "y": 565, "w": 99, "h": 108}}
+  - {"id": "f1f73c8a-61c4-5dec-95c6-5836804cdc3d", "class_id": "elephant", "kind": "bbox", "data": {"x": 208, "y": 527, "w": 92, "h": 111}}
+  - {"id": "99d51acf-440d-5f30-a0e1-bb6c40f34551", "class_id": "elephant", "kind": "bbox", "data": {"x": 287, "y": 483, "w": 138, "h": 187}}
+  - {"id": "d39429ae-695f-5826-97bc-1c888aacd9b8", "class_id": "elephant", "kind": "bbox", "data": {"x": 342, "y": 542, "w": 86, "h": 150}}
+  - {"id": "6dc2f3dd-d1f7-5c18-816f-db986dea16e1", "class_id": "elephant", "kind": "bbox", "data": {"x": 408, "y": 456, "w": 169, "h": 244}}
+  - {"id": "944bdd53-8a47-5583-ba2e-80b25e49f927", "class_id": "elephant", "kind": "bbox", "data": {"x": 670, "y": 511, "w": 156, "h": 158}}
+  - {"id": "8cc21b7a-fee2-53fc-9f01-47aa1a172538", "class_id": "elephant", "kind": "bbox", "data": {"x": 906, "y": 413, "w": 255, "h": 348}}
+  suggestions:
+  - {"id": "8cc21b7a-fee2-53fc-9f01-47aa1a172538", "class_id": "elephant", "kind": "bbox", "data": {"x": 906.1, "y": 413.2, "w": 254.3, "h": 347.6}, "confidence": 0.83}
+  - {"id": "6dc2f3dd-d1f7-5c18-816f-db986dea16e1", "class_id": "elephant", "kind": "bbox", "data": {"x": 407.9, "y": 456.1, "w": 168.9, "h": 245.5}, "confidence": 0.64}
+  - {"id": "3cda7531-09f2-515d-b44f-f4f4a8def00e", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.2, "y": 58.9, "w": 314.1, "h": 807.3}, "confidence": 0.64}
+  - {"id": "d39429ae-695f-5826-97bc-1c888aacd9b8", "class_id": "elephant", "kind": "bbox", "data": {"x": 341.4, "y": 541.8, "w": 86.5, "h": 149.1}, "confidence": 0.52}
+  - {"id": "944bdd53-8a47-5583-ba2e-80b25e49f927", "class_id": "elephant", "kind": "bbox", "data": {"x": 670.8, "y": 510.8, "w": 156.9, "h": 155.6}, "confidence": 0.43}
+  - {"id": "99d51acf-440d-5f30-a0e1-bb6c40f34551", "class_id": "elephant", "kind": "bbox", "data": {"x": 172.5, "y": 483.0, "w": 251.7, "h": 192.4}, "confidence": 0.39}
+  - {"id": "dc3eaa9f-49ff-557e-8ec2-0e8986b84535", "class_id": "elephant", "kind": "bbox", "data": {"x": 172.4, "y": 564.5, "w": 99.5, "h": 108.0}, "confidence": 0.32}
+- key: serengeti-64.avif
+  file: serengeti-64.avif
+  source: *photos
+  metadata:
+    original: S1/E06/E06_R4/S1_E06_R4_PICT1849.JPG
+    taken: '2010-10-31 13:43'
+  labels:
+  - {"id": "e4244654-29f9-5635-8f8a-db7bd0eb6e95", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 298, "w": 101, "h": 200}}
+  - {"id": "ade32224-defa-58cc-a36f-92f5eb4fe042", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 37, "w": 303, "h": 335}}
+  - {"id": "fcec003b-ebff-541a-86dd-30eed7b7d27d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 23, "y": 228, "w": 210, "h": 143}}
+  - {"id": "a1d40184-7c2d-5517-829a-8339bb43c582", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 212, "y": 225, "w": 208, "h": 151}}
+  - {"id": "393efdd2-c7fe-5aaa-a1e3-70815127b6be", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 286, "y": 163, "w": 182, "h": 142}}
+  - {"id": "d385572c-fa1e-5813-9841-cf7579a40fdb", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 457, "y": 219, "w": 417, "h": 219}}
+  - {"id": "631b917b-18b2-5371-9769-ec653425f509", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 485, "y": 82, "w": 156, "h": 246}}
+  - {"id": "94b8f081-b468-570c-a42c-e7935dc80c0c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 645, "y": 140, "w": 152, "h": 122}}
+  - {"id": "11919c16-5fa5-594e-a046-04e9887d2957", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 804, "y": 79, "w": 446, "h": 396}}
+  - {"id": "544d6692-8ce2-5b13-8d66-cc3eb9da4f77", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 811, "y": 295, "w": 179, "h": 126}}
+  - {"id": "c36c2390-a8eb-5e7e-ba39-acbc1afbf2cd", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1179, "y": 47, "w": 101, "h": 430}}
+  suggestions:
+  - {"id": "631b917b-18b2-5371-9769-ec653425f509", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 484.7, "y": 81.8, "w": 154.3, "h": 246.3}, "confidence": 0.52}
+  - {"id": "94b8f081-b468-570c-a42c-e7935dc80c0c", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 633.0, "y": 140.2, "w": 162.1, "h": 125.7}, "confidence": 0.5}
+  - {"id": "d385572c-fa1e-5813-9841-cf7579a40fdb", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 456.8, "y": 176.3, "w": 414.2, "h": 261.3}, "confidence": 0.49}
+  - {"id": "11919c16-5fa5-594e-a046-04e9887d2957", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 804.3, "y": 78.9, "w": 444.6, "h": 396.9}, "confidence": 0.48}
+  - {"id": "ac7caa7f-a0d3-5740-b084-4b194320d3a2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 455.8, "y": 175.5, "w": 415.9, "h": 261.5}, "confidence": 0.4}
+  - {"id": "dab8ac7b-5c63-5480-b90a-7967a5b72097", "class_id": "buffalo", "kind": "bbox", "data": {"x": 632.8, "y": 140.2, "w": 162.7, "h": 125.8}, "confidence": 0.39}
+  - {"id": "a1d40184-7c2d-5517-829a-8339bb43c582", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 209.3, "y": 163.6, "w": 230.9, "h": 214.2}, "confidence": 0.39}
+  - {"id": "fbf5b4b5-bd91-5ce5-ae38-b5317b298ca5", "class_id": "buffalo", "kind": "bbox", "data": {"x": 484.5, "y": 81.6, "w": 154.5, "h": 247.1}, "confidence": 0.39}
+  - {"id": "ade32224-defa-58cc-a36f-92f5eb4fe042", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.2, "y": 36.7, "w": 303.5, "h": 335.3}, "confidence": 0.38}
+  - {"id": "fcec003b-ebff-541a-86dd-30eed7b7d27d", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 26.3, "y": 227.6, "w": 208.5, "h": 143.4}, "confidence": 0.37}
+  - {"id": "a1270678-12b0-51e2-b245-fccf09b75454", "class_id": "buffalo", "kind": "bbox", "data": {"x": 803.5, "y": 79.6, "w": 446.1, "h": 396.3}, "confidence": 0.37}
+  - {"id": "c36c2390-a8eb-5e7e-ba39-acbc1afbf2cd", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1178.6, "y": 46.6, "w": 101.3, "h": 430.1}, "confidence": 0.37}
+  - {"id": "96f73911-2dd7-54b7-842c-6fe8bc3a8103", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 36.4, "w": 303.5, "h": 336.4}, "confidence": 0.37}
+  - {"id": "2d02d28c-691a-538a-b563-c0e82ef0f730", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 296.5, "w": 101.7, "h": 201.1}, "confidence": 0.37}
+  - {"id": "e4244654-29f9-5635-8f8a-db7bd0eb6e95", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 296.7, "w": 101.8, "h": 200.9}, "confidence": 0.36}
+  - {"id": "7a59a81d-c25c-51b9-8a07-612e9931b1b8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1178.5, "y": 46.5, "w": 101.3, "h": 430.5}, "confidence": 0.34}
+  - {"id": "25ac0d85-122b-5885-a39c-0da51ec5d849", "class_id": "buffalo", "kind": "bbox", "data": {"x": 26.4, "y": 228.0, "w": 208.6, "h": 143.4}, "confidence": 0.34}
+  - {"id": "393efdd2-c7fe-5aaa-a1e3-70815127b6be", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 286.4, "y": 162.6, "w": 182.2, "h": 143.1}, "confidence": 0.33}
+  - {"id": "544d6692-8ce2-5b13-8d66-cc3eb9da4f77", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 808.4, "y": 299.1, "w": 177.3, "h": 120.7}, "confidence": 0.33}
+  - {"id": "97072394-eb92-577c-904a-1202fd5e2757", "class_id": "buffalo", "kind": "bbox", "data": {"x": 807.0, "y": 305.4, "w": 178.1, "h": 114.0}, "confidence": 0.32}
+- key: serengeti-65.avif
+  file: serengeti-65.avif
+  source: *photos
+  metadata:
+    original: S5/M10/M10_R3/S5_M10_R3_IMAG0079.JPG
+    taken: '2012-11-03 12:10'
+  labels:
+  - {"id": "5eca5571-c820-5692-96c4-226bd9788b26", "class_id": "zebra", "kind": "bbox", "data": {"x": 33, "y": 126, "w": 135, "h": 69}}
+  - {"id": "810ecf1a-f8a1-5358-9809-4dace227405b", "class_id": "zebra", "kind": "bbox", "data": {"x": 173, "y": 137, "w": 155, "h": 59}}
+  - {"id": "65f5272f-7f90-50b7-9dd2-4a157223121a", "class_id": "zebra", "kind": "bbox", "data": {"x": 598, "y": 44, "w": 309, "h": 182}}
+  - {"id": "82c5c5ed-5d8d-5218-8091-d2e0840556e7", "class_id": "zebra", "kind": "bbox", "data": {"x": 901, "y": 104, "w": 296, "h": 124}}
+  - {"id": "dd455d1c-ff2b-5872-b8b6-efc0db09a3de", "class_id": "zebra", "kind": "bbox", "data": {"x": 1170, "y": 127, "w": 110, "h": 101}}
+  suggestions:
+  - {"id": "65f5272f-7f90-50b7-9dd2-4a157223121a", "class_id": "zebra", "kind": "bbox", "data": {"x": 598.5, "y": 44.2, "w": 313.1, "h": 179.8}, "confidence": 0.72}
+  - {"id": "82c5c5ed-5d8d-5218-8091-d2e0840556e7", "class_id": "zebra", "kind": "bbox", "data": {"x": 900.1, "y": 103.5, "w": 295.9, "h": 121.3}, "confidence": 0.56}
+  - {"id": "dd455d1c-ff2b-5872-b8b6-efc0db09a3de", "class_id": "zebra", "kind": "bbox", "data": {"x": 1160.0, "y": 126.9, "w": 119.8, "h": 129.0}, "confidence": 0.39}
+  - {"id": "6e943b10-5198-56bc-9895-5cb1797b66eb", "class_id": "zebra", "kind": "bbox", "data": {"x": 42.2, "y": 126.8, "w": 286.3, "h": 69.6}, "confidence": 0.39}
+  - {"id": "810ecf1a-f8a1-5358-9809-4dace227405b", "class_id": "zebra", "kind": "bbox", "data": {"x": 177.2, "y": 136.4, "w": 151.4, "h": 59.0}, "confidence": 0.35}
+- key: serengeti-66.avif
+  file: serengeti-66.avif
+  source: *photos
+  metadata:
+    original: S4/P04/P04_R2/S4_P04_R2_IMAG1578.JPG
+    taken: '2012-05-13 12:44'
+  labels:
+  - {"id": "c85de580-7e89-5845-b290-1efce2e9149e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0, "y": 82, "w": 241, "h": 145}}
+  - {"id": "aafcfb1c-eb99-5923-af87-1d7fd99aaf06", "class_id": "buffalo", "kind": "bbox", "data": {"x": 306, "y": 154, "w": 85, "h": 37}}
+  - {"id": "bce62891-d93e-56be-b4fa-35436efdbb64", "class_id": "buffalo", "kind": "bbox", "data": {"x": 798, "y": 199, "w": 229, "h": 108}}
+  - {"id": "92f8b45d-6ccc-5d90-a5be-ae11e71d6775", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1027, "y": 113, "w": 253, "h": 211}}
+  suggestions:
+  - {"id": "92f8b45d-6ccc-5d90-a5be-ae11e71d6775", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1028.7, "y": 112.9, "w": 250.9, "h": 209.2}, "confidence": 0.49}
+  - {"id": "c85de580-7e89-5845-b290-1efce2e9149e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.1, "y": 82.6, "w": 240.7, "h": 147.2}, "confidence": 0.47}
+  - {"id": "44891592-ede5-5b9e-8fd3-05a59f15d3aa", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 797.3, "y": 198.6, "w": 231.4, "h": 108.3}, "confidence": 0.46}
+  - {"id": "bce62891-d93e-56be-b4fa-35436efdbb64", "class_id": "buffalo", "kind": "bbox", "data": {"x": 797.6, "y": 198.8, "w": 230.7, "h": 107.9}, "confidence": 0.46}
+  - {"id": "1ceb29d4-20d8-5015-8a11-9bc5574406e1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 82.5, "w": 240.9, "h": 147.9}, "confidence": 0.44}
+  - {"id": "96c74c75-75bd-5783-9730-8e73b2914530", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1028.5, "y": 112.9, "w": 251.4, "h": 210.7}, "confidence": 0.44}
+  - {"id": "c16303a7-03c8-5f4f-ba70-3b0c900f716b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 311.0, "y": 155.6, "w": 79.7, "h": 35.4}, "confidence": 0.43}
+  - {"id": "aafcfb1c-eb99-5923-af87-1d7fd99aaf06", "class_id": "buffalo", "kind": "bbox", "data": {"x": 310.7, "y": 155.5, "w": 79.8, "h": 35.6}, "confidence": 0.4}
+- key: serengeti-67.avif
+  file: serengeti-67.avif
+  source: *photos
+  metadata:
+    original: S5/T08/T08_R3/S5_T08_R3_IMAG0245.JPG
+    taken: '2012-11-18 09:38'
+  labels:
+  - {"id": "b4c2334d-4b86-56fa-b1c4-e552b1ff91f1", "class_id": "elephant", "kind": "bbox", "data": {"x": 20, "y": 295, "w": 121, "h": 137}}
+  - {"id": "112242d1-3c74-5696-b146-f33c747b3bd1", "class_id": "elephant", "kind": "bbox", "data": {"x": 508, "y": 99, "w": 229, "h": 325}}
+  - {"id": "5403702b-807e-5efd-83a8-a18210028b80", "class_id": "elephant", "kind": "bbox", "data": {"x": 773, "y": 227, "w": 120, "h": 166}}
+  - {"id": "b84b1bce-8125-546e-a229-40bbb8e43da1", "class_id": "elephant", "kind": "bbox", "data": {"x": 875, "y": 211, "w": 122, "h": 185}}
+  - {"id": "eec8ee3c-b830-5d43-9f5a-412fbc9c0239", "class_id": "elephant", "kind": "bbox", "data": {"x": 979, "y": 90, "w": 234, "h": 305}}
+  - {"id": "051bf540-6380-5525-bb25-4eb5c9e0e5b0", "class_id": "elephant", "kind": "bbox", "data": {"x": 1138, "y": 55, "w": 142, "h": 372}}
+  suggestions:
+  - {"id": "b4c2334d-4b86-56fa-b1c4-e552b1ff91f1", "class_id": "elephant", "kind": "bbox", "data": {"x": 19.9, "y": 295.0, "w": 120.7, "h": 134.6}, "confidence": 0.85}
+  - {"id": "112242d1-3c74-5696-b146-f33c747b3bd1", "class_id": "elephant", "kind": "bbox", "data": {"x": 507.7, "y": 99.3, "w": 228.6, "h": 324.6}, "confidence": 0.78}
+  - {"id": "5403702b-807e-5efd-83a8-a18210028b80", "class_id": "elephant", "kind": "bbox", "data": {"x": 773.1, "y": 227.4, "w": 120.4, "h": 165.2}, "confidence": 0.6}
+  - {"id": "051bf540-6380-5525-bb25-4eb5c9e0e5b0", "class_id": "elephant", "kind": "bbox", "data": {"x": 1138.2, "y": 54.5, "w": 141.7, "h": 373.6}, "confidence": 0.56}
+  - {"id": "eec8ee3c-b830-5d43-9f5a-412fbc9c0239", "class_id": "elephant", "kind": "bbox", "data": {"x": 978.9, "y": 89.8, "w": 233.8, "h": 309.4}, "confidence": 0.53}
+  - {"id": "b84b1bce-8125-546e-a229-40bbb8e43da1", "class_id": "elephant", "kind": "bbox", "data": {"x": 874.3, "y": 211.3, "w": 123.0, "h": 181.3}, "confidence": 0.52}
+- key: serengeti-68.avif
+  file: serengeti-68.avif
+  source: *photos
+  metadata:
+    original: S5/J02/J02_R2/S5_J02_R2_IMAG0681.JPG
+    taken: '2012-09-17 17:44'
+  labels:
+  - {"id": "192a2d23-b53f-53d6-b2c8-dfde96565870", "class_id": "gazelle", "kind": "bbox", "data": {"x": 68, "y": 65, "w": 195, "h": 162}}
+  - {"id": "51baaadd-2f0d-5822-84a9-e178d348f2bf", "class_id": "gazelle", "kind": "bbox", "data": {"x": 548, "y": 90, "w": 93, "h": 88}}
+  - {"id": "42ce7c32-55e1-5564-a643-badfc750eef3", "class_id": "gazelle", "kind": "bbox", "data": {"x": 830, "y": 68, "w": 141, "h": 112}}
+  - {"id": "af29003f-ef2d-5799-88b2-5a95a0c853f9", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1103, "y": 56, "w": 43, "h": 61}}
+  - {"id": "fdd00103-08dc-5f1e-a62d-432a609b7389", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1144, "y": 52, "w": 43, "h": 65}}
+  - {"id": "0d037760-9811-5800-8eef-71590c670140", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1164, "y": 49, "w": 116, "h": 230}}
+  suggestions:
+  - {"id": "192a2d23-b53f-53d6-b2c8-dfde96565870", "class_id": "gazelle", "kind": "bbox", "data": {"x": 68.4, "y": 64.9, "w": 194.4, "h": 162.6}, "confidence": 0.86}
+  - {"id": "51baaadd-2f0d-5822-84a9-e178d348f2bf", "class_id": "gazelle", "kind": "bbox", "data": {"x": 548.1, "y": 90.1, "w": 92.6, "h": 87.5}, "confidence": 0.83}
+  - {"id": "0d037760-9811-5800-8eef-71590c670140", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1163.8, "y": 48.7, "w": 116.2, "h": 229.5}, "confidence": 0.69}
+  - {"id": "42ce7c32-55e1-5564-a643-badfc750eef3", "class_id": "gazelle", "kind": "bbox", "data": {"x": 836.1, "y": 70.3, "w": 133.6, "h": 109.5}, "confidence": 0.68}
+  - {"id": "a7f48409-1886-56f1-9234-96ae85a82990", "class_id": "gazelle", "kind": "bbox", "data": {"x": 1102.6, "y": 50.5, "w": 84.5, "h": 66.9}, "confidence": 0.51}
+- key: serengeti-69.avif
+  file: serengeti-69.avif
+  source: *photos
+  metadata:
+    original: S2/K03/K03_R2/S2_K03_R2_IMAG2734.JPG
+    taken: '2011-06-07 11:03'
+  labels:
+  - {"id": "01be5c55-95a1-5c42-8b3f-d6b1d1a26be0", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 195, "w": 116, "h": 178}}
+  - {"id": "90962f43-3af1-5aa5-b6aa-36b4359ad09d", "class_id": "elephant", "kind": "bbox", "data": {"x": 0, "y": 156, "w": 79, "h": 46}}
+  - {"id": "3a92d40a-15ed-5193-9b07-b34b0a76597b", "class_id": "elephant", "kind": "bbox", "data": {"x": 82, "y": 55, "w": 363, "h": 338}}
+  - {"id": "87db5d53-600e-5764-a74a-0d5cf9b8c5a8", "class_id": "elephant", "kind": "bbox", "data": {"x": 659, "y": 225, "w": 115, "h": 198}}
+  - {"id": "b67c6aae-a018-51aa-a58c-1abae28215eb", "class_id": "elephant", "kind": "bbox", "data": {"x": 798, "y": 178, "w": 139, "h": 252}}
+  - {"id": "5f0934cf-1782-54e2-af71-cd58b3c80c57", "class_id": "elephant", "kind": "bbox", "data": {"x": 1009, "y": 210, "w": 211, "h": 232}}
+  suggestions:
+  - {"id": "b67c6aae-a018-51aa-a58c-1abae28215eb", "class_id": "elephant", "kind": "bbox", "data": {"x": 798.0, "y": 178.3, "w": 138.9, "h": 252.2}, "confidence": 0.76}
+  - {"id": "87db5d53-600e-5764-a74a-0d5cf9b8c5a8", "class_id": "elephant", "kind": "bbox", "data": {"x": 660.2, "y": 225.3, "w": 113.9, "h": 197.5}, "confidence": 0.67}
+  - {"id": "3a92d40a-15ed-5193-9b07-b34b0a76597b", "class_id": "elephant", "kind": "bbox", "data": {"x": 82.2, "y": 55.0, "w": 362.1, "h": 338.3}, "confidence": 0.66}
+  - {"id": "5f0934cf-1782-54e2-af71-cd58b3c80c57", "class_id": "elephant", "kind": "bbox", "data": {"x": 1009.3, "y": 210.4, "w": 210.9, "h": 232.6}, "confidence": 0.5}
+  - {"id": "01be5c55-95a1-5c42-8b3f-d6b1d1a26be0", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.1, "y": 156.5, "w": 115.4, "h": 216.8}, "confidence": 0.34}
+  - {"id": "90962f43-3af1-5aa5-b6aa-36b4359ad09d", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.1, "y": 156.5, "w": 79.5, "h": 45.8}, "confidence": 0.33}
+- key: serengeti-70.avif
+  file: serengeti-70.avif
+  source: *photos
+  metadata:
+    original: S5/I12/I12_R3/S5_I12_R3_IMAG0186.JPG
+    taken: '2012-11-02 09:40'
+  labels:
+  - {"id": "63db72c4-b0f7-5021-a558-c2cca8ad2348", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 44, "w": 199, "h": 223}}
+  - {"id": "385b9702-4ba1-52d2-86ef-2d2b69d34ad1", "class_id": "zebra", "kind": "bbox", "data": {"x": 175, "y": 36, "w": 177, "h": 181}}
+  - {"id": "9a054559-6aa8-5066-a782-2216991e3c5c", "class_id": "zebra", "kind": "bbox", "data": {"x": 340, "y": 87, "w": 304, "h": 120}}
+  - {"id": "ce8a73b0-ab37-5b7d-a98c-2205944fdbb6", "class_id": "zebra", "kind": "bbox", "data": {"x": 827, "y": 82, "w": 219, "h": 94}}
+  - {"id": "f2b4ba1f-e464-54c8-9a46-7acb509f2d7a", "class_id": "zebra", "kind": "bbox", "data": {"x": 1205, "y": 93, "w": 48, "h": 45}}
+  suggestions:
+  - {"id": "ce8a73b0-ab37-5b7d-a98c-2205944fdbb6", "class_id": "zebra", "kind": "bbox", "data": {"x": 826.0, "y": 81.3, "w": 221.1, "h": 90.5}, "confidence": 0.72}
+  - {"id": "f2b4ba1f-e464-54c8-9a46-7acb509f2d7a", "class_id": "zebra", "kind": "bbox", "data": {"x": 1204.3, "y": 92.8, "w": 48.6, "h": 51.5}, "confidence": 0.69}
+  - {"id": "9a054559-6aa8-5066-a782-2216991e3c5c", "class_id": "zebra", "kind": "bbox", "data": {"x": 332.2, "y": 86.8, "w": 311.8, "h": 120.4}, "confidence": 0.69}
+  - {"id": "385b9702-4ba1-52d2-86ef-2d2b69d34ad1", "class_id": "zebra", "kind": "bbox", "data": {"x": 172.1, "y": 35.5, "w": 179.7, "h": 187.5}, "confidence": 0.49}
+  - {"id": "63db72c4-b0f7-5021-a558-c2cca8ad2348", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.1, "y": 44.0, "w": 199.4, "h": 222.1}, "confidence": 0.46}
+- key: serengeti-71.avif
+  file: serengeti-71.avif
+  source: *photos
+  metadata:
+    original: S5/K08/K08_R1/S5_K08_R1_IMAG0110.JPG
+    taken: '2012-06-15 09:58'
+  labels:
+  - {"id": "c3f4e240-db17-52a9-8147-efd22d1b8fb7", "class_id": "zebra", "kind": "bbox", "data": {"x": 0, "y": 31, "w": 421, "h": 226}}
+  - {"id": "d1471283-1e62-5769-b3ba-b01945d599f1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 492, "y": 175, "w": 99, "h": 101}}
+  - {"id": "5e2e9292-b8a0-50ac-93ec-79bbc44d4cbe", "class_id": "zebra", "kind": "bbox", "data": {"x": 634, "y": 92, "w": 292, "h": 213}}
+  - {"id": "de63631c-53a7-5603-a510-468ebb38bd80", "class_id": "zebra", "kind": "bbox", "data": {"x": 903, "y": 229, "w": 110, "h": 64}}
+  - {"id": "8f9dd6dc-b5da-5878-a46b-6320a6ce65c9", "class_id": "zebra", "kind": "bbox", "data": {"x": 1003, "y": 149, "w": 255, "h": 183}}
+  - {"id": "f57a6a22-0abc-581c-9aad-1a5a2c4021af", "class_id": "zebra", "kind": "bbox", "data": {"x": 395, "y": 207, "w": 57, "h": 43}}
+  suggestions:
+  - {"id": "c3f4e240-db17-52a9-8147-efd22d1b8fb7", "class_id": "zebra", "kind": "bbox", "data": {"x": 0.2, "y": 30.9, "w": 420.5, "h": 221.9}, "confidence": 0.53}
+  - {"id": "5e2e9292-b8a0-50ac-93ec-79bbc44d4cbe", "class_id": "zebra", "kind": "bbox", "data": {"x": 633.6, "y": 92.6, "w": 291.7, "h": 209.0}, "confidence": 0.42}
+  - {"id": "8f9dd6dc-b5da-5878-a46b-6320a6ce65c9", "class_id": "zebra", "kind": "bbox", "data": {"x": 1009.3, "y": 148.4, "w": 243.4, "h": 166.4}, "confidence": 0.39}
+  - {"id": "de63631c-53a7-5603-a510-468ebb38bd80", "class_id": "zebra", "kind": "bbox", "data": {"x": 902.2, "y": 229.1, "w": 109.1, "h": 63.6}, "confidence": 0.31}
+- key: serengeti-72.avif
+  file: serengeti-72.avif
+  source: *photos
+  metadata:
+    original: S5/D10/D10_R1/S5_D10_R1_IMAG1408.JPG
+    taken: '2012-06-03 12:45'
+  labels:
+  - {"id": "43f048f5-64ce-530d-9542-1b58dd3d1403", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0, "y": 260, "w": 150, "h": 152}}
+  - {"id": "b0f48921-423f-59e9-91ed-625b5fe8469e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 205, "y": 183, "w": 621, "h": 236}}
+  - {"id": "6cbdfda4-91fe-574d-bb8b-8fa5f762ba7e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 907, "y": 112, "w": 373, "h": 552}}
+  suggestions:
+  - {"id": "b0f48921-423f-59e9-91ed-625b5fe8469e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 205.2, "y": 183.1, "w": 618.9, "h": 233.7}, "confidence": 0.48}
+  - {"id": "06c70b12-d8b4-5c99-910d-8184cda8e53e", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 905.4, "y": 112.7, "w": 374.4, "h": 552.3}, "confidence": 0.45}
+  - {"id": "6cbdfda4-91fe-574d-bb8b-8fa5f762ba7e", "class_id": "buffalo", "kind": "bbox", "data": {"x": 905.7, "y": 112.9, "w": 374.0, "h": 551.8}, "confidence": 0.44}
+  - {"id": "43f048f5-64ce-530d-9542-1b58dd3d1403", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.1, "y": 257.2, "w": 149.8, "h": 156.3}, "confidence": 0.42}
+  - {"id": "abaf3b3d-7b9e-5a23-92d5-09f2dda87fb0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 205.1, "y": 183.2, "w": 619.7, "h": 234.8}, "confidence": 0.42}
+  - {"id": "269c3cf2-290c-5872-9e2c-e6321b300659", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 257.5, "w": 150.1, "h": 156.8}, "confidence": 0.42}
+- key: serengeti-73.avif
+  file: serengeti-73.avif
+  source: *photos
+  metadata:
+    original: S3/P07/P07_R12/S3_P07_R12_IMAG1104.JPG
+    taken: '2011-12-29 10:50'
+  labels:
+  - {"id": "17e59dd2-e3a8-5a40-a2dc-7451e4049d4c", "class_id": "elephant", "kind": "bbox", "data": {"x": 70, "y": 128, "w": 152, "h": 84}}
+  - {"id": "3cf2d10d-e13a-5893-b8d5-217f6e292170", "class_id": "elephant", "kind": "bbox", "data": {"x": 206, "y": 113, "w": 186, "h": 103}}
+  - {"id": "4427136b-5ef1-52f3-a6d8-214b00959720", "class_id": "elephant", "kind": "bbox", "data": {"x": 362, "y": 90, "w": 226, "h": 121}}
+  - {"id": "91431610-8b66-513d-b43d-a0da4ad5aa92", "class_id": "elephant", "kind": "bbox", "data": {"x": 583, "y": 124, "w": 129, "h": 81}}
+  - {"id": "5a3a6e7d-24cd-53a1-b9c8-a2bd54c4fa96", "class_id": "elephant", "kind": "bbox", "data": {"x": 629, "y": 161, "w": 159, "h": 52}}
+  - {"id": "06ad3dbb-27dd-5f8a-9e21-7e5a6e411650", "class_id": "elephant", "kind": "bbox", "data": {"x": 724, "y": 164, "w": 64, "h": 38}}
+  - {"id": "7df37df6-ea7c-5ae8-aa1f-2267f16bde5f", "class_id": "elephant", "kind": "bbox", "data": {"x": 771, "y": 143, "w": 61, "h": 55}}
+  - {"id": "7da03989-2e20-5858-aa59-f34c96616050", "class_id": "elephant", "kind": "bbox", "data": {"x": 817, "y": 133, "w": 71, "h": 73}}
+  - {"id": "a271056e-b067-5def-98d5-36b09696a50d", "class_id": "elephant", "kind": "bbox", "data": {"x": 874, "y": 72, "w": 337, "h": 160}}
+  suggestions:
+  - {"id": "a271056e-b067-5def-98d5-36b09696a50d", "class_id": "elephant", "kind": "bbox", "data": {"x": 874.4, "y": 71.7, "w": 335.2, "h": 161.1}, "confidence": 0.53}
+  - {"id": "17e59dd2-e3a8-5a40-a2dc-7451e4049d4c", "class_id": "elephant", "kind": "bbox", "data": {"x": 70.5, "y": 128.3, "w": 152.2, "h": 84.1}, "confidence": 0.48}
+  - {"id": "4427136b-5ef1-52f3-a6d8-214b00959720", "class_id": "elephant", "kind": "bbox", "data": {"x": 355.5, "y": 76.5, "w": 237.1, "h": 134.9}, "confidence": 0.42}
+  - {"id": "7da03989-2e20-5858-aa59-f34c96616050", "class_id": "elephant", "kind": "bbox", "data": {"x": 815.1, "y": 132.4, "w": 72.1, "h": 74.1}, "confidence": 0.37}
+  - {"id": "c4e7544d-ed0c-57f7-8923-a57b106631c5", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 70.4, "y": 128.3, "w": 152.6, "h": 84.4}, "confidence": 0.37}
+  - {"id": "91431610-8b66-513d-b43d-a0da4ad5aa92", "class_id": "elephant", "kind": "bbox", "data": {"x": 583.5, "y": 123.7, "w": 128.5, "h": 79.8}, "confidence": 0.36}
+  - {"id": "7df37df6-ea7c-5ae8-aa1f-2267f16bde5f", "class_id": "elephant", "kind": "bbox", "data": {"x": 771.1, "y": 143.5, "w": 61.0, "h": 55.0}, "confidence": 0.36}
+  - {"id": "5a3a6e7d-24cd-53a1-b9c8-a2bd54c4fa96", "class_id": "elephant", "kind": "bbox", "data": {"x": 628.8, "y": 160.5, "w": 157.8, "h": 52.2}, "confidence": 0.34}
+  - {"id": "38c7b1f8-c7c8-50e4-876b-176f922509fd", "class_id": "buffalo", "kind": "bbox", "data": {"x": 70.1, "y": 128.2, "w": 153.0, "h": 84.6}, "confidence": 0.33}
+  - {"id": "28c9e075-6fb1-509a-a2b2-2268acfb0aab", "class_id": "elephant", "kind": "bbox", "data": {"x": 28.9, "y": 176.6, "w": 40.6, "h": 27.0}, "confidence": 0.32}
+  - {"id": "3cf2d10d-e13a-5893-b8d5-217f6e292170", "class_id": "elephant", "kind": "bbox", "data": {"x": 217.2, "y": 117.8, "w": 169.7, "h": 99.9}, "confidence": 0.3}
+- key: serengeti-74.avif
+  file: serengeti-74.avif
+  source: *photos
+  metadata:
+    original: S5/R06/R06_R3/S5_R06_R3_IMAG0799.JPG
+    taken: '2012-11-23 13:42'
+  labels:
+  - {"id": "351c7798-101e-5da5-a1ad-c9a3a9f4b1e4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 97, "w": 256, "h": 336}}
+  - {"id": "00441a41-d040-54bd-876c-e2cf10e1dac8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 214, "y": 86, "w": 405, "h": 302}}
+  - {"id": "d6c499ed-8ac0-5437-8fe0-8a07c83f2230", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 580, "y": 126, "w": 126, "h": 230}}
+  - {"id": "0ad3dc67-e74e-5e1d-ac64-59bc832bfa55", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 595, "y": 101, "w": 420, "h": 262}}
+  - {"id": "56e88790-31ba-55b3-916a-7390d37605e7", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1045, "y": 111, "w": 168, "h": 253}}
+  suggestions:
+  - {"id": "00441a41-d040-54bd-876c-e2cf10e1dac8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 213.9, "y": 84.5, "w": 404.6, "h": 310.6}, "confidence": 0.46}
+  - {"id": "351c7798-101e-5da5-a1ad-c9a3a9f4b1e4", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.1, "y": 97.6, "w": 258.6, "h": 345.3}, "confidence": 0.45}
+  - {"id": "0ad3dc67-e74e-5e1d-ac64-59bc832bfa55", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 591.1, "y": 73.0, "w": 423.6, "h": 293.0}, "confidence": 0.42}
+  - {"id": "56e88790-31ba-55b3-916a-7390d37605e7", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1044.7, "y": 51.0, "w": 168.5, "h": 313.9}, "confidence": 0.4}
+  - {"id": "8db8e2f8-a926-5aaa-8d05-7beccbc8b837", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 97.3, "w": 258.9, "h": 345.4}, "confidence": 0.37}
+  - {"id": "3c6f19cb-c481-5de1-95bc-74d4d3e0412d", "class_id": "buffalo", "kind": "bbox", "data": {"x": 213.1, "y": 83.7, "w": 406.3, "h": 314.2}, "confidence": 0.35}
+  - {"id": "db04c8eb-1b1d-59d2-baca-b03d70ebe52b", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1044.7, "y": 112.2, "w": 168.3, "h": 252.1}, "confidence": 0.35}
+- key: serengeti-75.avif
+  file: serengeti-75.avif
+  source: *photos
+  metadata:
+    original: S4/N11/N11_R2/S4_N11_R2_IMAG0064.JPG
+    taken: '2012-03-10 10:17'
+  labels:
+  - {"id": "3e967e8b-a4c1-5739-bc07-0234e6c83784", "class_id": "zebra", "kind": "bbox", "data": {"x": 38, "y": 40, "w": 299, "h": 136}}
+  - {"id": "290cfd8b-4e1f-5ea6-8582-5e45d02359e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 531, "y": 90, "w": 138, "h": 102}}
+  - {"id": "bfbc5632-5632-5af4-ad53-2461a7ebf0d8", "class_id": "zebra", "kind": "bbox", "data": {"x": 705, "y": 116, "w": 98, "h": 68}}
+  - {"id": "92aa8d27-373f-588a-b3c0-874dbc26119d", "class_id": "zebra", "kind": "bbox", "data": {"x": 935, "y": 108, "w": 148, "h": 86}}
+  suggestions:
+  - {"id": "92aa8d27-373f-588a-b3c0-874dbc26119d", "class_id": "zebra", "kind": "bbox", "data": {"x": 934.6, "y": 108.4, "w": 148.8, "h": 86.3}, "confidence": 0.82}
+  - {"id": "290cfd8b-4e1f-5ea6-8582-5e45d02359e0", "class_id": "zebra", "kind": "bbox", "data": {"x": 532.4, "y": 90.1, "w": 136.7, "h": 102.4}, "confidence": 0.76}
+  - {"id": "bfbc5632-5632-5af4-ad53-2461a7ebf0d8", "class_id": "zebra", "kind": "bbox", "data": {"x": 705.0, "y": 115.4, "w": 98.1, "h": 67.1}, "confidence": 0.76}
+  - {"id": "3e967e8b-a4c1-5739-bc07-0234e6c83784", "class_id": "zebra", "kind": "bbox", "data": {"x": 39.1, "y": 40.1, "w": 298.4, "h": 129.3}, "confidence": 0.57}
+  - {"id": "50f762b1-5748-5045-aa18-f8e38e714b34", "class_id": "zebra", "kind": "bbox", "data": {"x": 1140.9, "y": 136.4, "w": 72.3, "h": 28.3}, "confidence": 0.43}
+- key: serengeti-76.avif
+  file: serengeti-76.avif
+  source: *photos
+  metadata:
+    original: S1/G07/G07_R1/S1_G07_R1_PICT0040.JPG
+    taken: '2010-07-25 08:02'
+  labels:
+  - {"id": "a51b9b2e-2ce0-5f36-9da8-db4d9958ea8c", "class_id": "elephant", "kind": "bbox", "data": {"x": 12, "y": 246, "w": 65, "h": 87}}
+  - {"id": "d5058f6f-9ec9-5a24-8eb8-59827c3d0b71", "class_id": "elephant", "kind": "bbox", "data": {"x": 82, "y": 205, "w": 144, "h": 142}}
+  - {"id": "8ad76bea-9fbb-5253-8e87-5dcb5ed4d851", "class_id": "elephant", "kind": "bbox", "data": {"x": 200, "y": 56, "w": 453, "h": 349}}
+  - {"id": "731a1f5c-b890-54db-8bda-12f8737773a3", "class_id": "elephant", "kind": "bbox", "data": {"x": 704, "y": 254, "w": 126, "h": 82}}
+  - {"id": "f0ff640e-cdd7-50cf-ae2f-2eef80a63ad2", "class_id": "elephant", "kind": "bbox", "data": {"x": 942, "y": 233, "w": 170, "h": 101}}
+  - {"id": "800f5b51-07e4-59ad-927e-b62a4d94d4dd", "class_id": "elephant", "kind": "bbox", "data": {"x": 1029, "y": 237, "w": 188, "h": 100}}
+  suggestions:
+  - {"id": "8ad76bea-9fbb-5253-8e87-5dcb5ed4d851", "class_id": "elephant", "kind": "bbox", "data": {"x": 200.7, "y": 55.8, "w": 452.1, "h": 345.2}, "confidence": 0.77}
+  - {"id": "731a1f5c-b890-54db-8bda-12f8737773a3", "class_id": "elephant", "kind": "bbox", "data": {"x": 703.4, "y": 254.0, "w": 126.2, "h": 83.3}, "confidence": 0.7}
+  - {"id": "a51b9b2e-2ce0-5f36-9da8-db4d9958ea8c", "class_id": "elephant", "kind": "bbox", "data": {"x": 11.9, "y": 245.7, "w": 64.8, "h": 87.9}, "confidence": 0.64}
+  - {"id": "d5058f6f-9ec9-5a24-8eb8-59827c3d0b71", "class_id": "elephant", "kind": "bbox", "data": {"x": 82.3, "y": 204.6, "w": 144.2, "h": 144.9}, "confidence": 0.57}
+  - {"id": "9a9d0088-cd30-50ea-9237-2988a4446e4f", "class_id": "elephant", "kind": "bbox", "data": {"x": 0.1, "y": 297.9, "w": 14.6, "h": 31.2}, "confidence": 0.4}
+  - {"id": "800f5b51-07e4-59ad-927e-b62a4d94d4dd", "class_id": "elephant", "kind": "bbox", "data": {"x": 1032.8, "y": 236.8, "w": 184.0, "h": 100.1}, "confidence": 0.38}
+  - {"id": "f0ff640e-cdd7-50cf-ae2f-2eef80a63ad2", "class_id": "elephant", "kind": "bbox", "data": {"x": 942.6, "y": 233.1, "w": 170.6, "h": 102.4}, "confidence": 0.35}
+- key: serengeti-77.avif
+  file: serengeti-77.avif
+  source: *photos
+  metadata:
+    original: S5/J02/J02_R1/S5_J02_R1_IMAG1499.JPG
+    taken: '2012-06-03 11:12'
+  labels:
+  - {"id": "f0bdac69-4835-5dc4-8b3f-aa68d64cfe54", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 112, "w": 59, "h": 108}}
+  - {"id": "b2af4fd2-b3fb-5a25-8e37-512f4df0fd81", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 147, "y": 89, "w": 280, "h": 131}}
+  - {"id": "096b1005-3a5d-527d-bd51-2326fec316e1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 443, "y": 83, "w": 244, "h": 121}}
+  - {"id": "a2de8530-4749-5953-be07-0c7b3149ab4b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 718, "y": 87, "w": 220, "h": 101}}
+  - {"id": "8451dd5b-5439-54cb-b523-a9a6148ee400", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1126, "y": 85, "w": 120, "h": 108}}
+  suggestions:
+  - {"id": "72fd0ae3-d5ec-525d-9a0d-2cb7e6f202d2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 146.9, "y": 89.0, "w": 278.4, "h": 130.0}, "confidence": 0.47}
+  - {"id": "8283ed0b-5a6a-51f3-a6d7-5272831afaf3", "class_id": "buffalo", "kind": "bbox", "data": {"x": 445.7, "y": 83.9, "w": 242.4, "h": 118.6}, "confidence": 0.46}
+  - {"id": "4f1d1bf2-dd74-5cbe-8635-97a016e40de8", "class_id": "buffalo", "kind": "bbox", "data": {"x": 716.6, "y": 86.0, "w": 213.9, "h": 97.7}, "confidence": 0.45}
+  - {"id": "f0bdac69-4835-5dc4-8b3f-aa68d64cfe54", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.2, "y": 112.1, "w": 57.0, "h": 105.9}, "confidence": 0.45}
+  - {"id": "71db3f3a-8e74-5156-bc6e-9b1bf9cb18f9", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 112.0, "w": 57.0, "h": 105.7}, "confidence": 0.44}
+  - {"id": "a2de8530-4749-5953-be07-0c7b3149ab4b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 716.9, "y": 86.0, "w": 215.6, "h": 99.3}, "confidence": 0.43}
+  - {"id": "b2af4fd2-b3fb-5a25-8e37-512f4df0fd81", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 146.1, "y": 89.8, "w": 279.5, "h": 129.6}, "confidence": 0.42}
+  - {"id": "096b1005-3a5d-527d-bd51-2326fec316e1", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 445.4, "y": 84.7, "w": 242.7, "h": 118.7}, "confidence": 0.39}
+  - {"id": "8451dd5b-5439-54cb-b523-a9a6148ee400", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1125.9, "y": 83.1, "w": 115.7, "h": 110.5}, "confidence": 0.37}
+  - {"id": "671b5851-d663-5fda-829f-61053c84eaa9", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1126.1, "y": 83.4, "w": 114.3, "h": 109.7}, "confidence": 0.37}
+- key: serengeti-78.avif
+  file: serengeti-78.avif
+  source: *photos
+  metadata:
+    original: S4/N05/N05_R1/S4_N05_R1_IMAG0055.JPG
+    taken: '2012-01-30 16:04'
+  labels:
+  - {"id": "a21da808-d982-5801-9ac0-cf58e8eccc9e", "class_id": "elephant", "kind": "bbox", "data": {"x": 94, "y": 43, "w": 272, "h": 118}}
+  - {"id": "b0822452-8d28-5769-bb7d-d392298dca60", "class_id": "elephant", "kind": "bbox", "data": {"x": 361, "y": 76, "w": 164, "h": 82}}
+  - {"id": "229ffcc6-e0f1-5009-b07c-4984264daad2", "class_id": "elephant", "kind": "bbox", "data": {"x": 507, "y": 53, "w": 177, "h": 104}}
+  - {"id": "743459b5-2f7b-5b99-937e-efa616110deb", "class_id": "elephant", "kind": "bbox", "data": {"x": 655, "y": 96, "w": 38, "h": 50}}
+  - {"id": "33aa0c91-4afa-54a9-9951-11993149d60b", "class_id": "elephant", "kind": "bbox", "data": {"x": 690, "y": 40, "w": 215, "h": 127}}
+  - {"id": "d6e7131a-6745-53af-a135-6047c6d372ad", "class_id": "elephant", "kind": "bbox", "data": {"x": 894, "y": 88, "w": 94, "h": 76}}
+  - {"id": "19603554-df1e-56f7-bb12-d19f0610c3b0", "class_id": "elephant", "kind": "bbox", "data": {"x": 1089, "y": 126, "w": 106, "h": 56}}
+  suggestions:
+  - {"id": "19603554-df1e-56f7-bb12-d19f0610c3b0", "class_id": "elephant", "kind": "bbox", "data": {"x": 1088.7, "y": 127.1, "w": 107.3, "h": 55.0}, "confidence": 0.44}
+  - {"id": "229ffcc6-e0f1-5009-b07c-4984264daad2", "class_id": "elephant", "kind": "bbox", "data": {"x": 506.8, "y": 53.7, "w": 176.5, "h": 101.4}, "confidence": 0.44}
+  - {"id": "b0822452-8d28-5769-bb7d-d392298dca60", "class_id": "elephant", "kind": "bbox", "data": {"x": 362.7, "y": 76.6, "w": 162.7, "h": 79.7}, "confidence": 0.44}
+  - {"id": "ce09fc55-77f7-5d9a-838a-8615eaaa939b", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 1088.5, "y": 127.3, "w": 107.5, "h": 55.1}, "confidence": 0.41}
+  - {"id": "a21da808-d982-5801-9ac0-cf58e8eccc9e", "class_id": "elephant", "kind": "bbox", "data": {"x": 98.6, "y": 43.1, "w": 265.7, "h": 115.6}, "confidence": 0.4}
+  - {"id": "09e13958-7be2-579d-88ec-578d1abd46fc", "class_id": "buffalo", "kind": "bbox", "data": {"x": 1088.5, "y": 127.5, "w": 107.6, "h": 54.8}, "confidence": 0.39}
+  - {"id": "06086ad2-f94e-5d31-9f35-8a24cb1c5e29", "class_id": "buffalo", "kind": "bbox", "data": {"x": 362.4, "y": 76.5, "w": 163.3, "h": 80.8}, "confidence": 0.38}
+  - {"id": "5d8e2f47-a30f-537d-a116-524fd1bd2d66", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 362.4, "y": 76.5, "w": 163.1, "h": 80.7}, "confidence": 0.37}
+  - {"id": "33aa0c91-4afa-54a9-9951-11993149d60b", "class_id": "elephant", "kind": "bbox", "data": {"x": 656.6, "y": 40.5, "w": 332.3, "h": 125.2}, "confidence": 0.36}
+  - {"id": "ea4d004a-56dc-51db-bcb8-4791242c1d20", "class_id": "buffalo", "kind": "bbox", "data": {"x": 93.4, "y": 43.0, "w": 271.5, "h": 117.3}, "confidence": 0.35}
+  - {"id": "8feaa77e-c82d-5923-a336-8a7ae813fdd0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 506.4, "y": 53.5, "w": 177.6, "h": 102.4}, "confidence": 0.35}
+  - {"id": "e2df30d2-20af-5efa-bd51-357c296bc5d3", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 94.3, "y": 43.0, "w": 270.4, "h": 116.7}, "confidence": 0.35}
+  - {"id": "d6e7131a-6745-53af-a135-6047c6d372ad", "class_id": "elephant", "kind": "bbox", "data": {"x": 895.1, "y": 88.5, "w": 93.4, "h": 74.7}, "confidence": 0.33}
+  - {"id": "622697ed-443c-5ae7-ae8d-f7657853a1ef", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 656.3, "y": 40.5, "w": 333.0, "h": 125.4}, "confidence": 0.33}
+  - {"id": "7b4acb55-9faa-5e57-b619-32c128d14aa6", "class_id": "buffalo", "kind": "bbox", "data": {"x": 656.1, "y": 40.5, "w": 333.2, "h": 125.1}, "confidence": 0.32}
+  - {"id": "bc0017c9-fb04-5e22-9f1c-d5048aca3027", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 894.8, "y": 88.6, "w": 93.9, "h": 75.0}, "confidence": 0.31}
+- key: serengeti-79.avif
+  file: serengeti-79.avif
+  source: *photos
+  metadata:
+    original: S5/P08/P08_R1/S5_P08_R1_IMAG0284.JPG
+    taken: '2012-05-23 13:47'
+  labels:
+  - {"id": "e9d47c57-9963-5789-85bf-4b6b62f55a04", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0, "y": 30, "w": 318, "h": 283}}
+  - {"id": "a36d0783-f672-5c5e-a2e3-cd2a051d1b90", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 379, "y": 205, "w": 142, "h": 105}}
+  - {"id": "b93dbe06-9ec2-5ba2-adab-e31d7ee43562", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 426, "y": 197, "w": 278, "h": 250}}
+  - {"id": "dcf2174f-8435-5659-8fe9-2825735648b8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 676, "y": 137, "w": 361, "h": 295}}
+  - {"id": "3da89d6d-ef30-53df-bce3-56044e5a5cd0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 770, "y": 234, "w": 510, "h": 352}}
+  - {"id": "016e25ec-abed-52cd-a837-407049897940", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 285, "y": 118, "w": 117, "h": 192}}
+  suggestions:
+  - {"id": "b93dbe06-9ec2-5ba2-adab-e31d7ee43562", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 432.2, "y": 196.5, "w": 274.0, "h": 250.5}, "confidence": 0.51}
+  - {"id": "3da89d6d-ef30-53df-bce3-56044e5a5cd0", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 779.9, "y": 233.8, "w": 500.0, "h": 351.8}, "confidence": 0.51}
+  - {"id": "e9d47c57-9963-5789-85bf-4b6b62f55a04", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 0.4, "y": 30.1, "w": 403.9, "h": 287.5}, "confidence": 0.47}
+  - {"id": "1e9587a4-7ed0-58d6-8819-3b3c81c86d16", "class_id": "buffalo", "kind": "bbox", "data": {"x": 0.2, "y": 30.0, "w": 403.3, "h": 286.2}, "confidence": 0.46}
+  - {"id": "33eb307b-19dc-57a6-98ab-fd059b8a6adf", "class_id": "buffalo", "kind": "bbox", "data": {"x": 780.8, "y": 233.8, "w": 498.8, "h": 351.7}, "confidence": 0.45}
+  - {"id": "bc1bd5de-dd69-56b6-817f-b05fdde8afca", "class_id": "buffalo", "kind": "bbox", "data": {"x": 432.0, "y": 196.5, "w": 275.6, "h": 250.6}, "confidence": 0.38}
+  - {"id": "a36d0783-f672-5c5e-a2e3-cd2a051d1b90", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 380.8, "y": 205.0, "w": 141.1, "h": 107.8}, "confidence": 0.38}
+  - {"id": "156a73c5-a287-5c41-aaba-55171da46db2", "class_id": "buffalo", "kind": "bbox", "data": {"x": 675.6, "y": 137.2, "w": 361.9, "h": 302.9}, "confidence": 0.37}
+  - {"id": "dcf2174f-8435-5659-8fe9-2825735648b8", "class_id": "wildebeest", "kind": "bbox", "data": {"x": 675.3, "y": 137.5, "w": 362.1, "h": 307.2}, "confidence": 0.35}
+  - {"id": "0cb07cc8-86d4-5178-90aa-343a0495702a", "class_id": "buffalo", "kind": "bbox", "data": {"x": 380.5, "y": 205.1, "w": 141.6, "h": 108.5}, "confidence": 0.31}

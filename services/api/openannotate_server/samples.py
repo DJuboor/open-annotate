@@ -51,6 +51,7 @@ ADD = "samples.add"
 # In the order in which people see them.
 IDS = (
     "street",
+    "wildlife",
     "animals",
     "assistant-pairs",
     "rubric",
