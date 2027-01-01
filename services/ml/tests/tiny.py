@@ -3,6 +3,7 @@
 Their answers mean nothing, but they take the same path from a request to a label.
 """
 
+import json
 from pathlib import Path
 
 import onnx
@@ -10,8 +11,10 @@ import torch
 import transformers as t
 from gliner2.configuration import ExtractorConfig
 from gliner2.models.boundary import BoundaryExtractorModel
+from safetensors.torch import save_file
 from tokenizers import Tokenizer, models, pre_tokenizers
 
+from openannotate_ml.falcon import Falcon, Shape
 from openannotate_ml.registry import all_models
 from openannotate_ml.settings import Settings
 
@@ -34,6 +37,7 @@ def save_all(models_dir: Path) -> None:
     learner(t.RfDetrForInstanceSegmentation).save_pretrained(folders["rf-detr-seg-nano"])
     for name in ("pp-doclayout-v4", "paddleocr-vl-1.8"):
         folders[name].mkdir(parents=True)  # tests put others in their place
+    sentence_reader(folders["falcon-perception"])
     for name, model in all_models().items():
         for file in model.files:  # the real ones have a few files that these do not need
             if folders[name].exists() and not (folders[name] / file).exists():
@@ -269,3 +273,22 @@ def learner(kind: type) -> t.PreTrainedModel:
     small |= {"decoder_self_attention_heads": 2, "decoder_cross_attention_heads": 2}
     small |= {"intermediate_size": 16, "c2f_num_blocks": 1, "num_labels": 3}
     return kind(t.RfDetrConfig(backbone_config=backbone, **small))
+
+
+def sentence_reader(folder: Path) -> None:
+    """Save something like Falcon Perception that reads letters, and often finds one more."""
+    sizes = {"dim": 32, "n_layers": 2, "n_heads": 2, "n_kv_heads": 1, "head_dim": 16, "ffn_dim": 32}
+    sizes |= {"vocab_size": 300, "spatial_patch_size": 16, "coord_enc_dim": 16}
+    sizes |= {"coord_dec_dim": 16, "coord_out_dim": 64}
+    model = Falcon(Shape.of(sizes))
+    chance = torch.Generator().manual_seed(57)  # with this one, each sentence finds something
+    weights = {
+        name: torch.randn(one.shape, generator=chance) / 8
+        for name, one in model.state_dict().items()
+    }
+    weights["output.weight"][model.words.middle] *= 20
+    weights["output.weight"][[model.words.there, model.words.not_there]] *= 5
+    folder.mkdir(exist_ok=True)
+    save_file(weights, folder / "model.safetensors")
+    (folder / "config.json").write_text(json.dumps(sizes))
+    letters("<pad>").backend_tokenizer.save(str(folder / "tokenizer.json"))

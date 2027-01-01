@@ -68,6 +68,7 @@ ModelTask = Literal[
     "reply",
 ]
 EMBEDDING_SIZE = 768
+SENTENCE_WORDS = 3  # so many words or more are read as a sentence, see Capability.sentences
 
 
 class Capability(BaseModel):
@@ -78,6 +79,11 @@ class Capability(BaseModel):
     kinds: list[str] = Field([], description="Kinds of labels it returns")
     interactive: bool = Field(False, description="Fast enough to answer while somebody labels")
     by_example: bool = Field(False, description="detect also takes prompt.examples")
+    sentences: str | None = Field(
+        None,
+        description="detect: the model that gets names of SENTENCE_WORDS words or more, such as "
+        '"the person holding an umbrella", when the server has one that reads them as sentences',
+    )
     model: str
     license: str | None = None
     id: str | None = Field(None, description="Of a model that was trained here, to ask for it")
@@ -201,6 +207,9 @@ class PredictedLabel(BaseModel):
     data: dict[str, Any]
     attributes: dict[str, Any] = {}
     confidence: float | None = Field(None, ge=0, le=1)
+    model: str | None = Field(
+        None, description="Which model found it, when it is not the one of the capability"
+    )
 
 
 class PredictedRelation(BaseModel):

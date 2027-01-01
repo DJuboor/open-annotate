@@ -26,14 +26,15 @@ def test_every_model_may_be_used_by_everybody():
     """Given models.yaml, all licenses are permissive and all files exact.
 
     Each role has a default, except for reading pages, which takes half a minute for each without
-    a graphics card, and for the two that find sounds, which few need.
+    a graphics card, for sentences about pictures, which takes longer, and for the two that find
+    sounds, which few need.
     """
     models = all_models().values()
     assert {m.license for m in models} <= {"Apache-2.0", "MIT"}
     for model in models:
         exact = len(model.sha256) == len(model.files) if model.sha256 else len(model.revision) == 40
         assert exact or model.bundled
-    with_default = {m.role for m in models} - {"read", "hear", "animals"}
+    with_default = {m.role for m in models} - {"read", "phrases", "hear", "animals"}
     assert sorted(m.role for m in models if m.default) == sorted(with_default)
 
 

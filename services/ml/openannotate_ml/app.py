@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException
 from PIL import Image
 
 from openannotate_ml import alike, media, pages, shapes, speech
-from openannotate_ml.detect import Detector, Found
+from openannotate_ml.detect import Detector, Found, objects_in
 from openannotate_ml.embed import Embedder
 from openannotate_ml.entities import NameFinder, Wanted, parts_of
 from openannotate_ml.files import Files, open_image
@@ -24,6 +24,7 @@ from openannotate_ml.first_start import Downloads, card
 from openannotate_ml.hear import AnimalListener, Listener
 from openannotate_ml.layout import Layout
 from openannotate_ml.ocr import Line, Reader, Word
+from openannotate_ml.phrases import SentenceReader, is_sentence
 from openannotate_ml.protocol import (
     Capability,
     ClassHint,
@@ -103,6 +104,8 @@ class ModelServer:
         there = settings.reader_url and RemoteReader(settings.reader_url)
         self._pages = pages.Pages(self.runtime, self._files, there or None)
         helpers = {
+            "phrases": SentenceReader,
+            "names": NameFinder,
             "verbatim": VerbatimTranscriber,
             "turns": lambda runtime, folder, _: TurnFinder(runtime, folder),
             "voices": lambda runtime, folder, _: VoiceReader(runtime, folder),
@@ -116,10 +119,6 @@ class ModelServer:
                     self._models[role],
                     lambda folder, device, loader=loader: loader(self.runtime, folder, device),
                 )
-        if model := self._models.get("names"):
-            self.runtime.register(
-                "names", model, lambda folder, device: NameFinder(self.runtime, folder, device)
-            )
         can_train = "train" in self._models
         self.trainer = Trainer(settings, self.runtime, self._files) if can_train else None
 
@@ -134,6 +133,8 @@ class ModelServer:
                     kinds = _kinds_of_found(can_outline)
                 able = {"modalities": modalities, "kinds": kinds, "model": model.name}
                 able["by_example"] = task == "detect"
+                if task == "detect" and self._can_use("phrases"):
+                    able["sentences"] = self._models["phrases"].name
                 if task == "transcribe" and self._can_use("verbatim"):
                     able["model"] = f"{self._models['verbatim'].name}, {model.name}"
                 interactive = self._is_interactive(task)
@@ -281,17 +282,41 @@ class ModelServer:
         image = self._picture(item, frame)
         size = (item.height or image.height, item.width or image.width)
         examples = [e.model_dump() for e in request.prompt.examples]
-        with self.runtime.use("detect") as model:
-            if examples:
-                scale = np.array([image.width / size[1], image.height / size[0]] * 2)
-                corners = np.array([shapes.around_turned(e) for e in examples]) * scale
+        if examples:
+            scale = np.array([image.width / size[1], image.height / size[0]] * 2)
+            corners = np.array([shapes.around_turned(e) for e in examples]) * scale
+            with self.runtime.use("detect") as model:
                 found = model.like(image, names[0], corners)
-                found = [f for f in found if f.confidence >= request.min_confidence]
-            else:
-                found = model(image, names, request.min_confidence)
+            found = [f for f in found if f.confidence >= request.min_confidence]
+        else:
+            found = self._look_for(f"{item.id} {frame or 0}", image, names, request.min_confidence)
         turned = next((e for e in reversed(examples) if e["r"]), None)
         answers = [(one, None) for one in found]
         return self._labels_in(item, frame, image, size, classes, answers, turned)
+
+    def _look_for(
+        self, key: str, image: Image.Image, names: Sequence[str], least: float
+    ) -> list[Found]:
+        """Return what has one of these names, or is described by one that is a sentence."""
+        can_read = self._can_use("phrases")
+        sentences = {i: name for i, name in enumerate(names) if can_read and is_sentence(name)}
+        found = []
+        others = ["" if i in sentences else name for i, name in enumerate(names)]
+        if any(name.strip() for name in others):
+            with self.runtime.use("detect") as model:
+                found = model(image, others, least)
+        if not sentences:
+            return found
+        with self.runtime.use("phrases") as model:
+            places = list(sentences)
+            by = self._models["phrases"].name
+            for one in model(key, image, list(sentences.values()), least):
+                found.append(Found(places[one.name], one.box, one.confidence, by))
+        x, y, w, h = torch.tensor([one.box for one in found]).reshape(-1, 4).T
+        corners = torch.stack([x, y, x + w, y + h], 1)
+        sure = torch.tensor([one.confidence for one in found])
+        keep = objects_in(corners, sure, torch.tensor([one.name for one in found]))
+        return [found[i] for i in keep.tolist()]
 
     def _detect_as_trained(self, request: PredictRequest, id_: str) -> PredictResponse:
         """Find what a trained model knows, under the ids of the classes that were asked for."""
@@ -349,6 +374,8 @@ class ModelServer:
             box = {"x": x * size[1], "y": y * size[0], "w": w * size[1], "h": h * size[0]}
             if i not in labels and min(box["w"], box["h"]) > 0:
                 labels[i] = [_label(classes[one.name].id, kind, _rounded(box), one.confidence)]
+            for label in labels.get(i, []):
+                label.model = one.model
         return PredictResponse(labels=[label for i in sorted(labels) for label in labels[i]])
 
     def _outlines(

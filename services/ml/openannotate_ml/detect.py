@@ -15,7 +15,7 @@ from openannotate_ml import alike
 from openannotate_ml.runtime import Runtime, Together
 
 _SHORT_SIDE, _LONG_SIDE = 800, 1333  # what the model was trained on
-_SAME_OBJECT = 0.6  # boxes of one class that overlap more than this are one object
+SAME_OBJECT = 0.6  # boxes of one class that overlap more than this are one object
 _SAME_PLACE = 0.85  # boxes of any classes that overlap more than this are one, too
 _MOST_TOKENS = 200  # of all names together; the model reads up to 256
 
@@ -29,6 +29,7 @@ class Found:
     name: int
     box: tuple[float, float, float, float]  # x, y, w, h
     confidence: float
+    model: str | None = None  # that found it, when it is not the one for names
 
 
 class Detector:
@@ -161,5 +162,5 @@ def objects_in(box: torch.Tensor, score: torch.Tensor, owner: torch.Tensor) -> t
 
     What two names were found for at the same place is one object, with the name that fits better.
     """
-    keep = batched_nms(box, score, owner, _SAME_OBJECT)
+    keep = batched_nms(box, score, owner, SAME_OBJECT)
     return keep[nms(box[keep], score[keep], _SAME_PLACE)]

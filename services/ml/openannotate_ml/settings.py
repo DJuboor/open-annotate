@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROLES = (
-    *("segment", "detect", "embed", "transcribe", "verbatim", "turns", "voices"),
+    *("segment", "detect", "phrases", "embed", "transcribe", "verbatim", "turns", "voices"),
     *("ocr", "layout", "read", "names", "hear", "animals", "train", "train_outlines"),
 )
 

@@ -1,5 +1,6 @@
 # Every model the server can use. All are Apache-2.0 or MIT. The revision pins the exact files.
-# role: the setting that chooses it (OA_ML_SEGMENT, OA_ML_DETECT, ...).
+# role: the setting that chooses it (OA_ML_SEGMENT, OA_ML_DETECT, ...). Without a default, such as for
+#   phrases, the role is off until the setting names a model.
 # files: what is downloaded; without them, the model is part of an installed package.
 # sha256: of each file, for a source that is not a repository of Hugging Face but an address.
 # The two that find sounds have no default: few need them, and everybody would wait for them.
@@ -58,6 +59,14 @@ mm-grounding-dino-tiny:
   revision: ef2053aa1e0cc9d9cee1df31ca919ee9aae4fc8e
   size_mb: 692
   files: *detector
+
+falcon-perception:
+  role: phrases
+  license: Apache-2.0
+  source: tiiuae/Falcon-Perception
+  revision: 54916b3dec58565fafc6d82eb3051fe7246ab666
+  size_mb: 2535
+  files: [config.json, model.safetensors, tokenizer.json]
 
 siglip2-base-patch16-224:
   role: embed
