@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
@@ -64,6 +64,7 @@ async function open(
   );
   const session = new EditorSession(task.workspace());
   const plot = new Plot(session);
+  onTestFinished(() => plot.destroy()); // or it still draws after the test
   await vi.waitFor(() => expect(plot.copy).not.toBeNull());
   const [host, box] = [document.createElement("div"), document.createElement("div")];
   Object.defineProperties(box, { clientHeight: { value: 200 } });
