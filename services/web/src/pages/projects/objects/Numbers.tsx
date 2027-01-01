@@ -53,10 +53,9 @@ export function Measured({ found, goal }: { found: FoundClass; goal: number }) {
         {found.left > 0 && !left.reaches && (isSoonDone ? soon : needed(left, goal))}
       </One>
       <One title="Found among all" share={recall} goal={goal}>
-        This page cannot show what is missing. Pictures that people label without seeing suggestions
-        can.{" "}
-        {recall.total > 0 &&
-          `The model has ${count(recall.right)} of ${plural(recall.total, "object")} that they found in ${plural(recall.pictures, "picture")}. `}
+        {recall.total > 0
+          ? `The model marked ${count(recall.right)} of ${plural(recall.total, "object")} that people found without seeing suggestions, in ${plural(recall.pictures, "picture")}. `
+          : "This comes from pictures that people label without seeing suggestions. "}
         {!recall.reaches && recall.total > 0 && needed(recall, goal)}
         {!recall.reaches && <MoreWithout />}
       </One>

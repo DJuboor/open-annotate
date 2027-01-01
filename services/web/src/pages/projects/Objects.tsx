@@ -221,6 +221,9 @@ function ClassList({
       <div className="mb-4 border-b pb-4">
         <Finish found={found} />
       </div>
+      <p className="mb-4 px-3 text-pretty text-caption text-ink-2">
+        This page cannot show what is missing. See <b className="font-[600] text-ink">Found</b>.
+      </p>
       <p aria-hidden className="flex gap-2 px-3 pb-1 text-caption text-ink-3">
         <span className="flex-1">Class</span>
         <span className="w-15 text-right">Right</span>

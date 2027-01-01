@@ -37,7 +37,7 @@ from openannotate_server.batches import open_project
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
 from openannotate_server.geometry import bounds_of, iou, to_polygon
-from openannotate_server.labels import LabelSchema, ObjectClass
+from openannotate_server.labels import LabelSchema, Modality, ObjectClass
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -83,8 +83,10 @@ _TOGETHER = 500  # pictures
 _SMOOTH = 1 / 150  # of a tile: how far the outline of a mask may be off
 
 
-def classes_of(schema: LabelSchema) -> list[ObjectClass]:
-    """Return the classes whose objects can be looked at by themselves."""
+def classes_of(project: Project, schema: LabelSchema) -> list[ObjectClass]:
+    """Return the classes whose objects can be looked at by themselves: those in pictures."""
+    if project.modality != Modality.IMAGE:
+        return []
     return [c for c in schema.classes if KINDS & {*c.kinds}]
 
 
@@ -142,7 +144,7 @@ async def collect(db: AsyncSession, project: Project) -> None:
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": f"objects {project.id}"}
     )
-    classes = classes_of((await work.checker_for(db, project)).schema)
+    classes = classes_of(project, (await work.checker_for(db, project)).schema)
     values = _open_in(project)
     reopened = text("""
         UPDATE found_objects f SET verdict = NULL FROM tasks t
@@ -463,7 +465,7 @@ async def decide(
         became: The other class.
     """
     schema = (await work.checker_for(db, project)).schema
-    new = next((c for c in classes_of(schema) if c.id == became), None)
+    new = next((c for c in classes_of(project, schema) if c.id == became), None)
     if (verdict == OTHER) != (new is not None):
         raise Problem(422, "invalid", "class_id: choose one of the classes of this project")
     asked = (FoundObject.id.in_(ids), FoundObject.project_id == project.id)
@@ -578,9 +580,9 @@ async def _apply(
 # --- Finishing ---------------------------------------------------------------------------
 
 
-def needs_people(schema: LabelSchema) -> str | None:
+def needs_people(project: Project, schema: LabelSchema) -> str | None:
     """Return why pictures cannot be finished without opening them, however good the model is."""
-    checkable = {c.id for c in classes_of(schema)}
+    checkable = {c.id for c in classes_of(project, schema)}
     if others := [c.name for c in schema.markable if c.id not in checkable]:
         return f"{others[0]} is not marked with an outline, so it cannot be checked on this page"
     if asked := next((q.title for q in schema.questions if q.required), None):

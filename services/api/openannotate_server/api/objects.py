@@ -214,7 +214,7 @@ async def list_found_objects(grant: Reviewed, db: Db) -> FoundObjects:
     known = (found.result or {}).get("classes", {})
     classes = [
         _class_out(c.id, known.get(c.id, {}), workflow.object_goal)
-        for c in objects.classes_of(schema)
+        for c in objects.classes_of(project, schema)
     ]
     counts = (found.result or {}).get("finishing", {})
     return FoundObjects(
@@ -222,7 +222,7 @@ async def list_found_objects(grant: Reviewed, db: Db) -> FoundObjects:
         goal=workflow.object_goal,
         finishing=Finishing(
             is_ready=_is_good_enough(classes),
-            never=objects.needs_people(schema),
+            never=objects.needs_people(project, schema),
             blind_percent=max(workflow.blind_percent, objects.LEAST_BLIND),
             **{n: counts.get(n, 0) for n in ("pictures", "checked", "unchecked", "finished")},
         ),

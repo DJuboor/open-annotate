@@ -91,8 +91,8 @@ export function Finish({ found }: { found: Found }) {
         !finishing.never &&
         !finishing.is_ready && (
           <p className="num text-pretty">
-            {there} of {count(seen.length)} reach it, right and found. When all do, the rest can be
-            finished without opening it.
+            {there} of {plural(seen.length, "class", "classes")} {there === 1 ? "reaches" : "reach"}{" "}
+            it, right and found. When all do, the rest can be finished without opening it.
           </p>
         )
       )}
