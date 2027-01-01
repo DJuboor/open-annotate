@@ -305,6 +305,19 @@ Versioning](https://semver.org).
 - The model server can find sounds by any words with PE-A-Frame, and 11,709 animals by their names in
   Latin and 31 languages with BirdNET+ V3.0. Both are off until you
   [switch them on](docs/models.md#find-sounds-by-name).
+- **Words lie in sentences, and sounds in words.** A class can say what it lies in. The audio editor
+  shows such layers below each other, speaker by speaker, and each word with its gloss and its sounds.
+  <kbd>Y</kbd> makes the words of a sentence, or the sounds of a word, from the text. Edges that meet
+  move together, and what lies in a sentence goes along with it. The template is called **Words and
+  sounds**.
+- Pitch, formants and loudness can lie over the spectrogram, calculated as in Praat, with their values
+  at the playhead and for what is selected, and as a table. <kbd>I</kbd> shows the signs of the IPA
+  below the text.
+- Moments in recordings, such as a tone or a click, have a time and no length.
+- ELAN and Praat files come in and go out with their tiers: which one lies in which, who speaks,
+  lists of values, translations and points. Recordings with their `.eaf` files become a project in one
+  step, and ELAN is a new format for exports.
+- Changed: a TextGrid that you export has a tier for each attribute.
 - Fixed: in Lance tables, the times of stretches in recordings lost their parts of a millisecond, which
   matters for heartbeats and for calls of bats. They keep them now.
 - Fixed: the spectrogram was hard to see in the dark theme.
