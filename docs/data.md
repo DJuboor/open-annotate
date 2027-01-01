@@ -691,7 +691,8 @@ to the last. Events, links to databases and notes are left out and counted.
   `call-1.json` or `call-1.wav.json` for `call-1.wav`. Several go in at once as a folder or a ZIP. Each
   segment becomes a label with its transcript, as a suggestion. The speaker is its class, or `speech`
   where the file names none. A file with only words becomes sentences, by its punctuation and by who
-  speaks, or by pauses of a second where it has no punctuation. Times of single words are left out.
+  speaks, or by pauses of a second where it has no punctuation. Words keep their times. One without a time, as
+  WhisperX has them for numbers, lies between its neighbors.
 - **Tables with transcripts**, as CSV or TSV: a column with the file, such as `file`, `path` or `audio`,
   and one called `transcript`, `transcription`, `sentence` or `text`. Common Voice and LJ Speech are read
   as they are, and so are lines such as `name|transcript`. Each transcript answers a question about the
@@ -880,12 +881,13 @@ file `README.txt` in the export says what was kept together.
 | CoNLL (IOB2) ⇄ | Text, chat | Spans, one tag per word | Relations, attributes, answers. Of overlapping spans the longest stays |
 | spaCy training data ⇄ | Text, chat | Spans, and answers that have options | Relations, attributes, other answers |
 | RTTM (speakers) ⇄ | Audio, video | Who speaks when, and which recordings there are (UEM) | Transcripts, attributes, answers |
-| Praat TextGrid ⇄ | Audio, video | Segments with transcripts | Attributes, answers |
-| WebVTT (captions) ⇄ | Audio, video | Segments with transcripts | Attributes, answers |
-| SRT (subtitles) ⇄ | Audio, video | Segments with transcripts | Attributes, answers |
-| CTM (timed words) ⇄ | Audio, video | Segments of exactly one word | Longer segments, who speaks, attributes, answers |
+| Praat TextGrid ⇄ | Audio, video | Segments with transcripts. A tier below for words with times, and one for a second text | Other attributes, answers |
+| WebVTT (captions) ⇄ | Audio, video | Segments with transcripts. Those over 84 letters or 7 seconds are divided between words that have times | Times of words, a second text, other attributes, answers |
+| SRT (subtitles) ⇄ | Audio, video | The same as WebVTT | The same as WebVTT |
+| CTM (timed words) ⇄ | Audio, video | Each word that has a time, and who says it when there are several classes | Segments whose words have no times, attributes, answers |
+| Transcripts with words (JSON, as Whisper) ⇄ | Audio, video | A file for each recording: segments with transcripts, a second text, who speaks, and the time of each word | Other attributes, answers |
 | Sound events (table) ⇄ | Audio, video | Which sound is when, as in DESED and DCASE. Label files of Audacity and tables of Raven, BirdNET, AudioSet and Kinetics can be imported | Transcripts, attributes, answers |
-| NeMo manifest (speech recognition) ⇄ | Audio, video | Transcripts for training | Attributes, answers other than the transcript |
+| NeMo manifest (speech recognition) ⇄ | Audio, video | Transcripts for training, and the second text as a field of its own, such as `text_as_written` | Times of words, other attributes, answers other than the transcript |
 | Table of events ⇄ | Time series | A row for each label, in the dates or numbers of the recording | Answers |
 | A label for each row ⇄ | Time series | A Parquet file with as many rows as the recording has, for training | Texts, attributes, answers |
 | LeRobot ⇄ | Time series that came from LeRobot | Subtasks at every frame, answers about each episode, and other marks in a file of their own, in the version that came in. [How to use it](labeling/robots.md#train-with-the-result) | Attributes |
@@ -907,6 +909,9 @@ its other places are empty, so that a sum over a column counts no amount twice. 
 back as the same tables. HTML from elsewhere does not say where a table is, so each gets the whole
 picture, or the first page, with rows and columns of the same size. Files find their item by their
 name: `report.html` for `report.pdf`. In the COCO files for other programs, a table is its box.
+
+CTM has no segments. When it is imported, words become a segment until the speaker pauses for half a
+second. Words without a speaker get the class `speech`.
 
 In COCO files, `iscrowd` is the yes-or-no attribute `crowd`, which our templates have. A label with
 it is a group that nobody separated. COCO and the page about models leave such groups out of the

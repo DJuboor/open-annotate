@@ -6,10 +6,11 @@ what speech recognition writes are one file for each recording, named after it.
 
 import csv
 import html
+import json
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
-from itertools import chain
+from itertools import accumulate, chain
 from pathlib import PurePosixPath
 from typing import Any, NamedTuple
 
@@ -39,9 +40,11 @@ RECORDINGS = frozenset({Modality.AUDIO, Modality.VIDEO})
 _SEGMENTS = frozenset({Kind.SEGMENT})
 # What a cue is called that does not say who speaks. Map it to a class when importing.
 _UNNAMED = "speech"
-_WORD = "word"  # the same for a timed word
-_SOUND = "sound"  # and for a sound without a name
+_SOUND = "sound"  # and a sound without a name
 _EMPTY = ("<NA>", "NA", "-")
+_PAUSE_IN_SPEECH = 0.5  # seconds without a word, after which a new segment begins
+_WORDS = "words"  # the tier of a TextGrid that says when each word of another is said
+_SECOND = "text_"  # before the id of a second text, where a format names its fields
 
 
 def _in_whole_ms(segment: ExportLabel) -> ExportLabel:
@@ -55,12 +58,16 @@ class _Segments:
 
     title = ""  # of formats that separate columns with spaces
     kinds = _SEGMENTS
+    has_second_text = False  # whether there is a place for what somebody says in another way
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive = archive
         self._names = unique_names(info.schema.classes)
         self._classes = [c.id for c in info.schema.classes if Kind.SEGMENT in c.kinds]
         self._schema = info.schema
+        self._second = {
+            c.id: attribute for c in info.schema.classes if (attribute := c.second_text)
+        }
 
     def add(self, record: Record) -> None:
         if record.item.modality not in RECORDINGS:
@@ -72,7 +79,8 @@ class _Segments:
         found = [_in_whole_ms(label) for label in record.labels if label.kind is Kind.SEGMENT]
         found.sort(key=lambda s: (s.data["start_ms"], s.data["end_ms"]))
         for segment in found:
-            drop_attributes(self._archive, segment)
+            held = [id_ for id_, _, _ in self._second_text(segment)]
+            drop_attributes(self._archive, segment, held if self.has_second_text else ())
         self.write(record, found)
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
@@ -81,6 +89,15 @@ class _Segments:
 
     def finish(self) -> None:
         """Nothing is left to write."""
+
+    def _second_text(self, segment: ExportLabel) -> list[tuple[str, str, str]]:
+        """Return the id and name of the second text of a segment, and what it says, if it has one.
+
+        It says the same in another way: "66" where the transcript has "sixty six".
+        """
+        attribute = self._second.get(segment.class_id)
+        said = segment.attributes.get(attribute.id) if attribute else None
+        return [(attribute.id, attribute.name, said)] if attribute and said else []
 
     def _name(self, segment: ExportLabel) -> str:
         return self._names.get(segment.class_id, segment.class_id)
@@ -173,10 +190,83 @@ def add_segment(
     item.labels.append(label)
 
 
+# --- Words with times -----------------------------------------------------------------------
+
+
+class _Said(NamedTuple):
+    """A segment or a word, with its times in seconds as far as the file has them."""
+
+    who: str
+    start: Any
+    end: Any
+    text: str
+    confidence: Any = None
+    words: tuple["_Said", ...] = ()
+
+
+def _timed(
+    words: Iterable[_Said], text: str, start_ms: int, end_ms: int
+) -> list[dict[str, Any]] | None:
+    """Return the words of a segment with their times, or None when they are not its text.
+
+    WhisperX has no times for some, such as numbers. They lie between those around them.
+    """
+    words = [w for w in words if w.text.strip()]
+    if "".join("".join(w.text.split()) for w in words) != "".join(text.split()) or not words:
+        return None
+    times = [
+        None if None in (w.start, w.end) else (float(w.start) * 1000, float(w.end) * 1000)
+        for w in words
+    ]
+    if not any(times):
+        return None
+    found = []
+    last = start_ms
+    for n, (word, time) in enumerate(zip(words, times, strict=True)):
+        if time is None:
+            after = next(((k, t[0]) for k, t in enumerate(times[n:]) if t), None)
+            count, until = after or (len(words) - n, end_ms)
+            time = last, last + (until - last) / count
+        start = max(last, min(round(time[0]), end_ms))
+        last = max(start, min(round(time[1]), end_ms))
+        one = {"start_ms": start, "end_ms": last, "text": word.text.strip()}
+        if word.confidence is not None:
+            one["confidence"] = round(min(max(float(word.confidence), 0), 1), 4)
+        found.append(one)
+    return found
+
+
+def _add_said(
+    item: ImportItem,
+    source: Source,
+    one: _Said,
+    start: float,
+    end: float,
+    attributes: dict[str, Any] | None = None,
+) -> bool:
+    """Add a segment with the times of its words. Return whether all words that it had have one."""
+    sure = None if one.confidence is None else float(one.confidence)
+    before = len(item.labels)
+    add_segment(item, source, one.who, start, end, one.text.strip(), sure, attributes)
+    if not one.words or len(item.labels) == before:
+        return True
+    data = item.labels[-1].data
+    words = _timed(one.words, one.text, data["start_ms"], data["end_ms"])
+    if words:
+        data["words"] = words
+    return bool(words)
+
+
 # --- CTM ---------------------------------------------------------------------------------
 
 
 class _Ctm(_Segments):
+    """Writes the words of each segment with their times, in the order in which they are said.
+
+    With several classes, a line goes on with the type of the word and who speaks, as in the
+    evaluations of NIST and in NeMo.
+    """
+
     title = "CTM"
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
@@ -184,24 +274,39 @@ class _Ctm(_Segments):
         target = self._archive.open(f"{split_of(record)}.ctm")
         if not segments:
             self._archive.warn("Left out {n recordings} without words")
+        lines: list[tuple[int, str]] = []
         for segment in segments:
-            words = (segment.data.get("text") or "").split()
-            if len(words) != 1:
+            words = segment.data.get("words")
+            text = (segment.data.get("text") or "").split()
+            if not words and len(text) == 1:
+                whole = {k: segment.data[k] for k in ("start_ms", "end_ms")}
+                words = [whole | {"text": text[0], "confidence": segment.confidence}]
+            if not words:
                 self._archive.leave_out(
-                    "Left out: a segment that is not exactly one word, because CTM times each word"
+                    "Left out: a segment whose words have no times"
+                    if text
+                    else "Left out: a segment without a transcript"
                 )
                 continue
-            if len(self._classes) > 1:
-                self._archive.warn("The class, such as who speaks, was dropped from {n words}")
-            start, end = segment.data["start_ms"], segment.data["end_ms"]
-            sure = "" if segment.confidence is None else f" {segment.confidence:.2f}"
-            times = f"{start / 1000:.3f} {(end - start) / 1000:.3f}"
-            target.write(f"{file_id} 1 {times} {words[0]}{sure}\n".encode())
+            for word in words:
+                start, sure = word["start_ms"], word.get("confidence")
+                times = f"{start / 1000:.3f} {(word['end_ms'] - start) / 1000:.3f}"
+                more = [] if sure is None else [f"{sure:.2f}"]
+                if len(self._classes) > 1:
+                    more = [*(more or ["NA"]), "lex", self._word(self._name(segment))]
+                columns = [file_id, "1", times, self._word(word["text"]), *more]
+                lines.append((start, " ".join(columns)))
+        for _, line in sorted(lines, key=lambda one: one[0]):
+            target.write(f"{line}\n".encode())
 
 
 def _read_ctm(source: Source) -> Iterator[ImportItem]:
-    """Read timed words. Some tools add a confidence, the type of the word and who speaks."""
+    """Read timed words, as segments that end where somebody makes a pause.
+
+    Some tools add a confidence, the type of the word and who speaks.
+    """
     items: dict[str, ImportItem] = {}
+    words: dict[str, dict[tuple[str, str], list[_Said]]] = {}  # by channel and speaker
     channels: dict[str, str] = {}
     for name in source.files(".ctm"):
         is_other = False
@@ -224,10 +329,32 @@ def _read_ctm(source: Source) -> Iterator[ImportItem]:
                 raise ValueError(f"{name}: line {n} is not a line of a CTM file") from exc
             if channels.setdefault(file_id, columns[1]) != columns[1]:
                 source.warn("The channel was dropped from {n words} of recordings with several")
-            speaker = columns[7] if columns[7:] and columns[7] not in _EMPTY else _WORD
-            item = items.setdefault(file_id, ImportItem(file_id, []))
-            add_segment(item, source, speaker, start, start + length, word, sure)
-    yield from items.values()
+            speaker = columns[7] if columns[7:] and columns[7] not in _EMPTY else _UNNAMED
+            items.setdefault(file_id, ImportItem(file_id, []))
+            own = words.setdefault(file_id, {}).setdefault((columns[1], speaker), [])
+            own.append(_Said(speaker, start, start + length, word, sure))
+    for file_id, item in items.items():
+        said = [
+            one
+            for own in words[file_id].values()
+            for one in _until_pauses(sorted(own, key=lambda w: w.start))
+        ]
+        for one in sorted(said, key=lambda s: s.start):
+            _add_said(item, source, one, one.start, one.end)
+        yield item
+
+
+def _until_pauses(words: list[_Said]) -> Iterator[_Said]:
+    """Join words of one person until there is a pause."""
+    first = 0
+    for n, word in enumerate(words, 1):
+        if n == len(words) or words[n].start - word.end >= _PAUSE_IN_SPEECH:
+            own = words[first:n]
+            sure = [w.confidence for w in own if w.confidence is not None]
+            mean = round(sum(sure) / len(sure), 4) if len(sure) == len(own) else None
+            text = " ".join(w.text for w in own)
+            yield _Said(own[0].who, own[0].start, word.end, text, mean, tuple(own))
+            first = n
 
 
 # --- Tables of sounds --------------------------------------------------------------------
@@ -525,6 +652,7 @@ class _Nemo(_Segments):
     """Writes a line for each transcribed segment, or for the transcript of a whole recording."""
 
     kinds = _SEGMENTS | {Kind.ANSWER}
+    has_second_text = True
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         super().__init__(archive, info)
@@ -545,6 +673,7 @@ class _Nemo(_Segments):
             start, end = segment.data["start_ms"], segment.data["end_ms"]
             times = {"offset": start / 1000, "duration": (end - start) / 1000}
             row = shared | {"text": text} | times | {"speaker": self._name(segment)}
+            row |= {f"{_SECOND}{id_}": said for id_, _, said in self._second_text(segment)}
             write_line(self._archive, name, row)
             written = True
         for (question, _), answer in answers_of(record).items():
@@ -590,7 +719,8 @@ def _read_nemo(source: Source) -> Iterator[ImportItem]:
             elif row.get("offset") is not None and row.get("duration") is not None:
                 start = float(row["offset"])
                 who = str(named or _UNNAMED)
-                add_segment(item, source, who, start, start + float(row["duration"]), text)
+                end = start + float(row["duration"])
+                add_segment(item, source, who, start, end, text, None, _second_texts(row))
             else:
                 for question, value in (("transcript", text), ("label", named)):
                     if value:
@@ -602,6 +732,15 @@ def _read_nemo(source: Source) -> Iterator[ImportItem]:
     yield from items.values()
 
 
+def _second_texts(row: dict[str, Any]) -> dict[str, Any]:
+    """Return what a segment says in other ways, by the ids of the attributes that hold it."""
+    return {
+        name.removeprefix(_SECOND): said
+        for name, said in row.items()
+        if name.startswith(_SECOND) and isinstance(said, str) and said
+    }
+
+
 # --- Praat -------------------------------------------------------------------------------
 
 
@@ -609,8 +748,11 @@ class _TextGrid(_Segments):
     """Writes a tier for each class. Praat does not allow overlap in a tier, so there can be more.
 
     A segment without a transcript shows the name of its class in brackets, because an empty
-    interval means that there is nothing.
+    interval means that there is nothing. Tiers below that of a class say when its words are said,
+    and what it says in another way.
     """
+
+    has_second_text = True
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
         length = max([record.item.duration_ms or 0, *(s.data["end_ms"] for s in segments)])
@@ -621,6 +763,7 @@ class _TextGrid(_Segments):
         for class_id in dict.fromkeys([*self._classes, *(s.class_id for s in segments)]):
             name = self._names.get(class_id, class_id)
             rows: list[list[tuple[int, int, str]]] = [[]]
+            below: list[dict[str, list[tuple[int, int, str]]]] = [{}]
             for s in segments:
                 if s.class_id != class_id:
                     continue
@@ -629,9 +772,34 @@ class _TextGrid(_Segments):
                 if row is None:
                     row = []
                     rows.append(row)
-                row.append((start, s.data["end_ms"], s.data.get("text") or self._in_brackets(s)))
-            tiers += [(name if n == 1 else f"{name} ({n})", row) for n, row in enumerate(rows, 1)]
+                    below.append({})
+                end = s.data["end_ms"]
+                row.append((start, end, s.data.get("text") or self._in_brackets(s)))
+                own = next(b for r, b in zip(rows, below, strict=True) if r is row)
+                if words := s.data.get("words"):
+                    own.setdefault(_WORDS, []).extend(_with_length(words))
+                for _, title, said in self._second_text(s):
+                    own.setdefault(title, []).append((start, end, said))
+            for n, (row, own) in enumerate(zip(rows, below, strict=True), 1):
+                tier = name if n == 1 else f"{name} ({n})"
+                tiers += [(tier, row), *((f"{tier} - {what}", more) for what, more in own.items())]
         self._archive.write(self._path(record, "TextGrid"), _text_grid(length, tiers))
+
+
+def _with_length(words: list[dict[str, Any]]) -> list[tuple[int, int, str]]:
+    """Return words as intervals. One without a length, which Praat has not, joins another."""
+    found: list[tuple[int, int, str]] = []
+    waiting = ""
+    for word in words:
+        start, end, text = word["start_ms"], word["end_ms"], f"{waiting}{word['text']}"
+        waiting = ""
+        if start < end:
+            found.append((start, end, text))
+        elif found:
+            found[-1] = (*found[-1][:2], f"{found[-1][2]} {text}")
+        else:
+            waiting = f"{text} "
+    return found
 
 
 def _text_grid(length: int, tiers: list[tuple[str, list[tuple[int, int, str]]]]) -> str:
@@ -697,14 +865,48 @@ def _read_text_grid(source: Source) -> Iterator[ImportItem]:
             tiers = list(_tiers(iter(values[4:]), source))
         except (StopIteration, RuntimeError, ValueError) as exc:
             raise ValueError(f"{name} ends in the middle, or is not a TextGrid file") from exc
-        names = {tier for tier, _ in tiers}
-        for tier, intervals in tiers:
+        # Praat fills the time between two intervals with an empty one.
+        said = {tier: [i for i in intervals if i[2].strip()] for tier, intervals in tiers}
+        below = {t: owner for t in said if (owner := t.rpartition(" - ")[0]) in said}
+        for tier, intervals in said.items():
+            if tier in below and _belongs(tier, intervals, said[below[tier]]):
+                continue
             # A second tier of the same class holds what overlaps.
             base = re.sub(r" \(\d+\)$", "", tier)
-            class_name = base if base in names else tier
-            # Praat fills the time between two intervals with an empty one.
-            add_tier(item, source, class_name, [i for i in intervals if i[2].strip()])
+            before = len(item.labels)
+            add_tier(item, source, base if base in said else tier, intervals)
+            for other, owner in below.items():
+                if owner == tier and _belongs(other, said[other], intervals):
+                    what = other.removeprefix(f"{tier} - ")
+                    _add_below(item.labels[before:], what, said[other])
         yield item
+
+
+_Interval = tuple[float, float, str]
+
+
+def _belongs(tier: str, intervals: list[_Interval], owners: list[_Interval]) -> bool:
+    """Return whether a tier says more about the intervals of another, and is not one of its own.
+
+    Words lie inside of them. Anything else has the same times.
+    """
+    if tier.endswith(f" - {_WORDS}"):
+        edges = [(start, end) for start, end, _ in owners]
+        return all(any(a <= start and end <= b for a, b in edges) for start, end, _ in intervals)
+    return {i[:2] for i in intervals} <= {i[:2] for i in owners}
+
+
+def _add_below(labels: list[ImportLabel], what: str, intervals: list[_Interval]) -> None:
+    """Add words with their times, or what is said in another way, to the segments they are of."""
+    for label in labels:
+        start, end = label.data["start_ms"], label.data["end_ms"]
+        own = [i for i in intervals if start <= round(i[0] * 1000) < end]
+        if what != _WORDS:
+            label.attributes |= {what: own[0][2]} if own else {}
+        elif own:
+            words = [_Said("", *i) for i in own]
+            if timed := _timed(words, label.data.get("text", ""), start, end):
+                label.data["words"] = timed
 
 
 def add_tier(
@@ -744,6 +946,10 @@ def _tiers(
 # --- Subtitles ---------------------------------------------------------------------------
 
 
+_MOST_LETTERS = 84  # two lines of 42, as broadcasters have them
+_MOST_MS = 7000
+
+
 def _clock(ms: int, point: str) -> str:
     seconds, ms = divmod(ms, 1000)
     return f"{seconds // 3600:02}:{seconds // 60 % 60:02}:{seconds % 60:02}{point}{ms:03}"
@@ -754,12 +960,40 @@ def _cue_text(text: str) -> str:
     return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
 
+def _at_words(segment: ExportLabel) -> list[ExportLabel]:
+    """Divide what is too long for the screen, if it is known when each word is said.
+
+    It is divided close to the middle, best after a sentence, a comma or in a pause.
+    """
+    data = segment.data
+    text, words = data.get("text") or "", data.get("words") or []
+    length = data["end_ms"] - data["start_ms"]
+    if len(words) < 2 or (len(text) <= _MOST_LETTERS and length <= _MOST_MS):
+        return [segment]
+    ends = list(accumulate(len("".join(w["text"].split())) for w in words))
+
+    def good(n: int) -> float:
+        pause = min(words[n]["start_ms"] - words[n - 1]["end_ms"], 1000) / 1000
+        before = words[n - 1]["text"]
+        stop = 1 if _SENTENCE_END.search(before) else 0.5 if before.endswith((",", ";", ":")) else 0
+        return stop + pause - 4 * abs(ends[n - 1] / ends[-1] - 0.5)
+
+    n = max(range(1, len(words)), key=good)
+    at = (words[n - 1]["end_ms"] + words[n]["start_ms"]) // 2
+    cut = [i for i, letter in enumerate(text, 1) if not letter.isspace()][ends[n - 1] - 1]
+    parts = (
+        {"end_ms": at, "text": text[:cut].strip(), "words": words[:n]},
+        {"start_ms": at, "text": text[cut:].strip(), "words": words[n:]},
+    )
+    return [one for part in parts for one in _at_words(replace(segment, data=data | part))]
+
+
 class _WebVtt(_Segments):
     """Writes the class of each segment as the voice that speaks."""
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
         cues = ["WEBVTT"]
-        for s in segments:
+        for s in chain.from_iterable(map(_at_words, segments)):
             name = self._name(s)
             said = html.escape(_cue_text(s.data.get("text") or self._in_brackets(s)), quote=False)
             times = f"{_clock(s.data['start_ms'], '.')} --> {_clock(s.data['end_ms'], '.')}"
@@ -775,7 +1009,7 @@ class _Srt(_Segments):
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
         cues = []
-        for n, s in enumerate(segments, 1):
+        for n, s in enumerate(chain.from_iterable(map(_at_words, segments)), 1):
             said = _cue_text(s.data.get("text") or "")
             if len(self._classes) > 1 or not said or said.startswith("["):
                 said = f"{self._in_brackets(s)} {said}".strip()
@@ -868,16 +1102,6 @@ _SENTENCE_END = re.compile(r"[.?!\u2026\u3002\uff1f\uff01\u061f\u0964][\"')\]\u2
 _PAUSE = 1  # seconds without a word, which end a sentence where the file has no punctuation
 
 
-class _Said(NamedTuple):
-    """A segment or a word, with its times in seconds as far as the file has them."""
-
-    who: str
-    start: Any
-    end: Any
-    text: str
-    confidence: Any = None
-
-
 def _dicts(value: Any) -> list[dict[str, Any]]:
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
@@ -906,7 +1130,13 @@ def _sentences(words: list[_Said], glue: str = " ") -> list[_Said]:
             parts.append([])
         parts[-1].append(word)
     return [
-        _Said(p[0].who, p[0].start, p[-1].end, " ".join(glue.join(w.text for w in p).split()))
+        _Said(
+            p[0].who,
+            p[0].start,
+            p[-1].end,
+            " ".join(glue.join(w.text for w in p).split()),
+            words=tuple(p),
+        )
         for p in parts
     ]
 
@@ -962,17 +1192,21 @@ def _of_deepgram(results: dict[str, Any]) -> list[_Said]:
             who = f"Channel {channel}" + ("" if who == _UNNAMED else f", {who}")
         return _Said(who, row["start"], row["end"], text, row.get("confidence"))
 
+    def words_in(row: dict[str, Any], channel: Any) -> list[_Said]:
+        words = _dicts(row.get("words"))
+        return [said(w, channel, w.get("punctuated_word") or w["word"]) for w in words]
+
     if utterances := _dicts(results.get("utterances")):
-        return [said(u, u.get("channel"), u["transcript"]) for u in utterances]
+        return [
+            said(u, u.get("channel"), u["transcript"])._replace(
+                words=tuple(words_in(u, u.get("channel")))
+            )
+            for u in utterances
+        ]
     return [
         sentence
         for n, channel in enumerate(channels)
-        for sentence in _sentences(
-            [
-                said(w, n, w.get("punctuated_word") or w["word"])
-                for w in _dicts(channel["alternatives"][0].get("words"))
-            ]
-        )
+        for sentence in _sentences(words_in(channel["alternatives"][0], n))
     ]
 
 
@@ -983,7 +1217,17 @@ def _transcript_of(found: dict[str, Any]) -> list[_Said] | None:
         if not all(isinstance(s, dict) and isinstance(s.get("text"), str) for s in segments):
             return None
         return [
-            _Said(_who(s.get("speaker")), s.get("start"), s.get("end"), s["text"]) for s in segments
+            _Said(
+                _who(s.get("speaker")),
+                s.get("start"),
+                s.get("end"),
+                s["text"],
+                words=tuple(
+                    _Said("", w.get("start"), w.get("end"), str(w.get("word") or ""), _sure(w))
+                    for w in _dicts(s.get("words"))
+                ),
+            )
+            for s in segments
         ]
     if isinstance(found.get("transcription"), list) and "systeminfo" in found:  # whisper.cpp
         return [
@@ -1009,9 +1253,19 @@ def _transcript_of(found: dict[str, Any]) -> list[_Said] | None:
         utterances or words or "audio_duration" in found
     ):
         if utterances:
-            return [_in_seconds(u, u["text"]) for u in utterances]
+            return [
+                _in_seconds(u, u["text"])._replace(
+                    words=tuple(_in_seconds(w, w["text"]) for w in _dicts(u.get("words")))
+                )
+                for u in utterances
+            ]
         return _sentences([_in_seconds(w, w["text"]) for w in words])
     return None
+
+
+def _sure(word: dict[str, Any]) -> Any:
+    """Return how sure Whisper, which calls it a probability, or WhisperX is of a word."""
+    return word.get("probability", word.get("score"))
 
 
 def _has_words(found: dict[str, Any]) -> bool:
@@ -1050,11 +1304,11 @@ def _read_transcripts(source: Source) -> Iterator[ImportItem]:
             is_suggested=True,
             metadata={"language": language} if language else {},
         )
-        # Fewer segments than chunks are sentences that were joined here.
-        if segments and (_has_words(found) or len(segments) < len(_dicts(found.get("chunks")))):
-            source.warn("Left out the times of single words in {n recordings}")
-        for n, (who, start, end, text, sure) in enumerate(segments, 1):
-            if not text.strip():
+        has_all = not _has_words(found) or any(s.words for s in segments)
+        seconds = [_second_texts(s) for s in _dicts(found.get("segments"))]
+        for n, one in enumerate(segments, 1):
+            start, end = one.start, one.end
+            if not one.text.strip():
                 source.warn("Left out {n segments} without words")
                 continue
             try:
@@ -1062,13 +1316,58 @@ def _read_transcripts(source: Source) -> Iterator[ImportItem]:
                 if end is None and "chunks" in found:  # Whisper did not hear where it ends
                     end = segments[n].start if n < len(segments) else start + 1
                     source.warn("Guessed the end of {n segments}, because the file does not say it")
-                confidence = float(sure) if sure is not None else None
-                add_segment(item, source, who, start, float(end), text.strip(), confidence)
+                attributes = seconds[n - 1] if n <= len(seconds) else None
+                has_all &= _add_said(item, source, one, start, float(end), attributes)
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValueError(f"{name}: segment {n} has no start and end in seconds") from exc
+        if not has_all and segments:
+            source.warn("Left out the times of single words in {n recordings}")
         yield item
     if not is_one:
         raise ValueError("there is no transcript in it, as Whisper or a speech service writes them")
+
+
+class _Transcripts(_Segments):
+    """Writes a file for each recording, as Whisper and WhisperX do, with the words and who speaks.
+
+    What somebody says in another way has a field of its own next to the text.
+    """
+
+    has_second_text = True
+
+    def write(self, record: Record, segments: list[ExportLabel]) -> None:
+        rows = []
+        for s in segments:
+            if not (text := (s.data.get("text") or "").strip()):
+                self._archive.leave_out("Left out: a segment without a transcript")
+                continue
+            times = {"start": s.data["start_ms"] / 1000, "end": s.data["end_ms"] / 1000}
+            row = {"id": len(rows), **times, "text": f" {text}", "speaker": self._name(s)}
+            row |= {f"{_SECOND}{id_}": said for id_, _, said in self._second_text(s)}
+            if words := s.data.get("words"):
+                row["words"] = [self._timed_word(*one) for one in _with_spaces(text, words)]
+            rows.append(row)
+        whole = {"text": "".join(row["text"] for row in rows), "segments": rows}
+        content = json.dumps(whole, ensure_ascii=False, indent=1)
+        self._archive.write(self._path(record, "json"), f"{content}\n")
+
+    @staticmethod
+    def _timed_word(text: str, word: dict[str, Any]) -> dict[str, Any]:
+        found = {"word": text, "start": word["start_ms"] / 1000, "end": word["end_ms"] / 1000}
+        sure = word.get("confidence")
+        return found if sure is None else found | {"probability": sure}
+
+
+def _with_spaces(text: str, words: list[dict[str, Any]]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """Yield words with the space before them, so that together they are the text, as in Whisper."""
+    at = 0
+    for word in words:
+        begins = text.find(word["text"][0], at)
+        space = " " if begins > at or not at else ""
+        yield f"{space}{word['text']}", word
+        at = begins
+        for letter in "".join(word["text"].split()):
+            at = text.index(letter, at) + 1
 
 
 # --- Registration ------------------------------------------------------------------------
@@ -1105,44 +1404,44 @@ _offer(
 _offer(
     "textgrid",
     "Praat TextGrid",
-    "A file for each recording with a tier for each class. Overlapping segments of a class go to "
-    "a second tier.",
+    "A file for each recording with a tier for each class, and below it one for its words and one "
+    "for its second text. Overlapping segments of a class go to a second tier.",
     _TextGrid,
     _read_text_grid,
 )
 _offer(
     "webvtt",
     "WebVTT (captions)",
-    "A caption file for each recording, with the class as the voice. Cues without a voice are "
-    f"imported as the class {_UNNAMED!r}.",
+    "A caption file for each recording, with the class as the voice. What is too long for the "
+    "screen is divided between two words. Cues without a voice are imported as the class "
+    f"{_UNNAMED!r}.",
     _WebVtt,
     _read_cues(".vtt", "WEBVTT", _voices),
 )
 _offer(
     "srt",
     "SRT (subtitles)",
-    "A subtitle file for each recording. With several classes, each line starts with its class in "
-    f"brackets. Cues without brackets are imported as the class {_UNNAMED!r}.",
+    "A subtitle file for each recording. What is too long for the screen is divided between two "
+    "words. With several classes, each line starts with its class in brackets. Cues without "
+    f"brackets are imported as the class {_UNNAMED!r}.",
     _Srt,
     _read_cues(".srt", "", _speaker),
 )
-register(
-    Format(
-        id="whisper",
-        name="Transcripts of Whisper and speech services",
-        description="The JSON for each recording of Whisper, WhisperX, whisper.cpp, pipelines of "
-        "Hugging Face, Amazon Transcribe, Deepgram and AssemblyAI, with who speaks. Segments "
-        f"without a speaker are imported as the class {_UNNAMED!r}.",
-        modalities=RECORDINGS,
-        kinds=_SEGMENTS,
-        reader=_read_transcripts,
-    )
+_offer(
+    "whisper",
+    "Transcripts with words (JSON, as Whisper)",
+    "A file for each recording with who says what, and when each word, as Whisper and WhisperX "
+    "write it. The JSON of whisper.cpp, pipelines of Hugging Face, Amazon Transcribe, Deepgram and "
+    f"AssemblyAI can be imported too. Segments without a speaker are the class {_UNNAMED!r}.",
+    _Transcripts,
+    _read_transcripts,
 )
 _offer(
     "ctm",
     "CTM (timed words)",
-    "A line for each word with its time, from segments that hold exactly one word. Words without a "
-    f"speaker are imported as the class {_WORD!r}.",
+    "A line for each word with its time, and with who says it when there are several classes. "
+    "Imported words become segments that end at pauses, and those without a speaker the class "
+    f"{_UNNAMED!r}.",
     _Ctm,
     _read_ctm,
 )

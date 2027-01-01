@@ -12,7 +12,7 @@
 Gets the labels of benchmarks, without their pictures and sounds, reads them as the import does, writes them as the
 export does, and scores the result against the original with the tool that is used for that benchmark:
 
-    uv run round_trips.py                       # all of them, about 330 MB
+    uv run round_trips.py                       # all of them, about 350 MB
     uv run round_trips.py coco kabr             # some
     uv run round_trips.py --json result.json    # for the public site
 
@@ -37,7 +37,7 @@ import tempfile
 import urllib.request
 import uuid
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -132,6 +132,7 @@ def through(
     path: Path,
     modality: Modality,
     *,
+    to: str = "",
     kinds: set[Kind] | None = None,
     sizes: Mapping[str, tuple[int, int]] | None = None,
     series: Mapping[str, dict[str, Any]] | None = None,
@@ -143,6 +144,7 @@ def through(
         format_id: What the file is, and what to write.
         path: The file with the original labels.
         modality: What the labels are for.
+        to: What to write instead.
         kinds: Which shape to take, for files that have an object as a box and an outline.
         sizes: Width and height of the items, where the file does not say them.
         series: The channels and clocks of the items, when they are recordings over time.
@@ -176,7 +178,7 @@ def through(
             [ExportLabel(label.id, label.class_id, label.kind, label.data, label.attributes) for label in labels],
         )
 
-    out = write(format_id, schema, map(record, items))
+    out = write(to or format_id, schema, map(record, items))
     for sentence in [*describe(source.warnings), *problems.sentences()]:
         log.info("   reading: %s", sentence)
     return out
@@ -461,6 +463,44 @@ def fleurs() -> dict[str, str]:
         "format": "WebVTT, SRT, TextGrid and NeMo",
         "score": f"{100 * worst:.1f}%",
         "measure": "WER",
+    }
+
+
+@benchmark
+def words() -> dict[str, str]:
+    """AMI, each word of its meetings with its time and who says it, https://groups.inf.ed.ac.uk/ami, CC BY 4.0."""
+    manual = get("https://groups.inf.ed.ac.uk/ami/AMICorpusAnnotations/ami_public_manual_1.6.2.zip")
+    lines = []
+    with zipfile.ZipFile(manual) as zipped:
+        for name in sorted(n for n in zipped.namelist() if n.endswith(".words.xml")):
+            meeting, person, *_ = Path(name).name.split(".")
+            spoken: list[tuple[float, float, str]] = []
+            for word in ElementTree.fromstring(zipped.read(name)).iter("w"):
+                if word.get("punc") and spoken:
+                    spoken[-1] = (*spoken[-1][:2], spoken[-1][2] + (word.text or ""))
+                elif word.text and float(word.get("endtime", 0)) > float(word.get("starttime", 0)):
+                    spoken.append((float(word.attrib["starttime"]), float(word.attrib["endtime"]), word.text))
+            lines += [
+                f"{meeting} 1 {start:.3f} {end - start:.3f} {text.replace(' ', '_')} NA lex Person_{person}"
+                for start, end, text in spoken
+            ]
+    path = Path(tempfile.mkdtemp()) / "words.ctm"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    truth, worst = Counter(lines), 1.0
+    for format_id in ("ctm", "textgrid", "whisper"):
+        folder = through("ctm", path, Modality.AUDIO, to=format_id)
+        if format_id != "ctm":
+            folder = through(format_id, folder.parent / "export.zip", Modality.AUDIO, to="ctm")
+        ours = Counter("\n".join(p.read_text(encoding="utf-8").strip() for p in folder.rglob("*.ctm")).splitlines())
+        same = (truth & ours).total() / max(len(lines), ours.total())
+        log.info("   %s: %s of %s words are the same", format_id, (truth & ours).total(), len(lines))
+        worst = min(worst, same)
+    return {
+        "set": "AMI",
+        "what": f"The time of {len(lines):,} words in {len({line.split()[0] for line in lines})} meetings",
+        "format": "CTM, TextGrid and the JSON of Whisper",
+        "score": f"{math.floor(1000 * worst) / 10:g}%",
+        "measure": "the same",
     }
 
 

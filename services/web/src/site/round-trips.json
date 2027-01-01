@@ -42,6 +42,13 @@
     "measure": "WER"
   },
   {
+    "set": "AMI",
+    "what": "The time of 978,203 words in 171 meetings",
+    "format": "CTM, TextGrid and the JSON of Whisper",
+    "score": "99.9%",
+    "measure": "the same"
+  },
+  {
     "set": "KABR",
     "what": "92 animals in the videos of a drone, 74,369 boxes",
     "format": "MOT Challenge",

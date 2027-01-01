@@ -60,7 +60,8 @@ const READERS: Record<string, string> = {
   textgrid: "Praat, a tier for each class.",
   webvtt: "Video players on the web.",
   srt: "Video players and editors.",
-  ctm: "Tools that score speech recognition by the time of each word.",
+  ctm: "Tools that score speech recognition by the time of each word, such as NIST's SCTK.",
+  whisper: "Your own scripts: a JSON for each recording, with words, their times and who speaks.",
   nemo: "NeMo, to train speech recognition.",
   document_markdown:
     "Language models, search and every editor: one text for each document, with its headings, lists, tables and formulas in the order of reading.",
@@ -291,7 +292,7 @@ const PURPOSES: { name: string; formats: string[] }[] = [
     formats: ["document_markdown", "document_html", "document_json"],
   },
   { name: "Find names in text", formats: ["spacy", "conll", "ner_jsonl"] },
-  { name: "Recognize speech", formats: ["nemo", "ctm"] },
+  { name: "Recognize speech", formats: ["nemo", "whisper", "ctm"] },
   { name: "Tell speakers apart", formats: ["rttm", "textgrid"] },
   { name: "Detect sounds", formats: ["sound_events"] },
   { name: "Show subtitles", formats: ["webvtt", "srt"] },

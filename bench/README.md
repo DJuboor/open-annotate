@@ -12,7 +12,7 @@ the import does, writes them as the export does, and scores the result against t
 tool that is used for that benchmark. In this folder:
 
 ```bash
-uv run round_trips.py                 # all of them: about 330 MB to download, then three minutes
+uv run round_trips.py                 # all of them: about 350 MB to download, then three minutes
 uv run round_trips.py coco kabr       # some
 ```
 
@@ -24,6 +24,7 @@ uv run round_trips.py coco kabr       # some
 | [HelpSteer3](https://huggingface.co/datasets/nvidia/HelpSteer3) validation | 1,920 comparisons of two answers | TRL preference | all the same | word by word |
 | [AMI](https://github.com/pyannote/AMI-diarization-setup), [VoxConverse](https://github.com/joonson/voxconverse) | who speaks when in 618 recordings | RTTM | DER 0.0% | pyannote.metrics, no tolerance |
 | [FLEURS](https://huggingface.co/datasets/google/fleurs) dev | 34,452 transcripts in 102 languages | WebVTT, SRT, TextGrid, NeMo | WER 0.0% | jiwer |
+| [AMI](https://groups.inf.ed.ac.uk/ami/corpus) | the time of 978,203 words in 171 meetings, and who says them | CTM, TextGrid, JSON of Whisper | 99.9% the same | word by word |
 | [KABR](https://huggingface.co/datasets/imageomics/KABR-mini-scene-raw-videos), one day | 92 animals in the videos of a drone, 74,369 boxes | MOT Challenge | HOTA 100 | TrackEval |
 | [MIT-BIH Arrhythmia](https://physionet.org/content/mitdb/1.0.0/) | 109,966 beats in 48 ECGs of half an hour | WFDB | all the same | wfdb, sample by sample |
 | [Medical Segmentation Decathlon](http://medicaldecathlon.com), hippocampus | 520 parts of the brain in 260 MR scans, masks by experts | NIfTI | Dice 1.000 in every scan, the same affine | nibabel, voxel by voxel |
@@ -42,9 +43,11 @@ An export says what its format cannot hold, with the number of labels. In these 
 
 - TRL has no ties, so 97 comparisons of HelpSteer3 without a better answer are left out.
 - SRT reads `<b>` as bold and has no way to write it. Three texts of FLEURS contain it.
+- In AMI, seven times somebody begins a word before the one before it is over. One of the two lost its
+  length or became one with the other.
 - The boxes of DocLayNet are scaled to US letter, because its file does not say how large the pages were.
 
-In others: CoNLL cannot hold names inside names, CTM has no speakers, Pascal VOC has whole pixels, and YOLO
+In others: CoNLL cannot hold names inside names, CTM has no words without times, Pascal VOC has whole pixels, and YOLO
 writes shares of the picture with a few digits. **OpenAnnotate** keeps everything.
 
 ## Load test

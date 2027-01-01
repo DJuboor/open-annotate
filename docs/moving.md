@@ -237,7 +237,7 @@ Drop the recordings together with one of these under **COCO, YOLO, VOC**, or on 
 
 - **Whisper, WhisperX, whisper.cpp, Hugging Face, Amazon Transcribe, Deepgram or AssemblyAI**: the JSON
   for each recording, called like it: `call-1.json` or `call-1.wav.json` for `call-1.wav`. The
-  transcripts become suggestions, which people correct.
+  transcripts become suggestions, which people correct. Words keep their times.
 - **Subtitles, TextGrid, RTTM or CTM**: called like their recordings. RTTM and CTM can also be one file
   that names them.
 - **ELAN**: the `.eaf` files. Each tier becomes a class.

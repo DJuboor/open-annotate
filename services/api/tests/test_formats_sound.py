@@ -84,11 +84,13 @@ def segments(item: Any) -> list[tuple]:
 def test_whisper_and_whisperx_become_suggestions():
     """Given a file for each recording, segments have the text and, where it is known, who speaks.
 
-    What a silent recording has, single words and other files are no segments, and are counted.
+    Words keep their times, also one that WhisperX has none for. What a silent recording has and
+    other files are no segments, and are counted.
     """
-    word = {"word": "Hello.", "start": 0.1, "end": 0.9, "score": 0.8, "speaker": "SPEAKER_01"}
+    word = {"word": "Hello", "start": 0.1, "end": 0.7, "score": 0.8, "speaker": "SPEAKER_01"}
+    words = [word, {"word": "2."}]
     spoken = [
-        {"start": 0.031, "end": 1.0, "text": " Hello.", "words": [word], "speaker": "SPEAKER_01"},
+        {"start": 0.031, "end": 1.0, "text": " Hello 2.", "words": words, "speaker": "SPEAKER_01"},
         {"start": 1.0, "end": 2.0, "text": " Yes.", "words": []},
         {"start": 2.0, "end": 3.0, "text": " "},
     ]
@@ -105,12 +107,15 @@ def test_whisper_and_whisperx_become_suggestions():
         ("speech", 2500, 4000, "Hi there."),
     ]
     assert segments(b.labels) == [
-        ("SPEAKER_01", 31, 1000, "Hello."),
+        ("SPEAKER_01", 31, 1000, "Hello 2."),
         ("speech", 1000, 2000, "Yes."),
+    ]
+    assert b.labels[0].data["words"] == [
+        {"start_ms": 100, "end_ms": 700, "text": "Hello", "confidence": 0.8},
+        {"start_ms": 700, "end_ms": 1000, "text": "2."},
     ]
     assert (c.key, c.labels) == ("calls/c", [])
     assert warnings == {
-        "Left out the times of single words in {n recordings}": 1,
         "Left out {n segments} without words": 1,
         "Left out {n files} that are not transcripts": 1,
     }
@@ -238,7 +243,7 @@ def words_of(texts: str, spaces: bool = True) -> dict:
 
 
 def test_words_become_sentences():
-    """Given only words with times, punctuation and another speaker end a sentence.
+    """Given only words with times, punctuation and another speaker end a sentence of them.
 
     Without any punctuation a pause does. Two channels are read one after the other.
     """
@@ -277,7 +282,8 @@ def test_words_become_sentences():
     ):
         [item], warnings = read("whisper", json.dumps(content), "a.json")
         assert [f"{s.class_name}: {s.data['text']}" for s in item.labels] == wanted
-        assert warnings == {"Left out the times of single words in {n recordings}": 1}
+        assert all(s.data["words"] for s in item.labels)
+        assert warnings == {}
 
 
 def test_only_transcripts_are_taken_for_them():

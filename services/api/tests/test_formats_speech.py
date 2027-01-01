@@ -352,35 +352,120 @@ def test_no_text_of_a_subtitle_file_is_lost_silently():
     assert warnings == {"Left out: a subtitle whose times cannot be read": 1}
 
 
-def test_ctm_takes_segments_that_are_words():
-    """Given a word and a sentence, the word is a line and the sentence is reported."""
+TIMED = {
+    "classes": [
+        {
+            "id": class_id,
+            "name": name,
+            "color": "#2563EB",
+            "kinds": ["segment"],
+            "attributes": [
+                {"id": "clean", "name": "As written", "type": "text", "second_text": True}
+            ],
+        }
+        for class_id, name in (("ann", "Ann"), ("bo", "Bo"))
+    ],
+}
+
+
+def _timed(**more):
+    """Return a call in which Ann is interrupted, with a time for every word and a second text."""
+    hers = [(0, 300, "Uh,"), (420, 700, "sixty"), (700, 980, "six."), (1400, 1800, "Yes.")]
+    his = [(600, 900, "No!")]
+    return record(
+        "audio",
+        *(
+            label(
+                "segment",
+                who,
+                {"attributes": {"clean": clean}} if clean else None,
+                start_ms=words[0][0],
+                end_ms=words[-1][1],
+                text=" ".join(text for *_, text in words),
+                words=[{"start_ms": a, "end_ms": b, "text": text} for a, b, text in words],
+            )
+            for who, words, clean in (("ann", hers, "66. Yes."), ("bo", his, None))
+        ),
+        **({"key": "call.wav", "duration_ms": 2000} | more),
+    )
+
+
+@pytest.mark.parametrize("format_id", ["ctm", "textgrid", "whisper"])
+def test_words_keep_their_times(format_id):
+    """Given timed words of two people at once, they come back from a file with every time."""
+    out = write(format_id, TIMED, _timed())
+    [item], _ = read(format_id, out.zipped, "export.zip")
+    before = given(_timed(), TIMED)
+    if format_id == "ctm":  # it has only words, and no second text
+        before = [(who, data, {}) for who, data, _ in before]
+        assert out.text("train.ctm").splitlines()[2] == "call 1 0.600 0.300 No! NA lex Bo"
+    assert sorted(fitted(item, TIMED), key=str) == sorted(before, key=str)
+
+
+def test_both_texts_are_exported():
+    """Given what was said and how it is written, NeMo has both, and subtitles say what is lost."""
+    out = write("nemo", TIMED, _timed())
+    [first, _] = out.lines("train.json")
+    assert (first["text"], first["text_clean"]) == ("Uh, sixty six. Yes.", "66. Yes.")
+    [item], _ = read("nemo", out.zipped, "export.zip")
+    assert [a for _, _, a in fitted(item, TIMED)] == [{"clean": "66. Yes."}, {}]
+    warnings = write("webvtt", TIMED, _timed()).warnings
+    assert warnings == {'"As written" was dropped from {n labels}': 1}
+
+
+def test_long_subtitles_are_divided_between_words():
+    """Given half a minute without a pause, each cue fits the screen and begins with its word."""
+    said = ["Word", "after", "word,", "and", "then", "more."] * 10
+    words = [
+        {"start_ms": 500 * n, "end_ms": 500 * n + 400, "text": text} for n, text in enumerate(said)
+    ]
+    long = label("segment", "ann", start_ms=0, end_ms=30000, text=" ".join(said), words=words)
+    out = write("webvtt", CALL, record("audio", long, key="a.wav"))
+    captions = list(webvtt.read(str(out.folder / "a.vtt")))
+    assert " ".join(c.text for c in captions) == " ".join(said)
+    assert len(captions) > 3
+    assert all(len(c.text) <= 84 and c.end_in_seconds - c.start_in_seconds <= 7 for c in captions)
+    for cue in captions:
+        assert cue.raw_text.rstrip().endswith((",", "."))
+
+
+def test_ctm_takes_words_with_times():
+    """Given a word and a sentence without times, the word is a line, the sentence is reported."""
     word = label("segment", "ann", {"confidence": 0.9}, start_ms=1250, end_ms=1500, text="hello")
     more = label("segment", "ann", start_ms=2000, end_ms=3000, text="two words")
     out = write("ctm", CALL, record("audio", more, word, key="a.wav"))
-    assert out.text("train.ctm") == "a 1 1.250 0.250 hello 0.90\n"
+    assert out.text("train.ctm") == "a 1 1.250 0.250 hello 0.90 lex Ann_<A>\n"
     assert out.warnings == {
-        "Left out: a segment that is not exactly one word, because CTM times each word": 1,
-        "The class, such as who speaks, was dropped from {n words}": 1,
+        "Left out: a segment whose words have no times": 1,
+        "Spaces in names became underscores, because CTM has none": 1,
     }
-    [item], _ = read("ctm", out.zipped, "export.zip")
-    assert [(s.class_name, s.data, s.confidence) for s in item.labels] == [
-        ("word", {"start_ms": 1250, "end_ms": 1500, "text": "hello"}, 0.9)
-    ]
 
 
 def test_ctm_from_elsewhere_is_read():
-    """Given the columns of NIST and NeMo, words have their speaker, and comments are skipped."""
+    """Given the columns of NIST and NeMo, words have their speaker, and comments are skipped.
+
+    Words without a pause of half a second between them are one segment.
+    """
     text = (
         ";; from sclite\n"
         "talk A 0.5 0.2 mm-hm 0.70 lex Ann\n"
         "talk 1 0.6 0.300 <unk>\n"
+        "talk 1 1.35 0.300 no\n"
         "talk <NA> 1 0.1 yes NA lex <NA>\n"
     )
     [item], _ = read("ctm", text, "talk.ctm")
-    assert [(s.class_name, *s.data.values(), s.confidence) for s in item.labels] == [
+    found = [
+        (s.class_name, s.data["start_ms"], s.data["end_ms"], s.data["text"], s.confidence)
+        for s in item.labels
+    ]
+    assert found == [
         ("Ann", 500, 700, "mm-hm", 0.7),
-        ("word", 600, 900, "<unk>", None),
-        ("word", 1000, 1100, "yes", None),
+        ("speech", 600, 1650, "<unk> no", None),
+        ("speech", 1000, 1100, "yes", None),
+    ]
+    assert [(w["start_ms"], w["end_ms"]) for w in item.labels[1].data["words"]] == [
+        (600, 900),
+        (1350, 1650),
     ]
     with pytest.raises(ValueError, match="line 1 is not a line of a CTM file"):
         read("ctm", "talk A now", "talk.ctm")
@@ -395,7 +480,7 @@ def test_other_ways_to_hear_a_word_are_reported():
         "talk B 2.0 0.2 so\n"
     )
     [item], warnings = read("ctm", text, "talk.ctm")
-    assert [s.data["text"] for s in item.labels] == ["but", "we", "so"]
+    assert [s.data["text"] for s in item.labels] == ["but we", "so"]
     assert warnings == {
         "Left out: another way to hear a word. The first one was taken": 1,
         "The channel was dropped from {n words} of recordings with several": 1,
