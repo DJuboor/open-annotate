@@ -195,6 +195,11 @@ test("what is chosen among recordings stays chosen from the map of voices to the
   await world.sample("voices");
   const { page, api } = world.owner;
   const [dataset] = await api.call<{ id: string }[]>("GET", `/orgs/${world.orgId}/datasets`);
+  const unread = () =>
+    api.call<{ count: number }>("POST", `/datasets/${dataset!.id}/items/count`, {
+      state: "processing",
+    });
+  await expect.poll(async () => (await unread()).count).toBe(0);
   const making = await api.call<{ id: string }>("POST", `/datasets/${dataset!.id}/map`);
   await api.done(making.id);
 
