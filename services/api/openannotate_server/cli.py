@@ -407,7 +407,7 @@ async def _demo(args: argparse.Namespace) -> None:
 
     await _prepare()
     password = args.password or secrets.token_urlsafe(9)
-    print("Inventing four weeks of work. This takes a minute or two.")
+    print("Inventing four weeks of work. This takes a few minutes.")
     try:
         await demo.fill(password, args.scale)
     except demo.NotEmpty as exc:
