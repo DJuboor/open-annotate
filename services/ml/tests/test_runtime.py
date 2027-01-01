@@ -2,6 +2,7 @@
 
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -182,6 +183,14 @@ def test_a_model_at_work_is_not_unloaded(runtime, monkeypatch):
         runtime.register(name, model(name), lambda folder, device: object())
     with runtime.use("a"), runtime.use("b"):
         assert runtime.loaded() == ["a", "b"]
+
+
+def test_a_card_that_shares_the_memory_has_what_the_system_can_give(monkeypatch):
+    """Given a DGX Spark with its memory full of files, which its driver counts as used."""
+    shared = SimpleNamespace(is_integrated=1)
+    monkeypatch.setattr(torch.cuda, "get_device_properties", lambda device: shared)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda device: (0, 128 * 1024**3))
+    assert runtime_module._free_memory(torch.device("cuda")) > 0
 
 
 def test_running_out_of_memory_frees_idle_models_and_tries_again(runtime):

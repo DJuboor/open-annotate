@@ -349,8 +349,12 @@ def _best_device() -> str:
 
 
 def _free_memory(device: torch.device) -> int:
-    """Return the free bytes of the device. Macs share memory between the CPU and the GPU."""
-    if device.type == "cuda":
+    """Return the free bytes of the device.
+
+    Macs share memory between the CPU and the GPU. So does a DGX Spark, whose driver does not count
+    what the system would give back, such as files that it keeps in memory.
+    """
+    if device.type == "cuda" and not torch.cuda.get_device_properties(device).is_integrated:
         return torch.cuda.mem_get_info(device)[0]
     free = psutil.virtual_memory().available
     limit = Path("/sys/fs/cgroup/memory.max")  # a container sees all memory but gets this much
