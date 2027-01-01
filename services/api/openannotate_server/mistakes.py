@@ -79,14 +79,26 @@ class Hand:
             if extra and self._rng.random() < 3 * self._errors:
                 done.labels.append(_plain(label))
                 done.wrong[label.id] = f"There is one {self._name(label)} too many"
+        self._keep_links(done)
+        linked = {(x.class_id, x.data["source"]) for x in done.labels if x.kind == Kind.RELATION}
+        needed = [r for r in self._checker.schema.relations if r.required]
+        done.labels = [  # nobody can hand in a caption without what it describes
+            x
+            for x in done.labels
+            if all(x.class_id not in r.source or (r.id, str(x.id)) in linked for r in needed)
+        ]
+        self._keep_links(done)
+        self._fit_answers(done, content or {})
+        return done
+
+    def _keep_links(self, done: Attempt) -> None:
+        """Leave out the links of which one end is missing."""
         classes = {str(label.id): label.class_id for label in done.labels}
         done.labels = [
             label
             for label in done.labels
             if label.kind != Kind.RELATION or self._can_link(label, classes)
         ]
-        self._fit_answers(done, content or {})
-        return done
 
     def _can_link(self, link: AnnotationIn, classes: dict[str, str]) -> bool:
         """Tell whether both ends are there, and marked as something that the link may join."""
