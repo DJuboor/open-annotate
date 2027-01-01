@@ -17,6 +17,7 @@ export const ALL: PlaneName[] = ["slices", "rows", "columns"];
 export const SWAPS_WITH: PlaneName = "rows";
 
 const EDGE = 22; // pixels at each side for the letters
+const CLICK = 4; // pixels that the pointer may move in a click
 
 /** The point where the planes cross, in the middle of a voxel. */
 export const placeOf = (viewer: Viewer, player: Playback): Place => [
@@ -190,6 +191,7 @@ export function PlaneView({
     return () => element.removeEventListener("wheel", turn);
   }, [viewer, player, name]);
 
+  const pressed = useRef<[x: number, y: number] | null>(null);
   const jump = (e: PointerEvent) => {
     const frame = framing.current;
     if (!frame) return;
@@ -207,7 +209,14 @@ export function PlaneView({
       onPointerDown={(e) => {
         if (e.button) return;
         e.currentTarget.setPointerCapture(e.pointerId);
+        pressed.current = [e.clientX, e.clientY];
         jump(e);
+      }}
+      onPointerUp={(e) => {
+        const [x, y] = pressed.current ?? [Number.NaN, 0];
+        pressed.current = null;
+        if (Math.hypot(e.clientX - x, e.clientY - y) < CLICK)
+          viewer.onPoint?.(placeOf(viewer, player), e.altKey);
       }}
       onPointerMove={(e) =>
         e.buttons === 1 && e.currentTarget.hasPointerCapture(e.pointerId) && jump(e)

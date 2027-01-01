@@ -1,7 +1,7 @@
 /**
  * What is marked in a stack of slices. It is a track as in a video, where the frame is the slice.
  * A mask or an outline is there on each slice it is marked on, and on no other: what somebody drew,
- * what was filled in between, and what was followed from there.
+ * what was filled in between, what was followed from there, and what a model made.
  */
 import { toMask, toPolygon } from "../canvas/convert";
 import { maskOf } from "../canvas/mask";
@@ -10,6 +10,9 @@ import * as t from "../video/tracks";
 import { shapesBetween } from "./between";
 
 type Area = Payloads["mask"] | Payloads["polygon"];
+
+/** Whether a slice needs no other one: somebody drew it, or a model that saw all of the scan. */
+export const standsAlone = ({ computed }: Keyframe): boolean => !computed || computed === "model";
 
 /** What is on each slice, without the slices on which there is nothing. */
 export type Slices = Map<number, Keyframe>;
@@ -48,17 +51,23 @@ export function trackOf(slices: Slices): Track | null {
   return { keyframes, end_frame: numbers.at(-1)! };
 }
 
-/** The next slice in this direction with something on it, painted by somebody or not. */
-function nearest(slices: Slices, from: number, way: 1 | -1, painted: boolean): number | null {
+/** The next slice in this direction with something on it, or only with such a thing. */
+function nearest(
+  slices: Slices,
+  from: number,
+  way: 1 | -1,
+  counts: (keyframe: Keyframe) => boolean = () => true,
+): number | null {
   let best: number | null = null;
-  for (const [n, { computed }] of slices)
-    if ((n - from) * way > 0 && !(painted && computed) && (best === null || (best - n) * way > 0))
+  for (const [n, keyframe] of slices)
+    if ((n - from) * way > 0 && counts(keyframe) && (best === null || (best - n) * way > 0))
       best = n;
   return best;
 }
 
-export const paintedBefore = (slices: Slices, n: number) => nearest(slices, n, -1, true);
-export const paintedAfter = (slices: Slices, n: number) => nearest(slices, n, 1, true);
+const isPainted = ({ computed }: Keyframe): boolean => !computed;
+export const paintedBefore = (slices: Slices, n: number) => nearest(slices, n, -1, isPainted);
+export const paintedAfter = (slices: Slices, n: number) => nearest(slices, n, 1, isPainted);
 
 /** Fills the slices between two, by the shapes on both. */
 function fill(slices: Slices, from: number, to: number, width: number, height: number): void {
@@ -98,7 +107,7 @@ export function painted(
   slices.set(n, { frame: n, shape, attributes });
   const isNew = n < first || n > last;
   const join = (way: 1 | -1) => {
-    let to = nearest(slices, n, way, false);
+    let to = nearest(slices, n, way);
     // In the middle of the label, an empty slice was emptied on purpose.
     if (to === null || (!isNew && to !== n + way)) return;
     // Up to what somebody drew, or to what was followed, which only needs a way to here.
@@ -115,7 +124,7 @@ export function without(track: Track, n: number, count: number): Track | null {
   const slices = slicesOf(track, count);
   slices.delete(n);
   // What was worked out from this slice alone has nothing to stand on any more.
-  if (![...slices.values()].some((k) => !k.computed)) return null;
+  if (![...slices.values()].some(standsAlone)) return null;
   return trackOf(slices);
 }
 
@@ -128,7 +137,7 @@ export function unpainted(
 ): Track | null {
   const slices = slicesOf(track, count);
   if (!slices.has(n) || slices.get(n)!.computed) return null;
-  const [before, after] = [paintedBefore(slices, n), paintedAfter(slices, n)];
+  const [before, after] = [nearest(slices, n, -1, standsAlone), nearest(slices, n, 1, standsAlone)];
   slices.delete(n);
   if (before !== null && after !== null) fill(slices, before, after, width, height);
   else
@@ -160,7 +169,7 @@ export function withFollowed(
   const slices = slicesOf(track, count);
   for (const [frame, shape] of found) {
     const now = slices.get(frame);
-    if (now && !now.computed) continue;
+    if (now && standsAlone(now)) continue;
     if (shape)
       slices.set(frame, {
         frame,

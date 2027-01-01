@@ -45,6 +45,7 @@ export function Details({
   const shape = shapeAt(label.data, frame);
   const volume = volumeOf(label, viewer.header);
   const drawn = [...slices.values()].filter((k) => !k.computed).length;
+  const isOfModel = [...slices.values()].some((k) => k.computed === "model");
   const numbers = [...slices.keys()];
   const [first, last] = [Math.min(...numbers) + 1, Math.max(...numbers) + 1];
   const made = slices.get(frame)?.computed;
@@ -53,11 +54,13 @@ export function Details({
     ? "Not on this slice"
     : made === "filled" && before !== null && after !== null
       ? `Filled in between slices ${before + 1} and ${after + 1}`
-      : made
-        ? "Followed here from what was drawn. Correct it if it is wrong"
-        : isFilled(label.data)
-          ? "Drawn on this slice"
-          : "";
+      : made === "model"
+        ? "A model made this slice. Correct it if it is wrong"
+        : made
+          ? "Followed here from what was drawn. Correct it if it is wrong"
+          : isFilled(label.data)
+            ? "Drawn on this slice"
+            : "";
   return (
     <>
       <div className="num space-y-0.5 text-caption text-ink-3">
@@ -69,7 +72,11 @@ export function Details({
         </p>
         <p>
           {first === last ? `Slice ${first}` : `Slices ${first} to ${last}`}
-          {isFilled(label.data) && first !== last && `, drawn on ${drawn} of ${slices.size}`}
+          {isFilled(label.data) &&
+            first !== last &&
+            (isOfModel
+              ? `, made by a model${drawn ? ` and drawn on ${drawn} of ${slices.size}` : ""}`
+              : `, drawn on ${drawn} of ${slices.size}`)}
         </p>
         {shape && (
           <Uptake kind={label.kind} shape={shape} n={frame} viewer={viewer} beside={beside} />

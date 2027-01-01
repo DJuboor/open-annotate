@@ -8,7 +8,7 @@ import type { EditorSession } from "../session";
 import { isTrack, type Label, type Track } from "../types";
 import { columnsOf, stackOf } from "./cut";
 import { spacingOf } from "./planes";
-import { isArea, isFilled, type Slices, withFollowed } from "./stack";
+import { isArea, isFilled, type Slices, standsAlone, withFollowed } from "./stack";
 import type { Viewer } from "./viewer";
 import type { Columns } from "./walk";
 import type { Order } from "./walk.worker";
@@ -39,13 +39,15 @@ function ask(order: Order): Promise<Columns | null> {
 type Span = { from: number; to: number } | { from: number; way: 1 | -1 };
 
 /**
- * What can be followed: beyond what somebody painted, and between two slices that are far apart.
+ * What can be followed: beyond what somebody painted or a model made, and between two slices that
+ * are far apart.
  *
  * @param around Only what this slice changes, where it was followed before.
  * @param isBeyond That slice is past where it ended, so it goes on from there.
  */
 export function spansOf(slices: Slices, around?: number, isBeyond = false): Span[] {
-  const painted = [...slices.keys()].filter((n) => !slices.get(n)!.computed).sort((a, b) => a - b);
+  const painted = [...slices].filter(([, k]) => standsAlone(k)).map(([n]) => n); // biome-ignore format: a list
+  painted.sort((a, b) => a - b);
   const [first, last] = [painted[0], painted.at(-1)];
   if (first === undefined || last === undefined) return [];
   const spans: Span[] = [];

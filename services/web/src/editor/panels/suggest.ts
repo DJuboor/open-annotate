@@ -73,6 +73,8 @@ export function offersFor(
       if (task === "classify" && !questions.some((q) => q.type !== "rubric")) return [];
       // One that waits for clicks belongs to Smart select.
       if (task === "segment" && interactive) return [];
+      // Finding organs takes longer than somebody waits. It runs over the project before.
+      if (modality === "volume" && able.classes?.length && !interactive) return [];
       const reads = model.kind === "openai" && (task === "detect" || task === "classify");
       const words =
         task === "chat"

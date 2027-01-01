@@ -4264,6 +4264,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/scan-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Scan
+         * @description Let a model get ready for clicks in the scan of an open task.
+         *
+         *     This can take some seconds. The model forgets the scan when nobody uses it for a while.
+         */
+        post: operations["open_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/scan-sessions/{session_id}/marks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Point In Scan
+         * @description Say that a place belongs to the thing, or not. Returns the slices that changed.
+         */
+        post: operations["point_in_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/scan-sessions/{session_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo In Scan
+         * @description Take the last mark back. Returns the slices that changed.
+         */
+        post: operations["undo_in_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/scan-sessions/{session_id}/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Scan
+         * @description Forget all marks, for the next thing in the same scan.
+         */
+        post: operations["clear_scan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tasks/{task_id}/scan-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Close Scan
+         * @description Tell the model that nobody needs the scan any more.
+         */
+        delete: operations["close_scan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{org_id}/example-item": {
         parameters: {
             query?: never;
@@ -6458,6 +6560,12 @@ export interface components {
              * @description How many requests of a run it wants at the same time. null leaves it open: then it gets 8, and 2 when they are about recordings or documents
              */
             at_once?: number | null;
+            /**
+             * Sessions
+             * @description It takes POST /sessions, see above
+             * @default false
+             */
+            sessions?: boolean;
         };
         /**
          * Card
@@ -11547,6 +11655,36 @@ export interface components {
             needs_decision?: boolean;
         };
         /**
+         * Mark
+         * @description What somebody pointed at in a scan.
+         *
+         *     A place is a column, a row and the number of a slice. Columns and rows count pixels of the
+         *     original image from its corner, as in labels, so 0.5 is the middle of the first one. All places
+         *     of a mark lie in one slice, one column or one row, as somebody sees them on a screen.
+         */
+        Mark: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "point" | "box" | "stroke" | "lasso";
+            /**
+             * Places
+             * @description One for a point, two opposite corners of a box, and the line of a stroke or around what a lasso holds
+             */
+            places: [
+                number,
+                number,
+                number
+            ][];
+            /**
+             * Inside
+             * @description It belongs to the thing. Otherwise it does not
+             * @default true
+             */
+            inside?: boolean;
+        };
+        /**
          * MarkedOut
          * @description Something that people marked in a picture, as a box around it.
          */
@@ -12988,6 +13126,17 @@ export interface components {
             tasks: number;
         };
         /**
+         * OpenScan
+         * @description Which model outlines things in this scan.
+         */
+        OpenScan: {
+            /**
+             * Model Connection Id
+             * Format: uuid
+             */
+            model_connection_id: string;
+        };
+        /**
          * OpenWork
          * @description What somebody has open, and who can go on with it.
          */
@@ -13140,6 +13289,29 @@ export interface components {
             a: string | null;
             /** B */
             b: string | null;
+        };
+        /**
+         * Outlined
+         * @description The slices that a mark changed.
+         */
+        Outlined: {
+            /** Slices */
+            slices: components["schemas"]["OutlinedSlice"][];
+        };
+        /**
+         * OutlinedSlice
+         * @description What belongs to the thing on one slice.
+         */
+        OutlinedSlice: {
+            /** Slice */
+            slice: number;
+            /**
+             * Mask
+             * @description As in labels. null when nothing does
+             */
+            mask: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * OverdueBatch
@@ -14045,7 +14217,8 @@ export interface components {
              *       "blind_review": false,
              *       "shown_fields": [],
              *       "answers_from_tags": {},
-             *       "limits": {}
+             *       "limits": {},
+             *       "names": {}
              *     }
              */
             workflow?: components["schemas"]["Workflow"];
@@ -14244,6 +14417,18 @@ export interface components {
              * @description It can learn from what people finish here
              */
             learns: boolean;
+            /**
+             * Knows
+             * @description What it can find, when it has classes of its own. Empty when it knows any
+             */
+            knows: string[];
+            /**
+             * Names
+             * @description Which of those the classes of the project are, by their ids. A class can be several of them, such as the left and the right kidney
+             */
+            names: {
+                [key: string]: string[];
+            };
             /**
              * Takes Words
              * @description It finds things in pictures by words, so they can be tried here. See GET /projects/{project_id}/words/pictures
@@ -16005,6 +16190,17 @@ export interface components {
             reversed?: boolean;
         };
         /**
+         * Session
+         * @description A scan that is open.
+         */
+        Session: {
+            /**
+             * Id
+             * @description Nobody can guess it
+             */
+            id: string;
+        };
+        /**
          * SessionOut
          * @description A browser that is signed in.
          */
@@ -16780,6 +16976,14 @@ export interface components {
              */
             limits?: {
                 [key: string]: number;
+            };
+            /**
+             * Names
+             * @description For a model with classes of its own: what it calls the classes of the project, by their ids, where its names of GET /projects/{project_id}/models are wrong. The project remembers them. No name leaves a class out
+             * @default {}
+             */
+            names?: {
+                [key: string]: string[];
             };
             /**
              * Prioritize
@@ -18341,6 +18545,16 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            /**
+             * Names
+             * @description What a model with classes of its own calls the classes of this project, where its names were corrected: by the id of the model and then of the class. No name means that it does not label this class
+             * @default {}
+             */
+            names?: {
+                [key: string]: {
+                    [key: string]: string[];
+                };
+            };
             /** @description For projects of chats that do not exist yet: people talk with models, and judge the answers. It is decided when a project is made */
             talk?: components["schemas"]["Talk"] | null;
         };
@@ -18865,10 +19079,10 @@ export interface components {
             };
             /**
              * Computed
-             * @description Nobody drew this one. In a scan it was filled in between two slices that somebody drew, or followed from one of them. In a video the object was followed from a keyframe that somebody drew. It counts like the others
+             * @description Nobody drew this one. In a scan it was filled in between two slices that somebody drew, or followed from one of them, or a model made it. In a video the object was followed from a keyframe that somebody drew. It counts like the others
              * @default null
              */
-            computed?: ("filled" | "followed") | null;
+            computed?: ("filled" | "followed" | "model") | null;
         };
         /**
          * Keypoints
@@ -29111,6 +29325,222 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobOut"];
                 };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_scan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenScan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    point_in_scan: {
+        parameters: {
+            query: {
+                model_connection_id: string;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Mark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outlined"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    undo_in_scan: {
+        parameters: {
+            query: {
+                model_connection_id: string;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outlined"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    clear_scan: {
+        parameters: {
+            query: {
+                model_connection_id: string;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_scan: {
+        parameters: {
+            query: {
+                model_connection_id: string;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Something in the request is not valid */
             422: {

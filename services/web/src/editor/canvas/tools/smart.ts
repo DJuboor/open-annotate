@@ -505,7 +505,7 @@ function drawFrame(
 }
 
 /** Where somebody clicked: a plus for "this too", a minus for "not this". */
-function drawPoint(ctx: CanvasRenderingContext2D, [x, y]: Point, inside: boolean): void {
+export function drawPoint(ctx: CanvasRenderingContext2D, [x, y]: Point, inside: boolean): void {
   ctx.beginPath();
   ctx.arc(x, y, 6.5, 0, 7);
   ctx.fillStyle = inside ? ACTIVE : INK;

@@ -42,6 +42,8 @@ export class Viewer {
   readonly screen: Screen;
   readonly slices: Slices;
   readonly presets: Window[];
+  /** Told when somebody clicks in another plane than the slices. See wholeTool.ts. */
+  onPoint: ((place: Place, isOutside: boolean) => void) | null = null;
 
   /**
    * @param labels What is marked already. It is what somebody wants to see first.

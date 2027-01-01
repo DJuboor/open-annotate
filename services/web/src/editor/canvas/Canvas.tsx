@@ -129,6 +129,7 @@ export const usableTools = (board: Board) =>
 function Keys({ board }: { board: Board }) {
   const readOnly = useEditor((s) => s.readOnly);
   const paints = useBoardState(board, (s) => s.tool) === "brush";
+  useBoardState(board, (s) => s.tools); // a new one has a key
   const { draws, stage } = board;
   const arrow = (keys: string, dx: number, dy: number) => {
     const by = (e: KeyboardEvent) => [dx, dy].map((d) => d * (e.shiftKey ? 10 : 1)) as Point;
@@ -316,6 +317,7 @@ export function BoardTools({
   const tool = useBoardState(board, (s) => s.tool);
   const snap = useBoardState(board, (s) => s.snap);
   const brush = useBoardState(board, (s) => s.brush);
+  useBoardState(board, (s) => s.tools); // a new one gets a button
   const pick = (name: ToolName) => {
     board.pickTool(name);
     board.stage.host.focus({ preventScroll: true });

@@ -64,11 +64,18 @@ export function Rail({ viewer, player }: { viewer: Viewer; player: Playback }) {
       ctx.fillStyle = classes.get(l.class_id)?.color ?? "#808080";
       const dim = selected.size > 0 && !selected.has(l.id) ? 0.45 : 1;
       for (const [n, { computed }] of stackOf(l.data as never, count)) {
-        ctx.globalAlpha = (computed ? 0.5 : 1) * dim;
-        const inset = computed ? 1 : 0;
         const top = placeOf(n);
         const tall = Math.max(1, y(top + 1) - y(top));
-        ctx.fillRect(x + inset, y(top), LANE - 1 - 2 * inset, tall);
+        const bar = (from: number, wide: number, strength: number) => {
+          ctx.globalAlpha = strength * dim;
+          ctx.fillRect(x + from, y(top), wide, tall);
+        };
+        // Hollow where a model made it, thin where it was worked out from what somebody drew.
+        if (computed === "model") {
+          bar(0, LANE - 1, 0.3);
+          for (const side of [0, LANE - 2]) bar(side, 1, 1);
+        } else if (computed) bar(1, LANE - 3, 0.5);
+        else bar(0, LANE - 1, 1);
       }
     }
     ctx.globalAlpha = 1;

@@ -217,6 +217,8 @@ export interface BoardState {
   alt: boolean;
   /** How many labels can be pasted. */
   copied: number;
+  /** How many tools there are. Those that need a model come later. */
+  tools: number;
   /** Finds everything that looks like what is selected, where a model can do that. */
   findRest: (() => void) | null;
   /** Where somebody asked for a menu, or tapped last: several labels may lie there. */
@@ -307,6 +309,7 @@ export class Board implements Controls {
       buttons: NO_BUTTONS,
       alt: false,
       copied: clipboard.length,
+      tools: 0,
       findRest: null,
       asked: null,
     }));
@@ -374,6 +377,7 @@ export class Board implements Controls {
   addTool(name: ToolName, tool: Tool): void {
     const { readOnly, workspace } = this.session.state;
     this.tools.set(name, tool);
+    this.store.setState({ tools: this.tools.size });
     const wasUsed = used?.project === workspace.project.id && used.tool === name;
     if (wasUsed && !readOnly && this.session.stage === "annotate") this.pickTool(name);
   }
@@ -596,7 +600,7 @@ export class Board implements Controls {
 
   /** Makes labels that a model found, in one step to undo. Checked are those a person looked at. */
   suggest(
-    found: readonly { kind: ShapeKind; data: ShapeData; score: number }[],
+    found: readonly { kind: ShapeKind; data: ShapeData; score: number | null }[],
     owner: ObjectClass,
     isChecked: boolean,
   ): string[] {

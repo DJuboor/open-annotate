@@ -79,3 +79,14 @@ test("files that leave out what stays the same are read as they are meant", () =
   expect([...slicesOf(track, COUNT).keys()]).toEqual([2, 3, 4, 9, 10]);
   expect(areas(trackOf(slicesOf(track, COUNT))!)).toEqual(areas(track));
 });
+
+test("slices that a model made stay when others are drawn, emptied or forgotten", () => {
+  const keyframes = [4, 5, 6, 7, 8].map((frame) => ({ frame, shape: square(12), computed: "model" as const })); // biome-ignore format: one line
+  const track = { keyframes, end_frame: 8 };
+  const corrected = paint(track, 6, 20);
+  expect(how(corrected)).toEqual({ 4: "model", 5: "model", 6: "painted", 7: "model", 8: "model" });
+  expect(how(paint(track, 11, 12))).toMatchObject({ 8: "model", 9: "filled", 10: "filled" });
+  expect(how(without(corrected, 6, COUNT)!)).toEqual({ 4: "model", 5: "model", 7: "model", 8: "model" }); // biome-ignore format: one line
+  const found = new Map([7, 8, 9].map((n) => [n, square(4)]));
+  expect(how(withFollowed(track, found, COUNT)!)).toMatchObject({ 7: "model", 8: "model", 9: "followed" }); // biome-ignore format: one line
+});

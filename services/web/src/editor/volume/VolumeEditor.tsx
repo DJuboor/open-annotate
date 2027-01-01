@@ -51,6 +51,8 @@ import { noteOf, onSlice } from "./projection";
 import { Rail } from "./Rail";
 import { SolidPane, useSolids } from "./SolidPane";
 import { Viewer } from "./viewer";
+import { WholeSelect } from "./WholeSelect";
+import { WholeTool } from "./wholeTool";
 
 const PICTURE: BoardOptions = { straight: true };
 const STACK: BoardOptions = { straight: true, hasSlices: true, dragsSelected: true };
@@ -165,7 +167,7 @@ function Editor({ volume }: { volume: Volume }) {
           };
     const show = (n: number) => {
       // What smart select looks for is on the slice that was on the screen.
-      if (board.state.tool === "smart" && board.tool.busy) {
+      if (board.state.tool === "smart" && board.tool.busy && !(board.tool instanceof WholeTool)) {
         void board.tool.settle?.();
         board.tool.cancel();
       }
@@ -345,7 +347,13 @@ function Editor({ volume }: { volume: Volume }) {
               <WithActs parts={kind === "stack" ? parts : null}>
                 {(acts) => <FloatingBar board={board} acts={acts} onRight={onRight} />}
               </WithActs>
-              <SmartSlice board={board} scan={scan} beside={beside} id={item.id} />
+              {kind === "stack" ? (
+                <WholeSelect board={board} {...scan}>
+                  <SmartSlice board={board} scan={scan} beside={beside} id={item.id} />
+                </WholeSelect>
+              ) : (
+                <SmartSlice board={board} scan={scan} beside={beside} id={item.id} />
+              )}
               {player && <Loading player={player} />}
               {parts && kind === "stack" && (
                 <SliceKeys
