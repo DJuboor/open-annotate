@@ -17,6 +17,8 @@ from openannotate_server.models import (
     Dataset,
     Item,
     Job,
+    OntologyVersion,
+    Project,
     Report,
     Task,
     new_id,
@@ -413,7 +415,8 @@ async def test_three_people_label_the_same_items(world: World):
     pairs = {tuple(sorted(names)): p for names, p in pairs.items()}
     assert pairs["Ann", "Ben"]["agreement"] == 1 and pairs["Ann", "Ben"]["item_count"] == 2
     assert pairs["Ann", "Cy"]["agreement"] == pytest.approx(0.5)
-    assert pairs["Ann", "Cy"]["kappa"] == pytest.approx(0)
+    kappas = {row["class_id"]: row["kappa"] for row in pairs["Ann", "Cy"]["by_class"]}
+    assert kappas["blurry"] == pytest.approx(0), "no no, no yes"
 
     stats = await boss.get(f"/projects/{project.id}/stats")
     agreement = {p["user"]["name"]: p["agreement"] for p in stats["people"]}
@@ -481,6 +484,89 @@ async def test_criteria_of_their_own_count_together(world: World):
     [row] = (await boss.get(f"/projects/{project.id}/quality"))["classes"]
     assert row["agreement"] == pytest.approx(3 / 5)
     assert row["alpha"] is not None and 0 < row["alpha"] < 1
+
+
+async def test_ticking_nothing_is_an_answer_where_it_was_asked(world: World):
+    """Given four texts and two people, who name topics, of which "Threat" has a second question.
+
+    On the first text only Ann ticks a threat and how bad it is. Ben was not asked the second
+    question. On the others nobody ticks anything, and once Ben did that before the question came.
+    """
+    options = [{"id": i, "name": i.title()} for i in ("threat", "insult")]
+    topics = {"id": "topics", "title": "Topics", "type": "multiselect", "options": options}
+    how = {"id": "how", "title": "How", "type": "multiselect", "options": options}
+    how |= {"show_if": {"field": "topics", "any_of": ["threat"]}}
+    schema = {"questions": [topics, how]}
+    ann, ben = await world.person("annotator", "Ann"), await world.person("annotator", "Ben")
+    boss = await world.person("manager", "Boss")
+    texts = tuple({"text": f"Text {n}"} for n in range(4))
+    project = await world.project(ann, ben, contents=texts, schema=schema, labels_per_item=2)
+    for n in range(4):
+        said = [answer(["threat"], "topics"), answer(["insult"], "how")] if n == 0 else []
+        await label(ann, project, *said)
+        await label(ben, project)
+    found = await boss.get(f"/projects/{project.id}/quality")
+    rows = {row["class_id"]: row for row in found["classes"]}
+    assert rows["topics"]["item_count"] == 4 and rows["topics"]["people"] == 2
+    assert rows["topics"]["agreement"] == pytest.approx(3 / 4)
+    assert rows["topics"]["alpha"] == pytest.approx(0), "one yes of eight, which nobody shared"
+    assert rows["how"]["alpha"] is None, "only Ann was asked"
+
+    # The question about topics came after the first version, and after all of this work.
+    async with session() as db:
+        first = await db.get_one(OntologyVersion, project.ontology_version_id)
+        second = OntologyVersion(
+            ontology_id=first.ontology_id, version=2, label_schema=first.label_schema
+        )
+        first.label_schema = {"questions": []}
+        db.add(second)
+        await db.flush()
+        await db.execute(
+            update(Project).where(Project.id == project.id).values(ontology_version_id=second.id)
+        )
+        await db.commit()
+    await reports.outdate(project.id, "quality")
+    found = await boss.get(f"/projects/{project.id}/quality")
+    assert found["classes"][0]["alpha"] is None, "nobody saw it, and Ann alone answered it"
+
+
+async def test_people_who_are_asked_because_others_disagree_do_not_count(world: World):
+    """Given two images, one on which Ann and Ben disagree, so that two more people are asked.
+
+    Everybody else agrees with Ann. The number stays what the first two gave, whatever is settled.
+    """
+    people = [await world.person("annotator", name) for name in ("Ann", "Ben", "Cy", "Dee")]
+    boss = await world.person("manager", "Boss")
+    settings = {"labels_per_item": 2, "ask_more": 2, "min_agreement": 0.4, "review_percent": 0}
+    project = await world.project(*people, images=2, **settings)
+    for n in range(2):
+        for person, is_blurry in zip(people[:2], (True, n == 1), strict=True):
+            await label(person, project, answer(is_blurry))
+    for person in people[2:]:
+        await label(person, project, answer(True))
+    found = await boss.get(f"/projects/{project.id}/quality")
+    assert found["compared_items"] == 2 and found["agreement"] == 0.5
+    assert found["classes"][0]["people"] == 2
+    assert [p["item_count"] for p in found["pairs"]] == [2]
+
+
+async def test_agreement_says_who_saw_suggestions(world: World):
+    """Given three images, one with a suggestion that both people start from and accept."""
+    ann, ben = await world.person("annotator", "Ann"), await world.person("annotator", "Ben")
+    boss = await world.person("manager", "Boss")
+    project = await world.project(ann, ben, images=3, labels_per_item=2)
+    (first, *_) = await tasks_of(project)
+    await suggest(project, first.id, box(5))
+    for person, x in ((ann, 5), (ben, 300)):
+        for _ in range(3):
+            space = await person.post(f"/projects/{project.id}/next", {})
+            is_first = space["task"]["id"] == str(first.id)
+            body = {"base_version": space["work"]["version"], "active_ms": 0}
+            body |= {"upserts": [] if is_first else [box(x)]}
+            await person.post(f"/tasks/{space['task']['id']}/submit", body)
+    found = await boss.get(f"/projects/{project.id}/quality")
+    assert found["agreement"] == pytest.approx(1 / 3) and found["suggested_items"] == 1
+    assert found["suggestions"]["item_count"] == 2 and found["suggestions"]["agreement"] == 0
 
 
 async def test_gold_results_and_scoring_again(world: World):

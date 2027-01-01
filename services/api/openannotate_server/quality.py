@@ -8,15 +8,25 @@ import asyncio
 import uuid
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable, Collection, Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from datetime import datetime
 from itertools import islice
 from typing import Any
 
-from sqlalchemy import ColumnElement, Row, func, literal, select, text
+from sqlalchemy import ColumnElement, Row, exists, func, literal, null, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from openannotate_server.agreement import Agreement, Comparer, Tally, against_gold, among
+from openannotate_server.agreement import (
+    Agreement,
+    Asked,
+    Comparer,
+    Tally,
+    against_gold,
+    among,
+)
+from openannotate_server.checks import SchemaChecker
 from openannotate_server.db import session
 from openannotate_server.evaluation import Evaluator
 from openannotate_server.labels import LabelSchema
@@ -28,6 +38,7 @@ from openannotate_server.models import (
     Project,
     Report,
     Stage,
+    Submission,
     Task,
     TaskState,
 )
@@ -35,9 +46,10 @@ from openannotate_server.poses import in_world
 from openannotate_server.progress import progress_of
 from openannotate_server.queue import Running, handler
 from openannotate_server.reports import Progress, computes
-from openannotate_server.suggestions import somebody_saw_suggestions
+from openannotate_server.shown import asked_since, nothing_ticked
+from openannotate_server.suggestions import began_with_suggestions, somebody_saw_suggestions
 from openannotate_server.tasklist import shuffled
-from openannotate_server.work import checker_for
+from openannotate_server.work import checker_for, workflow_of
 
 # With these, the mean of a score is known to about half a percent.
 COMPARED_PAIRS = 60_000  # pairs of people, so fewer tasks when many people label each
@@ -124,24 +136,170 @@ async def agreement_in(
 @computes("quality")
 async def quality_report(report: Report, progress: Progress) -> dict[str, Any]:
     """Compare people who labeled the same items."""
-    project_id = report.project_id
-    assert project_id is not None
-    scored = _scored([project_id])
+    assert report.project_id is not None
     async with session() as db:
-        schema = await _schema_of(db, project_id)
-        totals = select(func.count(), func.avg(Task.agreement), func.max(Task.labels_wanted))
-        count, mean, people = (await db.execute(totals.where(*scored))).one()
-        people = max(people or 2, 2)
-        limit = max(COMPARED_PAIRS // (people * (people - 1) // 2), 1)
-        sample = select(Task.id, Task.annotation_count, Task.labels_wanted).where(*scored)
-        tasks = (await db.execute(sample.order_by(shuffled()).limit(limit))).all()
-    tally, done = Tally(schema), 0
+        reader = await Reader.of(db, report.project_id)
+        count, tasks = await compared_tasks(db, report.project_id)
+    tally, done = Tally(reader.checker.schema), 0
     for chunk in chunks(tasks, lambda t: t.annotation_count * t.labels_wanted):
-        await asyncio.to_thread(_tally_all, tally, await _label_sets([t.id for t in chunk]))
+        async with session() as db:
+            opinions = await reader.read(db, [t.id for t in chunk])
+        await asyncio.to_thread(_tally_all, tally, opinions)
         done += len(chunk)
         await progress(done / len(tasks), f"{done:,} of {len(tasks):,} tasks compared")
     found = await asyncio.to_thread(tally.result)
-    return found | {"agreement": mean, "compared": count, "sampled": len(tasks)}
+    return found | {"compared": count, "sampled": len(tasks)}
+
+
+async def compared_tasks(
+    db: AsyncSession, project_id: uuid.UUID, until: datetime | None = None
+) -> tuple[int, Sequence[Row[Any]]]:
+    """Return how many tasks several people labeled, and those that the report looks at.
+
+    Args:
+        db: A session.
+        project_id: The project.
+        until: Leave out tasks for which somebody handed in work after this.
+    """
+    scored = _scored([project_id])
+    if until:
+        later = exists().where(
+            Assignment.task_id == Task.id,
+            Assignment.stage == Stage.ANNOTATE,
+            Assignment.submitted_at > until,
+        )
+        scored.append(~later)
+    totals = select(func.count(), func.max(Task.labels_wanted)).where(*scored)
+    count, people = (await db.execute(totals)).one()
+    people = max(people or 2, 2)
+    limit = max(COMPARED_PAIRS // (people * (people - 1) // 2), 1)
+    sample = select(Task.id, Task.annotation_count, Task.labels_wanted).where(*scored)
+    return count, (await db.execute(sample.order_by(shuffled()).limit(limit))).all()
+
+
+@dataclass
+class Opinion:
+    """What one person said about an item."""
+
+    user_id: str
+    labels: Sequence[Any]
+    nothing_ticked: list[Asked]
+    saw_suggestions: bool  # whether they started from what a model suggested
+    submitted_at: datetime | None
+
+
+@dataclass
+class Compared:
+    """An item that several people labeled, each on their own."""
+
+    key: str
+    size: tuple[float, ...]
+    opinions: list[Opinion]
+
+
+@dataclass
+class Reader:
+    """Reads what people said about tasks, as it counts for agreement."""
+
+    checker: SchemaChecker
+    people: int  # who label each item, before more are asked because these disagree
+    since: dict[str, datetime]
+
+    @classmethod
+    async def of(cls, db: AsyncSession, project_id: uuid.UUID) -> "Reader":
+        """Return the one of a project."""
+        project = await db.get_one(Project, project_id)
+        return cls(
+            await checker_for(db, project),
+            workflow_of(project).labels_per_item,
+            await asked_since(db, project.ontology_version_id),
+        )
+
+    async def read(self, db: AsyncSession, task_ids: Sequence[uuid.UUID]) -> list[Compared]:
+        """Return the tasks that two people or more labeled.
+
+        Whoever was asked because the first ones disagree does not count. They see only the
+        hardest items, and with them the number would rise without better work.
+        """
+        were_asked = select(Submission.task_id).where(
+            Submission.task_id.in_(task_ids), Submission.action == "ask_more"
+        )
+        more = set((await db.scalars(were_asked)).all())
+        attempts = select(
+            Assignment.id,
+            Assignment.task_id,
+            Assignment.user_id,
+            Assignment.origin,
+            Assignment.submitted_at,
+            began_with_suggestions(Assignment).label("saw_suggestions"),
+        ).where(
+            Assignment.task_id.in_(task_ids),
+            Assignment.stage == Stage.ANNOTATE,
+            Assignment.state == AssignmentState.SUBMITTED,
+        )
+        by_task: dict[uuid.UUID, list[Row[Any]]] = defaultdict(list)
+        for a in await db.execute(attempts.order_by(Assignment.id)):
+            if a.task_id not in more or len(by_task[a.task_id]) < self.people:
+                by_task[a.task_id].append(a)
+        by_task = {task_id: some for task_id, some in by_task.items() if len(some) > 1}
+        labels = await labels_by_set(db, [a.id for some in by_task.values() for a in some])
+        items = await self._items(db, list(by_task))
+        return [
+            Compared(
+                items[task_id].key,
+                tuple(items[task_id][2:-1]),
+                [
+                    Opinion(
+                        str(a.user_id),
+                        said := labels.get(a.id, []),
+                        nothing_ticked(
+                            self.checker,
+                            said,
+                            items[task_id].content,
+                            self.since,
+                            a.submitted_at,
+                            is_from_file=a.origin is not None,
+                        ),
+                        a.saw_suggestions,
+                        a.submitted_at,
+                    )
+                    for a in some
+                ],
+            )
+            for task_id, some in by_task.items()
+        ]
+
+    async def _items(
+        self, db: AsyncSession, task_ids: Sequence[uuid.UUID]
+    ) -> dict[uuid.UUID, Row[Any]]:
+        """Return the name, the size and the content of items, which only some questions need."""
+        needs_content = any(
+            q.type == "multiselect" and not q.required and q.scope != "item"
+            for q in self.checker.schema.questions
+        )
+        size = (Item.width, Item.height, Item.duration_ms, Item.frame_count, Item.page_count)
+        query = (
+            select(
+                Task.id,
+                Item.key,
+                *(func.coalesce(column, 0) for column in size),
+                func.coalesce(func.pg_column_size(Item.content), 0),
+                (Item.content if needs_content else null()).label("content"),
+            )
+            .join(Item, Item.id == Task.item_id)
+            .where(Task.id.in_(task_ids))
+        )
+        return {row.id: row for row in await db.execute(query)}
+
+
+def _tally_all(tally: Tally, items: Iterable[Compared]) -> None:
+    for item in items:
+        tally.add(
+            {o.user_id: o.labels for o in item.opinions},
+            nothing_ticked={o.user_id: o.nothing_ticked for o in item.opinions},
+            size=item.size,
+            saw_suggestions=any(o.saw_suggestions for o in item.opinions),
+        )
 
 
 async def _label_sets(task_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, dict[str, list[Any]]]:
@@ -160,12 +318,6 @@ async def _label_sets(task_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, dict[str
     for a in rows:
         found[a.task_id][str(a.user_id)] = labels.get(a.id, [])
     return found
-
-
-def _tally_all(tally: Tally, tasks: dict[uuid.UUID, dict[str, list[Any]]]) -> None:
-    for sets in tasks.values():
-        if len(sets) > 1:
-            tally.add(sets)
 
 
 # --- What was labeled --------------------------------------------------------------------

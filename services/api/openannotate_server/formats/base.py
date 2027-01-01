@@ -179,6 +179,8 @@ class ExportInfo:
     canary: str | None = None
     has_tags: bool = False  # whether any item of the project has a tag
     talk: dict[str, Any] | None = None  # how people talked with models, without their ids
+    # When questions were added to the label schema, apart from those of its first version.
+    asked_since: dict[str, datetime] = field(default_factory=dict)
 
 
 # --- Writing -----------------------------------------------------------------------------

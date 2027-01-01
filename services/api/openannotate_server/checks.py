@@ -235,6 +235,25 @@ class SchemaChecker:
                 problems.append(Missing(None, _path(q, target), f"Give a reason for “{q.title}”"))
         return problems
 
+    def nothing_ticked(
+        self, labels: Iterable[Label], content: dict[str, Any] | None
+    ) -> list[tuple[str, str | None]]:
+        """Return the questions with several options that somebody saw and left empty.
+
+        That is an answer as well: none of these. No label says so, which is why this has to ask
+        what was shown. Where an answer is required, an empty one means that nobody asked.
+        """
+        answers = {
+            (x.class_id, x.data.get("target")): x.data for x in labels if x.kind == Kind.ANSWER
+        }
+        return [
+            (q.id, target)
+            for q, target in self._asked(answers, content)
+            if q.type == "multiselect"
+            and not q.required
+            and is_empty((answers.get((q.id, target)) or {}).get("value"))
+        ]
+
     def unanswered(self, labels: Iterable[Label], content: dict[str, Any] | None) -> set[str]:
         """Return the questions that need an answer and have none, for one part or for the item.
 

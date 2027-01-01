@@ -19,6 +19,7 @@ from typing import Any
 
 import xlsxwriter
 
+from openannotate_server.checks import SchemaChecker
 from openannotate_server.formats.answer_tables import (
     ANSWERS,
     LEGEND,
@@ -41,6 +42,7 @@ from openannotate_server.geometry import bounds_of
 from openannotate_server.labels import Attribute, Kind, Modality, ObjectClass, Question
 from openannotate_server.response_order import letters_of
 from openannotate_server.series import own_time
+from openannotate_server.shown import nothing_ticked
 
 _MOST_ROWS = 1_048_576  # of a sheet, with the names of the columns
 _MOST_CHARACTERS = 32_767  # of a cell, as UTF-16 counts them
@@ -478,6 +480,7 @@ class _Tables:
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive = archive
         self._options = {q.id: unique_names(q.options) for q in info.schema.questions}
+        self._checker, self._since = SchemaChecker(info.schema), info.asked_since
         self._votes = {q.id: named for q in info.schema.questions if (named := self._possible(q))}
         self._vote_files: dict[str, set[str]] = defaultdict(set)  # by question
         self._shared: set[str] = set()  # questions that several people answered about one thing
@@ -526,11 +529,25 @@ class _Tables:
         return dict(self._options[question.id])
 
     def _add_votes(self, record: Record, texts: dict[str | None, str]) -> None:
-        """Count what the people who labeled an item answered. Reviewers do not vote."""
+        """Count what the people who labeled an item answered. Reviewers do not vote.
+
+        Whoever saw all options and ticked none has answered too, with none of them.
+        """
         given: dict[tuple[str, str | None], list[Any]] = defaultdict(list)
         for one in record.everybody:
-            if one.stage != "annotate":
+            if one.stage != "annotate" or one.is_skipped:
                 continue
+            content = (record.item.content or {}) | ({"turns": one.turns} if one.turns else {})
+            at = datetime.fromisoformat(one.submitted_at) if one.submitted_at else None
+            for asked in nothing_ticked(
+                self._checker,
+                one.labels,
+                content,
+                self._since,
+                at,
+                is_from_file=one.origin is not None,
+            ):
+                given[asked].append([])
             for label in one.labels:
                 value = label.data.get("value") if label.kind is Kind.ANSWER else None
                 if value not in (None, [], "") and label.class_id in self._votes:
@@ -626,7 +643,8 @@ register(
             "model called a in that turn answered.\n\n"
             "Where several people answered the same question, train_votes.csv has a row for every\n"
             "text or file with how many people answered, how many gave each answer, and their\n"
-            "share, to train on as soft labels. Reviewers are not counted:\n\n"
+            "share, to train on as soft labels. People who saw several options and ticked none\n"
+            "count too. Reviewers do not:\n\n"
             '    votes = pandas.read_csv("sentiment/train_votes.csv")\n'
             '    soft = votes.filter(regex="^share: ")'
         ),

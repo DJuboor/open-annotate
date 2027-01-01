@@ -2,7 +2,7 @@
 
 import math
 import time
-from itertools import pairwise, permutations
+from itertools import permutations
 
 import numpy as np
 import pytest
@@ -12,12 +12,11 @@ from openannotate_server.agreement import (
     Tally,
     against_gold,
     among,
-    cohen_kappa,
     compare,
-    krippendorff_alpha,
     rubric_scores,
     rubrics_of,
 )
+from openannotate_server.chance import krippendorff_alpha
 from openannotate_server.geometry import encode, text_of
 from openannotate_server.labels import LabelSchema
 from openannotate_server.similarity import assign
@@ -558,45 +557,6 @@ def _rectangle(x, y, w, h, height, width):
     return {"size": [height, width], "counts": text_of([*runs, height * width - sum(runs)])}
 
 
-# --- Beyond chance -----------------------------------------------------------------------
-
-# Krippendorff, "Computing Krippendorff's Alpha-Reliability" (2011): 4 coders, 12 units.
-CODERS = [
-    "1 2 3 3 2 1 4 1 2 . . .",
-    "1 2 3 3 2 2 4 1 2 5 . 3",
-    ". 3 3 3 2 3 4 2 2 5 1 .",
-    "1 2 3 3 2 4 4 1 2 5 1 .",
-]
-UNITS = [
-    [int(v) for v in unit if v != "."] for unit in zip(*(c.split() for c in CODERS), strict=True)
-]
-
-
-@pytest.mark.parametrize(
-    ("level", "published"), [("nominal", 0.743), ("ordinal", 0.815), ("interval", 0.849)]
-)
-def test_krippendorffs_alpha_gives_the_published_values(level, published):
-    assert krippendorff_alpha(UNITS, level) == pytest.approx(published, abs=0.0005)
-
-
-def test_alpha_needs_something_to_measure_against():
-    assert krippendorff_alpha([[1], [2]], "nominal") is None
-    assert krippendorff_alpha([[1, 1], [1, 1]], "interval") is None
-
-
-def test_cohens_kappa_gives_the_published_value():
-    """The grant example of Cohen's kappa: 20 both yes, 5 only A, 10 only B, 15 both no = 0.4."""
-    a = [True] * 25 + [False] * 25
-    b = [True] * 20 + [False] * 5 + [True] * 10 + [False] * 15
-    assert cohen_kappa(a, b) == pytest.approx(0.4)
-    assert cohen_kappa([1, 1], [1, 1]) is None
-
-
-def test_weighted_kappa_forgives_near_misses():
-    """Ratings 1 2 3 and 1 2 2: squares 1/3 apart, 2/3 + 2/9 + 1/9 by chance, so 1 - 1/3."""
-    assert cohen_kappa([1, 2, 3], [1, 2, 2], ordinal=True) == pytest.approx(1 - (1 / 3) / 1)
-
-
 # --- Rubrics and tallies -----------------------------------------------------------------
 
 RUBRIC = LabelSchema.model_validate(
@@ -648,8 +608,8 @@ def test_a_tally_reports_criteria_rubrics_pairs_and_people():
     (pair,) = found["pairs"]
     assert (pair["a"], pair["b"], pair["item_count"]) == ("ann", "ben", 2)
     assert pair["agreement"] == pytest.approx((1 + 2 / 3) / 2)
-    # Tone has a kappa of 1, "correct" one of 0, and "harmful" none.
-    assert pair["kappa"] == pytest.approx(0.5)
+    kappas = {row["class_id"]: row["kappa"] for row in pair["by_class"]}
+    assert kappas == {"correct": 0, "tone": 1, "harmful": None}, "one for each, and no mean"
     assert found["people"] == {"ann": pair["agreement"], "ben": pair["agreement"]}
 
 
@@ -663,17 +623,225 @@ def test_questions_with_the_same_title_are_told_apart_by_their_heading():
     assert names == ["Helpful: why?", "Truthful: why?", "Tone"]
 
 
-def test_the_alpha_of_a_class_is_about_its_presence():
+def test_whether_there_is_one_at_all_has_an_alpha_of_its_own():
     """Three people, four images. The numbers equal alpha over yes and no for every image."""
     tally, used = Tally(OBJECTS), [(1, 1, 1), (0, 0, 0), (1, 0, 1), (0, 0, 0)]
     for item in used:
         people = zip(("ann", "ben", "cy"), item, strict=True)
         tally.add({p: [box(0)] if has else [] for p, has in people})
     row = next(r for r in tally.result()["classes"] if r["class_id"] == "thing")
-    assert row["alpha"] == pytest.approx(krippendorff_alpha(used, "nominal"))
+    assert row["presence"]["value"] == pytest.approx(krippendorff_alpha(used, "nominal"))
     assert row["item_count"] == 2, "images where nobody saw one say nothing about its outline"
     assert row["agreement"] == pytest.approx((3 + 1 + 0) / 6)
-    pairs = {(p["a"], p["b"]): p["kappa"] for p in tally.result()["pairs"]}
-    columns = {"ann": [1, 0, 1, 0], "ben": [1, 0, 0, 0], "cy": [1, 0, 1, 0]}
-    for a, b in [*pairwise(columns), ("ann", "cy")]:
-        assert pairs[a, b] == pytest.approx(cohen_kappa(columns[a], columns[b]))
+
+
+# --- More than luck ----------------------------------------------------------------------
+
+
+def _row(tally, class_id="q"):
+    return next(r for r in tally.result()["classes"] if r["class_id"] == class_id)
+
+
+def _boxes(*pairs):
+    """Return a tally of images in which Ann and Ben each drew these boxes."""
+    tally = Tally(OBJECTS)
+    for ann, ben in pairs:
+        tally.add({"ann": ann, "ben": ben}, size=(640, 480))
+    return tally
+
+
+def test_one_question_has_a_number_beyond_chance_with_a_range():
+    """Given 200 yes/no answers that are right 90% of the time, two people agree on about 82%.
+
+    Guessing would give half of that. Ten of these questions are too few to say anything.
+    """
+    random = np.random.default_rng(3)
+    few, many = Tally(asking(type="boolean")), Tally(asking(type="boolean"))
+    for n in range(200):
+        truth = random.random() < 0.5
+        said = {p: [answer(bool(truth ^ (random.random() < 0.1)))] for p in ("ann", "ben")}
+        many.add(said)
+        if n < 10:
+            few.add(said)
+    whole = many.result()["beyond_chance"]
+    assert whole["coefficient"] == "krippendorff_alpha" and whole["level"] == "nominal"
+    assert 0.5 < whole["low"] < whole["value"] < whole["high"] < 0.8
+    assert whole["by_chance"] == pytest.approx(0.5, abs=0.03)
+    few = few.result()["beyond_chance"]
+    assert few["high"] - few["low"] > 0.2 and few["more_items"] >= 20
+    assert whole["more_items"] is None or whole["more_items"] < 100
+
+
+def test_boxes_that_never_overlap_are_not_perfect():
+    """Given 20 images with a box of each person at another place, and 20 without any.
+
+    Both always agree whether there is one, which has its own number. About the boxes they agree
+    no more than people who draw them anywhere.
+    """
+    apart = [([box(20 * n)], [box(20 * n + 300)]) for n in range(20)]
+    row = _row(_boxes(*apart, *[([], [])] * 20), "thing")
+    assert row["agreement"] == 0 and row["presence"]["value"] == 1
+    assert row["alpha"] == pytest.approx(0, abs=0.1) and row["low"] <= 0 <= row["high"]
+    assert (row["coefficient"], row["level"]) == ("distance_alpha", None)
+
+
+def test_boxes_in_the_middle_of_every_image_agree_by_luck():
+    """Given an object that is always at about the same place, a large overlap says little."""
+    random = np.random.default_rng(5)
+
+    def near_the_middle():
+        x, y, w, h = random.normal([300, 200, 100, 100], 8)
+        return [box(x, y, w, h)]
+
+    row = _row(_boxes(*[(near_the_middle(), near_the_middle()) for _ in range(60)]), "thing")
+    assert row["agreement"] > 0.6 and row["by_chance"] > 0.6
+    assert row["low"] < 0 < row["high"]
+
+
+def test_ticking_nothing_is_an_answer():
+    """Given ten items: twice both tick the same, four times only Ann ticks something, and four
+    times nobody does. Of 2 * 10 * 2 yes and no there are 8 yes, and they differ four times."""
+    options = [{"id": "a", "name": "A"}, {"id": "b", "name": "B"}]
+    tally = Tally(asking(type="multiselect", options=options))
+    none = [("q", None)]
+    for ann, ben in [("a", "a"), ("b", "b"), *[("a", None)] * 4, *[(None, None)] * 4]:
+        said = {"ann": ann, "ben": ben}
+        tally.add(
+            {p: [answer([x])] if x else [] for p, x in said.items()},
+            nothing_ticked={p: () if x else none for p, x in said.items()},
+        )
+    row = _row(tally)
+    assert row["item_count"] == 10 and row["agreement"] == pytest.approx(0.6)
+    # By option, as (within / pairs) and (2 * yes * no / (n - 1)): a 4 of 20 apart, 6 yes; b 2 yes.
+    assert row["alpha"] == pytest.approx(1 - 4 / ((6 * 14 + 2 * 18) / 19))
+    assert row["distance"] == "how many options differ (Hamming)"
+
+
+def test_every_item_weighs_the_same():
+    """Given an item that two people agree on, and one on which three of five differ from the rest,
+    the first is half of the number, though the second has ten of the eleven pairs."""
+    tally = Tally(asking(type="boolean"))
+    tally.add({"ann": [answer(True)], "ben": [answer(True)]})
+    tally.add({p: [answer(p < "c")] for p in ("ann", "ben", "cy", "dee", "eve")})
+    found = tally.result()
+    assert found["agreement"] == pytest.approx((1 + 4 / 10) / 2)
+    assert found["classes"][0]["agreement"] == found["agreement"]
+
+
+def test_items_where_somebody_saw_suggestions_are_told_apart():
+    """Given ten items with suggestions, about which everybody agrees, and ten without."""
+    tally = Tally(asking(type="boolean"))
+    for n in range(20):
+        ann, ben = n % 2 == 0, n % 2 == (n % 4 > 1 and n >= 10)
+        tally.add(
+            {"ann": [answer(ann)], "ben": [answer(ann if n < 10 else ben)]}, saw_suggestions=n < 10
+        )
+    found = tally.result()
+    alone = found["suggestions"]
+    assert found["suggested_items"] == 10 and alone["item_count"] == 10
+    assert alone["agreement"] < found["agreement"] < 1
+    assert alone["beyond_chance"]["value"] < found["beyond_chance"]["value"]
+
+
+def test_people_rarely_give_a_rare_answer_together():
+    """Given 200 items of which 9 have a yes, 3 of them from both people.
+
+    Both say the same about 97%, but of 12 times that one says yes, the other does 6 times.
+    """
+    tally = Tally(asking(type="boolean"))
+    for n in range(200):
+        tally.add({"ann": [answer(n < 6)], "ben": [answer(3 <= n < 9)]})
+    row = _row(tally)
+    assert row["rare"] == {"usual": False, "other": True, "item_count": 9, "agreement": 0.5}
+    assert row["agreement"] == pytest.approx(0.97) and row["alpha"] == pytest.approx(
+        0.486, abs=0.01
+    )
+    assert row["low"] < 0.3 and row["high"] > 0.65, "nine items say little"
+    assert row["gwet"]["name"] == "AC1" and row["gwet"]["value"] > 0.96
+
+
+def test_two_people_have_a_number_for_each_question():
+    """Given one question on which two people always agree and a rare one on which they never do,
+    each has its own kappa, and no mean hides the second."""
+    schema = {"questions": [{"id": i, "title": i, "type": "boolean"} for i in ("often", "rare")]}
+    tally = Tally(LabelSchema.model_validate(schema))
+    for n in range(100):
+        ann = [answer(n % 2 == 0, "often"), answer(n == 1, "rare")]
+        tally.add({"ann": ann, "ben": [ann[0], answer(n == 2, "rare")]})
+    (pair,) = tally.result()["pairs"]
+    often, rare = pair["by_class"]
+    assert often["kappa"] == 1 and often["low"] > 0.9 and often["coefficient"] == "cohen_kappa"
+    assert rare["kappa"] == pytest.approx(-0.0101, abs=1e-4) and rare["low"] < 0 < rare["high"]
+
+
+def test_classes_that_exclude_each_other_have_an_alpha_from_their_table(monkeypatch):
+    """Given stages of 20 nights of an hour, in which two people differ about a tenth of the time.
+
+    The comparison says which of them called what which stage, and the measures of the field.
+    """
+    stages = {
+        "classes": [
+            {"id": i, "name": i, "color": "#000000", "kinds": ["segment"]} for i in ("rem", "deep")
+        ]
+    }
+    first = {"start_ms": 0, "end_ms": 50}, {"start_ms": 50, "end_ms": 100}
+    compare_two = Comparer.compare
+
+    def with_table(self, a, b, frames=None):
+        found = compare_two(self, a, b, frames)
+        found.measures["same_time", None] = (90, 100)
+        found.table.update({("rem", "rem"): 50, ("deep", "deep"): 40, ("deep", "rem"): 10})
+        return found
+
+    monkeypatch.setattr(Comparer, "compare", with_table)
+    tally = Tally(LabelSchema.model_validate(stages))
+    for _ in range(20):
+        rem, deep = (thing("segment", d, c) for d, c in zip(first, ("rem", "deep"), strict=True))
+        tally.add({"ann": [rem, deep], "ben": [rem, deep]})
+    found = tally.result()
+    # 90 of 100 are the same, and of all that was said 55% is rem.
+    expected = pytest.approx(1 - 0.1 / (2 * 0.55 * 0.45))
+    assert found["beyond_chance"]["value"] == expected
+    assert found["beyond_chance"]["coefficient"] == "krippendorff_alpha"
+    assert [row["alpha"] for row in found["classes"]] == [expected] * 2
+    (measure,) = found["measures"]
+    assert (measure["measure"], measure["class_id"], measure["value"]) == ("same_time", None, 0.9)
+    assert found["pairs"][0]["kappa"] == pytest.approx(1 - 0.1 / (1 - 0.6 * 0.5 - 0.4 * 0.5))
+
+
+def _guess(kind, random):
+    """Return what somebody says who has not looked."""
+    if kind == "segment":
+        starts = np.sort(random.choice(60, 6, replace=False)) * 1000
+        ends = np.minimum(starts + 4000, np.append(starts[1:], 64_000))
+        pairs = zip(starts.tolist(), ends.tolist(), strict=True)
+        return [thing(kind, {"start_ms": a, "end_ms": b}) for a, b in pairs]
+    return [
+        box(*random.uniform([0, 0, 50, 50], [200, 200, 150, 150]))
+        for _ in range(random.integers(4))
+    ]
+
+
+@pytest.mark.parametrize("kind", ["boolean", "multiselect", "rating", "number", "bbox", "segment"])
+def test_people_who_guess_agree_by_luck(kind):
+    """Given two people who have not looked, zero is in the range, whatever they agree on."""
+    random = np.random.default_rng(8)
+    options = [{"id": i, "name": i} for i in "abc"]
+    said = {
+        "boolean": lambda: bool(random.random() < 0.1),
+        "multiselect": lambda: [i for i in "abc" if random.random() < 0.3],
+        "rating": lambda: int(random.integers(3, 6)),
+        "number": lambda: float(random.uniform(0, 100)),
+    }.get(kind)
+    extra = {"options": options} if kind == "multiselect" else {}
+    tally = Tally(asking(type=kind, **extra) if said else OBJECTS)
+    for _ in range(100):
+        ann, ben = ([answer(said())] if said else _guess(kind, random) for _ in range(2))
+        people = {"ann": ann, "ben": ben}
+        is_empty = {
+            p: kind == "multiselect" and not x[0]["data"]["value"] for p, x in people.items()
+        }
+        tally.add(people, nothing_ticked={p: [("q", None)] for p, e in is_empty.items() if e})
+    row = _row(tally, "q" if said else "thing")
+    assert row["low"] < 0 < row["high"] and abs(row["alpha"]) < 0.25
+    assert row["agreement"] == pytest.approx(row["by_chance"], abs=0.12)

@@ -12,10 +12,10 @@ from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import firstpass, learned, preferred, quality, stats, work
+from openannotate_server import firstpass, learned, paper, preferred, quality, stats, work
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.db import get_db
-from openannotate_server.differences import Differ, Mixup
+from openannotate_server.differences import Differ, Mixup, in_words
 from openannotate_server.errors import Problem
 from openannotate_server.evaluation import NONE, OTHERS, cell_key
 from openannotate_server.events import record
@@ -48,8 +48,6 @@ Db = Annotated[AsyncSession, Depends(get_db)]
 Since = Annotated[date | None, Query(description="First day, 30 days ago when omitted")]
 Until = Annotated[date | None, Query(description="Last day, today when omitted")]
 _LOWEST = 10
-# More pairs than this do not fit a page. Those with the most items in common are kept.
-_MOST_PAIRS = 1000
 
 
 # Mix-ups in an answer, enough for a matrix of many classes, and how many of those with pictures.
@@ -270,26 +268,126 @@ class ProjectStats(Computed):
     )
 
 
+class Ranged(Out):
+    """A number about a sample of items, and where it lies for all such items with 95 %.
+
+    low and high are null when it comes from a single item.
+    """
+
+    value: float
+    low: float | None
+    high: float | None
+
+
+Coefficient = Literal["krippendorff_alpha", "distance_alpha"]
+_COEFFICIENT = (
+    "krippendorff_alpha for answers and for classes that exclude each other. distance_alpha for "
+    "everything else that people mark: 1 - how much two people differ about the same item / how "
+    "much labels of different items of about the same size differ (Braylan, Alonso, Lease 2022)"
+)
+_LEVEL = "nominal, ordinal or interval, for krippendorff_alpha"
+_BY_CHANCE = "How much people agree who guess, in the same measure as agreement"
+
+
+class Beyond(Out):
+    """How much of the agreement is more than luck: 1 is perfect, 0 is what guessing gives.
+
+    It is null when everybody always gave the same answer, because then guessing would be right
+    as well.
+    """
+
+    value: float | None
+    low: float | None = Field(description="It lies between low and high, with 95 %")
+    high: float | None
+    coefficient: Coefficient | None = Field(description=_COEFFICIENT)
+    level: str | None = Field(description=_LEVEL)
+    distance: str | None = Field(description="What counts as how different")
+    by_chance: float | None = Field(description=_BY_CHANCE)
+    agreement: float | None = Field(description="In the items where somebody said something")
+    agreement_low: float | None
+    agreement_high: float | None
+    item_count: int = Field(description="Items in which somebody said something")
+    more_items: int | None = Field(
+        description="How many more items it takes to know it to within 0.1. null when it is known"
+    )
+
+
+class Unaided(Out):
+    """The agreement about items for which nobody started from suggestions of a model."""
+
+    item_count: int
+    agreement: float | None
+    agreement_low: float | None
+    agreement_high: float | None
+    beyond_chance: Beyond
+
+
+class Gwet(Ranged):
+    """Gwet's coefficient. It stays high where nearly all answers are the same one."""
+
+    name: Literal["AC1", "AC2"] = Field(description="AC2 is for answers with an order")
+
+
+class Icc(Ranged):
+    """ICC(A,1): how well a single number from one person stands for what everybody would say."""
+
+    item_count: int = Field(description="Items that the same people all answered")
+    people: int
+
+
+class Rare(Out):
+    """The answers to a question where at least 9 of 10 are the same one."""
+
+    usual: str | None = Field(description="The usual answer, in words; null for no option at all")
+    other: str | None = Field(description="The rare one, in words; null when there are several")
+    item_count: int = Field(description="Items in which somebody gave a rare answer")
+    agreement: float = Field(description="When one person gives one, how often another does too")
+
+
 class ClassAgreement(Out):
     """How well people agree about one class or question.
 
-    metric says how to read it. For a question ("alpha"), agreement is how close answers are
-    and alpha judges it. For a class ("iou"), agreement is the mean overlap of its objects, where
-    one that only one person marked counts 0. For a relation ("f1"), it is the share both drew.
+    metric says how to read agreement. For a question ("alpha") it is how close answers are. For a
+    class ("iou") it is the mean overlap of its objects, where one that only one person marked
+    counts 0. For a relation ("f1"), it is the share both drew.
 
-    alpha is Krippendorff's: 1 is perfect, 0 is what guessing would give. For classes and
-    relations it is about whether an item has one at all. It is null when everybody always gave
-    the same answer, because then guessing would be right as well.
+    alpha is how much of that is more than luck, see coefficient: 1 is perfect, 0 is what guessing
+    would give. It is null when everybody always gave the same answer, because then guessing would
+    be right as well.
     """
 
     class_id: str
     name: str
     metric: Literal["alpha", "iou", "f1"]
     agreement: float | None
+    agreement_low: float | None = Field(None, description="It lies between low and high, with 95 %")
+    agreement_high: float | None = None
     alpha: float | None
+    low: float | None = Field(None, description="alpha lies between low and high, with 95 %")
+    high: float | None = None
+    coefficient: Coefficient | None = Field(None, description=_COEFFICIENT)
+    level: str | None = Field(None, description=_LEVEL)
+    distance: str | None = Field(None, description="What counts as how different")
+    by_chance: float | None = Field(None, description=_BY_CHANCE)
     item_count: int
+    people: int = Field(0, description="Who is compared with somebody about it")
+    presence: Ranged | None = Field(
+        None, description="Krippendorff's alpha of whether an item has one at all, for classes"
+    )
+    gwet: Gwet | None = Field(None, description="For questions with a few possible answers")
+    icc: Icc | None = Field(None, description="For questions for a number")
+    rare: Rare | None = Field(None, description="Where nearly all answers are the same one")
     group: str | None = Field(description="The rubric or heading a question belongs to")
     weight: float | None = Field(description="The weight of a question in its rubric")
+
+
+class MeasureOut(Ranged):
+    """What papers about this kind of data report, as a share of 1 where more is better."""
+
+    measure: str
+    class_id: str | None = Field(description="null for everything that people marked")
+    class_name: str | None
+    item_count: int
 
 
 class RubricAgreement(Out):
@@ -298,20 +396,41 @@ class RubricAgreement(Out):
     group: str
     criteria: list[str] = Field(description="Ids of the questions that count; see classes")
     agreement: float | None = Field(description="1 minus the mean difference between two scores")
+    agreement_low: float | None = Field(None, description="It lies between low and high, with 95 %")
+    agreement_high: float | None = None
     alpha: float | None
+    low: float | None = Field(None, description="alpha lies between low and high, with 95 %")
+    high: float | None = None
     item_count: int
 
 
-class PairAgreement(Out):
-    """How often two people agree on the items both labeled."""
+class PairBeyond(Out):
+    """How much of the agreement of two people is more than luck.
+
+    kappa is Cohen's for questions and for classes that exclude each other. For everything else
+    that people mark, luck is how much labels of different items in the project agree.
+    """
+
+    agreement: float
+    kappa: float | None = Field(description="null when both always gave the same answer")
+    low: float | None = Field(None, description="kappa lies between low and high, with 95 %")
+    high: float | None = None
+    item_count: int
+
+
+class PairClass(PairBeyond):
+    """How often two people agree about one class or question."""
+
+    class_id: str
+    coefficient: Literal["cohen_kappa", "distance_alpha"]
+
+
+class PairAgreement(PairBeyond):
+    """How often two people agree on the items both labeled. kappa is about all they said."""
 
     a: UserRef
     b: UserRef
-    agreement: float
-    kappa: float | None = Field(
-        description="Mean of Cohen's kappa over questions and the presence of classes"
-    )
-    item_count: int
+    by_class: list[PairClass] = []
 
 
 class GoldResult(Out):
@@ -325,8 +444,16 @@ class GoldResult(Out):
 class Quality(Computed):
     """Agreement between people and against known answers."""
 
-    agreement: float | None
+    agreement: float | None = Field(description="The mean over items, which all weigh the same")
+    agreement_low: float | None = Field(description="It lies between low and high, with 95 %")
+    agreement_high: float | None
+    beyond_chance: Beyond | None
+    suggestions: Unaided | None = Field(
+        description="Set when somebody started from suggestions, which makes people agree more"
+    )
+    suggested_items: int = Field(description="Compared items in which somebody did that")
     compared_items: int
+    measures: list[MeasureOut]
     classes: list[ClassAgreement]
     rubrics: list[RubricAgreement]
     pairs: list[PairAgreement]
@@ -588,6 +715,20 @@ def _class_counts(schema: LabelSchema, report: dict[str, Any]) -> list[ClassCoun
     return rows
 
 
+def _in_words(schema: LabelSchema, classes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Name the rare answers to questions the way people would say them."""
+    questions = {q.id: q for q in schema.questions}
+
+    def named(row: dict[str, Any]) -> dict[str, Any]:
+        q, rare = questions.get(row["class_id"]), row.get("rare")
+        if not (q and rare):
+            return row
+        words = {k: rare[k] for k in ("usual", "other") if rare[k] is not None}
+        return row | {"rare": rare | {k: in_words(q, v) for k, v in words.items()}}
+
+    return [named(row) for row in classes]
+
+
 async def _users(db: AsyncSession, ids: set[str]) -> dict[str, UserRef]:
     found = await db.scalars(select(User).where(User.id.in_([uuid.UUID(i) for i in ids])))
     return {str(u.id): UserRef.model_validate(u) for u in found}
@@ -702,9 +843,7 @@ async def get_project_stats(
     counted = await _report(db, project, "labels")
     labels = counted.result or {"numbers": [], "counted_all": True}
     schema = (await checker_for(db, project)).schema
-    comparisons: Counter[str] = Counter()
-    for pair in found.get("pairs", []):
-        comparisons.update({pair["a"]: pair["item_count"], pair["b"]: pair["item_count"]})
+    comparisons = found.get("comparisons", {})
     by_day = await stats.by_day(db, DailyStat.project_id == project.id, period, DailyStat.user_id)
     progress = (await progress_of(db, [project]))[project.id]
     days = await stats.days(db, DailyStat.project_id == project.id, period)
@@ -721,7 +860,7 @@ async def get_project_stats(
             PersonStats(
                 user=UserRef.model_validate(user),
                 agreement=found["people"].get(str(user.id)),
-                agreement_count=comparisons[str(user.id)],
+                agreement_count=comparisons.get(str(user.id), 0),
                 **by_day[user.id],
                 **numbers,
             )
@@ -772,7 +911,8 @@ async def get_quality(
     project = grant.row
     report = await _report(db, project, "quality")
     found = report.result or {}
-    pairs = found.get("pairs", [])[:_MOST_PAIRS]
+    schema = (await checker_for(db, project)).schema
+    pairs = found.get("pairs", [])
     users = await _users(db, {p[side] for p in pairs for side in ("a", "b")})
     lowest = (
         select(Task)
@@ -787,8 +927,14 @@ async def get_quality(
     )
     return Quality(
         agreement=found.get("agreement"),
+        agreement_low=found.get("agreement_low"),
+        agreement_high=found.get("agreement_high"),
+        beyond_chance=found.get("beyond_chance"),
+        suggestions=found.get("suggestions"),
+        suggested_items=found.get("suggested_items", 0),
         compared_items=found.get("compared", 0),
-        classes=found.get("classes", []),
+        measures=found.get("measures", []),
+        classes=_in_words(schema, found.get("classes", [])),
         rubrics=found.get("rubrics", []),
         pairs=[
             PairAgreement(**p | {"a": users[p["a"]], "b": users[p["b"]]})
@@ -801,6 +947,35 @@ async def get_quality(
             for user, score, count in await stats.gold_scores(db, project.id)
         ],
         **_state_of(report, sampled=found.get("sampled", 0) < found.get("compared", 0)),
+    )
+
+
+@router.get("/projects/{project_id}/quality/paper.zip", response_class=StreamingResponse)
+async def download_agreement(
+    grant: Annotated[Grant[Project], allow(Project, P.LABELS_EXPORT)], db: Db
+) -> StreamingResponse:
+    """Download the agreement between people for a paper, with every answer it was computed from.
+
+    It has every number with its range (agreement.csv), what each person answered, with a number in
+    place of their name (ratings.csv), and how each number is computed (README.md).
+    """
+    project = grant.row
+    report = await _report(db, project, "quality")
+    found = report.result
+    if report.computed_at is None or found is None or "beyond_chance" not in found:
+        message = "The agreement is still being counted. Try again in a minute"
+        raise Problem(409, "not_ready", message)
+    if found["agreement"] is None:
+        message = (
+            "Nobody labeled the same item as somebody else yet, so there is nothing to compare"
+        )
+        raise Problem(409, "nothing_to_compare", message)
+    record(db, grant.org_id, grant.caller, "agreement.downloaded", project)
+    await db.commit()
+    return StreamingResponse(
+        paper.archive(project.id, project.name, found, report.computed_at),
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="agreement.zip"'},
     )
 
 

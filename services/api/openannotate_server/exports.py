@@ -107,6 +107,7 @@ from openannotate_server.queue import Permanent, Running, handler
 from openannotate_server.rows import sheets_of
 from openannotate_server.schemas import In, Moment, Out
 from openannotate_server.series import Times, times_in
+from openannotate_server.shown import asked_since
 from openannotate_server.storage import UPLOADS, delete_files, locate, own, writing
 from openannotate_server.voxels import Origin, origin_in
 
@@ -945,6 +946,7 @@ async def _info(
         keep_together=options.keep_together if options.splits else None,
         has_tags=await db.scalar(tagged.limit(1)) is not None,
         talk=_talk(project),
+        asked_since=await asked_since(db, version.id),
     )
 
 

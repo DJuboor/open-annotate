@@ -352,7 +352,8 @@ def test_the_table_says_what_is_not_decided_yet():
 def test_answers_of_several_people_come_with_their_votes():
     """Given five people and a reviewer, the shares are those of the five people, by option.
 
-    A question that only one person answered has no table of votes.
+    All five saw the tags, and three of them ticked none. That is an answer, unless the tags were
+    added after they were done. A question that only one person answered has no table of votes.
     """
     schema = {
         "questions": [
@@ -381,8 +382,8 @@ def test_answers_of_several_people_come_with_their_votes():
     assert (row["people"], row["votes"]) == (5, {"Very good": 4, "Bad": 1})
     assert row["shares"] == {"Very good": 0.8, "Bad": 0.2}
     [row] = csv.DictReader(io.StringIO(out.text("tags/train_votes.csv"), newline=""))
-    assert (row["people"], row["votes: X"], row["votes: Y"]) == ("2", "2", "1")
-    assert (row["share: X"], row["share: Y"]) == ("1.0", "0.5")
+    assert (row["people"], row["votes: X"], row["votes: Y"]) == ("5", "2", "1")
+    assert (row["share: X"], row["share: Y"]) == ("0.4", "0.2")
     assert not any(f.startswith(("stars", "why")) for f in out.files)
 
 

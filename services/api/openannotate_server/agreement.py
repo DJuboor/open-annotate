@@ -39,15 +39,28 @@ decided it, are no reason to have a reviewer look at it.
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Collection, Hashable, Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import chain, combinations
 from statistics import fmean
-from typing import Any, Literal, NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
-from numpy.typing import NDArray
 
+from openannotate_server.chance import (
+    Answers,
+    Crossed,
+    Draws,
+    Keep,
+    Level,
+    Number,
+    PairShares,
+    Ratings,
+    Shares,
+    beyond,
+    cohen_kappa,
+    ranged,
+)
 from openannotate_server.checks import Label, is_empty, is_last, value_problem
 from openannotate_server.labels import Kind, LabelSchema, ObjectClass, Question, RelationType
 from openannotate_server.similarity import (
@@ -149,6 +162,14 @@ class Comparison:
     objects: dict[str, tuple[float, int]]
     answers: dict[Asked, float]
     written: dict[Asked, float]  # answers in people's own words
+    # What the field of this data reports, as the two parts of a fraction that add up over items:
+    # (how much was the same, how much there was), by the name of the measure and the class. The
+    # class is None for a measure about everything that was marked.
+    measures: dict[tuple[str, str | None], tuple[float, float]] = field(default_factory=dict)
+    # What the first called something and what the second called it, None for nothing, with how much
+    # there was of it (equal parts, milliseconds or objects). For classes that exclude each other,
+    # and for two marks at one place.
+    table: Counter[tuple[str | None, str | None]] = field(default_factory=Counter)
 
     @property
     def is_only_written(self) -> bool:
@@ -230,12 +251,17 @@ class Comparer:
         names = self.names_for(a, b, frames) if self.numbered else {}
         return b.renamed(names) if names else b
 
-    def read(self, labels: Iterable[AnyLabel]) -> LabelSet:
+    def read(self, labels: Iterable[AnyLabel], nothing_ticked: Iterable[Asked] = ()) -> LabelSet:
         """Sort labels by what they can be compared with.
 
         Answers that no longer fit the schema, because it changed since, are left out.
+
+        Args:
+            labels: What somebody said.
+            nothing_ticked: Questions with several options of which this person saw all and chose
+                none, which is an answer too. See shown.py.
         """
-        found = LabelSet()
+        found = LabelSet(answers={asked: [] for asked in nothing_ticked})
         for label in labels:
             if isinstance(label, dict):
                 label_id, confidence = label.get("id"), label.get("confidence")
@@ -404,97 +430,13 @@ def against_gold(
     return compare(labels, gold, schema)
 
 
-# --- Agreement beyond chance -------------------------------------------------------------
-
-Level = Literal["nominal", "ordinal", "interval"]
-
-
-def krippendorff_alpha(units: Iterable[Sequence[Any]], level: Level) -> float | None:
-    """Return Krippendorff's alpha: 1 is perfect agreement, 0 is what guessing would give.
-
-    Args:
-        units: For each thing that was judged, the values people gave it. Leave out missing ones.
-        level: Nominal values are the same or not. Ordinal values have an order. For interval
-            values the distance counts; they are numbers, or vectors of numbers of one length.
-
-    Returns:
-        None when nobody judged the same thing, or everybody always gave the same value, because
-        then there is nothing to measure against.
-    """
-    pairable = [u for u in units if len(u) >= 2]
-    if not pairable:
-        return None
-    sizes = np.array([len(u) for u in pairable])
-    unit = np.repeat(np.arange(len(sizes)), sizes)
-    values = [v for u in pairable for v in u]
-    observed, expected = _disagreement(values, unit, sizes, level)
-    return None if expected <= 1e-12 else 1 - observed / expected
-
-
-def _disagreement(
-    values: list[Any], unit: NDArray[np.int64], sizes: NDArray[np.int64], level: Level
-) -> tuple[float, float]:
-    """Return the mean disagreement within units, and that between values drawn at random.
-
-    Both are sums over all pairs of values. Written with sums of squares they take one pass.
-    """
-    n = len(values)
-    if level == "nominal":
-        codes = _codes(values)
-        width = int(codes.max()) + 1
-        cells, counts = np.unique(unit * width + codes, return_counts=True)
-        same = np.bincount(cells // width, counts.astype(float) ** 2, len(sizes))
-        within = sizes.astype(float) ** 2 - same
-        between = n**2 - float((np.bincount(codes).astype(float) ** 2).sum())
-    else:
-        points = np.asarray(values, float).reshape(n, -1)
-        if level == "ordinal":
-            # The distance between two ranks is the number of values between their middles.
-            _, codes, counts = np.unique(points[:, 0], return_inverse=True, return_counts=True)
-            points = (np.cumsum(counts) - counts / 2)[codes.ravel()][:, None]
-        points = points - points.mean(0)
-        squares = np.bincount(unit, (points**2).sum(1), len(sizes))
-        sums = np.stack([np.bincount(unit, column, len(sizes)) for column in points.T], 1)
-        within = 2 * (sizes * squares - (sums**2).sum(1))
-        between = 2 * n * float((points**2).sum())
-    return float((within / (sizes - 1)).sum() / n), between / (n * (n - 1))
-
-
-def _codes(values: Sequence[Hashable]) -> NDArray[np.int64]:
-    """Number the distinct values."""
-    seen: dict[Hashable, int] = {}
-    return np.array([seen.setdefault(v, len(seen)) for v in values], np.int64)
-
-
-def cohen_kappa(a: Sequence[Any], b: Sequence[Any], *, ordinal: bool = False) -> float | None:
-    """Return Cohen's kappa for two people who judged the same things.
-
-    Ordinal values are weighted: the square of the distance between two answers counts.
-
-    Returns:
-        None when there is nothing to compare or both always gave the same answer.
-    """
-    if not a:
-        return None
-    if ordinal:
-        x, y = np.asarray(a, float), np.asarray(b, float)
-        observed = float(((x - y) ** 2).mean())
-        expected = float(x.var() + y.var() + (x.mean() - y.mean()) ** 2)
-    else:
-        codes = _codes([*a, *b])
-        x, y = codes[: len(a)], codes[len(a) :]
-        width = int(codes.max()) + 1
-        observed = float((x != y).mean())
-        shares = np.bincount(x, minlength=width) / len(a), np.bincount(y, minlength=width) / len(b)
-        expected = 1 - float(shares[0] @ shares[1])
-    return None if expected <= 1e-12 else 1 - observed / expected
-
+# --- Answers that can be counted ---------------------------------------------------------
 
 LEVELS: dict[str, Level] = {
     "select": "nominal",
     "boolean": "nominal",
     "text": "nominal",
-    "multiselect": "interval",
+    "multiselect": "nominal",
     "number": "interval",
     "rating": "ordinal",
     "preference": "ordinal",
@@ -506,7 +448,7 @@ def judgments(question: Question, value: Any) -> dict[Any, Any]:
     """Return an answer as values that can be counted, by what each of them is about.
 
     Most answers are one value. A ranking is one judgment for every two responses. Options of a
-    multiselect are a vector of zeros and ones, whose distance is the number that differ.
+    multiselect are a vector of zeros and ones.
     """
     if question.type == "ranking":
         return dict(order_of_pairs(value))
@@ -531,8 +473,7 @@ class Judged:
 
     def kappa(self, question: Question) -> float | None:
         """Return Cohen's kappa, weighted when the answers have an order."""
-        ordinal = question.type != "multiselect" and LEVELS[question.type] != "nominal"
-        return cohen_kappa(self.a, self.b, ordinal=ordinal)
+        return cohen_kappa(self.a, self.b, ordinal=LEVELS[question.type] != "nominal")
 
 
 # --- Rubrics -----------------------------------------------------------------------------
@@ -578,179 +519,482 @@ def rubric_scores(
 
 # --- Agreement over many items -----------------------------------------------------------
 
+Pair = tuple[int, int]  # the numbers of two people, the smaller one first
+_ALL = ""  # in place of a class or question: everything that people said
+# The measure of classes that exclude each other, such as the stages of a night, see Comparison.
+_EXCLUSIVE = ("same_time", None)
+# How many pairs of different items say how much people agree who guess.
+_CHANCE_PAIRS = 5_000
+_CHANCE_PAIRS_PER_ITEM = 5
+# Labels that are kept for that. Items come in random order, so the first ones are a sample.
+_CHANCE_LABELS = 20_000
+# Pairs of people that get a number beyond chance: those with the most items in common.
+MOST_PAIRS = 1_000
+# When this share of the answers is the same one, the others are rare.
+_USUAL = 0.9
+# A question with more possible answers has no AC1.
+_MOST_ANSWERS = 50
+# How narrow a range should be: this much to both sides.
+NARROW = 0.1
+
+_DISTANCES = {
+    "select": "the same answer or another",
+    "boolean": "the same answer or another",
+    "multiselect": "how many options differ (Hamming)",
+    "number": "the square of the difference",
+    "rating": "the square of the difference in rank",
+    "preference": "the square of the difference in rank",
+    "ranking": "the square of the difference in rank, for every two responses",
+}
+
 
 @dataclass
-class _Mean:
-    total: float = 0
-    count: int = 0
+class _Kept:
+    """What people said about an item, kept to compare it with other items."""
 
-    def add(self, value: float) -> None:
-        self.total += value
-        self.count += 1
-
-    @property
-    def value(self) -> float | None:
-        return self.total / self.count if self.count else None
-
-
-Pair = tuple[str, str]
+    item: int
+    size: tuple[float, ...]
+    sets: list[LabelSet]
 
 
 class Tally:
-    """Collects how people agree over the items of a project, a few at a time."""
+    """Collects how people agree over the items of a project, a few at a time.
+
+    Every item weighs the same, however many people labeled it and however many parts it has.
+    """
 
     def __init__(self, schema: LabelSchema) -> None:
         self._comparer = Comparer(schema)
         self._rubrics = rubrics_of(schema)
-        self._scores: dict[str, _Mean] = defaultdict(_Mean)  # by class or question
-        self._items: Counter[str] = Counter()
-        self._ratings: dict[str, list[list[Any]]] = defaultdict(list)
-        # By class: how many items were labeled by n people of whom k used the class.
-        self._presence: dict[str, Counter[tuple[int, int]]] = defaultdict(Counter)
-        self._sizes: Counter[int] = Counter()
-        self._pairs: dict[Pair, _Mean] = defaultdict(_Mean)
-        self._pair_answers: dict[Pair, dict[str, Judged]] = defaultdict(lambda: defaultdict(Judged))
-        self._pair_presence: dict[Pair, dict[str, Counter[tuple[bool, bool]]]] = defaultdict(
-            lambda: defaultdict(Counter)
-        )
-        self._rubric_scores: dict[str, _Mean] = defaultdict(_Mean)
-        self._rubric_ratings: dict[str, list[list[float]]] = defaultdict(list)
-        self._rubric_items: Counter[str] = Counter()
+        self._people: dict[str, int] = {}
+        self._item = 0  # the number of the next one
+        self._helped: list[bool] = []  # whether somebody saw suggestions, by item
+        self._sizes: list[int] = []  # how many people labeled it, by item
+        self._shares: dict[str, Shares] = defaultdict(Shares)  # by class and question
+        self._whole = Shares()  # all of them, also of people who both said nothing
+        self._used: Counter[str] = Counter()  # items with a class or question
+        self._last_use: dict[str, int] = {}
+        self._used_by: dict[str, set[int]] = defaultdict(set)
+        self._ratings = {q.id: Ratings(LEVELS[q.type]) for q in schema.questions}
+        self._presence: dict[str, Shares] = defaultdict(Shares)  # people who used a class at all
+        self._pairs: dict[Pair, Shares] = defaultdict(Shares)
+        self._pair_shares: dict[Pair, dict[str, Shares]] = defaultdict(lambda: defaultdict(Shares))
+        self._measures: dict[tuple[str, str | None], Shares] = defaultdict(Shares)
+        self._crossed = Crossed()
+        self._rubric_shares: dict[str, Shares] = defaultdict(Shares)
+        self._rubric_ratings: dict[str, Ratings] = defaultdict(lambda: Ratings("interval"))
+        self._kept: list[_Kept] = []
+        self._kept_labels = 0
 
-    def add(self, labels: Mapping[str, Iterable[AnyLabel]]) -> None:
-        """Add an item, with the labels of each person by their id."""
-        people = sorted(labels)
-        sets = [self._comparer.read(labels[p]) for p in people]
-        self._sizes[len(sets)] += 1
-        used = [{self._comparer.counted_as(c) for c in s.used()} for s in sets]
-        for class_id, k in Counter(c for one in used for c in one).items():
-            self._presence[class_id][len(sets), k] += 1
-        self._add_ratings(sets)
-        self._add_rubrics(sets)
-        seen: set[str] = set()
-        for (i, j), found in self._comparer.compare_all(sets).items():
-            pair = (people[i], people[j])
-            seen.update(question for question, _ in found.written)
+    def add(
+        self,
+        labels: Mapping[str, Iterable[AnyLabel]],
+        *,
+        nothing_ticked: Mapping[str, Iterable[Asked]] | None = None,
+        size: tuple[float, ...] = (),
+        saw_suggestions: bool = False,
+    ) -> None:
+        """Add an item, with the labels of each person by their id.
+
+        Args:
+            labels: What each of them said.
+            nothing_ticked: The questions that each saw and left empty, see Comparer.read.
+            size: How large the item is, in whatever way. Labels of items of about the same size
+                are compared to see how much people agree who guess.
+            saw_suggestions: Whether somebody started from what a model suggested.
+        """
+        for person in sorted(labels):
+            self._people.setdefault(person, len(self._people))
+        people = sorted(labels, key=self._people.__getitem__)
+        who, empty = [self._people[p] for p in people], nothing_ticked or {}
+        sets = [self._comparer.read(labels[p], empty.get(p, ())) for p in people]
+        self._helped.append(saw_suggestions)
+        self._sizes.append(len(sets))
+        used = Counter(c for s in sets for c in {self._comparer.counted_as(c) for c in s.used()})
+        for class_id, k in used.items():
+            self._presence[class_id].add(self._item, k, len(sets))
+        self._add_ratings(who, sets)
+        self._add_rubrics(who, sets)
+        self._add_pairs(who, sets)
+        if self._kept_labels < _CHANCE_LABELS:
+            self._kept.append(_Kept(self._item, size, sets))
+            self._kept_labels += sum(
+                1 + len(s.answers) + sum(map(len, s.objects.values())) for s in sets
+            )
+        self._item += 1
+
+    def _add_pairs(self, who: Sequence[int], sets: Sequence[LabelSet]) -> None:
+        """Add how every two people compare. An item counts once, with the mean of its pairs."""
+        scores: dict[str, list[float]] = defaultdict(list)
+        whole: list[float] = []
+        parts: dict[tuple[str, str | None], list[tuple[float, float]]] = defaultdict(list)
+        compared = self._comparer.compare_all(sets)
+        for (i, j), found in compared.items():
+            pair = (who[i], who[j])
+            for question, _ in found.written:
+                self._use(question, pair)
             if found.is_only_written:
                 continue
-            self._pairs[pair].add(found.score)
-            for class_id, (score, count) in found.objects.items():
-                self._scores[class_id].add(score / count)
-                here = class_id in used[i], class_id in used[j]
-                self._pair_presence[pair][class_id][here] += 1
-                seen.add(class_id)
-            for asked, score in found.answers.items():
-                self._scores[asked[0]].add(score)
-                seen.add(asked[0])
-                if asked in sets[i].answers and asked in sets[j].answers:
-                    question = self._comparer.questions[asked[0]]
-                    both = sets[i].answers[asked], sets[j].answers[asked]
-                    self._pair_answers[pair][asked[0]].add(question, *both)
-        self._items.update(seen)
+            whole.append(found.score)
+            self._pairs[pair].add(self._item, found.score)
+            for row, values in _by_row(found).items():
+                scores[row] += values
+                self._use(row, pair)
+                self._pair_shares[pair][row].add(self._item, fmean(values))
+            for key, both in found.measures.items():
+                parts[key].append(both)
+            if _EXCLUSIVE in found.measures:
+                for (a, b), amount in found.table.items():
+                    self._crossed.add(self._item, pair, a, b, amount / len(compared))
+        if whole:
+            self._whole.add(self._item, fmean(whole))
+        for row, values in scores.items():
+            self._shares[row].add(self._item, fmean(values))
+        for key, several in parts.items():
+            same, there = (sum(x) / len(compared) for x in zip(*several, strict=True))
+            self._measures[key].add(self._item, same, there)
 
-    def _add_ratings(self, sets: Sequence[LabelSet]) -> None:
-        units: dict[tuple[Asked, Any], list[Any]] = defaultdict(list)
-        for s in sets:
+    def _use(self, row: str, people: Iterable[int]) -> None:
+        if self._last_use.get(row) != self._item:
+            self._last_use[row] = self._item
+            self._used[row] += 1
+        self._used_by[row].update(people)
+
+    def _add_ratings(self, who: Sequence[int], sets: Sequence[LabelSet]) -> None:
+        units: dict[tuple[Asked, Any], dict[int, Any]] = defaultdict(dict)
+        for person, s in zip(who, sets, strict=True):
             for asked, answer in s.answers.items():
                 question = self._comparer.questions[asked[0]]
-                if question.type == "text":
-                    continue
-                for about, value in judgments(question, answer).items():
-                    units[asked, about].append(value)
-        for (asked, _), values in units.items():
-            self._ratings[asked[0]].append(values)
+                if question.type == "multiselect":
+                    units[asked, None][person] = frozenset(answer)
+                elif question.type != "text":
+                    for about, value in judgments(question, answer).items():
+                        units[asked, about][person] = value
+        for (asked, _), said in units.items():
+            self._ratings[asked[0]].add(self._item, list(said), list(said.values()))
 
-    def _add_rubrics(self, sets: Sequence[LabelSet]) -> None:
+    def _add_rubrics(self, who: Sequence[int], sets: Sequence[LabelSet]) -> None:
         for group, criteria in self._rubrics.items():
-            units: dict[str | None, list[float]] = defaultdict(list)
-            for s in sets:
+            units: dict[str | None, dict[int, float]] = defaultdict(dict)
+            for person, s in zip(who, sets, strict=True):
                 for target, score in rubric_scores(criteria, s.answers).items():
-                    units[target].append(score)
-            compared = [u for u in units.values() if len(u) >= 2]
-            self._rubric_items[group] += bool(compared)
-            for scores in compared:
-                self._rubric_ratings[group].append(scores)
-                for a, b in combinations(scores, 2):
-                    self._rubric_scores[group].add(max(1 - abs(a - b), 0))
+                    units[target][person] = score
+            close = []
+            for said in units.values():
+                self._rubric_ratings[group].add(self._item, list(said), list(said.values()))
+                close += [max(1 - abs(a - b), 0) for a, b in combinations(said.values(), 2)]
+            if close:
+                self._rubric_shares[group].add(self._item, fmean(close))
+
+    # --- What comes out
 
     def result(self) -> dict[str, Any]:
-        """Return the agreement per class, question, rubric, pair and person."""
+        """Return the agreement as a whole, and per class, question, rubric, pair and person."""
+        draws = Draws(self._item)
+        chance = self._by_chance(draws)
+        classes = self._classes(draws, chance)
+        known = [row["class_id"] for row in classes if row["agreement"] is not None]
+        # Where there is one thing to agree about, its own number says how much people agree.
+        row = known[0] if len(known) == 1 else _ALL
+        alone = ~np.array(self._helped, bool)
+        names = {m.id: m.name for m in self._comparer.schema.classes}
         return {
-            "classes": self._classes(),
+            **_with_range("agreement", self._whole.number(draws)),
+            "beyond_chance": self._as_a_whole(row, draws, chance),
+            "suggestions": None
+            if alone.all()
+            else {
+                "item_count": int(alone.sum()),
+                **_with_range("agreement", self._whole.number(draws, alone)),
+                "beyond_chance": self._as_a_whole(row, draws, chance, alone),
+            },
+            "suggested_items": int((~alone).sum()),
+            "classes": classes,
+            "measures": [
+                {
+                    "measure": name,
+                    "class_id": class_id,
+                    "class_name": names.get(class_id or ""),
+                    **number._asdict(),
+                    "item_count": shares.items(),
+                }
+                for (name, class_id), shares in self._measures.items()
+                if (number := shares.number(draws))
+            ],
             "rubrics": [
                 {
                     "group": group,
                     "criteria": [q.id for q in criteria],
-                    "agreement": self._rubric_scores[group].value,
-                    "alpha": krippendorff_alpha(self._rubric_ratings[group], "interval"),
-                    "item_count": self._rubric_items[group],
+                    **_with_range("agreement", self._rubric_shares[group].number(draws)),
+                    **_as_alpha(_alpha_of(self._rubric_ratings[group], draws)),
+                    "item_count": self._rubric_shares[group].items(),
                 }
                 for group, criteria in self._rubrics.items()
             ],
-            "pairs": [
-                {
-                    "a": pair[0],
-                    "b": pair[1],
-                    "agreement": scores.value,
-                    "kappa": self._kappa(pair, scores.count),
-                    "item_count": scores.count,
-                }
-                for pair, scores in sorted(self._pairs.items(), key=lambda x: -x[1].count)
-            ],
-            "people": self._people(),
+            "pairs": self._compared_pairs(row, draws, chance),
+            **self._agreement_of_people(),
         }
 
-    def _classes(self) -> list[dict[str, Any]]:
-        schema = self._comparer.schema
+    def _by_chance(self, draws: Draws) -> PairShares:
+        """Compare what people said about different items of about the same size."""
+        kept = sorted(self._kept, key=lambda k: k.size)
+        n = len(kept)
+        if n < 2:
+            nothing = np.zeros(0, np.int64)
+            return PairShares(nothing, nothing, draws)
+        random = np.random.default_rng(1)
+        count = min(_CHANCE_PAIRS, _CHANCE_PAIRS_PER_ITEM * n)
+        first = random.integers(0, n, count)
+        step = random.integers(1, min(max(n // 10, 5), n - 1) + 1, count) * random.choice(
+            [-1, 1], count
+        )
+        is_inside = (first + step >= 0) & (first + step < n)
+        second = np.where(is_inside, first + step, first - step) % n
+        numbers = np.array([k.item for k in kept])
+        found = PairShares(numbers[first], numbers[second], draws)
+        picks = random.random((count, 2))
+        for pair, (i, j) in enumerate(zip(first.tolist(), second.tolist(), strict=True)):
+            a, b = (
+                kept[k].sets[int(pick * len(kept[k].sets))]
+                for k, pick in zip((i, j), picks[pair], strict=True)
+            )
+            (one,) = self._comparer.compare_all([a, b]).values()
+            # The same part of two items is a pair of answers. One that only one item has is none.
+            one.answers = {
+                asked: score
+                for asked, score in one.answers.items()
+                if asked in a.answers and asked in b.answers
+            }
+            for row, values in _by_row(one).items():
+                found.add(row, pair, fmean(values))
+        return found
+
+    def _classes(self, draws: Draws, chance: PairShares) -> list[dict[str, Any]]:
+        schema, titles = self._comparer.schema, self._comparer.schema.titles
         rows: list[dict[str, Any]] = []
-        titles = schema.titles
         for q in schema.questions:
-            alpha = krippendorff_alpha(self._ratings[q.id], LEVELS[q.type])
-            row = {"class_id": q.id, "name": titles[q.id], "metric": "alpha", "alpha": alpha}
-            rows.append(row | {"group": q.group, "weight": q.weight})
+            row = {"class_id": q.id, "name": titles[q.id], "metric": "alpha"}
+            row |= {"group": q.group, "weight": q.weight, "presence": None}
+            rows.append(row | self._about_answers(q, draws))
+        sizes = np.array(self._sizes, np.int64)
         for mark in self._comparer.marks:
-            metric = "f1" if isinstance(mark, RelationType) else "iou"
-            alpha = self._alpha_of_presence(mark.id)
-            row = {"class_id": mark.id, "name": mark.name, "metric": metric, "alpha": alpha}
-            rows.append(row | {"group": None, "weight": None})
+            presence = self._presence[mark.id].presence(draws, sizes)
+            row = {"class_id": mark.id, "name": mark.name, "group": None, "weight": None}
+            row["metric"] = "f1" if isinstance(mark, RelationType) else "iou"
+            row["presence"] = presence and presence._asdict()
+            rows.append(row | {"gwet": None, "icc": None, "rare": None})
         for row in rows:
-            row["agreement"] = self._scores[row["class_id"]].value
-            row["item_count"] = self._items[row["class_id"]]
+            class_id = row["class_id"]
+            row |= _with_range("agreement", self._shares[class_id].number(draws))
+            beyond = self._beyond_chance(class_id, draws, chance)
+            row |= {"alpha": beyond.pop("value"), **beyond}
+            row |= {"item_count": self._used[class_id], "people": len(self._used_by[class_id])}
         return rows
 
-    def _alpha_of_presence(self, class_id: str) -> float | None:
-        """Return the alpha of "is there one in this item?", with items without any included."""
-        used = self._presence[class_id]
-        units = Counter(used)
-        for people, items in self._sizes.items():
-            units[people, 0] = items - sum(n for (m, _), n in used.items() if m == people)
-        total = sum(m * n for (m, _), n in units.items())
-        yes = sum(k * n for (_, k), n in units.items())
-        if yes in (0, total):
-            return None
-        observed = sum(n * 2 * k * (m - k) / (m - 1) for (m, k), n in units.items()) / total
-        return 1 - observed / (2 * yes * (total - yes) / (total * (total - 1)))
+    def _about_answers(self, q: Question, draws: Draws) -> dict[str, Any]:
+        """Return the other numbers that papers have about the answers to a question."""
+        found: dict[str, Any] = {"gwet": None, "icc": None, "rare": None}
+        ratings = self._ratings[q.id]
+        answers = ratings.only(None)
+        if not len(ratings):
+            return found
+        possible = _possible(q)
+        if 2 <= len(possible) <= _MOST_ANSWERS:
+            number = ranged(answers.gwet(draws, ratings.numbered(possible)), answers.items)
+            name = "AC1" if ratings.level == "nominal" else "AC2"
+            found["gwet"] = number and {"name": name, **number._asdict()}
+        if q.type == "number":
+            drawn, items, people = answers.icc(draws)
+            number = ranged(drawn, items)
+            found["icc"] = number and {**number._asdict(), "item_count": items, "people": people}
+        if q.type != "ranking":
+            found["rare"] = _rare(answers, list(ratings.codes))
+        return found
 
-    def _kappa(self, pair: Pair, items: int) -> float | None:
-        """Return the mean kappa of two people over questions and classes, by how often asked."""
-        found: list[tuple[float | None, int]] = []
-        for question_id, judged in self._pair_answers[pair].items():
-            question = self._comparer.questions[question_id]
-            found.append((judged.kappa(question), len(judged.a)))
-        for used in self._pair_presence[pair].values():
-            both, first, second = used[True, True], used[True, False], used[False, True]
-            p, q = (both + first) / items, (both + second) / items
-            expected = p * (1 - q) + q * (1 - p)
-            kappa = 1 - (first + second) / items / expected if expected > 1e-12 else None
-            found.append((kappa, items))
-        known = [(k, n) for k, n in found if k is not None]
-        return sum(k * n for k, n in known) / sum(n for _, n in known) if known else None
+    def _beyond_chance(
+        self, row: str, draws: Draws, chance: PairShares, keep: Keep = None
+    ) -> dict[str, Any]:
+        """Return how much of an agreement is more than luck, and what that number is called."""
+        questions, luck = self._comparer.questions, chance.drawn(row)
+        by_chance = None if np.isnan(luck[0]) else float(luck[0])
+        if row in questions:
+            kind = questions[row].type
+            if kind == "text":
+                return _BEYOND | {"by_chance": None}
+            number = _alpha_of(self._ratings[row], draws, keep)
+            name = {"level": LEVELS[kind], "distance": _DISTANCES[kind]}
+            name["coefficient"] = "krippendorff_alpha"
+        elif members := self._exclusive(row):
+            number = self._crossed.number(draws, members, keep)
+            name = {"level": "nominal", "distance": "the same class or another, by how long"}
+            name["coefficient"] = "krippendorff_alpha"
+        else:
+            shares = self._shares[row]
+            number = ranged(beyond(1 - shares.drawn(draws, keep), 1 - luck), shares.items(keep))
+            name = {"coefficient": "distance_alpha", "level": None}
+            name["distance"] = "1 - how much is the same"
+        return _BEYOND | (number._asdict() if number else {}) | name | {"by_chance": by_chance}
 
-    def _people(self) -> dict[str, float]:
-        """Return how much each person agrees with the others on the same items."""
-        means: dict[str, _Mean] = defaultdict(_Mean)
+    def _exclusive(self, row: str) -> set[str]:
+        """Return the classes of a row that exclude each other. Empty when it has none."""
+        if _EXCLUSIVE not in self._measures or (row == _ALL and self._comparer.questions):
+            return set()
+        classes = {c.id: self._comparer.counted_as(c.id) for c in self._comparer.schema.markable}
+        return {c for c, counted in classes.items() if row in (_ALL, counted)}
+
+    def _as_a_whole(
+        self, row: str, draws: Draws, chance: PairShares, keep: Keep = None
+    ) -> dict[str, Any]:
+        """Return the number beyond chance of the project, and how many more items it needs.
+
+        It is about the items in which somebody said something.
+        """
+        found, shares = self._beyond_chance(row, draws, chance, keep), self._shares[row]
+        items, low, high = shares.items(keep), found["low"], found["high"]
+        more = None
+        if low is not None and high - low > 2 * NARROW:
+            more = items * ((high - low) / 2 / NARROW) ** 2 - items  # the root of the items counts
+        return {
+            **found,
+            **_with_range("agreement", shares.number(draws, keep)),
+            "item_count": items,
+            "more_items": None if more is None else _rounded_up(more),
+        }
+
+    def _compared_pairs(self, whole: str, draws: Draws, chance: PairShares) -> list[dict[str, Any]]:
+        """Return how much each two people agree, those with the most items in common first."""
+        most = sorted(self._pairs.items(), key=lambda one: -one[1].items())[:MOST_PAIRS]
+        people = list(self._people)
+        kappas = {
+            q: ratings.only(None).in_pairs().by_people()
+            for q, ratings in self._ratings.items()
+            if len(ratings)
+        }
+        lucks = {row: 1 - chance.drawn(row) for row in self._shares}
+        order = [m.id for m in (*self._comparer.schema.questions, *self._comparer.marks)]
+        found = []
+        for pair, scores in most:
+
+            def about(row: str, pair: Pair = pair) -> dict[str, Any]:
+                shares = self._pair_shares[pair][row]
+                number: Number | None
+                name = "cohen_kappa"
+                if row in kappas:
+                    both = kappas[row].get(pair)
+                    number = both and ranged(both.kappa(draws), shares.items(), both.unseen())
+                elif members := self._exclusive(row):
+                    number = self._crossed.number(draws, members, pair=pair)
+                else:
+                    drawn = beyond(1 - shares.drawn(draws), lucks[row])
+                    number, name = ranged(drawn, shares.items()), "distance_alpha"
+                value, low, high = number or (None, None, None)
+                return {"kappa": value, "low": low, "high": high, "coefficient": name}
+
+            rows = self._pair_shares[pair]
+            found.append(
+                {
+                    "a": people[pair[0]],
+                    "b": people[pair[1]],
+                    "agreement": scores.value,
+                    **(
+                        about(whole)
+                        if whole in rows
+                        else {"kappa": None, "low": None, "high": None}
+                    ),
+                    "item_count": scores.items(),
+                    "by_class": [
+                        {
+                            "class_id": row,
+                            "agreement": rows[row].value,
+                            **about(row),
+                            "item_count": rows[row].items(),
+                        }
+                        for row in order
+                        if row in rows
+                    ],
+                }
+            )
+        return found
+
+    def _agreement_of_people(self) -> dict[str, dict[str, float]]:
+        """Return how much each person agrees with the others, and how often they were compared."""
+        means: dict[int, list[float]] = defaultdict(list)
         for pair, scores in self._pairs.items():
             for person in pair:
-                means[person].total += scores.total
-                means[person].count += scores.count
-        return {person: m.total / m.count for person, m in means.items()}
+                means[person] += scores.parts
+        people = list(self._people)
+        return {
+            "people": {people[person]: fmean(parts) for person, parts in means.items()},
+            "comparisons": {people[person]: len(parts) for person, parts in means.items()},
+        }
+
+
+_BEYOND = dict.fromkeys(("value", "low", "high", "coefficient", "level", "distance"))
+
+
+def _by_row(found: Comparison) -> dict[str, list[float]]:
+    """Return how much two people agree, by class and question and as a whole."""
+    rows = {c: [score / count] for c, (score, count) in found.objects.items()}
+    for (question, _), score in found.answers.items():
+        rows.setdefault(question, []).append(score)
+    return rows | {_ALL: [found.score]} if rows else {}
+
+
+def _with_range(name: str, number: Number | None) -> dict[str, float | None]:
+    value, low, high = number or (None, None, None)
+    return {name: value, f"{name}_low": low, f"{name}_high": high}
+
+
+def _as_alpha(number: Number | None) -> dict[str, float | None]:
+    value, low, high = number or (None, None, None)
+    return {"alpha": value, "low": low, "high": high}
+
+
+def _alpha_of(ratings: Ratings, draws: Draws, keep: Keep = None) -> Number | None:
+    answers = ratings.only(keep)
+    return ranged(answers.alpha(draws), answers.items, answers.unseen())
+
+
+def _rounded_up(n: float) -> int:
+    """Return a number with two digits that say something, as nobody knows it better."""
+    step = 10 ** max(len(str(int(n))) - 2, 0)
+    return -int(-n // step) * step
+
+
+def _possible(q: Question) -> list[Any]:
+    """Return all answers to a question that has one of a few."""
+    if q.type == "select":
+        return [o.id for o in q.options]
+    if q.type == "boolean":
+        return [False, True]
+    if q.type == "rating":
+        assert q.min is not None and q.max is not None
+        return list(range(int(q.min), int(q.max) + 1))
+    return list(q.comparisons()) if q.type == "preference" else []
+
+
+def _rare(answers: Answers, codes: Sequence[Any]) -> dict[str, Any] | None:
+    """Return how people share the rare answers to a question, when nearly all are the same one.
+
+    Args:
+        answers: What people said.
+        codes: What the codes of nominal answers stand for.
+    """
+    if (found := answers.usual()) is None:
+        return None
+    most, is_other = found
+    if not 0 < is_other.mean() <= 1 - _USUAL:
+        return None
+    gave = np.bincount(answers.unit, is_other, len(answers.size))
+    others = (
+        []
+        if most < 0 and codes
+        else np.unique((answers.code if codes else answers.value)[is_other])
+    )
+    return {
+        "usual": None if most < 0 and codes else codes[most] if codes else most,
+        "other": None if len(others) != 1 else codes[int(others[0])] if codes else int(others[0]),
+        "item_count": len(np.unique(answers.item[gave > 0])),
+        # When one person gives a rare answer, how often another does too.
+        "agreement": float((gave * (gave - 1) / (answers.size - 1)).sum() / gave.sum()),
+    }

@@ -153,15 +153,20 @@ def somebody_saw_suggestions() -> ColumnElement[bool]:
     The other thing work can start from is what a person left behind. What it started from may be
     gone by now, because the same model labeled the task again.
     """
-    theirs, start = aliased(Assignment), aliased(Assignment)
-    is_by_a_person = exists().where(start.id == theirs.based_on, start.stage == Stage.ANNOTATE)
+    theirs = aliased(Assignment)
     return exists().where(
         theirs.task_id == Task.id,
         theirs.stage == Stage.ANNOTATE,
         theirs.state == AssignmentState.SUBMITTED,
-        theirs.based_on.is_not(None),
-        ~is_by_a_person,
+        began_with_suggestions(theirs),
     )
+
+
+def began_with_suggestions(theirs: type[Assignment]) -> ColumnElement[bool]:
+    """Match the work of people who started from suggestions. See somebody_saw_suggestions."""
+    start = aliased(Assignment)
+    is_by_a_person = exists().where(start.id == theirs.based_on, start.stage == Stage.ANNOTATE)
+    return theirs.based_on.is_not(None) & ~is_by_a_person
 
 
 def open_tasks(project_id: uuid.UUID, tasks: tasklist.TaskFilter) -> list[ColumnElement[bool]]:
