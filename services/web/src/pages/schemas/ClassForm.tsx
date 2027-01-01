@@ -1,7 +1,10 @@
 /** One class, or several at once: name, color, how it is marked, attributes, and what it is. */
 import { Copy, Ellipsis, Minus, Plus, Square, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { api } from "@/api/client";
 import { plural } from "@/lib/format";
+import { useOrg } from "@/shell/me";
+import { ReadAs, sentenceModelOf } from "@/shell/Sentences";
 import {
   Checkbox,
   Combobox,
@@ -198,6 +201,12 @@ function WordsForModels({
   onChange: (words: string[]) => void;
 }) {
   const [typed, setTyped] = useState((item.words ?? []).join("\n"));
+  const { data: models } = api.useQuery(
+    "get",
+    "/orgs/{org_id}/models",
+    { params: { path: { org_id: useOrg().id } } },
+    { enabled: item.kinds.some((kind) => AREAS.includes(kind)), staleTime: 60_000 },
+  );
   return (
     <>
       <Textarea
@@ -213,6 +222,11 @@ function WordsForModels({
         }}
         className="px-2.5 py-1.5 text-small"
       />
+      <ReadAs
+        words={item.words?.length ? item.words : [item.name]}
+        by={sentenceModelOf(models ?? [])}
+        className="mt-1.5"
+      />
       <p className="mt-1.5 text-ink-3 text-small">
         One in each line, up to {MOST_WORDS}. A model that finds things by name looks for all of
         them, and for the name only when it is one of them. People do not see this.
@@ -221,6 +235,7 @@ function WordsForModels({
   );
 }
 
+const AREAS: readonly Kind[] = ["bbox", "polygon", "mask"]; // what models find in pictures
 const MOST_WORDS = 5; // as on the server
 const MOST = 99;
 const SHORTEST_PART = 100; // ms, as on the server

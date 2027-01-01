@@ -216,6 +216,7 @@ function Trying({
     wordings.setLimit(model.id, c.id, Math.min(0.9, Math.max(0.1, next)));
     if (now < 0) choose(0);
   };
+  const sentences = pictures && model.kind === "http" ? model.sentences : undefined;
   const run = useRun(model, wordings, results);
   const group = "Words for models";
   useShortcuts([
@@ -329,6 +330,7 @@ function Trying({
                   wordings={wordings}
                   isFirst
                   example={texts ? "Person" : "Car"}
+                  sentences={sentences}
                   field={first}
                 />
                 <p className="mt-3 text-pretty text-body text-ink-2">
@@ -367,6 +369,7 @@ function Trying({
                   results={results}
                   wordings={wordings}
                   modelId={model.id}
+                  sentences={sentences}
                   items={items.length}
                   pinned={isPhone ? (alone ?? null) : pinned}
                   onPin={setPinned}
@@ -374,7 +377,13 @@ function Trying({
                   isPhone={isPhone}
                 />
                 <div className="mt-3 pb-3">
-                  <NewClass wordings={wordings} isFirst={false} example="" field={first} />
+                  <NewClass
+                    wordings={wordings}
+                    isFirst={false}
+                    example=""
+                    sentences={sentences}
+                    field={first}
+                  />
                 </div>
               </>
             )}

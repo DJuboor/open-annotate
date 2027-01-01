@@ -6,14 +6,15 @@ import { count, percent, plural } from "@/lib/format";
 import { IconButton, ItemName } from "@/ui";
 import type { Alone } from "./Classes";
 import type { Wanted } from "./draft";
-import { type Hit, type Picture, type Results, sureEnough, type ToTry } from "./results";
-import { type Box, compare, FOR_BOXES } from "./score";
+import type { Hit, Picture, Results, ToTry } from "./results";
+import { type Box, compare, FOR_BOXES, sureEnough } from "./score";
 
 export interface Mark {
   box: Box;
   color: string;
   name: string;
-  confidence: number;
+  confidence: number | null;
+  model: string | null;
   /** People finished the item and did not mark this. */
   isWrong: boolean;
 }
@@ -50,7 +51,7 @@ export function drawn(
     for (const f of sure) {
       const { text, color } = c.words[f.word]!;
       const isWrong = judged.astray.includes(f);
-      marks.push({ box: f.box, color, name: text, confidence: f.confidence, isWrong });
+      marks.push({ ...f, color, name: text, model: f.model ?? null, isWrong });
     }
     missed.push(...judged.missed.map((box) => ({ box, color: c.color, name: c.name })));
   }
@@ -89,6 +90,13 @@ function Marks({ picture, drawn: { marks, missed } }: { picture: Picture; drawn:
 
 export const said = (item: { item_key: string }, { marks, isAsked }: Drawn): string =>
   `${item.item_key}: ${isAsked || marks.length ? `${plural(marks.length, "find")}` : "not asked yet"}`;
+
+/** "llmdet-tiny found 5, falcon-perception 2". Nothing where the model does not say its name. */
+function foundBy(marks: Mark[]): string {
+  const counts = new Map<string, number>();
+  for (const { model } of marks) if (model) counts.set(model, (counts.get(model) ?? 0) + 1);
+  return [...counts].map(([model, n], i) => `${model}${i ? "" : " found"} ${count(n)}`).join(", ");
+}
 
 interface Props {
   pictures: Picture[];
@@ -223,10 +231,14 @@ export function Large({
             }}
           >
             <span className="size-2 shrink-0 rounded-full" style={{ background: color }} />
-            <span className="truncate">{name}</span> {percent(confidence)}
+            <span className="truncate">{name}</span>
+            <span className="shrink-0">
+              {confidence === null ? "no score" : percent(confidence)}
+            </span>
           </span>
         ))}
       </div>
+      <p className="num mt-2 text-ink-3 text-small">{foundBy(what.marks)}</p>
     </figure>
   );
 }

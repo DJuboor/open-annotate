@@ -122,7 +122,9 @@ function Words({
             key={`${m.name} ${m.look}`}
             className="num mx-1 whitespace-nowrap font-[560] text-ink-2 text-micro"
           >
-            {m.look === "missed" ? `${m.name}, missed` : `${m.name} ${percent(m.confidence!)}`}
+            {m.look === "missed"
+              ? `${m.name}, missed`
+              : `${m.name} ${m.confidence === null ? "" : percent(m.confidence)}`}
           </span>
         ))}
       </span>

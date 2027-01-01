@@ -1,5 +1,6 @@
 /** What a connected model can be asked about an open task, and which of its answers are new. */
 import type { Schemas } from "@/api/client";
+import type { SentenceModel } from "@/shell/Sentences";
 import type { Projection } from "../canvas/board";
 import { boundsOf, type Form } from "../canvas/convert";
 import type { ShapeData } from "../canvas/geometry";
@@ -21,6 +22,8 @@ export interface Offer {
   follows: boolean;
   /** The classes that it can label. None when it does not label things by class. */
   classIds: string[];
+  /** What reads the names of classes that are sentences, where things are found by name. */
+  sentences: SentenceModel;
 }
 
 const DOES: Partial<Record<Task, string>> = {
@@ -59,6 +62,7 @@ export function offersFor(
   if (!classes.length && questions.length && questions.every((q) => q.type === "rubric")) return [];
   // The built-in one has a button of its own, see FindAll.tsx.
   const connected = models.filter((m) => m.kind !== "built-in");
+  const isSeen = modality === "image" || modality === "video";
   return connected.flatMap((model) =>
     model.capabilities.flatMap((able): Offer[] => {
       const { task, modalities, interactive } = able;
@@ -101,6 +105,10 @@ export function offersFor(
           words,
           follows: task === "detect" && model.kind === "http" && modality === "video",
           classIds,
+          sentences:
+            task === "detect" && model.kind === "http" && !able.classes?.length && isSeen
+              ? (able.sentences ?? null)
+              : undefined,
         },
       ];
     }),

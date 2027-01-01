@@ -6,7 +6,9 @@
 export type Box = [x: number, y: number, width: number, height: number];
 export interface Find {
   box: Box;
-  confidence: number;
+  /** null from a model that gives no score. No limit takes its finds away. */
+  confidence: number | null;
+  model?: string | null;
 }
 export interface Marked {
   class_id: string;
@@ -36,7 +38,11 @@ export function overlap(a: Box, b: Box, ofFirst = false): number {
   return both / (a[2] * a[3] + (ofFirst ? 0 : b[2] * b[3] - both));
 }
 
-const surestFirst = (a: Find, b: Find): number => b.confidence - a.confidence;
+const sureOf = (find: Find): number => find.confidence ?? 1;
+const surestFirst = (a: Find, b: Find): number => sureOf(b) - sureOf(a);
+
+export const sureEnough = <T extends Find>(finds: T[], limit: number): T[] =>
+  finds.filter((f) => sureOf(f) >= limit);
 
 /** The finds of one class in a picture, each thing once: under the wording that was surest. */
 export function each<T extends Find>(finds: T[], { same } = FOR_BOXES): T[] {
@@ -145,14 +151,7 @@ export function propose(
   let least = Number.POSITIVE_INFINITY;
   for (const limit of LIMITS.toSorted((a, b) => Math.abs(a - USUAL) - Math.abs(b - USUAL))) {
     const count = sum(
-      items.map((p) =>
-        compare(
-          p.finds.filter((f) => f.confidence >= limit),
-          p.marked,
-          p.isUnsure,
-          rules,
-        ),
-      ),
+      items.map((p) => compare(sureEnough(p.finds, limit), p.marked, p.isUnsure, rules)),
     );
     if (count.labels < ENOUGH) return null;
     const left = work(count)!;

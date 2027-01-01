@@ -16,6 +16,7 @@ import {
   type Rules,
   range,
   sum,
+  sureEnough,
   USUAL,
   work,
 } from "./score";
@@ -54,6 +55,8 @@ export interface WordNumbers {
 }
 export interface ClassNumbers {
   limit: number;
+  /** The model says how sure it is, so that a limit does something. */
+  isScored: boolean;
   proposal: number | null;
   words: WordNumbers[];
   /** In the items that nobody chose by. */
@@ -71,9 +74,6 @@ export interface Results {
   asked: number;
   total: { work: number; range: [number, number] | null } | null;
 }
-
-export const sureEnough = <T extends Find>(finds: T[], limit: number): T[] =>
-  finds.filter((f) => f.confidence >= limit);
 
 export function useAsked(asking: Asking): number {
   return useSyncExternalStore(asking.subscribe, () => asking.version);
@@ -130,8 +130,9 @@ export function useResults(
             .filter((f) => isKnown[f.word]),
           rules,
         );
+      const isScored = !items.some((p) => at(p, n).all.some((f) => f.confidence === null));
       const proposal =
-        canCompare && isKnown.some(Boolean)
+        canCompare && isScored && isKnown.some(Boolean)
           ? propose(
               choosing!.map((p) => ({ ...of(p, c), finds: known(p) })),
               rules,
@@ -176,7 +177,7 @@ export function useResults(
       const counts = new Map(reported.map((p) => [p.task_id, count(p, at(p, n).all)]));
       const list = [...counts.values()];
       return {
-        ...{ limit, proposal, words, counts, items: reported.length },
+        ...{ limit, isScored, proposal, words, counts, items: reported.length },
         count: canCompare && list.length ? sum(list) : null,
         range: canCompare && list.length ? range(list) : null,
       };

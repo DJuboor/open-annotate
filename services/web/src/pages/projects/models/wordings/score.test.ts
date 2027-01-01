@@ -8,6 +8,7 @@ import {
   propose,
   range,
   sum,
+  sureEnough,
   work,
 } from "./score";
 import { boxOf, FOR_NAMES } from "./spans";
@@ -41,6 +42,11 @@ it("counts what is found, wrong and left to do", () => {
 it("keeps the surest of two finds of one thing", () => {
   const finds = [find(0.5, 0, 0, 10, 10), find(0.8, 1, 0, 10, 10), find(0.4, 30, 0, 10, 10)];
   expect(each(finds).map((f) => f.confidence)).toEqual([0.8, 0.4]);
+});
+
+it("keeps what comes without a score at every limit", () => {
+  const found = [find(0.5, 0, 0, 9, 9), { box: [0, 0, 9, 9] as Box, confidence: null }];
+  expect(sureEnough(found, 0.9).map((f) => f.confidence)).toEqual([null]);
 });
 
 it("proposes the limit with the least work left, and the usual one when others are no better", () => {

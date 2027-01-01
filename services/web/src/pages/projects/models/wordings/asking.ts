@@ -113,8 +113,8 @@ export class Asking {
         body: { model_connection_id: this.modelId, words: round, class_ids: this.classIds },
       });
       const finds: Find[][] = round.map(() => []);
-      for (const { n, box, span, confidence } of data!.found)
-        finds[n]?.push({ box: span ? boxOf(span) : box!, confidence });
+      for (const { n, box, span, ...find } of data!.found)
+        finds[n]?.push({ box: span ? boxOf(span) : box!, ...find });
       const key = keyOf(round);
       const known = this.answers.get(key) ?? new Map<string, Answer>();
       this.answers.set(key, known.set(picture, { finds, unknown: data!.unknown }));

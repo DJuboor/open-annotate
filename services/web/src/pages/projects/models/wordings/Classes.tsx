@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useState } from "react";
 import { cn } from "@/lib/cn";
 import { count, percent } from "@/lib/format";
+import { ReadAs, type SentenceModel } from "@/shell/Sentences";
 import { IconButton, Input, Slider, Swatch, TextButton, Tooltip } from "@/ui";
 import { type Change, MOST, type Wanted } from "./draft";
 import type { ClassNumbers, Results, WordNumbers } from "./results";
@@ -19,6 +20,8 @@ interface Props {
   results: Results;
   wordings: Change;
   modelId: string;
+  /** What reads sentences in this model, if anything does. */
+  sentences: SentenceModel;
   items: number;
   pinned: Alone | null;
   onPin: (alone: Alone | null) => void;
@@ -60,6 +63,7 @@ function OneClass({
   neighbors,
   wordings,
   modelId,
+  sentences,
   items,
   pinned,
   onPin,
@@ -71,7 +75,8 @@ function OneClass({
   reporting: number;
   neighbors: string[];
 }) {
-  const { limit, proposal } = numbers;
+  const { limit, isScored, proposal } = numbers;
+  const [typed, setTyped] = useState("");
   const isPinned = pinned?.word === null;
   return (
     <li
@@ -97,22 +102,34 @@ function OneClass({
             onClick={() => wordings.removeClass(item.id)}
           />
         )}
-        <span className="w-28 shrink-0">
-          <Slider
-            aria-label={`How sure the model has to be of “${item.name}”`}
-            value={Math.round(limit * 100)}
-            min={10}
-            max={90}
-            step={1}
-            onChange={(v) => wordings.setLimit(modelId, item.id, v / 100)}
-          />
-        </span>
-        <Tooltip content={`Finds of “${item.name}” count from ${percent(limit)} sure on`} keys="+">
-          <span className="num w-9 shrink-0 text-right font-[560] text-small">
-            {percent(limit)}
-          </span>
-        </Tooltip>
+        {isScored && (
+          <>
+            <span className="w-28 shrink-0">
+              <Slider
+                aria-label={`How sure the model has to be of “${item.name}”`}
+                value={Math.round(limit * 100)}
+                min={10}
+                max={90}
+                step={1}
+                onChange={(v) => wordings.setLimit(modelId, item.id, v / 100)}
+              />
+            </span>
+            <Tooltip
+              content={`Finds of “${item.name}” count from ${percent(limit)} sure on`}
+              keys="+"
+            >
+              <span className="num w-9 shrink-0 text-right font-[560] text-small">
+                {percent(limit)}
+              </span>
+            </Tooltip>
+          </>
+        )}
       </div>
+      {!isScored && (
+        <p className="text-pretty text-ink-3 text-small">
+          The model gives no score, so a limit would do nothing. All that it finds counts.
+        </p>
+      )}
       <ul>
         {item.words.map((word, n) => (
           <li
@@ -155,10 +172,22 @@ function OneClass({
         ))}
       </ul>
       {item.words.length < MOST ? (
-        <Another item={item} wordings={wordings} neighbors={neighbors} />
+        <Another
+          item={item}
+          wordings={wordings}
+          neighbors={neighbors}
+          typed={typed}
+          onType={setTyped}
+        />
       ) : (
         <p className="pl-2 text-ink-3 text-small leading-8">A class has up to {MOST} wordings.</p>
       )}
+      <ReadAs
+        words={[...item.words.map((w) => w.text), typed]}
+        by={sentences}
+        isTyped={!!typed}
+        className="pl-2"
+      />
       {canCompare && <Verdict numbers={numbers} reporting={reporting} />}
       {proposal !== null && Math.abs(proposal - limit) > 0.001 && (
         <TextButton
@@ -252,12 +281,15 @@ function Another({
   item,
   wordings,
   neighbors,
+  typed,
+  onType,
 }: {
   item: Wanted;
   wordings: Change;
   neighbors: string[];
+  typed: string;
+  onType: (typed: string) => void;
 }) {
-  const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -274,7 +306,7 @@ function Another({
         e.preventDefault();
         const wrong = wordings.add(item.id, typed);
         setProblem(wrong);
-        if (!wrong) setTyped("");
+        if (!wrong) onType("");
       }}
     >
       <Input
@@ -289,7 +321,7 @@ function Another({
         enterKeyHint="search"
         value={typed}
         onChange={(e) => {
-          setTyped(e.target.value);
+          onType(e.target.value);
           setProblem(null);
         }}
         onKeyDown={onKeyDown}
@@ -308,11 +340,13 @@ export function NewClass({
   wordings,
   isFirst,
   example,
+  sentences,
   field,
 }: {
   wordings: Change;
   isFirst: boolean;
   example: string;
+  sentences: SentenceModel;
   field: RefObject<HTMLInputElement | null>;
 }) {
   const [typed, setTyped] = useState("");
@@ -355,6 +389,7 @@ export function NewClass({
           />
         )}
       </div>
+      <ReadAs words={[typed]} by={sentences} isTyped className="mt-2" />
       {problem && (
         <p role="alert" className="mt-1 text-bad text-small">
           {problem}

@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useProjectQuery } from "@/shell/project";
+import { ReadAs } from "@/shell/Sentences";
 import {
   Button,
   CopyButton,
@@ -242,6 +243,10 @@ function AskModel({
   const active = classes.get(useEditor((s) => s.activeClass) ?? "");
   const markable = [...classes.values()].filter((c) => c.kinds.length).length;
   const canDoActive = !!active && offer.classIds.includes(active.id);
+  const names = (scope === "one" && canDoActive ? [active.id] : offer.classIds).flatMap((id) => {
+    const { words, name = "" } = classes.get(id) ?? {};
+    return words?.length ? words : [name];
+  });
   const isWhole = whole !== null && span === "whole";
   const canAsk = !isBusy && (offer.task !== "chat" || words.trim() !== "");
 
@@ -389,6 +394,7 @@ function AskModel({
           ]}
         />
       )}
+      <ReadAs words={names} by={offer.sentences} className="text-caption" />
       {offer.words && (
         <Textarea
           aria-label={offer.words}
