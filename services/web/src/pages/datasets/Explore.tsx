@@ -5,6 +5,7 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useAddress } from "@/lib/address";
+import { count } from "@/lib/format";
 import { DOCKED, useMedia } from "@/lib/media";
 import { type Bits, countBits } from "@/map/bits";
 import { useCan } from "@/shell/me";
@@ -21,11 +22,13 @@ import {
   useTitle,
 } from "@/ui";
 import { Chosen } from "../explore/Chosen";
-import { type DatasetMapStatus, type Scope, useDatasetMap } from "../explore/data";
+import { type DatasetMapStatus, type Scope, useDatasetMap, type Way } from "../explore/data";
 import { MapStage, Matching } from "../explore/MapStage";
 import { matching, PhotosView } from "../explore/PhotosView";
-import { inArea, useMapState } from "../explore/state";
+import { inArea, useAlike, useMapState } from "../explore/state";
 import { firstView, type View, ViewSwitch } from "../explore/ViewSwitch";
+import { Ways } from "../explore/WaySwitch";
+import { isPart, onlyOn, readWay } from "../explore/ways";
 import { Actions } from "./Actions";
 import { AddData } from "./add/AddData";
 import { useDropped } from "./add/FromFiles";
@@ -37,17 +40,17 @@ import { Details, type Steps } from "./Details";
 import { useFacets } from "./data";
 import { useFilters } from "./Filters";
 import { readFilter } from "./filter";
-import { MapNote } from "./MapNote";
+import { MapNote, NoMap } from "./MapNote";
 import { Regions } from "./Regions";
 import { type Dataset, hasText, kindsIn, mainKind, nounOf } from "./words";
 
 export default function Explore() {
   const dataset = useThisDataset();
   const canWrite = useCan("data.write");
-  const { set } = useAddress();
+  const { one, set } = useAddress();
   useTitle(dataset.name);
   const hasItems = dataset.item_count > 0;
-  const { data: status, isPending } = useDatasetMap(dataset.id, hasItems);
+  const { data: status, isPending } = useDatasetMap(dataset.id, readWay(one("alike")), hasItems);
   if (!hasItems) {
     return canWrite ? (
       <Page title="Add data">
@@ -110,11 +113,11 @@ function Items({ dataset, status }: { dataset: Dataset; status: DatasetMapStatus
 
   // The first map comes about a minute after the data. It does not push the photos away that
   // somebody is looking at.
-  const isReady = !!status?.map;
+  const isReady = !!status?.ways.some(({ points }) => points);
   const [usesMap, setUsesMap] = useState(isReady);
   const showMap = () => {
     setUsesMap(true);
-    set({ view: "map" });
+    set({ view: "map", only: null });
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: said once, when it is ready
   useEffect(() => {
@@ -127,6 +130,9 @@ function Items({ dataset, status }: { dataset: Dataset; status: DatasetMapStatus
   const modality = mainKind(dataset);
   const scope = useMemo<Scope>(() => ({ kind: "dataset", id, modality }), [id, modality]);
   const map = useMapState(scope, usesMap ? status : undefined, filter, isFiltered);
+  // What makes items alike can be read already in one way and not in another.
+  const isMissing = usesMap && !!status && !status.map;
+  const alike = useAlike(status);
   const [first] = useState(() => firstView(dataset.item_count, isFiltered));
   const asked = (one("view") as View | null) ?? first;
   const view = asked === "map" && !usesMap ? "photos" : asked;
@@ -145,8 +151,16 @@ function Items({ dataset, status }: { dataset: Dataset; status: DatasetMapStatus
 
   const open = one("item");
   const say = (n: number) => nounOf(dataset, n);
-  const similar = (id: string) =>
-    set({ like: id, find: null, item: null, view: view === "list" ? "photos" : view });
+  const isOfSome = !!map && isPart(map);
+  const sayHere = (n: number) => (isOfSome ? `${count(n)} of ${say(dataset.item_count)}` : say(n));
+  const similar = (id: string, way: Way | null) =>
+    set({
+      like: id,
+      find: null,
+      item: null,
+      view: view === "list" ? "photos" : view,
+      ...(way && { alike: way }),
+    });
   const actions = (area: Bits, onDone: () => void, onChanged?: () => void, grouped?: string[]) =>
     canWrite && (
       <Actions
@@ -188,25 +202,27 @@ function Items({ dataset, status }: { dataset: Dataset; status: DatasetMapStatus
       }}
     >
       <Heading className="sr-only">{dataset.name}</Heading>
-      {view === "list" || !usesMap ? (
+      {view === "list" || !usesMap || (isMissing && view === "photos") ? (
         <Browser
           dataset={dataset}
           layout={view === "list" ? "list" : "photos"}
           switcher={switcher}
           note={note}
+          ways={usesMap && view === "photos" && <Ways alike={alike} kind={modality} />}
           onSimilar={usesMap ? similar : undefined}
         />
+      ) : isMissing ? (
+        <NoMap status={status} alike={alike} kind={modality} switcher={switcher} />
       ) : !map ? (
         <div className="grid h-full place-items-center text-ink-3">
           <Spinner className="size-6" />
         </div>
       ) : view === "photos" ? (
         <PhotosView
-          key={map.made.id}
           map={map}
           kind={mainKind(dataset)}
           hasText={hasText(dataset)}
-          say={say}
+          say={sayHere}
           filters={filters}
           buttons={switcher}
           note={note}
@@ -229,16 +245,23 @@ function Items({ dataset, status }: { dataset: Dataset; status: DatasetMapStatus
           home={
             <>
               {isFiltered && (
-                <Matching words={matching(say(map.total), map.total)}>
+                <Matching words={matching(sayHere(map.total), map.total)}>
                   <FilterChips filters={filters} />
                 </Matching>
               )}
               <Regions
                 map={map}
-                title={isFiltered ? say(map.total) : kindsIn(dataset.modalities)}
+                title={isFiltered || isOfSome ? sayHere(map.total) : kindsIn(dataset.modalities)}
                 say={say}
                 beside={isDocked && switcher}
-                note={note}
+                note={
+                  <>
+                    {isOfSome && (
+                      <p className="mb-2 text-ink-3 text-small">{onlyOn(map.status.way)}</p>
+                    )}
+                    {note}
+                  </>
+                }
               />
             </>
           }

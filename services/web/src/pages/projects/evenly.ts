@@ -1,12 +1,23 @@
 /** The same number of each kind, such as of each tag, in words. */
 import type { Schemas } from "@/api/client";
 import { count, plural } from "@/lib/format";
+import type { Way } from "../explore/data";
+
+/** What is the same in a group of the map of a way. */
+const ALIKE: Record<Way, [one: string, many: string]> = {
+  voice: ["voice", "voices"],
+  words: ["group of similar words", "groups of similar words"],
+  sound: ["group of similar sounds", "groups of similar sounds"],
+  look: ["group that looks alike", "groups that look alike"],
+  shape: ["group of similar curves", "groups of similar curves"],
+};
 
 /** "metadata:weather" → what one kind is called, and several. */
 function kindOf(evenly: string): [one: string, many: string] {
   if (evenly === "tag") return ["tag", "tags"];
   if (evenly === "folder") return ["folder", "folders"];
   if (evenly === "region") return ["group of the map", "groups of the map"];
+  if (evenly.startsWith("region:")) return ALIKE[evenly.slice("region:".length) as Way];
   const field = evenly.replace("metadata:", "");
   return [`value of ${field}`, `values of ${field}`];
 }

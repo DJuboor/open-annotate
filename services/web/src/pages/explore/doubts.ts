@@ -2,8 +2,9 @@
 import { useMemo } from "react";
 import { create } from "zustand";
 import { api, http, type Schemas } from "@/api/client";
-import { type Bits, bitsOf } from "@/map/bits";
-import { mapChanged } from "./data";
+import { type Bits, bitsOf, toBase64 } from "@/map/bits";
+import { mapChanged, useFound } from "./data";
+import type { MapState } from "./state";
 
 export type Doubt = Schemas["Doubt"];
 export type Doubts = Schemas["Doubts"];
@@ -67,6 +68,21 @@ export function usePointsOf(
       tasks.flatMap((t) => t.item.n ?? []),
     );
   }, [tasks, count, isHere]);
+}
+
+/** Where they are on a map that is not the one on which the group was found. */
+export function useElsewhere(
+  { scope, made }: Pick<MapState, "scope" | "made">,
+  from: string | null | undefined,
+  tasks: DoubtTask[] | undefined,
+): Bits | null {
+  const wanted = useMemo(() => {
+    const points = tasks?.flatMap((t) => t.item.n ?? []) ?? [];
+    if (!from || !points.length) return null;
+    const bits = bitsOf(Math.max(...points) + 1, points);
+    return { filter: { points: { map_id: from, bits: toBase64(bits) } } };
+  }, [from, tasks]);
+  return useFound(scope, made.id, wanted).data?.bits ?? null;
 }
 
 export interface Decision {

@@ -1,5 +1,5 @@
 /** The map with what lies directly on it: what the colors mean, the tools, and the item in sight. */
-import { Lasso, Maximize, Minus, MousePointer2, Palette, Plus } from "lucide-react";
+import { Ear, Lasso, Maximize, Minus, MousePointer2, Palette, Plus } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { DOCKED, UPRIGHT, useMedia } from "@/lib/media";
@@ -12,13 +12,15 @@ import { ISLAND } from "@/shell/bar";
 import { Dialog, IconButton, Segmented, Tooltip } from "@/ui";
 import { hasWords, useLooks } from "./data";
 import { Glance } from "./Glance";
+import { useHearing } from "./hearing";
 import { Legend } from "./Legend";
 import { namesOf } from "./slices";
 import type { MapState } from "./state";
+import { Ways } from "./WaySwitch";
 
 const NO_MARKS: MapMark[] = [];
 /** What the next outline does while something is chosen, and the key to hold for it instead. */
-const WAYS: { value: How; name: string; about: string; keys?: string }[] = [
+const OUTLINES: { value: How; name: string; about: string; keys?: string }[] = [
   { value: "new", name: "New", about: "Choose something else instead" },
   { value: "add", name: "Add", about: "Add to what is chosen, or hold", keys: "shift" },
   { value: "remove", name: "Take out", about: "Take out of what is chosen, or hold", keys: "alt" },
@@ -54,7 +56,7 @@ export function Board({
   const [way, setWay] = useState<How>("new");
   const [seen, setSeen] = useState<({ n: number } & Spot) | null>(null);
   const [asking, setAsking] = useState(false);
-  const { items, area, setArea, setOpen, shown, search, layer } = map;
+  const { items, area, setArea, setOpen, shown, search, layer, alike } = map;
   const hasArea = !!area;
   useEffect(() => {
     if (hasArea) return;
@@ -84,13 +86,15 @@ export function Board({
     setOpen(null);
     if (isDocked) setTool("move"); // the next thing a thumb does is look at what was chosen
   };
+  const hearing = useHearing(map, seen?.n ?? null);
   useShortcuts([
+    ...(hearing ? [{ keys: "h", label: hearing.label, group: "Map", run: hearing.toggle }] : []),
     { keys: "v", label: "Move the map", group: "Map", run: () => setTool("move") },
     { keys: "l", label: "Draw around items", group: "Map", run: () => setTool("draw") },
   ]);
   // The map itself looks at these keys when an outline is complete.
   useShortcuts(
-    WAYS.flatMap(({ name, keys }) =>
+    OUTLINES.flatMap(({ name, keys }) =>
       keys
         ? {
             keys,
@@ -104,12 +108,19 @@ export function Board({
     hasArea,
   );
 
+  /** The next outline can add to what is chosen, or take out of it. */
+  const isAdding = hasArea && tool === "draw";
+
   const has = !!layer || !!search;
   return (
     <>
       <MapCanvas
         ref={map.map}
-        className="absolute inset-0"
+        // Only a map that is long in coming says so.
+        className={cn(
+          "absolute inset-0 transition-opacity",
+          alike.isComing && "opacity-60 delay-400",
+        )}
         points={map.points}
         codes={map.codes}
         palette={map.palette}
@@ -146,7 +157,18 @@ export function Board({
             "absolute top-29 right-3 z-10 flex max-h-[calc(100%-13rem)] w-58 flex-col overflow-hidden max-md:hidden lg:top-18",
           )}
         >
-          {source && <div className="border-b">{source}</div>}
+          {(alike.ways.length > 1 || source) && (
+            <div className="border-b">
+              {!isDocked && (
+                <Ways
+                  alike={alike}
+                  kind={map.scope.modality}
+                  className={cn("m-1.5 flex", alike.ways.length > 3 && "[&>button]:px-1")}
+                />
+              )}
+              {source}
+            </div>
+          )}
           <Legend map={map} listed={listed} />
         </aside>
       )}
@@ -161,6 +183,15 @@ export function Board({
           isBeside && "left-[calc(50%+11rem)]", // in the middle of what the panel leaves
         )}
       >
+        {/* On a phone the colors are in a dialog, and this stands directly on the map. */}
+        {isDocked && alike.ways.length > 1 && !isAdding && (
+          <div
+            data-panel
+            className={cn(ISLAND, "absolute bottom-full left-1/2 mb-2 -translate-x-1/2 p-1")}
+          >
+            <Ways alike={alike} kind={map.scope.modality} />
+          </div>
+        )}
         {finding}
         <IconButton
           icon={MousePointer2}
@@ -203,6 +234,16 @@ export function Board({
           size="md"
           onClick={() => map.map.current?.fit()}
         />
+        {hearing && (
+          <IconButton
+            icon={Ear}
+            label={hearing.label}
+            keys="h"
+            size="md"
+            pressed={hearing.hears}
+            onClick={hearing.toggle}
+          />
+        )}
         {has && (
           <IconButton
             icon={Palette}
@@ -212,7 +253,7 @@ export function Board({
             onClick={() => setAsking(true)}
           />
         )}
-        {hasArea && tool === "draw" && (
+        {isAdding && (
           <div
             data-panel
             className={cn(
@@ -224,7 +265,7 @@ export function Board({
               aria-label="What an outline does"
               value={way}
               onChange={setWay}
-              options={WAYS.map(({ value, name, about, keys }) => ({
+              options={OUTLINES.map(({ value, name, about, keys }) => ({
                 value,
                 label: (
                   <Tooltip content={about} keys={keys} side="top">

@@ -69,6 +69,19 @@ export function toggleSound(wanted?: Recording | null): void {
   else sound.pause();
 }
 
+/** Plays a recording from its start, instead of what is heard now. */
+export function playSound(recording: Recording): void {
+  if (!recording.sound_url) return;
+  const sound = load(recording);
+  sound.currentTime = 0;
+  sound.play().catch(() => {});
+}
+
+/** Stops a recording, unless another one is heard by now. */
+export function stopSoundOf({ id }: Recording): void {
+  if (usePlayer.getState().id === id) stopSound();
+}
+
 function playFrom(recording: Recording, share: number): void {
   const sound = load(recording);
   const go = () => {
@@ -152,6 +165,24 @@ export function PlayButton({
     </Tooltip>
   );
 }
+
+/** The shape of a recording as a picture, where no word is said that could stand for it. */
+export const SoundWave = ({
+  recording,
+  className,
+}: {
+  recording: Recording;
+  className?: string;
+}) =>
+  recording.thumb_url ? (
+    <img
+      src={recording.thumb_url}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      className={cn("block w-full object-fill dark:brightness-140", className)}
+    />
+  ) : null;
 
 /** The shape of a recording. It fills up while it is played, and a click into it goes there. */
 export function SoundShape({

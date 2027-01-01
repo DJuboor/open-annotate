@@ -1,6 +1,7 @@
-/** Items as small pictures side by side, in a panel or a dialog. */
+/** Items as small pictures side by side, in a panel or a dialog. A recording takes a whole line. */
 import { cn } from "@/lib/cn";
 import { Skeleton, Thumb } from "@/ui";
+import { SoundLine } from "./Card";
 import type { ItemsAt } from "./data";
 
 export function Photos({
@@ -19,6 +20,11 @@ export function Photos({
       {points.map((n) => {
         const item = items.at(n);
         if (item === null) return null;
+        if (item?.modality === "audio") {
+          return (
+            <SoundLine key={n} item={item} onOpen={() => onOpen(n)} className="col-span-full" />
+          );
+        }
         return item ? (
           <button
             key={n}

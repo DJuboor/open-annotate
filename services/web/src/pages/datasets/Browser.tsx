@@ -24,6 +24,7 @@ import {
   TextButton,
   Waiting,
 } from "@/ui";
+import type { Way } from "../explore/data";
 import { Frame } from "../explore/Frame";
 import { matching, usePhotoSize } from "../explore/PhotosView";
 import { Actions } from "./Actions";
@@ -52,6 +53,7 @@ export function Browser({
   layout,
   switcher,
   note,
+  ways,
   onSimilar,
 }: {
   dataset: Dataset;
@@ -59,8 +61,10 @@ export function Browser({
   switcher: ReactNode;
   /** News about the map, above the items. */
   note?: ReactNode;
+  /** Chooses what makes items alike, where the map of one way is not there yet. */
+  ways?: ReactNode;
   /** Shows what is like an item. Left out where nothing can be compared. */
-  onSimilar?: (itemId: string) => void;
+  onSimilar?: (itemId: string, way: Way | null) => void;
 }) {
   const address = useAddress();
   const { one, set, openPanel } = address;
@@ -221,6 +225,7 @@ export function Browser({
         ) : (
           slider
         )}
+        {ways}
         <Select
           aria-label="Order"
           size="sm"

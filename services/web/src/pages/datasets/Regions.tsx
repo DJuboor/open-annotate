@@ -2,22 +2,27 @@
  * What is in a dataset or a project: its groups of similar items, the largest first, and those like
  * no other. A few typical pictures say better than a name what a group is.
  */
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { count, these } from "@/lib/format";
 import { DOCKED, useMedia } from "@/lib/media";
 import { useIsDark } from "@/lib/theme";
 import { listBits } from "@/map/bits";
-import { Button, Skeleton, Swatch, Thumb } from "@/ui";
+import { Button, PlayButton, Skeleton, SoundWave, Swatch, Thumb } from "@/ui";
 import { spread } from "../explore/Chosen";
 import { colorOf } from "../explore/colors";
-import { hasWords, type ItemsAt, useKnown } from "../explore/data";
+import { hasWords, type ItemsAt, type MapItem, useKnown } from "../explore/data";
 import { PanelHead, useMoreRoom } from "../explore/Panel";
 import { Photos } from "../explore/Photos";
 import { type Group, groupsOf, NOTHING, ODD, oddest, TYPICAL } from "../explore/slices";
 import { groupIn, type MapState } from "../explore/state";
+import { quoted } from "./words";
 
 const SHOWN = 8;
+/** So many groups are listed until somebody asks for the others. */
+const ROWS = 40;
+/** A recording takes a line of its own. */
+const LINES = 5;
 
 export function Regions({
   map,
@@ -54,17 +59,25 @@ export function Regions({
     return odd.length ? [...groups, { ...like, typical: [...odd.subarray(0, TYPICAL)] }] : groups;
   }, [groups, odd]);
   const bits = group?.bits;
+  const isHeard = map.scope.modality === "audio";
+  const most = isHeard ? LINES : SHOWN;
 
   const some = useMemo(() => {
     if (!bits) return [];
     const typical = rows.find((group) => group.id === open)?.typical ?? [];
     // The row shows the typical ones already. On a phone, only what was opened is there.
     const isNew = (n: number) => isDocked || !typical.includes(n);
-    if (open === ODD) return [...odd.filter(isNew).subarray(0, SHOWN)];
-    return spread(listBits(bits).filter(isNew), SHOWN);
-  }, [bits, open, rows, odd, isDocked]);
+    if (open === ODD) return [...odd.filter(isNew).subarray(0, most)];
+    return spread(listBits(bits).filter(isNew), most);
+  }, [bits, open, rows, odd, isDocked, most]);
   useKnown(items);
-  useEffect(() => items.need([...rows.flatMap((r) => r.typical), ...some]), [items, rows, some]);
+  // Of a recording only the first is heard and read, and there may be hundreds of voices.
+  const [isAll, setAll] = useState(false);
+  const listed = isAll || rows.length <= ROWS + 2 ? rows : rows.slice(0, ROWS);
+  useEffect(() => {
+    const typical = listed.flatMap((row) => (isHeard ? row.typical.slice(0, 1) : row.typical));
+    items.need([...typical, ...some]);
+  }, [items, listed, some, isHeard]);
 
   const colorAt = (n: number) => {
     const code = layer?.by === "region" ? layer.codes[n]! : NOTHING;
@@ -88,7 +101,7 @@ export function Regions({
     </>
   );
   const opened = rows.find((group) => group.id === open);
-  const isText = hasWords(map.scope);
+  const isText = hasWords(map.scope) || isHeard;
   if (isDocked && opened) {
     return (
       <>
@@ -107,8 +120,9 @@ export function Regions({
       <PanelHead title={title} note={beside} />
       {note && <div className="px-4 pb-2">{note}</div>}
       <ul className="px-1.5 pb-2">
-        {rows.map((group) => {
+        {listed.map((group) => {
           const isOpen = group.id === open;
+          const first = items.at(group.typical[0]!);
           const color = group.id === ODD ? null : colorAt(group.typical[0]!);
           return (
             <li
@@ -118,8 +132,14 @@ export function Regions({
                 last.current = null;
                 row.scrollIntoView({ block: isDocked ? "center" : "nearest" });
               }}
-              className={cn("rounded-md transition-colors", isOpen && "bg-hover")}
+              className={cn("relative rounded-md transition-colors", isOpen && "bg-hover")}
             >
+              {isHeard && first && (
+                <PlayButton
+                  recording={first}
+                  className="absolute top-2 left-2.5 size-8 pointer-coarse:top-1 pointer-coarse:size-11"
+                />
+              )}
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -133,11 +153,12 @@ export function Regions({
                 className={cn(
                   "flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left",
                   isText && "min-h-10 max-md:min-h-11",
+                  isHeard && "min-h-12 pl-12.5 pointer-coarse:min-h-13 pointer-coarse:pl-16",
                   !isOpen && "hover:bg-hover",
                 )}
               >
                 {isText ? (
-                  <Words name={group.name} of={items.at(group.typical[0]!)?.preview} />
+                  <Words name={group.name} of={first} />
                 ) : (
                   <Strip points={group.typical} items={items} />
                 )}
@@ -162,6 +183,17 @@ export function Regions({
             </li>
           );
         })}
+        {listed.length < rows.length && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setAll(true)}
+              className="min-h-10 w-full rounded-md px-2.5 text-left text-ink-3 text-small hover:bg-hover hover:text-ink pointer-coarse:min-h-11"
+            >
+              {count(rows.length - listed.length)} more
+            </button>
+          </li>
+        )}
       </ul>
     </>
   );
@@ -190,12 +222,15 @@ function Strip({ points, items }: { points: number[]; items: ItemsAt }) {
 }
 
 /** What texts have in common, if there is a name for it, and how the most typical one begins. */
-function Words({ name, of: text }: { name: string | null; of: string | null | undefined }) {
+function Words({ name, of: item }: { name: string | null; of: MapItem | null | undefined }) {
+  const text = item?.speech ? quoted(item.speech) : item?.preview;
   return (
     <span className="min-w-0 flex-1 text-small">
       {name && <span className="block truncate font-[560] first-letter:uppercase">{name}</span>}
-      {text === undefined ? (
-        <Skeleton className="w-4/5" />
+      {!item ? (
+        item === undefined && <Skeleton className="w-4/5" />
+      ) : !text && item.modality === "audio" ? (
+        <SoundWave recording={item} className={name ? "h-4" : "h-7"} />
       ) : (
         <span
           dir="auto"

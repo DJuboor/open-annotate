@@ -32,13 +32,14 @@ import {
   toastError,
   Waiting,
 } from "@/ui";
+import type { Way } from "../explore/data";
 import { deleteItems, TagButton } from "./Actions";
 import { patchItem, refreshItems, useDataset } from "./data";
 import { extentOf } from "./fields";
 import { Labeled, labelsOf, useLabelsOf } from "./Labeled";
 import { Metadata } from "./Metadata";
 import { Preview } from "./preview/Preview";
-import { Similar, useSimilar } from "./Similar";
+import { Similar, titleOf, useSimilar } from "./Similar";
 import { type ItemDetail, isNamed, isRead, kindOf, nameOf, signalOf } from "./words";
 
 /** What does something else with the arrow keys. */
@@ -70,7 +71,7 @@ export function Details({
   steps?: Steps;
   canWrite: boolean;
   /** Left out where nothing can be compared. */
-  onSimilar?: (id: string) => void;
+  onSimilar?: (id: string, way: Way | null) => void;
   tags?: [string, number][];
 }) {
   const {
@@ -352,7 +353,7 @@ function Facts({
 }: {
   item: ItemDetail;
   canWrite: boolean;
-  onSimilar?: (id: string) => void;
+  onSimilar?: (id: string, way: Way | null) => void;
   tags: [string, number][];
   /** Its tags or its metadata are others now. */
   onChanged: () => void;
@@ -397,6 +398,20 @@ function Facts({
           ))}
         </Notice>
       )}
+      {item.speech && (
+        <Part title="What is said">
+          <p
+            dir="auto"
+            className="max-h-72 select-text overflow-y-auto whitespace-pre-line text-body leading-[1.5]"
+          >
+            {item.speech}
+          </p>
+          <p className="mt-2 text-ink-3 text-small">
+            A small model wrote this down, and it makes mistakes.
+          </p>
+        </Part>
+      )}
+
       <Part title="Labels">{children}</Part>
 
       <Part title="Tags">
@@ -442,11 +457,12 @@ function Facts({
       </Part>
 
       {similar && (
-        <Part title="Similar">
+        <Part title={titleOf(similar)}>
           <Similar
-            items={similar.items}
+            found={similar}
+            kind={item.modality}
             onOpen={(id) => set({ item: id })}
-            onAll={onSimilar && (() => onSimilar(item.id))}
+            onAll={onSimilar && ((way) => onSimilar(item.id, way))}
           />
         </Part>
       )}

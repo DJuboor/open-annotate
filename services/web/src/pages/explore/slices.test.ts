@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { bitsOf, countBits, listBits } from "@/map/bits";
+import { colorOf } from "./colors";
 import type { Layer } from "./data";
 import {
+  allGroups,
   amountsTo,
   countRegions,
   countValues,
@@ -141,4 +143,19 @@ test("a group is shown with its most typical points, also in a project without i
 
 test("a small set has nothing that is like nothing else, and a large one a few", () => {
   expect([12, 50, 1050, 12_500, 1_000_000].map(oddOnes)).toEqual([0, 5, 12, 125, 400]);
+});
+
+/** Given 42 voices, of which the server names 40 and adds up two: each of the 42 is there by name. */
+test("a map of many groups has all of them, and no two of the first 40 look the same", () => {
+  const regions = Array.from({ length: 42 }, (_, i) => ({ name: `Voice ${i + 1}`, count: 1 }));
+  const named = regions.slice(0, 40).map(({ name, count }, i) => ({ value: `${i}`, name, count }));
+  const other = { value: null, name: "Other", count: 2 };
+  const given = { by: "region", name: "Group", values: [...named, other] } as unknown as Layer;
+  const all = allGroups(given, regions, Uint16Array.of(0, 41, 65535));
+  expect([...all.codes]).toEqual([0, 41, NOTHING]);
+  expect(all.values.at(-1)!.name).toBe("Voice 42");
+  for (const dark of [false, true]) {
+    const colors = named.map((_, i) => colorOf(all, i, dark));
+    expect(new Set(colors).size).toBe(40);
+  }
 });

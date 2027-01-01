@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { queries } from "@/api/client";
-import { bitsOf, listBits, toBase64 } from "@/map/bits";
-import type { MapStatus, Scope } from "./data";
+import { bitsOf, fromBase64, listBits, toBase64 } from "@/map/bits";
+import type { MapItem, MapStatus, Scope } from "./data";
 import { MapStage } from "./MapStage";
 import { type MapState, useMapState } from "./state";
 
@@ -107,4 +107,72 @@ it("keeps a group open while something in it is chosen", async () => {
   expect(bright()).toEqual([0, 2, 4]);
   fireEvent.keyDown(window, { key: "Escape" });
   expect(bright()).toBeNull();
+});
+
+/**
+ * Given recordings 0 to 5, of which the map of voices has 0, 1, 2, 4 and that of words 1, 2, 3, 4, 5:
+ * three are chosen on the first, of which the second has two. Back on the first all three are
+ * chosen again. An item that is open stays open, also where it has no point.
+ */
+it("takes what is chosen and what is open along to the map of another way", async () => {
+  const maps: Record<string, number[]> = { voices: [0, 1, 2, 4], words: [1, 2, 3, 4, 5] };
+  const numbers = (bytes: number) => toBase64(new Uint8Array(bytes));
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname.endsWith("/points")) {
+      const count = maps[pathname.split("/").at(-2)!]!.length;
+      const places = numbers(4 * count);
+      return Response.json({
+        count,
+        places,
+        region_of: numbers(2 * count),
+        oddness: numbers(count),
+      });
+    }
+    const body = request.method === "POST" && (await request.json());
+    if (pathname.endsWith("/find")) {
+      const on = maps[body.map_id]!;
+      const { map_id, bits } = body.filter.points;
+      const meant = [...listBits(fromBase64(bits))].map((n) => maps[map_id]![n]);
+      const found = on.flatMap((item, n) => (meant.includes(item) ? [n] : []));
+      return Response.json({ bits: toBase64(bitsOf(on.length, found)), best: [], named: 0 });
+    }
+    if (pathname.endsWith("/items")) {
+      const on = maps[searchParams.get("map_id") ?? body.map_id]!;
+      const points: number[] = body.points;
+      return Response.json(points.map((n) => ({ id: `${on[n]}`, key: `${on[n]}.flac`, n })));
+    }
+    return Response.json([]);
+  });
+  const ways = [{ way: "voice" }, { way: "words" }];
+  const status = (id: string, way: string) =>
+    ({
+      ...{ way, ways, dataset_id: "d", placed: maps[id]!.length },
+      map: { id, count: maps[id]!.length, aspect: 1, regions: [] },
+    }) as unknown as MapStatus;
+  const [voices, words] = [status("voices", "voice"), status("words", "words")];
+  const { result, rerender } = renderHook(
+    ({ status }) => useMapState(SCOPE, status, FILTER, false),
+    { wrapper: around, initialProps: { status: voices } },
+  );
+  const now = () => result.current!;
+  const chosen = () => now().area && [...listBits(now().area!)];
+  await waitFor(() => expect(result.current?.total).toBe(4));
+  act(() => now().items.learn([{ id: "0", key: "0.flac", n: 0 } as MapItem]));
+  act(() => now().setArea(bitsOf(4, [0, 1, 3])));
+  act(() => now().setOpen(0));
+
+  rerender({ status: words });
+  expect(now().made.id, "the old map stays until the new one is complete").toBe("voices");
+  await waitFor(() => expect(now().made.id).toBe("words"));
+  expect(chosen()).toEqual([0, 3]);
+  expect(now().elsewhere).toBe(1);
+  expect([now().open, now().aside?.key]).toEqual([null, "0.flac"]);
+  expect([...now().points.crossed!.origins]).toEqual([1, 2, -1, 3, -1]);
+
+  rerender({ status: voices });
+  await waitFor(() => expect(now().made.id).toBe("voices"));
+  expect(chosen()).toEqual([0, 1, 3]);
+  expect(now().elsewhere).toBe(0);
+  expect([now().open, now().aside]).toEqual([0, null]);
 });

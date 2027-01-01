@@ -64,7 +64,8 @@ export function MapStage({
   const { one } = useAddress();
   const frame = useRef<HTMLDivElement>(null);
   const avoid = usePanels(frame);
-  const { open, search } = map;
+  const { open, aside, search } = map;
+  const isOpen = open !== null || !!aside;
 
   // What a search finds may lie anywhere, so the whole map shows where it glows.
   const asked = search && (search.words ?? search.like);
@@ -79,7 +80,7 @@ export function MapStage({
       {
         keys: "escape",
         run: () => {
-          if (open !== null) map.setOpen(null);
+          if (isOpen) map.setOpen(null);
           else if (onBack) onBack();
           else if (map.area) map.setArea(null);
           else if (search) map.endSearch();
@@ -90,7 +91,7 @@ export function MapStage({
         },
       },
     ],
-    open !== null || !!map.area || !!search || !!map.group || !!onBack || !!onLeave,
+    isOpen || !!map.area || !!search || !!map.group || !!onBack || !!onLeave,
   );
 
   useShortcuts([
@@ -106,16 +107,15 @@ export function MapStage({
     },
   ]);
 
-  const panel =
-    open !== null ? (
-      <ItemPanel map={map} n={open} onClose={() => map.setOpen(null)} onDetails={onDetails} />
-    ) : map.area ? (
-      area
-    ) : search ? (
-      <Results map={{ ...map, search }} hasText={hasText} />
-    ) : (
-      home
-    );
+  const panel = isOpen ? (
+    <ItemPanel map={map} onClose={() => map.setOpen(null)} onDetails={onDetails} />
+  ) : map.area ? (
+    area
+  ) : search ? (
+    <Results map={{ ...map, search }} hasText={hasText} />
+  ) : (
+    home
+  );
   return (
     // In front of the fading at the end of other pages: the sheet ends above the dock by itself.
     <div

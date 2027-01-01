@@ -22,7 +22,7 @@ import { Sound, Words } from "../explore/Card";
 import { lookOf, ratioOf, type Shape, shapeOf } from "../explore/shape";
 import type { Items } from "./data";
 import { GAP, scrollerOf, useFrame } from "./frame";
-import { fewestBeside, type Item, isNamed, nameOf } from "./words";
+import { fewestBeside, type Item, isNamed, nameOf, quoted } from "./words";
 
 export interface Field {
   id: string;
@@ -418,6 +418,7 @@ function State({ item }: { item: Item }) {
 const Row = memo(function Row(p: TileProps) {
   const { item } = p;
   const hasName = isNamed(item.key);
+  const begins = item.speech ? quoted(item.speech) : hasName && item.preview;
   return (
     <div
       role="gridcell"
@@ -456,9 +457,9 @@ const Row = memo(function Row(p: TileProps) {
               {item.error ?? "Being prepared"}
             </span>
           ) : (
-            (p.isPhone || (hasName && item.preview)) && (
+            (p.isPhone || begins) && (
               <span className="block truncate text-caption text-ink-3">
-                {p.isPhone && !(hasName && item.preview)
+                {p.isPhone && !begins
                   ? // The short ones, such as the size, are the last columns and come first here.
                     p.fields
                       .toReversed()
@@ -470,7 +471,7 @@ const Row = memo(function Row(p: TileProps) {
                           {f.cell(item)}
                         </span>
                       ))
-                  : item.preview}
+                  : begins}
               </span>
             )
           )}

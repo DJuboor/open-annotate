@@ -87,6 +87,25 @@ export function namesOf(
   );
 }
 
+/**
+ * The colors of the groups with all of them. The server names the 40 largest and adds up the others,
+ * which would leave most of a map with the voices of 200 people gray.
+ */
+export function allGroups(
+  layer: Layer,
+  regions: readonly { name: string | null; count: number }[],
+  regionOf: Uint16Array,
+): Layer {
+  const isWhole = layer.values.every(({ value }) => value !== null);
+  if (layer.by !== "region" || isWhole) return layer;
+  const codes = Uint8Array.from(regionOf, (region) => Math.min(region, NOTHING));
+  const values = regions.slice(0, NOTHING).map(({ name, count }, i) => ({
+    ...{ value: `${i}`, name: name ?? `Group ${i + 1}`, count },
+    ...{ color: null, differ: null, also: null },
+  }));
+  return { ...layer, codes, values };
+}
+
 /** What lies together on a map. */
 export interface Group {
   /** Its position in the regions of the map. */

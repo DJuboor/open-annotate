@@ -187,3 +187,48 @@ test("recordings of a project play where they are, one at a time", async ({ worl
   await expect(pause!).toHaveCount(1);
   await expect(page.getByText(/^0:1\d \/ 0:\d\d$/)).toBeVisible();
 });
+
+test("what is chosen among recordings stays chosen from the map of voices to the one of words", async ({
+  world,
+}) => {
+  test.slow(); // small models listen to a minute of speech first
+  await world.sample("voices");
+  const { page, api } = world.owner;
+  const [dataset] = await api.call<{ id: string }[]>("GET", `/orgs/${world.orgId}/datasets`);
+  const making = await api.call<{ id: string }>("POST", `/datasets/${dataset!.id}/map`);
+  await api.done(making.id);
+
+  await page.goto(`/datasets/${dataset!.id}?view=photos&alike=voice`);
+  const ways = page.getByRole("radiogroup", { name: "What makes them alike" });
+  const isOn = (name: string) =>
+    expect(ways.getByRole("radio", { name, exact: true })).toBeChecked();
+  await isOn("Voice");
+  // What is said stands on the cards, and two of them are chosen.
+  await expect(page.getByText(/^“/)).toHaveCount(4);
+  for (const name of ["barber-in-a-hurry.mp3", "fire-at-the-haystack.mp3"])
+    await page.getByRole("button", { name: `Choose ${name}` }).click();
+  await page.getByRole("radio", { name: "Map" }).click();
+  const chosen = page.getByRole("heading", { name: "2 recordings" });
+  await expect(chosen).toBeVisible();
+  const inAddress = () => new URL(page.url()).searchParams.get("chosen");
+  await expect.poll(inAddress).toBeTruthy();
+  const onVoices = inAddress();
+
+  await ways.getByRole("radio", { name: "Words" }).click();
+  await expect(page).toHaveURL(/alike=words/);
+  await expect.poll(inAddress).not.toBe(onVoices);
+  await isOn("Words");
+  await expect(chosen).toBeVisible();
+  // The address leads somebody else to the same two, and the key leads on and back.
+  await page.reload();
+  await isOn("Words");
+  await expect(chosen).toBeVisible();
+  for (const way of ["sound", "voice"]) {
+    await page.keyboard.press("w");
+    await expect(page).toHaveURL(new RegExp(`alike=${way}`));
+    await expect(chosen).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/alike=(sound|words)/);
+  await expect(chosen).toBeVisible();
+});

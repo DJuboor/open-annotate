@@ -131,6 +131,15 @@ const READ = new Set<Modality | undefined>(["text", "chat", "document"]);
 /** Whether people read it, instead of seeing at a glance what it is. */
 export const isRead = (kind: Modality | undefined): boolean => READ.has(kind);
 
+/** The API sends so many letters of what is said, and cuts it in the middle of a word. */
+const CUT = 280;
+
+/** What somebody says in a recording, or how that begins. */
+export function quoted(speech: string): string {
+  const isCut = speech.length >= CUT;
+  return `“${isCut ? `${speech.slice(0, speech.lastIndexOf(" "))} …` : speech}”`;
+}
+
 /** What a search field for items says, by whether some of them have text in which it looks. */
 export const searchIn = (hasText: boolean): string =>
   hasText ? "Search names and text" : "Search names";

@@ -22,18 +22,25 @@ const KNOWN: Record<string, Record<string, (dark: boolean) => string>> = {
   },
 };
 
-/** For names without a color. They tell apart, and none is the aqua or the pink of the app. */
+/**
+ * For names without a color. They tell apart, and none is the aqua or the pink of the app. A layer
+ * has up to 40 values, such as the voices of 40 people, and no two of them have the same color.
+ */
 const HUES = [250, 70, 145, 305, 32, 112, 278, 52];
 const TURNS = {
   light: [
     [0.56, 0.16],
     [0.72, 0.13],
     [0.42, 0.12],
+    [0.62, 0.07],
+    [0.32, 0.08],
   ],
   dark: [
     [0.75, 0.14],
     [0.6, 0.13],
     [0.88, 0.09],
+    [0.7, 0.06],
+    [0.48, 0.1],
   ],
 };
 
@@ -59,12 +66,16 @@ export function amountColor(share: number, dark: boolean): string {
 }
 
 /** The color of one value of a layer. */
-export function colorOf(layer: Pick<Layer, "by" | "values">, i: number, dark: boolean): string {
+export function colorOf(
+  layer: Pick<Layer, "by" | "values" | "colors">,
+  i: number,
+  dark: boolean,
+): string {
   const value = layer.values[i]!;
   if (value.color) return onMap(value.color, dark);
   if (value.value === null) return off(dark); // all the others together
   const by = layer.by.startsWith("project:") ? "state" : layer.by;
-  return KNOWN[by]?.[value.value]?.(dark) ?? ownColor(i, dark);
+  return KNOWN[by]?.[value.value]?.(dark) ?? ownColor(layer.colors?.[i] ?? i, dark);
 }
 
 /** A color for each of the 256 codes. */

@@ -21,7 +21,13 @@ it("says how many of the chosen ones have a tag", () => {
       values: [{ name: "beach" }],
     };
     const items = { need: () => {} };
-    const map = { items, layer, area: bitsOf(codes.length, codes.keys()) } as unknown as MapState;
+    const scope = { modality: "image" };
+    const map = {
+      scope,
+      items,
+      layer,
+      area: bitsOf(codes.length, codes.keys()),
+    } as unknown as MapState;
     const { container, unmount } = render(
       <TooltipProvider>
         <Chosen map={map} say={(n) => `${n} images`} onPhotos={() => {}} />

@@ -6,8 +6,11 @@ import { itemsWith, tasksWith } from "./filters";
 import { answerTo, datasetOf, projectOf, recorded, type Search } from "./recording";
 import { on } from "./server";
 
+type Way = Schemas["Way"];
 type Card = Schemas["MapItem"];
 const BEST = 100;
+
+const get = async <T>(path: string) => (await answerTo(path)) as T;
 
 const at = (cards: Card[], points: number[]): Card[] => {
   const known = new Map(cards.map((card) => [card.n, card]));
@@ -20,6 +23,29 @@ on("post", "/datasets/{dataset_id}/map/items", async ({ ids: [id], body }) =>
 on("post", "/projects/{project_id}/map/items", async ({ ids: [id], body }) =>
   at((await projectOf(id!)).cards, body.points),
 );
+
+/**
+ * Of every dataset the map that opens first was recorded, and where its items are on that one. The
+ * others need a server, so the demo does not offer them.
+ */
+const onlyFirst = <T extends { ways: { way: Way }[] }>(status: T, way: Way | null): T => ({
+  ...status,
+  ways: status.ways.filter((one) => one.way === way),
+});
+const mapOf = (id: string) => get<Schemas["DatasetMapStatus"]>(`/datasets/${id}/map`);
+
+on("get", "/datasets/{dataset_id}/map", async ({ ids: [id] }) => {
+  const status = await mapOf(id!);
+  return onlyFirst(status, status.way);
+});
+on("get", "/projects/{project_id}/maps", async ({ ids: [id] }) => {
+  const all = await get<Schemas["MapStatus"][]>(`/projects/${id}/maps`);
+  return all.map((status) => onlyFirst(status, status.way));
+});
+on("get", "/datasets/{dataset_id}/index", async ({ ids: [id] }) => {
+  const index = await get<Schemas["IndexState"]>(`/datasets/${id}/index`);
+  return onlyFirst(index, (await mapOf(id!)).way);
+});
 
 /** Words in the one form that the recording has them in: "Tennis courts" is "tennis court". */
 const plain = (words: string): string[] =>

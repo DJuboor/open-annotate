@@ -5,9 +5,9 @@
  * A map shows all items of a dataset, or those that a project has a task for. Both answer the same
  * questions, each under its own address, so everything here takes a Scope.
  */
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { api, http, refresh, type Schemas } from "@/api/client";
+import { api, http, queries, refresh, type Schemas } from "@/api/client";
 import { type Bits, fromBase64 } from "@/map/bits";
 import type { MapPoints } from "@/map/find";
 import type { LookOf } from "@/map/pictures";
@@ -22,6 +22,8 @@ export type LayerChoice = Schemas["LayerChoice"];
 export type LayerValue = Schemas["LayerValue"];
 export type ItemFilter = Schemas["ItemFilter"];
 export type TaskFilter = Schemas["TaskFilter"];
+/** How items are compared. There is a map for each. */
+export type Way = Schemas["Way"];
 
 export interface Scope {
   kind: "dataset" | "project";
@@ -34,22 +36,43 @@ const FOREVER = Number.POSITIVE_INFINITY;
 
 // --- Maps -----------------------------------------------------------------------------------
 
-/** The maps of the datasets that a project has items of. One that is being made is asked for again. */
-export const useProjectMaps = (projectId: string) =>
-  api.useQuery(
-    "get",
-    "/projects/{project_id}/maps",
-    { params: { path: { project_id: projectId } } },
-    { refetchInterval: (q) => (q.state.data?.some((m) => m.job) ? 2000 : 60_000) },
-  );
+/** Without a way, the map that says most about the items. */
+const wayIn = (way: Way | null) => (way ? { query: { way } } : {});
+const projectMaps = (id: string, way: Way | null) =>
+  api.queryOptions("get", "/projects/{project_id}/maps", {
+    params: { path: { project_id: id }, ...wayIn(way) },
+  });
+const datasetMap = (id: string, way: Way | null) =>
+  api.queryOptions("get", "/datasets/{dataset_id}/map", {
+    params: { path: { dataset_id: id }, ...wayIn(way) },
+  });
 
-export const useDatasetMap = (datasetId: string, enabled = true) =>
-  api.useQuery(
-    "get",
-    "/datasets/{dataset_id}/map",
-    { params: { path: { dataset_id: datasetId } } },
-    { enabled, refetchInterval: (q) => (q.state.data?.job ? 2000 : 60_000) },
-  );
+/** The maps of the datasets that a project has items of. One that is being made is asked for again. */
+export const useProjectMaps = (projectId: string, way: Way | null = null) =>
+  useQuery({
+    ...projectMaps(projectId, way),
+    refetchInterval: (q) => (q.state.data?.some((m) => m.job) ? 2000 : 60_000),
+    placeholderData: (before) => before, // the other map stays until this one is there
+  });
+
+export const useDatasetMap = (datasetId: string, way: Way | null, enabled = true) =>
+  useQuery({
+    ...datasetMap(datasetId, way),
+    enabled,
+    refetchInterval: (q) => (q.state.data?.job ? 2000 : 60_000),
+    placeholderData: (before) => (before?.dataset_id === datasetId ? before : undefined),
+  });
+
+/** What is known about the map of a dataset in another way, asked for before somebody opens it. */
+export async function readStatus(
+  { kind, id }: Scope,
+  datasetId: string,
+  way: Way,
+): Promise<MapStatus | DatasetMapStatus | undefined> {
+  if (kind === "dataset") return queries.fetchQuery(datasetMap(id, way));
+  const all = await queries.fetchQuery(projectMaps(id, way));
+  return all.find((status) => status.dataset_id === datasetId);
+}
 
 export interface Points extends MapPoints {
   id: string;
@@ -60,8 +83,8 @@ export interface Points extends MapPoints {
 }
 
 /** The points of a map never change, so they are read once. */
-export function usePoints(made: Made | null | undefined) {
-  return useQuery({
+export const pointsOf = (made: Made | null | undefined) =>
+  queryOptions({
     queryKey: ["get", "/dataset-maps/{dataset_map_id}/points", made?.id],
     enabled: !!made,
     staleTime: FOREVER,
@@ -81,15 +104,16 @@ export function usePoints(made: Made | null | undefined) {
       };
     },
   });
-}
+
+export const usePoints = (made: Made | null | undefined) => useQuery(pointsOf(made));
 
 // --- What points are colored by -------------------------------------------------------------
 
 /** What the points of a map can be colored by. */
-export function useLayers({ kind, id }: Scope, mapId: string | undefined) {
+export function layersOf({ kind, id }: Scope, mapId: string | undefined) {
   const path =
     kind === "project" ? "/projects/{project_id}/map/layers" : "/datasets/{dataset_id}/map/layers";
-  return useQuery({
+  return queryOptions({
     queryKey: ["get", path, id, mapId],
     enabled: !!mapId,
     staleTime: 30_000,
@@ -110,6 +134,9 @@ export function useLayers({ kind, id }: Scope, mapId: string | undefined) {
   });
 }
 
+export const useLayers = (scope: Scope, mapId: string | undefined) =>
+  useQuery(layersOf(scope, mapId));
+
 /** What every point is like in one respect: one of some names, or an amount. */
 export interface Layer {
   by: string;
@@ -123,21 +150,17 @@ export interface Layer {
   others?: string;
   low: number | null;
   high: number | null;
+  /** For each value the number of its color, where that is not its position. */
+  colors?: readonly number[];
 }
 
-export function useLayer(
-  { kind, id }: Scope,
-  mapId: string | undefined,
-  by: string | undefined,
-  refetchInterval: number | false = false,
-) {
+export function layerOf({ kind, id }: Scope, mapId: string | undefined, by: string | undefined) {
   const path =
     kind === "project" ? "/projects/{project_id}/map/layer" : "/datasets/{dataset_id}/map/layer";
-  return useQuery<Layer>({
+  return queryOptions<Layer>({
     queryKey: ["get", path, id, mapId, by],
     enabled: !!mapId && !!by,
     staleTime: 30_000,
-    refetchInterval,
     structuralSharing: false,
     // Another color on the same map comes in place of the old one. Another map has other points.
     placeholderData: (before, query) => (query?.queryKey[3] === mapId ? before : undefined),
@@ -160,6 +183,13 @@ export function useLayer(
   });
 }
 
+export const useLayer = (
+  scope: Scope,
+  mapId: string | undefined,
+  by: string | undefined,
+  refetchInterval: number | false = false,
+) => useQuery({ ...layerOf(scope, mapId, by), refetchInterval });
+
 // --- Finding --------------------------------------------------------------------------------
 
 export interface Wanted {
@@ -181,10 +211,10 @@ export interface Found {
   named: number;
 }
 
-export function useFound({ kind, id }: Scope, mapId: string | undefined, wanted: Wanted | null) {
+export function foundOf({ kind, id }: Scope, mapId: string | undefined, wanted: Wanted | null) {
   const path =
     kind === "project" ? "/projects/{project_id}/map/find" : "/datasets/{dataset_id}/map/find";
-  return useQuery<Found>({
+  return queryOptions<Found>({
     queryKey: ["post", path, id, mapId, wanted],
     enabled: !!mapId && !!wanted,
     staleTime: 30_000,
@@ -217,6 +247,9 @@ export function useFound({ kind, id }: Scope, mapId: string | undefined, wanted:
   });
 }
 
+export const useFound = (scope: Scope, mapId: string | undefined, wanted: Wanted | null) =>
+  useQuery(foundOf(scope, mapId, wanted));
+
 // --- Items ----------------------------------------------------------------------------------
 
 const MOST = 200; // that the API gives at once
@@ -236,6 +269,11 @@ export class ItemsAt {
   version = 0;
 
   constructor(private readonly read: (points: number[]) => Promise<MapItem[]>) {}
+
+  /** The items that are known. */
+  get all(): MapItem[] {
+    return [...this.known.values()].filter((item) => item !== null);
+  }
 
   /** The item, null when there is none to see, or undefined while it is not known. */
   readonly at = (n: number): MapItem | null | undefined => this.known.get(n);
@@ -289,27 +327,33 @@ export class ItemsAt {
   }
 }
 
-export function useItemsAt({ kind, id }: Scope, mapId: string | undefined): ItemsAt {
-  return useMemo(
-    () =>
-      new ItemsAt(async (points) => {
-        if (!mapId) return [];
-        const body = { map_id: mapId, points };
-        const { data } =
-          kind === "project"
-            ? await http.POST("/projects/{project_id}/map/items", {
-                params: { path: { project_id: id } },
-                body,
-              })
-            : await http.POST("/datasets/{dataset_id}/map/items", {
-                params: { path: { dataset_id: id } },
-                body,
-              });
-        return data!;
-      }),
-    [kind, id, mapId],
-  );
+/** @param known What another map has said already about items that are on this one too. */
+export function useItemsAt(
+  { kind, id }: Scope,
+  mapId: string | undefined,
+  known: readonly MapItem[] = NONE,
+): ItemsAt {
+  return useMemo(() => {
+    const items = new ItemsAt(async (points) => {
+      if (!mapId) return [];
+      const body = { map_id: mapId, points };
+      const { data } =
+        kind === "project"
+          ? await http.POST("/projects/{project_id}/map/items", {
+              params: { path: { project_id: id } },
+              body,
+            })
+          : await http.POST("/datasets/{dataset_id}/map/items", {
+              params: { path: { dataset_id: id } },
+              body,
+            });
+      return data!;
+    });
+    items.learn(known);
+    return items;
+  }, [kind, id, mapId, known]);
 }
+const NONE: readonly MapItem[] = [];
 
 /** Draws again whenever more items are known. */
 export const useKnown = (items: ItemsAt): number =>

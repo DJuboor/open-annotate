@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import type { Spot } from "@/map/stage";
 import { ISLAND } from "@/shell/bar";
 import { ItemName, Skeleton, Swatch, Thumb } from "@/ui";
+import { quoted } from "../datasets/words";
 import { type MapItem, useKnown } from "./data";
 import type { MapState } from "./state";
 
@@ -37,7 +38,11 @@ export function Glance({
     >
       {item ? (
         <>
-          <Thumb item={item} className="aspect-4/3 w-full rounded-sm" />
+          {item.speech ? (
+            <p className="line-clamp-2 px-1.5 pt-1 text-pretty">{quoted(item.speech)}</p>
+          ) : (
+            <Thumb item={item} className="aspect-4/3 w-full rounded-sm" />
+          )}
           <ItemName name={item.key} className="mt-1.5 px-1.5 text-caption text-ink-3" />
           <Said item={item} className="px-1.5 pb-1" />
         </>

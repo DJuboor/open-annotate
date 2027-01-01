@@ -1,8 +1,16 @@
 /** What stands on the cards of a wall: words to read or a sound to play, and what people said. */
 import { cn } from "@/lib/cn";
 import { useProject } from "@/shell/project";
-import { PlayButton, SoundLength, SoundShape, StateGlyph, StateLabel, Swatch } from "@/ui";
-import { isNamed, nameOf } from "../datasets/words";
+import {
+  PlayButton,
+  SoundLength,
+  SoundShape,
+  SoundWave,
+  StateGlyph,
+  StateLabel,
+  Swatch,
+} from "@/ui";
+import { isNamed, nameOf, quoted } from "../datasets/words";
 import type { MapItem } from "./data";
 
 /** An item of a project or of a dataset. */
@@ -100,6 +108,44 @@ export function Words({ item }: { item: CardItem }) {
   );
 }
 
+/** A recording in a list: a button to play it, and how the speech in it begins, or its shape. */
+export function SoundLine({
+  item,
+  onOpen,
+  className,
+}: {
+  item: Pick<
+    CardItem,
+    "id" | "key" | "modality" | "preview" | "speech" | "sound_url" | "thumb_url"
+  >;
+  onOpen: () => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative flex min-h-11 items-center gap-2.5 rounded-sm px-1 py-1 hover:bg-hover",
+        className,
+      )}
+    >
+      <PlayButton recording={item} className="z-1 size-8 pointer-coarse:size-11" />
+      <button
+        type="button"
+        title={item.key}
+        onClick={onOpen}
+        className="min-w-0 flex-1 text-left text-small after:absolute after:inset-0 after:rounded-sm"
+      >
+        {item.speech ? (
+          <span className="line-clamp-2 leading-snug">{quoted(item.speech)}</span>
+        ) : (
+          <SoundWave recording={item} className="h-6" />
+        )}
+        <span className="block truncate text-caption text-ink-3">{nameOf(item)}</span>
+      </button>
+    </div>
+  );
+}
+
 /** A recording with a button to play it. The rest of the card opens it. */
 export function Sound({
   item,
@@ -115,7 +161,13 @@ export function Sound({
     <span className="flex h-full flex-col p-3">
       <span className="relative z-1 flex items-center gap-3" style={{ height }}>
         <PlayButton recording={item} onPlay={onPlay} />
-        <SoundShape recording={item} onPlay={onPlay} className="h-full" />
+        {item.speech ? (
+          <span className="line-clamp-2 min-w-0 flex-1 text-pretty text-body leading-snug">
+            {quoted(item.speech)}
+          </span>
+        ) : (
+          <SoundShape recording={item} onPlay={onPlay} className="h-full" />
+        )}
       </span>
       <span className="mt-1 flex h-6 items-center gap-3">
         <span className="min-w-0 flex-1 truncate font-[560] text-small">{nameOf(item)}</span>

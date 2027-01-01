@@ -24,6 +24,8 @@ import { lookOf } from "./shape";
 import { inSlices, NOTHING, sharedValues } from "./slices";
 import type { MapState } from "./state";
 import { Wall } from "./Wall";
+import { Ways } from "./WaySwitch";
+import { comparedOn, foundBy, similarBy } from "./ways";
 
 const SIZES = { least: 72, most: 480 };
 const KEPT = "oa-tile";
@@ -99,13 +101,16 @@ export function PhotosView({
   /** The details of the open one. */
   details: (steps: Steps) => ReactNode;
 }) {
-  const { area, setArea, layer, layers, lowestFirst } = whole;
-  const { one, set } = useAddress();
   // Whoever comes from the map with an area sees that, and nothing else at first.
-  const [only, setOnly] = useState(one("only") ? area : null);
+  const { area, setArea, layer, layers, lowestFirst, only } = whole;
+  const { one, set } = useAddress();
   const map = useWithin(whole, only);
   const { shown, total, search } = map;
   const words = search?.words;
+  const { ways } = whole.alike;
+  const compared = search && ways.length > 1 ? comparedOn(whole.status.way, ways) : null;
+  const how =
+    compared && (words ? foundBy(compared, kind) : similarBy(whole.status.way ?? compared));
   const { size, slider, onWidth } = usePhotoSize(kind);
   const hasHeads = !!layer && !search && (total > FEW || !!one("color"));
   const chosen = useMemo(() => (area ? countBits(area) : 0), [area]);
@@ -143,10 +148,7 @@ export function PhotosView({
   }
   if (only) {
     const value = count(total);
-    const onClear = () => {
-      setOnly(null);
-      set({ only: null });
-    };
+    const onClear = () => set({ only: null });
     chips.unshift({ id: "only", name: "Chosen", value, onClear });
   }
   return (
@@ -161,11 +163,13 @@ export function PhotosView({
         <p className="num min-w-0 truncate text-ink-2" aria-live="polite">
           {map.isFiltered ? matching(say(total), total) : say(total)}
           {search && `, ${firstOnes(search.found.named)} first`}
+          {how && `, ${how[0]!.toLowerCase()}${how.slice(1)}`}
         </p>
         {words && hasText && <OnlyWith words={words} />}
         <span className="flex-1" />
         {slider}
         {source}
+        <Ways alike={map.alike} kind={kind} />
         {amount && (
           <Direction
             by={amount}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { ApiError, api, http, refresh } from "@/api/client";
 import { count } from "@/lib/format";
@@ -21,10 +21,12 @@ import {
   toast,
   toastError,
 } from "@/ui";
+import { useDatasetMap } from "../explore/data";
+import { nameOfWay } from "../explore/ways";
 import { usageOf } from "./changes";
 import { useThisDataset } from "./Dataset";
 import { useIndex } from "./data";
-import { type Dataset, itemsOf, tasksOn } from "./words";
+import { type Dataset, itemsOf, nounOf, tasksOn } from "./words";
 
 export default function DatasetSettings() {
   const dataset = useThisDataset();
@@ -168,6 +170,9 @@ function SearchIndex({ dataset }: { dataset: Dataset }) {
   const { data: index } = useIndex(dataset.id);
   const canConnect = useCan("integrations.manage");
   const { job, isStarting, start } = useIndexing(dataset.id);
+  // How many of them are on each map. What was read may have no voice, and nothing finds it by one.
+  const found = useDatasetMap(dataset.id, null).data?.ways;
+  const ways = index?.model && index.ways.length > 1 ? index.ways : null;
   const left = index ? index.possible - index.indexed : 0;
   const state = !index
     ? "…"
@@ -181,7 +186,29 @@ function SearchIndex({ dataset }: { dataset: Dataset }) {
   return (
     <Setting
       title="Search by meaning"
-      description={`Finds items by a description, and items like another one. ${state}`}
+      description={
+        <>
+          Finds items by a description, and items like another one. {!ways && state}
+          {ways && (
+            <span className="mt-2 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+              {ways.map(({ way, model, indexed, possible }) => {
+                const points = found?.find((one) => one.way === way)?.points;
+                return (
+                  <Fragment key={way}>
+                    <span className="text-ink">{nameOfWay(way)}</span>
+                    <span className="num">
+                      {indexed < possible || points == null
+                        ? `${count(indexed)} of ${count(possible)} read`
+                        : nounOf(dataset, points)}
+                    </span>
+                    <span>with {model}</span>
+                  </Fragment>
+                );
+              })}
+            </span>
+          )}
+        </>
+      }
     >
       {job ? (
         <JobProgress job={job} className="w-56" />
@@ -194,7 +221,7 @@ function SearchIndex({ dataset }: { dataset: Dataset }) {
       ) : (
         left > 0 && (
           <Button size="sm" loading={isStarting} onClick={start}>
-            Index {itemsOf(left)}
+            {ways ? "Read the rest" : `Index ${itemsOf(left)}`}
           </Button>
         )
       )}

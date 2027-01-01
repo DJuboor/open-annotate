@@ -2,7 +2,7 @@
 import { Images, Tags } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { cn } from "@/lib/cn";
-import { count, percent } from "@/lib/format";
+import { count, percent, plural } from "@/lib/format";
 import { useIsDark } from "@/lib/theme";
 import { countBits, has, listBits } from "@/map/bits";
 import { Button, Swatch } from "@/ui";
@@ -14,6 +14,8 @@ import { countValues, NOTHING, withValues } from "./slices";
 import type { MapState } from "./state";
 
 const SHOWN = 12;
+/** A recording takes a line of its own. */
+const LINES = 5;
 const ROWS = 6;
 
 export function Chosen({
@@ -36,7 +38,8 @@ export function Chosen({
   const { items, setArea } = map;
   const area = map.area!;
   const total = useMemo(() => countBits(area), [area]);
-  const some = useMemo(() => spread(listBits(area), SHOWN), [area]);
+  const most = map.scope.modality === "audio" ? LINES : SHOWN;
+  const some = useMemo(() => spread(listBits(area), most), [area, most]);
   useKnown(items);
   useEffect(() => items.need(some), [items, some]);
   return (
@@ -53,6 +56,11 @@ export function Chosen({
       <div className="px-4 pb-4">
         <Mix map={map} />
         <Photos items={items} points={some} onOpen={map.setOpen} className="mt-3 grid-cols-4" />
+        {map.elsewhere > 0 && (
+          <p className="mt-2 text-ink-3 text-small">
+            {plural(map.elsewhere, "other is", "others are")} not on this map.
+          </p>
+        )}
         <div className="mt-3 space-y-2">
           {onLabel && (
             <Button variant="primary" icon={Tags} className="w-full" onClick={onLabel}>

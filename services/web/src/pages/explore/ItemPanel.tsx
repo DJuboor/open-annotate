@@ -16,25 +16,28 @@ import {
   Swatch,
   Thumb,
 } from "@/ui";
+import { quoted } from "../datasets/words";
 import { type MapItem, useKnown } from "./data";
 import { PanelHead } from "./Panel";
 import type { MapState } from "./state";
+import { onlyOn } from "./ways";
 
 export function ItemPanel({
   map,
-  n,
   onClose,
   onDetails,
 }: {
+  /** One on which an item is open. */
   map: MapState;
-  n: number;
   onClose: () => void;
   onDetails: (item: MapItem) => void;
 }) {
-  const { items } = map;
+  const { items, open: n, aside } = map;
   useKnown(items);
-  useEffect(() => items.need([n]), [items, n]);
-  const item = items.at(n);
+  useEffect(() => {
+    if (n !== null) items.need([n]);
+  }, [items, n]);
+  const item = n === null ? aside : items.at(n);
   if (item === null) {
     return (
       <>
@@ -57,13 +60,23 @@ export function ItemPanel({
         ) : (
           <Skeleton className="aspect-4/3 h-auto w-full rounded-sm" />
         )}
+        {item?.speech && (
+          <p className="mt-3 line-clamp-2 text-pretty text-small">{quoted(item.speech)}</p>
+        )}
+        {n === null && (
+          <p className="mt-3 text-ink-3 text-small">
+            It is not on this map. {onlyOn(map.status.way)}
+          </p>
+        )}
         {item?.task && <Answers task={item.task} />}
         {item && (
           <div className="mt-4 grid grid-cols-2 gap-2">
             {item.task && <OpenTask task={item.task} />}
-            <Button icon={Sparkles} onClick={() => map.setLike(item.id)}>
-              Find similar
-            </Button>
+            {n !== null && (
+              <Button icon={Sparkles} onClick={() => map.setLike(item.id)}>
+                Find similar
+              </Button>
+            )}
             <Button icon={Expand} className="last:odd:col-span-2" onClick={() => onDetails(item)}>
               Details
             </Button>

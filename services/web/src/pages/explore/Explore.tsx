@@ -41,7 +41,7 @@ import { said } from "../projects/tasks/words";
 import { items as inItems } from "../projects/workflow";
 import { Chosen } from "./Chosen";
 import { type MapStatus, mapChanged, type Scope, useProjectMaps } from "./data";
-import { useDoubts, useDoubtTasks, usePointsOf } from "./doubts";
+import { useDoubts, useDoubtTasks, useElsewhere, usePointsOf } from "./doubts";
 import { Frame } from "./Frame";
 import { LabelArea } from "./LabelArea";
 import { By } from "./Legend";
@@ -55,6 +55,7 @@ import { inArea, type MapState, useMapState } from "./state";
 import { TaskCards, useTaskCards } from "./TaskCards";
 import { TaskTable } from "./TaskTable";
 import { firstView, type View, ViewSwitch } from "./ViewSwitch";
+import { isPart, onlyOn, readWay } from "./ways";
 
 export default function Explore() {
   const project = useProject();
@@ -66,8 +67,8 @@ export default function Explore() {
 
 function Tasks() {
   const project = useProject();
-  const maps = useProjectMaps(project.id);
   const { one } = useAddress();
+  const maps = useProjectMaps(project.id, readWay(one("alike")));
   const filters = useTaskFilters();
   if (maps.isPending) return <Loading />;
   const datasets = maps.data ?? [];
@@ -128,6 +129,8 @@ function Page({
   };
   const scope = useMemo<Scope>(() => ({ kind: "project", id, modality }), [id, modality]);
   const map = useMapState(scope, status, filter, isFiltered);
+  const sayHere = (n: number) =>
+    map && isPart(map) ? `${count(n)} of ${inItems(map.status.items, modality)}` : say(n);
 
   // What changes many tasks at once may take a while.
   type Doing = { job: Job; action: Parameters<typeof said>[0] | "cut" };
@@ -222,7 +225,9 @@ function Page({
         maps={others}
         current={view === "map" || ofOne ? status : undefined}
         isMap={view === "map"}
-        onChange={(map) => set({ map, chosen: null, only: null, like: null, find: null })}
+        onChange={(map) =>
+          set({ map, alike: null, chosen: null, only: null, like: null, find: null })
+        }
       />
     ),
     here,
@@ -236,12 +241,12 @@ function Page({
         <Loading />
       ) : view === "photos" ? (
         <PhotosView
-          key={map.made.id}
+          key={status.dataset_id}
           map={map}
           kind={project.modality}
           hasText={parts.hasText}
           note={<NeedsLine items={map.items} isFiltered={isFiltered} />}
-          say={say}
+          say={sayHere}
           source={parts.datasets}
           filters={withName(parts)}
           buttons={parts.buttons}
@@ -390,7 +395,8 @@ function MapView({ map, parts }: { map: MapState; parts: Parts }) {
   const current = listed?.find((d) => d.id === wanted);
   const { data: group } = useDoubtTasks(project.id, current?.id);
   const isHere = current?.map_id === made.id;
-  const bits = usePointsOf(group?.items, points.count, isHere);
+  const own = usePointsOf(group?.items, points.count, isHere);
+  const bits = useElsewhere(map, isHere ? null : current?.map_id, group?.items) ?? own;
   useEffect(() => {
     if (!bits) return;
     setBright(bits);
@@ -401,9 +407,10 @@ function MapView({ map, parts }: { map: MapState; parts: Parts }) {
     if (bits) map.map.current?.flyTo(bits);
   }, [current?.id, !bits]);
   useEffect(() => {
-    const some = listed?.flatMap((d) => d.examples) ?? [];
+    // The numbers of their points are those of the map that the group was found on.
+    const some = listed?.filter((d) => d.map_id === made.id).flatMap((d) => d.examples) ?? [];
     items.learn(some);
-  }, [listed, items]);
+  }, [listed, items, made.id]);
 
   const marks = useMemo(
     (): MapMark[] =>
@@ -469,10 +476,18 @@ function MapView({ map, parts }: { map: MapState; parts: Parts }) {
             otherwise={
               <Regions
                 map={map}
-                title={say(map.total)}
+                title={
+                  isPart(map)
+                    ? `${count(map.total)} of ${inItems(map.status.items, project.modality)}`
+                    : say(map.total)
+                }
                 say={say}
                 beside={isDocked && parts.switcher}
-                note={<p className="text-ink-3 text-small">Nothing needs checking</p>}
+                note={
+                  <p className="text-ink-3 text-small">
+                    Nothing needs checking. {isPart(map) && onlyOn(map.status.way)}
+                  </p>
+                }
               />
             }
             onChoose={(doubt) => choose(doubt?.id ?? null)}
