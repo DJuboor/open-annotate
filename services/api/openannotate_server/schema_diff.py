@@ -408,6 +408,7 @@ _TYPE_WORDS = {
     "text": "free text",
     "ranking": "a ranking",
     "preference": "a preference",
+    "rubric": "criteria to write",
 }
 # Every value of the first type is also a value of the second, apart from its limits.
 _SAFE_TYPES = {("select", "text"), ("rating", "number"), ("preference", "number")}

@@ -22,7 +22,7 @@ from openannotate_server.agreement import SAME_THING, AnyLabel, Asked, Comparer,
 from openannotate_server.checks import is_empty
 from openannotate_server.db import session
 from openannotate_server.evaluation import NONE, answer_id
-from openannotate_server.labels import Attribute, LabelSchema, Question
+from openannotate_server.labels import OWN_WORDS, Attribute, LabelSchema, Question
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -154,6 +154,8 @@ def in_words(field: Question | Attribute, value: Any) -> str:
         return field.comparisons().get(round(value), str(value))
     if field.type == "ranking":
         return ", then ".join(" = ".join(group) for group in value)
+    if field.type == "rubric":
+        return _short("; ".join(f"{c['criterion']} ({c.get('points', 1):g})" for c in value)) or ""
     if field.type in ("select", "multiselect"):
         names = {o.id: o.name for o in field.options}
         chosen = value if isinstance(value, list) else [value]
@@ -381,7 +383,7 @@ class Differ:
             self.titles[question.id],
             score,
             is_answer=True,
-            is_written=question.type == "text",
+            is_written=question.type in OWN_WORDS,
             a=None if x is None else in_words(question, x),
             b=None if y is None else in_words(question, y),
             a_note=notes[0].get(asked),

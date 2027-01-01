@@ -991,14 +991,19 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
     connection = await connection_of(db, dataset)
     ready: dict[str, dict[str, Any]] = {}
     errors: list[RowError] = []
+    rows_of: dict[str, int] = {}
     for n, row in enumerate(rows):
         key = storable(row.key)
         try:
             if key in ready:
                 raise ValueError("this key appears twice")
             ready[key] = _prepare(key, row, dataset.org_id, connection)
+            rows_of[key] = n
         except ValueError as exc:
             errors.append(RowError(row=n, key=key, message=str(exc)))
+    for key in await _graded_otherwise(db, dataset.id, ready):
+        del ready[key]
+        errors.append(RowError(row=rows_of[key], key=key, message=_GRADED))
     if not ready:
         return ItemsAdded(created=0, updated=0, errors=errors)
 
@@ -1075,6 +1080,35 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
         errors=errors,
         first_id=min(new_ids, default=None),
     )
+
+
+_GRADED = (
+    "people have graded this item by its criteria, so these stay as they are. To grade by other "
+    "ones, add it with another key"
+)
+
+
+async def _graded_otherwise(
+    db: AsyncSession, dataset_id: uuid.UUID, ready: Mapping[str, dict[str, Any]]
+) -> list[str]:
+    """Return the keys of items that were graded by other criteria than they would have now."""
+    rubrics = {key: (row["content"] or {}).get("rubric") for key, row in ready.items()}
+    found = await db.scalars(
+        text("""
+            SELECT items.key FROM items
+            JOIN jsonb_each(CAST(:rubrics AS jsonb)) AS new ON new.key = items.key
+            WHERE items.dataset_id = :dataset_id AND jsonb_exists(items.content, 'rubric')
+                AND items.content -> 'rubric' <> new.value
+                AND EXISTS (
+                    SELECT FROM tasks JOIN assignments ON assignments.task_id = tasks.id
+                    JOIN annotations ON annotations.assignment_id = assignments.id
+                    WHERE tasks.item_id = items.id AND assignments.user_id IS NOT NULL
+                        AND annotations.data ->> 'target' LIKE '%criteria/%'
+                )
+        """),
+        {"dataset_id": dataset_id, "rubrics": json.dumps(rubrics, ensure_ascii=False)},
+    )
+    return list(found)
 
 
 async def count_items_in(db: AsyncSession, dataset: Dataset, change: Counter[str]) -> None:

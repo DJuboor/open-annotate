@@ -74,7 +74,8 @@ def rows_of(source: Source, name: str, starts: str = "{") -> Iterator[Any]:
             raise ValueError(str(exc)) from exc
 
 
-def _answer(name: str, value: Any, target: str | None = None, note: Any = None) -> ImportLabel:
+def answer_of(name: str, value: Any, target: str | None = None, note: Any = None) -> ImportLabel:
+    """Return an answer to the question of this name."""
     data = {"value": value, "target": target, "note": note or None}
     return ImportLabel(name, Kind.ANSWER, {k: v for k, v in data.items() if v is not None})
 
@@ -88,7 +89,7 @@ def _by_item(rows: Iterator[Row]) -> Iterator[tuple[str | None, list[Row]]]:
             yield str(key), list(group)
 
 
-def _item_of(row: Row, *used: str) -> ImportItem:
+def item_of(row: Row, *used: str) -> ImportItem:
     """Return a row as the item that importing it as data makes, still without labels."""
     about = {k: v for k, v in row.items() if k not in used and v is not None}
     item = Columns({}, Report()).candidate(1, about).item
@@ -138,8 +139,8 @@ def _foreign_preference(row: Row, source: Source) -> ImportItem:
     if not isinstance(strength, int | float) or strength not in (1, 2, 3):
         source.warn("The file does not say how clear {n choices} were. They count as “better”")
         strength = _CLEAR
-    item = _item_of(row, "strength", "margin")
-    item.labels = [_answer("preference", -int(strength))]
+    item = item_of(row, "strength", "margin")
+    item.labels = [answer_of("preference", -int(strength))]
     return item
 
 
@@ -149,14 +150,14 @@ def _compared(question: str, rows: list[Row]) -> Iterator[ImportLabel]:
     match first["source"]:
         case "preference":
             sign = -1 if first["chosen_first"] else 1
-            yield _answer(question, sign * int(first["strength"]), note=first.get("reason"))
+            yield answer_of(question, sign * int(first["strength"]), note=first.get("reason"))
         case "rating":
             scores = {}
             for row in rows:
                 scores[row["chosen_id"]] = row["chosen_score"]
                 scores[row["rejected_id"]] = row["rejected_score"]
             for response, score in scores.items():
-                yield _answer(question, score, f"responses/{response}")
+                yield answer_of(question, score, f"responses/{response}")
         case "ranking":
             # The strength is the number of places between two, so the largest one that a response
             # lost by is its distance from the best.
@@ -165,7 +166,7 @@ def _compared(question: str, rows: list[Row]) -> Iterator[ImportLabel]:
                 loser = row["rejected_id"]
                 place[loser] = max(place.get(loser, 0), int(row["strength"]))
             groups = [[r for r, at in place.items() if at == n] for n in sorted({*place.values()})]
-            yield _answer(question, groups, note=first.get("reason"))
+            yield answer_of(question, groups, note=first.get("reason"))
 
 
 def _responses(rows: list[Row]) -> dict[str, Row]:
@@ -192,16 +193,16 @@ def read_verdicts(source: Source) -> Iterator[ImportItem]:
     for key, rows in _by_item(_rows(source, "completion", "label")):
         if key is None or rows[0].get("response_id") is None:
             for row in rows:
-                item = _item_of(row, "label")
+                item = item_of(row, "label")
                 target = f"responses/{item.content['responses'][0]['id']}"  # type: ignore[index]
-                item.labels = [_answer("label", row["label"], target)]
+                item.labels = [answer_of("label", row["label"], target)]
                 yield item
             continue
         responses = {
             row["response_id"]: _response(row["completion"], row.get("model")) for row in rows
         }
         labels = [
-            _answer(
+            answer_of(
                 row["question"],
                 json.loads(row["answer"]),
                 f"responses/{row['response_id']}",
@@ -226,13 +227,13 @@ def read_steps(source: Source) -> Iterator[ImportItem]:
         content = {"messages": [*asked, *steps]}
         if key is None:
             labels = [
-                _answer("step", value, f"messages/{len(asked) + n}")
+                answer_of("step", value, f"messages/{len(asked) + n}")
                 for n, value in enumerate(first["labels"])
             ]
             yield ImportItem(content_key(content), labels, content=content)
             continue
         labels = [
-            _answer(row["question"], json.loads(value), f"messages/{at}")
+            answer_of(row["question"], json.loads(value), f"messages/{at}")
             for row in rows
             for at, value in zip(row["positions"], row["answers"], strict=True)
         ]

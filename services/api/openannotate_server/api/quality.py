@@ -1,5 +1,6 @@
 """How the work is going, and how good it is."""
 
+import copy
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Sequence
@@ -456,6 +457,41 @@ class RubricAgreement(Out):
     item_count: int
 
 
+class Verdict(Out):
+    """What one person said about a criterion."""
+
+    user: UserRef
+    value: Any
+
+
+class CriterionExample(Out):
+    """A response about which people differ."""
+
+    task_id: uuid.UUID
+    key: str
+    response: str | None = Field(description="Its letter in the task. null without responses")
+    said: list[Verdict]
+
+
+class DisputedCriterion(Out):
+    """A criterion that people answer differently about the same response."""
+
+    class_id: str = Field(description="The question that is asked about it")
+    criterion: str
+    pairs: int = Field(description="How often two people said whether the same response meets it")
+    differ: int = Field(description="How often they said something else")
+    items: int
+    examples: list[CriterionExample]
+
+
+class CriteriaReadings(Out):
+    """Which criteria that came with the items people read differently."""
+
+    compared: int = Field(description="Criteria that several people answered. Same words are one")
+    differ: int
+    worst: list[DisputedCriterion] = Field(description="The clearest first, at most 50")
+
+
 class PairBeyond(Out):
     """How much of the agreement of two people is more than luck.
 
@@ -508,6 +544,9 @@ class Quality(Computed):
     measures: list[MeasureOut]
     classes: list[ClassAgreement]
     rubrics: list[RubricAgreement]
+    criteria: CriteriaReadings | None = Field(
+        description="Where items bring criteria of their own. All of them together are in classes"
+    )
     pairs: list[PairAgreement]
     lowest: list[TaskRow]
     gold: list[GoldResult]
@@ -1060,7 +1099,14 @@ async def get_quality(
     found = report.result or {}
     schema = (await checker_for(db, project)).schema
     pairs = found.get("pairs", [])
-    users = await _users(db, {p[side] for p in pairs for side in ("a", "b")})
+    criteria = copy.deepcopy(found.get("criteria"))
+    examples = [e for row in (criteria or {}).get("worst", []) for e in row["examples"]]
+    people = {p[side] for p in pairs for side in ("a", "b")}
+    people |= {said["user_id"] for e in examples for said in e["said"]}
+    users = await _users(db, people)
+    for example in examples:
+        said = [v | {"user": users[v["user_id"]]} for v in example["said"] if v["user_id"] in users]
+        example["said"] = said
     lowest = (
         select(Task)
         .where(
@@ -1083,6 +1129,7 @@ async def get_quality(
         measures=found.get("measures", []),
         classes=_in_words(schema, found.get("classes", [])),
         rubrics=found.get("rubrics", []),
+        criteria=criteria,
         pairs=[
             PairAgreement(**p | {"a": users[p["a"]], "b": users[p["b"]]})
             for p in pairs

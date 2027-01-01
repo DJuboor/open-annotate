@@ -26,6 +26,7 @@ _ORDER = (
     "trl_preference",
     "trl_process",
     "trl_kto",
+    "healthbench",
     "coco",
     "cvat",
     "voc",

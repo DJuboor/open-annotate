@@ -27,6 +27,7 @@ from openannotate_server.agreement import (
     among,
 )
 from openannotate_server.checks import SchemaChecker
+from openannotate_server.criteria import Readings
 from openannotate_server.db import session
 from openannotate_server.evaluation import Evaluator
 from openannotate_server.labels import LabelSchema
@@ -141,14 +142,19 @@ async def quality_report(report: Report, progress: Progress) -> dict[str, Any]:
         reader = await Reader.of(db, report.project_id)
         count, tasks = await compared_tasks(db, report.project_id)
     tally, done = Tally(reader.checker.schema), 0
+    readings = Readings(reader.checker.schema)
     for chunk in chunks(tasks, lambda t: t.annotation_count * t.labels_wanted):
         async with session() as db:
             opinions = await reader.read(db, [t.id for t in chunk])
-        await asyncio.to_thread(_tally_all, tally, opinions)
+        await asyncio.to_thread(_tally_all, tally, readings, opinions)
         done += len(chunk)
         await progress(done / len(tasks), f"{done:,} of {len(tasks):,} tasks compared")
     found = await asyncio.to_thread(tally.result)
-    return found | {"compared": count, "sampled": len(tasks)}
+    return found | {
+        "compared": count,
+        "sampled": len(tasks),
+        "criteria": readings.result(),
+    }
 
 
 async def compared_tasks(
@@ -192,9 +198,11 @@ class Opinion:
 class Compared:
     """An item that several people labeled, each on their own."""
 
+    task_id: uuid.UUID
     key: str
     size: tuple[float, ...]
     duration_ms: float | None
+    content: dict[str, Any] | None  # where a question needs it
     opinions: list[Opinion]
 
 
@@ -247,9 +255,11 @@ class Reader:
         items = await self._items(db, list(by_task))
         return [
             Compared(
+                task_id,
                 items[task_id].key,
                 tuple(items[task_id][2:-1]),
                 items[task_id].duration_ms,
+                items[task_id].content,
                 [
                     Opinion(
                         str(a.user_id),
@@ -276,7 +286,8 @@ class Reader:
     ) -> dict[uuid.UUID, Row[Any]]:
         """Return the name, the size and the content of items, which only some questions need."""
         needs_content = any(
-            q.type == "multiselect" and not q.required and q.scope != "item"
+            q.scope == "criterion"
+            or (q.type == "multiselect" and not q.required and q.scope != "item")
             for q in self.checker.schema.questions
         )
         size = Item.width, Item.height, Item.duration_ms, Item.frame_count, Item.page_count
@@ -294,14 +305,17 @@ class Reader:
         return {row.id: row for row in await db.execute(query)}
 
 
-def _tally_all(tally: Tally, items: Iterable[Compared]) -> None:
+def _tally_all(tally: Tally, readings: Readings, items: Iterable[Compared]) -> None:
     for item in items:
+        labels = {o.user_id: o.labels for o in item.opinions}
+        readings.add(item.task_id, item.key, item.content, labels)
         tally.add(
-            {o.user_id: o.labels for o in item.opinions},
+            labels,
             nothing_ticked={o.user_id: o.nothing_ticked for o in item.opinions},
             size=item.size,
             duration_ms=item.duration_ms,
             saw_suggestions=any(o.saw_suggestions for o in item.opinions),
+            content=item.content,
         )
 
 

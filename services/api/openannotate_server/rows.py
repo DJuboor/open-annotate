@@ -30,7 +30,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import chain, dropwhile, groupby, islice, zip_longest
 from statistics import median
-from typing import Any, BinaryIO, Literal
+from typing import Any, BinaryIO, Literal, NamedTuple
 
 import pyarrow.parquet as pq
 from python_calamine import (
@@ -90,7 +90,7 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "tools": ("tools",),
     "context": ("context", "contexts", "documents", "passages", "retrieved_contexts"),
     "reference": ("reference", "reference_answer", "ground_truth", "expected_output"),
-    "rubric": ("rubric", "rubrics", "criteria"),
+    "rubric": ("rubric", "rubrics", "rubric_items", "criteria"),
     "image": ("image", "image_url", "image_path", "img", "picture", "photo"),
     "audio": ("audio", "audio_url", "audio_path", "speech", "recording"),
     "video": ("video", "video_url", "video_path", "videos"),
@@ -1401,7 +1401,8 @@ def _criteria(value: Any) -> list[Record]:
     """Return what responses are judged by, or nothing when the cell holds something else.
 
     HealthBench has a criterion with points and tags. In Rubrics as Rewards it is a title with a
-    description and a weight.
+    description and a weight. A verdict that stands beside a criterion is a label and not a part of
+    the item, so it is left out here. formats/rubrics.py reads it.
     """
     found: list[Record] = []
     listed = parsed(value)
@@ -1410,6 +1411,8 @@ def _criteria(value: Any) -> list[Record]:
         if not isinstance(about, dict):
             return []
         left = dict(about)
+        if verdict := verdict_in(about):
+            left = {k: v for k, v in left.items() if k not in verdict.fields}
         named = next((c for c in ("criterion", "title", "name", "description") if left.get(c)), "")
         words = left.pop(named, None)
         if not isinstance(words, str) or not words.strip():
@@ -1426,6 +1429,28 @@ def _criteria(value: Any) -> list[Record]:
         tags = [tags] if isinstance(tags, str) else tags
         found.append(present(criterion | {"tags": [str(t) for t in tags or ()]} | left))
     return found
+
+
+class Verdict(NamedTuple):
+    """Whether a response meets a criterion, as a file says beside it."""
+
+    is_met: bool
+    reason: str | None
+    fields: tuple[str, ...]  # where that stands
+
+
+def verdict_in(criterion: Record) -> Verdict | None:
+    """Return the verdict beside a criterion, as in the rows that HealthBench writes."""
+    name = next((n for n in _VERDICTS if isinstance(criterion.get(n), bool)), None)
+    if name is None:
+        return None
+    reason = next((n for n in _REASONS if isinstance(criterion.get(n), str)), None)
+    words = criterion[reason].strip() if reason else ""
+    return Verdict(criterion[name], words or None, (name, reason) if reason else (name,))
+
+
+_VERDICTS = ("criteria_met", "criterion_met", "is_met", "met", "satisfied", "passed")
+_REASONS = ("explanation", "reason", "reasoning", "rationale", "justification")
 
 
 def _number(cell: Any) -> float | None:

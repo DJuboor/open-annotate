@@ -16,6 +16,7 @@ from typing import Any
 
 import pyarrow as pa
 
+from openannotate_server.agreement import criteria_scores, share_of_points
 from openannotate_server.formats.base import (
     Archive,
     ExportInfo,
@@ -28,7 +29,7 @@ from openannotate_server.formats.base import (
     register,
 )
 from openannotate_server.formats.common import leave_out
-from openannotate_server.formats.language import answers_of, plain_text
+from openannotate_server.formats.language import answers_of, plain_text, split_of
 from openannotate_server.formats.tables import (
     IMAGES,
     JSON,
@@ -252,7 +253,7 @@ def _asked(schema: LabelSchema, scope: str, *types: str) -> list[Question]:
     return [q for q in schema.questions if q.scope == scope and q.type in types]
 
 
-class _Unused:
+class Unused:
     """Reports the labels that a format has no place for, because its rows come from others."""
 
     def __init__(self, archive: Archive, schema: LabelSchema, used: list[Question]) -> None:
@@ -262,6 +263,7 @@ class _Unused:
         self._titles = {q.id: q.title for q in schema.questions if q.id not in ids} if used else {}
 
     def look(self, record: Record) -> None:
+        """Count the labels of an item that have no place."""
         for label in record.labels:
             if label.kind is not Kind.ANSWER:
                 leave_out(self._archive, label.kind)
@@ -466,7 +468,7 @@ class _Preference:
         self._leave_out_if, self._min_votes = info.leave_out_if, info.min_votes
         used = [*self._questions, *self._rewriting.questions]
         used += [q for q in info.schema.questions if q.id == info.leave_out_if]
-        self._unused = _Unused(archive, info.schema, used)
+        self._unused = Unused(archive, info.schema, used)
         notes = _PREFERENCE_NOTES + _SIGN_RULE
         notes += (_TALK_NOTES if info.talk else "") + (_REWRITTEN_NOTES if is_rewriting else "")
         self._table = Table(archive, info.name, columns, notes, optional=frozenset({"tools"}))
@@ -621,7 +623,7 @@ class _Kto:
             "response_id": TEXT,
             "model": TEXT,
         }
-        self._unused = _Unused(archive, info.schema, self._questions)
+        self._unused = Unused(archive, info.schema, self._questions)
         notes = _KTO_NOTES + _SIGN_RULE + (_TALK_NOTES if info.talk else "")
         self._table = Table(archive, info.name, columns, notes, optional=frozenset({"tools"}))
 
@@ -717,7 +719,7 @@ class _Sft:
             "model": TEXT,
         }
         notes = (_WHOLE_NOTES if info.talk else _SFT_NOTES) + _SIGN_RULE
-        self._unused = _Unused(archive, info.schema, used)
+        self._unused = Unused(archive, info.schema, used)
         self._table = Table(archive, info.name, columns, notes, optional=frozenset({"tools"}))
 
     def add(self, record: Record) -> None:
@@ -896,7 +898,7 @@ class _Process:
             "positions": pa.list_(WHOLE),
             "question": TEXT,
         }
-        self._unused = _Unused(archive, info.schema, self._questions)
+        self._unused = Unused(archive, info.schema, self._questions)
         self._table = Table(archive, info.name, columns, _PROCESS_NOTES + _SIGN_RULE)
 
     def add(self, record: Record) -> None:
@@ -954,9 +956,10 @@ def _as_step(message: Message) -> str:
 _RUBRIC_NOTES = """
 Each row is one response with every criterion it was graded on, for reward models and judges.
 
-- `criteria` lists every question about responses. `answer` is the answer as text: true or
-  false, a number, or the ids of the chosen options with | between them. It is empty when nobody
-  answered.
+- `criteria` lists every question about responses, and every criterion that came with the item.
+  `title` is the question or the words of the criterion, and `group` the heading of the question or
+  what was asked about the criterion. `answer` is the answer as text: true or false, a number, or
+  the ids of the chosen options with | between them. It is empty when nobody answered.
 - `points` of a criterion is what its answer adds: the whole weight for yes, and for ratings and
   numbers the part of it that is their place on the scale. With a weight below zero it takes points
   away. Text, options and criteria without a weight have no points.
@@ -993,11 +996,11 @@ def as_text(value: Any) -> str | None:
 
 
 def rubric_score(criteria: list[dict[str, Any]]) -> float | None:
-    """Return the points reached as a share of those possible, as HealthBench does, from 0 to 1."""
-    answered = [c for c in criteria if c["points"] is not None]
-    possible = sum(max(c["weight"], 0) for c in answered)
-    reached = sum(c["points"] for c in answered)
-    return round(max(reached / possible, 0), 6) if possible else None
+    """Return the score of a response, see agreement.share_of_points."""
+    score = share_of_points(
+        (c["weight"], c["points"] / c["weight"]) for c in criteria if c["points"] is not None
+    )
+    return None if score is None else round(score, 6)
 
 
 class _Rubric:
@@ -1005,10 +1008,9 @@ class _Rubric:
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive = archive
-        self._questions = [q for q in info.schema.questions if q.scope == "response"]
-        self._groups = list(dict.fromkeys(q.group for q in self._questions))
+        self._questions = [q for q in info.schema.questions if q.scope in ("response", "criterion")]
         if not self._questions:
-            archive.warn("Nothing to export: no question is about responses")
+            archive.warn("Nothing to export: no question is about responses or their criteria")
         columns = {
             "prompt": MESSAGES,
             "response": MESSAGES,
@@ -1019,7 +1021,7 @@ class _Rubric:
             "response_id": TEXT,
             "model": TEXT,
         }
-        self._unused = _Unused(archive, info.schema, self._questions)
+        self._unused = Unused(archive, info.schema, self._questions)
         notes = _RUBRIC_NOTES + (_TALK_NOTES if info.talk else "")
         self._table = Table(archive, info.name, columns, notes)
 
@@ -1032,9 +1034,18 @@ class _Rubric:
         chat = _chat(record, self._archive, needs_prompt=False)
         if chat is None:
             return
-        answers = answers_of(record)
+        answers, rubric = answers_of(record), (record.item.content or {}).get("rubric") or []
         for target, response in chat.responses.items():
-            criteria = [self._criterion(q, answers.get((q.id, target))) for q in self._questions]
+            criteria = [
+                row
+                for q in self._questions
+                for row in (
+                    (self._item_criterion(q, c, answers, target) for c in rubric)
+                    if q.scope == "criterion"
+                    else [self._criterion(q, answers.get((q.id, target)))]
+                )
+            ]
+            groups = dict.fromkeys(c["group"] for c in criteria)
             if all(c["answer"] is None for c in criteria):
                 self._archive.warn("Left out: a response that nobody graded")
                 continue
@@ -1043,12 +1054,28 @@ class _Rubric:
                 "response": response,
                 "images": chat.images,
                 "criteria": criteria,
-                "scores": [self._group(g, criteria) for g in self._groups],
+                "scores": [self._group(g, criteria) for g in groups],
                 "score": rubric_score(criteria),
                 "response_id": _id(target),
                 "model": chat.models[target],
             }
             self._table.add(record, row)
+
+    def _item_criterion(
+        self, question: Question, criterion: dict[str, Any], answers: Answers, target: str
+    ) -> dict[str, Any]:
+        """Return what was said about a criterion that came with the item."""
+        asked = question.model_copy(
+            update={
+                "id": criterion["id"],
+                "title": criterion["criterion"],
+                "group": question.title,
+                "weight": criterion.get("points", 1),
+            }
+        )
+        return self._criterion(
+            asked, answers.get((question.id, f"{target}/criteria/{criterion['id']}"))
+        )
 
     @staticmethod
     def _criterion(question: Question, answer: dict[str, Any] | None) -> dict[str, Any]:
@@ -1071,6 +1098,137 @@ class _Rubric:
         answered = sum(c["answer"] is not None for c in members)
         score = rubric_score(members)
         return {"group": group, "score": score, "answered": answered, "criteria": len(members)}
+
+    def finish(self) -> None:
+        self._table.finish()
+
+
+# --- Prompts with a rubric, to train with rewards ----------------------------------------
+
+_VERL_NOTES = """
+Each row is a prompt with its rubric, for reinforcement learning with verl, and the columns are
+those that verl reads. Give train.parquet as `data.train_files`.
+
+- `reward_model` has the style `rubric`, the reference answer as `ground_truth`, and `rubrics`: what
+  an answer is judged by, each with its points.
+- verl has no reward function for rubrics, and gives yours only `data_source`, the answer, the
+  ground truth and `extra_info`. So `extra_info` holds the rubric again. Write a function that asks
+  a model for each criterion whether the answer meets it, and name its file with
+  `custom_reward_function.path`:
+
+```python
+def compute_score(data_source, solution_str, ground_truth, extra_info):
+    rubric = extra_info["rubrics"]
+    met = [ask_your_judge(extra_info["question"], solution_str, c["criterion"]) for c in rubric]
+    reached = sum(c["points"] for c, is_met in zip(rubric, met) if is_met)
+    return max(reached / sum(max(c["points"], 0) for c in rubric), 0)
+```
+
+- `extra_info.graded` has the responses that people judged by the same rubric, each with its score
+  and which criteria it meets, in the order of the rubric. Try your judge on them before you train.
+- In TRL, a reward function gets every column of the dataset, so the same file works there.
+"""
+
+_VERL_CRITERION = pa.struct(
+    [("criterion", TEXT), ("description", TEXT), ("points", NUMBER), ("tags", pa.list_(TEXT))]
+)
+_GRADED = pa.struct(
+    [
+        ("response_id", TEXT),
+        ("model", TEXT),
+        ("response", TEXT),
+        ("score", NUMBER),
+        ("criteria_met", pa.list_(YES_NO)),
+    ]
+)
+
+
+class _Verl:
+    """Writes prompt, reward_model and extra_info."""
+
+    def __init__(self, archive: Archive, info: ExportInfo) -> None:
+        self._archive, self._name = archive, info.name
+        self._question = next(iter(_asked(info.schema, "criterion", "boolean")), None)
+        self._unused = Unused(archive, info.schema, [self._question] if self._question else [])
+        self._rows: dict[str, int] = {}
+        columns = {
+            "data_source": TEXT,
+            "prompt": MESSAGES,
+            "ability": TEXT,
+            "reward_model": pa.struct(
+                [("style", TEXT), ("ground_truth", TEXT), ("rubrics", pa.list_(_VERL_CRITERION))]
+            ),
+            "extra_info": pa.struct(
+                [
+                    ("split", TEXT),
+                    ("index", WHOLE),
+                    ("question", TEXT),
+                    ("rubrics", pa.list_(_VERL_CRITERION)),
+                    ("graded", pa.list_(_GRADED)),
+                ]
+            ),
+        }
+        self._table = Table(archive, info.name, columns, _VERL_NOTES)
+
+    def add(self, record: Record) -> None:
+        self._unused.look(record)
+        content = record.item.content or {}
+        chat = _chat(record, self._archive)
+        if chat is None:
+            return
+        if not content.get("rubric") or not chat.prompt or chat.images:
+            self._archive.warn(
+                "Left out {n items} without criteria, or with pictures in the prompt"
+            )
+            return
+        rubric = [
+            {k: c.get(k) for k in ("criterion", "description")}
+            | {"points": c.get("points", 1), "tags": c.get("tags") or []}
+            for c in content["rubric"]
+        ]
+        split = split_of(record)
+        index = self._rows[split] = self._rows.get(split, -1) + 1
+        row = {
+            "data_source": self._name,
+            "prompt": chat.prompt,
+            "ability": "rubric",
+            "reward_model": {
+                "style": "rubric",
+                "ground_truth": content.get("reference") or "",
+                "rubrics": rubric,
+            },
+            "extra_info": {
+                "split": split,
+                "index": index,
+                "question": plain_text(chat.prompt[-1].get("content")),
+                "rubrics": rubric,
+                "graded": list(self._graded(record, chat)),
+            },
+        }
+        self._table.add(record, row)
+
+    def _graded(self, record: Record, chat: _Chat) -> Iterator[dict[str, Any]]:
+        """Yield the responses whose criteria were all answered."""
+        if self._question is None:
+            return
+        answers = {asked: data["value"] for asked, data in answers_of(record).items()}
+        content = record.item.content or {}
+        scores = criteria_scores(self._question, content, answers)
+        for target, said in chat.responses.items():
+            met = [
+                answers.get((self._question.id, f"{target}/criteria/{c['id']}"))
+                for c in content["rubric"]
+            ]
+            if None in met:
+                self._archive.warn("Left out the grades of {n responses} that are not complete")
+                continue
+            yield {
+                "response_id": _id(target),
+                "model": chat.models[target],
+                "response": said[-1].get("content") if said else "",
+                "score": scores.get(target),
+                "criteria_met": met,
+            }
 
     def finish(self) -> None:
         self._table.finish()
@@ -1147,4 +1305,12 @@ _offer(
     "Rubric grades",
     "Every response with its criteria, weights, answers, reasons and scores.",
     _Rubric,
+)
+_offer(
+    "verl",
+    "verl prompts with a rubric (reinforcement learning)",
+    "prompt, reward_model and extra_info, with the criteria of each prompt and the responses that "
+    "people judged by them.",
+    _Verl,
+    holds_turns=False,
 )

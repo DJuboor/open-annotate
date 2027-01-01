@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from openannotate_server import conversations, geometry
 from openannotate_server.answers import Answer, Answers, ImportPerson, Said, WhoIsWho, say_who
 from openannotate_server.auth import Caller
-from openannotate_server.checks import SchemaChecker, value_problem
+from openannotate_server.checks import SchemaChecker, criterion_in, targets_of, value_problem
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
 from openannotate_server.events import emit, record
@@ -53,7 +53,7 @@ from openannotate_server.formats.common import (
     thinned,
     track_of,
 )
-from openannotate_server.formats.language import Moved, texts_in
+from openannotate_server.formats.language import Moved, plain_text, texts_in
 from openannotate_server.formats.names import NameIndex, unique_slug
 from openannotate_server.formats.recognize import recognize
 from openannotate_server.ground import DEGREES, Ground, converted, ground_of
@@ -328,7 +328,7 @@ class Target:
     modality: str | None = None
     frame_count: int | None = None
     duration_ms: int | None = None
-    content: dict[str, Any] | None = None  # when the file has texts to compare it with
+    content: dict[str, Any] | None = None  # when the file has texts, or labels about parts
     series: dict[str, Any] | None = None
     times: Times | None = None  # of each row, when they are not evenly spaced
     origin: Origin | None = None  # when the file has voxels to compare it with
@@ -357,6 +357,19 @@ def _letters_key(content: dict[str, Any]) -> int | None:
     return hash("".join(text.split())) if text else None
 
 
+def _response_keys(content: dict[str, Any]) -> list[int]:
+    """Return a number for each response with its prompt, for files with a row for every one."""
+    asked = [(m["role"], plain_text(m.get("content"))) for m in content.get("messages") or []]
+    answers = [plain_text(r.get("content")) for r in content.get("responses") or []]
+    return [hash((*asked, answer)) for answer in answers if answer]
+
+
+_PARTS = {
+    "message": "an answer of the model",
+    "response": "a response",
+    "context": "a document",
+    "criterion": "a criterion or a response",
+}
 _NOT_FOUND = "Found no item of this project for {n rows}"
 _ONLY_A_NUMBER = (
     "Found no item of this project for {n rows} with only a number. If the file is COCO, bring in "
@@ -521,7 +534,10 @@ class Matcher:
         targets = await self._load(
             db,
             [c for _, c in chosen if c],
-            with_content=any(texts_of(item) for item in items),
+            with_content=any(
+                texts_of(item) or any(label.data.get("target") for label in item.labels)
+                for item in items
+            ),
             with_origin=any(label.region for item in items for label in item.labels),
             with_ground=any(item.crs is not None for item in items),
         )
@@ -561,8 +577,11 @@ class Matcher:
             await self._read_contents(db)
             assert self._by_content is not None
         # Texts are often only numbered, and another item can have the same number.
-        same = self._by_content.get(_content_key(item.content)) or self._by_content.get(
-            _letters_key(item.content), []
+        by_response = _response_keys(item.content)
+        same = (
+            self._by_content.get(_content_key(item.content))
+            or self._by_content.get(_letters_key(item.content))
+            or (self._by_content.get(by_response[0], []) if len(by_response) == 1 else [])
         )
         return [task_id for task_id in ids if task_id in same] or same or ids
 
@@ -658,7 +677,7 @@ class Matcher:
         query = select(Task.id, Item.content).join(Item, Item.id == Task.item_id)
         query = query.where(Task.project_id == self._project_id, Item.content.is_not(None))
         async for task_id, content in await db.stream(query.execution_options(yield_per=500)):
-            for key in {_content_key(content), _letters_key(content)} - {None}:
+            for key in {_content_key(content), _letters_key(content), *_response_keys(content)}:
                 self._by_content.setdefault(key, []).append(task_id)
 
     @staticmethod
@@ -765,6 +784,32 @@ class _Places:
     def __init__(self, item: ImportItem, target: Target) -> None:
         self._theirs, self._ours = texts_of(item), texts_in(target.content)
         self._found: dict[str | None, Moved | ValueError] = {}
+        self._contents = item.content, target.content
+
+    def part(self, target: str | None) -> str | None:
+        """Return what the item calls a part that an answer is about.
+
+        A file with a row for each response calls every one of them the first. Their words, and
+        those of a criterion, say which one is meant.
+        """
+        file, item = self._contents
+        if not target or not file or not item:
+            return target
+        name, is_about_one, which = target.rpartition("criteria/")
+        part = name.rstrip("/") if is_about_one else target
+        if part.startswith("responses/") and self._theirs.get(part) != self._ours.get(part):
+            same = [p for p, words in self._ours.items() if words == self._theirs.get(part)]
+            part = same[0] if len(same) == 1 and (same[0] or "").startswith("responses/") else part
+        if not is_about_one:
+            return part
+        meant = criterion_in(file, target)
+        rubric = item.get("rubric") or []
+        same_id = next((c for c in rubric if c["id"] == which), None)
+        if meant and (same_id is None or same_id["criterion"] != meant["criterion"]):
+            which = next(
+                (c["id"] for c in rubric if c["criterion"] == meant["criterion"]), f"not-{which}"
+            )
+        return f"{part}/criteria/{which}" if name else f"criteria/{which}"
 
     def moved(self, label: ImportLabel) -> ImportLabel:
         """Return a label with the offsets of the item.
@@ -773,6 +818,8 @@ class _Places:
             ValueError: If the text of the item is another one.
         """
         part = label.data.get("target")
+        if label.kind is Kind.ANSWER and (ours := self.part(part)) != part:
+            return replace(label, data=label.data | {"target": ours})
         if label.kind is not Kind.SPAN or part not in self._theirs or part not in self._ours:
             return label
         theirs, ours = self._theirs[part], self._ours[part]
@@ -1090,7 +1137,23 @@ class Fitter:
             edited=edited,
         )
         fitted.data = self._checker.check(fitted, target.modality)
+        self._check_part(fitted, target)
         return fitted
+
+    def _check_part(self, label: NewLabel, target: Target) -> None:
+        """Raise ValueError when the item has no such part. Nobody would ever see the label."""
+        part = label.data.get("target")
+        # A conversation that somebody held with models comes with its turns, and not in the item.
+        if part is None or target.content is None or part.startswith("turns/"):
+            return
+        if label.kind is Kind.SPAN:
+            if part not in texts_in(target.content):
+                raise ValueError("they are in a message or response that their item does not have")
+        elif label.kind is Kind.ANSWER:
+            question = self._checker.questions[label.class_id]
+            if part not in targets_of(question, target.content):
+                what = _PARTS[question.scope]
+                raise ValueError(f"they are about {what} that their item does not have")
 
     # Shapes
 

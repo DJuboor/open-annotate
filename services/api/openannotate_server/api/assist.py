@@ -368,7 +368,7 @@ async def _find(db: AsyncSession, grant: Grant[Any], model_id: uuid.UUID) -> Mod
     return model
 
 
-async def _know(db: AsyncSession, model: ModelConnection) -> None:
+async def know(db: AsyncSession, model: ModelConnection) -> None:
     """Make sure that it is known what a model can do."""
     try:
         await assist.know(db, model)
@@ -685,6 +685,8 @@ def _why_people(model: ModelConnection, schema: LabelSchema, does: Collection[st
     if schema.classes or schema.relations:
         return _OBJECTS
     for q in schema.questions:
+        if q.type == "rubric" and q.id in does:
+            return f"It only drafts “{q.title}”. An expert decides which criteria are right"
         if q.required and q.id not in does:
             return f"Every item needs an answer to “{q.title}”, which this model cannot give"
         if q.explain and q.id in does and model.kind == "decision":
@@ -706,7 +708,7 @@ async def suggest_labels(
     project = grant.row
     conversations.refuse_in_talk(project)
     model = await _find(db, grant, body.model_connection_id)
-    await _know(db, model)
+    await know(db, model)
     checker = await work.checker_for(db, project)
     plan = assist.plan_run(model, project, checker, body.class_prompts, 0)
     least, limits = body.min_confidence, body.limits
@@ -859,7 +861,7 @@ async def predict(
     if body.task == "chat" and not body.prompt.text:
         raise Problem(422, "invalid", "prompt.text: write what you want to ask")
     model = await _find(db, grant, body.model_connection_id)
-    await _know(db, model)
+    await know(db, model)
     checker = await work.checker_for(db, project)
     plan = assist.plan_question(model, project, checker, body.task, body.class_ids, body.kind)
     least, limits = body.min_confidence, dict[str, float]()

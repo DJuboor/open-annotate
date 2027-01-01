@@ -210,6 +210,8 @@ def _features(fields: pa.Schema | pa.StructType) -> Iterator[dict[str, Any]]:
             inner = field.type.value_type
             described = list(_features(inner)) if pa.types.is_struct(inner) else _dtype(inner)
             yield {"name": field.name, "list": described}
+        elif pa.types.is_struct(field.type):
+            yield {"name": field.name, "struct": list(_features(field.type))}
         else:
             yield {"name": field.name, "dtype": _dtype(field.type)}
 

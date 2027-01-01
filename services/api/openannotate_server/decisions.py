@@ -3,7 +3,7 @@
 A decision model reads an item once and says, for many questions at the same time, how likely each
 possible answer is. It writes no text, so it is fast and cheap, and its doubt can be measured. That
 is what a first pass over a dataset needs. Questions without a fixed set of answers (text, numbers
-and rankings) are left to people.
+and rankings) are left to people, and so is writing a rubric.
 
 Several companies offer such models, and some run on your own machines. They speak three dialects:
 
@@ -19,6 +19,8 @@ What is known about their habits decides how they are asked:
       and the probabilities are averaged. (Both were measured in arXiv 2611.22949.)
     - Each company means something else by "confidence". Here it is always the probability of the
       answer that was chosen, taken from the probabilities themselves.
+    - Each decision is weighed by itself, so all criteria that came with an item fit into one
+      request. What they count is not said.
 
 This module only translates. assist.py sends the requests.
 """
@@ -33,7 +35,7 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from openannotate_server import llm
-from openannotate_server.checks import targets_of
+from openannotate_server.checks import criterion_in, targets_of
 from openannotate_server.labels import Kind, Modality, Option, Question
 from openannotate_server.protocol import PredictedLabel
 from openannotate_server.similarity import preferred
@@ -78,8 +80,6 @@ class Round:
 
 def can_ask(question: Question) -> bool:
     """Return whether a question has a fixed set of answers that a model can weigh."""
-    if question.scope == "criterion":
-        return False
     if question.type in ("select", "multiselect"):
         return len(question.options) < _MOST_OPTIONS
     return question.type in ("boolean", "rating", "preference")
@@ -100,7 +100,7 @@ def build(
         for q in questions
         if can_ask(q)
         for target in targets_of(q, content)
-        for decision in _decisions(q, target, names)
+        for decision in _decisions(q, target, names, criterion_in(content, target))
     ]
     evidence = _evidence(modality, content, instructions)
     plain = [d for d in asked if not d.is_swapped]
@@ -123,11 +123,14 @@ def _evidence(
     return item, pictures
 
 
-def _decisions(q: Question, target: str | None, names: dict[str, str]) -> Iterator[Decision]:
+def _decisions(
+    q: Question, target: str | None, names: dict[str, str], criterion: dict[str, Any] | None
+) -> Iterator[Decision]:
     """Split a question into decisions that each have one answer."""
     title = f"{q.group}: {q.title}" if q.group else q.title
     about = f"About {llm.part_name(target, names)}: " if target else ""
-    text = "\n".join(filter(None, [about + title, q.help]))
+    words = f"The criterion: {llm.words_of(criterion)}" if criterion else None
+    text = "\n".join(filter(None, [about + title, q.help, words]))
     if q.type == "boolean":
         yield Decision(q, target, "yes_no", text)
     elif q.type == "select":

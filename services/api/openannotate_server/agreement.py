@@ -76,8 +76,22 @@ from openannotate_server.chance import (
     cohen_kappa,
     ranged,
 )
-from openannotate_server.checks import Label, is_empty, is_last, value_problem
-from openannotate_server.labels import Kind, LabelSchema, ObjectClass, Question, RelationType
+from openannotate_server.checks import (
+    Label,
+    criterion_in,
+    is_empty,
+    is_last,
+    targets_of,
+    value_problem,
+)
+from openannotate_server.labels import (
+    OWN_WORDS,
+    Kind,
+    LabelSchema,
+    ObjectClass,
+    Question,
+    RelationType,
+)
 from openannotate_server.measures import Fractions, of_edges, of_objects, of_texts
 from openannotate_server.similarity import (
     Marked,
@@ -384,7 +398,7 @@ class Comparer:
         first, second = self.up_to_the_end(a.answers, b.answers)
         for asked in first.keys() | second.keys():
             question = self.questions[asked[0]]
-            into = found.written if question.type == "text" else found.answers
+            into = found.written if question.type in OWN_WORDS else found.answers
             into[asked] = similarity_of_values(question, first.get(asked), second.get(asked))
         return found
 
@@ -626,6 +640,7 @@ LEVELS: dict[str, Level] = {
     "select": "nominal",
     "boolean": "nominal",
     "text": "nominal",
+    "rubric": "nominal",
     "multiselect": "nominal",
     "number": "interval",
     "rating": "ordinal",
@@ -673,12 +688,12 @@ def rubrics_of(schema: LabelSchema) -> dict[str, list[Question]]:
     """Return the criteria of each rubric: the questions of a group that have a weight."""
     found: dict[str, list[Question]] = defaultdict(list)
     for q in schema.questions:
-        if q.group and q.weight and _share_of_scale(q, q.min or 0) is not None:
+        if q.group and q.weight and share_of_scale(q, q.min or 0) is not None:
             found[q.group].append(q)
     return dict(found)
 
 
-def _share_of_scale(question: Question, value: Any) -> float | None:
+def share_of_scale(question: Question, value: Any) -> float | None:
     """Return where an answer lies between the worst (0) and the best (1) one."""
     if question.type == "boolean":
         return float(bool(value))
@@ -688,23 +703,66 @@ def _share_of_scale(question: Question, value: Any) -> float | None:
     return (value - low) / (high - low) if high > low else None
 
 
+def share_of_points(parts: Iterable[tuple[float, float]]) -> float | None:
+    """Return the score of a rubric, from 0 to 1: the points reached, of those that can be.
+
+    This is the rule of HealthBench. What can be reached is the sum of the points above zero.
+    Points below zero are a penalty: whoever meets such a criterion loses them, and no score goes
+    below 0. Without any points above zero there is no score.
+
+    Args:
+        parts: The points of each criterion, and how much of it was met, from 0 to 1.
+    """
+    parts = list(parts)
+    possible = sum(max(points, 0) for points, _ in parts)
+    reached = sum(points * share for points, share in parts)
+    return max(reached / possible, 0.0) if possible else None
+
+
 def rubric_scores(
     criteria: Sequence[Question], answers: Mapping[Asked, Any]
 ) -> dict[str | None, float]:
     """Return the weighted score of a rubric for every part of an item it was filled in for.
 
-    The best answer to every criterion gives 1. A criterion with a negative weight is a penalty,
-    so it takes away from the score. Criteria without an answer are left out.
+    Criteria without an answer are left out. See share_of_points for the rule.
     """
-    points: dict[str | None, float] = defaultdict(float)
-    possible: dict[str | None, float] = defaultdict(float)
+    parts: dict[str | None, list[tuple[float, float]]] = defaultdict(list)
     for q in criteria:
         for (question_id, target), value in answers.items():
-            if question_id == q.id and (share := _share_of_scale(q, value)) is not None:
+            if question_id == q.id and (share := share_of_scale(q, value)) is not None:
                 assert q.weight is not None
-                points[target] += q.weight * share
-                possible[target] += max(q.weight, 0)
-    return {t: points[t] / possible[t] for t in points if possible[t] > 0}
+                parts[target].append((q.weight, share))
+    found = {target: share_of_points(said) for target, said in parts.items()}
+    return {target: score for target, score in found.items() if score is not None}
+
+
+def counted_criteria(schema: LabelSchema) -> Question | None:
+    """Return the question whose answers give the points of criteria that came with an item.
+
+    That is the first one about criteria with yes or no, or with a scale.
+    """
+    asked = (q for q in schema.questions if q.scope == "criterion")
+    return next((q for q in asked if share_of_scale(q, q.min or 0) is not None), None)
+
+
+def criteria_scores(
+    question: Question, content: dict[str, Any] | None, answers: Mapping[Asked, Any]
+) -> dict[str | None, float]:
+    """Return what each response scores by the criteria of its item.
+
+    The target of a score is the response, or None for an item without responses. Criteria without
+    an answer are left out.
+    """
+    parts: dict[str | None, list[tuple[float, float]]] = defaultdict(list)
+    for target in targets_of(question, content or {}):
+        value, criterion = answers.get((question.id, target)), criterion_in(content, target)
+        if criterion is None or target is None or value is None:
+            continue
+        if (share := share_of_scale(question, value)) is not None:
+            judged = target.partition("criteria/")[0].rstrip("/") or None
+            parts[judged].append((criterion.get("points", 1), share))
+    found = {judged: share_of_points(said) for judged, said in parts.items()}
+    return {judged: score for judged, score in found.items() if score is not None}
 
 
 # --- Agreement over many items -----------------------------------------------------------
@@ -754,6 +812,7 @@ class Tally:
     def __init__(self, schema: LabelSchema) -> None:
         self._comparer = Comparer(schema)
         self._rubrics = rubrics_of(schema)
+        self._of_items = counted_criteria(schema)  # the question about criteria of the items
         self._people: dict[str, int] = {}
         self._item = 0  # the number of the next one
         self._helped: list[bool] = []  # whether somebody saw suggestions, by item
@@ -782,6 +841,7 @@ class Tally:
         size: tuple[float, ...] = (),
         duration_ms: float | None = None,
         saw_suggestions: bool = False,
+        content: dict[str, Any] | None = None,
     ) -> None:
         """Add an item, with the labels of each person by their id.
 
@@ -793,6 +853,7 @@ class Tally:
             duration_ms: How long the recording is. Of one in equal parts, those in which nobody
                 labeled anything count as well.
             saw_suggestions: Whether somebody started from what a model suggested.
+            content: What the item holds, where it brings its own criteria.
         """
         for person in sorted(labels):
             self._people.setdefault(person, len(self._people))
@@ -805,7 +866,7 @@ class Tally:
         for class_id, k in used.items():
             self._presence[class_id].add(self._item, k, len(sets))
         self._add_ratings(who, sets)
-        self._add_rubrics(who, sets)
+        self._add_rubrics(who, sets, content)
         length = self._comparer.part_ms
         self._add_pairs(who, sets, duration_ms / length if length and duration_ms else None)
         if self._kept_labels < _CHANCE_LABELS:
@@ -882,17 +943,25 @@ class Tally:
                 question = self._comparer.questions[asked[0]]
                 if question.type == "multiselect":
                     units[asked, None][person] = frozenset(answer)
-                elif question.type != "text":
+                elif question.type not in OWN_WORDS:
                     for about, value in judgments(question, answer).items():
                         units[asked, about][person] = value
         for (asked, _), said in units.items():
             self._ratings[asked[0]].add(self._item, list(said), list(said.values()))
 
-    def _add_rubrics(self, who: Sequence[int], sets: Sequence[LabelSet]) -> None:
-        for group, criteria in self._rubrics.items():
+    def _add_rubrics(
+        self, who: Sequence[int], sets: Sequence[LabelSet], content: dict[str, Any] | None
+    ) -> None:
+        scores = {
+            group: [rubric_scores(criteria, s.answers) for s in sets]
+            for group, criteria in self._rubrics.items()
+        }
+        if of_items := self._of_items:
+            scores[of_items.title] = [criteria_scores(of_items, content, s.answers) for s in sets]
+        for group, by_person in scores.items():
             units: dict[str | None, dict[int, float]] = defaultdict(dict)
-            for person, s in zip(who, sets, strict=True):
-                for target, score in rubric_scores(criteria, s.answers).items():
+            for person, found in zip(who, by_person, strict=True):
+                for target, score in found.items():
                     units[target][person] = score
             close = []
             for said in units.values():
@@ -949,7 +1018,10 @@ class Tally:
                     **_as_alpha(_alpha_of(self._rubric_ratings[group], draws)),
                     "item_count": self._rubric_shares[group].items(),
                 }
-                for group, criteria in self._rubrics.items()
+                for group, criteria in [
+                    *self._rubrics.items(),
+                    *([(self._of_items.title, [self._of_items])] if self._of_items else []),
+                ]
             ],
             "pairs": self._compared_pairs(row, draws, chance),
             **self._agreement_of_people(),
@@ -1039,7 +1111,7 @@ class Tally:
         by_chance = None if np.isnan(luck[0]) else float(luck[0])
         if row in questions:
             kind = questions[row].type
-            if kind == "text":
+            if kind in OWN_WORDS:
                 return _BEYOND | {"by_chance": None}
             number = _alpha_of(self._ratings[row], draws, keep)
             name = {"level": LEVELS[kind], "distance": _DISTANCES[kind]}

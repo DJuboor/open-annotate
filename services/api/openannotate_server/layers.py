@@ -41,7 +41,7 @@ from openannotate_server.datasets import find_facets
 from openannotate_server.differences import in_words
 from openannotate_server.errors import Problem
 from openannotate_server.items import NUMBER
-from openannotate_server.labels import LabelSchema, Modality, Question, class_lists
+from openannotate_server.labels import OWN_WORDS, LabelSchema, Modality, Question, class_lists
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -321,7 +321,7 @@ async def _of_project(db: AsyncSession, view: View) -> list[LayerChoice]:
 
 def _can_color(q: Question) -> bool:
     """Return whether an item has one answer to a question, and others may have the same."""
-    return q.scope == "item" and q.type != "text"
+    return q.scope == "item" and q.type not in OWN_WORDS
 
 
 # --- One layer ---------------------------------------------------------------------------

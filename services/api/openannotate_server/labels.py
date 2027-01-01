@@ -308,6 +308,8 @@ Words = Annotated[
     _or_say("Words for models have 1 to 100 letters"),
 ]
 MOST_WORDS = 5
+# Questions that people answer in words of their own. No two people write the same.
+OWN_WORDS = ("text", "rubric")
 
 
 class ObjectClass(Strict):
@@ -385,12 +387,22 @@ class Question(Strict):
     Scope decides how often the question is asked: once per item, or once for every message,
     response or context document of a chat item. With "criterion" it is asked for every criterion in
     the rubric of the item, about each of its responses, or about the whole item when it has none.
+
+    The type "rubric" asks somebody to write such a rubric.
     """
 
     id: Slug
     title: Title
     type: Literal[
-        "select", "multiselect", "boolean", "rating", "number", "text", "ranking", "preference"
+        "select",
+        "multiselect",
+        "boolean",
+        "rating",
+        "number",
+        "text",
+        "ranking",
+        "preference",
+        "rubric",
     ]
     scope: Literal["item", "message", "response", "context", "criterion"] = "item"
     options: list[Option] = []
@@ -440,6 +452,9 @@ class Question(Strict):
         found = list(_wrong_options(self))
         if self.type in ("ranking", "preference") and self.scope != "item":
             text = f"“{self.title}” compares responses, so ask it once about the whole item"
+            found.append((("scope",), text))
+        if self.type == "rubric" and self.scope != "item":
+            text = f"“{self.title}” writes the criteria of an item, so ask it once about the item"
             found.append((("scope",), text))
         if self.type == "rating":
             low = self.min if self.min is not None else 1
@@ -888,7 +903,7 @@ class Answer(Strict):
     type: an option id, a list of option ids, a boolean, a number or text; for a ranking, groups of
     response ids from best to worst where a group holds ties; for a preference, a number that is
     below zero when the first response is better and above when the second is, up to 3 for much
-    better.
+    better; for a rubric, a list of WrittenCriterion.
     """
 
     value: Any
@@ -1112,6 +1127,21 @@ class Criterion(BaseModel):
         [],
         description="Those with the same first tag stand together, or with the same axis, as "
         "HealthBench calls it",
+    )
+
+
+class WrittenCriterion(Criterion):
+    """A criterion that somebody writes as the answer to a question of the type rubric."""
+
+    criterion: str = Field("", description="Empty while somebody writes it, and not when finished")
+    met_by: list[str] | None = Field(
+        None,
+        description="The ids of the responses that meet it, as a model sees it. Absent when no "
+        "model was asked since its words changed",
+    )
+    suggested: bool = Field(
+        False,
+        description="A model wrote it, and nobody took it yet while they worked on the others",
     )
 
 

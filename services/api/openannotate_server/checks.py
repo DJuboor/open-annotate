@@ -10,6 +10,8 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from pydantic import TypeAdapter, ValidationError
+
 from openannotate_server.labels import (
     Answer,
     Attribute,
@@ -23,10 +25,12 @@ from openannotate_server.labels import (
     Segment,
     ShowIf,
     Track,
+    WrittenCriterion,
     parse_payload,
 )
 
 _TURN = re.compile(r"turns/\d+")
+_RUBRIC = TypeAdapter(list[WrittenCriterion])
 
 
 class Label(Protocol):
@@ -72,6 +76,13 @@ def value_problem(field: Attribute | Question, value: Any) -> str | None:
     if field.type == "ranking":
         flat = [r for group in value for r in group] if _is_groups(value) else []
         return None if flat and len(set(flat)) == len(flat) else "must be groups of response ids"
+    if field.type == "rubric":
+        try:
+            ids = [c.id for c in _RUBRIC.validate_python(value)]
+        except ValidationError as exc:
+            first = exc.errors()[0]
+            return f"{'.'.join(map(str, first['loc'])) or 'value'}: {first['msg']}"
+        return None if len(set(ids)) == len(ids) else "must be criteria with different ids"
     if not _is_number(value):
         return "must be a number"
     if not isinstance(field, Question):
@@ -231,6 +242,8 @@ class SchemaChecker:
             elif answer and not is_empty(value := answer["value"]) and value_problem(q, value):
                 message = f"Answer “{q.title}” again"
                 problems.append(Missing(None, _path(q, target), message))
+            elif q.type == "rubric" and answer and (left := _unfinished(q, answer["value"])):
+                problems.append(Missing(None, _path(q, target), left))
             elif q.explain and answer and not answer.get("note"):
                 problems.append(Missing(None, _path(q, target), f"Give a reason for “{q.title}”"))
         return problems
@@ -360,6 +373,23 @@ def _values_for(attribute: Attribute, label: Label) -> list[dict[str, Any]]:
 
 def _path(question: Question, target: str | None) -> str:
     return question.id if target is None else f"{question.id}@{target}"
+
+
+def _unfinished(question: Question, rubric: list[dict[str, Any]]) -> str | None:
+    """Return what is left to do in a rubric that somebody writes, or None."""
+    if blank := [n for n, c in enumerate(rubric, 1) if not c["criterion"].strip()]:
+        return f"Write or remove criterion {blank[0]} of “{question.title}”"
+    if left := sum(bool(c.get("suggested")) for c in rubric):
+        what = "the criterion" if left == 1 else f"the {left} criteria"
+        return f"Take or remove {what} that a model suggested for “{question.title}”"
+    return None
+
+
+def criterion_in(content: dict[str, Any] | None, target: str | None) -> dict[str, Any] | None:
+    """Return the criterion of an item that an answer is about, or None."""
+    _, is_about_one, which = (target or "").rpartition("criteria/")
+    rubric = (content or {}).get("rubric") or [] if is_about_one else []
+    return next((c for c in rubric if c["id"] == which), None)
 
 
 def turn_of(target: str | None) -> str | None:

@@ -35,7 +35,7 @@ from typing import Any
 import numpy as np
 
 from openannotate_server.checks import targets_of
-from openannotate_server.labels import LabelSchema, Question
+from openannotate_server.labels import OWN_WORDS, LabelSchema, Question
 
 Answers = dict[tuple[str, str | None], Any]
 Json = dict[str, Any]
@@ -217,7 +217,7 @@ class Judging:
 
     def __init__(self, schema: LabelSchema, is_same: Same) -> None:
         # Two people never write the same words, so written answers say nothing here.
-        self.questions = [q for q in schema.questions if q.type != "text"]
+        self.questions = [q for q in schema.questions if q.type not in OWN_WORDS]
         self.names = schema.titles
         self._is_same = is_same
         self._asked: dict[str | None, _Asked] = defaultdict(_Asked)

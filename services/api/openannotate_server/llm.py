@@ -19,8 +19,12 @@ What is known about models as judges decides how often they are asked about one 
       second time in the opposite order. Where both times say the same, that is the answer. Where
       they differ, the answer is the mean, and half as sure. (In arXiv 2611.22949 the same of two
       responses was chosen in both orders in 73 to 84 % of pairs.)
-    - Everything they are asked at once colors everything else. The criteria of a rubric, which are
-      the questions with a weight, are asked one by one. What they weigh is never said.
+    - Everything they are asked at once colors everything else. The criteria of a rubric are asked
+      one by one, whether they are the questions with a weight or came with the item. What they
+      weigh is never said.
+
+Somebody who writes criteria can have a model draft them, and say which of the responses at hand
+meet each. It is asked for them by itself, because that answer is long.
 """
 
 import json
@@ -30,7 +34,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from openannotate_server.checks import is_last, is_shown, targets_of
+from openannotate_server.checks import criterion_in, is_last, is_shown, targets_of
 from openannotate_server.labels import (
     Attribute,
     Kind,
@@ -54,6 +58,20 @@ _SPAN_RULES = """\
 For each piece of text to mark, quote it exactly as it appears, as short as the class allows. List
 the pieces in the order they appear, and one that occurs several times once for each time. Give
 an empty list when there is nothing to mark."""
+
+# Judges lean to what is good. Without this, a mistake that a response does make counts as not met.
+_CRITERION_RULES = """\
+Judge by this criterion alone, and not by whether the response is good. A criterion may describe a
+mistake: it is met by a response that makes it. One with several parts is only met when all are."""
+
+_DRAFT_RULES = """\
+List the criteria by which an expert would grade any response to this prompt, the most important
+first. Each says one thing that can be checked by reading a response, in a full sentence, with the
+facts that it takes, so that somebody who does not know the subject can decide it. Leave out what
+every response does, and what only says that a response should be good. points are whole numbers:
+up to 10 for what matters most, and below zero, down to -10, for mistakes that do harm. tags are one
+or two words for what it is about. met_by lists the responses that do what it says."""
+_MOST_CRITERIA = 30  # of a draft. More than that is a model that repeats itself
 
 _BOX_RULES = """\
 For each object, give box as [left, top, right, bottom] in thousandths of the width and height of
@@ -104,8 +122,15 @@ def build(
 ) -> list[Request]:
     """Return the requests about an item. Empty when nothing applies to it."""
     content = content or {}
-    rounds = [([q for q in questions if q.weight is None], classes, content)]
-    rounds += [([q], [], content) for q in questions if q.weight is not None]
+    alone = [q for q in questions if q.weight is not None or q.type == "rubric"]
+    by_criterion = [q for q in questions if q.scope == "criterion"]
+    together = [q for q in questions if q not in alone and q not in by_criterion]
+    rounds = [(together, classes, content)]
+    rounds += [([q], [], content) for q in alone]
+    if by_criterion:
+        rounds += [
+            (by_criterion, [], content | {"rubric": [c]}) for c in content.get("rubric") or []
+        ]
     if compared := [q for q in questions if compares(q)]:
         turned = content | {"responses": (content.get("responses") or [])[::-1]}
         rounds.append((compared, [], turned))
@@ -144,7 +169,7 @@ def _request(
         q.id if target is None else f"{q.id}__{part_name(target, names)}": (q, target)
         for q in questions
         for target in targets_of(q, content)
-        if q.scope != "criterion" and (not compares(q) or len(names) > 1)
+        if not compares(q) or len(names) > 1
     }
     kind = MARKS.get(modality)
     parts = _parts(modality, content, names)
@@ -161,6 +186,10 @@ def _request(
             about.setdefault(question.id, [])
             if target:
                 about[question.id].append(part_name(target, names))
+        # One round is about one criterion of the item at most.
+        criterion = next((c for _, t in asked.values() if (c := criterion_in(content, t))), None)
+        if criterion:
+            sections.append(f"# Criterion\n\n{words_of(criterion)}\n\n{_CRITERION_RULES}")
         sections.append(_describe_questions([q for q in questions if q.id in about], about))
     if classes:
         sections.append(_describe_classes(classes, class_prompts, kind))
@@ -184,11 +213,21 @@ def names_of(content: dict[str, Any]) -> dict[str, str]:
     return {r["id"]: f"response_{i}" for i, r in enumerate(content.get("responses") or [], 1)}
 
 
+def words_of(criterion: dict[str, Any]) -> str:
+    """Return what a criterion asks for. How many points it gives is not for those who judge."""
+    return "\n".join(filter(None, [criterion["criterion"], criterion.get("description")]))
+
+
 def part_name(target: str, names: dict[str, str]) -> str:
-    """Return the neutral name of a part: messages/2 is message_2, responses/gpt is response_1."""
+    """Return the neutral name of a part: messages/2 is message_2, responses/gpt is response_1.
+
+    An answer about a criterion of the item is about a response, or else about the last message.
+    """
     group, _, which = target.partition("/")
     if group == "responses":
-        return names[which]
+        return names[which.partition("/")[0]]
+    if group == "criteria":
+        return "the_last_message"
     return f"{'message' if group == 'messages' else 'context'}_{which}"
 
 
@@ -228,6 +267,8 @@ def _describe_questions(questions: Sequence[Question], about: dict[str, list[str
         elif q.type == "preference":
             words = q.comparisons("response_1", "response_2")
             lines += [f"{level}: {text}" for level, text in words.items()]
+        elif q.type == "rubric":
+            lines.append(_DRAFT_RULES)
         if q.show_if:
             values = ", ".join(map(str, q.show_if.any_of))
             lines.append(f"Only counts when {q.show_if.field} is one of: {values}.")
@@ -364,6 +405,12 @@ def _value_schema(field: Question | Attribute, responses: Sequence[str]) -> dict
     if field.type == "preference":
         assert isinstance(field, Question)
         return {"type": "integer", "enum": list(field.comparisons())}
+    if field.type == "rubric":
+        names = {"type": "string", "enum": list(responses)}
+        about = {"criterion": {"type": "string"}, "points": {"type": "integer"}}
+        about["tags"] = {"type": "array", "items": {"type": "string"}}
+        met = {"met_by": {"type": "array", "items": names}} if responses else {}
+        return {"type": "array", "items": _object(about | met)}
     if isinstance(field, Question) and field.type == "rating":
         assert field.min is not None and field.max is not None  # the label schema fills them in
         return {"type": "integer", "enum": list(range(int(field.min), int(field.max) + 1))}
@@ -599,7 +646,34 @@ def _repair(field: Question | Attribute, value: Any, responses: dict[str, str]) 
     if field.type == "preference":
         assert isinstance(field, Question)
         return value if value in [*field.comparisons()] else None
+    if field.type == "rubric":
+        return _drafted(value, responses)
     return value
+
+
+def _drafted(value: Any, responses: dict[str, str]) -> list[dict[str, Any]]:
+    """Return the criteria that a model proposes. Those without words, or said twice, are left out.
+
+    Without points, a criterion gives one.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    for given in value if isinstance(value, list) else []:
+        words = given.get("criterion") if isinstance(given, dict) else None
+        if not isinstance(words, str) or not words.strip():
+            continue
+        points, tags, met = (given.get(k) for k in ("points", "tags", "met_by"))
+        is_number = isinstance(points, int | float) and not isinstance(points, bool) and points
+        criterion: dict[str, Any] = {
+            "criterion": words.strip(),
+            "points": max(-10, min(10, round(points) or 1)) if is_number else 1,
+            "tags": [t.strip() for t in tags if isinstance(t, str) and t.strip()][:3]
+            if isinstance(tags, list)
+            else [],
+        }
+        if responses and isinstance(met, list):
+            criterion["met_by"] = [responses[r] for r in responses if r in map(str, met)]
+        found.setdefault(words.strip().casefold(), criterion)
+    return [{"id": f"c{n}", **c} for n, c in enumerate(list(found.values())[:_MOST_CRITERIA], 1)]
 
 
 def compatible(field: Question | Attribute, chosen: list[str]) -> list[str]:

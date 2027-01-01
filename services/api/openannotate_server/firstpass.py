@@ -44,7 +44,7 @@ from sqlalchemy.orm import aliased
 
 from openannotate_server import work
 from openannotate_server.batches import resolve, unpack
-from openannotate_server.checks import Label, SchemaChecker
+from openannotate_server.checks import Label, SchemaChecker, criterion_in
 from openannotate_server.db import session
 from openannotate_server.judging import Answers, Judging, Z, wilson
 from openannotate_server.labels import Kind, LabelSchema, Question
@@ -152,8 +152,18 @@ class Comparison:
         self._titles = self.schema.titles
         self.questions = {q: _QuestionCount() for q in self._by_id}
 
-    def add(self, task_id: str, sure: float, people: Answers, model: Answers) -> None:
-        """Add an item. What only the model answered says nothing about who is right."""
+    def add(
+        self,
+        task_id: str,
+        sure: float,
+        people: Answers,
+        model: Answers,
+        content: dict[str, Any] | None = None,
+    ) -> None:
+        """Add an item. What only the model answered says nothing about who is right.
+
+        A criterion of the item goes by its own words, because the question is the same for all.
+        """
         same: list[dict[str, Any]] = []
         differing: list[dict[str, Any]] = []
         for (question_id, target), answer in people.items():
@@ -163,8 +173,9 @@ class Comparison:
             count = self.questions[question_id]
             count.compared += 1
             said = model.get((question_id, target))
+            criterion = criterion_in(content, target)
             both = {
-                "name": self._titles[question.id],
+                "name": criterion["criterion"] if criterion else self._titles[question.id],
                 "target": target,
                 "model": say(question, said),
                 "people": say(question, answer),
@@ -204,7 +215,7 @@ def _differences(q: Question, model: Any, people: Any) -> list[tuple[str, str | 
         return [(q.id, _name(q, o), None) for o in sorted(said - meant)] + [
             (q.id, None, _name(q, o)) for o in sorted(meant - said)
         ]
-    return [(q.id, None if model is None else _name(q, model), _name(q, people))]
+    return [(q.id, say(q, model), say(q, people))]
 
 
 def say(q: Question, value: Any) -> str | None:
@@ -215,6 +226,8 @@ def say(q: Question, value: Any) -> str | None:
         return ", ".join(_name(q, o) for o in value) or "None of them"
     if q.type == "ranking":
         return ", then ".join(" and ".join(tied) for tied in value)
+    if q.type == "rubric":
+        return "1 criterion" if len(value) == 1 else f"{len(value)} criteria"
     return _name(q, value)
 
 
@@ -638,7 +651,8 @@ async def _weigh(
                 continue
             meant = labels.get(r.final_assignment_id, [])
             if all(label.source != Source.MODEL for label in meant):  # nobody asked a model either
-                comparison.add(str(r.id), sure, answers_in(meant), answers_in(said))
+                both = answers_in(meant), answers_in(said)
+                comparison.add(str(r.id), sure, *both, contents.get(r.id))
                 if judging and is_random and is_random(r):
                     judging.learn(_pool(r), answers_in(said), answers_in(meant), contents.get(r.id))
         return found

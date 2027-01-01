@@ -617,6 +617,9 @@ def similarity_of_values(field: Question | Attribute, a: Any, b: Any) -> float:
         x, y = " ".join(a.split()), " ".join(b.split())
         is_read = isinstance(field, Attribute)
         return 1 - edits(x, y) / max(len(x), len(y)) if is_read and x != y else float(x == y)
+    if field.type == "rubric":  # the criteria that both have, with the same points
+        mine, theirs = ({(c["criterion"], c.get("points", 1)) for c in r} for r in (a, b))
+        return len(mine & theirs) / len(mine | theirs)
     if field.type == "multiselect":
         return len(set(a) & set(b)) / len(set(a) | set(b))
     if field.type == "ranking":
