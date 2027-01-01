@@ -28,6 +28,11 @@ const WORDS = `airplane, animal, asphalt, bay, beach, bird, blue, boat, boats in
   roof, roofs, row of houses, sand, sea, ship, shore, snow, soccer, sports, square, stadium, street,
   swimming pool, tank, tennis, town, traffic, trailer, train, tree, trees, truck, urban, village, warehouse,
   water, waves, white, wood, yard`;
+/** The same for sounds, for what is said, and for questions. */
+const MORE_WORDS = `animal sounds, bark, barking, bell, cash, children, clapping, crackling, delivery, document,
+  engine, fee, footsteps in snow, fraud, heavy rain, howling, keyboard, king, love, machine, meow, money, motor,
+  music, night, passport, password, payment, phone, prayer, science, singing, storm, story, talking, ticking,
+  travel, war, whistle, wind`;
 
 /** The day this many days from today, as pages write it into a question. */
 const day = (from) => {
@@ -83,6 +88,9 @@ const ASKED = {
     of.origins.flatMap((origin) =>
       [0.8, 0.9, 0.95, 0.98, 0.99].map((goal) => ({ origin, goal, blind_percent: 5 })),
     ),
+  // Recordings have a map for each way to compare them: by voice, by words and by sound.
+  "/projects/{project_id}/maps": ({ of }) => [{}, ...of.ways.map((way) => ({ way }))],
+  "/datasets/{dataset_id}/map": ({ of }) => [{}, ...of.ways.map((way) => ({ way }))],
   "/projects/{project_id}/map/layers": ({ of }) => of.maps.map((map_id) => ({ map_id })),
   "/projects/{project_id}/map/layer": ({ of }) => of.layers,
   "/datasets/{dataset_id}/map/layers": ({ of }) => of.maps.map((map_id) => ({ map_id })),
@@ -190,6 +198,15 @@ async function record(ask) {
     });
     return (await Promise.all(all)).flat();
   };
+  const onMap = new Map(); // the items of each map, which several of the parts below need
+  /** The ways to compare what is in a project or dataset, and the map of each, the first one first. */
+  const mapsOf = async (path) => {
+    const first = [await get(path)].flat();
+    const ways = [...new Set(first.flatMap((status) => status.ways.map(({ way }) => way)))];
+    const others = await Promise.all(ways.map((way) => get(`${path}?way=${way}`)));
+    const ids = [first, ...others].flat().flatMap(({ map }) => map?.id ?? []);
+    return { ways, maps: [...new Set(ids)] };
+  };
   /** Whom and what people compare, and each thing that is mixed up there. */
   const differencesIn = async (id, { classes, pairs }, gold) => {
     const lately = { since: -29, until: 0 };
@@ -234,14 +251,14 @@ async function record(ask) {
   };
   await Promise.all([
     ...known.project_id.map(async (id) => {
-      const [found, doubts, quality, gold, origins, preferred] = await Promise.all(
-        ["maps", "doubts", "quality", "gold", "evaluations", "preferred-models"].map((what) =>
+      const [doubts, quality, gold, origins, preferred] = await Promise.all(
+        ["doubts", "quality", "gold", "evaluations", "preferred-models"].map((what) =>
           get(`/projects/${id}/${what}`),
         ),
       );
-      const maps = found.flatMap(({ map }) => map?.id ?? []);
+      const { ways, maps } = await mapsOf(`/projects/${id}/maps`);
       inside[id] = {
-        maps,
+        ...{ ways, maps },
         layers: await layersOf("projects", id, maps),
         doubts: doubts.doubts.map((d) => d.id),
         differences: await differencesIn(id, quality, gold),
@@ -251,9 +268,8 @@ async function record(ask) {
       };
     }),
     ...known.dataset_id.map(async (id) => {
-      const { map } = await get(`/datasets/${id}/map`);
-      const maps = map ? [map.id] : [];
-      inside[id] = { maps, layers: await layersOf("datasets", id, maps) };
+      const { ways, maps } = await mapsOf(`/datasets/${id}/map`);
+      inside[id] = { ways, maps, layers: await layersOf("datasets", id, maps) };
     }),
   ]);
   known.dataset_map_id = [...new Set(known.dataset_id.flatMap((id) => inside[id].maps))];
@@ -329,7 +345,10 @@ async function record(ask) {
       );
       keep(id, "rows", rows);
       await Promise.all(rows.flatMap((item) => askAbout("item", item.id)));
-      for (const map_id of inside[id].maps) await recordMap(id, map_id, rows);
+      const cards = await cardsOn("datasets", id);
+      keep(id, "cards", cards);
+      keep(id, "places", await placesOf("datasets", id, cards));
+      for (const map_id of inside[id].maps) await recordMap(id, map_id);
     }),
     ...known.project_id.map(async (id) => {
       const next = (page) => page.next && { after: page.next };
@@ -339,15 +358,9 @@ async function record(ask) {
         pages(`/projects/${id}/tasks/cards`, all, next),
         pages(`/projects/${id}/tasks/read`, all, next),
       ]);
-      const places = new Map();
-      for (const map_id of inside[id].maps)
-        for (const item of await itemsOn("projects", id, map_id)) places.set(item.id, item.n);
       keep(id, "rows", rows);
-      keep(
-        id,
-        "cards",
-        cards.map((card) => ({ ...card, n: places.get(card.id) ?? null })),
-      );
+      keep(id, "cards", cards);
+      keep(id, "places", await placesOf("projects", id, cards));
       const classes = read.map((t) => [t.id, [...new Set(t.labels.map((l) => l.class_id))]]);
       keep(id, "classes", Object.fromEntries(classes));
       const suggested = await Promise.all(
@@ -424,7 +437,14 @@ async function record(ask) {
     await Promise.all([...previews, ...parts]);
   }
 
-  async function itemsOn(kind, id, map_id) {
+  /** The items at all points of a map. */
+  function itemsOn(kind, id, map_id) {
+    const key = `${kind} ${id} ${map_id}`;
+    if (!onMap.has(key)) onMap.set(key, readMap(kind, id, map_id));
+    return onMap.get(key);
+  }
+
+  async function readMap(kind, id, map_id) {
     const { count } = await get(`/dataset-maps/${map_id}/points`);
     const parts = [];
     for (let from = 0; from < count; from += 200) {
@@ -434,9 +454,24 @@ async function record(ask) {
     return (await Promise.all(parts)).flat();
   }
 
-  /** The items of a map, and what a search finds there: like each item, and for all words. */
-  async function recordMap(dataset, map_id, rows) {
-    keep(dataset, "cards", await itemsOn("datasets", dataset, map_id));
+  /** The items on any map of a dataset. Recordings in which nobody speaks are on that of sounds only. */
+  async function cardsOn(kind, id) {
+    const all = await Promise.all(inside[id].maps.map((map_id) => itemsOn(kind, id, map_id)));
+    return [...new Map(all.flat().map((card) => [card.id, card])).values()];
+  }
+
+  /** At which point of each map the items of some cards are, in the order of the cards. */
+  async function placesOf(kind, id, cards) {
+    const all = inside[id].maps.map(async (map_id) => {
+      const at = new Map((await itemsOn(kind, id, map_id)).map((item) => [item.id, item.n]));
+      return [map_id, cards.map((card) => at.get(card.id) ?? null)];
+    });
+    return Object.fromEntries(await Promise.all(all));
+  }
+
+  /** What a search finds on a map: like each item, and for all words where words find something. */
+  async function recordMap(dataset, map_id) {
+    const items = await itemsOn("datasets", dataset, map_id);
     const find = async (file, key, body) => {
       const { closeness, best, named } = await post(`/datasets/${dataset}/map/find`, {
         map_id,
@@ -447,9 +482,9 @@ async function record(ask) {
     const names = known.project_id.flatMap((id) =>
       namesIn(files[id][`/projects/${id}`].label_schema),
     );
-    const words = new Set([...WORDS.split(/,\s+/), ...names]);
+    const words = new Set([...`${WORDS}, ${MORE_WORDS}`.split(/,\s+/), ...names]);
     await Promise.all([
-      ...rows.map(({ id }) => find(`items-${id.at(-1)}`, `like ${id}`, { like: id })),
+      ...items.map(({ id }) => find(`items-${id.at(-1)}`, `like ${id} ${map_id}`, { like: id })),
       ...[...words].map((word) => find(`words-${map_id}`, word, { q: word })),
     ]);
   }

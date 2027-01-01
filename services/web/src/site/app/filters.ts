@@ -2,7 +2,7 @@
 import type { Schemas } from "@/api/client";
 import { fromBase64, has } from "@/map/bits";
 import { opened, schemaOf } from "./decided";
-import { answerTo, datasetOf, type InProject, projectOf } from "./recording";
+import { answerTo, cardsOn, datasetOf, type InProject, projectOf } from "./recording";
 
 type ItemFilter = Schemas["ItemFilter"];
 type TaskFilter = Schemas["TaskFilter"];
@@ -48,7 +48,8 @@ export async function itemsWith(
   dataset: string,
   f: ItemFilter | null | undefined,
 ): Promise<Item[]> {
-  const { rows, cards } = await datasetOf(dataset);
+  const inDataset = await datasetOf(dataset);
+  const { rows } = inDataset;
   if (!f) return rows;
   const tests: Test<Item>[] = [...described(f)];
   if (f.q) tests.push((i) => says(f.q!, i.key, i.preview));
@@ -61,7 +62,8 @@ export async function itemsWith(
   if (f.added_before) tests.push((i) => i.created_at < f.added_before!);
   if (f.points) {
     const bits = fromBase64(f.points.bits);
-    const at = new Set(cards?.filter((c) => c.n !== null && has(bits, c.n)).map((c) => c.id));
+    const cards = cardsOn(inDataset, f.points.map_id);
+    const at = new Set(cards.filter((c) => c.n !== null && has(bits, c.n)).map((c) => c.id));
     tests.push((i) => at.has(i.id));
   }
   for (const [project, isIn] of [
@@ -101,7 +103,9 @@ export async function tasksWith(
   project: string,
   f: TaskFilter | null | undefined,
 ): Promise<{ row: Task; card: InProject["cards"][number] }[]> {
-  const { rows, cards, classes, suggested } = await projectOf(project);
+  const inProject = await projectOf(project);
+  const { rows, classes, suggested } = inProject;
+  const cards = f?.points ? cardsOn(inProject, f.points.map_id) : inProject.cards;
   const all = rows.map((row, i) => ({ row, card: cards[i]! }));
   if (!f) return all;
   const tests: Test<(typeof all)[number]>[] = [];

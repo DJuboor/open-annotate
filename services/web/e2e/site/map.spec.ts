@@ -43,6 +43,51 @@ test("somebody outlines photos on the map, moves the border and gives them one a
   await page.getByRole("button", { name: "Undo" }).click();
 });
 
+test("somebody finds barking dogs on the map of sounds, and what sounds like one of them", async ({
+  page,
+}) => {
+  await explore(page, "Everyday sounds", "Map");
+  await page.getByRole("searchbox", { name: "Describe it" }).fill("barking");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Like “barking”" })).toBeVisible();
+  const found = page.getByRole("button", { name: /^sound-/ });
+  const best = await found.first().innerText();
+  await found.first().click();
+  await page.getByRole("button", { name: "Find similar" }).click();
+  await expect(page.getByRole("heading", { name: `Like ${best}` })).toBeVisible();
+  await expect(found.nth(10)).toBeVisible();
+});
+
+test("sentences have a map by voice, by words and by sound, and each finds what is alike", async ({
+  page,
+}) => {
+  await page.goto("demo.html#/datasets");
+  await page.getByRole("link", { name: "Sentences read aloud" }).first().click();
+  await expect(page).toHaveURL(/#\/datasets\/[0-9a-f-]{36}/);
+  const readers = await page.evaluate(async () => {
+    const ask = async (path: string, body?: object) => {
+      const how = body && { method: "POST", body: JSON.stringify(body) };
+      const headers = { "content-type": "application/json" };
+      const asked = new Request(`/api/v1${path}`, { ...how, headers });
+      return (await window.fetch(asked)).json();
+    };
+    const dataset = `/datasets/${window.location.hash.split("/")[2]!.split("?")[0]}`;
+    const found: Record<string, unknown[]> = {};
+    for (const way of ["voice", "words", "sound"]) {
+      const { map } = await ask(`${dataset}/map?way=${way}`);
+      const [one] = await ask(`${dataset}/map/items`, { map_id: map.id, points: [7] });
+      const alike = await ask(`${dataset}/search`, { item_id: one.id, way, limit: 5 });
+      const item = await ask(`/items/${one.id}`);
+      found[way] = [item, ...alike.map((hit: { item: unknown }) => hit.item)].map(
+        (i) => i.metadata.reader,
+      );
+    }
+    return found;
+  });
+  expect(Object.values(readers).map((of) => of.length)).toEqual([6, 6, 6]);
+  expect(new Set(readers.voice).size).toBe(1); // everybody reads eight
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
 

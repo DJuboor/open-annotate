@@ -6,7 +6,7 @@
 import type { Schemas } from "@/api/client";
 import { bitsOf, fromBase64, has, toBase64 } from "@/map/bits";
 import { schemaOf } from "./decided";
-import { projectOf, recorded, type Search } from "./recording";
+import { cardsOn, projectOf, recorded, type Search } from "./recording";
 import { on, Refused } from "./server";
 
 const CARDS = 12;
@@ -33,10 +33,11 @@ const add = (a: Row, b: Row, times: number) => {
 };
 
 const looks = new Map<string, Promise<Look>>();
-/** What an item is like, and what is closest to it. */
-function lookOf(id: string, n: number): Promise<Look> {
+/** What an item is like on a map, and what is closest to it. */
+function lookOf(id: string, map_id: string, n: number): Promise<Look> {
+  const key = `like ${id} ${map_id}`;
   const read = async () => {
-    const { closeness } = (await recorded(`items-${id.at(-1)}`))[`like ${id}`] as Search;
+    const { closeness } = (await recorded(`items-${id.at(-1)}`))[key] as Search;
     const close = fromBase64(closeness!);
     const row = Float64Array.from(close, (c) => (c / 255) ** 2);
     const size = Math.sqrt(dot(row, row));
@@ -44,8 +45,8 @@ function lookOf(id: string, n: number): Promise<Look> {
     near.sort((a, b) => close[b]! - close[a]!);
     return { row: row.map((v) => v / size), near: near.slice(0, NEAR) };
   };
-  const look = looks.get(id) ?? read();
-  looks.set(id, look);
+  const look = looks.get(key) ?? read();
+  looks.set(key, look);
   return look;
 }
 
@@ -97,7 +98,7 @@ function estimate(right: number, checked: number): Schemas["Refined"]["estimate"
 
 /** What is in and around the area, and what is known of it. */
 async function itemsOf(project: string, { points, fits = [], misses = [] }: Schemas["RefineIn"]) {
-  const [{ rows, cards }, { questions = [] }] = await Promise.all([
+  const [inProject, { questions = [] }] = await Promise.all([
     projectOf(project),
     schemaOf(project),
   ]);
@@ -105,10 +106,10 @@ async function itemsOf(project: string, { points, fits = [], misses = [] }: Sche
     (q) => (q.scope ?? "item") === "item" && ["select", "boolean"].includes(q.type),
   );
   const bits = fromBase64(points.bits);
-  const all = cards.map(async ({ id, n, task }, i) => {
-    const { is_gold, state, people } = rows[i]!;
+  const all = cardsOn(inProject, points.map_id).map(async ({ id, n, task }, i) => {
+    const { is_gold, state, people } = inProject.rows[i]!;
     if (n === null || is_gold) return [];
-    const { row, near } = await lookOf(id, n);
+    const { row, near } = await lookOf(id, points.map_id, n);
     const final = task.said.find((s) => s.is_final && s.question_id === asked?.id);
     return {
       ...{ n, row, inside: has(bits, n), touches: near.some((other) => has(bits, other)) },

@@ -5,7 +5,7 @@
 import type { Schemas } from "@/api/client";
 import { bitsOf, fromBase64, toBase64 } from "@/map/bits";
 import { itemsWith } from "./filters";
-import { answerTo, datasetOf, projectOf, recorded, type Search } from "./recording";
+import { answerTo, cardsOn, datasetOf, projectOf, recorded, type Search } from "./recording";
 import { NEEDS_SERVER, on, Refused } from "./server";
 
 type Item = Schemas["ItemOut"];
@@ -116,9 +116,11 @@ on("get", "/datasets/{dataset_id}/map/layer", async ({ ids: [id], query }) => {
   if (by !== "tag" && !(by.startsWith("metadata:") && changed.has(id!))) return recordedLayer();
   const before = by === "tag" ? undefined : await recordedLayer();
   if (before && !before.values.length) return before; // from low to high
-  const { rows, cards } = await datasetOf(id!);
-  const known = new Map(rows.map((i) => [i.id, i]));
-  const points = cards!.map(({ id, n }) => ({ n: n!, of: kindsOf(known.get(id)!, by) }));
+  const inDataset = await datasetOf(id!);
+  const known = new Map(inDataset.rows.map((i) => [i.id, i]));
+  const points = cardsOn(inDataset, query.get("map_id")!).flatMap(({ id, n }) =>
+    n === null ? [] : [{ n, of: kindsOf(known.get(id)!, by) }],
+  );
   const names = counted(points.flatMap((p) => p.of)).slice(0, 40);
   const codes = new Uint8Array(points.length).fill(NOTHING);
   // What has several tags gets the color of the rarest.
@@ -213,7 +215,8 @@ on("post", "/datasets/{dataset_id}/items/spread", async ({ ids: [id], body }) =>
     const query = new URLSearchParams({ by: "region", map_id: map!.id });
     const layer = await get<Schemas["MapLayer"]>(`/datasets/${id}/map/layer`, query);
     const codes = fromBase64(layer.codes);
-    const place = new Map((await datasetOf(id!)).cards!.map((c) => [c.id, codes[c.n!]!]));
+    const cards = cardsOn(await datasetOf(id!), map!.id);
+    const place = new Map(cards.map((c) => [c.id, codes[c.n!]]));
     of = ({ id }) => ((place.get(id) ?? NOTHING) === NOTHING ? [] : [String(place.get(id))]);
     names = layer.values.map((v) => v.name);
   }
@@ -232,19 +235,20 @@ on("post", "/datasets/{dataset_id}/items/spread", async ({ ids: [id], body }) =>
 
 on("post", "/datasets/{dataset_id}/search", async ({ ids: [dataset], body }) => {
   const id = body.item_id;
-  const like = id && ((await recorded(`items-${id.at(-1)}`))[`like ${id}`] as Search | undefined);
+  const asked = new URLSearchParams(body.way ? { way: body.way } : {});
+  const { map, way } = await get<Schemas["DatasetMapStatus"]>(`/datasets/${dataset}/map`, asked);
+  const like =
+    id && ((await recorded(`items-${id.at(-1)}`))[`like ${id} ${map?.id}`] as Search | undefined);
   if (!like) throw new Refused(403, "not_in_demo", NEEDS_SERVER);
-  const { rows, cards } = await datasetOf(dataset!);
-  const map = await get<Schemas["DatasetMapStatus"]>(`/datasets/${dataset}/map`);
-  const way = body.way ?? map.way!;
+  const inDataset = await datasetOf(dataset!);
   const closeness = fromBase64(like.closeness!);
-  const at = new Map(cards!.map((card) => [card.n, card.id]));
+  const at = new Map(cardsOn(inDataset, map!.id).map((card) => [card.n, card.id]));
   return like.best
     .filter((n) => at.get(n) !== id)
     .slice(0, body.limit ?? 50)
     .map((n) => ({
-      item: rows.find((i) => i.id === at.get(n))!,
-      way,
+      item: inDataset.rows.find((i) => i.id === at.get(n))!,
+      way: way!,
       score: closeness[n]! / 255,
     }));
 });

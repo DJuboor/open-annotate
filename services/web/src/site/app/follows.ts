@@ -3,7 +3,7 @@ import type { Schemas } from "@/api/client";
 import { fromBase64, toBase64 } from "@/map/bits";
 import { STATE_NAMES } from "@/ui";
 import { changedIn, decisionOn, isDecided } from "./decided";
-import { answerTo, projectOf } from "./recording";
+import { answerTo, cardsOn, projectOf } from "./recording";
 import { on } from "./server";
 
 const get = async <T>(path: string, query?: URLSearchParams) => (await answerTo(path, query)) as T;
@@ -85,7 +85,7 @@ on("get", "/projects/{project_id}/map/layer", async ({ ids: [id], query }) => {
   const [kind, question] = layer.by.split(":");
   const codes = fromBase64(layer.codes);
   const values = layer.values.map((v) => ({ ...v }));
-  for (const { task, n } of (await projectOf(id!)).cards) {
+  for (const { task, n } of cardsOn(await projectOf(id!), query.get("map_id")!)) {
     const decision = decisionOn(task.id);
     if (n === null || !decision) continue;
     const old = values[codes[n]!];

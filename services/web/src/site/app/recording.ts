@@ -6,11 +6,15 @@ import type { Schemas } from "@/api/client";
 
 type Answers = Record<string, unknown>;
 
+/** For each map, the points that the cards are at, in their order, and null for what is not on it. */
+type Places = Record<string, (number | null)[]>;
+
 /** What a project has beside its answers. */
 export interface InProject {
   rows: Schemas["TaskRow"][];
-  /** The same tasks in the same order as cards, with the points of the map that they are at. */
+  /** The same tasks in the same order as cards. */
   cards: (Schemas["MapItem"] & { task: Schemas["MapTask"] })[];
+  places: Places;
   /** The classes and questions that each task has labels of. */
   classes: Record<string, string[]>;
   /** The open tasks for which each class or question was suggested. */
@@ -19,11 +23,20 @@ export interface InProject {
 /** What a dataset has beside its answers. */
 export interface InDataset {
   rows: Schemas["ItemOut"][];
-  /** The items at the points of the map, where there is one. */
-  cards?: Schemas["MapItem"][];
+  /** The items on its maps. */
+  cards: Schemas["MapItem"][];
+  places: Places;
 }
 /** What a search of a map found. */
 export type Search = Pick<Schemas["MapFound"], "closeness" | "best" | "named">;
+
+/** The cards as they are on one of the maps. */
+export function cardsOn<C extends Schemas["MapItem"]>(
+  { cards, places }: { cards: C[]; places: Places },
+  map_id: string,
+): C[] {
+  return cards.map((card, i) => ({ ...card, n: places[map_id]?.[i] ?? null }));
+}
 
 const DAY = 86_400_000;
 const HERE = new URL("recording/", document.baseURI).href;

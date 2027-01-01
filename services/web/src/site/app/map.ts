@@ -3,7 +3,7 @@ import type { Schemas } from "@/api/client";
 import { bitsOf, fromBase64, toBase64 } from "@/map/bits";
 import { toast } from "@/ui";
 import { itemsWith, tasksWith } from "./filters";
-import { answerTo, datasetOf, projectOf, recorded, type Search } from "./recording";
+import { answerTo, cardsOn, datasetOf, projectOf, recorded, type Search } from "./recording";
 import { on } from "./server";
 
 type Way = Schemas["Way"];
@@ -18,10 +18,10 @@ const at = (cards: Card[], points: number[]): Card[] => {
 };
 
 on("post", "/datasets/{dataset_id}/map/items", async ({ ids: [id], body }) =>
-  at((await datasetOf(id!)).cards!, body.points),
+  at(cardsOn(await datasetOf(id!), body.map_id), body.points),
 );
 on("post", "/projects/{project_id}/map/items", async ({ ids: [id], body }) =>
-  at((await projectOf(id!)).cards, body.points),
+  at(cardsOn(await projectOf(id!), body.map_id), body.points),
 );
 
 /**
@@ -66,6 +66,7 @@ async function searchFor(mapId: string, words: string): Promise<Search | undefin
     return !more.length && plain(words).includes(first!);
   });
   if (!parts.length) return undefined;
+  if (found[parts[0]!]!.closeness === null) return found[parts[0]!]; // nothing describes a curve
   const all = parts.map((part) => fromBase64(found[part]!.closeness!));
   const closeness = all[0]!.map((_, n) => all.reduce((sum, one) => sum + one[n]!, 0) / all.length);
   return { closeness: toBase64(closeness), best: [], named: 0 };
@@ -85,14 +86,16 @@ async function found(
   const bits = matching && toBase64(bitsOf(count, among));
   if (!q && !like) return { count: among.length, bits, closeness: null, best: [], named: 0 };
   const search = like
-    ? ((await recorded(`items-${like.at(-1)}`))[`like ${like}`] as Search | undefined)
+    ? ((await recorded(`items-${like.at(-1)}`))[`like ${like} ${map_id}`] as Search | undefined)
     : await searchFor(map_id, q!);
   const named = q ? cards.filter((c) => c.key.toLowerCase().includes(q.toLowerCase())) : [];
   if (!search && !named.length) {
     toast("Without a server, this demo knows only some words, such as boats, trees or runway");
     return { count: among.length, bits, closeness: null, best: [], named: 0 };
   }
-  const closeness = search ? fromBase64(search.closeness!) : new Uint8Array(count);
+  if (search?.closeness === null && !named.length)
+    return { count: among.length, bits, closeness: null, best: [], named: 0 };
+  const closeness = search?.closeness ? fromBase64(search.closeness) : new Uint8Array(count);
   for (const n of points(named)) closeness[n] = 255;
   const isAmong = new Set(among);
   // Several can be equally close. Those that were best when it was recorded come first.
@@ -112,7 +115,7 @@ async function found(
 }
 
 on("post", "/datasets/{dataset_id}/map/find", async ({ ids: [id], body }) => {
-  const cards = (await datasetOf(id!)).cards!;
+  const cards = cardsOn(await datasetOf(id!), body.map_id);
   if (!body.filter) return found(body, cards, null);
   const matching = new Set((await itemsWith(id!, body.filter)).map((i) => i.id));
   return found(
@@ -123,6 +126,12 @@ on("post", "/datasets/{dataset_id}/map/find", async ({ ids: [id], body }) => {
 });
 
 on("post", "/projects/{project_id}/map/find", async ({ ids: [id], body }) => {
-  const matching = body.filter && (await tasksWith(id!, body.filter)).map((t) => t.card);
-  return found(body, (await projectOf(id!)).cards, matching ?? null);
+  const cards = cardsOn(await projectOf(id!), body.map_id);
+  if (!body.filter) return found(body, cards, null);
+  const matching = new Set((await tasksWith(id!, body.filter)).map((t) => t.card.id));
+  return found(
+    body,
+    cards,
+    cards.filter((card) => matching.has(card.id)),
+  );
 });
