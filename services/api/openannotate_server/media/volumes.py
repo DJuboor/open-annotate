@@ -593,6 +593,23 @@ def nifti_onto(copy: bytes, lead: NDArray[np.float64], onto: Origin) -> bytes:
     return nifti.packed(about, onto.as_in_file(made), (slope, intercept))
 
 
+def values_at(copy: bytes, at: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Return the values of a scan at places, without those that lie outside of it.
+
+    Args:
+        copy: The copy of the scan.
+        at: The places as [3, n]: column, row and slice, which can lie between voxels.
+    """
+    header, start = header_of(copy)
+    size = np.array([header["width"], header["height"], header["slices"]])[:, None]
+    at = at[:, ((at > -0.5) & (at < size - 0.5)).all(0)]
+    if not at.size:
+        return np.empty(0)
+    first, last = np.clip([np.floor(at[2].min()), np.ceil(at[2].max())], 0, size[2] - 1).astype(int)
+    voxels = np.stack([_numbers(copy, header, start, n) for n in range(first, last + 1)])
+    return _mixed(voxels, at - [[0], [0], [first]]) * header["slope"] + header["intercept"]
+
+
 def _mixed(voxels: NDArray[np.int16], at: NDArray[np.float64]) -> NDArray[np.float32]:
     """Return the values at some places (column, row, slice), between the voxels around each."""
     size = np.array(voxels.shape[::-1])[:, None]

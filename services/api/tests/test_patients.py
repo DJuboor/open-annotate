@@ -163,6 +163,8 @@ async def test_series_without_a_shared_place_are_linked_by_hand(world: World):
     await owner.put(f"/tasks/{space['task']['id']}/beside", body, 204)
     again = await owner.get(f"/tasks/{space['task']['id']}")
     assert again["item"]["beside"][0]["shift"] == [0, 0, 100]
+    [back] = (await world.items_of(dataset))["b"].beside or []
+    assert back["shift"] == [0, 0, -100], "the same the other way round"
 
     await do_task(owner, project, track("liver", LIVER))
     files = await unpacked(owner, await make(world, owner, project, "nifti", include_media=True))
@@ -231,6 +233,10 @@ async def test_a_pet_is_shown_in_suv_and_forgets_what_that_is_made_of(world: Wor
     night = dicom.read(pet(SeriesTime="001000", AcquisitionTime="001000")["pet/0"])
     night.RadiopharmaceuticalInformationSequence = [dose(start="222000")]
     assert dicom.suv_factor(night) == pytest.approx(1 / 2500), "given before midnight"
+    moved = dicom.read(pet()["pet/0"])
+    given = moved.RadiopharmaceuticalInformationSequence[0]
+    given.RadiopharmaceuticalStartDateTime = "19900101121000"
+    assert dicom.suv_factor(moved) == pytest.approx(1 / 2500), "only the other dates were moved"
 
     dataset, _ = await send(world, "x.tar", sample.tar(pet()))
     header = header_of(await stored((await world.items_of(dataset))["pet"].view_key))
@@ -309,6 +315,17 @@ async def test_measurements_are_a_row_for_each_label_and_reader(world: World):
     assert (length["things"], length["readers"], length["same_readers"]) == (3, 2, True)
     [pair] = length["pairs"]
     assert abs(pair["bias"]) == pytest.approx(1.5) and pair["low"] == pytest.approx(pair["high"])
+
+
+async def test_a_lesion_on_ct_is_measured_in_the_pet_beside_it(world: World):
+    """Given a CT with the liver marked and a PET beside it, the table has the SUV of the PET."""
+    owner, project, dataset = await scans(world, sample.ct(folder="ct/") | pet())
+    await link(world, dataset)
+    await do_task(owner, project, track("liver", LIVER))
+    files = await unpacked(owner, await make(world, owner, project, "measurements"))
+    [row] = csv.DictReader(io.StringIO(files["measurements.csv"].decode()))
+    assert (row["unit"], row["suv_from"]) == ("HU", "PET")
+    assert [float(row[f"suv_{n}"]) for n in ("lowest", "mean", "highest")] == pytest.approx([1] * 3)
 
 
 def test_the_correlation_is_that_of_shrout_and_fleiss():

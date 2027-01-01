@@ -21,7 +21,7 @@ from openannotate_server import geometry
 from openannotate_server.formats.base import ExportItem, ExportLabel
 from openannotate_server.formats.common import AREAS, drawn, every_frame
 from openannotate_server.labels import Kind, Skeleton
-from openannotate_server.media.volumes import header_of, slice_of
+from openannotate_server.media.volumes import header_of, slice_of, values_at
 
 # What is compared between readers, with the unit. That of values is the one of the scan.
 MEASURES = {
@@ -40,7 +40,7 @@ class Measured:
     slices: int = 1
     numbers: dict[str, float] = field(default_factory=dict)
     unit: str | None = None  # of mean, lowest and highest
-    suv: float | None = None  # what those are multiplied with for SUV by body weight
+    suv_from: str | None = None  # the name of the PET that the SUV by body weight is from
     middle: tuple[float, float, float] = (0, 0, 0)  # in millimeters, from the first voxel
 
 
@@ -56,7 +56,8 @@ def measure(label: ExportLabel, item: ExportItem, skeleton: Skeleton | None) -> 
 
     Args:
         label: A label of a medical image.
-        item: The image. With a copy, its values inside of an area are measured too.
+        item: The image. With a copy, its values inside of an area are measured too, and the uptake
+            in the first PET among the scans beside it when it is none itself.
         skeleton: That of the class.
     """
     spacing = [*(item.origin.spacing or [])] if item.origin and item.origin.spacing else []
@@ -151,18 +152,35 @@ def _add_values(found: Measured, label: ExportLabel, item: ExportItem) -> None:
     header, _ = header_of(copy)
     if header["color"]:
         return
-    size, parts = (header["height"], header["width"]), []
-    for n, inside in drawn(label, size, header["slices"]):
-        if inside.any():
-            parts.append(slice_of(copy, n)[inside])
-    if parts:
-        values = np.concatenate(parts)
-        found.numbers |= {
-            "mean": float(values.mean()),
-            "lowest": float(values.min()),
-            "highest": float(values.max()),
-        }
-        found.unit, found.suv = header.get("unit"), header.get("suv")
+    size = header["height"], header["width"]
+    areas = [(n, inside) for n, inside in drawn(label, size, header["slices"]) if inside.any()]
+    if not areas:
+        return
+    values = np.concatenate([slice_of(copy, n)[inside] for n, inside in areas])
+    found.numbers |= _three(values)
+    found.unit = header.get("unit")
+    if header.get("suv"):
+        found.numbers |= _three(values * header["suv"], "suv_")
+        found.suv_from = item.series_name or ""
+        return
+    for other in item.beside:
+        copy = other.copy()
+        if not (suv := header_of(copy)[0].get("suv")):
+            continue
+        lead, parts = np.array(other.lead), []
+        for n, inside in areas:
+            rows, columns = np.nonzero(inside)
+            at = np.stack([columns, rows, np.full(len(rows), n), np.ones(len(rows))])
+            parts.append(values_at(copy, (lead @ at)[:3]))
+        if (taken := np.concatenate(parts)).size:
+            found.numbers |= _three(taken * suv, "suv_")
+            found.suv_from = other.name
+            return
+
+
+def _three(values: NDArray[Any], start: str = "") -> dict[str, float]:
+    found = {"mean": values.mean(), "lowest": values.min(), "highest": values.max()}
+    return {f"{start}{name}": float(value) for name, value in found.items()}
 
 
 # --- Between readers ---------------------------------------------------------------------

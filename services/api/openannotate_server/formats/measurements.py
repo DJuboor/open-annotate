@@ -3,6 +3,8 @@
 What the numbers mean is in measuring.py.
 """
 
+from dataclasses import replace
+from functools import cache
 from typing import Any
 
 from openannotate_server.formats.base import (
@@ -29,6 +31,7 @@ _COLUMNS = [
     *("item", "series", "patient", "days_since_first_scan", "class", "label", "reader", "role"),
     *("is_final", "slice", "slices", "length_mm", "width_mm", "area_mm2", "volume_ml"),
     *("mean", "lowest", "highest", "unit", "suv_mean", "suv_lowest", "suv_highest"),
+    "suv_from",
 ]
 _COMPARED = ["length_mm", "width_mm", "area_mm2", "volume_ml", "mean", "highest"]
 
@@ -52,6 +55,10 @@ class Writer:
 
     def add(self, record: Record) -> None:
         """Write a row for each label of an item, and with everybody's labels for each reader."""
+        item = record.item
+        if item.copy:  # all labels of the item look at the same scans, which are large
+            beside = [replace(other, copy=cache(other.copy)) for other in item.beside]
+            record = replace(record, item=replace(item, copy=cache(item.copy), beside=beside))
         sources = [
             (s.labels, s.user or s.origin or "", s.stage, s.is_final) for s in record.everybody
         ]
@@ -84,16 +91,15 @@ class Writer:
         is_final: bool,
     ) -> list[Any]:
         item, numbers = record.item, found.numbers
-        values = [numbers.get(name) for name in ("mean", "lowest", "highest")]
-        factor = found.suv
         return [
             *(item.key, item.series_name or "", item.metadata.get("patient", "")),
             *(item.metadata.get("days_since_first_scan", ""), self.names[label.class_id]),
             *(label.id, who, stage, "yes" if is_final else "no", found.slice + 1, found.slices),
             *(_short(numbers.get(n)) for n in ("length_mm", "width_mm", "area_mm2", "volume_ml")),
-            *map(_short, values),
-            (found.unit or "") if values[0] is not None else "",
-            *(_short(None if v is None or not factor else v * factor) for v in values),
+            *(_short(numbers.get(n)) for n in ("mean", "lowest", "highest")),
+            (found.unit or "") if "mean" in numbers else "",
+            *(_short(numbers.get(n)) for n in ("suv_mean", "suv_lowest", "suv_highest")),
+            found.suv_from or "",
         ]
 
     def finish(self) -> None:
@@ -141,8 +147,10 @@ register(
             "is across that. volume_ml counts every slice with the distance between them.\n\n"
             "mean, lowest and highest are of all voxels inside, in the unit of the scan. Of a PET\n"
             "that says enough about the dose, suv_mean, suv_lowest and suv_highest are the same\n"
-            "by body weight. patient is a code, the same for all scans of a person, and\n"
-            "days_since_first_scan counts from the first of them.\n\n"
+            "by body weight. Of another scan with such a PET beside it, like a CT, they are the\n"
+            "values of the PET at the same places, between its voxels. suv_from names the PET.\n\n"
+            "patient is a code, the same for all scans of a person, and days_since_first_scan\n"
+            "counts from the first of them.\n\n"
             "agreement.csv is there when at least two readers measured the same three things. It\n"
             "has the intraclass correlation with a range that 95 of 100 samples of these things\n"
             "fall into, ICC(2,1) where all readers measured everything and ICC(1,1) otherwise.\n"

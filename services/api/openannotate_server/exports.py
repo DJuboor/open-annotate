@@ -18,11 +18,13 @@ from collections import Counter
 from collections.abc import AsyncIterator, Callable, Collection, Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
+from functools import partial
 from itertools import islice
 from pathlib import Path, PurePosixPath
 from typing import IO, Any, Self
 
 import httpx
+import numpy as np
 import obstore
 from obstore.exceptions import BaseError as StorageError
 from pydantic import Field, model_validator
@@ -51,6 +53,7 @@ from openannotate_server.events import emit
 from openannotate_server.formats import FORMATS, measurements
 from openannotate_server.formats.base import (
     Archive,
+    ExportBeside,
     ExportInfo,
     ExportItem,
     ExportLabel,
@@ -499,7 +502,8 @@ class _Build:
         labels = {holder: self._chosen(made) for holder, made in read.items()}
         if self.options.all_labels:
             labels = {holder: self._of_known_classes(made) for holder, made in labels.items()}
-        others = await _others(db, tasks) if self.format.joins_series else {}
+        asks = self.format.joins_series or (self.format.needs_values and self.most_values != 0)
+        others = await _others(db, tasks) if asks else {}
         talks = await turns_of_all(db, {a.id for a in wanted}) if self.info.talk else {}
         said = {a: content_with(None, turns)["turns"] for a, turns in talks.items()}
         files = await _files_of(tasks) if self.format.needs_file else {}
@@ -586,6 +590,10 @@ class _Build:
             series_name=task.meta.get(SERIES_NAME),
             others=[other["series"] for other in beside],
             copy=self._copy_of(task),
+            beside=[
+                ExportBeside(other["series"], other["lead"], partial(_copy_in, other["view_key"]))
+                for other in beside
+            ],
         )
         self.has_scans |= modality is Modality.VOLUME
         is_drawn = modality != task.modality
@@ -640,7 +648,7 @@ class _Build:
             return None
         if self.most_values is not None:
             self.most_values -= 1
-        return lambda: bytes(obstore.get(own().store, task.view_key).bytes())
+        return partial(_copy_in, task.view_key)
 
     def write(self, records: Sequence[Record]) -> None:
         """Write items. This is slow work without waiting, so it runs in a thread."""
@@ -682,6 +690,10 @@ async def _files_of(tasks: Sequence[Row[Any]]) -> dict[uuid.UUID, bytes]:
     return {t.item_id: data for t, data in zip(uploaded, found, strict=True) if data}
 
 
+def _copy_in(view_key: str) -> bytes:
+    return bytes(obstore.get(own().store, view_key).bytes())
+
+
 async def _others(
     db: AsyncSession, tasks: Sequence[Row[Any]]
 ) -> dict[uuid.UUID, list[dict[str, Any]]]:
@@ -709,12 +721,12 @@ async def _others(
             scan = there.get((task.dataset_id, other["key"]))
             if scan is None:
                 continue
-            shift = other.get("shift")
-            if shift is None and not are_placed(here, await origin_in(scan.origin_key)):
+            shift, origin = other.get("shift"), await origin_in(scan.origin_key)
+            if shift is None and not are_placed(here, origin):
                 continue
-            keys = {"view_key": scan.view_key, "origin_key": scan.origin_key}
-            about = {"series": other["name"], "shift": shift or [0, 0, 0]}
-            found.setdefault(task.item_id, []).append(about | keys)
+            lead = here.lead_to(origin, shift or (0, 0, 0)).tolist()
+            about = {"series": other["name"], "view_key": scan.view_key, "lead": lead}
+            found.setdefault(task.item_id, []).append(about)
     return found
 
 
@@ -894,12 +906,12 @@ async def _fetch_scan(
 async def _fetch_onto(place: dict[str, Any]) -> IO[bytes] | None:
     """Return a scan on the voxels of the one that it lies beside, as .nii.gz."""
     try:
-        onto, origin = await origin_in(place["onto"]), await origin_in(place["origin_key"])
+        onto = await origin_in(place["onto"])
         copy = await obstore.get_async(own().store, place["view_key"])
         content = bytes(await copy.bytes_async())
     except (LookupError, FileNotFoundError, StorageError):
         return None
-    lead = onto.lead_to(origin, place["shift"])
+    lead = np.array(place["lead"])
     return io.BytesIO(await asyncio.to_thread(nifti_onto, content, lead, onto))
 
 

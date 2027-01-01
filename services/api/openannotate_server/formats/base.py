@@ -107,6 +107,16 @@ class ExportItem:
     others: Sequence[str] = ()
     # Loads the copy of a medical image with its values, for formats that need_values.
     copy: Callable[[], bytes] | None = None
+    beside: Sequence["ExportBeside"] = ()  # with their values, for formats that need_values
+
+
+@dataclass(frozen=True)
+class ExportBeside:
+    """Another scan of the patient, whose place is known."""
+
+    name: str
+    lead: Sequence[Sequence[float]]  # the 4 x 4 matrix from the voxels of the item to its own
+    copy: Callable[[], bytes]
 
 
 @dataclass(frozen=True)

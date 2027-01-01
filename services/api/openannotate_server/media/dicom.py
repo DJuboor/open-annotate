@@ -332,7 +332,7 @@ def suv_factor(ds: Dataset) -> float | None:
         return None
     if str(ds.get("DecayCorrection")) == "ADMIN":
         return weight * 1000 / dose
-    started, injected = _start_of_scan(ds, half_life), _injected(ds, given)
+    started, injected = _start_of_scan(ds, half_life), _injected(ds, given, half_life)
     if ds.get("DecayCorrection") != "START" or not started or not injected:
         return None
     waited = (started - injected).total_seconds()
@@ -387,18 +387,25 @@ def _start_of_scan(ds: Dataset, half_life: float) -> datetime.datetime | None:
     return taken + datetime.timedelta(seconds=middle - since / 1000)
 
 
-def _injected(ds: Dataset, given: Dataset) -> datetime.datetime | None:
-    """Return when the patient got the tracer. Older files have only the time of that day."""
+def _injected(ds: Dataset, given: Dataset, half_life: float) -> datetime.datetime | None:
+    """Return when the patient got the tracer. Older files have only the time of that day.
+
+    Public archives move the dates of a study to hide them, and often forget the one of the dose.
+    Nobody scans twenty half-lives later, so then only the time counts, for tracers of a day.
+    """
     whole = str(given.get("RadiopharmaceuticalStartDateTime") or "")
+    scanned = _time_of(ds, "SeriesDate", "SeriesTime")
     if len(whole) >= 12:
         moment = Dataset()
         moment.StudyDate, moment.StudyTime = whole[:8], whole[8:14]
-        return _time_of(moment, "StudyDate", "StudyTime")
+        at = _time_of(moment, "StudyDate", "StudyTime")
+        is_moved = at and scanned and not 0 <= (scanned - at).total_seconds() <= 20 * half_life
+        if not is_moved or half_life > 86_400:
+            return at
     day = Dataset()
     day.SeriesDate = ds.get("SeriesDate") or ds.get("AcquisitionDate") or ds.get("StudyDate")
     day.SeriesTime = given.get("RadiopharmaceuticalStartTime")
     at = _time_of(day, "SeriesDate", "SeriesTime") if day.SeriesTime else None
-    scanned = _time_of(ds, "SeriesDate", "SeriesTime")
     if at and scanned and at > scanned:  # before midnight
         at -= datetime.timedelta(days=1)
     return at

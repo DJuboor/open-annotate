@@ -1075,23 +1075,28 @@ async def link_beside(
     """Say which place in a scan beside the item is the same as in the item.
 
     For scans whose files do not agree on it. Everybody who opens the item sees both at the same
-    place from then on, and exports put them on the same voxels.
+    place from then on, and exports put them on the same voxels. Where the other one is labeled,
+    this one lies beside it at the same place too.
     """
     if not grant.can(P.PROJECT_READ):
         own_ = await work.own_assignment(db, grant.row.id, grant.user.id, Stage.ANNOTATE)
         if own_ is None:
             raise Problem(404, "not_found", "Task not found")
-    item = await db.get_one(Item, grant.row.item_id, with_for_update=True)
-    there = item.beside or []
-    if not any(other["name"] == body.name and "key" in other for other in there):
+    item = await db.get_one(Item, grant.row.item_id)
+    key = next((o.get("key") for o in item.beside or [] if o["name"] == body.name), None)
+    if key is None:
         raise Problem(404, "not_found", f"No scan called {body.name} lies beside this one")
-    item.beside = [
-        {k: v for k, v in other.items() if k != "shift"}
-        | ({"shift": list(body.shift)} if body.shift else {})
-        if other["name"] == body.name
-        else other
-        for other in there
-    ]
+    both = select(Item).where(Item.dataset_id == item.dataset_id, Item.key.in_([item.key, key]))
+    locked = both.order_by(Item.id).with_for_update().execution_options(populate_existing=True)
+    for one in await db.scalars(locked):
+        there, sign = (key, 1) if one.id == item.id else (item.key, -1)
+        shift = {"shift": [sign * n for n in body.shift]} if body.shift else {}
+        one.beside = [
+            {k: v for k, v in other.items() if k != "shift"} | shift
+            if other.get("key") == there
+            else other
+            for other in one.beside or []
+        ]
     await db.commit()
 
 
