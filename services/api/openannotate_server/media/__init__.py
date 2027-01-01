@@ -11,7 +11,9 @@ the original even when the copy is smaller.
                 (levels_key), in the layout below, from which an editor loads what is seen.
     video       A copy when browsers cannot play the file or its frame rate varies: H.264 with a
                 constant frame rate, so frame n is on screen from n / fps to (n + 1) / fps.
-    audio       A copy when browsers cannot play the file, or cannot seek in it precisely.
+    audio       A copy when browsers cannot play the file, or cannot seek in it precisely. It has
+                at most 48,000 samples a second, so higher sounds are read from the original, see
+                sounds.py.
     document    Width and height are those of the first page, in points.
     pointcloud  Always a copy, in the layouts below. A ZIP is a drive: scans that follow each other,
                 see drives.py, and so is a drive.json alone, whose files stay in a bucket. A single
@@ -224,6 +226,7 @@ from openannotate_server.media.files import (
 )
 from openannotate_server.media.images import measure_image, needs_parts, picture_for_text
 from openannotate_server.media.pointclouds import measure_pointcloud
+from openannotate_server.media.recorders import recorder_facts
 from openannotate_server.media.series import measure_series
 from openannotate_server.media.signals import files_of, signal_files, without_patient
 from openannotate_server.media.volumes import measure_volume
@@ -481,6 +484,7 @@ async def _measure(
             raise Unreadable("This file is empty")
         if item.modality == Modality.AUDIO:
             measured = await measure_audio(f"file:{path}", item.media_type, folder)
+            measured.values["metadata"] = await _in_thread(recorder_facts, path)
         elif item.modality == Modality.SERIES:
             path = await _without_patient(item, path, folder)
             path = await _with_signals(item, connection, path, folder)
