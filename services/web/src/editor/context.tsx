@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { wordsField } from "@/lib/labels";
 import { missing, outdated } from "./required";
 import type { EditorSession, EditorState } from "./session";
+import { inList } from "./table/html";
 import { contentOf } from "./turns";
 import type { Label, LabelProblem, Labels, ObjectClass } from "./types";
 
@@ -58,7 +59,7 @@ export function useWritten(): (label: Label) => string {
     ({ class_id, attributes }) => {
       const field = wordsField(classes.get(class_id)?.attributes);
       const words = field && attributes[field.id];
-      return typeof words === "string" ? words.slice(0, 80) : "";
+      return typeof words === "string" ? inList(words) : "";
     },
     [classes],
   );

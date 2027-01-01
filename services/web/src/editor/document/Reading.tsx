@@ -4,6 +4,7 @@ import { useStore } from "zustand";
 import { TextButton } from "@/ui";
 import { useClasses, useEditor, useSession } from "../context";
 import { isBlank } from "../table/grid";
+import { inList } from "../table/html";
 import type { Label, ObjectClass } from "../types";
 import { boundsOf, pageOf } from "./layout";
 import { textFieldOf, type Viewer } from "./viewer";
@@ -20,7 +21,7 @@ export function describe(viewer: Viewer, label: Label, owner: ObjectClass | unde
     : field
       ? (label.attributes[field.id] as string | undefined) || "No text"
       : viewer.textIn(label);
-  if (text) return text.slice(0, 80);
+  if (text) return inList(text);
   const { x0, y0, x1, y1 } = boundsOf(label)!;
   return `${Math.round(x1 - x0)} × ${Math.round(y1 - y0)}`;
 }

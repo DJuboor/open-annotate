@@ -23,10 +23,10 @@ import { useEditor, useSession } from "../context";
 import { useSmall } from "../Frame";
 import type { CellTool } from "../table/CellTool";
 import { rangeOf } from "../table/grid";
+import { type Cell, withCell } from "../table/html";
 import type { Label } from "../types";
 import {
   type Block,
-  type Cell,
   itemsIn,
   latexOf,
   outcomeOf,
@@ -35,7 +35,6 @@ import {
   rowsIn,
   runsIn,
   whole,
-  withCell,
 } from "./outcome";
 import { textFieldOf, type Viewer } from "./viewer";
 

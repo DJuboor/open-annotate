@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Label, LabelSchema } from "../types";
-import { flow, itemsIn, outcomeOf, rowsIn, runsIn, tableIn, whole, withCell } from "./outcome";
+import { flow, itemsIn, outcomeOf, rowsIn, runsIn, whole } from "./outcome";
 import examples from "./paragraphs.json";
 
 const attributes = [{ id: "text", name: "Text", type: "text" }];
@@ -78,12 +78,5 @@ describe("outcome", () => {
       ],
     ]);
     expect(table([{ row: 0, column: 0, text: null }])).toBeNull();
-  });
-
-  it("changes one cell of a table and nothing else", () => {
-    const rows = tableIn('<table><tr><th colspan="2">Birds</th></tr><tr><td>1</td><td>2</td></tr>');
-    expect(withCell(rows!, [1, 1], "< 3")).toBe(
-      '<table><tr><th colspan="2">Birds</th></tr><tr><td>1</td><td>&lt; 3</td></tr></table>',
-    );
   });
 });
