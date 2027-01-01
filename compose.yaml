@@ -121,6 +121,24 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # Outlines organs, bones and vessels in CT and MR. `just up --organs` starts and connects it. For
+  # a CT of the abdomen it took 7 GB of memory, and 20 GB without a graphics card.
+  organs:
+    profiles: [organs]
+    image: ${OA_ORGANS_IMAGE:-ghcr.io/djuboor/open-annotate-organs:latest}
+    restart: unless-stopped
+    logging: *logs
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OA_ML_ALLOWED_HOSTS: app,${OA_ML_ALLOWED_HOSTS:-}
+    volumes:
+      - organs:/models
+    shm_size: 8gb # its parts hand scans to each other through it
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   # A language model that sees pictures, for an NVIDIA card with 24 GB or more. `just up --language`
   # starts and connects it. It takes its share of the card at the start and keeps it. The first
   # start downloads 9 GB.
@@ -166,4 +184,5 @@ volumes:
   temporary:
   models:
   language:
+  organs:
   certificates:

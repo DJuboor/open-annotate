@@ -15,12 +15,14 @@ jobs:
     # One machine per architecture, because emulating the other one takes an hour.
     strategy:
       matrix:
-        image: [app, models, models-cuda]
+        image: [app, models, models-cuda, organs, organs-cuda]
         platform: [amd64, arm64]
         include:
           - { image: app, context: ., suffix: "", device: "" }
           - { image: models, context: services/ml, suffix: -models, device: cpu }
           - { image: models-cuda, context: services/ml, suffix: -models, device: cuda }
+          - { image: organs, context: ., file: services/ml/organs/Dockerfile, suffix: -organs, device: cpu }
+          - { image: organs-cuda, context: ., file: services/ml/organs/Dockerfile, suffix: -organs, device: cuda }
           - { platform: amd64, runner: ubuntu-24.04 }
           - { platform: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
@@ -46,6 +48,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
           platforms: linux/${{ matrix.platform }}
           build-args: ${{ matrix.device && format('DEVICE={0}', matrix.device) }}
           sbom: true
@@ -101,6 +104,8 @@ jobs:
           publish "$image" "" digests/app-*
           publish "$image-models" "" digests/models-amd64 digests/models-arm64
           publish "$image-models" -cuda digests/models-cuda-amd64 digests/models-cuda-arm64
+          publish "$image-organs" "" digests/organs-amd64 digests/organs-arm64
+          publish "$image-organs" -cuda digests/organs-cuda-amd64 digests/organs-cuda-arm64
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.3

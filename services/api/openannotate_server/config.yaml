@@ -70,6 +70,9 @@ models:
   server: ${OA_MODEL_SERVER:-}
   # The OA_ML_KEY of that server.
   server_key: ${OA_MODEL_SERVER_KEY:-}
+  # A server that outlines organs in medical images, such as http://organs:8090. It speaks the same
+  # protocol and has the same key. `just up --organs` sets it.
+  organs: ${OA_ORGAN_SERVER:-}
   # A server with the OpenAI chat API that has one model, such as http://language:8000/v1.
   language: ${OA_LANGUAGE_MODEL:-}
 

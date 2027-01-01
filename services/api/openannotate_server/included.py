@@ -40,10 +40,12 @@ class Included:
 
 def _in_settings() -> list[Included]:
     server, language = cfg_get("models", "server"), cfg_get("models", "language")
+    key = cfg_get("models", "server_key") or None
     found = []
     if server:
-        key = cfg_get("models", "server_key") or None
         found.append(Included("server", "Model server", "http", server, key))
+    if organs := cfg_get("models", "organs"):
+        found.append(Included("organs", "Organs", "http", organs, key))
     if language:
         found.append(Included("language", "Language model", "openai", language))
     return found

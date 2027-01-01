@@ -55,7 +55,7 @@ def _port_of(url: SplitResult) -> int:
 
 def _is_in_settings(host: str, port: int) -> bool:
     """Return whether whoever runs the installation named this as the place of its models."""
-    named = (urlsplit(cfg_get("models", which) or "") for which in ("server", "language"))
+    named = (urlsplit(cfg_get("models", which) or "") for which in ("server", "organs", "language"))
     return any(url.hostname == host and _port_of(url) == port for url in named)
 
 

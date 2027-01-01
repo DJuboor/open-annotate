@@ -10,6 +10,7 @@ mkdir -p "$work/bin" "$work/here/services/ml" "$work/here/infrastructure"
 cp justfile compose.yaml compose.gpu.yaml "$work/here"
 cp -R infrastructure/models "$work/here/infrastructure"
 cp services/ml/pyproject.toml "$work/here/services/ml"
+mkdir "$work/here/services/ml/organs"
 failed=0
 
 stand_in() { # NAME, and what it does on standard input
@@ -25,10 +26,11 @@ case "$*" in
   "info --format {{json .Runtimes}}") echo "{\"runc\":{}${TOOLKIT:+,\"nvidia\":{\}}}" ;;
   "info --format"*) echo '[]' ;;
   *"config --images models") echo models-image ;;
+  *"config --images organs") echo organs-image ;;
   *printenv*) echo http://annotate.local:8080 ;;
   *) echo "docker $* | files=${COMPOSE_FILE:-} profiles=${COMPOSE_PROFILES-unset} share=${OA_LANGUAGE_SHARE:-} hosts=${OA_ML_ALLOWED_HOSTS:-}" ;;
 esac
-case "$*" in "image inspect models-image" | "compose pull models") [ -z "${NO_IMAGE:-}" ] ;; esac
+case "$*" in "image inspect "*-image | "compose pull "*) [ -z "${NO_IMAGE:-}" ] ;; esac
 END
 stand_in nvidia-smi << 'END'
 if [ "$DRIVER" = broken ]; then echo "NVIDIA-SMI has failed"; exit 9; fi
@@ -40,6 +42,7 @@ echo "uv $*"
 mkdir -p .venv/bin
 printf '#!/usr/bin/env bash\necho "serve $* device=${OA_ML_DEVICE:-} hosts=$OA_ML_ALLOWED_HOSTS key=${OA_ML_KEY:+set}" >> "$LOG"\nexec sleep 60\n' > .venv/bin/openannotate-ml
 chmod +x .venv/bin/openannotate-ml
+cp .venv/bin/openannotate-ml .venv/bin/uvicorn
 END
 stand_in curl << 'END'
 [[ "$*" != *:8080/healthz* ]] || [ -n "${REACHED:-}" ]
@@ -49,7 +52,7 @@ for name in ffmpeg route ipconfig getent ip; do stand_in $name <<< ':'; done
 real=$(command -v just)
 stand_in just << END
 if [ "\$1" = _up-embedded ]; then
-  echo "embedded server=\${OA_MODEL_SERVER:-}"
+  echo "embedded server=\${OA_MODEL_SERVER:-} organs=\${OA_ORGAN_SERVER:-}"
 else exec "$real" "\$@"; fi
 END
 
@@ -74,8 +77,10 @@ on() {
 }
 
 forget() {
-  local pid=$work/here/services/ml/.run/pid
-  if [ -f "$pid" ]; then kill "$(cat "$pid")" 2> /dev/null || true; fi
+  local pid
+  for pid in "$work/here/services/ml/.run/pid" "$work/here/services/ml/.run/organs/pid"; do
+    if [ -f "$pid" ]; then kill "$(cat "$pid")" 2> /dev/null || true; fi
+  done
   rm -rf "$work/here/services/ml/.run"
 }
 trap 'forget; rm -rf "$work"' EXIT
@@ -99,7 +104,7 @@ gives() {
 }
 wrong() { echo "FAILED $machine, just ${arguments[*]}: $1"; echo "$2"; failed=1; }
 
-here='infrastructure/models/here.yaml' language='infrastructure/models/language.yaml' started='compose up --detach --wait'
+here='infrastructure/models/here.yaml' organs='infrastructure/models/organs.yaml' language='infrastructure/models/language.yaml' started='compose up --detach --wait'
 unset COMPOSE_PROFILES COMPOSE_FILE OA_ML_KEY OA_ML_ALLOWED_HOSTS OA_LANGUAGE_SHARE OA_MODELS_PORT OA_PUBLIC_URL
 
 on nvidia
@@ -109,7 +114,8 @@ gives 0 up -- "files=compose.yaml:compose.gpu.yaml:$here "
 gives 0 up --language -- "files=compose.yaml:compose.gpu.yaml:$language:$here "
 gives 0 down -- "compose --profile \* down"
 gives 0 up -- "$language:$here "
-gives 0 up --no-models -- 'rm --stop --force models language' "$started \| files= "
+gives 0 up --organs -- "files=compose.yaml:compose.gpu.yaml:$language:$here:$organs "
+gives 0 up --no-models -- 'rm --stop --force models language organs' "$started \| files= "
 gives 0 up -- "$started \| files= "
 touch "$work/here/compose.override.yaml"
 gives 0 up --models --language -- "files=compose.yaml:compose.override.yaml:compose.gpu.yaml:$language:$here "
@@ -137,6 +143,7 @@ on processor
 gives 0 up --models -- "files=compose.yaml:$here " 'on the processor, which is slow'
 gives 1 up --language -- 'start Ollama' "!$started"
 NO_IMAGE=yes gives 0 up --models -- 'build --build-arg DEVICE=cpu'
+NO_IMAGE=yes gives 0 up --organs -- 'build .*DEVICE=cpu --tag organs-image --file services/ml/organs/Dockerfile \. '
 
 on mac
 gives 0 up --models -- 'files=compose.yaml:infrastructure/models/beside.yaml ' 'uv sync .*--extra cpu' \
@@ -144,13 +151,16 @@ gives 0 up --models -- 'files=compose.yaml:infrastructure/models/beside.yaml ' '
 gives 0 up -- 'beside.yaml' '!uv sync' '!serve serve'
 OA_MODELS_PORT=8123 gives 0 up -- 'serve serve .*--port 8123'
 gives 1 up --language -- 'start Ollama'
+gives 0 up --organs -- 'models/beside.yaml:infrastructure/models/organs-beside.yaml ' \
+  'serve organs.server:app .*--host 127.0.0.1 --port 8093 device= hosts=localhost,annotate.local, '
 gives 0 down -- 'compose --profile \* down'
 if pgrep -f "$work/here" > /dev/null; then echo "FAILED mac: just down leaves the models running"; failed=1; fi
 gives 0 models --for http://192.168.1.20:8080 -- 'serve serve --host 0.0.0.0 --port 8090 device= hosts=192.168.1.20, key=set' '!docker compose'
 
 on mac-no-docker
-gives 0 up -- '^embedded server=$' '!uv sync'
-gives 0 up --models -- '^embedded server=http://127.0.0.1:8090' 'hosts=localhost,127.0.0.1,'
+gives 0 up -- '^embedded server= organs=$' '!uv sync'
+gives 0 up --organs -- '^embedded server= organs=http://127.0.0.1:8093$' 'serve organs.server:app' '!serve serve'
+gives 0 up --models -- '^embedded server=http://127.0.0.1:8090 organs=http' 'hosts=localhost,127.0.0.1,'
 if [ -f "$work/here/services/ml/.run/pid" ]; then echo "FAILED mac-no-docker: the models outlive the product"; failed=1; fi
 gives 0 down -- 'Docker is not running'
 on nvidia-no-docker
@@ -171,6 +181,8 @@ if command -v docker > /dev/null; then
   runs "app db https language models worker" compose.yaml compose.gpu.yaml $language $here
   runs "app db https worker" compose.yaml infrastructure/models/beside.yaml
   runs "app db https models worker" compose.yaml compose.gpu.yaml infrastructure/models/alone.yaml
+  runs "app db https organs worker" compose.yaml compose.gpu.yaml $organs
+  runs "app db https worker" compose.yaml infrastructure/models/organs-beside.yaml
 fi
 
 [ "$failed" = 0 ] && echo "The product and its models start as expected."

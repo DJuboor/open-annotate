@@ -1,0 +1,8 @@
+*
+!services/api/pyproject.toml
+!packages/sdk-python
+!services/ml/openannotate_ml
+!services/ml/organs
+**/.venv
+**/__pycache__
+**/tests

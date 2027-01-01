@@ -1,0 +1,12 @@
+# The model that outlines organs, in a container beside the app and connected by itself.
+# `just up --organs` adds this file.
+x-models: &models
+  environment:
+    OA_ORGAN_SERVER: http://organs:8090
+    OA_MODEL_SERVER_KEY: ${OA_ML_KEY:-}
+
+services:
+  app: *models
+  worker: *models
+  organs:
+    profiles: !reset []

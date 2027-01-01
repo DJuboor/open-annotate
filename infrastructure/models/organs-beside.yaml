@@ -1,0 +1,10 @@
+# The model that outlines organs on the machine itself, beside Docker. `just up --organs` adds this
+# file on a Mac, where containers get no graphics card.
+x-models: &models
+  environment:
+    OA_ORGAN_SERVER: http://host.docker.internal:${OA_ORGANS_PORT:-8093}
+    OA_MODEL_SERVER_KEY: ""
+
+services:
+  app: *models
+  worker: *models

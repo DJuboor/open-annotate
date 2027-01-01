@@ -15,3 +15,8 @@ services:
               capabilities: [gpu]
   language:
     deploy: *card
+  organs:
+    image: ${OA_ORGANS_IMAGE:-ghcr.io/djuboor/open-annotate-organs:latest-cuda}
+    environment:
+      OA_ML_DEVICE: cuda
+    deploy: *card

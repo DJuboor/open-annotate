@@ -26,9 +26,10 @@ dev:
 # Start the product. OA_PORT chooses another port than 8080. Works without Docker as well
 [arg("models", long, value="yes", help="Also models that label first, on the graphics card if there is one")]
 [arg("language", long, value="yes", help="Also a language model that sees pictures. Needs an NVIDIA card with 24 GB")]
+[arg("organs", long, value="yes", help="Also a model that outlines organs in CT and MR")]
 [arg("without", long="no-models", value="yes", help="Without the models that were chosen before")]
-up models="" language="" without="":
-    @infrastructure/models/start.sh up "{{models}}" "{{language}}" "{{without}}"
+up models="" language="" organs="" without="":
+    @infrastructure/models/start.sh up "{{models}}" "{{language}}" "{{organs}}" "{{without}}"
 
 # Start only the models here, for OpenAnnotate on another machine: just models --for http://192.168.1.20:8080
 [arg("address", long="for", help="Where this machine reaches OpenAnnotate")]
@@ -144,6 +145,10 @@ test-e2e *args: build-web _small-models
 # Lint and test the model server. Not part of the gate, because PyTorch is large
 test-ml *args:
     cd {{ml}} && uv run --extra cpu ruff check . && uv run --extra cpu ruff format --check . && uv run --extra cpu pytest {{args}}
+
+# Test the server that outlines organs. It has an environment of its own
+test-organs *args:
+    cd {{ml}}/organs && uv run --extra cpu pytest {{args}}
 
 # Lint and test the Python SDK
 test-sdk *args:
