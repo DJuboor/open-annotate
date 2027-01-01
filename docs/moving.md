@@ -240,7 +240,9 @@ Drop the recordings together with one of these under **COCO, YOLO, VOC**, or on 
   transcripts become suggestions, which people correct. Words keep their times.
 - **Subtitles, TextGrid, RTTM or CTM**: called like their recordings. RTTM and CTM can also be one file
   that names them.
-- **ELAN**: the `.eaf` files. Each tier becomes a class.
+- **ELAN and Praat**: the `.eaf` and TextGrid files, also under **ELAN and Praat**. Each tier becomes a
+  class, which lies in another one as its tier does. See
+  [Sentences, words and sounds](labeling/audio.md#sentences-words-and-sounds).
 - **A table with transcripts**, such as those of Common Voice and LJ Speech. Its other columns become
   metadata.
 - **Raven selection tables**, called like their recordings. Calls become boxes in time and frequency,

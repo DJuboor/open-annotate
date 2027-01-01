@@ -762,9 +762,13 @@ to the last. Events, links to databases and notes are left out and counted.
   and the columns that people added become attributes where a class has them. Results of BirdNET are
   for pieces of 3 seconds, so they stay stretches, with the species as the class and its name in Latin
   as an attribute.
-- **ELAN**: the `.eaf` files. Each tier becomes a class, and what its annotations say becomes the
-  transcript. The file names its recording. Annotations without times of their own get those of the
-  annotation that they belong to, or an equal share of them.
+- **ELAN**: the `.eaf` files. Each tier becomes a class, which lies in another one as its tier does, and
+  what its annotations say becomes the transcript. Tiers that say one thing about each annotation of
+  another, such as a translation, become attributes, and lists of allowed values their options. The file
+  names its recording. Annotations without times of their own get those of the annotation that they belong
+  to, or an equal share of them.
+- **Praat**: TextGrid files, called like their recordings. Tiers of intervals become classes of segments,
+  and tiers of points classes of moments.
 
 AudioSet and Kinetics count times in the whole video and call it by its id. Clips that were cut out of
 one do not fit: labels that start after the end of a recording are left out and counted.
@@ -942,7 +946,8 @@ file `README.txt` in the export says what was kept together.
 | CoNLL (IOB2) ⇄ | Text, chat | Spans, one tag per word | Relations, attributes, answers. Of overlapping spans the longest stays |
 | spaCy training data ⇄ | Text, chat | Spans, and answers that have options | Relations, attributes, other answers |
 | RTTM (speakers) ⇄ | Audio, video | Who speaks when, and which recordings there are (UEM) | Transcripts, attributes, answers |
-| Praat TextGrid ⇄ | Audio, video | Segments with transcripts. A tier below for words with times, and one for a second text | Other attributes, answers |
+| ELAN ⇄ | Audio, video | An `.eaf` file for each recording: the tiers that came with it, or one for each class, which lies in another as its class does. Attributes are tiers too, with their options as a list of values | Answers. Moments are 1 ms long |
+| Praat TextGrid ⇄ | Audio, video | A tier for each class, of points for moments, and one below it for each attribute and for words with times | Which tier lies in which, answers |
 | WebVTT (captions) ⇄ | Audio, video | Segments with transcripts. Those over 84 letters or 7 seconds are divided between words that have times | Times of words, a second text, other attributes, answers |
 | SRT (subtitles) ⇄ | Audio, video | The same as WebVTT | The same as WebVTT |
 | CTM (timed words) ⇄ | Audio, video | Each word that has a time, and who says it when there are several classes | Segments whose words have no times, attributes, answers |
@@ -984,7 +989,7 @@ one is marked. To keep that, give the label schema two questions with the ids `a
 ⇄ can also be imported. So can Argilla, [Labelbox](moving.md#labelbox), the output manifests of
 [SageMaker Ground Truth](moving.md#amazon-sagemaker-ground-truth),
 [VIA](moving.md#coco-yolo-pascal-voc-labelme), brat,
-[transcripts of Whisper and speech services](#transcripts-and-moments-of-recordings), ELAN and tables
+[transcripts of Whisper and speech services](#transcripts-and-moments-of-recordings) and tables
 of transcripts, which are import only.
 
 **Votes.** For questions that several people answered, **Table of answers** has a second file

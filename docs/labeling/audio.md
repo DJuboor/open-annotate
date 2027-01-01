@@ -87,6 +87,53 @@ other sounds by the names of your classes.
 Recordings can be hours long, and have up to 384,000 samples a second. Only the part in sight is
 loaded, from the original file.
 
+## Sentences, words and sounds
+
+For describing a language, a class lies in another one: words in sentences, sounds in words. Each has
+a layer of its own below the wave, the upper above the lower, one speaker after the other. A tone or a
+click is a **moment**, which has a time and no length.
+
+**Begin.** With files of ELAN or Praat, open **Projects**, **Import**, **ELAN and Praat**, and drop the
+recordings with their `.eaf` or `.TextGrid` files. The tiers become classes that lie in each other as
+before. With recordings alone, start a project with the template **Words and sounds**. For classes of
+your own, **Lies in** in the label schema says where one belongs.
+
+**Go through a recording.**
+
+1. Press <kbd>H</kbd> at a sound that has no sentence yet, and type what is said. The translation is the
+   line below it, one <kbd>Enter</kbd> away.
+2. Press <kbd>R</kbd>. The sentence gets its words, at the times that a model heard them or in even
+   parts. While you type, hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) with it.
+3. Press <kbd>R</kbd> again on a word. It gets its sounds: tʰ and t͡ʃ are one each. In a project whose words
+   are divided into parts such as wui-ri=la, it gets those.
+4. Press <kbd>↓</kbd> and <kbd>↑</kbd> for the next and the previous one in the same layer, and
+   <kbd>Shift</kbd> with them for the layer below or above. <kbd>K</kbd> plays the one you are at.
+5. Move the edges, with the mouse or with <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>V</kbd> and <kbd>B</kbd>.
+   Here each press is 1 ms, and 10 ms with <kbd>Shift</kbd>. Edges of several layers that meet move
+   together. Hold <kbd>Alt</kbd> while you drag to move only one.
+6. For a moment, choose its class and press <kbd>H</kbd> where it is.
+
+<kbd>S</kbd> and <kbd>J</kbd> divide and join what you are at, and what lies in it goes along. So it does
+when you move or delete a sentence. A word that lies in no sentence has a red line, and you can go on
+working. When you submit, you are asked to put it in its place, as you are about gaps in layers that have
+none.
+
+**Signs of the IPA.** <kbd>Q</kbd> shows them below the text, those that this project uses first, then all
+by how and where they are made. Press a letter to go to the signs like it, as <kbd>E</kbd> for ɛ, ə and ɘ,
+then <kbd>Enter</kbd> to write one. <kbd>Esc</kbd> brings you back to the text.
+
+**Pitch, formants and loudness.** <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>M</kbd> and
+<kbd>Shift</kbd>+<kbd>L</kbd> draw them over the spectrogram, with their values at the playhead. Your
+browser remembers for each project which are on. They are calculated as in Praat: pitch from 75 to
+500 Hz, and five formants below 5,000 Hz. Change both in **How the spectrogram looks**, such as 5,500 Hz
+for most women. Beside what you select stand its length, its mean pitch, the formants in its middle and
+its loudness. **Save a table** writes these for all of its class into a CSV file, each with the word and
+the sentence that it lies in.
+
+**Take it with you.** [Export](../data.md#export-labels) as **ELAN** for an `.eaf` file with the tiers that
+came in, in the same order and with the same kinds, or as **Praat TextGrid**. When you move an edge of a
+tier that had no times of its own in ELAN, it gets times, and the export says so.
+
 ## Keys
 
 | Keys | What they do |
@@ -112,12 +159,16 @@ loaded, from the original file.
 | <kbd>Shift</kbd>+<kbd>A</kbd>, <kbd>Shift</kbd>+<kbd>D</kbd> | Move the start, the end to the playhead |
 | <kbd>Z</kbd>, <kbd>X</kbd> | Start 10 ms earlier, later. With <kbd>Shift</kbd> 100 ms |
 | <kbd>V</kbd>, <kbd>B</kbd> | End 10 ms earlier, later. With <kbd>Shift</kbd> 100 ms |
+| <kbd>Shift</kbd>+<kbd>↓</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd> | One layer down, up. While typing with <kbd>Alt</kbd> too |
+| <kbd>R</kbd> | Make the words of a sentence, or the sounds of a word, from its text |
+| <kbd>Q</kbd> | Signs of the IPA |
 | <kbd>Delete</kbd> or <kbd>Backspace</kbd> | Delete the segment |
 | <kbd>M</kbd> | Snap to sounds and other edges, on or off |
 | <kbd>F</kbd>, <kbd>Shift</kbd>+<kbd>F</kbd> | Show the whole recording, zoom to the selection |
 | <kbd>+</kbd> or <kbd>=</kbd>, <kbd>-</kbd> | Zoom in, out |
 | <kbd>Page Down</kbd>, <kbd>Page Up</kbd> | Next, previous page of a long recording |
 | <kbd>T</kbd> | Spectrogram |
+| <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>M</kbd>, <kbd>Shift</kbd>+<kbd>L</kbd> | Pitch, formants, loudness |
 | <kbd>I</kbd> | Hear only the frequencies of the selected box |
 | <kbd>U</kbd>, <kbd>Y</kbd> | With a box selected: its highest frequency up, down. With <kbd>Shift</kbd> the lowest |
 
