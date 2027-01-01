@@ -985,6 +985,31 @@ async def test_failed_items_are_processed_again_on_request(world: World):
     assert again.thumb_key in files and before["good.jpg"].thumb_key not in files
 
 
+async def test_words_of_a_recording_are_kept_until_its_file_changes(world: World, tmp_path):
+    """Given words that came with a recording, measuring it keeps them. Measuring it again on
+    request, or another file under its name, forgets them, as something else may be said there.
+    """
+    dataset, owner = await world.dataset(), await world.person("owner")
+
+    async def given(words: str | None) -> str | None:
+        async with session() as db:
+            where = Item.dataset_id == dataset.id
+            if words:
+                await db.execute(update(Item).where(where).values(file_text=words))
+                await db.commit()
+            await world.run_jobs()
+            return await db.scalar(select(Item.file_text).where(where))
+
+    items = await world.add_files(dataset, {"a.wav": sample.tone(tmp_path, "a.wav")})
+    assert await given("Good morning") == "Good morning"
+    chosen = {"items": {"item_ids": [str(items["a.wav"].id)]}}
+    await owner.post(f"/datasets/{dataset.id}/items/reprocess", chosen, expect=202)
+    assert await given(None) is None
+    assert await given("Good morning") == "Good morning"
+    await world.add_files(dataset, {"a.wav": sample.tone(tmp_path, "b.wav", seconds=3)})
+    assert await given(None) is None
+
+
 async def test_running_twice_changes_nothing(world: World):
     """Given two workers with the same job, each item is finished once and no file is left over."""
     dataset = await world.dataset()

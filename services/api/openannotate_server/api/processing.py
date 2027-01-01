@@ -32,7 +32,7 @@ async def reprocess_items(
     again = await db.scalars(
         update(Item)
         .where(Item.id.in_(selected(grant.row.id, body.items)), Item.uri.is_not(None))
-        .values(state=ItemState.PROCESSING, error=None)
+        .values(state=ItemState.PROCESSING, error=None, file_text=None)
         .returning(Item.id)
         .execution_options(synchronize_session=False)
     )

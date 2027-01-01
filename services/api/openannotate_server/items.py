@@ -1035,6 +1035,8 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
                     beside = excluded.beside,
                     kept_with = CASE WHEN old.uri IS NOT DISTINCT FROM excluded.uri
                         THEN old.kept_with END,
+                    file_text = CASE WHEN old.uri IS NOT DISTINCT FROM excluded.uri
+                        THEN old.file_text END,
                     updated_at = now()
                 RETURNING id, key, uri, modality, state, content, beside, (xmax = 0) AS is_new
             )

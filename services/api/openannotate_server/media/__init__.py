@@ -213,7 +213,6 @@ _NOTHING_MEASURED: dict[str, Any] = {
     "page_count": None,
     "size_bytes": None,
     "checksum": None,
-    "file_text": None,
     "look": None,
     "phash": None,
     "signals": {},
