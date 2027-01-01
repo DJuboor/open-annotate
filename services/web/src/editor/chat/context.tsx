@@ -1,11 +1,10 @@
 import { createContext, use, useEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { useEditor } from "../context";
-import { useSmall } from "../Frame";
 import type { Answers } from "../required";
 import { useMarking } from "../text/marking";
-import type { LabelSchema, Question } from "../types";
-import { type ChatContent, documentsIn, type Response } from "./content";
+import type { LabelSchema } from "../types";
+import type { ChatContent, Response } from "./content";
 import { answersOf, type Flow, type Focus } from "./flow";
 
 /** What the parts of the chat editor share. */
@@ -15,8 +14,6 @@ export interface Chat {
   /** The responses as they stand on screen: the first one is A. */
   order: Response[];
   questions: NonNullable<LabelSchema["questions"]>;
-  /** The question to say once above all messages, see lead.ts. */
-  lead: Question | null;
   /** The agents and people who have a name, in the order they first speak. */
   names: string[];
   /** Text is drawn as Markdown, or else with every character it has. */
@@ -48,12 +45,6 @@ export function useLabeling(): boolean {
   const selected = useEditor((s) => s.selected.size > 0);
   const cursor = useMarking((s) => s.cursor !== null);
   return selected || cursor;
-}
-
-/** The question about every message on a phone, where its buttons stay below the thumb. */
-export function useAtThumb(): Question | null {
-  const { lead, content } = useChat();
-  return useSmall() && !documentsIn(content) ? lead : null;
 }
 
 /** Answers in a row that scrolls sideways count as a pane as well, says the browser. */

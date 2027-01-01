@@ -30,17 +30,7 @@ export function useTextChanges(): number {
   return useMemo(() => ++changes.current, [texts]);
 }
 
-export function Keys({
-  differing,
-  together = false,
-  alone = false,
-}: {
-  differing: ReadonlySet<string>;
-  /** All responses scroll at once. */
-  together?: boolean;
-  /** Only one response shows at a time. */
-  alone?: boolean;
-}) {
+export function Keys({ differing }: { differing: ReadonlySet<string> }) {
   const { flow } = useChat();
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
@@ -106,16 +96,8 @@ export function Keys({
         when: (e) => inside(e) && !!flow.neighbor(-1),
         run: () => flow.tab(-1),
       },
-      {
-        keys: "arrowdown",
-        repeat: true,
-        run: () => flow.step(1, alone),
-      },
-      {
-        keys: "arrowup",
-        repeat: true,
-        run: () => flow.step(-1, alone),
-      },
+      { keys: "arrowdown", repeat: true, run: () => flow.tab(1, false) },
+      { keys: "arrowup", repeat: true, run: () => flow.tab(-1, false) },
       {
         // The word cursor starts in the text that is being read, not in the first one of the page.
         keys: "arrowright",
@@ -142,14 +124,14 @@ export function Keys({
       label: "Next part",
       group: "Reading",
       repeat: true,
-      run: () => flow.step(1, alone),
+      run: () => flow.step(1),
     },
     {
       keys: "k",
       label: "Previous part",
       group: "Reading",
       repeat: true,
-      run: () => flow.step(-1, alone),
+      run: () => flow.step(-1),
     },
     {
       keys: "n",
@@ -164,24 +146,22 @@ export function Keys({
       run: () => void flow.nextFlagged(),
     },
   ]);
-  useReadingKeys((by) => {
-    const { part, response } = flow.store.getState();
-    const isBefore = part.startsWith("messages/");
-    const columns = document.querySelectorAll("[data-panes] > section > [data-scroll]");
-    // The longest one takes the others along, and is the last to come to its end.
-    if (together && columns.length && !isBefore)
-      return [...columns].reduce((a, b) => (b.scrollHeight > a.scrollHeight ? b : a));
-    // While all of them are compared, the one that somebody clicked into scrolls.
-    const pane = paneOf(part === "item" ? response : part);
-    if (part !== "item" || !pane || goesOn(pane, by)) return pane;
-    // After the end of one comes the next one, which first has to appear when it is not in view.
-    const responses = flow.parts.filter((p) => p.id.startsWith("responses/"));
-    const next = responses[responses.findIndex((p) => p.id === response) + by];
-    if (!next) return pane;
-    flow.store.setState({ response: next.id });
-    const beside = paneOf(next.id);
-    return beside === pane ? null : beside;
+  useReadingKeys(() => {
+    const { part, text } = flow.store.getState();
+    const at = document.querySelector(`[data-part="${CSS.escape(part === "item" ? text : part)}"]`);
+    return at?.closest("[data-scroll]") ?? document.querySelector("[data-layout] [data-scroll]");
   });
+  useShortcuts(
+    [
+      {
+        keys: "a",
+        label: "The usual answer for all steps that are left",
+        group: "Questions",
+        run: () => flow.answerRest(),
+      },
+    ],
+    !readOnly && !labeling,
+  );
   useShortcuts(
     [
       {
@@ -213,19 +193,6 @@ export function Keys({
     differing.size > 0,
   );
   return null;
-}
-
-/** Whether there is more to read in a direction. */
-const goesOn = ({ scrollTop, clientHeight, scrollHeight }: Element, by: 1 | -1): boolean =>
-  by < 0 ? scrollTop > 1 : scrollTop + clientHeight < scrollHeight - 1;
-
-/** What scrolls around the part in focus. */
-function paneOf(id: string | undefined): Element | null {
-  const part = id && document.querySelector(`[data-part="${CSS.escape(id)}"]`);
-  return (
-    (part && (part.querySelector("[data-scroll]") ?? part.closest("[data-scroll]"))) ||
-    document.querySelector("[data-layout] [data-scroll]")
-  );
 }
 
 /**

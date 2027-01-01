@@ -10,6 +10,7 @@ import { ChoiceButton } from "../panels/fields";
 import type { Question } from "../types";
 import { type Asked, turned } from "./content";
 import { useChat } from "./context";
+import { Segments } from "./controls";
 import { useWords } from "./words";
 
 /**
@@ -37,49 +38,37 @@ export function Preference({
     return <p className="text-ink-3">There is only one response, so nothing to compare.</p>;
   const sides = [...compared].sort() as [string, string];
   const chosen = typeof value === "number" ? turned(value, compared) : null;
-  const steps = comparisons(question);
   return (
-    <div
-      className="grid gap-1 @3xl:gap-1.5"
-      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
-    >
-      {steps.map((step, i) => {
-        const words = comparedInWords(question, step, sides);
-        const side = step && sides[step < 0 ? 0 : 1];
-        return (
-          <ChoiceButton
-            key={step}
-            pressed={chosen === step}
-            suggested={suggested}
-            disabled={disabled}
-            number={numbered ? i + 1 : undefined}
-            title={words}
-            onClick={() => set(chosen === step ? null : turned(step, compared))}
-            className="h-14 flex-col justify-center gap-0 px-0 text-center @3xl:h-10 @3xl:flex-row @3xl:gap-1.5 @3xl:px-1.5 pointer-coarse:px-0"
-          >
-            <span className="sr-only">{words}</span>
-            <span aria-hidden className="@3xl:hidden font-[640] text-body leading-5">
-              {side || "="}
-            </span>
-            <span aria-hidden className="@3xl:hidden text-micro leading-4">
-              {step ? words.split(" ")[2] : "equal"}
-            </span>
-            <span aria-hidden className="@max-3xl:hidden text-pretty leading-tight">
-              {words}
-            </span>
-          </ChoiceButton>
-        );
-      })}
-    </div>
+    <Segments
+      choices={comparisons(question).map((step, i) => ({
+        key: String(i + 1),
+        value: step,
+        name: comparedInWords(question, step, sides),
+      }))}
+      value={chosen}
+      onPick={(step) => set(step === null ? null : turned(step as number, compared))}
+      labelOf={({ value, name }) => (
+        <span className="grid justify-items-center py-1.5">
+          <span className="sr-only">{name}</span>
+          <span aria-hidden className="font-[640] text-body leading-5">
+            {value ? sides[Number(value) < 0 ? 0 : 1] : "="}
+          </span>
+          <span aria-hidden className="text-micro leading-4">
+            {value ? name.split(" ")[2] : "equal"}
+          </span>
+        </span>
+      )}
+      {...{ numbered, suggested, disabled }}
+    />
   );
 }
 
-/** What was chosen, in words that can be read from afar. */
+/** What was chosen, in words. */
 export function Verdict({ question, value }: { question: Question; value: unknown }) {
   const { compared } = useWords();
   if (!compared || typeof value !== "number") return null;
   return (
-    <p className="shrink-0 font-[620] text-heading leading-6" aria-live="polite">
+    <p className="mt-1.5 text-center font-[580]" aria-live="polite">
       {comparedInWords(question, value, compared)}
     </p>
   );

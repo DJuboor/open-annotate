@@ -126,6 +126,26 @@ export function stepsOf(messages: Message[]): Step[] {
   return steps;
 }
 
+/** About how many characters a step has, with what the tools gave back. */
+export const sizeOf = ({ message, results }: Step): number =>
+  wordsOf(message).length +
+  JSON.stringify(message.tool_calls ?? "").length +
+  results.reduce((sum, r) => sum + wordsOf(r.message).length, 0);
+
+const LONG = 12; // steps
+const LINES = 600; // characters of a step, at most, that still belongs to a text to read on
+
+/**
+ * Whether a list of all steps helps to find the way. Many short ones, such as the lines of a
+ * proof, are one text that people read on, and a list would only repeat it.
+ */
+export function needsList({ messages }: ChatContent): boolean {
+  if (stepsOf(messages).length <= LONG) return false;
+  const size = messages.reduce((sum, m) => sum + wordsOf(m).length, 0);
+  const usesTools = messages.some((m) => m.role === "tool" || m.tool_calls?.length);
+  return usesTools || size > messages.length * LINES || messages.some((m) => m.name);
+}
+
 /** Results by the call they answer. Without ids they answer the calls in order. */
 export function resultOf(step: Step, call: number): Step["results"][number] | undefined {
   const id = step.message.tool_calls?.[call]?.id;
@@ -178,7 +198,10 @@ export interface Asked {
   target?: string;
 }
 
-/** The parts in the order people go through them. The whole item comes last. */
+/**
+ * The parts in the order people go through them: first everything that was said, then the
+ * documents, the responses and the item as a whole, in the order the label schema asks about them.
+ */
 export function partsOf(content: ChatContent, order: Response[], questions: Question[]): Part[] {
   const part = (id: string, name: string, scope: Question["scope"]): Part => ({
     id,
@@ -191,16 +214,21 @@ export function partsOf(content: ChatContent, order: Response[], questions: Ques
           : { key: `${question.id}@${id}`, question, target: id },
       ),
   });
-  const parts = stepsOf(content.messages).map((step, i) => ({
-    ...part(`messages/${step.index}`, `Step ${i + 1}`, "message"),
-    ...(step.message.role !== "assistant" && { questions: [] }),
-  }));
-  parts.push(
-    ...content.context.map((_, i) => part(`context/${i}`, `Document ${i + 1}`, "context")),
-  );
-  parts.push(...order.map((r, i) => part(`responses/${r.id}`, letter(i), "response")));
-  const whole = part("item", "Conclusion", "item");
-  return whole.questions.length ? [...parts, whole] : parts;
+  const whole = part("item", "Overall", "item");
+  // An agent or a solution goes on by itself. In a conversation people say something in between.
+  const isTalk = content.messages.filter((m) => m.role === "user").length > 1;
+  const parts = {
+    message: stepsOf(content.messages).map((step, i) => ({
+      ...part(`messages/${step.index}`, `${isTalk ? "Message" : "Step"} ${i + 1}`, "message"),
+      ...(step.message.role !== "assistant" && { questions: [] }),
+    })),
+    context: content.context.map((_, i) => part(`context/${i}`, `Document ${i + 1}`, "context")),
+    response: order.map((r, i) => part(`responses/${r.id}`, letter(i), "response")),
+    item: whole.questions.length ? [whole] : [],
+  };
+  const asked = questions.map((q) => q.scope ?? "item");
+  const scopes = new Set([...(["message"] as const), ...asked, "context", "response", "item"]);
+  return [...scopes].flatMap((scope) => parts[scope as keyof typeof parts]);
 }
 
 /** Reads text as JSON when it holds an object or a list. */

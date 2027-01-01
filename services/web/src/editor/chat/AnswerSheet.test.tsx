@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TooltipProvider } from "@/ui";
@@ -7,7 +6,7 @@ import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
 import type { Question, Workspace } from "../types";
-import { Asks } from "./Asks";
+import { AnswerSheet, useBlocks } from "./AnswerSheet";
 import { comparedIn, partsOf, readContent } from "./content";
 import { ChatProvider } from "./context";
 import { Flow } from "./flow";
@@ -17,19 +16,22 @@ vi.mock("@/shell/me", () => ({ useMe: () => ({ id: "me" }), useOrg: () => ({ id:
 
 vi.hoisted(() => {
   vi.stubGlobal("localStorage", { getItem: () => null });
-  vi.stubGlobal("CSS", { escape: (text: string) => text }); // jsdom has none
+  // What jsdom does not have.
+  vi.stubGlobal("CSS", { escape: (text: string) => text });
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 
 let session: EditorSession;
 afterEach(() => session.close());
 
-/** The questions about two responses as a whole, below texts that need the room. */
-function open(
-  questions: Partial<Question>[],
-  annotations: object[] = [],
-  columns: ReactNode = null,
-  together = false,
-): Flow {
+const Sheet = () => <AnswerSheet blocks={useBlocks()} />;
+
+/** What is asked about two responses. */
+function open(questions: Partial<Question>[], annotations: object[] = []): Flow {
   const item = { responses: [{ id: "x" }, { id: "y" }] };
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
@@ -51,16 +53,15 @@ function open(
   const content = readContent(item);
   const order = content.responses;
   const parts = partsOf(content, order, asked);
-  const flow = new Flow(session, parts, parts.slice(-1), comparedIn(content, order));
-  const chat = { flow, content, order, questions: asked, lead: null, names: [] };
+  const flow = new Flow(session, parts, parts, comparedIn(content, order));
+  const chat = { flow, content, order, questions: asked, names: [] };
   render(
     <TooltipProvider>
       <SessionProvider session={session}>
         <ChatProvider value={{ ...chat, formatted: false, marking: false }}>
-          <Keys differing={new Set()} together={together} />
-          {columns}
+          <Keys differing={new Set()} />
           <div data-chat>
-            <Asks part={parts.at(-1)!} folds />
+            <Sheet />
           </div>
         </ChatProvider>
       </SessionProvider>
@@ -71,14 +72,45 @@ function open(
 const press = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key });
 
 /** Given a comparison in focus, its group has the name of the question, and each step its digit. */
-it("shows the digits of a comparison, and says that it wants a reason", () => {
-  open([
-    { id: "better", title: "Which is better?", type: "preference", explain: true, required: true },
-  ]);
-  const group = within(screen.getByRole("group", { name: "Which is better?" }));
-  const steps = group.getAllByRole("button");
+it("shows the digits of a comparison", () => {
+  open([{ id: "better", title: "Which is better?", type: "preference", required: true }]);
+  const steps = within(screen.getByRole("group", { name: "Which is better?" })).getAllByRole(
+    "button",
+  );
   expect(steps.map((s) => s.textContent![0])).toEqual([..."1234567"]);
-  expect(group.getByText("(with a reason)")).toBeDefined();
+});
+
+/** Given questions about each response and about both, all of them can be answered at once. */
+it("folds nothing, and has a column for each response", () => {
+  const flow = open([
+    { id: "better", title: "Which is better?", type: "preference", required: true },
+    { id: "send", title: "Send it?", type: "boolean", scope: "response", required: true },
+    {
+      id: "wrong",
+      title: "What is wrong?",
+      type: "multiselect",
+      scope: "response",
+      options: [OPTION],
+    },
+    { id: "more", title: "Anything else?", type: "text" },
+  ]);
+  expect(document.querySelector("[aria-expanded]")).toBeNull();
+  const click = (group: string, button: string) =>
+    fireEvent.click(
+      within(screen.getByRole("group", { name: group })).getByRole("button", { name: button }),
+      { detail: 1 },
+    );
+  click("Send it? B", "No");
+  click("What is wrong? A", "Following the instructions, A");
+  fireEvent.change(screen.getByRole("textbox", { name: "Anything else?" }), {
+    target: { value: "No" },
+  });
+  const said = Object.fromEntries([...flow.answers].map(([key, { value }]) => [key, value]));
+  expect(said).toEqual({
+    "send@responses/y": false,
+    "wrong@responses/x": ["instructions"],
+    more: "No",
+  });
 });
 
 /** Given an answer that somebody clicked, Enter goes on and does not click it again. */
@@ -145,21 +177,6 @@ it("selects the old reason when the answer changes", () => {
   expect(flow.answers.get("better")).toMatchObject({ value: 3, note: "A is correct" });
 });
 
-/** Given several questions, the others are a line with their answer, and a field opens on a click. */
-it("keeps one question open and the others on a line", () => {
-  open([
-    { id: "cause", title: "What decided it?", type: "select", required: true, options: [OPTION] },
-    { id: "more", title: "Anything else?", type: "text" },
-  ]);
-  expect(screen.queryByRole("textbox")).toBeNull();
-  press("1");
-  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Anything else?" }));
-  const line = screen.getByRole("button", { name: /What decided it/ });
-  expect(line.textContent).toContain("Following the instructions");
-  fireEvent.click(line);
-  expect(screen.getByRole("group", { name: "What decided it?" })).toBeDefined();
-  expect(screen.queryByRole("textbox")).toBeNull();
-});
 const OPTION = { id: "instructions", name: "Following the instructions" };
 
 /** Given a question that was scrolled away, its key brings it back before it answers. */
@@ -173,20 +190,6 @@ it("answers nothing that is not on the screen", () => {
   vi.mocked(group.getBoundingClientRect).mockReturnValue({ ...box, top: 100, bottom: 150 });
   press("1");
   expect(flow.answers.get("right")?.value).toBe(true);
-});
-
-/** Given a button below the open question, nothing moves before the click on it has ended. */
-it("opens another question only when the click is over", () => {
-  const flow = open([
-    { id: "cause", title: "What decided it?", type: "select", required: true, options: [OPTION] },
-    { id: "bad", title: "Is neither usable?", type: "boolean" },
-  ]);
-  const no = within(screen.getByRole("group", { name: "Is neither usable?" })).getByText("No");
-  fireEvent.pointerDown(no);
-  expect(flow.asked?.key).toBe("cause");
-  fireEvent.click(no, { detail: 1 });
-  expect(flow.answers.get("bad")?.value).toBe(false);
-  expect(flow.asked?.key).toBe("cause"); // it is still open
 });
 
 /** Given words that a model wrote, Enter says that they are right and adds nothing to them. */
@@ -203,40 +206,4 @@ it("goes past a suggested text with Enter", () => {
   press("Enter");
   expect(session.state.labels.get("l")).toMatchObject({ edited: true, data: { value: "Nine" } });
   expect(flow.asked?.key).toBe("right");
-});
-
-/**
- * Given responses that scroll together, Space reads on in the longer one, whichever is in focus.
- * Without that it reads the first one to its end and goes on in the second.
- */
-it.each([
-  ["together", ["y", "y"]],
-  ["one after the other", ["x", "y"]],
-])("reads to the end of the longer response, %s", (how, expected) => {
-  const scrolled: string[] = [];
-  const column = (id: string, scrollHeight: number) => (
-    <section key={id} data-part={`responses/${id}`}>
-      <div
-        data-scroll
-        ref={(pane) => {
-          if (!pane) return;
-          Object.defineProperty(pane, "scrollHeight", { value: scrollHeight });
-          pane.scrollBy = () => {
-            scrolled.push(id);
-            pane.scrollTop = scrollHeight;
-          };
-        }}
-      />
-    </section>
-  );
-  const flow = open(
-    [{ id: "better", title: "Which is better?", type: "preference" }],
-    [],
-    <div data-panes>{[column("x", 300), column("y", 900)]}</div>,
-    how === "together",
-  );
-  act(() => flow.read("responses/x"));
-  press(" ");
-  press(" ");
-  expect(scrolled).toEqual(expected);
 });

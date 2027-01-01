@@ -45,7 +45,7 @@ test("the answer that somebody prefers is the chosen one in the export", async (
     if (await suggestions.isVisible()) await suggestions.click();
     for (const response of ["A", "B"]) {
       await page
-        .getByRole("region", { name: `Response ${response}` })
+        .getByRole("group", { name: `Would you send this answer? ${response}` })
         .getByRole("button", { name: "Yes" })
         .click();
     }

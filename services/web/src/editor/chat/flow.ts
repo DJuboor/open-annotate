@@ -4,7 +4,7 @@
  */
 import { createStore } from "zustand/vanilla";
 import { comparisons, steps } from "@/lib/labels";
-import { valueOfKey } from "../panels/answerKeys";
+import { type Choice, choicesOf, valueOfKey } from "../panels/answerKeys";
 import { toggled } from "../panels/fields";
 import { type Answers, answersIn, goneOptions, isAsked, isLast, isSuggested } from "../required";
 import type { EditorSession } from "../session";
@@ -18,17 +18,25 @@ export interface Focus {
   move: number;
   /** The field that gets the caret: that of the answer, or that of its reason. */
   write: "value" | "note" | null;
-  /** Where one text shows at a time: the response that was read last, and whether it is hidden
-   * behind the documents. */
+  /** Somebody went to the part to read it from its start, and not only to answer. */
+  isToRead: boolean;
+  /** The text that was read last, which stays while a question about all of them has the keys. */
+  text: string;
+  /** The last one of each kind: what is asked about it shows, and where only one text fits, it does. */
+  message: string;
+  document: string;
   response: string;
+  /** The documents cover the responses, where only one of them fits. */
   documents: boolean;
 }
 
 /** What comes into view with a part. */
 const inView = (part: string): Partial<Focus> => {
-  if (part.startsWith("responses/")) return { response: part, documents: false };
-  if (part.startsWith("messages/")) return { documents: false };
-  return part.startsWith("context/") ? { documents: true } : {};
+  const [kind] = part.split("/", 1);
+  if (kind === "messages") return { text: part, message: part, documents: false };
+  if (kind === "responses") return { text: part, response: part, documents: false };
+  if (kind === "context") return { text: part, document: part, documents: true };
+  return kind === "turns" ? { text: part } : {};
 };
 
 const cache = new WeakMap<Labels, Answers>();
@@ -95,6 +103,14 @@ export const noteOf = (part: Part, answers: Answers): Flag | null =>
       !asked.question.options?.some((o) => o.alone && (value as string[]).includes(o.id)),
   );
 
+/** An answer that one press gives to every step that has none. */
+export interface Usual extends Choice {
+  question: Question;
+  targets: string[];
+  /** No step has an answer yet. */
+  isAll: boolean;
+}
+
 export class Flow {
   readonly store;
   /** Somebody marks words, so the next open question may be the one they left. */
@@ -122,13 +138,28 @@ export class Flow {
     const first =
       (!this.answers.size &&
         stops.find((p) => p.id.startsWith("messages/") && p.questions.length)) ||
-      (stops.find((p) => this.asks(p).some((a) => this.due(a))) ?? stops[0]);
+      (parts.find((p) => this.asks(p).some((a) => this.due(a))) ??
+        parts.find((p) => p.questions.length) ??
+        stops[0]);
+    const opening = (kind: string): string => {
+      const own = parts.filter((p) => p.id.startsWith(kind));
+      return (
+        ((own.includes(first!) && first) || own.find((p) => p.questions.length) || own[0])?.id ?? ""
+      );
+    };
+    const message = opening("messages/");
+    const response = opening("responses/");
     this.store = createStore<Focus>()(() => ({
       part: first?.id ?? "",
       question: (first && this.firstIn(first)) ?? null,
       move: 0,
       write: null,
-      response: parts.find((p) => p.id.startsWith("responses/"))?.id ?? "",
+      isToRead: false,
+      text: response || message,
+      message,
+      document: opening("context/"),
+      response,
+      ...inView(first?.id ?? ""),
       documents: false,
     }));
   }
@@ -192,7 +223,8 @@ export class Flow {
   private set(focus: Partial<Focus>): void {
     this.away = false;
     const move = this.store.getState().move + 1;
-    this.store.setState({ write: null, ...inView(focus.part ?? ""), ...focus, move });
+    const usual = { write: null, isToRead: false, ...inView(focus.part ?? "") };
+    this.store.setState({ ...usual, ...focus, move });
   }
 
   /** The field of a question that waits for words: that of the answer, or of the reason for it. */
@@ -230,6 +262,16 @@ export class Flow {
     this.store.setState({ documents });
   }
 
+  /**
+   * Somebody scrolled to a message or a document. What is asked about it shows, and has the keys
+   * when one of its kind had them.
+   */
+  look(part: string): void {
+    const [kind] = part.split("/", 1);
+    if (this.store.getState().part.startsWith(`${kind}/`)) this.touch(part);
+    else this.store.setState(inView(part));
+  }
+
   /** The part that shows a target. A result stands with the message that called the tool. */
   partWith(target: string): Part | undefined {
     const at = (id: string) => Number(id.slice("messages/".length));
@@ -243,21 +285,17 @@ export class Flow {
 
   goTo(target: string): void {
     const found = this.partWith(target);
-    if (found) this.set({ part: found.id, question: this.firstIn(found) });
+    if (found) this.set({ part: found.id, question: this.firstIn(found), isToRead: true });
   }
 
-  /**
-   * The next or previous part. Where one response shows at a time, the questions about all of them
-   * stand after the one that shows, so that the next part after the first is the second.
-   */
-  step(by: 1 | -1, isAlone = false): void {
-    const { part, response } = this.store.getState();
-    const shown = isAlone && part === "item" && this.parts.find((p) => p.id === response);
-    const order = shown ? this.place(shown) + 0.5 : this.place(this.part!);
+  /** The next or previous text: a message, a document or a response. */
+  step(by: 1 | -1): void {
+    const { part, text } = this.store.getState();
+    const at = this.place(this.parts.find((p) => p.id === (part === "item" ? text : part))!);
     const next =
       by > 0
-        ? this.stops.find((p) => this.place(p) > order)
-        : this.stops.findLast((p) => this.place(p) < order);
+        ? this.stops.find((p) => this.place(p) > at)
+        : this.stops.findLast((p) => this.place(p) < at);
     if (next) this.goTo(next.id);
   }
 
@@ -282,10 +320,11 @@ export class Flow {
     return all[by > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1];
   }
 
-  tab(by: 1 | -1): void {
+  /** To the question after or before this one, with the caret in its field unless only to look. */
+  tab(by: 1 | -1, writes = true): void {
     const next = this.neighbor(by);
     if (next) {
-      const write = isWritten(next.asked.question) ? "value" : null;
+      const write = writes && isWritten(next.asked.question) ? "value" : null;
       this.set({ part: next.part.id, question: next.asked.key, write });
     }
   }
@@ -399,6 +438,33 @@ export class Flow {
     // The reason for another answer is mostly another one.
     if (this.answers.get(asked.key)?.note && !agrees && before?.value !== value)
       return this.set({ write: "note" });
+    this.advance();
+  }
+
+  /**
+   * What most steps get as the answer to their first question, which is yes or the first option,
+   * with the steps that have no answer yet. Nothing where each of them wants a reason of its own.
+   */
+  usual(): Usual | null {
+    const asked = this.parts
+      .filter((p) => p.id.startsWith("messages/"))
+      .flatMap((p) => this.asks(p).slice(0, 1));
+    const question = asked[0]?.question;
+    if (!question?.required || question.explain) return null;
+    if (question.type !== "boolean" && question.type !== "select") return null;
+    const choice = choicesOf(question)[0];
+    const targets = asked.filter((a) => !this.answers.has(a.key)).map((a) => a.target!);
+    if (!choice || targets.length < 2) return null;
+    return { ...choice, question, targets, isAll: targets.length === asked.length };
+  }
+  /** Gives all steps without an answer the usual one, and goes on with what is asked after them. */
+  answerRest(): void {
+    const usual = this.usual();
+    if (!usual) return;
+    const { question, value, targets } = usual;
+    this.session.answerAll(question.id, value, targets);
+    const last = this.parts.findLast((p) => targets.includes(p.id))!;
+    this.store.setState({ part: last.id, question: `${question.id}@${last.id}` });
     this.advance();
   }
 

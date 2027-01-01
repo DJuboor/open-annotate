@@ -3,10 +3,10 @@ import { useMemo } from "react";
 import type { Schemas } from "@/api/client";
 import { comparedInWords } from "@/lib/labels";
 import { useEditor } from "../context";
-import { askedTargets } from "../required";
+import { type Answers, askedTargets } from "../required";
 import type { Labels, Question } from "../types";
-import type { Asked } from "./content";
-import { answersOf } from "./flow";
+import type { Asked, Part } from "./content";
+import { answersOf, type Flag, flagOf, noteOf } from "./flow";
 
 export interface Said {
   who: { name: string; isModel: boolean };
@@ -102,4 +102,14 @@ export function inWords(
     default:
       return String(value);
   }
+}
+
+/** What was answered about a part that makes it worth another look, in words. */
+export function found(part: Part, answers: Answers): string[] {
+  const words = (flag: Flag | null) =>
+    flag ? [inWords(flag.asked.question, flag.value, String, null).replace(/^-/, "−")] : [];
+  const notes = part.questions
+    .filter((a) => a.question.type === "multiselect")
+    .flatMap((a) => words(noteOf({ ...part, questions: [a] }, answers)));
+  return [...words(flagOf(part, answers)), ...notes];
 }

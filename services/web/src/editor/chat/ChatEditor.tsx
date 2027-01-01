@@ -1,47 +1,41 @@
-/** Conversations, responses to compare or grade, and what agents did, with questions about each part. */
-import { Files, GitCompareArrows, ListChecks, Pilcrow, Rows2 } from "lucide-react";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+/**
+ * Conversations, responses to compare or grade, and what agents did. The texts are for reading,
+ * and everything that is asked about them stands on one sheet beside them.
+ */
+import { Files } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
+import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, loadMarkdown, TextButton } from "@/ui";
+import { IconButton, loadMarkdown, Sheet } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
-import { Divider, EditorFrame, PanelHint, useSmall } from "../Frame";
+import { EditorFrame, useSmall } from "../Frame";
 import { Classes, Compare, LabelList, Relations, Suggestions } from "../panels";
 import { TalkEditor } from "../talk/TalkEditor";
-import { TextSize } from "../text/TextEditor";
 import { ThumbBar } from "../text/ThumbBar";
-import { Asks } from "./Asks";
-import { ClipAsks, ClipBar, ClipKeys, Clips } from "./Clips";
+import { AnswerSheet, COLUMNS, useBlocks } from "./AnswerSheet";
+import { ClipBar, ClipKeys, Clips } from "./Clips";
+import { Comparison, isNarrow } from "./Comparison";
 import { Conversation } from "./Conversation";
 import {
-  type Asked,
   asShown,
   clipsIn,
   comparedIn,
   documentsIn,
   namesIn,
-  type Part,
+  needsList,
   partsOf,
   readContent,
+  stepsOf,
 } from "./content";
-import { type Chat, ChatProvider, useAnswers, useFocus, useLabeling } from "./context";
+import { type Chat, ChatProvider, useLabeling } from "./context";
 import { Flow } from "./flow";
 import { Keys, LabelDetails, useQuote, useTextChanges } from "./keys";
-import { isTrace, LONG, leadOf } from "./lead";
 import { disputed, useOthers } from "./others";
-import { ReadingBar, TextSwitch } from "./ReadingBar";
-import { isNarrow, Prompt, Responses } from "./Responses";
+import { ReadingBar, TextMenu, TextSwitch } from "./ReadingBar";
 import { ShortReference, Sources } from "./Sources";
-import { Trace } from "./Trace";
+import { StepList } from "./StepList";
 import { Together } from "./together";
 
 loadMarkdown();
@@ -77,38 +71,36 @@ export default function ChatEditor() {
   return talks ? <TalkEditor /> : <GivenChat />;
 }
 
+/** The width of the sheet by how many columns it has: a name for each answer, and room for two. */
+const WIDTHS = [368, 368, 408, 472, 544];
+/** Pixels of a phone's sheet around the question that it shows. */
+const AROUND = 36;
+/** With less room for the texts, the list of steps opens when somebody wants it. */
+const ROOM_FOR_LIST = 880;
+
 /** A chat that is there already, to read and judge. */
 function GivenChat() {
   const session = useSession();
   const { item, response_order, label_schema: schema } = useEditor((s) => s.workspace);
   const marking = !!schema.classes?.length;
-  const [base, layout, clips] = useMemo(() => {
+  const [base, clips] = useMemo(() => {
     const content = readContent(item.content);
     const order = asShown(content.responses, response_order);
     const questions = schema.questions ?? [];
     const parts = partsOf(content, order, questions);
     const clips = clipsIn(order);
-    const layout =
-      order.length > 1 || clips
-        ? "responses"
-        : isTrace(content, questions)
-          ? "trace"
-          : "conversation";
-    const always = clips
-      ? "none"
-      : { responses: "responses/", trace: "messages/", conversation: "none" }[layout];
-    const asked = parts.filter((p) => p.questions.length || p.id.startsWith(always));
-    const stops = clips || asked.some((p) => p.id !== "item") ? asked : parts;
+    const asked = parts.filter((p) => p.questions.length && p.id !== "item");
+    const texts = parts.filter((p) =>
+      p.id.startsWith(order.length > 1 ? "responses/" : "messages/"),
+    );
+    const flow = new Flow(
+      session,
+      parts,
+      asked.length ? asked : texts.length ? texts : parts,
+      comparedIn(content, order),
+    );
     return [
-      {
-        content,
-        order,
-        questions,
-        lead: leadOf(questions),
-        names: namesIn(content.messages),
-        flow: new Flow(session, parts, stops, comparedIn(content, order)),
-      },
-      layout,
+      { content, order, questions, names: namesIn(content.messages), flow },
       clips && { clips, together: new Together(clips.map((c) => c.id)) },
     ] as const;
   }, [item, response_order, schema, session]);
@@ -117,7 +109,6 @@ function GivenChat() {
   // Offsets of labels count the characters of the text, so words are marked where all of them show.
   const [formatted, setFormatted] = useKept(marking ? "formatted-marking" : "formatted", !marking);
   const [comparing, setComparing] = useState(false);
-  const [together, setTogether] = useKept("together", false);
   const [beside, setBeside] = useKept("documents", true);
   const showSources = useRef(setBeside);
   showSources.current = setBeside;
@@ -136,7 +127,6 @@ function GivenChat() {
       ),
     [others, flow],
   );
-  const part = useStore(flow.store, (f) => f.part);
   // Somebody who goes to a document wants to see it.
   useEffect(
     () =>
@@ -144,35 +134,6 @@ function GivenChat() {
         if (now.move !== before.move && now.part.startsWith("context/")) showSources.current(true);
       }),
     [flow],
-  );
-
-  useShortcuts(
-    [
-      {
-        keys: "f",
-        label: formatted ? "Show every character" : "Show formatted text",
-        group: "Reading",
-        run: () => setFormatted(!formatted),
-      },
-    ],
-    !clips,
-  );
-  useShortcuts(
-    [
-      {
-        keys: "d",
-        label: "Mark words that differ",
-        group: "Reading",
-        run: () => setComparing(!comparing),
-      },
-      {
-        keys: "s",
-        label: "Scroll responses together",
-        group: "Reading",
-        run: () => setTogether(!together),
-      },
-    ],
-    layout === "responses" && !clips,
   );
   useShortcuts(
     [
@@ -187,11 +148,22 @@ function GivenChat() {
   );
 
   const small = useSmall();
+  const compares = order.length > 1 && !clips;
   const narrow = small || (width > 0 && isNarrow(width));
   const wide = width >= 900;
   const reading = useStore(flow.store, (f) => f.documents);
   const documents = sources > 0 && (narrow ? reading : beside);
   const left = documents && wide ? Math.max(340, Math.min(480, width * 0.34)) : 0;
+
+  const isLong = !compares && !clips && needsList(content);
+  const isListed = isLong && width - left >= ROOM_FOR_LIST;
+  const [listing, setListing] = useState(false);
+  const openList = isLong && !isListed ? () => setListing(true) : undefined;
+  // Whoever chose a step wants to read it.
+  useEffect(
+    () => flow.store.subscribe((now, before) => now.move !== before.move && setListing(false)),
+    [flow],
+  );
 
   // Submitting goes to the question that its message names.
   const reminded = useEditor((s) => s.reminded);
@@ -201,74 +173,32 @@ function GivenChat() {
     if (reminded && missing && !missing.annotation_id) flow.goToQuestion(missing.field);
   }, [reminded, flow]);
 
-  const whole = flow.parts.find((p) => p.id === "item");
-  const steps = flow.parts.some((p) => p.id.startsWith("messages/") && p.questions.length);
-  // Few questions about the responses stand below them. With more, or with a panel that is there
-  // anyway, only the comparison does.
-  const below =
-    layout !== "responses" || !whole || narrow
-      ? () => false
-      : whole.questions.length <= 3 && !others.size && !marking
-        ? () => true
-        : // Several comparisons stay with the reasons for them, and leave the room to the texts.
-          whole.questions.filter((a) => a.question.type === "preference").length === 1
-          ? (a: Asked) => a.question.type === "preference"
-          : () => false;
-  const inPanel =
-    layout === "trace" && (steps || order.length)
-      ? flow.parts.find((p) => p.id === part && !p.id.startsWith("context/"))
-      : layout === "responses" || !small
-        ? whole
-        : undefined;
-  /** Whether a question stands in the text and not in the panel of a phone. */
-  const isInText = (key: string) =>
-    !clips &&
-    (layout === "trace"
-      ? !steps && !order.length
-      : layout === "conversation" || !whole?.questions.some((a) => a.key === key));
-  const asksInPanel = !!inPanel?.questions.some((a) => !below(a));
-  const hasPanel = asksInPanel || marking || layout === "trace" || (others.size > 0 && !small);
-  const compact = !small && hasPanel; // a short reference is in the panel
-  const asks = asksInPanel && inPanel && (
-    <Asks
-      key={inPanel.id}
-      part={inPanel}
-      only={(a) => !below(a)}
-      className="px-1.5 py-2 max-md:pt-0"
-    />
-  );
-  const compares = layout === "responses" && !clips;
+  const [tall, setTall] = useState(100); // pixels of the question that is asked, on a phone
 
-  const conclusion = !narrow && whole?.questions.some(below) && (
-    <Asks
-      wide={clips ? "row" : true}
-      folds={!clips}
-      part={whole}
-      only={below}
-      // It stays in view while what is above scrolls, because it is what the task is for.
-      className="sticky bottom-0 z-10 max-h-[45%] shrink-0 overflow-y-auto border-t bg-canvas px-2.5 py-1.5 [@media(max-height:40rem)]:static [@media(max-height:40rem)]:max-h-none"
-    />
-  );
+  const asks = (kind: string) =>
+    flow.parts.filter((p) => p.id.startsWith(kind) && p.questions.length).length;
+  const columns = [asks("responses/"), asks("context/")].filter((n) => n <= COLUMNS);
+  const hasPanel = flow.parts.some((p) => p.questions.length) || marking || others.size > 0;
+  const looks = {
+    onFormatted: () => setFormatted(!formatted),
+    comparing: compares ? comparing : undefined,
+    onComparing: () => setComparing(!comparing),
+  };
+  const first = small || !hasPanel; // the texts have what stands on the sheet elsewhere
 
   return (
     <ChatProvider value={chat}>
       <EditorFrame
-        panelWidth={352}
-        isInWork={isInText}
-        peek={clips ? 148 : compares ? 128 : layout === "trace" && asksInPanel ? 150 : 70}
+        panelWidth={WIDTHS[Math.max(1, ...columns)]}
+        finishesInPanel
+        peek={Math.min(tall + AROUND, window.innerHeight * 0.42)}
         thumb={(openPanel) =>
           marking && labeling ? (
             <ThumbBar onDetails={openPanel} />
           ) : clips ? (
             <ClipBar {...clips} small />
           ) : (
-            <ReadingBar
-              steps={!compares && (steps || flow.parts.length > LONG)}
-              comparing={compares ? comparing : undefined}
-              onComparing={() => setComparing(!comparing)}
-              onFormatted={() => setFormatted(!formatted)}
-              onJudge={openPanel}
-            />
+            <ReadingBar steps={asks("messages/") > 0} onList={openList} {...looks} />
           )
         }
         bar={
@@ -282,67 +212,30 @@ function GivenChat() {
                 onClick={() => setBeside(!beside)}
               />
             )}
-            {compares && (
-              <>
-                <IconButton
-                  icon={GitCompareArrows}
-                  label="Mark words that differ"
-                  keys="d"
-                  pressed={comparing}
-                  onClick={() => setComparing(!comparing)}
-                />
-                <IconButton
-                  icon={Rows2}
-                  label="Scroll responses together"
-                  keys="s"
-                  pressed={together}
-                  onClick={() => setTogether(!together)}
-                />
-              </>
-            )}
-            {!clips && (
-              <>
-                <IconButton
-                  icon={Pilcrow}
-                  label={formatted ? "Show every character" : "Show formatted text"}
-                  keys="f"
-                  pressed={!formatted}
-                  onClick={() => setFormatted(!formatted)}
-                />
-                <TextSize />
-                <Divider vertical />
-              </>
-            )}
-            <IconButton
-              icon={ListChecks}
-              label="Next open question"
-              keys="n"
-              onClick={() => flow.nextOpen()}
-            />
+            {!clips && !small && <TextMenu {...looks} />}
           </>
         }
         panel={
           hasPanel && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto" data-chat>
-              <ShortReference inline={compact} className="border-b px-4 py-3" />
-              {small && clips && <ClipAsks clips={clips.clips} />}
-              {small && asks}
-              <Suggestions />
-              <Compare />
+            <div className="flex min-h-0 flex-col overflow-y-auto" data-chat>
+              {!small && <ShortReference inline className="border-b px-4 py-3" />}
+              {!small && <Suggestions />}
+              {!small && <Compare />}
               {marking && <LabelDetails />}
-              {!small && asks && <div className={cn(marking && "border-b")}>{asks}</div>}
-              {layout === "trace" && <NothingAsked flow={flow} part={inPanel} />}
+              <Asked onList={openList} onTall={small ? setTall : undefined} />
+              {small && <Suggestions />}
+              {small && <Compare />}
               {marking && (
                 <>
                   {!small && <Classes digits={labeling} />}
-                  <Marked flow={flow} oneStep={layout === "trace"} />
+                  <Marked flow={flow} />
                 </>
               )}
             </div>
           )
         }
       >
-        <Keys key={changes} differing={differing} together={together} alone={compares && narrow} />
+        <Keys key={changes} differing={differing} />
         {clips && <ClipKeys key={`clips ${changes}`} {...clips} />}
         <div
           ref={ref}
@@ -352,11 +245,11 @@ function GivenChat() {
             "flex h-full bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]",
             !wide && "flex-col",
           )}
-          data-layout={layout}
+          data-layout={clips ? "clips" : compares ? "responses" : "conversation"}
         >
           {width > 0 && (
             <>
-              {narrow && !small && (
+              {narrow && !small && (compares || sources > 0) && (
                 <div className="flex shrink-0 justify-center border-b px-4 py-2">
                   <TextSwitch />
                 </div>
@@ -372,6 +265,7 @@ function GivenChat() {
                   <Sources className="flex-1" />
                 </div>
               )}
+              {isListed && <StepList className="w-70 shrink-0 border-r bg-surface" />}
               <div
                 className={cn(
                   "flex min-h-0 min-w-0 flex-1 flex-col",
@@ -379,97 +273,41 @@ function GivenChat() {
                 )}
               >
                 {!hasPanel && <Suggestions />}
-                {small && !hasPanel && others.size > 0 && <Compare />}
                 {clips ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                    <Clips {...clips} narrow={narrow} reference={!compact} />
-                    {conclusion}
+                    <Clips {...clips} narrow={narrow} reference={first} />
                   </div>
                 ) : compares ? (
-                  <Comparison narrow={narrow}>
-                    <Prompt width={width - left} narrow={narrow} reference={!compact} />
-                    <Responses width={width - left} comparing={comparing} together={together} />
-                    {conclusion}
-                  </Comparison>
-                ) : layout === "trace" ? (
-                  <Trace width={width - left} />
+                  <Comparison width={width - left} comparing={comparing} reference={first} />
                 ) : (
-                  <Conversation width={width - left} whole={!inPanel} reference={!compact} />
+                  <Conversation reference={first} />
                 )}
               </div>
             </>
           )}
         </div>
+        {isLong && (
+          <Sheet
+            open={listing}
+            onOpenChange={setListing}
+            title={plural(stepsOf(content.messages).length, "step")}
+          >
+            <StepList className="h-full" />
+          </Sheet>
+        )}
       </EditorFrame>
     </ChatProvider>
   );
 }
 
-/** Why the panel holds no question about the step that is open. */
-function NothingAsked({ flow, part }: { flow: Flow; part?: Part }) {
-  const asks = useAnswers(() => !!part && flow.asks(part).length > 0);
-  const end = useAnswers(() => part && flow.endBefore(part));
-  if (asks) return null;
-  return (
-    <PanelHint>
-      {end ? (
-        <>
-          {end.name} ended it, so this one needs no answer.{" "}
-          <TextButton onClick={() => flow.goTo(end.id)}>Go to {end.name.toLowerCase()}</TextButton>
-        </>
-      ) : (
-        "Nothing is asked about this step."
-      )}
-    </PanelHint>
-  );
-}
-
-/**
- * The responses and what was asked. Where only one of them fits, the page scrolls as a whole, and
- * each response keeps the place where somebody stopped to read the other one.
- */
-function Comparison({ narrow, children }: { narrow: boolean; children: ReactNode }) {
-  const response = useFocus((f) => f.response);
-  const page = useRef<HTMLDivElement>(null);
-  const places = useRef(new Map<string, number>());
-  const shown = useRef(response);
-  useLayoutEffect(() => {
-    const element = page.current;
-    if (!element || !narrow || shown.current === response) return;
-    const start = element.querySelector<HTMLElement>("[data-part^='responses/']")!.offsetTop - 8;
-    const place = places.current.get(response) ?? Math.min(places.current.get("") ?? 0, start);
-    shown.current = response;
-    element.scrollTop = place;
-  }, [response, narrow]);
-  if (!narrow)
-    return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>;
-  return (
-    <div
-      ref={page}
-      data-scroll
-      className="relative min-h-0 flex-1 overflow-y-auto"
-      onScroll={(e) => {
-        places.current.set(shown.current, e.currentTarget.scrollTop);
-        places.current.set("", e.currentTarget.scrollTop);
-      }}
-    >
-      {children}
-    </div>
-  );
+function Asked({ onList, onTall }: { onList?: () => void; onTall?: (pixels: number) => void }) {
+  return <AnswerSheet blocks={useBlocks(onList)} onTall={onTall} />;
 }
 
 /** The labels on words, and the links between them. */
-function Marked({ flow, oneStep }: { flow: Flow; oneStep: boolean }) {
+function Marked({ flow }: { flow: Flow }) {
   const quote = useQuote();
-  // Where one step shows at a time, a chosen label brings its step.
-  const chosen = useEditor((s) => (s.selected.size === 1 ? [...s.selected][0] : undefined));
-  useEffect(() => {
-    const label = chosen && flow.session.state.labels.get(chosen);
-    if (!oneStep || !label || label.kind !== "span" || !label.data.target) return;
-    if (flow.partWith(label.data.target) === flow.part) return;
-    flow.goTo(label.data.target);
-    flow.session.select([label.id]);
-  }, [chosen, oneStep, flow]);
+  const small = useSmall();
   return (
     <>
       <Relations describe={quote} />
@@ -481,7 +319,7 @@ function Marked({ flow, oneStep }: { flow: Flow; oneStep: boolean }) {
           flow.session.select([label.id]);
         }}
         empty={
-          useSmall()
+          small
             ? "Nothing is marked yet. Tap a word in the plain text, then its class."
             : "Nothing is marked yet. Select words, or press the right arrow and choose a class with its number."
         }

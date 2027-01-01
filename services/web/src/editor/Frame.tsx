@@ -59,7 +59,7 @@ import {
   toastError,
 } from "@/ui";
 import { EditorActionsProvider, useEditorActions } from "./actions";
-import { useEditor, useMissing, useOutdated, useProblems, useSession } from "./context";
+import { useEditor, useMissing, useOutdated, useSession } from "./context";
 import { whyNoGrid } from "./grid/fit";
 import { forgetDone, JustDone, useDoneHere } from "./JustDone";
 import { About, AboutStrip } from "./panels/About";
@@ -107,8 +107,8 @@ interface Slots {
   peek?: number;
   /** What comes before submitting, in place of its button, such as ending a conversation. */
   first?: First;
-  /** Whether a question stands in the work, so that a phone does not open the panel for it. */
-  isInWork?: (question: string) => boolean;
+  /** The button that finishes the task stands below the last question, and not in the top bar. */
+  finishesInPanel?: boolean;
   children: ReactNode;
 }
 
@@ -194,6 +194,7 @@ function Wide({
   panel,
   bottom,
   first,
+  finishesInPanel,
   children,
   panelWidth,
   aside,
@@ -201,9 +202,15 @@ function Wide({
 }: Frame & { panelWidth: number }) {
   const readOnly = useEditor((s) => s.readOnly);
   const isRoomy = useMedia("(min-width: 1180px)");
+  const isBelow = finishesInPanel && !!panel;
   return (
     <>
-      <TopBar aside={aside} onAside={onAside} bar={bar} finish={<Finish first={first} />} />
+      <TopBar
+        aside={aside}
+        onAside={onAside}
+        bar={bar}
+        finish={isBelow ? null : <Finish first={first} />}
+      />
       <Banner aside={aside} />
       <div className="flex min-h-0 flex-1 gap-2.5 px-2.5 pb-2.5">
         <main className="flex min-w-0 flex-1 gap-2.5">
@@ -228,6 +235,11 @@ function Wide({
           <SidePanel width={panelWidth}>
             {!aside && <About />}
             {panel}
+            {isBelow && (
+              <div className="shrink-0">
+                <Finish wide first={first} />
+              </div>
+            )}
           </SidePanel>
         )}
       </div>
@@ -304,19 +316,7 @@ function useWriting(root: RefObject<HTMLElement | null>): Element | null {
 /** How far people pulled the panel up in each project. It stays so for the tasks that follow. */
 const pulled = new Map<string, SheetSize>();
 
-function Small({
-  tools,
-  bar,
-  panel,
-  bottom,
-  thumb,
-  peek,
-  isInWork,
-  first,
-  children,
-  aside,
-  onAside,
-}: Frame) {
+function Small({ tools, bar, panel, bottom, thumb, peek, first, children, aside, onAside }: Frame) {
   const readOnly = useEditor((s) => s.readOnly);
   const sideways = useMedia(SIDEWAYS);
   const { classes, questions } = useEditor((s) => s.workspace.label_schema);
@@ -345,11 +345,8 @@ function Small({
   }, [aside]);
   // What is missing when somebody submits is mostly in the sheet.
   const reminded = useEditor((s) => s.reminded);
-  const [missing] = useProblems();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when somebody submits, not when problems change
   useEffect(() => {
-    if (reminded && !(missing && isInWork?.(missing.field)))
-      setSize((now) => (now === "peek" ? "half" : now));
+    if (reminded) setSize((now) => (now === "peek" ? "half" : now));
   }, [reminded]);
   // While somebody writes, the room is for the field and for what they write about.
   const main = useRef<HTMLElement>(null);
@@ -597,7 +594,10 @@ function TopBar({
   onAside,
 }: {
   bar?: ReactNode;
-  /** On a phone it is at the lower edge instead, and what is used less is in a menu. */
+  /**
+   * Left out on a phone, where it is at the lower edge and what is used less is in a menu. null
+   * where it stands below the questions.
+   */
   finish?: ReactNode;
   aside: Aside | null;
   onAside: (which: Aside) => void;
@@ -613,6 +613,7 @@ function TopBar({
     canRedo: useEditor((s) => s.canRedo),
   };
   const isLost = useEditor((s) => s.save === "lost"); // where it stands now is said below
+  const isWide = finish !== undefined;
   const instructions = useInstructions();
   const isGold = useIsGold();
   const hasGrid =
@@ -670,7 +671,7 @@ function TopBar({
             />
           </>
         )}
-        {finish && (
+        {isWide && (
           <>
             {project.instructions && (
               <IconButton
@@ -701,12 +702,12 @@ function TopBar({
               </Button>
             }
             items={[
-              !finish && {
+              !isWide && {
                 label: aside === "comments" ? "Close the comments" : "Comments",
                 icon: MessageSquare,
                 onSelect: () => onAside("comments"),
               },
-              !finish &&
+              !isWide &&
                 !!project.instructions && {
                   label: "Instructions",
                   icon: BookOpen,
@@ -727,7 +728,7 @@ function TopBar({
               hasGrid && { label: "Answer many on one page", icon: Grid2x2, onSelect: openGrid },
             ]}
           />
-          {!finish && <Count of={comments} />}
+          {!isWide && <Count of={comments} />}
         </span>
         {finish}
       </div>

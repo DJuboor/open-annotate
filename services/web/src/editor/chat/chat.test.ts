@@ -2,10 +2,18 @@ import { describe, expect, it } from "vitest";
 import { comparedInWords, comparisons } from "@/lib/labels";
 import type { EditorSession } from "../session";
 import type { Question } from "../types";
-import { asShown, comparedIn, partsOf, readContent, resultOf, stepsOf, turned } from "./content";
+import {
+  asShown,
+  comparedIn,
+  needsList,
+  partsOf,
+  readContent,
+  resultOf,
+  stepsOf,
+  turned,
+} from "./content";
 import { difference } from "./diff";
 import { Flow, flagOf } from "./flow";
-import { isTrace } from "./lead";
 import { pieces } from "./markdown";
 import { scoreOf } from "./score";
 
@@ -68,13 +76,36 @@ describe("a long chat", () => {
     role: i % 2 ? "assistant" : "user",
     content: "And then?",
   }));
-  const about = (scope: string) => [{ id: "ok", type: "text", scope } as Question];
-  it("is read from top to bottom, unless its messages have questions or tools were called", () => {
-    const chat = readContent({ messages });
-    expect(isTrace(chat, about("item"))).toBe(false);
-    expect(isTrace(chat, about("message"))).toBe(true);
-    const run = readContent({ messages: [...messages, { role: "tool", content: "9:00" }] });
-    expect(isTrace(run, about("item"))).toBe(true);
+  it("has a list of its steps, unless they are short and read as one text", () => {
+    expect(needsList(readContent({ messages }))).toBe(false);
+    const called = { role: "tool", content: "9:00" };
+    expect(needsList(readContent({ messages: [...messages, called] }))).toBe(true);
+    expect(needsList(readContent({ messages: [...messages.slice(0, 3), called] }))).toBe(false);
+    const long = messages.map((m) => ({ ...m, content: "And then? ".repeat(90) }));
+    expect(needsList(readContent({ messages: long }))).toBe(true);
+  });
+});
+
+describe("what is asked about a chat", () => {
+  const of = (scope: string) => ({ id: scope, title: scope, type: "boolean", scope }) as Question;
+  const content = readContent({
+    messages: [{ role: "assistant", content: "Hello" }],
+    responses: [{ id: "a" }, { id: "b" }],
+    context: [{ text: "Rules" }],
+  });
+  const kinds = (...questions: Question[]) =>
+    partsOf(content, content.responses, questions)
+      .filter((p) => p.questions.length)
+      .map((p) => p.id);
+  it("comes in the order of the label schema, after the questions about messages", () => {
+    const [first, second] = ["responses/a", "responses/b"];
+    expect(kinds(of("item"), of("response"))).toEqual(["item", first, second]);
+    expect(kinds(of("response"), of("item"))).toEqual([first, second, "item"]);
+    expect(kinds(of("item"), of("context"), of("message"))).toEqual([
+      "messages/0",
+      "item",
+      "context/0",
+    ]);
   });
 });
 
@@ -183,11 +214,15 @@ describe("the way through the questions with the keys", () => {
       state.labels = new Map(state.labels).set(key, label);
     };
     const given = (key: string) => (state.labels.get(key) as { data: object } | undefined)?.data;
+    const answer = (id: string, value: unknown, target?: string) => {
+      const key = target ? `${id}@${target}` : id;
+      put(key, { ...given(key), value, target });
+    };
     const session = {
       state,
-      answer: (id: string, value: unknown, target?: string) => {
-        const key = target ? `${id}@${target}` : id;
-        put(key, { ...given(key), value, target });
+      answer,
+      answerAll: (id: string, value: unknown, targets: string[]) => {
+        for (const target of targets) answer(id, value, target);
       },
       explain: (id: string, note: string) => put(id, { ...given(id), note }),
     } as unknown as EditorSession;
@@ -280,22 +315,33 @@ describe("the way through the questions with the keys", () => {
     expect([asked(), write()]).toEqual(["neither", null]);
   });
 
-  it("leads from the first response to the second, where one shows at a time", () => {
+  it("gives the steps that are left the usual answer, and keeps the others", () => {
     const { flow, asked } = start(
-      [ask("good", "text", response), ask("better", "preference", { required: true })],
-      [],
-      ["a", "b"],
+      [ask("right", "boolean", { ...step, required: true }), ask("end", "text")],
+      say(4),
     );
-    const step = (by: 1 | -1) => {
-      flow.step(by, true);
-      return [flow.store.getState().response, asked()];
-    };
-    expect(asked()).toBe("better");
-    expect(step(1)).toEqual(["responses/b", "good@responses/b"]);
-    expect(step(1)).toEqual(["responses/b", "better"]);
-    expect(step(1), "there is nothing after it").toEqual(["responses/b", "better"]);
-    expect(step(-1)).toEqual(["responses/b", "good@responses/b"]);
-    expect(step(-1)).toEqual(["responses/a", "good@responses/a"]);
+    expect(flow.usual()).toMatchObject({ name: "Yes", isAll: true });
+    flow.press("2");
+    flow.answerRest();
+    const said = flow.parts.map((p) => flow.answers.get(`right@${p.id}`)?.value);
+    expect(said).toEqual([false, true, true, true, undefined]);
+    expect(asked()).toBe("end");
+    expect(flow.usual(), "nothing is left").toBeNull();
+  });
+
+  it("shows what is asked about a message that somebody scrolls to", () => {
+    const { flow, asked } = start(
+      [ask("right", "boolean", step), ask("end", "boolean", { required: true })],
+      say(3),
+    );
+    flow.look("messages/2");
+    expect(asked()).toBe("right@messages/2");
+    flow.goTo("item");
+    flow.look("messages/1");
+    expect([asked(), flow.store.getState().message], "the keys stay").toEqual([
+      "end",
+      "messages/1",
+    ]);
   });
 
   it("asks at once what an answer opens", () => {

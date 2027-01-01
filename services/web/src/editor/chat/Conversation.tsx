@@ -1,207 +1,205 @@
-/** One conversation to read from top to bottom, with the questions about a part next to it. */
-import { Fragment, type ReactNode, useMemo } from "react";
+/**
+ * What was said, on one page from top to bottom: a conversation, or everything that an agent did.
+ * What is asked about it stands on the sheet beside it, and what was answered stands here.
+ */
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { choicesOf } from "../panels/answerKeys";
-import type { Question } from "../types";
-import { Asks } from "./Asks";
+import { StateGlyph } from "@/ui";
 import { StepBody } from "./Body";
-import { openTopicOf, type Part, type Step, speakerOf, stepsOf, wordsOf } from "./content";
-import { useAnswers, useAtThumb, useChat, useFocus, useReveal } from "./context";
-import { flagOf } from "./flow";
+import {
+  openTopicOf,
+  type Part,
+  type Response,
+  type Step,
+  sizeOf,
+  speakerOf,
+  stepsOf,
+  wordsOf,
+} from "./content";
+import { useAnswers, useChat, useFocus, useReveal } from "./context";
+import { flagOf, isOpen } from "./flow";
 import { Opening } from "./Opening";
-import { ResponseBody, ScoreSoFar } from "./Responses";
+import { found } from "./others";
+import { useLook, useOpensAt } from "./page";
 import { ShortReference } from "./Sources";
 import { Speaker } from "./Speaker";
 
-export function Conversation({
-  width,
-  whole,
-  reference,
-}: {
-  width: number;
-  /** Ask about the whole conversation at its end, where no panel does. */
-  whole: boolean;
-  /** Show a short reference below the question, where no panel does. */
-  reference: boolean;
-}) {
-  const { content, order, flow, lead } = useChat();
+export function Conversation({ reference }: { reference: boolean }) {
+  const { content, order, flow } = useChat();
+  const page = useRef<HTMLDivElement>(null);
   const topic = openTopicOf(content);
-  const asking = flow.parts.some((p) => p.questions.length && /^(mess|resp)/.test(p.id));
-  const beside = asking && width >= 820;
-  const item = whole && flow.parts.find((p) => p.id === "item");
+  // Whoever comes back to a long one goes on where they were.
+  const [place] = useState(() => {
+    const { part } = flow.store.getState();
+    const isLater = flow.parts.find((p) => p.questions.length)?.id !== part;
+    return isLater && part !== "item" ? `[data-part="${CSS.escape(part)}"]` : null;
+  });
+  useOpensAt(page, place);
+  useLook(page, "message");
   return (
-    <div className="h-full overflow-y-auto" data-scroll>
-      <div
-        className={cn(
-          "mx-auto px-5 pt-6 pb-16 max-md:pt-14",
-          beside ? "max-w-[73rem]" : "max-w-[46rem]",
-          lead && "md:pl-11", // room for the numbers of the steps
-        )}
-      >
+    <div ref={page} className="h-full overflow-y-auto" data-scroll>
+      <div className="mx-auto max-w-[50rem] px-3 pt-4 pb-24 md:px-6">
         {topic && <Opening title={topic}>Nothing was said yet.</Opening>}
-        <Steps beside={beside} reference={reference} />
+        <Steps reference={reference} />
         {order.map((response) => (
-          <Row key={response.id} id={`responses/${response.id}`} beside={beside}>
-            <div className="mb-1 flex items-baseline gap-2.5">
-              <p className={NAME}>Response</p>
-              <ScoreSoFar part={flow.parts.find((p) => p.id === `responses/${response.id}`)!} />
-            </div>
+          <section
+            key={response.id}
+            data-part={`responses/${response.id}`}
+            className="px-2 py-4 md:px-3"
+          >
+            <p className={cn(NAME, "mb-1")}>Response</p>
             <ResponseBody response={response} />
-          </Row>
+          </section>
         ))}
-        {item && (
-          <Whole>
-            <Asks part={item} className="-mx-2.5" />
-          </Whole>
-        )}
       </div>
     </div>
   );
 }
 
-/** Everything that was said, each message with its questions. */
-export function Steps({ beside, reference }: { beside: boolean; reference: boolean }) {
-  const { content, lead } = useChat();
+const BATCH = 12; // messages that are drawn at once
+
+/** Everything that was said. Messages with questions have a number, which the sheet names as well. */
+export function Steps({ reference }: { reference: boolean }) {
+  const { content, flow } = useChat();
   const steps = useMemo(() => stepsOf(content.messages), [content]);
-  // Where the first answer is given, below which the question need not be repeated.
-  const asked = steps.findIndex((s) => s.message.role === "assistant");
-  const start = steps.find((s) => s.message.role === "user") ?? steps[0];
+  const numbered = flow.parts.some((p) => p.id.startsWith("messages/") && p.questions.length);
+  const goal = steps.find((s) => s.message.role === "user") ?? steps[0];
+  // The screens around the place where somebody starts come first, and keep nobody waiting.
+  const [start] = useState(() =>
+    steps.findIndex((s) => `messages/${s.index}` === flow.store.getState().message),
+  );
+  const [reach, setReach] = useState(BATCH);
+  useEffect(() => {
+    if (reach < steps.length) startTransition(() => setReach(reach + BATCH));
+  }, [reach, steps]);
+  return steps.map((step, i) => {
+    const before = steps[i - 1];
+    const row = {
+      step,
+      number: numbered ? i + 1 : undefined,
+      goesOn: !!before && speakerOf(before.message) === speakerOf(step.message),
+    };
+    const isDrawn = Math.abs(i - Math.max(start, 0)) < reach;
+    return (
+      <Row key={step.index} {...row}>
+        {isDrawn ? (
+          <>
+            <StepBody step={step} target={`messages/${step.index}`} />
+            {step === goal && <ShortReference inline={reference} className="mt-4" />}
+          </>
+        ) : (
+          <div style={{ height: Math.min(600, 24 + sizeOf(step) / 3) }} />
+        )}
+      </Row>
+    );
+  });
+}
+
+function Row({
+  step,
+  number,
+  goesOn,
+  children,
+}: {
+  step: Step;
+  /** Which step it is, where something is asked about the steps. */
+  number?: number;
+  /** The same one spoke before, so the name is known. */
+  goesOn: boolean;
+  children: React.ReactNode;
+}) {
+  const { flow } = useChat();
+  const id = `messages/${step.index}`;
+  const part = flow.parts.find((p) => p.id === id)!;
+  const asks = part.questions.length > 0;
+  const isAt = useFocus((f) => asks && f.message === id);
+  const isBad = useAnswers((a) => !!flagOf(part, a));
+  const end = useAnswers(() => flow.endBefore(part)?.id);
+  const ref = useReveal<HTMLElement>(
+    useFocus((f) => f.part === id),
+    "start",
+  );
+  const isPerson = step.message.role === "user";
   return (
     <>
-      {lead && beside && <LeadQuestion question={lead} />}
-      {steps.map((step, i) => (
-        <Fragment key={step.index}>
-          {lead && !beside && i === asked && <LeadWords question={lead} className="mt-7" />}
-          <Row
-            id={`messages/${step.index}`}
-            beside={beside}
-            lead={lead}
-            number={lead ? i + 1 : undefined}
-          >
-            <StepRow
-              step={step}
-              goesOn={
-                (!!lead && step.message.role === "assistant") ||
-                (steps[i - 1] && speakerOf(steps[i - 1]!.message) === speakerOf(step.message))
-              }
-            />
-            {step === start && <ShortReference inline={reference} className="mt-4" />}
-          </Row>
-        </Fragment>
-      ))}
+      {end && <EndsHere after={end} part={part} />}
+      <section
+        ref={ref}
+        data-part={id}
+        data-asked={asks || undefined}
+        aria-current={isAt || undefined}
+        onClickCapture={() => asks && flow.touch(id)}
+        className={cn(
+          "relative scroll-mt-3 rounded-md px-2 py-3 transition-colors duration-200 md:px-3",
+          number !== undefined && "md:pl-12",
+          isAt && "bg-sunken",
+          end && "text-ink-2",
+        )}
+      >
+        <header
+          className={cn(
+            "flex min-h-5 items-center gap-2",
+            goesOn && number !== undefined ? "md:-mb-5 md:justify-end" : goesOn ? "hidden" : "mb-1",
+            isPerson && "md:justify-end",
+          )}
+        >
+          {number !== undefined && (
+            <span
+              className={cn(
+                "num grid h-5.5 min-w-7 place-items-center rounded-[7px] px-1 text-caption transition-colors md:absolute md:top-3 md:left-3",
+                isAt
+                  ? "bg-ink font-[640] text-canvas"
+                  : isBad
+                    ? "bg-bad-soft font-[580] text-bad"
+                    : "text-ink-3",
+              )}
+            >
+              {number}
+            </span>
+          )}
+          <p className={cn(NAME, "min-w-0", goesOn && "md:sr-only")}>
+            <Speaker message={step.message} />
+          </p>
+          {asks && <Outcome part={part} isNamed={!goesOn} />}
+        </header>
+        {isPerson ? <Bubble step={step}>{children}</Bubble> : children}
+      </section>
     </>
   );
 }
 
-/** The words of the question about every message. They stay in view above its buttons. */
-function LeadQuestion({ question }: { question: Question }) {
-  return (
-    <div className="pointer-events-none sticky top-0 z-10 grid h-0 grid-cols-[minmax(0,44rem)_minmax(18rem,1fr)] gap-8 text-small">
-      <span />
-      <LeadWords question={question} className="-mt-6 h-fit bg-canvas px-2.5 pt-5 pb-3" />
-    </div>
-  );
-}
-
-function LeadWords({ question, className }: { question: Question; className?: string }) {
-  return (
-    <div className={className}>
-      <p className="text-pretty font-[560] leading-snug">{question.title}</p>
-      {question.help && (
-        <p className="mt-0.5 text-pretty text-caption text-ink-3">{question.help}</p>
-      )}
-    </div>
-  );
-}
-
-/** The questions about everything come last, once everything was read. */
-function Whole({ children }: { children: ReactNode }) {
-  const { flow } = useChat();
-  const ref = useReveal<HTMLElement>(
-    useFocus((f) => f.part === "item"),
-    "start",
-  );
-  return (
-    <section ref={ref} data-part="item" onClickCapture={() => flow.touch("item")} className="pt-10">
-      <h2 className="mb-2 font-[620] text-heading">The whole conversation</h2>
-      {children}
-    </section>
-  );
-}
-
-function Row({
-  id,
-  beside,
-  lead,
-  number,
-  children,
+/** What was found in a part, or a check below its number once everything about it is answered. */
+function Outcome({
+  part,
+  isNamed,
 }: {
-  id: string;
-  beside: boolean;
-  lead?: Question | null;
-  /** Which step it is, where the steps are short and close to each other. */
-  number?: number;
-  children: ReactNode;
+  part: Part;
+  /** Who speaks has a line above the text, with room for words. */
+  isNamed: boolean;
 }) {
   const { flow } = useChat();
-  const part = flow.parts.find((p) => p.id === id)!;
-  const active = useFocus((f) => f.part === id);
-  const atThumb = !!useAtThumb(); // then what was answered stands here, and no buttons
-  const asks = part.questions.length > 0;
-  const end = useAnswers(() => flow.endBefore(part)?.id);
-  const answered = useAnswers((a) => (lead ? a.get(`${lead.id}@${id}`)?.value : undefined));
-  const flagged = useAnswers((a) => !!lead && flagOf(part, a)?.asked.question === lead);
-  const ref = useReveal<HTMLElement>(active, "start");
+  const words = useAnswers((a) => found(part, a).join(", "));
+  const isBad = useAnswers((a) => !!flagOf(part, a));
+  const isDone = useAnswers(
+    (a) =>
+      part.questions.some((x) => a.has(x.key)) &&
+      !flow.asks(part).some((x) => x.question.required && isOpen(x, a)),
+  );
+  if (!words)
+    return isDone ? (
+      <StateGlyph state="done" className="ml-auto md:absolute md:top-10 md:left-4.5" />
+    ) : null;
   return (
-    <section
-      ref={ref}
-      data-part={id}
-      onClickCapture={() => (id.startsWith("responses/") ? flow.read(id) : flow.touch(id))}
+    <span
       className={cn(
-        "relative first:pt-0",
-        lead && asks ? "pt-3" : "pt-7",
-        beside && "grid grid-cols-[minmax(0,44rem)_minmax(18rem,1fr)] gap-x-8",
+        "ml-auto max-w-[70%] truncate rounded-full px-2 font-[580] text-caption",
+        isBad ? "bg-bad-soft text-bad" : "bg-pressed text-ink",
+        !isNamed && "md:hidden",
       )}
+      title={words}
     >
-      {end && <EndsHere after={end} part={part} />}
-      <div
-        className={cn(
-          "relative min-w-0 self-start transition-colors",
-          lead && asks && "-mx-3 rounded-md px-3 py-1.5",
-          active && atThumb && "bg-accent-soft/60",
-          flagged && "bg-bad-soft",
-        )}
-      >
-        {number !== undefined && (
-          <span
-            className={cn(
-              "num absolute -left-6 w-5 text-right text-caption text-ink-3 max-md:hidden",
-              asks ? "top-2.5" : "top-7.5",
-            )}
-          >
-            {number}
-          </span>
-        )}
-        <div className={cn(end && "text-ink-2")}>{children}</div>
-        {atThumb && lead && answered !== undefined && (
-          <p className="mt-1 flex justify-end font-[600] text-caption">
-            <span className={cn(flagged ? "text-bad" : "text-accent-ink")}>
-              {choicesOf(lead).find((c) => c.value === answered)?.name}
-            </span>
-          </p>
-        )}
-      </div>
-      {asks && !(end && lead) && (
-        <div className={cn(!beside && "-mx-2.5 mt-2")}>
-          <Asks
-            part={part}
-            lead={lead}
-            only={atThumb ? (a) => a.question !== lead : undefined}
-            className={cn(beside && "sticky top-14 max-h-[calc(100dvh-6rem)] overflow-y-auto")}
-          />
-        </div>
-      )}
-    </section>
+      {words}
+    </span>
   );
 }
 
@@ -211,7 +209,7 @@ function EndsHere({ after, part }: { after: string; part: Part }) {
   const last = flow.parts.find((p) => p.id === after)!;
   if (flow.parts[flow.parts.indexOf(part) - 1] !== last) return null;
   return (
-    <div className="col-span-full mt-3 mb-5 flex items-center gap-3 text-caption text-ink-2">
+    <div className="my-4 flex items-center gap-3 text-caption text-ink-2">
       <span className="h-px flex-1 bg-line-2" />
       {last.name} ends it. What follows needs no answer.
       <span className="h-px flex-1 bg-line-2" />
@@ -222,46 +220,48 @@ function EndsHere({ after, part }: { after: string; part: Part }) {
 const NAME = "font-[560] text-caption text-ink-3";
 const LONG = 280; // characters that fill the lines of a bubble
 
-/** A step with the name of who speaks. What people wrote stands at the right, in a bubble. */
-export function StepRow({
-  step,
-  plain,
-  goesOn,
-}: {
-  step: Step;
-  plain?: boolean;
-  /** The same one spoke before, so the name is known. */
-  goesOn?: boolean;
-}) {
-  const target = `messages/${step.index}`;
+/** What people wrote stands at the right. */
+function Bubble({ step, children }: { step: Step; children: React.ReactNode }) {
   const { message } = step;
-  if (plain) return <StepBody step={step} target={target} />;
-  const name = (
-    <p className={cn("mb-1", goesOn ? "sr-only" : NAME)}>
-      <Speaker message={message} />
-    </p>
-  );
-  if (message.role === "user") {
-    return (
-      <div
-        className={cn(
-          "ml-auto max-w-[88%]",
-          wordsOf(message).length < LONG && Array.isArray(message.content) === false
-            ? "w-fit"
-            : "w-full",
-        )}
-      >
-        <div className="flex justify-end">{name}</div>
-        <div className="rounded-lg rounded-tr-xs bg-ground px-4 py-2.5">
-          <StepBody step={step} target={target} />
-        </div>
-      </div>
-    );
-  }
+  const isShort = wordsOf(message).length < LONG && !Array.isArray(message.content);
   return (
-    <>
-      {name}
-      <StepBody step={step} target={target} />
-    </>
+    <div
+      className={cn(
+        "ml-auto max-w-[88%] rounded-lg rounded-tr-xs bg-ground px-4 py-2.5",
+        isShort ? "w-fit" : "w-full",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A step with the name of who speaks, where nothing is asked about it. */
+export function StepRow({ step, target }: { step: Step; target?: string }) {
+  const body = <StepBody step={step} target={target} />;
+  const isPerson = step.message.role === "user";
+  return (
+    <div>
+      <p className={cn(NAME, "mb-1 flex", isPerson && "justify-end")}>
+        <Speaker message={step.message} />
+      </p>
+      {isPerson ? <Bubble step={step}>{body}</Bubble> : body}
+    </div>
+  );
+}
+
+export function ResponseBody({ response }: { response: Response }) {
+  const steps = useMemo(
+    () => stepsOf(response.messages ?? [{ role: "assistant", content: response.content }]),
+    [response],
+  );
+  if (!response.messages?.length)
+    return <StepBody step={steps[0]!} target={`responses/${response.id}`} />;
+  return (
+    <div className="space-y-6">
+      {steps.map((step) => (
+        <StepRow key={step.index} step={step} />
+      ))}
+    </div>
   );
 }

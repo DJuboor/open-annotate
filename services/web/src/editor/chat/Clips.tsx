@@ -1,6 +1,6 @@
 /**
  * Videos to compare: next to each other or one above the other, whichever shows them larger, and
- * played as one. What they should show stands above them, and the questions below.
+ * played as one. What they should show stands above them.
  */
 import {
   ChevronDown,
@@ -19,10 +19,9 @@ import { clock } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton, Menu, Tooltip } from "@/ui";
 import { Divider } from "../Frame";
-import { Asks } from "./Asks";
+import { Steps } from "./Conversation";
 import { type Clip, letter, plainText } from "./content";
 import { useChat, useFocus } from "./context";
-import { Prompt } from "./Responses";
 import { arrange, type Playing, SPEEDS, type Together } from "./together";
 
 const GAP = 12;
@@ -43,10 +42,6 @@ export function Clips({
   narrow: boolean;
   reference: boolean;
 }) {
-  const { flow } = useChat();
-  const asked = clips.some(
-    ({ id }) => flow.parts.find((p) => p.id === `responses/${id}`)?.questions.length,
-  );
   const alone = usePlaying(together, (s) => s.alone);
   const ratios = usePlaying(together, (s) => s.ratios);
   const [room, ref] = useRoom();
@@ -58,7 +53,7 @@ export function Clips({
   );
   return (
     <>
-      <Words room={room.width} narrow={narrow} reference={reference} />
+      <Words narrow={narrow} reference={reference} />
       <div
         ref={ref}
         className={cn("relative flex-1", narrow ? "mx-2 min-h-40" : "mx-5 mt-1 min-h-60")}
@@ -81,31 +76,8 @@ export function Clips({
         </div>
       </div>
       {!narrow && <ClipBar clips={clips} together={together} />}
-      {!narrow && asked && (
-        <div
-          className="grid shrink-0 divide-x border-t"
-          style={{ gridTemplateColumns: `repeat(${clips.length}, minmax(0, 1fr))` }}
-        >
-          <ClipAsks clips={clips} />
-        </div>
-      )}
     </>
   );
-}
-
-/** The questions about each video by itself. */
-export function ClipAsks({ clips }: { clips: Clip[] }) {
-  const { flow } = useChat();
-  return clips.map(({ id }, i) => {
-    const part = flow.parts.find((p) => p.id === `responses/${id}`);
-    if (!part?.questions.length) return null;
-    return (
-      <section key={id} aria-label={`Video ${letter(i)}`} className="min-w-0 px-2.5 py-2">
-        <h3 className="px-2.5 font-[640] text-ink-2">{letter(i)}</h3>
-        <Asks part={part} />
-      </section>
-    );
-  });
 }
 
 function useRoom(): [{ width: number; height: number }, (element: HTMLElement | null) => void] {
@@ -122,16 +94,18 @@ function useRoom(): [{ width: number; height: number }, (element: HTMLElement | 
   return [room, ref];
 }
 
-/** What the videos should show. A longer conversation is folded like in other comparisons. */
-function Words({ room, narrow, reference }: { room: number; narrow: boolean; reference: boolean }) {
+/** What the videos should show. */
+function Words({ narrow, reference }: { narrow: boolean; reference: boolean }) {
   const { content } = useChat();
   const { messages } = content;
   const text = messages.length === 1 ? plainText(messages[0]!.content) : null;
   if (!messages.length) return null;
   if (!text || content.reference)
     return (
-      <div className={cn("flex shrink-0 flex-col", !narrow && "max-h-[36%]")}>
-        <Prompt width={room} narrow={narrow} reference={reference} />
+      <div data-scroll className="max-h-[36%] shrink-0 overflow-y-auto border-b px-3">
+        <div className="mx-auto max-w-[50rem]">
+          <Steps reference={reference} />
+        </div>
       </div>
     );
   return (

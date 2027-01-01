@@ -280,7 +280,7 @@ test("a rubric is graded with the keyboard, and shows the points that its answer
   const sum = (weights: number[]) => weights.reduce((a, b) => a + b, 0);
   const reached = sum(criteria.map((q, i) => (answers[i] ? q.weight! : 0)));
   const possible = sum(criteria.map((q) => Math.max(q.weight!, 0)));
-  const points = `${reached} of ${possible} points`.replace("-", "−");
+  const points = `Points${reached} of ${possible}`.replace("-", "−");
   await expect(page.getByText(points, { exact: true })).toBeVisible();
 });
 

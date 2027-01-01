@@ -31,10 +31,15 @@ const LETTERS = [..."abcdefghijklmnopqrstuvwxyz"];
 
 const MEANINGS = "oa-meanings";
 const useMeanings = create<{ on: boolean | null }>()(() => ({ on: null }));
-const areMeant = (on: boolean | null) => on ?? localStorage.getItem(MEANINGS) === "1";
 function setMeanings(on: boolean): void {
   localStorage.setItem(MEANINGS, on ? "1" : "0");
   useMeanings.setState({ on });
+}
+/** Whether what these options mean is in sight, as somebody chose last, and how to change that. */
+export function useMeant(options: Option[] = []): [boolean, (on: boolean) => void] {
+  const on = useMeanings((s) => s.on);
+  const isKnown = options.some((o) => o.description);
+  return [isKnown && (on ?? localStorage.getItem(MEANINGS) === "1"), setMeanings];
 }
 
 const CHOICE = cn(
@@ -181,9 +186,8 @@ function Buttons({
   votes,
   digits = false,
 }: ChoicesProps & { digits?: boolean }) {
-  const kept = useMeanings((s) => s.on);
+  const [isRow, setMeant] = useMeant(options);
   const explained = options.some((o) => o.description);
-  const isRow = explained && areMeant(kept);
   const button = (option: Option) => {
     const digit = active !== undefined && digits ? digitOf(options.indexOf(option)) : undefined;
     const pressed = chosen.includes(option.id);
@@ -242,7 +246,7 @@ function Buttons({
         <button
           type="button"
           aria-pressed={isRow}
-          onClick={() => setMeanings(!isRow)}
+          onClick={() => setMeant(!isRow)}
           className="ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 font-[540] text-caption text-ink-3 transition-colors hover:text-ink pointer-coarse:min-h-11"
         >
           <BookOpenText className="size-3.5" aria-hidden />

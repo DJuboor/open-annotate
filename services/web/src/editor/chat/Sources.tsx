@@ -1,11 +1,12 @@
 /** The documents and the reference that belong to a conversation, to read beside it. */
 import { ExternalLink } from "lucide-react";
+import { useRef } from "react";
 import { cn } from "@/lib/cn";
-import { Asks } from "./Asks";
 import { Reading } from "./Body";
 import { isShort, type Source } from "./content";
 import { useChat, useFocus, useReveal } from "./context";
-import { Answered } from "./Responses";
+import { useLook } from "./page";
+import { Answered } from "./ReadingBar";
 
 /**
  * A reference of a line or two, next to what was asked: at the top of the panel, where it stays in
@@ -25,7 +26,9 @@ export function ShortReference({ inline, className }: { inline: boolean; classNa
 export function Sources({ className }: { className?: string }) {
   const { content, flow } = useChat();
   const { context, reference } = content;
-  const focused = useFocus((f) => f.part);
+  const at = useFocus((f) => f.document);
+  const page = useRef<HTMLDivElement>(null);
+  useLook(page, "document");
   return (
     <aside className={cn("flex min-h-0 flex-col bg-surface", className)} aria-label="Documents">
       {context.length > 1 && (
@@ -35,7 +38,7 @@ export function Sources({ className }: { className?: string }) {
               key={i}
               type="button"
               title={source.title ?? undefined}
-              aria-current={focused === `context/${i}` || undefined}
+              aria-current={at === `context/${i}` || undefined}
               onClick={() => flow.goTo(`context/${i}`)}
               className="num flex h-7 min-w-9 items-center justify-center gap-1.5 rounded-sm px-2 text-ink-2 hover:bg-hover aria-[current]:bg-pressed aria-[current]:text-ink"
             >
@@ -45,7 +48,7 @@ export function Sources({ className }: { className?: string }) {
           ))}
         </nav>
       )}
-      <div className="min-h-0 flex-1 divide-y overflow-y-auto" data-scroll>
+      <div ref={page} className="min-h-0 flex-1 divide-y overflow-y-auto" data-scroll>
         {reference && (
           <section className="px-4 py-4">
             <h2 className="mb-1.5 font-medium text-ink-2">Reference answer</h2>
@@ -69,7 +72,13 @@ function Document({ source, index }: { source: Source; index: number }) {
     "start",
   );
   return (
-    <section ref={ref} data-part={id} onClickCapture={() => flow.read(id)} className="px-4 py-4">
+    <section
+      ref={ref}
+      data-part={id}
+      data-asked={part.questions.length > 0 || undefined}
+      onClickCapture={() => flow.read(id)}
+      className="px-4 py-4"
+    >
       <h2 className="mb-1.5 flex items-start gap-2 font-medium">
         <span className="num text-ink-3">{index + 1}</span>
         <span className="min-w-0 flex-1 text-pretty">
@@ -89,7 +98,6 @@ function Document({ source, index }: { source: Source; index: number }) {
         )}
       </h2>
       <Reading text={source.text} target={id} />
-      <Asks part={part} className="mt-3 rounded-md border p-1" />
     </section>
   );
 }

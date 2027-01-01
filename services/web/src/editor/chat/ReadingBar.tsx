@@ -1,6 +1,6 @@
 /**
- * What the thumb works with in a chat on a phone: which text shows, the way from step to step,
- * and how the text looks. It stays in view, so reading and judging need no scrolling back.
+ * What shows and how it looks: which text, where only one fits, the way from step to step on a
+ * phone, where it lies below the thumb, and the looks of the text.
  */
 import {
   AArrowDown,
@@ -9,19 +9,18 @@ import {
   ChevronDown,
   ChevronUp,
   GitCompareArrows,
+  List,
   ListChecks,
   Pilcrow,
+  UnfoldVertical,
 } from "lucide-react";
-import { useEffect } from "react";
-import { Button, IconButton, Menu, Segmented } from "@/ui";
-import { useEditor } from "../context";
-import { choicesOf } from "../panels/answerKeys";
-import { ChoiceButton } from "../panels/fields";
+import { useShortcuts } from "@/lib/shortcuts";
+import { Button, IconButton, Menu, Segmented, StateGlyph } from "@/ui";
 import { canChangeSize, useTextSize } from "../text/marking";
+import { setWhole, useWhole } from "./Body";
 import { documentsIn, letter } from "./content";
-import { useAnswers, useAtThumb, useChat, useFocus } from "./context";
+import { useAnswers, useChat, useFocus } from "./context";
 import { isOpen } from "./flow";
-import { Answered } from "./Responses";
 
 const DOCUMENTS = "documents";
 
@@ -63,131 +62,141 @@ export function TextSwitch({ className }: { className?: string }) {
   );
 }
 
-export function ReadingBar({
-  steps,
-  comparing,
-  onComparing,
-  onFormatted,
-  onJudge,
-}: {
-  /** There is something to go through, one after the other. */
-  steps: boolean;
+/** Whether everything about a part has an answer. */
+export function Answered({ part }: { part: string }) {
+  const { flow } = useChat();
+  const found = flow.parts.find((p) => p.id === part);
+  const open = useAnswers((a) => !!found && flow.asks(found).some((x) => isOpen(x, a)));
+  return found?.questions.length ? <StateGlyph state={open ? "todo" : "done"} /> : null;
+}
+
+export interface Looks {
+  onFormatted: () => void;
   /** Whether words that differ are marked. Nothing where there is nothing to compare. */
   comparing?: boolean;
-  onComparing: () => void;
-  onFormatted: () => void;
-  /** The questions about everything are next: they are in the panel. */
-  onJudge: () => void;
-}) {
-  const { flow, formatted } = useChat();
+  onComparing?: () => void;
+}
+
+/** How the text looks. It is set once and stays so, so it needs no buttons of its own. */
+export function TextMenu({
+  onFormatted,
+  comparing,
+  onComparing = () => {},
+  side,
+}: Looks & { side?: "top" | "bottom" }) {
+  const { formatted } = useChat();
   const { size, change } = useTextSize();
-  const judge = useFocus((f) => (f.part === "item" ? f.move : 0));
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only when somebody got there
-  useEffect(() => {
-    if (judge) onJudge();
-  }, [judge]);
-  const [open, all] = useAnswers((a) => {
-    const applying = flow.parts.flatMap((p) => flow.asks(p));
-    const required = applying.filter((x) => x.question.required);
-    const asks = required.length ? required : applying;
-    return `${asks.filter((x) => isOpen(x, a)).length} ${asks.length}`;
-  }).split(" ");
-  const grading = useGrading();
+  const whole = useWhole((s) => s.on);
+  const other = formatted ? "Show every character" : "Show formatted text";
+  useShortcuts([
+    { keys: "-", label: "Smaller text", group: "Reading", run: () => change(-1) },
+    { keys: ["+", "="], label: "Larger text", group: "Reading", run: () => change(1) },
+    { keys: "f", label: other, group: "Reading", run: onFormatted },
+  ]);
+  useShortcuts(
+    [{ keys: "d", label: "Mark words that differ", group: "Reading", run: onComparing }],
+    comparing !== undefined,
+  );
   return (
-    <div className="flex h-15 shrink-0 items-center gap-1.5 px-3 text-ink-2">
-      {!grading && <TextSwitch className="flex-1 [&>button]:pointer-coarse:h-10" />}
-      {grading && (
-        <>
-          <IconButton
-            icon={ChevronUp}
-            label="Previous step"
-            size="md"
-            onClick={() => flow.step(-1)}
-          />
-          <IconButton icon={ChevronDown} label="Next step" size="md" onClick={() => flow.step(1)} />
-          {grading}
-        </>
-      )}
-      {steps && !grading && (
-        <>
-          <IconButton
-            icon={ChevronUp}
-            label="Previous part"
-            size="md"
-            onClick={() => flow.step(-1)}
-          />
-          <IconButton icon={ChevronDown} label="Next part" size="md" onClick={() => flow.step(1)} />
-          <span className="num flex-1 whitespace-nowrap px-1 text-caption">
-            {Number(all) > 0 && `${Number(all) - Number(open)} of ${all} answered`}
-          </span>
-          {Number(open) > 0 && (
-            <IconButton
-              icon={ListChecks}
-              label="Next open question"
-              size="md"
-              onClick={() => flow.nextOpen()}
-            />
-          )}
-        </>
-      )}
-      <Menu
-        side="top"
-        trigger={
-          <Button variant="ghost" size="sm" aria-label="How the text looks" className="w-11 px-0">
-            <ALargeSmall aria-hidden />
-          </Button>
-        }
-        items={[
-          {
-            label: "Larger text",
-            icon: AArrowUp,
-            disabled: !canChangeSize(size, 1),
-            onSelect: () => change(1),
-          },
-          {
-            label: "Smaller text",
-            icon: AArrowDown,
-            disabled: !canChangeSize(size, -1),
-            onSelect: () => change(-1),
-          },
-          {
-            label: formatted ? "Show every character" : "Show formatted text",
-            icon: Pilcrow,
-            onSelect: onFormatted,
-          },
-          comparing !== undefined && {
-            label: comparing ? "Stop marking words that differ" : "Mark words that differ",
-            icon: GitCompareArrows,
-            onSelect: onComparing,
-          },
-        ]}
+    <Menu
+      side={side}
+      trigger={
+        <Button variant="ghost" size="sm" aria-label="How the text looks" className="w-9 px-0">
+          <ALargeSmall aria-hidden />
+        </Button>
+      }
+      items={[
+        {
+          label: "Larger text",
+          icon: AArrowUp,
+          keys: "+",
+          disabled: !canChangeSize(size, 1),
+          onSelect: () => change(1),
+        },
+        {
+          label: "Smaller text",
+          icon: AArrowDown,
+          keys: "-",
+          disabled: !canChangeSize(size, -1),
+          onSelect: () => change(-1),
+        },
+        {
+          label: other,
+          icon: Pilcrow,
+          keys: "f",
+          onSelect: onFormatted,
+        },
+        {
+          label: whole ? "Cut long results" : "Show long results in full",
+          icon: UnfoldVertical,
+          onSelect: () => setWhole(!whole),
+        },
+        comparing !== undefined && {
+          label: comparing ? "Stop marking words that differ" : "Mark words that differ",
+          icon: GitCompareArrows,
+          keys: "d",
+          onSelect: onComparing,
+        },
+      ]}
+    />
+  );
+}
+
+export function ReadingBar({
+  steps,
+  onList,
+  ...looks
+}: Looks & {
+  /** There is something to go through, one after the other. */
+  steps: boolean;
+  /** Opens the list of all steps, where there are many. */
+  onList?: () => void;
+}) {
+  const { flow, order, content } = useChat();
+  const isOne = order.length < 2 && !documentsIn(content);
+  const open = useAnswers((a) => {
+    const asks = flow.parts.flatMap((p) => flow.asks(p));
+    return asks.some((x) => x.question.required && isOpen(x, a));
+  });
+  return (
+    <div className="flex h-13 shrink-0 items-center gap-0.5 px-2 text-ink-2">
+      <TextSwitch className="mr-1 min-w-0 flex-1 [&>button]:pointer-coarse:h-10" />
+      {steps && <Step onList={onList} />}
+      {isOne && !steps && <span className="flex-1" />}
+      <IconButton
+        icon={ListChecks}
+        label="Next open question"
+        size="md"
+        disabled={!open}
+        onClick={() => flow.nextOpen()}
       />
+      <TextMenu {...looks} side="top" />
     </div>
   );
 }
 
-/** The buttons of the question about every message, always at the same place below the thumb. */
-function useGrading(): React.ReactNode {
+/** Which step the questions below are about, and the way to the others. */
+function Step({ onList }: { onList?: () => void }) {
   const { flow } = useChat();
-  const readOnly = useEditor((s) => s.readOnly);
-  const lead = useAtThumb();
-  const at = useFocus((f) => f.part);
-  const asked = flow.parts.find((p) => p.id === at)?.questions.find((a) => a.question === lead);
-  const value = useAnswers((a) => asked && a.get(asked.key)?.value);
-  const ended = useAnswers(() => !!flow.endBefore(flow.part!));
-  if (!lead || !asked || readOnly || ended) return null;
+  const all = flow.parts.filter((p) => p.id.startsWith("messages/"));
+  const at = useFocus((f) => all.findIndex((p) => p.id === f.message));
+  const name = (
+    <span className="num truncate">
+      <span className="font-[620] text-ink">{all[Math.max(at, 0)]?.name}</span> of {all.length}
+    </span>
+  );
   return (
-    <fieldset aria-label={lead.title} data-ask={asked.key} className="flex flex-1 gap-1">
-      {choicesOf(lead).map((c) => (
-        <ChoiceButton
-          key={c.name}
-          pressed={value === c.value}
-          onClick={() => flow.answer(asked, value === c.value ? null : c.value)}
-          className="num h-11 flex-1 justify-center px-1 text-body pointer-coarse:px-1"
-        >
-          {c.name}
-        </ChoiceButton>
-      ))}
-    </fieldset>
+    <>
+      {onList ? (
+        <Button variant="ghost" icon={List} onClick={onList} className="min-w-0 px-2">
+          {name}
+        </Button>
+      ) : (
+        <span className="min-w-0 truncate px-2">{name}</span>
+      )}
+      <span className="flex-1" />
+      <IconButton icon={ChevronUp} label="Previous step" size="md" onClick={() => flow.step(-1)} />
+      <IconButton icon={ChevronDown} label="Next step" size="md" onClick={() => flow.step(1)} />
+    </>
   );
 }

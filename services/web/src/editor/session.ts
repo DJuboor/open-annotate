@@ -458,6 +458,26 @@ export class EditorSession {
     }
   }
 
+  /** Gives the same answer about several parts that have none, as one step to undo. */
+  answerAll(question: string, value: unknown, targets: string[]): void {
+    this.change((draft) => {
+      for (const target of targets) {
+        const id = newId();
+        this.added.add(id);
+        draft.put({
+          id,
+          class_id: question,
+          kind: "answer",
+          data: { value, target },
+          attributes: {},
+          source: "human",
+          confidence: null,
+          edited: false,
+        } as Label);
+      }
+    });
+  }
+
   private asksWhy(question: string): boolean {
     const { questions } = this.state.workspace.label_schema;
     return !!questions?.find((q) => q.id === question)?.explain;

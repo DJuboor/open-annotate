@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { create } from "zustand";
 import { cn } from "@/lib/cn";
 import { bytes, count } from "@/lib/format";
 import { Markdown, TextButton } from "@/ui";
@@ -125,28 +126,26 @@ export function Different({ text, ranges }: { text: string; ranges: Range[] }) {
   );
 }
 
+const PROMPT = 132; // pixels: five lines
+
 /** One message with its tool calls, and what the tools answered. */
-export function StepBody({
-  step,
-  target,
-  alone,
-}: {
-  step: Step;
-  target?: string;
-  /** Nothing else is on the page, so what a tool answered need not be cut. */
-  alone?: boolean;
-}) {
+export function StepBody({ step, target }: { step: Step; target?: string }) {
   const { message, results } = step;
   const calls = message.tool_calls ?? [];
   const used = new Set<number>();
   return (
     <div translate="no" className="space-y-3">
       {message.role === "system" || message.role === "developer" ? (
-        <Folded text={wordsOf(message)}>
+        // It is the same for many tasks, so its first lines are enough to know it.
+        <Clamp
+          tall={PROMPT}
+          target={target}
+          more={`Show all ${count(wordsOf(message).length)} characters`}
+        >
           <Content content={message.content} target={target} />
-        </Folded>
+        </Clamp>
       ) : message.role === "tool" ? (
-        <Result text={wordsOf(message)} content={message.content} target={target} whole={alone} />
+        <Result text={wordsOf(message)} content={message.content} target={target} />
       ) : (
         (message.content?.length || !calls.length) && (
           <Content content={message.content} target={target} />
@@ -224,35 +223,6 @@ function PieceView({ piece }: { piece: Piece }) {
   return <Json value={piece} />;
 }
 
-/** The first line of something that is rarely read, to open when it is needed. */
-function Folded({ text, children }: { text: string; children: ReactNode }) {
-  const short = text.length < 160 && !text.includes("\n");
-  const [open, setOpen] = useState(short);
-  if (short) return children;
-  return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="flex w-full min-w-0 items-center gap-1.5 rounded-xs text-left text-ink-2 hover:text-ink pointer-coarse:min-h-11"
-      >
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 text-ink-3 transition-transform", open && "rotate-90")}
-        />
-        <span className="min-w-0 flex-1 truncate">
-          {open ? "Fold" : text.trim().split("\n", 1)[0]}
-        </span>
-        <span className="num shrink-0 text-caption text-ink-3">
-          {count(text.length)} characters
-        </span>
-      </button>
-      {open && <div className="mt-2">{children}</div>}
-    </div>
-  );
-}
-
 /** A tool call: which tool, what it was given, and what came back. What is long is cut. */
 function Call({ call, children }: { call: ToolCall; children: ReactNode }) {
   const { formatted } = useChat();
@@ -289,14 +259,11 @@ function Result({
   text,
   content,
   target,
-  whole = false,
 }: {
   text: string;
   content?: Message["content"];
   /** Where words of it can be marked. */
   target?: string;
-  /** Show all of it from the start. */
-  whole?: boolean;
 }) {
   const { formatted, marking } = useChat();
   const json = useMemo(() => (formatted ? asJson(text) : null), [formatted, text]);
@@ -309,15 +276,15 @@ function Result({
       {content && plainText(content) === null ? (
         <Content content={content} />
       ) : text && target && marking && !formatted ? (
-        <Clamp target={target} whole={whole}>
+        <Clamp target={target}>
           <Reading text={text} target={target} className="font-mono [&_button]:font-sans" />
         </Clamp>
       ) : json ? (
-        <Clamp whole={whole}>
+        <Clamp>
           <Json value={json} />
         </Clamp>
       ) : text ? (
-        <LongText text={text} whole={whole} />
+        <LongText text={text} />
       ) : (
         <p className="text-ink-3">Nothing came back</p>
       )}
@@ -325,19 +292,39 @@ function Result({
   );
 }
 
-const TALL = 176; // pixels of a value that show before somebody asks for all of it
+const WHOLE = "oa-chat-whole";
+/** Whether long results show in full from the start, as somebody chose last. */
+export const useWhole = create<{ on: boolean }>(() => ({
+  on: localStorage.getItem(WHOLE) === "1",
+}));
+export function setWhole(on: boolean): void {
+  localStorage.setItem(WHOLE, on ? "1" : "0");
+  useWhole.setState({ on });
+}
 
-/** The beginning of something tall, to open when it is needed. */
+/** Cut unless somebody wants all of it: here, or everywhere. */
+function useOpen(): [open: boolean, setOpen: (open: boolean) => void] {
+  const everywhere = useWhole((s) => s.on);
+  const [here, setHere] = useState<boolean | null>(null);
+  return [here ?? everywhere, setHere];
+}
+
+const TALL = 480; // pixels: about half a screen
+
+/** The beginning of something tall. What fits on half a screen shows at once. */
 function Clamp({
   target,
-  whole = false,
+  tall: most = TALL,
+  more = "Show all",
   children,
 }: {
   target?: string;
-  whole?: boolean;
+  tall?: number;
+  /** What the button says that shows the rest. */
+  more?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(whole);
+  const [open, setOpen] = useOpen();
   // A label that somebody goes to may be in what is cut.
   const goal = useEditor((s) =>
     [...s.selected].some((id) => {
@@ -345,22 +332,23 @@ function Clamp({
       return !!target && label?.kind === "span" && label.data.target === target;
     }),
   );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when somebody goes to a label
   useEffect(() => {
     if (goal) setOpen(true);
   }, [goal]);
   const [tall, setTall] = useState(false);
   const inner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const watch = new ResizeObserver(() => setTall(inner.current!.offsetHeight > TALL * 1.3));
+    const watch = new ResizeObserver(() => setTall(inner.current!.offsetHeight > most * 1.3));
     if (inner.current) watch.observe(inner.current);
     return () => watch.disconnect();
-  }, []);
+  }, [most]);
   const cut = tall && !open;
   return (
     <div>
       <div
         className={cn(cut && "overflow-clip mask-b-from-60%")}
-        style={cut ? { maxHeight: TALL } : undefined}
+        style={cut ? { maxHeight: most } : undefined}
       >
         <div ref={inner}>{children}</div>
       </div>
@@ -369,26 +357,26 @@ function Clamp({
           className="mt-1 text-caption pointer-coarse:py-2.5"
           onClick={() => setOpen(!open)}
         >
-          {open ? "Show less" : "Show all"}
+          {open ? "Show less" : more}
         </TextButton>
       )}
     </div>
   );
 }
 
-const LINES = 7;
-const CHARACTERS = 700;
+const LINES = 20;
+const CHARACTERS = 2400;
 
-/** Output of programs, cut after a few lines until somebody wants all of it. */
-function LongText({ text, whole = false }: { text: string; whole?: boolean }) {
-  const [open, setOpen] = useState(whole);
+/** Output of programs. What is longer than half a screen is cut until somebody wants all of it. */
+function LongText({ text }: { text: string }) {
+  const [open, setOpen] = useOpen();
   const { cut, lines } = useMemo(() => {
     let cut = 0;
     let lines = 1;
     for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) {
       if (lines++ === LINES) cut = at;
     }
-    if (!cut || lines <= LINES + 3) cut = text.length;
+    if (!cut || lines <= LINES + 5) cut = text.length;
     if (cut > CHARACTERS * 1.25) cut = CHARACTERS;
     return { cut, lines };
   }, [text]);
@@ -412,7 +400,8 @@ function LongText({ text, whole = false }: { text: string; whole?: boolean }) {
   );
 }
 
-const MANY = 20;
+const MANY = 100;
+const LARGE = 20_000; // characters
 
 /** A value as an indented tree. What is large and deep starts folded. */
 function Json({ value, depth = 0 }: { value: unknown; depth?: number }) {
@@ -449,7 +438,7 @@ function Entry({
   const nested = value !== null && typeof value === "object" && Object.keys(value).length > 0;
   const long = typeof value === "string" && value.includes("\n");
   const [open, setOpen] = useState(
-    () => !nested || (depth < 2 && JSON.stringify(value).length < 2000),
+    () => !nested || (depth < 6 && JSON.stringify(value).length < LARGE),
   );
   const label = (
     <span className={cn("text-ink-3", inList ? "num" : "font-mono text-caption")}>{name}</span>

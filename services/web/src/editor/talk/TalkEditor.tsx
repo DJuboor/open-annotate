@@ -78,7 +78,6 @@ export function TalkEditor() {
       content,
       order: [],
       questions,
-      lead: null,
       names: [],
       formatted,
       marking: false,

@@ -1,16 +1,19 @@
 # Label chats and agent runs
 
-The digits answer the marked question, and the next one is marked. If an answer has room for a
-reason, the caret goes there: type it, then press <kbd>Enter</kbd> to go on.
+The text is on the left, and everything that is asked about it on the right. Nothing has to be
+opened first: click any answer, in any order. On a phone the questions are below the text. Pull them
+up to see more of them.
 
-An optional yes or no beside other questions is passed over, and <kbd>Tab</kbd> goes to it. Below
-answers to compare, only the marked question is open. Click another one to open it.
+The digits answer the marked question, and the next one is marked. If an answer has room for a
+reason, the caret goes there: type it, then press <kbd>Enter</kbd> to go on. An optional yes or no
+beside other questions is passed over, and <kbd>Tab</kbd> goes to it.
 
 ## Which answer is better
 
 ![Two answers of an assistant side by side. Each was judged on its own first, then a row of seven buttons says how much better one is.](../images/label-answers.webp)
 
-The responses are in random order, and the order is the same for everybody.
+The responses are in random order, and the order is the same for everybody. What is asked about each
+of them has a column for A, for B and so on. Click a letter to read that response.
 
 - **Compare two:** the digits count the buttons from left to right. With seven buttons, <kbd>1</kbd>
   means that A is much better, <kbd>4</kbd> that they are equal, and <kbd>7</kbd> that B is much
@@ -54,10 +57,14 @@ top.
 ![One step of an agent marked as a wrong conclusion, with what the agent should have done instead.](../images/label-agent.webp)
 
 - **Grades:** press the number of the grade. On a scale below zero, <kbd>-</kbd> is the lowest one.
+- **Many steps:** the questions are about the step that you are reading, so scroll on or click a step
+  in the list.
+- **Most steps are right:** mark the wrong ones, then press <kbd>A</kbd> or the button below the
+  question. All steps without an answer get the usual one.
 - **Solutions:** if a project stops at the first mistake, the steps after it need no answer. You can
   still read them, and they are asked again when you change the answer.
 - **Several agents:** each has a color, with its name in the list of steps and above the message.
-- **The conclusion** lists what you found, with the step. <kbd>W</kbd> goes from one to the next.
+- **What you found** is red in the list of steps. <kbd>W</kbd> goes from one to the next.
 - **Marking words:** if the project has classes, press <kbd>→</kbd> to start in the text. From then
   on the keys for [text](text.md#keys) work, except <kbd>Ctrl</kbd>+<kbd>F</kbd>, and
   <kbd>Enter</kbd> fills in the details of a label. <kbd>Esc</kbd> goes back to the questions.
@@ -70,7 +77,8 @@ shows their source.
 | Keys | What they do |
 |---|---|
 | <kbd>1</kbd> to <kbd>9</kbd>, <kbd>0</kbd> | First answer, second answer, and so on |
-| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous question |
+| <kbd>Tab</kbd> or <kbd>↓</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> or <kbd>↑</kbd> | Next, previous question |
+| <kbd>A</kbd> | The usual answer for all steps that have none |
 | <kbd>N</kbd> | Next question without an answer |
 | <kbd>W</kbd> | Next part where something was found |
 | <kbd>Shift</kbd>+<kbd>N</kbd> | Next question people disagree on, in a review |
@@ -79,7 +87,6 @@ shows their source.
 | <kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Space</kbd> | Scroll down, up |
 | <kbd>F</kbd> | Show every character, or formatted text |
 | <kbd>D</kbd> | Mark words that differ between responses |
-| <kbd>S</kbd> | Scroll the responses together |
 | <kbd>O</kbd> | Show or hide the documents that belong to the chat |
 | <kbd>T</kbd> | In a ranking: the next response ties with the last one |
 | <kbd>Backspace</kbd> | In a ranking: take the last one back |

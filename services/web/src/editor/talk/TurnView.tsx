@@ -17,6 +17,7 @@ import { letter, type Part } from "../chat/content";
 import { ChatProvider, useAnswers, useChat, useFocus, useReveal } from "../chat/context";
 import { difference } from "../chat/diff";
 import { inWords } from "../chat/others";
+import { useStaysInView } from "../chat/page";
 import { useEditor } from "../context";
 import { useSmall } from "../Frame";
 import { ChoiceButton } from "../panels/fields";
@@ -324,6 +325,9 @@ function Judging({
   );
 }
 
+/** What stands around answers that are read next to each other: the question about them is below. */
+const AROUND = { above: 16, below: 140 };
+
 /** From which width on this many answers fit. In a row that scrolls, short ones would not stay. */
 const FITS: Record<number, string> = {
   2: "md:overflow-x-visible",
@@ -376,23 +380,6 @@ function Answers({
   );
 }
 
-/** Keeps a short answer on the screen while the longer one next to it is read to its end. */
-function useStaysInView() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const [body, pane] = [ref.current!, ref.current!.closest<HTMLElement>("[data-scroll]")!];
-    const place = () => {
-      const free = pane.clientHeight - 140; // the question about both stands below them
-      body.style.top = `${Math.min(16, free - body.offsetHeight)}px`;
-    };
-    const watch = new ResizeObserver(place);
-    watch.observe(body);
-    watch.observe(pane);
-    return () => watch.disconnect();
-  }, []);
-  return ref;
-}
-
 function OneOfMany({
   talk,
   response,
@@ -418,7 +405,7 @@ function OneOfMany({
   const small = useSmall();
   // On a phone the next answer has not been read yet. Elsewhere it stood next to this one.
   const ref = useReveal<HTMLElement>(active && small, "start");
-  const body = useStaysInView();
+  const body = useStaysInView(AROUND);
   return (
     <article
       ref={ref}
