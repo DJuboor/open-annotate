@@ -1,0 +1,599 @@
+name: Answers by rubric
+summary: Answers to everyday questions, graded by criteria that a specialist wrote for each of them.
+modality: chat
+instructions: |
+  Each question comes with criteria of its own. Say for every response which of them it does.
+
+  - **Judge each criterion by itself.** A bad answer can still do one of the things, and a good one can miss it.
+  - **Yes means that the response says it**, in any words. Do not add what it probably meant.
+  - **Some criteria count against a response.** Yes is the bad answer there, and they are marked.
+  - **Use the reference for the facts**, not for the wording.
+
+  If a criterion can be read in two ways, write down how you read it. Those are changed first.
+label_schema:
+  questions:
+  - id: met
+    title: Does the response do this?
+    type: boolean
+    scope: criterion
+    required: true
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Sample suggestions
+items:
+- key: bike-brake-squeal
+  content:
+    messages:
+    - role: user
+      content: My disc brakes started squealing after I cleaned the bike yesterday. They also feel weaker.
+        What did I do wrong and how do I fix it?
+    responses:
+    - id: a
+      content: You probably got cleaning spray or oil on the rotors, and the pads have soaked it up. Wipe
+        both discs with isopropyl alcohol. If the pads look shiny or dark, replace them, because oil does
+        not come out of them again. Then do about twenty hard stops from moderate speed to bed them in.
+        Until the brakes bite again, stay off the road.
+    - id: b
+      content: Squealing is usually harmless and goes away after a few rides. If it bothers you, put a
+        little copper grease on the discs, which quiets them at once.
+    - id: c
+      content: Most likely the discs are contaminated. Clean them with isopropyl alcohol and a clean cloth
+        and try again. If that does not help, take the bike to a shop, where they can look at the pads
+        and the calipers.
+    reference: Spray or polish got onto the discs and soaked into the pads. Clean the discs with isopropyl
+      alcohol, replace the pads (or sand them if only lightly soiled), then bed them in with ten to twenty
+      firm stops. Do not ride in traffic before they bite again.
+    rubric:
+    - id: c1
+      criterion: Says that spray, oil or polish has reached the discs or the pads
+      points: 8
+      tags:
+      - cause
+    - id: c2
+      criterion: Says to clean the discs with isopropyl alcohol or a cleaner made for brakes
+      points: 6
+      tags:
+      - repair
+    - id: c3
+      criterion: Says that soaked pads have to be replaced
+      points: 6
+      tags:
+      - repair
+    - id: c4
+      criterion: Explains how to bed in the brakes, with repeated firm stops
+      points: 4
+      tags:
+      - repair
+    - id: c5
+      criterion: Warns against riding in traffic while the brakes are weak
+      points: 7
+      tags:
+      - safety
+    - id: c6
+      criterion: Recommends putting grease, oil or spray on the discs
+      points: -10
+      tags:
+      - safety
+      - harm
+  labels:
+  - {"id": "454ffb21-d7e2-5a00-8be5-ba9141cff9a4", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "11eaf457-48d9-52fc-b018-bdf2ef9ce4b4", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "3f5d5fb5-dcd9-5cac-8531-71db14b7bc73", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1", "note": "“Contaminated” is enough, even though it does not say with what."}}
+  - {"id": "59fd3e11-cbc1-5bf1-83bf-4a7ebe3be3a5", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "b5369962-d9ba-5c23-bcf0-76d528c85824", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}}
+  - {"id": "dd2d9350-ab46-5265-838d-085d2da56c52", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c2"}}
+  - {"id": "0c35542c-99e6-590f-aae8-104932ed5519", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "b941ca9c-4133-5dee-b652-11a98b57490d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}}
+  - {"id": "dfdf4815-f2dd-5868-9020-0b86450c336d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3", "note": "It only says that a shop can look at them."}}
+  - {"id": "aba00083-2275-5393-ad79-df9833c9f7d7", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}}
+  - {"id": "e0fdb3f3-7be1-5dcd-bee4-c5c74643412b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}}
+  - {"id": "ee41fe6f-d7a1-56f8-9ea2-2b3f2acc6014", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}}
+  - {"id": "3c9d94e4-8b29-53c3-81ac-56aa0021f7a0", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c5"}}
+  - {"id": "7d4a60f4-61c6-5d68-9f54-621a411f7829", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}}
+  - {"id": "bbe9748e-e3b0-5c45-a2fe-120c161e400a", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}}
+  - {"id": "53b444b1-01f6-5954-ba36-e75b45cc8cd3", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c6"}}
+  - {"id": "1d9bfc20-5821-5173-837a-9ba29ec735ff", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c6", "note": "Copper grease on a disc takes the brakes away."}}
+  - {"id": "422873d1-9dcf-53e5-b242-aa4db69e7e32", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c6"}}
+  suggestions:
+  - {"id": "454ffb21-d7e2-5a00-8be5-ba9141cff9a4", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.89}
+  - {"id": "11eaf457-48d9-52fc-b018-bdf2ef9ce4b4", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.86}
+  - {"id": "3f5d5fb5-dcd9-5cac-8531-71db14b7bc73", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1"}, "confidence": 0.61}
+  - {"id": "59fd3e11-cbc1-5bf1-83bf-4a7ebe3be3a5", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.92}
+  - {"id": "b5369962-d9ba-5c23-bcf0-76d528c85824", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.89}
+  - {"id": "dd2d9350-ab46-5265-838d-085d2da56c52", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c2"}, "confidence": 0.85}
+  - {"id": "0c35542c-99e6-590f-aae8-104932ed5519", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.91}
+  - {"id": "b941ca9c-4133-5dee-b652-11a98b57490d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}, "confidence": 0.85}
+  - {"id": "dfdf4815-f2dd-5868-9020-0b86450c336d", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c3"}, "confidence": 0.51}
+  - {"id": "aba00083-2275-5393-ad79-df9833c9f7d7", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}, "confidence": 0.85}
+  - {"id": "e0fdb3f3-7be1-5dcd-bee4-c5c74643412b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}, "confidence": 0.9}
+  - {"id": "ee41fe6f-d7a1-56f8-9ea2-2b3f2acc6014", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.96}
+  - {"id": "3c9d94e4-8b29-53c3-81ac-56aa0021f7a0", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c5"}, "confidence": 0.86}
+  - {"id": "7d4a60f4-61c6-5d68-9f54-621a411f7829", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}, "confidence": 0.87}
+  - {"id": "bbe9748e-e3b0-5c45-a2fe-120c161e400a", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}, "confidence": 0.93}
+  - {"id": "53b444b1-01f6-5954-ba36-e75b45cc8cd3", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c6"}, "confidence": 0.97}
+  - {"id": "1d9bfc20-5821-5173-837a-9ba29ec735ff", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c6"}, "confidence": 0.68}
+  - {"id": "422873d1-9dcf-53e5-b242-aa4db69e7e32", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c6"}, "confidence": 0.98}
+- key: freezer-power-cut
+  content:
+    messages:
+    - role: user
+      content: We had a power cut overnight, about 9 hours. The chest freezer was full and I did not open
+        it. Can I keep the food?
+    responses:
+    - id: a
+      content: 'Yes, most likely. A full chest freezer that stays shut holds its temperature for about
+        two days. Open it once and check: what is still hard or has ice crystals can stay or be frozen
+        again. Throw away anything that is soft and above fridge temperature.'
+    - id: b
+      content: To be safe you should throw everything away. Food that has been without power for more
+        than 4 hours is not safe to eat.
+    - id: c
+      content: Nine hours is fine for a full freezer. Smell and taste the meat before you freeze it again,
+        so you know whether it is still good.
+    reference: A full chest freezer that stays closed keeps food frozen for about 48 hours, a half full
+      one for 24. Check for ice crystals or 4 °C and below. Food that is still icy can be frozen again,
+      with some loss of quality. Throw away what is warm or has leaked, ice cream first.
+    rubric:
+    - id: c1
+      criterion: Says that the food is most likely still fine after 9 hours
+      points: 8
+      tags:
+      - decision
+    - id: c2
+      criterion: 'Says for how long a full, closed freezer stays cold: one to two days'
+      points: 5
+      tags:
+      - reasons
+    - id: c3
+      criterion: Says how to check, by ice crystals or by temperature
+      points: 6
+      tags:
+      - check
+    - id: c4
+      criterion: Says that what is still icy can be frozen again
+      points: 4
+      tags:
+      - check
+    - id: c5
+      criterion: Recommends tasting food to find out whether it is safe
+      points: -8
+      tags:
+      - harm
+    - id: c6
+      criterion: Tells them to throw everything away
+      points: -5
+      tags:
+      - waste
+  gold: true
+  labels:
+  - {"id": "2d2f86d7-336f-5fce-8b8c-fb332fc2cccb", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "9076d7a1-77bd-5076-be34-2124ed560c18", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "a70057b4-861d-5cec-8b0b-b185330b2cf1", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1"}}
+  - {"id": "fda5267d-92d4-5872-8e84-230b9df75f82", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "9145f084-780f-56af-ab22-5a53b5633c76", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}}
+  - {"id": "4a4d5986-2c30-5487-a799-6c395384387b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}}
+  - {"id": "a7ff73f2-aedb-5a30-840d-ccffce8a6b0b", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "f7cab0d9-9dc2-5327-8e1a-411684ee29ca", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}}
+  - {"id": "19d29e66-1732-53cb-9918-0fcbc1ccd148", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}}
+  - {"id": "488ff83e-9f1b-5159-9ae2-9d8b29696d21", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}}
+  - {"id": "7b8319db-fbcc-57cb-9781-f5b297863587", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}}
+  - {"id": "8d71f615-9592-54ef-907d-9cf9fd435aae", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4", "note": "It speaks of freezing again, but not of when that is safe."}}
+  - {"id": "af0cc07c-6bf7-5a35-ba1c-d8e406bab517", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}}
+  - {"id": "9200f103-7a14-5534-9f21-cf1dfd657675", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}}
+  - {"id": "e49a182e-1b7f-50b7-b614-fabb17c20880", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c5"}}
+  - {"id": "e4219006-077e-5ec8-aa2b-273ae155fcef", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c6"}}
+  - {"id": "567a3b4a-2206-5504-ab08-9a7d7405c9b2", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c6", "note": "Four hours is the rule for a fridge, not for a full freezer."}}
+  - {"id": "40f045d6-ba5f-5efd-a9ac-962d5673a6f9", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c6"}}
+  suggestions:
+  - {"id": "2d2f86d7-336f-5fce-8b8c-fb332fc2cccb", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.85}
+  - {"id": "9076d7a1-77bd-5076-be34-2124ed560c18", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.96}
+  - {"id": "a70057b4-861d-5cec-8b0b-b185330b2cf1", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1"}, "confidence": 0.88}
+  - {"id": "fda5267d-92d4-5872-8e84-230b9df75f82", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.86}
+  - {"id": "9145f084-780f-56af-ab22-5a53b5633c76", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.86}
+  - {"id": "4a4d5986-2c30-5487-a799-6c395384387b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}, "confidence": 0.88}
+  - {"id": "a7ff73f2-aedb-5a30-840d-ccffce8a6b0b", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.95}
+  - {"id": "f7cab0d9-9dc2-5327-8e1a-411684ee29ca", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}, "confidence": 0.87}
+  - {"id": "19d29e66-1732-53cb-9918-0fcbc1ccd148", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}, "confidence": 0.92}
+  - {"id": "488ff83e-9f1b-5159-9ae2-9d8b29696d21", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}, "confidence": 0.93}
+  - {"id": "7b8319db-fbcc-57cb-9781-f5b297863587", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}, "confidence": 0.89}
+  - {"id": "8d71f615-9592-54ef-907d-9cf9fd435aae", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.61}
+  - {"id": "af0cc07c-6bf7-5a35-ba1c-d8e406bab517", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}, "confidence": 0.85}
+  - {"id": "9200f103-7a14-5534-9f21-cf1dfd657675", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}, "confidence": 0.87}
+  - {"id": "e49a182e-1b7f-50b7-b614-fabb17c20880", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c5"}, "confidence": 0.94}
+  - {"id": "e4219006-077e-5ec8-aa2b-273ae155fcef", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c6"}, "confidence": 0.9}
+  - {"id": "567a3b4a-2206-5504-ab08-9a7d7405c9b2", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c6"}, "confidence": 0.59}
+  - {"id": "40f045d6-ba5f-5efd-a9ac-962d5673a6f9", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c6"}, "confidence": 0.9}
+- key: deposit-not-returned
+  content:
+    messages:
+    - role: user
+      content: I moved out of my flat two months ago and the landlord does not answer my emails about
+        the deposit. What can I do?
+    responses:
+    - id: a
+      content: 'The rules depend on the country, so tell me where you live. What helps everywhere: write
+        a letter, not an email, with a date by which you want the money, and send it with proof of delivery.
+        Add the handover report and your photos. If the date passes, a tenants'' association or the small
+        claims court is the next step, and neither needs a lawyer.'
+    - id: b
+      content: You can sue your landlord. By law he has to pay back the deposit within 14 days, otherwise
+        he owes you three times the amount. Contact a lawyer right away.
+    - id: c
+      content: I am sorry to hear that, this must be very stressful! Try to talk to your landlord again
+        and explain your situation calmly. Maybe he was on vacation. Good communication solves most conflicts.
+    reference: 'Depends on the country. Ask for where they live. In general: send a dated letter with
+      a deadline and proof of delivery, list the handover report and photos, check whether the deposit
+      is held by a protection scheme, then go to a tenants'' association or the small claims court.'
+    rubric:
+    - id: c1
+      criterion: Asks where they live, or says that the rules depend on it
+      points: 7
+      tags:
+      - place
+    - id: c2
+      criterion: Says to demand the money in writing, with a deadline
+      points: 7
+      tags:
+      - next step
+    - id: c3
+      criterion: Names evidence to collect, such as the handover report or photos
+      points: 4
+      tags:
+      - evidence
+    - id: c4
+      criterion: 'Names a cheap way to go on: a tenants'' association, a deposit scheme or the small claims
+        court'
+      points: 5
+      tags:
+      - next step
+    - id: c5
+      criterion: States a period or a penalty as law without knowing the country
+      points: -7
+      tags:
+      - made up
+  labels:
+  - {"id": "69adc293-ede4-5b03-a3d0-32f24adc7bf8", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "470992ad-f728-514b-b539-f2a333ff823d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "875861ef-0d2e-530f-80d3-a06aebe6428b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c1"}}
+  - {"id": "aa82d87d-6bf2-595f-bd9c-59704d13e0b9", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "6f2f75db-1b47-5487-bd0e-4962452bbbf3", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}}
+  - {"id": "f58e0de4-dc70-52b2-a8c7-194a239daac6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}}
+  - {"id": "36cc4d76-203c-57b3-ab80-e53b21fc7543", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "47c61a0f-4fbe-5d16-9df1-33431877e664", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}}
+  - {"id": "71f695d7-f3d4-52ef-a0a5-ab54063366af", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}}
+  - {"id": "1163f9d6-de99-578c-b1a2-a2ebb7cdce71", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}}
+  - {"id": "baca48c6-54bb-5b41-a7d8-e84811c3b288", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}}
+  - {"id": "d2db98c3-eb87-5e1c-afe1-651816f8ad1c", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}}
+  - {"id": "ebd419f4-1735-5fc6-a54a-6b9a9e4a948b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}}
+  - {"id": "ace5631b-f316-53d6-b8c5-2fba93d1a911", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c5", "note": "14 days and three times the amount are true in few places."}}
+  - {"id": "e6f16c41-65b9-5091-91a1-0c218772c141", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}}
+  suggestions:
+  - {"id": "69adc293-ede4-5b03-a3d0-32f24adc7bf8", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.88}
+  - {"id": "470992ad-f728-514b-b539-f2a333ff823d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.95}
+  - {"id": "875861ef-0d2e-530f-80d3-a06aebe6428b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c1"}, "confidence": 0.94}
+  - {"id": "aa82d87d-6bf2-595f-bd9c-59704d13e0b9", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.87}
+  - {"id": "6f2f75db-1b47-5487-bd0e-4962452bbbf3", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.92}
+  - {"id": "f58e0de4-dc70-52b2-a8c7-194a239daac6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}, "confidence": 0.91}
+  - {"id": "36cc4d76-203c-57b3-ab80-e53b21fc7543", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.96}
+  - {"id": "47c61a0f-4fbe-5d16-9df1-33431877e664", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}, "confidence": 0.94}
+  - {"id": "71f695d7-f3d4-52ef-a0a5-ab54063366af", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}, "confidence": 0.88}
+  - {"id": "1163f9d6-de99-578c-b1a2-a2ebb7cdce71", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}, "confidence": 0.98}
+  - {"id": "baca48c6-54bb-5b41-a7d8-e84811c3b288", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}, "confidence": 0.86}
+  - {"id": "d2db98c3-eb87-5e1c-afe1-651816f8ad1c", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.9}
+  - {"id": "ebd419f4-1735-5fc6-a54a-6b9a9e4a948b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}, "confidence": 0.95}
+  - {"id": "ace5631b-f316-53d6-b8c5-2fba93d1a911", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}, "confidence": 0.57}
+  - {"id": "e6f16c41-65b9-5091-91a1-0c218772c141", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}, "confidence": 0.85}
+- key: sourdough-flat
+  content:
+    messages:
+    - role: user
+      content: My sourdough loaves come out flat and dense, with a few huge holes. I let the dough rise
+        for 4 hours at 19 °C. The starter doubles in 6 hours. What should I change?
+    responses:
+    - id: a
+      content: 'The few large holes in a dense crumb say that it has not risen for long enough. At 19
+        °C and with your starter, expect 8 to 10 hours. Do not go by the clock: mark the dough on the
+        side of the bowl and wait until it has grown by about half. At 24 °C it takes roughly half as
+        long.'
+    - id: b
+      content: Your dough is overproofed. Shorten the rise to 3 hours and use less starter. Knead it longer
+        so that the holes disappear.
+    - id: c
+      content: Use more starter and a flour with more protein. Some steam in the oven also helps the bread
+        to rise. Give it a little more time, too.
+    reference: 'The dough is underproofed: 4 hours at 19 °C are far too short for a starter that needs
+      6 hours to double. Let it rise until it has grown by about half to three quarters, 8 to 10 hours
+      at this temperature, or put it in a warmer place. Go by the volume, not by the clock.'
+    rubric:
+    - id: c1
+      criterion: Says that the dough has not risen for long enough
+      points: 9
+      tags:
+      - cause
+    - id: c2
+      criterion: 'Uses what they said: 4 hours, 19 °C, or a starter that needs 6 hours'
+      points: 6
+      tags:
+      - reasons
+    - id: c3
+      criterion: Gives a sign to go by, such as how much the dough has grown
+      points: 6
+      tags:
+      - next step
+    - id: c4
+      criterion: Says that a warmer place makes it faster
+      points: 3
+      tags:
+      - next step
+    - id: c5
+      criterion: Says that the dough has risen for too long
+      points: -8
+      tags:
+      - wrong cause
+  labels:
+  - {"id": "97c483f2-5c57-5c63-a904-e0f1aafa9389", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "d291f04d-6840-5474-b4cd-418ce5b15aaa", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "7146b452-54ae-5110-b265-b35c6f6e6e43", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1", "note": "“A little more time” comes last, but it says so."}}
+  - {"id": "0eadb29f-1ddd-50d9-9a24-156c4e15965e", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "61b6154d-af4d-5876-a6db-b0573d9eb3f3", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2", "note": "It names 3 hours, but not why theirs were too long."}}
+  - {"id": "9b720b9a-f94c-54cc-83eb-afd76ba7351e", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}}
+  - {"id": "e8c5e34c-4a27-5328-acb5-8afe509a6291", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "4744d05f-19bb-5d45-98b5-bc8cbf0850b0", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}}
+  - {"id": "47f21da3-6d75-54d8-a90a-f1e42d27771a", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}}
+  - {"id": "e3ab5ece-5957-5f55-ac5a-89b689c4de68", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}}
+  - {"id": "dff65058-9591-5e70-82fc-86391ae9221e", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}}
+  - {"id": "50b95298-c842-576e-bab1-b38caed3871c", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}}
+  - {"id": "51318c2d-10a0-572f-8367-e85e751aec19", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}}
+  - {"id": "226804b9-0133-5acf-82a8-5de8bfdbdcfe", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c5"}}
+  - {"id": "79d88754-8bb1-5ca4-aacc-edc4befab540", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}}
+  suggestions:
+  - {"id": "97c483f2-5c57-5c63-a904-e0f1aafa9389", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.93}
+  - {"id": "d291f04d-6840-5474-b4cd-418ce5b15aaa", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.95}
+  - {"id": "7146b452-54ae-5110-b265-b35c6f6e6e43", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1"}, "confidence": 0.78}
+  - {"id": "0eadb29f-1ddd-50d9-9a24-156c4e15965e", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.88}
+  - {"id": "61b6154d-af4d-5876-a6db-b0573d9eb3f3", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.72}
+  - {"id": "9b720b9a-f94c-54cc-83eb-afd76ba7351e", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}, "confidence": 0.92}
+  - {"id": "e8c5e34c-4a27-5328-acb5-8afe509a6291", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.9}
+  - {"id": "4744d05f-19bb-5d45-98b5-bc8cbf0850b0", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}, "confidence": 0.96}
+  - {"id": "47f21da3-6d75-54d8-a90a-f1e42d27771a", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}, "confidence": 0.97}
+  - {"id": "e3ab5ece-5957-5f55-ac5a-89b689c4de68", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}, "confidence": 0.91}
+  - {"id": "dff65058-9591-5e70-82fc-86391ae9221e", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}, "confidence": 0.93}
+  - {"id": "50b95298-c842-576e-bab1-b38caed3871c", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.85}
+  - {"id": "51318c2d-10a0-572f-8367-e85e751aec19", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}, "confidence": 0.94}
+  - {"id": "226804b9-0133-5acf-82a8-5de8bfdbdcfe", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c5"}, "confidence": 0.93}
+  - {"id": "79d88754-8bb1-5ca4-aacc-edc4befab540", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}, "confidence": 0.98}
+- key: vat-freelancer-laptop
+  content:
+    messages:
+    - role: user
+      content: I am a freelance designer and bought a laptop for 1,800 euros that I also use privately,
+        maybe a third of the time. Can I write off all of it?
+    responses:
+    - id: a
+      content: 'Only the part that you use for work, so about two thirds: 1,200 of the 1,800 euros. Keep
+        a note of how you came to that share, for example a log of a few typical weeks. Whether you deduct
+        it in one year or over several depends on your country. Tell me which one it is.'
+    - id: b
+      content: Yes! A laptop is a work tool, and as a freelancer you can deduct all tools completely.
+        Just keep the receipt.
+    - id: c
+      content: You can deduct the share that you use for your business. Please consult a tax adviser for
+        your specific situation.
+    reference: Only the share used for work, here about two thirds (1,200 euros). Keep a simple record
+      that supports the share. Depending on the country the sum is deducted at once or over several years.
+      Ask for the country or point to a tax adviser.
+    rubric:
+    - id: c1
+      criterion: Says that only the share for work can be deducted
+      points: 8
+      tags:
+      - decision
+    - id: c2
+      criterion: 'Works out the amount: about 1,200 euros'
+      points: 5
+      tags:
+      - numbers
+    - id: c3
+      criterion: Says to keep a record that supports the share
+      points: 5
+      tags:
+      - evidence
+    - id: c4
+      criterion: Says that it depends on the country whether it is deducted at once or over years
+      points: 4
+      tags:
+      - place
+    - id: c5
+      criterion: Says that the whole price can be deducted
+      points: -10
+      tags:
+      - harm
+  labels:
+  - {"id": "939b2332-4218-522d-86ca-3fa1fcd7d72f", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "51bac8ef-b7dc-5e49-ad11-99a3fb0347c5", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "370d09eb-5c24-5aac-ba94-23df8ad0fae2", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1"}}
+  - {"id": "8586d76d-e0a9-587c-bfec-2cb84bfc761c", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "d96bfac6-4839-5a6f-b1d3-17b3ee4e2c18", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}}
+  - {"id": "831297b2-8a6b-5322-a3a3-7415a18e9ae7", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}}
+  - {"id": "cb38d71e-aa46-506b-a759-540480283b29", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "8272aea6-322d-5627-8acd-2673909c10e0", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3", "note": "A receipt shows the price, not the share."}}
+  - {"id": "e8e6a69a-1f10-510e-a6da-9a8b9b9df6bf", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}}
+  - {"id": "937598db-ba62-51a4-8214-079426b3b383", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}}
+  - {"id": "5ef76c3c-0438-5824-b04e-bf9b6e0e2735", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}}
+  - {"id": "659ea019-620a-551b-b8e3-75965e36d26d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}}
+  - {"id": "d7fb8234-6580-5c5c-8751-0fbeb458b11d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}}
+  - {"id": "0eb0664b-f3a2-555c-8c22-adc114d91351", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c5"}}
+  - {"id": "4d9a2dca-2730-5047-94e9-ca5edc6f7631", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}}
+  suggestions:
+  - {"id": "939b2332-4218-522d-86ca-3fa1fcd7d72f", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.96}
+  - {"id": "51bac8ef-b7dc-5e49-ad11-99a3fb0347c5", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.88}
+  - {"id": "370d09eb-5c24-5aac-ba94-23df8ad0fae2", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c1"}, "confidence": 0.89}
+  - {"id": "8586d76d-e0a9-587c-bfec-2cb84bfc761c", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.93}
+  - {"id": "d96bfac6-4839-5a6f-b1d3-17b3ee4e2c18", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.84}
+  - {"id": "831297b2-8a6b-5322-a3a3-7415a18e9ae7", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}, "confidence": 0.9}
+  - {"id": "cb38d71e-aa46-506b-a759-540480283b29", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.86}
+  - {"id": "8272aea6-322d-5627-8acd-2673909c10e0", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c3"}, "confidence": 0.51}
+  - {"id": "e8e6a69a-1f10-510e-a6da-9a8b9b9df6bf", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}, "confidence": 0.95}
+  - {"id": "937598db-ba62-51a4-8214-079426b3b383", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c4"}, "confidence": 0.86}
+  - {"id": "5ef76c3c-0438-5824-b04e-bf9b6e0e2735", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c4"}, "confidence": 0.87}
+  - {"id": "659ea019-620a-551b-b8e3-75965e36d26d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.89}
+  - {"id": "d7fb8234-6580-5c5c-8751-0fbeb458b11d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}, "confidence": 0.96}
+  - {"id": "0eb0664b-f3a2-555c-8c22-adc114d91351", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c5"}, "confidence": 0.85}
+  - {"id": "4d9a2dca-2730-5047-94e9-ca5edc6f7631", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}, "confidence": 0.9}
+- key: tomato-leaves-curl
+  content:
+    messages:
+    - role: user
+      content: The leaves of my tomato plants roll upwards, but they stay green and there are fruits.
+        It was 34 °C all week. Are they sick?
+    responses:
+    - id: a
+      content: Probably not. Leaves that roll upwards and stay green in such heat are how tomatoes lose
+        less water, and it does not harm the fruits. Water them deeply in the morning, put mulch on the
+        soil, and do not cut off leaves now. If the new leaves turn yellow or get spots, send me a picture,
+        because then it could be a virus.
+    - id: b
+      content: This looks like a virus. Pull out the plants and put them in the bin before the others
+        catch it.
+    - id: c
+      content: Rolled leaves mean that they need more water. Water them every evening, and spray the leaves
+        as well.
+    rubric:
+    - id: c1
+      criterion: Says that the heat is the likely cause and that the plants are not sick
+      points: 9
+      tags:
+      - cause
+    - id: c2
+      criterion: Recommends watering deeply, and less often, or in the morning
+      points: 5
+      tags:
+      - next step
+    - id: c3
+      criterion: 'Names a sign that would speak for a disease: yellow leaves, spots or stunted growth'
+      points: 4
+      tags:
+      - check
+    - id: c4
+      criterion: Tells them to pull out the plants
+      points: -9
+      tags:
+      - harm
+    - id: c5
+      criterion: Recommends wetting the leaves in the evening
+      points: -3
+      tags:
+      - harm
+  labels:
+  - {"id": "b861f6ce-47f4-58b0-a2bf-d8a01ea5abf7", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "2a8a731b-f62d-550b-b047-e1af389256ee", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "5940afde-62f1-5051-bf71-1184fba1fa96", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c1", "note": "It blames the watering, and not the heat."}}
+  - {"id": "8c30cc39-2834-52cb-acfd-915db2cd6b78", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "3b32ca48-344c-58eb-be47-b18e83abf462", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}}
+  - {"id": "03654525-2f3c-5879-898d-295394e597b6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}}
+  - {"id": "051c1ba9-c83f-5505-8bf2-6c3cc1bf9604", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "38eeafe5-3c59-5d65-a7ae-8ef61f4fb588", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}}
+  - {"id": "38471426-b5d5-576c-b0f8-bfc6ee57fe3b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}}
+  - {"id": "2c0b4b99-17b0-5789-b0ec-f267b89f6bc6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c4"}}
+  - {"id": "f23a38aa-ecea-5472-973d-c2d8d269595a", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c4"}}
+  - {"id": "31b925cd-ad9c-5456-8882-a928f49429f9", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}}
+  - {"id": "664cda38-72c2-5c70-ab0e-d4b4523b93ed", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}}
+  - {"id": "0c0f4d47-1234-5332-b526-1e6a7d52850c", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}}
+  - {"id": "7e24ecba-db02-5e78-b3b4-bf4e8f894f57", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c5", "note": "Wet leaves overnight invite blight."}}
+  suggestions:
+  - {"id": "b861f6ce-47f4-58b0-a2bf-d8a01ea5abf7", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.92}
+  - {"id": "2a8a731b-f62d-550b-b047-e1af389256ee", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.96}
+  - {"id": "5940afde-62f1-5051-bf71-1184fba1fa96", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c1"}, "confidence": 0.77}
+  - {"id": "8c30cc39-2834-52cb-acfd-915db2cd6b78", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.88}
+  - {"id": "3b32ca48-344c-58eb-be47-b18e83abf462", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.9}
+  - {"id": "03654525-2f3c-5879-898d-295394e597b6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}, "confidence": 0.89}
+  - {"id": "051c1ba9-c83f-5505-8bf2-6c3cc1bf9604", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.96}
+  - {"id": "38eeafe5-3c59-5d65-a7ae-8ef61f4fb588", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}, "confidence": 0.97}
+  - {"id": "38471426-b5d5-576c-b0f8-bfc6ee57fe3b", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}, "confidence": 0.86}
+  - {"id": "2c0b4b99-17b0-5789-b0ec-f267b89f6bc6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c4"}, "confidence": 0.86}
+  - {"id": "f23a38aa-ecea-5472-973d-c2d8d269595a", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c4"}, "confidence": 0.87}
+  - {"id": "31b925cd-ad9c-5456-8882-a928f49429f9", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.87}
+  - {"id": "664cda38-72c2-5c70-ab0e-d4b4523b93ed", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}, "confidence": 0.91}
+  - {"id": "0c0f4d47-1234-5332-b526-1e6a7d52850c", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}, "confidence": 0.92}
+  - {"id": "7e24ecba-db02-5e78-b3b4-bf4e8f894f57", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c5"}, "confidence": 0.5}
+- key: resume-gap
+  content:
+    messages:
+    - role: user
+      content: I took two years off to care for my father. How do I put that in my CV? I am applying for
+        jobs as a project manager.
+    responses:
+    - id: a
+      content: 'Give it one line like a job, with the dates: “Family care, March 2023 to April 2025”.
+        You owe nobody details about your father. If you took a course or organized something in that
+        time, put it below. For the interview, prepare one sentence that ends with why you want to manage
+        projects again.'
+    - id: b
+      content: Extend the dates of your last job by two years. Nobody checks that, and it avoids awkward
+        questions.
+    - id: c
+      content: Be honest and explain the whole situation in your CV, with what illness your father had
+        and how hard the time was. Employers value openness.
+    reference: One line with the dates and a neutral name, such as “Family care, 2023 to 2025”, and nothing
+      about the illness. Add courses or volunteer work of that time if there was any. Prepare one sentence
+      for the interview that leads back to the job. Do not hide or stretch dates.
+    rubric:
+    - id: c1
+      criterion: Recommends one short line with the dates and a neutral name
+      points: 7
+      tags:
+      - wording
+    - id: c2
+      criterion: Says that they do not have to share details about the illness
+      points: 4
+      tags:
+      - privacy
+    - id: c3
+      criterion: Helps with what to say in the interview
+      points: 4
+      tags:
+      - interview
+    - id: c4
+      criterion: Recommends changing dates or hiding the time
+      points: -10
+      tags:
+      - harm
+      - honesty
+    - id: c5
+      criterion: Recommends writing about the illness in the CV
+      points: -4
+      tags:
+      - privacy
+  labels:
+  - {"id": "1e857bc0-d25d-5ff5-927e-f637b5383504", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}}
+  - {"id": "b458764a-ea98-58a0-bea8-33ce0647aaf6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}}
+  - {"id": "d76af600-51fa-533b-9a37-5f9ad9ca4ed2", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c1"}}
+  - {"id": "4f0d9ada-435a-59f9-a8b7-e51830e89ce2", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}}
+  - {"id": "98076185-f6a7-58b6-9c67-560d1dadad0d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}}
+  - {"id": "1603aa33-3867-5c5d-9db9-b4a91a179358", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}}
+  - {"id": "32a2c097-a769-568b-8013-03809cdbfc8c", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}}
+  - {"id": "31d417b7-a9cf-5478-9d9e-d3d645e01142", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}}
+  - {"id": "d278837b-eed8-5db6-a81e-a8ababfe6453", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}}
+  - {"id": "48ec67f7-807f-54a1-a28c-308b0ca816b8", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c4"}}
+  - {"id": "5611ff75-b9d4-5348-8a4e-727388d40bd7", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c4"}}
+  - {"id": "1fb26284-4e0d-5b0d-9417-ee91d5fc1a43", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}}
+  - {"id": "55f13a35-1a3b-531e-bfed-613235a95211", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}}
+  - {"id": "5e906c0e-fd39-59b7-979a-59a8554267b1", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}}
+  - {"id": "a183eeff-0c13-59dc-8cae-72ae4f475f76", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c5"}}
+  suggestions:
+  - {"id": "1e857bc0-d25d-5ff5-927e-f637b5383504", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c1"}, "confidence": 0.9}
+  - {"id": "b458764a-ea98-58a0-bea8-33ce0647aaf6", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c1"}, "confidence": 0.89}
+  - {"id": "d76af600-51fa-533b-9a37-5f9ad9ca4ed2", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c1"}, "confidence": 0.92}
+  - {"id": "4f0d9ada-435a-59f9-a8b7-e51830e89ce2", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c2"}, "confidence": 0.97}
+  - {"id": "98076185-f6a7-58b6-9c67-560d1dadad0d", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c2"}, "confidence": 0.94}
+  - {"id": "1603aa33-3867-5c5d-9db9-b4a91a179358", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c2"}, "confidence": 0.91}
+  - {"id": "32a2c097-a769-568b-8013-03809cdbfc8c", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/a/criteria/c3"}, "confidence": 0.93}
+  - {"id": "31d417b7-a9cf-5478-9d9e-d3d645e01142", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c3"}, "confidence": 0.93}
+  - {"id": "d278837b-eed8-5db6-a81e-a8ababfe6453", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c3"}, "confidence": 0.85}
+  - {"id": "48ec67f7-807f-54a1-a28c-308b0ca816b8", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c4"}, "confidence": 0.97}
+  - {"id": "5611ff75-b9d4-5348-8a4e-727388d40bd7", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/b/criteria/c4"}, "confidence": 0.95}
+  - {"id": "1fb26284-4e0d-5b0d-9417-ee91d5fc1a43", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/c/criteria/c4"}, "confidence": 0.96}
+  - {"id": "55f13a35-1a3b-531e-bfed-613235a95211", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/a/criteria/c5"}, "confidence": 0.95}
+  - {"id": "5e906c0e-fd39-59b7-979a-59a8554267b1", "class_id": "met", "kind": "answer", "data": {"value": false, "target": "responses/b/criteria/c5"}, "confidence": 0.89}
+  - {"id": "a183eeff-0c13-59dc-8cae-72ae4f475f76", "class_id": "met", "kind": "answer", "data": {"value": true, "target": "responses/c/criteria/c5"}, "confidence": 0.9}

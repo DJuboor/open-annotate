@@ -49,7 +49,8 @@ def test_a_sample_is_complete(sample_id: str):
             there += archive.namelist()
     assert sorted(there) == sorted([*files, "sample.yaml"])
     gold = sum(i.gold for i in chosen.items)
-    assert 0 < gold <= len(chosen.items) / 2, "somebody who adds it has something left to label"
+    assert gold <= len(chosen.items) / 2, "somebody who adds it has something left to label"
+    assert gold or not chosen.workflow.gold_percent, "what people write has no one right answer"
     assert any(i.suggestions for i in chosen.items if not i.gold)
 
 
@@ -356,11 +357,12 @@ async def test_demo(empty_installation: None, app, monkeypatch):
             quality = await owner.get(f"{path}/quality")
             [origin] = await owner.get(f"{path}/evaluations")
             found = await owner.get(f"{path}/evaluation", params={"origin": origin["origin"]})
-            empty = ("refresh_error", "rubrics", "numbers", "suggestions", "measures")
+            empty = ("refresh_error", "rubrics", "criteria", "numbers", "suggestions", "measures")
             assert _is_full(stats, unless=empty), project["name"]
             if quality["compared_items"] == 1:
                 empty += ("agreement_low", "agreement_high")  # one task has no range
-            assert _is_full(quality, unless=empty), project["name"]
+            is_written = project["name"] == samples.sample("write-rubrics").name
+            assert is_written or _is_full(quality, unless=empty), project["name"]
             is_marked = any(c["metric"] != "alpha" for c in quality["classes"])
             assert bool(quality["measures"]) == is_marked, project["name"]
             assert found["computed_at"], project["name"]

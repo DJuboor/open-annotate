@@ -40,6 +40,7 @@ EXPECTED = {
     "chat-quality",
     "rubric-grading",
     "prompt-rubric",
+    "write-rubric",
     "safety-review",
     "retrieval-groundedness",
     "agent-trace",

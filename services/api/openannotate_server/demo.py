@@ -127,6 +127,8 @@ _PLANS = {
     "wildlife": _Plan(6, 15, 2, 150, left=42, due_in=6, checks={"zebra": 5, "elephant": 1}),
     "assistant-pairs": _Plan(4, 20, 3, 170, due_in=5),
     "rubric": _Plan(9, 19, 2, 260, skipped="I know too little about this field to judge it"),
+    "criteria": _Plan(10, 20, 2, 210, due_in=6),
+    "write-rubrics": _Plan(14, 19, 1, 1100, due_in=8),
     "agent-traces": _Plan(11, 19, 2, 540, due_in=12),
     "news": _Plan(1, 20, 2, 210),
     "invoices": _Plan(8, 17, 2, 330, due_in=-2, skipped="It is in French, which I do not read"),
@@ -203,6 +205,11 @@ _TALK = {
         "tenant-repairs",
         "The rules differ by country. Do we judge the answer for one of them?",
         "No, judge whether it would be safe advice anywhere. That is why it asks where they live.",
+    ),
+    "criteria": (
+        "sourdough-flat",
+        "One of them ends with “a little more time”. Does that say that it has not risen enough?",
+        "Yes. It says so, even if it is not the main point. How well it says it is not asked.",
     ),
     "agent-traces": (
         "call-with-three-cities",

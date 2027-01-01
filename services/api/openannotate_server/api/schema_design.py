@@ -81,9 +81,9 @@ async def get_example_item(
         query = query.join(Task, Task.item_id == Item.id).where(Task.project_id == project_id)
     if found := await db.scalar(query.offset(skip)) or await db.scalar(query):
         return await item_view(db, found, None)
-    if dataset_id or project_id or rubric:  # no sample has criteria
+    if dataset_id or project_id:
         return None
-    return await run_in_threadpool(_from_samples, modality, responses, context)
+    return await run_in_threadpool(_from_samples, modality, responses, context, rubric)
 
 
 @router.post("/datasets/{dataset_id}/items/example")
@@ -119,7 +119,9 @@ def _copy_of(sample_id: str, name: str) -> bytes:
         return measure_volume(path, Path(folder)).files["view_key"].read_bytes()
 
 
-def _from_samples(modality: Modality, responses: int, context: bool) -> ItemView | None:
+def _from_samples(
+    modality: Modality, responses: int, context: bool, rubric: bool
+) -> ItemView | None:
     for sample_id in samples.IDS:
         sample = samples.sample(sample_id)
         if sample.modality != modality:
@@ -128,7 +130,7 @@ def _from_samples(modality: Modality, responses: int, context: bool) -> ItemView
         content = item.content or {}
         if len(content.get("responses") or []) < responses:
             continue
-        if context and not content.get("context"):
+        if (context and not content.get("context")) or (rubric and not content.get("rubric")):
             continue
         header = header_of(_copy_of(sample_id, item.file))[0] if modality == "volume" else {}
         return ItemView(

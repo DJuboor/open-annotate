@@ -55,6 +55,8 @@ IDS = (
     "animals",
     "assistant-pairs",
     "rubric",
+    "criteria",
+    "write-rubrics",
     "agent-traces",
     "news",
     "invoices",

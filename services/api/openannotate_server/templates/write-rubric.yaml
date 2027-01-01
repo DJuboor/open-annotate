@@ -1,0 +1,13 @@
+id: write-rubric
+name: Write a rubric for each prompt
+description: >-
+  An expert writes what a good answer to each prompt has to do, and which mistakes cost points.
+  A connected language model can draft the criteria, and the expert takes or removes each one.
+  Others then grade responses by them, or a model is trained with them.
+modality: chat
+label_schema:
+  questions:
+    - id: rubric
+      title: What does a good answer do?
+      type: rubric
+      required: true

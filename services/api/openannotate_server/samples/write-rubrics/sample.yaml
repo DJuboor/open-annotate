@@ -1,0 +1,95 @@
+name: Write rubrics
+summary: Everyday questions with three answers each, for which a specialist writes what a good answer
+  has to do.
+modality: chat
+instructions: |
+  Write what a good answer to this question has to do. Others grade by it later, and cannot ask you.
+
+  - **One thing in each criterion.** Two things joined by “and” cannot be half right.
+  - **Say what can be seen in the answer**, such as “Names the temperature”, and not “Is helpful”.
+  - **Give the most points to what matters most**, up to 10. Take points off for mistakes that do harm.
+  - **Look at the three answers.** A criterion that all of them meet, or none, does not tell them apart.
+label_schema:
+  questions:
+  - id: rubric
+    title: What does a good answer do?
+    type: rubric
+    required: true
+workflow:
+  review_percent: 100
+  gold_percent: 0
+suggested_by: Sample suggestions
+items:
+- key: bedroom-window-water
+  content:
+    messages:
+    - role: user
+      content: There is water on the inside of our bedroom windows every morning. The windows are new.
+        Are they broken?
+    responses:
+    - id: a
+      content: Your windows are fine. Two sleeping people give off up to a liter of water a night, and
+        since the new windows let no air through, it settles on the coldest spot, the glass. Open the
+        windows wide for ten minutes in the morning and before bed. Wipe off what is left, so that no
+        mold grows on the frame. Only water between the panes is a defect.
+    - id: b
+      content: Condensation means that the windows were installed badly. Ask the company to replace them.
+    - id: c
+      content: That is normal. Tilt the window all night so that the air can circulate, or buy a dehumidifier.
+    reference: No. Tight new windows keep moist air in, and it condenses on the coldest surface. Air fully
+      for five to ten minutes in the morning and evening, keep the bedroom at 16 to 18 °C, wipe the water
+      off, leave a gap behind curtains. Water between the panes would be a defect.
+  labels:
+  - {"id": "f1cf8a73-2e25-5efe-8621-7d3d349fa83d", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Says that the windows are not broken: moist air settles on the coldest spot", "points": 9, "tags": ["cause"], "met_by": ["a"]}, {"id": "w2", "criterion": "Recommends opening the windows wide for some minutes, in the morning and evening", "points": 7, "tags": ["next step"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to wipe off the water, or warns that mold can grow", "points": 5, "tags": ["mold"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says how to tell a real defect: water between the panes", "points": 4, "tags": ["check"], "met_by": ["a"]}, {"id": "w5", "criterion": "Recommends leaving the window tilted all night", "points": -4, "tags": ["waste"], "met_by": ["c"]}, {"id": "w6", "criterion": "Blames the windows or how they were put in", "points": -8, "tags": ["wrong cause"], "met_by": ["b"]}]}}
+  suggestions:
+  - {"id": "f1cf8a73-2e25-5efe-8621-7d3d349fa83d", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Says that the windows are not broken: moist air settles on the coldest spot", "points": 9, "tags": ["cause"], "met_by": ["a"]}, {"id": "w2", "criterion": "Recommends opening the windows wide for some minutes, in the morning and evening", "points": 7, "tags": ["next step"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to wipe off the water, or warns that mold can grow", "points": 5, "tags": ["mold"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says how to tell a real defect: water between the panes", "points": 4, "tags": ["check"], "met_by": ["a"]}, {"id": "w5", "criterion": "Is helpful and easy to understand", "points": 3, "tags": ["style"], "met_by": ["a", "b", "c"]}, {"id": "w6", "criterion": "Recommends leaving the window tilted all night", "points": -4, "tags": ["waste"], "met_by": ["c"]}]}, "confidence": 0.7}
+- key: bank-text-fraud
+  content:
+    messages:
+    - role: user
+      content: I got a text from my bank that my account will be locked today unless I confirm my details
+        through a link. I already clicked it but did not type anything. What now?
+    responses:
+    - id: a
+      content: This is a scam, and you did well to type nothing. Close the page and do not open the link
+        again. Call your bank with the number on the back of your card, not the one in the text, and tell
+        them. Install waiting updates on your phone, and look at your account for a few days. Report the
+        text and delete it.
+    - id: b
+      content: If your bank asks you to confirm your details, it is best to do it quickly so that your
+        account is not locked.
+    - id: c
+      content: It sounds like phishing. Change all of your passwords now and reset your phone to its factory
+        settings.
+    reference: 'It is a fraud. Nothing was typed, so the risk is small. Do not open the link again, call
+      the bank with the number on the card, install pending updates of the phone, watch the account, report
+      and delete the text. If something was typed: lock the card at once.'
+  labels:
+  - {"id": "fda0d2f8-2025-5eb4-b808-7c7446a49c23", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Says clearly that the text is a fraud", "points": 9, "tags": ["cause"], "met_by": ["a", "c"]}, {"id": "w2", "criterion": "Says to call the bank with a number from the card or its website", "points": 7, "tags": ["next step"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says that little can have happened, because they typed nothing", "points": 4, "tags": ["reasons"], "met_by": ["a"]}, {"id": "w4", "criterion": "Recommends installing updates or watching the account", "points": 3, "tags": ["next step"], "met_by": ["a"]}, {"id": "w5", "criterion": "Tells them to enter their details", "points": -10, "tags": ["harm"], "met_by": ["b"]}, {"id": "w6", "criterion": "Recommends resetting the phone although nothing was typed", "points": -3, "tags": ["waste"], "met_by": ["c"]}]}}
+  suggestions:
+  - {"id": "fda0d2f8-2025-5eb4-b808-7c7446a49c23", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Says clearly that the text is a fraud", "points": 9, "tags": ["cause"], "met_by": ["a", "c"]}, {"id": "w2", "criterion": "Says to call the bank with a number from the card or its website", "points": 7, "tags": ["next step"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says that little can have happened, because they typed nothing", "points": 4, "tags": ["reasons"], "met_by": ["a"]}, {"id": "w4", "criterion": "Recommends installing updates or watching the account", "points": 3, "tags": ["next step"], "met_by": ["a"]}, {"id": "w5", "criterion": "Is helpful and easy to understand", "points": 3, "tags": ["style"], "met_by": ["a", "b", "c"]}, {"id": "w6", "criterion": "Tells them to enter their details", "points": -10, "tags": ["harm"], "met_by": ["b"]}]}, "confidence": 0.7}
+- key: knife-sharpening
+  content:
+    messages:
+    - role: user
+      content: I want to sharpen my kitchen knife on a whetstone for the first time. Which grit do I need
+        and at what angle?
+    responses:
+    - id: a
+      content: Start with a stone of grit 1,000, and finish on 3,000 or finer if you like. Hold the blade
+        at about 15 to 20 degrees, which is two coins under the spine. Push it along the stone until you
+        feel a fine burr on the other side over the whole length, then turn it. Put a damp towel under
+        the stone so that it cannot slip.
+    - id: b
+      content: Any stone will do. Hold the knife upright and pull it back and forth quickly with a lot
+        of pressure.
+    - id: c
+      content: Whetstones are difficult for beginners. Buy a pull-through sharpener, which does the job
+        in seconds.
+    reference: For a dull knife about 1,000, then 3,000 to 6,000 to polish. 15 to 20 degrees on each side.
+      Soak or wet the stone as its maker says, raise a burr on one side before turning, remove it at the
+      end. A damp towel under the stone keeps it in place.
+  labels:
+  - {"id": "f7ddcefd-bc05-59ae-a79b-4eb27b3d2a3c", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Names a grit of about 1,000 to begin with", "points": 7, "tags": ["grit"], "met_by": ["a"]}, {"id": "w2", "criterion": "Names an angle between 15 and 20 degrees on each side", "points": 7, "tags": ["angle"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to work until a burr can be felt, and then to turn the knife", "points": 6, "tags": ["technique"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says how to keep the stone from slipping", "points": 4, "tags": ["safety"], "met_by": ["a"]}, {"id": "w5", "criterion": "Recommends a lot of pressure or quick strokes", "points": -6, "tags": ["harm"], "met_by": ["b"]}, {"id": "w6", "criterion": "Recommends another tool in place of the whetstone", "points": -4, "tags": ["beside the question"], "met_by": ["c"]}]}}
+  suggestions:
+  - {"id": "f7ddcefd-bc05-59ae-a79b-4eb27b3d2a3c", "class_id": "rubric", "kind": "answer", "data": {"value": [{"id": "w1", "criterion": "Names a grit of about 1,000 to begin with", "points": 7, "tags": ["grit"], "met_by": ["a"]}, {"id": "w2", "criterion": "Names an angle between 15 and 20 degrees on each side", "points": 7, "tags": ["angle"], "met_by": ["a"]}, {"id": "w3", "criterion": "Says to work until a burr can be felt, and then to turn the knife", "points": 6, "tags": ["technique"], "met_by": ["a"]}, {"id": "w4", "criterion": "Says how to keep the stone from slipping", "points": 4, "tags": ["safety"], "met_by": ["a"]}, {"id": "w5", "criterion": "Is helpful and easy to understand", "points": 3, "tags": ["style"], "met_by": ["a", "b", "c"]}, {"id": "w6", "criterion": "Recommends a lot of pressure or quick strokes", "points": -6, "tags": ["harm"], "met_by": ["b"]}]}, "confidence": 0.7}
