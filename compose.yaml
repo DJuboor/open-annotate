@@ -102,8 +102,8 @@ services:
       app:
         condition: service_healthy
 
-  # Models that suggest labels: set COMPOSE_PROFILES=models in .env, then connect
-  # http://models:8090 on the Models page. compose.gpu.yaml gives it an NVIDIA GPU.
+  # Models that suggest labels. `just up --models` starts and connects them; without just, .env
+  # does, as .env.example shows. compose.gpu.yaml gives them an NVIDIA card.
   models:
     profiles: [models]
     image: ${OA_MODELS_IMAGE:-ghcr.io/djuboor/open-annotate-models:latest}
@@ -119,6 +119,25 @@ services:
     volumes:
       - models:/models
     cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # A language model that sees pictures, for an NVIDIA card with 24 GB or more. `just up --language`
+  # starts and connects it. It takes its share of the card at the start and keeps it. The first
+  # start downloads 9 GB.
+  language:
+    profiles: [language]
+    image: ${OA_LANGUAGE_IMAGE:-vllm/vllm-openai:v0.36.0}
+    restart: unless-stopped
+    logging: *logs
+    command:
+      - ${OA_LANGUAGE_WEIGHTS:-Qwen/Qwen3.5-4B}
+      - --gpu-memory-utilization=${OA_LANGUAGE_SHARE:-0.55}
+      - --max-model-len=16384
+      # It would think before each answer, which takes many times as long.
+      - --default-chat-template-kwargs={"enable_thinking":false}
+    volumes:
+      - language:/root/.cache/huggingface
+    shm_size: 2gb
     security_opt: ["no-new-privileges:true"]
 
   # HTTPS with a certificate from Let's Encrypt: set OA_PUBLIC_URL to the https:// address and
@@ -146,4 +165,5 @@ volumes:
   data:
   temporary:
   models:
+  language:
   certificates:

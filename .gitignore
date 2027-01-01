@@ -32,6 +32,7 @@ services/api/openannotate_server/web/
 # Data of a local install
 /data/
 services/*/data/
+/services/ml/.run/
 *.log
 
 # Secrets

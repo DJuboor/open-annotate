@@ -1,12 +1,17 @@
-# Gives the model server an NVIDIA GPU. It needs the NVIDIA Container Toolkit on this machine:
-# docker compose -f compose.yaml -f compose.gpu.yaml --profile models up --detach --wait
+# Gives the models an NVIDIA card. `just up --models` adds this file where there is one. Without just,
+# name it in .env, as .env.example shows. It needs driver 580 or later and the NVIDIA Container
+# Toolkit on this machine.
 services:
   models:
     image: ${OA_MODELS_IMAGE:-ghcr.io/djuboor/open-annotate-models:latest-cuda}
-    deploy:
+    environment:
+      OA_ML_DEVICE: cuda # stop with a reason, where it would run on the processor unnoticed
+    deploy: &card
       resources:
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+  language:
+    deploy: *card

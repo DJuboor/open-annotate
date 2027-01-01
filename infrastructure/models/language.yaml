@@ -1,0 +1,11 @@
+# The language model in a container beside the app, connected by itself. `just up --models --language`
+# adds this file.
+x-models: &models
+  environment:
+    OA_LANGUAGE_MODEL: http://language:8000/v1
+
+services:
+  app: *models
+  worker: *models
+  language:
+    profiles: !reset []

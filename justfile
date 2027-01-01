@@ -24,8 +24,16 @@ dev:
     wait
 
 # Start the product. OA_PORT chooses another port than 8080. Works without Docker as well
-up:
-    @if docker info > /dev/null 2>&1; then just _up-docker; else just _up-embedded; fi
+[arg("models", long, value="yes", help="Also models that label first, on the graphics card if there is one")]
+[arg("language", long, value="yes", help="Also a language model that sees pictures. Needs an NVIDIA card with 24 GB")]
+[arg("without", long="no-models", value="yes", help="Without the models that were chosen before")]
+up models="" language="" without="":
+    @infrastructure/models/start.sh up "{{models}}" "{{language}}" "{{without}}"
+
+# Start only the models here, for OpenAnnotate on another machine: just models --for http://192.168.1.20:8080
+[arg("address", long="for", help="Where this machine reaches OpenAnnotate")]
+models address:
+    @infrastructure/models/start.sh models {{quote(address)}}
 
 [private]
 _up-docker:
@@ -38,11 +46,11 @@ _up-embedded:
     @echo "Docker is not running, so this runs with uv and Node.js, and with a database of its own."
     @command -v uv npm > /dev/null || { echo "Start Docker, or install uv (docs.astral.sh/uv) and Node.js 24 (nodejs.org)."; exit 1; }
     @just build-web
-    @cd {{api}} && OA_DATA_DIR=./data uv run --quiet openannotate-server up
+    @cd {{api}} && OA_DATA_DIR="${OA_DATA_DIR:-./data}" uv run --quiet openannotate-server up
 
-# Stop the product. Its data stays; `docker compose down --volumes` deletes it
+# Stop the product and its models. Its data stays; `docker compose down --volumes` deletes it
 down:
-    docker compose down
+    @infrastructure/models/start.sh down
 
 # Follow the logs of the running product
 logs *args:
@@ -100,10 +108,14 @@ _site-samples:
     cd {{api}} && uv run python ../web/site-samples.py
 
 # Check the Helm chart, the Terraform and the cost model. Needs helm and terraform
-test-infra:
+test-infra: test-start
     infrastructure/helm/test.sh
     python3 infrastructure/cost/cost.py > /dev/null
     cd infrastructure/terraform && terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate && terraform test
+
+# Check `just up` and `just models` on all kinds of machines, with stand-ins for Docker and the card
+test-start:
+    infrastructure/models/test.sh
 
 # Print what the three sizes on AWS and one small server cost per month
 cost:

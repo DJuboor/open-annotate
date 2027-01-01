@@ -1,0 +1,8 @@
+# Only the model server, for an app on another machine. `just models --for ADDRESS` uses this file.
+services:
+  models:
+    profiles: !reset []
+    ports:
+      - ${OA_MODELS_PORT:-8090}:8090
+    environment:
+      OA_ML_KEY: ${OA_ML_KEY:?}

@@ -1,0 +1,12 @@
+# The model server in a container beside the app, connected by itself. `just up --models` adds this
+# file. Without just, .env does the same: see "Models" in .env.example.
+x-models: &models
+  environment:
+    OA_MODEL_SERVER: http://models:8090
+    OA_MODEL_SERVER_KEY: ${OA_ML_KEY:-}
+
+services:
+  app: *models
+  worker: *models
+  models:
+    profiles: !reset []

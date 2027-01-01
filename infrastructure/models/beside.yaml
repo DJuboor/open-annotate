@@ -1,0 +1,10 @@
+# The model server on the machine itself, beside Docker. `just up --models` adds this file on a Mac,
+# where containers get no graphics card.
+x-models: &models
+  environment:
+    OA_MODEL_SERVER: http://host.docker.internal:${OA_MODELS_PORT:-8090}
+    OA_MODEL_SERVER_KEY: ""
+
+services:
+  app: *models
+  worker: *models
