@@ -231,6 +231,7 @@ def sam3(folder: Path) -> None:
 
 
 def learner(kind: type) -> t.PreTrainedModel:
+    torch.manual_seed(1)  # with other weights, the outlines that it learns can be empty
     backbone = {
         "model_type": "rf_detr_dinov2",
         "hidden_size": 16,

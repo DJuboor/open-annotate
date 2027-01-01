@@ -7,11 +7,9 @@ import pytest
 import torch
 
 from openannotate_ml.registry import Model, all_models
+from openannotate_ml.settings import ROLES
 
-ONLY_CLICKS = {role: "off" for role in ("detect", "embed", "transcribe", "ocr")} | {
-    "train": "off",
-    "train_outlines": "off",
-}
+ONLY_CLICKS = {role: "off" for role in ROLES if role != "segment"}
 
 
 def test_it_says_how_much_it_has_downloaded(start, tmp_path, monkeypatch):
