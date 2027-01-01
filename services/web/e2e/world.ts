@@ -75,7 +75,9 @@ export const instructionsOn = (page: Page) =>
 
 /** Waits for the editor and closes the instructions, which open by themselves the first time. */
 export async function ready(page: Page): Promise<void> {
-  await expect(page.getByRole("button", { name: /^(Submit|Accept)/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /^(Submit|Accept|\d+ more message)/ }),
+  ).toBeVisible();
   const sheet = instructionsOn(page);
   await sheet.waitFor({ timeout: 1_000 }).catch(() => {});
   if (await sheet.isVisible()) await page.keyboard.press("Escape");

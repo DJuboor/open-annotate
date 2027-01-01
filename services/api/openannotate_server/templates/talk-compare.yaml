@@ -12,7 +12,7 @@ instructions: |-
   3. **Say which one is better.** Being right counts more than being well written, and longer is not better.
   4. **Go on.** Ask what you still want to know, correct the assistant, or change your mind.
 
-  When both answers are bad, choose the better one and write what it should have said. When you got what you wanted, or it is clear that you will not, end the conversation.
+  When both answers are bad, choose the better one and write what it should have said. When you got what you wanted, or it is clear that you will not, submit the conversation.
 talk: {answers: 2, min_turns: 2, max_turns: 10, rewrite: true}
 topics:
   - You booked a hotel in Lisbon and cannot go. Get your money back

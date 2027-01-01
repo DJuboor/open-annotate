@@ -31,24 +31,28 @@ top.
 
 1. Write a message and press <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd> makes a new line.
    On a phone, tap the arrow.
-2. The answers appear while they are being written. Read them, and answer the marked question. The
-   conversation goes on with the better answer, and the others fold away.
+2. The answers appear while they are being written. Read them, and answer the marked question beside
+   them. The conversation goes on with the better answer. To go on with the other one, choose **Go on
+   with this one** above it.
 3. If no answer is good, choose **Write a better answer** (<kbd>E</kbd>) and change the text. The
    conversation goes on as if the model had said that.
-4. Write the next message. When you have what you wanted, or it is clear that you will not get it,
-   choose **End the conversation**, answer the questions about the whole of it, and submit.
+4. Write the next message. The caret is in the field already.
+5. When you have what you wanted, or it is clear that you will not get it, answer the questions under
+   **Overall** and submit. The button says how many messages are missing until then.
 
 - **Which model is A changes** with every message, so do not look for a pattern.
 - **A model stopped or failed:** **Ask again** (<kbd>R</kbd>) asks only that one.
 - **You wrote the wrong thing:** **Take back** (<kbd>Shift</kbd>+<kbd>Backspace</kbd>) removes the
   last message with its answers, and puts your words back into the field.
+- **Read an earlier answer again:** the letters above it show the other answers to that message, and
+  the questions beside it show what you said about them.
 - **You can leave** while answers are being written. They are there when you come back.
 
 | Keys | What they do |
 |---|---|
 | <kbd>Enter</kbd> | Go to the message field, and send what is in it |
 | <kbd>E</kbd> | Write a better answer. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves it |
-| <kbd>O</kbd> | Show or fold the other answers |
+| <kbd>A</kbd>, <kbd>B</kbd>, and so on | Show that answer where only one is on the screen |
 | <kbd>R</kbd> | Ask a model again that failed |
 | <kbd>Shift</kbd>+<kbd>Backspace</kbd> | Take the last message back |
 

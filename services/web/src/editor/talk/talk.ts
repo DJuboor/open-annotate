@@ -8,6 +8,7 @@ import { ApiError, http } from "@/api/client";
 import type { EditorSession } from "../session";
 import { isWriting } from "../turns";
 import type { Turn } from "../types";
+import { newTurn } from "./parts";
 import { eventsIn, type News, withNews } from "./stream";
 
 export interface TalkState {
@@ -22,8 +23,6 @@ export interface TalkState {
   offline: boolean;
   /** Why the last message could not be sent. */
   problem: string | null;
-  /** The person says that this is the end, so the questions about all of it come. */
-  ended: boolean;
   /** The better answer that somebody is writing in place of a model's. */
   rewriting: string | null;
 }
@@ -55,14 +54,16 @@ export class Talk {
       sending: false,
       offline: false,
       problem: null,
-      // Work that came back, or was taken back, had its end already.
-      ended: workspace.annotations.some((a) => a.kind === "answer" && !targetOf(a)),
       rewriting: readOnly ? null : localStorage.getItem(this.rewritingKey(turns.length)),
     }));
-    session.beforeSubmit = async () =>
-      this.state.rewriting === null
-        ? undefined
-        : [{ annotation_id: null, field: "rewrite", message: "Save your better answer first" }];
+  }
+
+  /** What has to be finished before the conversation can be submitted, besides answers. */
+  private unfinished(): string | undefined {
+    const { rewriting, turns, draft } = this.state;
+    if (rewriting !== null) return "Save your better answer first";
+    if (turns.some(isWriting)) return "Wait until all answers are complete";
+    return draft.trim() ? "Send the message that you wrote, or delete it" : undefined;
   }
 
   private rewritingKey = (turns: number): string => `${this.key}-${turns}`;
@@ -74,6 +75,10 @@ export class Talk {
   /** Goes on with answers that were being written, or asks for those to the item's last message. */
   start(): void {
     this.closing = new AbortController();
+    this.session.beforeSubmit = async () => {
+      const message = this.unfinished();
+      return message ? [{ annotation_id: null, field: "turns", message }] : undefined;
+    };
     const { turns } = this.state;
     const { item, work } = this.session.state.workspace;
     if (this.session.state.readOnly || work?.stage !== "annotate") return;
@@ -84,6 +89,7 @@ export class Talk {
 
   close(): void {
     this.closing.abort();
+    this.session.beforeSubmit = null;
   }
 
   type(draft: string): void {
@@ -105,26 +111,15 @@ export class Talk {
     if (text && !this.state.sending) await this.ask(text);
   }
 
-  end(ended: boolean): void {
-    this.store.setState({ ended });
-  }
-
   /** Sends a message, or null for the answers to the last one of the item. */
   private async ask(message: string | null): Promise<void> {
     const number = this.state.turns.length;
-    const responses = Array.from({ length: this.answers }, (_, i) => ({
-      id: "abcd"[i]!,
-      state: "writing" as const,
-      content: "",
-    }));
-    const created_at = new Date().toISOString();
-    const turn: Turn = { message, responses, chosen: null, rewritten: null, created_at };
+    const turn = newTurn(message, this.answers);
     this.store.setState((s) => ({
       turns: [...s.turns, turn],
       draft: "",
       sending: true,
       problem: null,
-      ended: false,
     }));
     try {
       // The server looks at the judgments before it lets a conversation go on.
@@ -238,8 +233,8 @@ export class Talk {
     this.rewrite(null);
     this.session.forget((l) => l.kind === "answer" && place.test(l.data.target ?? ""));
     this.show(turns.slice(0, number));
-    this.store.setState({ ended: false });
-    if (message && !this.state.draft) this.type(message);
+    // What somebody has begun to write since then comes after it.
+    if (message) this.type([message, this.state.draft].filter(Boolean).join("\n\n"));
   }
 
   /** Goes on with an answer, or with better words in its place. */
@@ -253,8 +248,6 @@ export class Talk {
     this.show(this.state.turns.with(number, { ...turns[number]!, chosen, rewritten }));
   }
 }
-
-const targetOf = ({ data }: { data: object }): unknown => (data as { target?: string }).target;
 
 const wordsOf = (error: unknown): string =>
   error instanceof Error ? error.message : "Your message could not be sent. Try it again";

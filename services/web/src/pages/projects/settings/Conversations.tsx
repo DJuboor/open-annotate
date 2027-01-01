@@ -69,7 +69,7 @@ export default function Conversations() {
           </Setting>
           <Setting
             title="Messages of the person"
-            description="From the first number on they may end the conversation. At the second it ends."
+            description="From the first number on they may submit it. At the second it ends."
           >
             <Amount
               live

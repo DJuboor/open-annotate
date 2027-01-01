@@ -75,7 +75,7 @@ export function WorkQuestion({
             <Part
               label="Messages"
               value={lengthInWords(talk)}
-              note="How often the person writes. From the first number on, they may end the conversation."
+              note="How often the person writes. From the first number on, they may submit the conversation."
               options={LENGTHS.map(([min_turns, max_turns]) => ({
                 name: lengthInWords({ min_turns, max_turns }),
                 on: talk.min_turns === min_turns && talk.max_turns === max_turns,

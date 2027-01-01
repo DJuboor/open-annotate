@@ -8,6 +8,8 @@ Versioning](https://semver.org).
 - Chats, comparisons, rubrics and agent runs are judged on one page. Everything that is asked stands
   beside the text, with a column for each response, and nothing has to be opened first. An agent's
   steps are in a list, and one key gives all steps without an answer the usual one.
+- Talking with models has the same page. The questions about the last answers and about the whole
+  conversation are beside it from the start, and it is submitted without being ended first.
 - Words in chats are labeled in the formatted text, with its headings, lists, tables and formulas.
   Before, projects with classes for words showed the Markdown itself, and half of it was space.
 - A review names everybody who labeled the item in one line, and a click shows the labels of one of

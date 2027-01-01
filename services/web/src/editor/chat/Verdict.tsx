@@ -8,7 +8,7 @@ import { Kbd, TextButton } from "@/ui";
 import { useEditor } from "../context";
 import { ChoiceButton } from "../panels/fields";
 import type { Question } from "../types";
-import { type Asked, turned } from "./content";
+import { turned } from "./content";
 import { useChat } from "./context";
 import { Segments } from "./controls";
 import type { Said } from "./others";
@@ -68,13 +68,13 @@ export function Preference({
   );
 }
 
-/** What was chosen, in words. */
+/** What was chosen, in words. Its line is there before, so that nothing below it moves. */
 export function Verdict({ question, value }: { question: Question; value: unknown }) {
   const { compared } = useWords();
-  if (!compared || typeof value !== "number") return null;
+  if (!compared) return null;
   return (
-    <p className="mt-1.5 text-center font-[580]" aria-live="polite">
-      {comparedInWords(question, value, compared)}
+    <p className="mt-1.5 min-h-5 text-center font-[580]" aria-live="polite">
+      {typeof value === "number" && comparedInWords(question, value, compared)}
     </p>
   );
 }
@@ -84,17 +84,15 @@ export function Verdict({ question, value }: { question: Question; value: unknow
  * half finished ranking never counts as an answer.
  */
 export function Ranking({
-  asked,
   value,
   active,
   set,
 }: {
-  asked: Asked;
   value: unknown;
   active: boolean;
   set: (value: unknown) => void;
 }) {
-  const { order: all, content, flow } = useChat();
+  const { order: all, content } = useChat();
   const { letterOf } = useWords();
   // A model that failed to answer has no place in the ranking.
   const order = all.filter((r) => content.responses.includes(r));
@@ -113,7 +111,7 @@ export function Ranking({
     setStarted(complete ? null : full);
     setTied(false);
     if (complete) set(full);
-    else if (value) flow.session.answer(asked.question.id, []);
+    else if (value) set([]);
   };
   const without = (id: string) => groups.map((g) => g.filter((x) => x !== id));
   const append = (id: string) => {
@@ -201,24 +199,18 @@ export function Ranking({
   const gap = (at: number) => (
     <div
       {...target(`gap${at}`, at, false)}
-      className={cn(
-        "-my-1 @3xl:-mx-1 relative z-10 h-3 @3xl:my-0 @3xl:h-auto @3xl:w-3 @3xl:shrink-0",
-        !dragged && "pointer-events-none",
-      )}
+      className={cn("-my-1 relative z-10 h-3", !dragged && "pointer-events-none")}
     >
-      {over === `gap${at}` && (
-        <span className="absolute inset-x-0 top-1 h-0.5 bg-accent @3xl:inset-y-0 @3xl:right-auto @3xl:left-1.25 @3xl:h-auto @3xl:w-0.5" />
-      )}
+      {over === `gap${at}` && <span className="absolute inset-x-0 top-1 h-0.5 bg-accent" />}
     </div>
   );
 
   return (
-    // Below several texts it is one line, because the texts need the height.
-    <div className="select-none @3xl:flex @3xl:flex-wrap @3xl:items-center @3xl:gap-x-3 @3xl:gap-y-1">
+    <div className="select-none">
       {groups.length > 0 && (
-        <ol className="@3xl:flex @3xl:flex-wrap @3xl:gap-y-1">
+        <ol>
           {groups.map((group, i) => (
-            <li key={group.join()} className="@3xl:flex">
+            <li key={group.join()}>
               {gap(i)}
               <div
                 {...target(`group${i}`, i, true)}
@@ -265,11 +257,8 @@ export function Ranking({
         </ol>
       )}
       {left.length > 0 && !readOnly && (
-        <div
-          {...target("end", groups.length, false)}
-          className="mt-1 @3xl:mt-0 @3xl:flex @3xl:items-center @3xl:gap-3"
-        >
-          <p className="mb-1.5 text-caption text-ink-3 @3xl:mb-0">
+        <div {...target("end", groups.length, false)} className="mt-1">
+          <p className="mb-1.5 text-caption text-ink-3">
             {groups.length === 0
               ? "Which one is best?"
               : tied

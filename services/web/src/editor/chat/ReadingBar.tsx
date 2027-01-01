@@ -25,7 +25,14 @@ import { isOpen } from "./flow";
 const DOCUMENTS = "documents";
 
 /** One of the responses, or the conversation, or the documents beside it. */
-export function TextSwitch({ className }: { className?: string }) {
+export function TextSwitch({
+  className,
+  place = "responses",
+}: {
+  className?: string;
+  /** What the name of each response begins with, in a turn of a conversation another. */
+  place?: string;
+}) {
   const { flow, order, content } = useChat();
   const documents = documentsIn(content);
   const compares = order.length > 1;
@@ -44,12 +51,12 @@ export function TextSwitch({ className }: { className?: string }) {
       options={[
         ...(compares
           ? order.map((r, i) => ({
-              value: `responses/${r.id}`,
+              value: `${place}/${r.id}`,
               title: `Response ${letter(i)}`,
               label: (
                 <>
                   <span className="font-[640] text-body">{letter(i)}</span>
-                  <Answered part={`responses/${r.id}`} />
+                  <Answered part={`${place}/${r.id}`} />
                 </>
               ),
             }))
@@ -176,9 +183,9 @@ export function ReadingBar({
 }
 
 /** Which step the questions below are about, and the way to the others. */
-function Step({ onList }: { onList?: () => void }) {
+export function Step({ onList }: { onList?: () => void }) {
   const { flow } = useChat();
-  const all = flow.parts.filter((p) => p.id.startsWith("messages/"));
+  const all = flow.parts.filter((p) => /^(messages|turns)\/\d+$/.test(p.id));
   const at = useFocus((f) => all.findIndex((p) => p.id === f.message));
   const name = (
     <span className="num truncate">

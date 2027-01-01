@@ -1,262 +1,310 @@
 /**
  * Holding a conversation with one or more models. People write, the models answer next to each
- * other, people judge the answers, and the conversation goes on with the better one.
+ * other, people judge the answers on the sheet beside them, and the conversation goes on with the
+ * better one.
  */
-import { ListChecks, Pilcrow } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Undo2 } from "lucide-react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
+import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, IconButton, loadMarkdown, toast, toastError } from "@/ui";
-import { Asks } from "../chat/Asks";
-import { useKept } from "../chat/ChatEditor";
+import { IconButton, loadMarkdown, toast, toastError } from "@/ui";
+import { AnswerSheet, WIDTHS } from "../chat/AnswerSheet";
+import { AROUND, useKept, useWidth } from "../chat/ChatEditor";
 import { StepRow } from "../chat/Conversation";
 import { readContent, stepsOf } from "../chat/content";
-import { type Chat, ChatProvider } from "../chat/context";
+import { type Chat, ChatProvider, useChat } from "../chat/context";
 import { answersOf, Flow, isOpen } from "../chat/flow";
 import { Keys } from "../chat/keys";
 import { Opening } from "../chat/Opening";
+import { disputed, useOthers } from "../chat/others";
+import { useLook, usePlaces } from "../chat/page";
+import { Step, TextMenu, TextSwitch } from "../chat/ReadingBar";
 import { useEditor, useProblems, useSession } from "../context";
-import { Divider, EditorFrame, type First, useEditorActions, useSmall } from "../Frame";
-import { TextSize } from "../text/TextEditor";
+import { EditorFrame, type First, useSmall } from "../Frame";
+import { Compare } from "../panels";
+import { useInstructions } from "../panels/Instructions";
 import { goesOnWith, isWriting } from "../turns";
-import { Composer } from "./Composer";
-import { compares, partsOfTurn, partsOfTurns } from "./parts";
-import { TurnView } from "./TurnView";
+import type { Turn } from "../types";
+import { BetterButtons } from "./BetterAnswer";
+import { Composer, LastMessage } from "./Composer";
+import { asChat, asksEach, newTurn, partsOfTurns } from "./parts";
+import { TurnQuestions } from "./TurnQuestions";
+import { COLUMN, isNarrow, TurnView } from "./TurnView";
 import { Talk } from "./talk";
 
 loadMarkdown();
-const COLUMN = "mx-auto w-full max-w-[47rem] px-5";
+
+/** Pixels of a phone's sheet while somebody writes: only its grip, and the button below it. */
+const CLOSED = 24;
 
 export function TalkEditor() {
   const session = useSession();
   const { item, label_schema: schema, project, work } = useEditor((s) => s.workspace);
   const readOnly = useEditor((s) => s.readOnly);
   const rules = project.workflow.talk!;
+  const answering = rules.answers ?? 2;
   const [least, most] = [rules.min_turns ?? 1, rules.max_turns ?? 10];
   const talking = !readOnly && work?.stage === "annotate";
   const small = useSmall();
-  const actions = useEditorActions();
+  const isTouch = useMedia("(pointer: coarse)");
 
-  const [talk] = useState(() => new Talk(session, rules.answers ?? 2));
+  const [talk] = useState(() => new Talk(session, answering));
   useEffect(() => {
     talk.start();
     return () => talk.close();
   }, [talk]);
   const turns = useStore(talk.store, (s) => s.turns);
-  const ended = useStore(talk.store, (s) => s.ended);
-  const rewriting = useStore(talk.store, (s) => s.rewriting !== null);
+  const rewriting = useStore(talk.store, (s) => s.rewriting);
   const labels = useEditor((s) => s.labels);
 
   const content = useMemo(() => readContent(item.content), [item]);
-  const topic = content.topic?.trim();
   const questions = useMemo(() => schema.questions ?? [], [schema]);
-  const hasEnd = questions.some((q) => (q.scope ?? "item") === "item" && !compares(q));
-  const whole = hasEnd && (ended || !talking);
-
-  // The questions are others when a turn comes or goes, and not with every word of an answer.
-  const shape = turns.map((t) => t.responses.map((r) => r.state).join()).join(";");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: shape stands for the turns
-  const flow = useMemo(() => {
-    const parts = partsOfTurns(turns, questions, whole);
-    const flow = new Flow(session, parts, parts, ["A", "B"]);
-    const { answers } = flow;
-    const isLeft = parts.some((p) =>
-      flow.asks(p).some((a) => a.question.required && isOpen(a, answers)),
-    );
-    // Keys belong to what is newest, and not to a turn that was judged long ago.
-    const newest = parts.findLast((p) => p.questions.length);
-    if (!isLeft && newest) flow.touch(newest.id);
-    return flow;
-  }, [shape, questions, whole, session]);
+  const last = turns.length - 1;
+  const canGoOn = talking && turns.length < most;
+  const flow = useFlow(turns, questions, talking, canGoOn);
 
   const [formatted, setFormatted] = useKept("formatted", true);
   const chat = useMemo(
-    (): Chat => ({
-      flow,
-      content,
-      order: [],
-      questions,
-      names: [],
-      formatted,
-      marking: false,
-    }),
+    (): Chat => ({ flow, content, order: [], questions, names: [], formatted, marking: false }),
     [flow, content, questions, formatted],
   );
 
-  const last = turns.length - 1;
-  const writing = last >= 0 && isWriting(turns[last]!);
+  const newest = turns[last];
+  const writing = !!newest && isWriting(newest);
   const answers = answersOf(labels);
-  const parts = partsOfTurn(flow.parts, last);
-  const asked = parts.flatMap((p) => flow.asks(p));
-  const left = asked.filter((a) => isOpen(a, answers));
-  const goesOn = last < 0 || !!goesOnWith(schema, turns[last]!, last, labels);
-  // The next message can be written: the last turn is judged, and it is known how it goes on.
-  const settled = !writing && goesOn && !left.some((a) => a.question.required);
-  const canWrite = talking && settled && !(whole && ended) && !rewriting;
-  // Something that may be said, but does not have to, keeps the answers open for a while.
-  // So does a model that failed: whoever talks decides whether to ask it again.
-  const failed = turns[last]?.responses.some((r) => r.state === "failed");
-  // And a question with more than one answer: nobody knows after the first whether more follow.
-  const several = asked.some((a) => a.question.type === "multiselect");
-  const folds = settled && !failed && !several && !left.some((a) => a.question.type !== "text");
+  const left = flow.parts
+    .filter((p) => p.id.startsWith("turns/"))
+    .filter((p) => `${p.id}/`.startsWith(`turns/${last}/`))
+    .flatMap((p) => flow.asks(p))
+    .filter((a) => isOpen(a, answers));
+  const due = left.find((a) => a.question.required);
+  const on = newest && goesOnWith(schema, newest, last, labels);
+  // The next message can be sent: the last turn is judged, and it is known how it goes on.
+  const settled = !newest || (!writing && !!on && !due);
+  const canWrite = canGoOn && settled && rewriting === null;
+  // The caret goes there by itself when nothing else may be wanted before: whoever talks decides
+  // whether to ask a model again that failed, and nobody knows whether more choices follow the
+  // first one.
+  const failed = newest?.responses.filter((r) => r.state === "failed") ?? [];
+  const several =
+    !!newest &&
+    !newest.rewritten &&
+    flow.part?.id !== "item" &&
+    flow.asked?.question.type === "multiselect";
+  const isJudged = canWrite && !several && left.every((a) => a.question.type === "text");
+  const ready = isJudged && !failed.length;
 
-  // Submitting goes to the question that its message names.
+  const composer = useRef<HTMLDivElement>(null);
+  const write = () => composer.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  const isReading = useInstructions().isOpen;
+  const done = useStore(flow.store, (f) => f.done);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: when it becomes ready, and after every last answer
+  useEffect(() => {
+    if (!ready || isTouch) return;
+    const at = document.activeElement;
+    // Escape closes the instructions, and not in a field.
+    if (isReading) composer.current?.querySelector("textarea")?.blur();
+    else if (!at?.matches("textarea, input")) write();
+  }, [ready, done, isReading]);
+
+  /** To what is missing before the next message, or before the end. */
+  const goToMissing = () => {
+    if (rewriting !== null) toast("Save your better answer first");
+    else if (due) flow.goToQuestion(due.key);
+    else if (writing || settled) write();
+    else toast(on ? "Judge the answers first" : "Choose the answer to go on with, or ask again");
+  };
+  // Submitting goes to what its message names.
   const reminded = useEditor((s) => s.reminded);
   const [missing] = useProblems();
-  const seen = useRef(reminded);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when somebody submits, not when problems change
   useEffect(() => {
-    if (!reminded || seen.current === reminded || !missing || missing.annotation_id) return;
-    if (flow.goToQuestion(missing.field)) seen.current = reminded;
-    else if (!missing.field.includes("@")) talk.end(true);
-  }, [reminded, missing, flow, talk]);
+    if (reminded && missing && !flow.goToQuestion(missing.field)) write();
+  }, [reminded]);
 
   const more = least - turns.length;
   const first: First | undefined =
-    !talking || (ended && whole) || (!hasEnd && more <= 0)
-      ? undefined
-      : {
-          label: hasEnd ? "End the conversation" : "Submit",
-          wait: rewriting
-            ? "Save your better answer first"
-            : more > 0
-              ? `${plural(more, "more message")} before it can end`
-              : writing
-                ? "Wait until all answers are complete"
-                : settled
-                  ? undefined
-                  : "Judge the last answers first",
-          run: () => {
-            if (rewriting) toast("Save your better answer first");
-            else if (more > 0) toast(`Write ${plural(more, "more message")} before you end it`);
-            else if (writing) toast("Wait until all answers are complete");
-            else if (!settled) flow.nextOpen();
-            else talk.end(true);
-          },
-        };
+    talking && more > 0
+      ? {
+          label: plural(more, "more message"),
+          wait: `Write ${plural(more, "more message")} before you submit`,
+          run: goToMissing,
+        }
+      : undefined;
 
-  const bottom = useBottom(
-    [turns.length, settled, ended, rewriting].join(),
-    talking,
-    !settled || !!failed,
+  const [ref, width] = useWidth();
+  const narrow = small || (width > 0 && isNarrow(width, answering));
+  const [tall, setTall] = useState(100); // pixels of the question that is asked, on a phone
+  const others = useOthers();
+  const differing = useMemo(
+    () =>
+      disputed(
+        others,
+        flow.parts.flatMap((p) => p.questions),
+      ),
+    [others, flow],
   );
-  useShortcuts([
-    {
-      keys: "f",
-      label: formatted ? "Show every character" : "Show formatted text",
-      group: "Reading",
-      run: () => setFormatted(!formatted),
-    },
-  ]);
 
-  const isEmpty = !turns.length && !content.messages.length;
+  const takeBack = () => void talk.takeBack().catch(toastError);
+  const canTakeBack = talking && newest?.message != null && !writing && rewriting === null;
+  const better =
+    talking && !writing && newest && on && rewriting === null
+      ? () => {
+          const chosen = newest.responses.find((r) => r.id === on)!;
+          talk.rewrite(newest.rewritten ?? chosen.content);
+        }
+      : null;
+  const canRewrite = rules.rewrite ?? true;
+  useShortcuts(
+    [
+      {
+        keys: "e",
+        label: "Write a better answer",
+        group: "Conversation",
+        run: () => better?.(),
+      },
+    ],
+    canRewrite && !!better,
+  );
+  useShortcuts(
+    [
+      {
+        keys: "shift+backspace",
+        label: "Take the last message back",
+        group: "Conversation",
+        run: takeBack,
+      },
+    ],
+    canTakeBack,
+  );
+  useShortcuts(
+    [
+      {
+        keys: "r",
+        label: "Ask again",
+        group: "Conversation",
+        run: () => void talk.again(failed[0]!.id),
+      },
+    ],
+    talking && failed.length > 0 && !writing,
+  );
+
+  const hasPanel = questions.length > 0;
+  const whole = flow.parts.find((p) => p.id === "item");
+  const asksTurns = questions.length > (whole?.questions.length ?? 0);
+  const columns = asksEach(questions) ? answering : 1;
+  const looks = { onFormatted: () => setFormatted(!formatted) };
+  // On a phone there is room for the questions about the last answers, or for what comes after them.
+  const hasField = talking && (!small || settled || rewriting !== null);
+  const isSwitched = small && talking && !hasField && answering > 1;
   return (
     <ChatProvider value={chat}>
       <EditorFrame
         first={first}
-        thumb={() => null}
-        bar={
-          <>
-            <IconButton
-              icon={Pilcrow}
-              label={formatted ? "Show every character" : "Show formatted text"}
-              keys="f"
-              pressed={!formatted}
-              onClick={() => setFormatted(!formatted)}
-            />
-            <TextSize />
-            <Divider vertical />
-            <IconButton
-              icon={ListChecks}
-              label="Next open question"
-              keys="n"
-              onClick={() => flow.nextOpen()}
-            />
-          </>
+        panelWidth={WIDTHS[columns]}
+        finishesInPanel
+        peek={
+          isJudged || rewriting !== null
+            ? CLOSED
+            : Math.min(tall + AROUND, window.innerHeight * 0.42)
+        }
+        thumb={() =>
+          hasField ? null : (
+            <div className="flex h-13 shrink-0 items-center gap-0.5 px-2 text-ink-2">
+              {isSwitched && newest ? (
+                <ChatProvider value={{ ...chat, ...asChat(newest) }}>
+                  <TextSwitch
+                    place={`turns/${last}/responses`}
+                    className="mr-1 min-w-0 flex-1 [&>button]:pointer-coarse:h-10"
+                  />
+                </ChatProvider>
+              ) : talking ? (
+                <span className="flex-1" />
+              ) : (
+                <Step />
+              )}
+              {talking && (
+                <IconButton
+                  icon={Undo2}
+                  label="Take your last message back"
+                  size="md"
+                  disabled={!canTakeBack}
+                  onClick={takeBack}
+                />
+              )}
+              <TextMenu {...looks} side="top" />
+            </div>
+          )
+        }
+        bar={!small && <TextMenu {...looks} />}
+        panel={
+          hasPanel && (
+            <div className="flex min-h-0 flex-col overflow-y-auto" data-chat>
+              {!small && <Compare />}
+              <AnswerSheet
+                blocks={whole ? [{ id: "item", name: whole.name, parts: [whole] }] : []}
+                onTall={small ? setTall : undefined}
+              >
+                {asksTurns && <TurnQuestions turns={turns} answers={answering} />}
+              </AnswerSheet>
+              {small && <Compare />}
+            </div>
+          )
         }
       >
-        {!writing && <Keys differing={NONE} />}
+        <Keys differing={differing} />
         <div
+          ref={ref}
           data-chat
           data-layout="talk"
           className="flex h-full flex-col bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]"
         >
-          {!isEmpty && (
-            <Topic topic={topic} count={turns.length} least={least} most={most} live={talking} />
-          )}
-          <div
-            ref={bottom.pane}
-            data-scroll
-            onScroll={bottom.onScroll}
-            className={cn(
-              "min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]",
-              isEmpty && "grid",
-            )}
-          >
-            <div ref={bottom.content} className={cn("pb-6", isEmpty && "my-auto pt-6")}>
-              {isEmpty && (
-                <Opening title={topic || "Talk about whatever you like"}>
-                  {talking ? howItGoes(rules.answers ?? 2, least, most) : "Nothing was said yet."}
-                </Opening>
-              )}
-              {content.messages.length > 0 && (
-                <div className={cn(COLUMN, "space-y-7 pt-6")}>
-                  {stepsOf(content.messages).map((step) => (
-                    <StepRow key={step.index} step={step} />
-                  ))}
+          <Conversation
+            {...{ talk, turns, talking, settled, narrow, isSwitched, answering, least, most }}
+            judged={!due}
+          />
+          {hasField && (
+            <div
+              data-composer // messages keep clear of it
+              className={cn(COLUMN, "shrink-0 max-md:px-3")}
+            >
+              {rewriting !== null && on ? (
+                <BetterButtons talk={talk} text={rewriting} response={on} />
+              ) : canGoOn ? (
+                <Composer
+                  talk={talk}
+                  field={composer}
+                  isFirst={!turns.length && !content.messages.length}
+                  isReady={canWrite}
+                  isAsked={!writing && !settled}
+                  onEarly={goToMissing}
+                  onFocus={() => flow.write(true)}
+                  onBlur={() => flow.write(false)}
+                >
+                  {newest && (
+                    <LastMessage
+                      hasBetter={!!newest.rewritten}
+                      onBetter={canRewrite ? better : undefined}
+                      onTakeBack={canTakeBack ? takeBack : null}
+                    />
+                  )}
+                </Composer>
+              ) : (
+                <div className="flex flex-wrap items-center gap-1 border-t py-3 text-ink-2">
+                  <p className="mr-auto">
+                    This conversation has {plural(most, "message")}, the most it can have.
+                  </p>
+                  <LastMessage
+                    hasBetter={!!newest?.rewritten}
+                    onBetter={canRewrite ? better : undefined}
+                    onTakeBack={canTakeBack ? takeBack : null}
+                  />
                 </div>
               )}
-              {turns.map((turn, i) => (
-                <TurnView
-                  key={i}
-                  talk={talk}
-                  turn={turn}
-                  number={i}
-                  isLast={i === last}
-                  talking={talking}
-                  open={!talking || (i === last && !folds)}
-                  settled={i < last || settled}
-                />
-              ))}
-              {whole && (
-                <section className={cn(COLUMN, "animate-rise pt-10")} data-part="item">
-                  <h2 className="pb-1.5 font-[620] text-heading">The whole conversation</h2>
-                  <Asks part={flow.parts.find((p) => p.id === "item")!} className="-mx-2.5" />
-                  {talking && (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {!small && (
-                        <Button
-                          variant="primary"
-                          size="lg"
-                          onClick={() => void actions.submit().catch(toastError)}
-                        >
-                          Submit
-                        </Button>
-                      )}
-                      {turns.length < most && (
-                        <Button size="lg" onClick={() => talk.end(false)}>
-                          Go on talking
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </section>
-              )}
             </div>
-          </div>
-          {canWrite && turns.length < most && (
-            <Composer
-              talk={talk}
-              ready={folds}
-              className={cn(isEmpty && !small && "mb-[18vh]")}
-              first={isEmpty}
-            />
-          )}
-          {canWrite && turns.length >= most && (
-            <p className={cn(COLUMN, "border-t py-4 text-ink-2")}>
-              This conversation has {plural(most, "message")}, the most it can have.
-            </p>
           )}
         </div>
       </EditorFrame>
@@ -264,7 +312,118 @@ export function TalkEditor() {
   );
 }
 
-const NONE: ReadonlySet<string> = new Set();
+/**
+ * Where somebody is in the questions. They are others when a turn comes or goes, and not with every
+ * word of an answer. Whoever talks is at the last turn then, and whoever reads begins at the first.
+ */
+function useFlow(turns: Turn[], questions: Chat["questions"], talking: boolean, talks: boolean) {
+  const session = useSession();
+  const before = useRef<Flow>(undefined);
+  const shape = turns.map((t) => t.responses.map((r) => r.state).join()).join(";");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: shape stands for the turns
+  return useMemo(() => {
+    // Before the first message its questions are on the sheet already, and the keys wait for them.
+    const all = turns.length ? turns : [newTurn(null, 1)];
+    const parts = partsOfTurns(all, questions);
+    const stops = parts.filter((p) => /^turns\/\d+$/.test(p.id));
+    const flow = new Flow(session, parts, stops, ["A", "B"]);
+    flow.talks = talks;
+    const last = stops.at(-1)?.id;
+    if (talking && last) {
+      flow.touch(last);
+      // Where only one answer fits, the one stays that was read while others were being written.
+      const read = before.current?.store.getState().response ?? "";
+      const begins = `${last}/responses/`;
+      flow.read(read.startsWith(begins) ? read : `${begins}${all.at(-1)!.responses[0]!.id}`);
+      if (before.current?.store.getState().isWriting) flow.write(true);
+    }
+    before.current = flow;
+    return flow;
+  }, [shape, questions, talking, talks, session]);
+}
+
+/** Everything that was said, below what it is about. */
+function Conversation({
+  talk,
+  turns,
+  talking,
+  judged,
+  settled,
+  narrow,
+  isSwitched,
+  answering,
+  least,
+  most,
+}: {
+  talk: Talk;
+  turns: Turn[];
+  talking: boolean;
+  /** Everything about the last turn that has to be answered is. */
+  judged: boolean;
+  settled: boolean;
+  narrow: boolean;
+  isSwitched: boolean;
+  answering: number;
+  least: number;
+  most: number;
+}) {
+  const { content } = useChat();
+  const topic = content.topic?.trim();
+  const isEmpty = !turns.length && !content.messages.length;
+  const last = turns.length - 1;
+  const pane = useRef<HTMLDivElement>(null);
+  const isWritingBetter = useStore(talk.store, (s) => s.rewriting !== null);
+  // Where the answers stand next to each other, nothing moves once they are judged.
+  const reading = !narrow || !settled;
+  const bottom = useBottom(
+    pane,
+    `${turns.length} ${reading}`,
+    talking && !isWritingBetter,
+    reading,
+  );
+  useLook(pane, "message", `turns/${last}`);
+  usePlaces(pane, narrow && !settled);
+  return (
+    <>
+      {!isEmpty && <Topic topic={topic} count={turns.length} {...{ least, most, talking }} />}
+      <div
+        ref={pane}
+        data-scroll
+        onScroll={bottom.onScroll}
+        className={cn(
+          "relative min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]",
+          isEmpty && "grid",
+        )}
+      >
+        <div ref={bottom.content} className={cn(isEmpty && "my-auto py-6")}>
+          {isEmpty && (
+            <Opening title={topic || "Talk about whatever you like"}>
+              {talking ? howItGoes(answering, least, most) : "Nothing was said yet."}
+            </Opening>
+          )}
+          {content.messages.length > 0 && (
+            <div className={cn(COLUMN, "space-y-7 pt-6")}>
+              {stepsOf(content.messages).map((step) => (
+                <StepRow key={step.index} step={step} />
+              ))}
+            </div>
+          )}
+          {turns.map((turn, i) => (
+            <TurnView
+              key={i}
+              {...{ talk, turn, talking, narrow }}
+              number={i}
+              isLast={i === last}
+              isNumbered={last > 0}
+              judged={judged}
+              isSwitched={isSwitched && i === last}
+            />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
 
 function howItGoes(answers: number, least: number, most: number): string {
   const who =
@@ -281,16 +440,16 @@ function Topic({
   count,
   least,
   most,
-  live,
+  talking,
 }: {
   topic?: string;
   count: number;
   least: number;
   most: number;
-  live: boolean;
+  talking: boolean;
 }) {
   const [all, setAll] = useState(false);
-  const far = !live
+  const far = !talking
     ? plural(count, "message")
     : count < least
       ? `${count} of at least ${least}`
@@ -320,7 +479,7 @@ function Topic({
 /** Where answers are read from: their beginning, with the message above it unless it is long. */
 function startOf(pane: HTMLElement): number {
   const turn = [...pane.querySelectorAll<HTMLElement>("[data-turn]")].at(-1);
-  const answer = turn?.querySelector("article");
+  const answer = turn?.querySelector("[data-turn-answers]");
   if (!turn || !answer) return Number.POSITIVE_INFINITY;
   const top = (element: Element) =>
     element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
@@ -333,8 +492,13 @@ function startOf(pane: HTMLElement): number {
  * read stays where they are, until they go on themselves. Answers that are longer than the screen
  * stop at their beginning, where people start to read them.
  */
-function useBottom(step: string, enabled: boolean, reading: boolean) {
-  const pane = useRef<HTMLDivElement>(null);
+function useBottom(
+  pane: RefObject<HTMLDivElement | null>,
+  step: string,
+  enabled: boolean,
+  /** Answers are read, so their beginning is where to be. Otherwise it is their end. */
+  reading: boolean,
+) {
   const content = useRef<HTMLDivElement>(null);
   const isThere = useRef(enabled);
   const target = useRef<() => number>(() => 0);
@@ -367,5 +531,5 @@ function useBottom(step: string, enabled: boolean, reading: boolean) {
   const onScroll = () => {
     isThere.current = enabled && pane.current!.scrollTop > target.current() - 48;
   };
-  return { pane, content, onScroll };
+  return { content, onScroll };
 }

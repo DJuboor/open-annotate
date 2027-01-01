@@ -38,6 +38,8 @@ export interface Block {
 
 /** More parts than this do not fit next to each other. */
 export const COLUMNS = 4;
+/** The width of the sheet by how many columns it has: a name for each answer, and room for two. */
+export const WIDTHS = [368, 368, 408, 472, 544];
 const NAMES: Record<string, string> = {
   context: "Documents",
   responses: "Responses",
@@ -75,8 +77,11 @@ export function AnswerSheet({
   blocks,
   onTall,
   className,
+  children,
 }: {
   blocks: Block[];
+  /** What is asked before these, and is put together in another way. */
+  children?: ReactNode;
   /** Is told how many pixels the question takes that is asked now. */
   onTall?: (pixels: number) => void;
   className?: string;
@@ -92,6 +97,7 @@ export function AnswerSheet({
       onClick={(e) => e.detail > 0 && (e.target as Element).closest("button")?.blur()}
       className={cn(CELL, "divide-y text-small", className)}
     >
+      {children}
       {blocks.map((block) => (
         <BlockOf key={block.id} {...block} />
       ))}
@@ -108,7 +114,11 @@ function useLed(sheet: React.RefObject<HTMLElement | null>) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: every move counts, also to the same place
   useEffect(() => {
     const key = flow.asked?.key;
-    if (!key) return;
+    // Nothing is asked as long as answers are being written, and what comes is at the top.
+    if (!key) {
+      if (small) bringIntoSight(sheet.current!, "start");
+      return;
+    }
     const find = (name: string) =>
       sheet.current?.querySelector<HTMLElement>(`[data-${name}="${CSS.escape(key)}"]`);
     const row = find("ask")?.closest("[data-row]");
@@ -125,18 +135,19 @@ function useLed(sheet: React.RefObject<HTMLElement | null>) {
       if (write === "note") (field as HTMLTextAreaElement).select();
     } else if (document.activeElement?.matches("textarea, input"))
       (document.activeElement as HTMLElement).blur();
-  }, [move, write]);
+  }, [flow, move, write]);
 }
 
-/** Measures the question that is asked now, with what has to stay above it. */
+/** Measures the question that is asked now, or else the first, with what has to stay above it. */
 function useTall(sheet: React.RefObject<HTMLElement | null>, onTall?: (pixels: number) => void) {
   const { flow } = useChat();
   const readKey = () => flow.asked?.key;
   const byFocus = useFocus(readKey);
   const key = useAnswers(readKey) ?? byFocus;
   useLayoutEffect(() => {
-    const place = key && sheet.current?.querySelector(`[data-ask="${CSS.escape(key)}"]`);
-    const row = (place || null)?.closest<HTMLElement>("[data-row]");
+    const row = sheet.current
+      ?.querySelector(key ? `[data-ask="${CSS.escape(key)}"]` : "[data-row]")
+      ?.closest<HTMLElement>("[data-row]");
     if (!row || !onTall) return;
     const above = Number.parseFloat(getComputedStyle(row).scrollMarginTop) || 0;
     const watch = new ResizeObserver(() => onTall(row.offsetHeight + above));
@@ -145,10 +156,9 @@ function useTall(sheet: React.RefObject<HTMLElement | null>, onTall?: (pixels: n
   }, [sheet, key, onTall]);
 }
 
-function BlockOf({ name, parts, of, onList }: Block) {
+/** The questions about these parts that apply now: a row for each, with a place for each part. */
+function useRows(parts: Part[]): (Asked | null)[][] {
   const { flow } = useChat();
-  const small = useSmall(); // there the bar above the sheet says which step it is
-  const [part] = parts as [Part];
   // What is asked depends on the answers, so list the keys to draw again only when they change.
   const keys = useAnswers(() =>
     parts
@@ -156,15 +166,17 @@ function BlockOf({ name, parts, of, onList }: Block) {
       .map((a) => a.key)
       .join("\n"),
   ).split("\n");
-  const rows = (parts[0]?.questions ?? [])
+  return (parts[0]?.questions ?? [])
     .map((_, i) => parts.map((p) => p.questions[i]!))
     .map((row) => row.map((a) => (keys.includes(a.key) ? a : null)))
     .filter((row) => row.some(Boolean));
-  const questions = rows.map((row) => row.find(Boolean)!.question);
-  const criteria = questions.filter(isCriterion);
-  // One heading above everything says nothing that the place does not say already.
-  const headed = criteria.length > 0 || new Set(questions.map((q) => q.group)).size > 1;
-  if (!rows.length && !of) return null;
+}
+
+function BlockOf({ name, parts, of, onList }: Block) {
+  const small = useSmall(); // there the bar above the sheet says which step it is
+  const [part] = parts as [Part];
+  const isEmpty = !useRows(parts).length;
+  if (isEmpty && !of) return null;
   return (
     <section aria-label={name ?? part.name} className="px-1.5 py-2.5">
       {of ? (
@@ -174,14 +186,37 @@ function BlockOf({ name, parts, of, onList }: Block) {
       ) : (
         name && <h2 className="px-2.5 py-1 font-[620]">{name}</h2>
       )}
-      {!rows.length && <NothingAsked part={part} />}
+      {isEmpty && <NothingAsked part={part} />}
+      <Rows parts={parts} isNamed={!!name} />
+      {of && kindOf(part) === "messages" && <Rest />}
+    </section>
+  );
+}
+
+/** All questions about one part, or about several that are asked the same. */
+export function Rows({
+  parts,
+  isNamed,
+}: {
+  parts: Part[];
+  /** A heading stands above them, which stays in sight with the first one. */
+  isNamed?: boolean;
+}) {
+  const rows = useRows(parts);
+  const [part] = parts as [Part];
+  const questions = rows.map((row) => row.find(Boolean)!.question);
+  const criteria = questions.filter(isCriterion);
+  // One heading above everything says nothing that the place does not say already.
+  const headed = criteria.length > 0 || new Set(questions.map((q) => q.group)).size > 1;
+  return (
+    <>
       {rows.map((row, i) => {
         const question = questions[i]!;
         const { group } = question;
         const own = questions.filter((q) => q.group === group);
         const allOptional = headed && !!group && own.length > 1 && own.every((q) => !q.required);
         return (
-          <div key={question.id} className={cn(i === 0 && name && "[&>[data-row]]:scroll-mt-9")}>
+          <div key={question.id} className={cn(i === 0 && isNamed && "[&>[data-row]]:scroll-mt-9")}>
             {headed && group && group !== questions[i - 1]?.group && (
               <div
                 className={cn(
@@ -210,36 +245,39 @@ function BlockOf({ name, parts, of, onList }: Block) {
           <Scores parts={parts} criteria={criteria} />
         </div>
       )}
-      {of && kindOf(part) === "messages" && <Rest />}
-    </section>
+    </>
   );
 }
 
 /** Which one of many the questions below are about, and the way to the next. */
-function OneOf({ part, all, onList }: { part: Part; all: Part[]; onList?: () => void }) {
+export function OneOf({ part, all, onList }: { part: Part; all: Part[]; onList?: () => void }) {
   const { flow } = useChat();
   const kind = part.name.split(" ")[0]!.toLowerCase();
   return (
     <header className="flex items-center gap-0.5 pb-1 pl-2.5">
       <h2 className="num flex-1 font-[620]">
         {part.name.length > 1 ? part.name : `Response ${part.name}`}
-        <span className="font-normal text-ink-3"> of {all.length}</span>
+        {all.length > 1 && <span className="font-normal text-ink-3"> of {all.length}</span>}
       </h2>
       {onList && <IconButton icon={List} label="All steps" size="xs" onClick={onList} />}
-      <IconButton
-        icon={ChevronUp}
-        label={`Previous ${kind}`}
-        keys="k"
-        size="xs"
-        onClick={() => flow.step(-1)}
-      />
-      <IconButton
-        icon={ChevronDown}
-        label={`Next ${kind}`}
-        keys="j"
-        size="xs"
-        onClick={() => flow.step(1)}
-      />
+      {all.length > 1 && (
+        <>
+          <IconButton
+            icon={ChevronUp}
+            label={`Previous ${kind}`}
+            keys="k"
+            size="xs"
+            onClick={() => flow.step(-1)}
+          />
+          <IconButton
+            icon={ChevronDown}
+            label={`Next ${kind}`}
+            keys="j"
+            size="xs"
+            onClick={() => flow.step(1)}
+          />
+        </>
+      )}
     </header>
   );
 }
@@ -286,7 +324,7 @@ function Rest() {
 }
 
 /** Above the columns whose they are. A click brings that text into view. */
-function Letters({ parts, name }: { parts: Part[]; name?: string }) {
+export function Letters({ parts, name }: { parts: Part[]; name?: string }) {
   const { flow } = useChat();
   const at = useFocus((f) => (f.part === "item" ? "" : f.part));
   return (
@@ -343,7 +381,7 @@ function useAsked({ key }: { key: string }) {
   const readOnly = useEditor((s) => s.readOnly);
   const answer = useAnswers((a) => a.get(key));
   const suggested = useEditor((s) => isSuggested(answer, s.labels));
-  const focused = useFocus(() => flow.asked?.key === key);
+  const focused = useFocus((f) => !f.isWriting && flow.asked?.key === key);
   const labeling = useLabeling();
   const said = useOthers().get(key);
   const active = focused && !labeling && !readOnly;
@@ -480,8 +518,7 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
 
   if (question.type === "preference")
     return <Preference question={question} value={value} set={set} {...look} />;
-  if (question.type === "ranking")
-    return <Ranking asked={asked} value={value} active={active} set={set} />;
+  if (question.type === "ranking") return <Ranking value={value} active={active} set={set} />;
   if (question.type === "text")
     return <Text asked={asked} value={(value as string | undefined) ?? ""} />;
   if (question.type === "boolean" || question.type === "rating")
@@ -547,7 +584,7 @@ function AskEach({
   const { flow } = useChat();
   const labeling = useLabeling();
   const readOnly = useEditor((s) => s.readOnly);
-  const here = useFocus(() => row.some((a) => a && flow.asked?.key === a.key));
+  const here = useFocus((f) => !f.isWriting && row.some((a) => a && flow.asked?.key === a.key));
   const suggested = useEditor((s) =>
     row.find((a) => a && isSuggested(flow.answers.get(a.key), s.labels)),
   );

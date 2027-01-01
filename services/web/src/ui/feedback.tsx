@@ -235,7 +235,7 @@ export function ToastHost() {
         aria-label="Notifications"
         aria-live="polite"
         // On a phone what comes next is at the lower edge, so they come from above, below the bar.
-        className="-translate-x-1/2 pointer-events-none fixed left-1/2 z-60 flex w-max max-w-[min(32rem,calc(100vw-2rem))] flex-col items-center gap-2 max-md:top-[calc(4.25rem+env(safe-area-inset-top))] max-md:in-[body:has([data-tall-bar])]:top-[calc(7rem+env(safe-area-inset-top))] md:bottom-6 md:in-[body:has([data-hint])]:bottom-16 md:in-[body:has([data-selection])]:bottom-24 md:in-[body:has([data-answers])]:bottom-20! print:hidden"
+        className="-translate-x-1/2 pointer-events-none fixed left-1/2 z-60 flex w-max max-w-[min(32rem,calc(100vw-2rem))] flex-col items-center gap-2 max-md:top-[calc(4.25rem+env(safe-area-inset-top))] max-md:in-[body:has([data-tall-bar])]:top-[calc(7rem+env(safe-area-inset-top))] md:bottom-6 md:in-[body:has([data-hint])]:bottom-16 md:in-[body:has([data-selection])]:bottom-24 md:in-[body:has([data-answers])]:bottom-20! md:in-[body:has([data-composer])]:bottom-32! print:hidden"
       >
         {toasts.map((t) => (
           <div

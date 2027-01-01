@@ -47,15 +47,11 @@ export function useLabeling(): boolean {
   return selected || cursor;
 }
 
-/** Answers in a row that scrolls sideways count as a pane as well, says the browser. */
-const scrollsDown = (pane: HTMLElement): boolean =>
-  /auto|scroll/.test(getComputedStyle(pane).overflowY) && pane.scrollHeight > pane.clientHeight + 1;
-
 /**
- * Brings a part or question into view when a key took somebody there. What is in view already
+ * Brings the beginning of a part into view when a key took somebody there. What is in view already
  * stays where it is, so nothing moves under the eyes of a reader.
  */
-export function useReveal<T extends HTMLElement>(here: boolean, block: "start" | "nearest") {
+export function useReveal<T extends HTMLElement>(here: boolean) {
   const ref = useRef<T>(null);
   const move = useFocus((f) => f.move);
   const was = useRef(false);
@@ -63,31 +59,15 @@ export function useReveal<T extends HTMLElement>(here: boolean, block: "start" |
   useEffect(() => {
     const element = ref.current;
     // A finger that touches a part is there already: scrolling now would lose the tap.
-    const moved = move !== seen.current;
+    const moved = move > 0 && move !== seen.current;
     seen.current = move;
     // From question to question of a part, its beginning does not come back.
-    const stays = block === "start" && was.current;
+    const stays = was.current;
     was.current = here;
     if (!here || !moved || !element || stays) return;
-    const box = element.getBoundingClientRect();
-    let pane = element.parentElement;
-    while (pane && !scrollsDown(pane)) {
-      const { left, right } = pane.getBoundingClientRect();
-      const past = Math.max(0, box.right - right) || Math.min(0, box.left - left);
-      if (past && pane.scrollWidth > pane.clientWidth)
-        pane.scrollBy({ left: past, behavior: "smooth" });
-      pane = pane.parentElement;
-    }
-    if (!pane) return;
-    const view = pane.getBoundingClientRect();
-    // What is asked about all answers stays at the lower edge, over the end of what is above it.
-    const bar = pane.querySelector("[data-over-end]");
-    const isAbove = bar && element.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING;
-    const bottom = isAbove ? Math.min(view.bottom, bar.getBoundingClientRect().top) : view.bottom;
-    if (box.top >= view.top && box.bottom <= bottom) return;
-    if (block === "start" || box.height > bottom - view.top || box.top < view.top)
-      pane.scrollTop += box.top - view.top - 12;
-    else pane.scrollTop += box.bottom - bottom + 12;
-  }, [here, move, block]);
+    const pane = element.closest<HTMLElement>("[data-scroll]")!;
+    const [box, view] = [element.getBoundingClientRect(), pane.getBoundingClientRect()];
+    if (box.top < view.top || box.bottom > view.bottom) pane.scrollTop += box.top - view.top - 12;
+  }, [here, move]);
   return ref;
 }

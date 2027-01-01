@@ -1,8 +1,11 @@
 import { expect, test } from "vitest";
+import { Flow } from "../chat/flow";
 import { missing } from "../required";
+import type { EditorSession } from "../session";
 import { goesOnWith } from "../turns";
 import type { Label, LabelSchema, Turn } from "../types";
 import { drawable } from "./arriving";
+import { partsOfTurns } from "./parts";
 import { eventsIn, withNews } from "./stream";
 
 const turn = (states: string, message: string | null = "Hello"): Turn => ({
@@ -64,6 +67,33 @@ test("a conversation goes on with the better answer", () => {
   expect(on("xdd", 1)).toBe("c");
   expect(on("xd")).toBe("b");
   expect(goesOnWith(schema, { ...turn("dd"), chosen: "b" }, 1, new Map())).toBe("b");
+});
+
+test("after the last answer about a turn the next message follows, and not the end", () => {
+  const ending = [...schema.questions!, { id: "got", title: "Got it?", type: "boolean" as const }];
+  const way = (talks: boolean) => {
+    const state = { labels: answers(["better", 1, "turns/0"], ["better", 1, "turns/1"]) };
+    const answer = (id: string, value: unknown, target?: string) => {
+      const data = { value, target };
+      const label = { id: `${id}@${target}`, class_id: id, kind: "answer", data, attributes: {} };
+      state.labels = new Map(state.labels).set(label.id, label as unknown as Label);
+    };
+    const parts = partsOfTurns([turn("dd"), turn("dd")], ending);
+    const stops = parts.filter((p) => /^turns\/\d+$/.test(p.id));
+    const flow = new Flow({ state, answer } as unknown as EditorSession, parts, stops, ["A", "B"]);
+    flow.talks = talks;
+    flow.touch("turns/1");
+    const asked = [1, 2, 3].map(() => {
+      const key = flow.asked?.key;
+      flow.press("1");
+      return key;
+    });
+    return { asked, next: flow.asked?.key, isDone: flow.store.getState().done > 0 };
+  };
+  const asked = ["clear@turns/1", "safe@turns/1/responses/a", "safe@turns/1/responses/b"];
+  // What is open about the first turn waits until somebody goes there or submits.
+  expect(way(true)).toEqual({ asked, next: asked[2], isDone: true });
+  expect(way(false)).toEqual({ asked, next: "got", isDone: false });
 });
 
 test("answers arrive in pieces that may be cut anywhere", async () => {

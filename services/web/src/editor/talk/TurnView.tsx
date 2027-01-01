@@ -1,475 +1,354 @@
 /**
- * One turn: what the person wrote, and what the models answered. While it is judged the answers
- * stand next to each other. Then the one that the conversation goes on with stays, and the others
- * fold away.
+ * One turn: what the person wrote, and what the models answered. In the last turn the answers stand
+ * next to each other. Of an earlier one only what the conversation went on with shows, and the
+ * letters above it show the other answers in its place.
  */
-import { PenLine, RotateCcw, Undo2, UnfoldHorizontal } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { PenLine, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
-import { comparedInWords } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, Notice, Textarea, TextButton, Tooltip, toastError } from "@/ui";
-import { Asks } from "../chat/Asks";
+import { Button, Notice, TextButton, Tooltip, toastError } from "@/ui";
 import { Different, Reading } from "../chat/Body";
-import { letter, type Part } from "../chat/content";
-import { ChatProvider, useAnswers, useChat, useFocus, useReveal } from "../chat/context";
+import { HEAD } from "../chat/Comparison";
+import { letter } from "../chat/content";
+import { useChat, useFocus, useReveal } from "../chat/context";
 import { difference } from "../chat/diff";
-import { inWords } from "../chat/others";
 import { useStaysInView } from "../chat/page";
 import { useEditor } from "../context";
-import { useSmall } from "../Frame";
-import { ChoiceButton } from "../panels/fields";
 import { answered, goesOnWith, isWriting } from "../turns";
 import type { Turn } from "../types";
 import { drawable } from "./arriving";
-import { partsOfTurn, verdictOn } from "./parts";
+import { BetterField } from "./BetterAnswer";
 import type { Talk } from "./talk";
 
 type Answer = Turn["responses"][number];
-const COLUMN = "mx-auto w-full max-w-[47rem] px-5";
-const WIDE = "mx-auto w-full max-w-[82rem] px-5";
+/** An answer of a model, or the better one that a person wrote in its place. */
+interface Version {
+  id: string;
+  name: string;
+  response?: Answer;
+}
+
+export const COLUMN = "mx-auto w-full max-w-[47rem] px-5";
+/** Pixels that an answer needs beside another one. */
+const LEAST = 290;
+export const isNarrow = (width: number, answers: number): boolean => width < answers * LEAST;
 
 export function TurnView({
   talk,
   turn,
   number,
   isLast,
+  isNumbered,
   talking,
-  open: usual,
-  settled,
+  judged,
+  narrow,
+  isSwitched,
 }: {
   talk: Talk;
   turn: Turn;
   number: number;
   isLast: boolean;
+  /** There are several, and the sheet says which one its questions are about. */
+  isNumbered: boolean;
   /** This person holds the conversation. Otherwise they read it. */
   talking: boolean;
-  /** Whether all answers show, until somebody says otherwise. */
-  open: boolean;
-  /** It is judged, and known how the conversation goes on. */
-  settled: boolean;
+  /** Everything about it that has to be answered is. */
+  judged: boolean;
+  /** Only one answer fits. */
+  narrow: boolean;
+  /** The bar below the text has the letters, so only that of the answer that shows stands here. */
+  isSwitched: boolean;
 }) {
-  const chat = useChat();
-  const { flow } = chat;
+  const { flow } = useChat();
   const schema = useEditor((s) => s.workspace.label_schema);
   const labels = useEditor((s) => s.labels);
   const readOnly = useEditor((s) => s.readOnly);
-  const canRewrite = useEditor((s) => s.workspace.project.workflow.talk?.rewrite ?? true);
   const rewriting = useStore(talk.store, (s) => (isLast ? s.rewriting : null));
   const offline = useStore(talk.store, (s) => s.offline && isLast);
-  const [asked, setAsked] = useState<boolean | null>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: what comes next starts as usual
-  useEffect(() => setAsked(null), [usual]);
 
+  const id = `turns/${number}`;
   const given = answered(turn);
-  const writing = isWriting(turn);
-  const on = goesOnWith(schema, turn, number, labels);
-  const chosen = turn.responses.find((r) => r.id === on);
-  const foldable = settled && !!chosen && turn.responses.length > 1;
-  const open = writing || !chosen || (foldable ? (asked ?? usual) : usual && !settled);
-  const all = turn.responses.length > 1 && open;
-  const parts = partsOfTurn(flow.parts, number);
-  const own = parts.find((p) => p.id === `turns/${number}`);
-  const alone = given.length === 1;
-  // What was said about the only answer: one line, once the conversation has gone on.
-  const saidInShort = useAnswers((a) => {
-    if (!alone || isLast || usual || asked) return "";
-    return parts
-      .flatMap((p) => flow.asks(p))
-      .filter((q) => a.has(q.key))
-      .map(({ question, key }, i) => {
-        const value = inWords(question, a.get(key)!.value, String, null);
-        return i ? value : `${question.title} ${value}`;
-      })
-      .join(" · ");
-  });
-  const verdict = useAnswers((a) => {
-    const said = verdictOn(own, a);
-    if (!said) return "";
-    const [first, second] = given.map((r) => letter(turn.responses.indexOf(r)));
-    return comparedInWords(said.question, said.value, [first!, second!]);
-  });
-  const mustChoose =
-    talking && isLast && !writing && given.length > 1 && !on && parts.every((p) => !compared(p));
-  const canChange = talking && isLast && !writing;
-
-  const inTurn = useMemo(
-    () => ({
-      ...chat,
-      content: { topic: null, messages: [], responses: given, context: [], reference: null },
-      order: turn.responses,
-    }),
-    [chat, given, turn],
+  const on = isWriting(turn) ? undefined : goesOnWith(schema, turn, number, labels);
+  const isAt = useFocus((f) => f.message === id);
+  const ref = useReveal<HTMLElement>(isAt);
+  const read = useFocus((f) => (isLast ? f.response : ""));
+  // Somebody clicked its letter on the sheet.
+  const wanted = useFocus((f) =>
+    f.isToRead && f.part.startsWith(`${id}/responses/`) ? f.part.split("/")[3] : undefined,
   );
 
-  const choose = (id: string) => void talk.choose(id).catch(toastError);
-  const rewrite = () => talk.rewrite(turn.rewritten ?? chosen?.content ?? "");
-  const takeBack = () => void talk.takeBack().catch(toastError);
-  const failed = canChange ? turn.responses.filter((r) => r.state === "failed") : [];
-  useShortcuts(
-    [
-      {
-        keys: "o",
-        label: open ? "Fold the other answers away" : "Show the other answers",
-        group: "Conversation",
-        run: () => setAsked(!open),
-      },
-    ],
-    isLast && foldable && rewriting === null,
-  );
-  useShortcuts(
-    [{ keys: "e", label: "Write a better answer", group: "Conversation", run: rewrite }],
-    canChange && settled && canRewrite && !!chosen && rewriting === null,
-  );
-  useShortcuts(
-    [
-      {
-        keys: "shift+backspace",
-        label: "Take the last message back",
-        group: "Conversation",
-        run: takeBack,
-      },
-    ],
-    canChange,
-  );
-  useShortcuts(
-    [
-      {
-        keys: "r",
-        label: "Ask again",
-        group: "Conversation",
-        run: () => void talk.again(failed[0]!.id),
-      },
-    ],
-    failed.length > 0,
-  );
+  const choose = (chosen: string) => void talk.choose(chosen).catch(toastError);
+  const canChoose = talking && isLast && !isWriting(turn) && !turn.rewritten && rewriting === null;
+  const mustChoose = canChoose && judged && given.length > 1 && !on;
   useShortcuts(
     given.map((r, i) => ({ keys: String(i + 1), run: () => choose(r.id) })),
     mustChoose,
     true,
   );
 
-  const many = turn.responses.length > 2 ? `all ${turn.responses.length} answers` : "both answers";
-  const tools = (foldable || (canChange && settled && canRewrite)) &&
-    !writing &&
-    rewriting === null && (
-      <div className="-ml-2.5 mt-3 flex flex-wrap items-center gap-1 text-ink-2 print:hidden">
-        {foldable && (
-          <Tooltip
-            content={open ? "Fold them away" : "Show all answers"}
-            keys={isLast ? "o" : undefined}
-          >
-            <Button
-              size="xs"
-              variant="ghost"
-              icon={UnfoldHorizontal}
-              aria-expanded={open}
-              onClick={() => setAsked(!open)}
-            >
-              {open ? "Show only the chosen one" : verdict || `Show ${many}`}
-              {!open && verdict && <span className="font-normal text-ink-3">Show {many}</span>}
-            </Button>
-          </Tooltip>
-        )}
-        {canChange && settled && canRewrite && chosen && (
-          <Tooltip content="Write it as it should be" keys="e">
-            <Button size="xs" variant="ghost" icon={PenLine} onClick={rewrite}>
-              {turn.rewritten ? "Change your answer" : "Write a better answer"}
-            </Button>
-          </Tooltip>
-        )}
-      </div>
-    );
-
-  return (
-    <ChatProvider value={inTurn}>
-      <section data-turn={number} aria-label={`Message ${number + 1}`} className="pt-8">
-        {turn.message !== null && (
-          <div className={COLUMN}>
-            <div
-              data-part={`turns/${number}`}
-              className="ml-auto w-fit max-w-[88%] rounded-lg rounded-tr-xs bg-ground px-4 py-2.5"
-            >
-              <Reading text={turn.message} />
-            </div>
-            {isLast && talking && rewriting === null && (
-              <div className={cn("mt-1 flex justify-end print:hidden", writing && "invisible")}>
-                <Tooltip content="Take your last message back" keys="shift+backspace">
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    icon={Undo2}
-                    onClick={takeBack}
-                    className="text-ink-3"
-                  >
-                    Take back
-                  </Button>
-                </Tooltip>
-              </div>
-            )}
-          </div>
-        )}
-        {offline && (
-          <p className={cn(COLUMN, "mt-3 text-warn")} role="status">
-            No connection. It goes on by itself as soon as the server answers.
-          </p>
-        )}
-        {all ? (
-          <>
-            <div className={cn(WIDE, "@container mt-6 max-md:px-0")}>
-              <Answers
-                {...{ talk, turn, parts, canChange }}
-                chosen={settled ? on : undefined}
-                onChoose={canChange && settled && !turn.rewritten ? choose : undefined}
-              />
-            </div>
-            {turn.rewritten && rewriting === null && chosen && (
-              <div className={cn(COLUMN, "mt-6")}>
-                <Rewritten text={turn.rewritten} before={chosen.content} />
-              </div>
-            )}
-          </>
-        ) : (
-          <div className={cn(COLUMN, "mt-6 animate-fade")}>
-            {turn.rewritten && rewriting === null && chosen ? (
-              <Rewritten text={turn.rewritten} before={chosen.content} fresh={isLast} />
-            ) : (
-              rewriting === null && (
-                <One {...{ talk, number, canChange }} response={chosen ?? turn.responses[0]!} />
-              )
-            )}
-            {saidInShort && (
-              <Tooltip content="Change what you said">
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  className="mt-2 -ml-2.5 h-auto max-w-full whitespace-normal py-1.5 text-left text-ink-2"
-                  onClick={() => setAsked(true)}
-                >
-                  {saidInShort}
-                </Button>
-              </Tooltip>
-            )}
-          </div>
-        )}
-        {rewriting !== null && chosen && (
-          <div className={cn(COLUMN, "mt-6")}>
-            <Rewrite talk={talk} text={rewriting} response={chosen.id} />
-          </div>
-        )}
-        {mustChoose && (
-          <div className={cn(WIDE, "mt-5 flex flex-wrap items-center gap-2")}>
-            <span className="mr-1 font-[560]">Which answer does it go on with?</span>
-            {given.map((r, i) => (
-              <ChoiceButton key={r.id} pressed={false} number={i + 1} onClick={() => choose(r.id)}>
-                {letter(turn.responses.indexOf(r))}
-              </ChoiceButton>
-            ))}
-          </div>
-        )}
-        {alone &&
-          !saidInShort &&
-          rewriting === null &&
-          parts
-            .filter((p) => p.id === `turns/${number}/responses/${chosen?.id}`)
-            .map((p) => (
-              <Judging
-                key={p.id}
-                part={p}
-                alone
-                stays={talking && isLast && !own?.questions.length}
-              />
-            ))}
-        {own && own.questions.length > 0 && (open || (alone && !saidInShort)) && (
-          <Judging part={own} alone={!all} stays={all || (talking && isLast)} />
-        )}
-        {tools && <div className={all ? WIDE : COLUMN}>{tools}</div>}
-        {readOnly && !talking && !chosen && !writing && (
-          <p className={cn(COLUMN, "mt-3 text-ink-3")}>Nobody has chosen an answer here.</p>
-        )}
-      </section>
-    </ChatProvider>
+  const many = turn.responses.length > 1;
+  const versions = turn.responses.map(
+    (response, i): Version => ({
+      id: response.id,
+      name: many ? letter(i) : "Model's answer",
+      response,
+    }),
   );
-}
-
-const compared = (part: Part): boolean =>
-  part.questions.some((a) => a.question.type === "preference" || a.question.type === "ranking");
-
-/** The questions about a turn. They stay at the lower edge while the answers above are read. */
-function Judging({
-  part,
-  alone,
-  stays = true,
-}: {
-  part: Part;
-  /** There is one answer, as wide as the messages. */
-  alone: boolean;
-  /** Not in short turns that somebody reads one after the other: the next question would show. */
-  stays?: boolean;
-}) {
+  const better: Version[] =
+    turn.rewritten && rewriting === null ? [{ id: "better", name: "Better answer" }] : [];
+  const chosen = better[0]?.id ?? on;
+  const shared = {
+    ...{ talk, turn, on, chosen, rewriting, mustChoose },
+    isHere: isAt,
+    canAsk: talking && isLast,
+    onChoose: canChoose && (on || mustChoose) ? choose : undefined,
+  };
+  const first = versions.find((v) => `${id}/responses/${v.id}` === read) ?? versions[0]!;
   return (
-    <div
-      data-over-end={stays || undefined}
-      className={cn(
-        "mt-4 py-2",
-        stays && "sticky bottom-0 z-10 max-h-[46dvh] overflow-y-auto bg-canvas",
-        !alone && "border-t",
-      )}
+    <section
+      ref={ref}
+      data-turn={number}
+      data-part={id}
+      data-asked
+      aria-label={`Message ${number + 1}`}
+      aria-current={(isNumbered && isAt) || undefined}
+      onClickCapture={() => !isAt && flow.look(id)}
+      className="pt-7"
     >
-      <div className={alone ? COLUMN : WIDE}>
-        <Asks part={part} wide={!alone} className="-mx-2.5" />
-      </div>
-    </div>
+      {turn.message !== null && (
+        <div className={cn(COLUMN, "flex items-start justify-end gap-3")}>
+          {isNumbered && (
+            <span
+              aria-hidden
+              className={cn(
+                "num mt-2.5 grid h-5.5 min-w-7 place-items-center rounded-[7px] px-1 text-caption transition-colors",
+                isAt ? "bg-ink font-[640] text-canvas" : "text-ink-3",
+              )}
+            >
+              {number + 1}
+            </span>
+          )}
+          <div className="min-w-0 max-w-[88%] rounded-lg rounded-tr-xs bg-ground px-4 py-2.5">
+            <Reading text={turn.message} />
+          </div>
+        </div>
+      )}
+      {offline && (
+        <p className={cn(COLUMN, "mt-3 text-warn")} role="status">
+          No connection. It goes on by itself as soon as the server answers.
+        </p>
+      )}
+      {isLast && many && !narrow ? (
+        <div data-turn-answers className="mt-5 grid auto-cols-fr grid-flow-col divide-x border-t">
+          {versions.map((v) => (
+            <Place
+              key={v.id}
+              {...shared}
+              versions={v.id === on ? [v, ...better] : [v]}
+              usual={(v.id === on && chosen) || v.id}
+              className="px-5"
+            />
+          ))}
+        </div>
+      ) : (
+        <div data-turn-answers data-columns={isLast || undefined} className={cn(COLUMN, "mt-2")}>
+          <Place
+            {...shared}
+            versions={[...versions, ...better]}
+            usual={wanted ?? chosen ?? first.id}
+            isSwitched={isSwitched}
+            // Until one is chosen, the sheet and the bar of a phone know which one is read.
+            onShow={chosen ? undefined : (shown) => flow.read(`${id}/responses/${shown}`)}
+          />
+        </div>
+      )}
+      {readOnly && !on && !isWriting(turn) && (
+        <p className={cn(COLUMN, "text-ink-3")}>Nobody has chosen an answer here.</p>
+      )}
+    </section>
   );
 }
 
-/** What stands around answers that are read next to each other: the question about them is below. */
-const AROUND = { above: 16, below: 140 };
-
-/** From which width on this many answers fit. In a row that scrolls, short ones would not stay. */
-const FITS: Record<number, string> = {
-  2: "md:overflow-x-visible",
-  3: "md:@min-[51rem]:overflow-x-visible",
-  4: "md:@min-[68rem]:overflow-x-visible",
-};
-
-/** All answers next to each other. On a phone the next one looks in from the side. */
-function Answers({
+/** Where an answer stands. When there are several for one place, their letters change which. */
+function Place({
   talk,
   turn,
-  parts,
-  canChange,
+  versions,
+  usual,
+  onShow,
+  on,
   chosen,
+  rewriting,
+  isHere,
+  isSwitched,
+  canAsk,
+  mustChoose,
   onChoose,
+  className,
 }: {
   talk: Talk;
   turn: Turn;
-  parts: Part[];
-  canChange: boolean;
-  /** Which one the conversation goes on with, once that is known. */
+  versions: Version[];
+  /** Which one shows until somebody wants another. */
+  usual: string;
+  onShow?: (version: string) => void;
+  /** The answer of a model with which the conversation goes on, once that is known. */
+  on?: string;
+  /** The same, or what a person wrote in its place. */
   chosen?: string;
-  onChoose?: (id: string) => void;
+  /** The better answer that is being written. */
+  rewriting: string | null;
+  /** The questions on the sheet are about this turn. */
+  isHere: boolean;
+  isSwitched?: boolean;
+  canAsk: boolean;
+  /** No question says which answer it goes on with. */
+  mustChoose: boolean;
+  onChoose?: (response: string) => void;
+  className?: string;
 }) {
-  const waits = turn.responses.some((r) => r.state === "writing");
-  return (
-    <div
-      tabIndex={-1}
-      className={cn(
-        "-mx-2.5 px-2.5 grid snap-x snap-mandatory auto-cols-[minmax(17rem,1fr)] max-md:auto-cols-[87%] grid-flow-col grid-rows-[auto_minmax(0,1fr)_auto] overflow-x-auto outline-none [scrollbar-width:none] max-md:mx-0 max-md:scroll-px-5 max-md:px-5",
-        FITS[turn.responses.length],
-      )}
-    >
-      {turn.responses.map((response, i) => (
-        <OneOfMany
-          key={response.id}
-          {...{ talk, response, canChange }}
-          name={letter(i)}
-          part={parts.find((p) => p.id.endsWith(`/responses/${response.id}`))}
-          isChosen={chosen === response.id}
-          others={waits && response.state === "done" ? turn.responses.length - 1 : 0}
-          onChoose={
-            onChoose && chosen !== response.id && response.state === "done"
-              ? () => onChoose(response.id)
-              : undefined
+  const [picked, setPicked] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another one was chosen, so that shows
+  useEffect(() => setPicked(null), [usual, rewriting === null]);
+  const shown = versions.find((v) => v.id === (picked ?? usual)) ?? versions[0]!;
+  const { response } = shown;
+  const many = turn.responses.length > 1;
+  const isNamed = many || versions.length > 1;
+  const isChosen = shown.id === chosen;
+  const show = (version: string) => {
+    setPicked(version);
+    onShow?.(version);
+  };
+  useShortcuts(
+    versions.flatMap((v) =>
+      v.response && many
+        ? {
+            keys: v.name.toLowerCase(),
+            label: `Show answer ${v.name}, and with the same key the chosen one again`,
+            group: "Conversation",
+            run: () => show(v === shown ? usual : v.id),
           }
-        />
-      ))}
-    </div>
+        : [],
+    ),
+    isHere && versions.length > 1,
   );
-}
-
-function OneOfMany({
-  talk,
-  response,
-  name,
-  part,
-  isChosen,
-  others,
-  canChange,
-  onChoose,
-}: {
-  talk: Talk;
-  response: Answer;
-  name: string;
-  part?: Part;
-  isChosen: boolean;
-  /** How many answers stand next to it, while not all of them are complete. */
-  others: number;
-  canChange: boolean;
-  onChoose?: () => void;
-}) {
-  const { flow } = useChat();
-  const active = useFocus((f) => !!part && f.part === part.id);
-  const small = useSmall();
-  // On a phone the next answer has not been read yet. Elsewhere it stood next to this one.
-  const ref = useReveal<HTMLElement>(active && small, "start");
-  const body = useStaysInView(AROUND);
+  const body = useStaysInView(HEAD);
   return (
     <article
-      ref={ref}
-      aria-label={`Answer ${name}`}
-      data-part={part?.id}
-      onClickCapture={() => part && flow.read(part.id)}
-      className="row-span-3 grid min-w-0 snap-start grid-cols-1 grid-rows-subgrid border-l px-5 first:border-l-0 first:pl-0 last:pr-0 max-md:first:pl-0"
+      aria-label={!isNamed ? "Answer" : many && response ? `Answer ${shown.name}` : shown.name}
+      className={cn("min-w-0", className)}
     >
-      <header className="flex min-h-7 items-center gap-2.5 pb-3">
-        <span
-          className={cn(
-            "grid size-7 shrink-0 place-items-center rounded-sm font-[640] text-body transition-colors",
-            isChosen ? "bg-accent text-on-accent" : "bg-pressed text-ink",
-          )}
+      {(isNamed || response?.model) && (
+        <header
+          className="sticky top-0 z-10 flex items-center gap-2.5 bg-canvas"
+          style={{ height: HEAD }}
         >
-          {name}
-        </span>
-        {isChosen && <span className="text-caption text-ink-2">It goes on with this one</span>}
-        {onChoose && (
-          <TextButton className="text-caption pointer-coarse:py-3" onClick={onChoose}>
-            Go on with this one
-          </TextButton>
-        )}
-        {others > 0 && (
-          <span className="text-caption text-ink-3">
-            Complete. {others > 1 ? "Others are" : "The other is"} still being written
-          </span>
-        )}
-        <FromModel response={response} />
-      </header>
-      {/* This box ends above the questions, so the text that stays in view stops there. */}
-      <div className="min-w-0">
-        <div ref={body} className="md:sticky">
-          <AnswerBody {...{ talk, response, canChange }} />
+          {isNamed && (
+            <div className="flex shrink-0 gap-1">
+              {(isSwitched ? [shown] : versions).map((v) => (
+                <Chip
+                  key={v.id}
+                  version={v}
+                  isChosen={v.id === chosen}
+                  isShown={v === shown}
+                  hasLetters={many}
+                  onShow={versions.length > 1 && !isSwitched ? () => show(v.id) : undefined}
+                />
+              ))}
+            </div>
+          )}
+          {canAsk && isChosen && many && (
+            <span className="truncate text-caption text-ink-2">It goes on with this one</span>
+          )}
+          {canAsk && response?.state === "done" && isWriting(turn) && (
+            <span className="truncate text-caption text-ink-3">Complete</span>
+          )}
+          {onChoose && response?.state === "done" && response.id !== on && (
+            <Choose isNeeded={mustChoose} onClick={() => onChoose(response.id)} />
+          )}
+          {response && <FromModel response={response} />}
+        </header>
+      )}
+      <div ref={body} className={cn("sticky pb-8", !isNamed && !response?.model && "pt-3")}>
+        <div className="max-w-[72ch]">
+          {rewriting !== null && response?.id === on ? (
+            <BetterField talk={talk} text={rewriting} />
+          ) : response ? (
+            <AnswerBody {...{ talk, response, canAsk }} />
+          ) : (
+            <Rewritten
+              text={turn.rewritten!}
+              before={turn.responses.find((r) => r.id === on)?.content ?? ""}
+              fresh={canAsk}
+            />
+          )}
         </div>
-      </div>
-      <div className="min-w-0">
-        {!!part?.questions.length && <Asks part={part} className="-mx-2.5 mt-4" />}
       </div>
     </article>
   );
 }
 
-function One({
-  talk,
-  response,
-  canChange,
+/** The name of an answer. It is a button where it stands for an answer that can be shown. */
+function Chip({
+  version: { name, response },
+  isChosen,
+  isShown,
+  hasLetters,
+  onShow,
 }: {
-  talk: Talk;
-  number: number;
-  response: Answer;
-  canChange: boolean;
+  version: Version;
+  isChosen: boolean;
+  isShown: boolean;
+  /** There are several answers, so each goes by its letter. */
+  hasLetters: boolean;
+  onShow?: () => void;
 }) {
+  const look = cn(
+    "grid h-7 min-w-7 place-items-center rounded-[8px] px-1.5 font-[640] outline-offset-2 transition-colors pointer-coarse:h-9 pointer-coarse:min-w-10",
+    isChosen
+      ? "bg-accent text-on-accent"
+      : cn("bg-pressed", response?.state === "failed" ? "text-warn" : "text-ink"),
+  );
+  const title = isChosen ? "The conversation goes on with this one" : undefined;
+  if (!onShow)
+    return (
+      <span className={look} title={title}>
+        {name}
+      </span>
+    );
   return (
-    <article aria-label="Answer">
-      {response.model && (
-        <div className="mb-1.5">
-          <FromModel response={response} />
-        </div>
+    <button
+      type="button"
+      aria-pressed={isShown}
+      aria-label={hasLetters && response ? `Show answer ${name}` : `Show: ${name}`}
+      title={title}
+      // Whoever looks at another answer goes on writing where they were.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onShow}
+      className={cn(
+        look,
+        !isChosen && "hover:bg-line-2",
+        isShown && !isChosen && "shadow-[0_0_0_2px_var(--canvas),0_0_0_3.5px_var(--ink)]",
       )}
-      <AnswerBody {...{ talk, response, canChange }} />
-    </article>
+    >
+      {hasLetters && !response ? <PenLine className="size-3.5" aria-hidden /> : name}
+    </button>
   );
 }
+
+const Choose = ({ isNeeded, onClick }: { isNeeded: boolean; onClick: () => void }) =>
+  isNeeded ? (
+    <Button size="xs" onClick={onClick}>
+      Go on with this one
+    </Button>
+  ) : (
+    <TextButton className="truncate text-caption pointer-coarse:py-3" onClick={onClick}>
+      Go on with this one
+    </TextButton>
+  );
 
 /** Which model it was, for those who may know. */
 function FromModel({ response }: { response: Answer }) {
@@ -486,20 +365,12 @@ function FromModel({ response }: { response: Answer }) {
   );
 }
 
-function AnswerBody({
-  talk,
-  response,
-  canChange,
-}: {
-  talk: Talk;
-  response: Answer;
-  canChange: boolean;
-}) {
+function AnswerBody({ talk, response, canAsk }: { talk: Talk; response: Answer; canAsk: boolean }) {
   const thinks = useStore(talk.store, (s) => s.thinking.has(response.id));
   const { state, content, problem, cut, error } = response;
   const text = state === "writing" ? drawable(content) : content;
   return (
-    <div className="min-w-0 max-w-[72ch]" aria-busy={state === "writing"}>
+    <div className="min-w-0" aria-busy={state === "writing"}>
       {text && <Reading text={text} />}
       {state === "writing" && (
         <p className={cn("flex h-6 items-center gap-2 text-ink-3", text && "mt-1")} role="status">
@@ -514,7 +385,7 @@ function AnswerBody({
           className={cn(text && "mt-4")}
           title={problem ?? "This model did not answer"}
           action={
-            canChange && (
+            canAsk && (
               <Tooltip content="Ask the same again" keys="r">
                 <Button size="sm" icon={RotateCcw} onClick={() => void talk.again(response.id)}>
                   Ask again
@@ -536,21 +407,11 @@ function AnswerBody({
 }
 
 /** The better answer of the person, with the words marked that the model did not say. */
-function Rewritten({
-  text,
-  before,
-  fresh = false,
-}: {
-  text: string;
-  before: string;
-  /** It was written a moment ago. */
-  fresh?: boolean;
-}) {
-  const [asked, setAsked] = useState<boolean | null>(null);
-  const marked = asked ?? fresh;
+function Rewritten({ text, before, fresh }: { text: string; before: string; fresh: boolean }) {
+  const [marked, setMarked] = useState(fresh);
   const ranges = useMemo(() => difference(before, text)[1], [before, text]);
   return (
-    <article aria-label="Better answer">
+    <>
       <div className="mb-1.5 flex items-center gap-3 text-caption">
         <span className="flex items-center gap-1.5 font-[560] text-ink-2">
           <PenLine className="size-3.5" aria-hidden /> Rewritten by a person
@@ -559,7 +420,7 @@ function Rewritten({
           <TextButton
             aria-pressed={marked}
             className="text-caption pointer-coarse:py-3"
-            onClick={() => setAsked(!marked)}
+            onClick={() => setMarked(!marked)}
           >
             {marked ? "Hide what changed" : "Show what changed"}
           </TextButton>
@@ -570,68 +431,6 @@ function Rewritten({
       ) : (
         <Reading text={text} />
       )}
-    </article>
-  );
-}
-
-function Rewrite({ talk, text, response }: { talk: Talk; text: string; response: string }) {
-  const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const area = field.current?.querySelector("textarea");
-    area?.focus({ preventScroll: true });
-    area?.setSelectionRange(area.value.length, area.value.length);
-    field.current?.scrollIntoView({ block: "nearest" });
-  }, []);
-  const save = async () => {
-    if (busy || !text.trim()) return;
-    setBusy(true);
-    try {
-      await talk.choose(response, text.trim());
-      talk.rewrite(null);
-    } catch (error) {
-      toastError(error);
-    }
-    setBusy(false);
-  };
-  useShortcuts(
-    [
-      {
-        keys: "mod+enter",
-        label: "Save the better answer",
-        group: "Conversation",
-        inFields: true,
-        run: () => void save(),
-      },
-      { keys: "escape", inFields: true, run: () => talk.rewrite(null) },
-    ],
-    true,
-    true,
-  );
-  return (
-    <div ref={field}>
-      <Textarea
-        aria-label="Better answer"
-        rows={1}
-        value={text}
-        onChange={(e) => talk.rewrite(e.target.value)}
-        className="max-h-none rounded-lg px-4 py-3.5 text-reading leading-[1.65]"
-      />
-      <div className="mt-3 flex gap-2">
-        <Tooltip content="The conversation goes on with your answer" keys="mod+enter">
-          <Button
-            variant="primary"
-            loading={busy}
-            disabled={!text.trim()}
-            onClick={() => void save()}
-          >
-            Save this answer
-          </Button>
-        </Tooltip>
-        <Tooltip content="Keep the answer of the model" keys="escape">
-          <Button onClick={() => talk.rewrite(null)}>Cancel</Button>
-        </Tooltip>
-      </div>
-    </div>
+    </>
   );
 }

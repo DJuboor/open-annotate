@@ -115,10 +115,7 @@ function Row({
   const isAt = useFocus((f) => asks && f.message === id);
   const isBad = useAnswers((a) => !!flagOf(part, a));
   const end = useAnswers(() => flow.endBefore(part)?.id);
-  const ref = useReveal<HTMLElement>(
-    useFocus((f) => f.part === id),
-    "start",
-  );
+  const ref = useReveal<HTMLElement>(useFocus((f) => f.part === id));
   const isPerson = step.message.role === "user";
   return (
     <>

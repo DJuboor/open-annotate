@@ -1,5 +1,5 @@
 /** Responses next to each other below what was asked, on one page that scrolls as a whole. */
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { TextButton, Tooltip } from "@/ui";
@@ -8,7 +8,7 @@ import { ResponseBody, StepRow, Steps } from "./Conversation";
 import { letter, plainText, type Response, stepsOf } from "./content";
 import { useChat, useFocus } from "./context";
 import { difference, share } from "./diff";
-import { useLook, useOpensAt, useStaysInView } from "./page";
+import { useLook, useOpensAt, usePlaces, useStaysInView } from "./page";
 import { ShortReference } from "./Sources";
 
 /** Narrower than this, nobody reads two texts next to each other with pleasure. */
@@ -18,7 +18,7 @@ const ONE_OF_MANY = 400;
 /** Whether there is room for only one response at a time. */
 export const isNarrow = (width: number): boolean => width < COLUMN * 2;
 
-const HEAD = 48; // pixels of the line with the letters, which stays in view
+export const HEAD = 48; // pixels of the line with the letters, which stays in view
 const textOf = (response: Response | undefined): string => plainText(response?.content) ?? "";
 
 export function Comparison({
@@ -151,7 +151,7 @@ function Column({
   const { flow } = useChat();
   const isAt = useFocus((f) => f.part === id);
   const ref = useRef<HTMLElement>(null);
-  const body = useStaysInView({ above: HEAD });
+  const body = useStaysInView(HEAD);
   const move = useFocus((f) => (f.part === id ? f.move : 0));
   // biome-ignore lint/correctness/useExhaustiveDependencies: every move counts, also to the same place
   useEffect(() => {
@@ -204,24 +204,4 @@ function usePair(at: number): [number, number] {
   const [pair, setPair] = useState<[now: number, before: number]>([0, 1]);
   if (pair[0] !== at) setPair([at, pair[0]]);
   return pair[0] < pair[1] ? pair : [pair[1], pair[0]];
-}
-
-/** Where only one fits, each response keeps the place at which somebody stopped to read another. */
-function usePlaces(page: React.RefObject<HTMLElement | null>, narrow: boolean): void {
-  const response = useFocus((f) => f.response);
-  const places = useRef(new Map<string, number>());
-  const shown = useRef(response);
-  useLayoutEffect(() => {
-    const pane = page.current;
-    if (!pane || !narrow) return;
-    if (shown.current !== response) {
-      const start = pane.querySelector<HTMLElement>("[data-columns]")!.offsetTop;
-      const top = places.current.get(response) ?? Math.min(pane.scrollTop, start);
-      shown.current = response;
-      pane.scrollTop = top;
-    }
-    const keep = () => places.current.set(response, pane.scrollTop);
-    pane.addEventListener("scroll", keep, { passive: true });
-    return () => pane.removeEventListener("scroll", keep);
-  }, [page, response, narrow]);
 }

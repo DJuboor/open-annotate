@@ -22,13 +22,23 @@ export interface Focus {
   isToRead: boolean;
   /** The text that was read last, which stays while a question about all of them has the keys. */
   text: string;
-  /** The last one of each kind: what is asked about it shows, and where only one text fits, it does. */
+  /**
+   * The last one of each kind: what is asked about it shows, and where only one text fits, it does.
+   * A turn of a conversation that somebody holds is a message.
+   */
   message: string;
   document: string;
   response: string;
   /** The documents cover the responses, where only one of them fits. */
   documents: boolean;
+  /** The move after which nothing was left to ask, the last time that was so. */
+  done: number;
+  /** Somebody writes a message, so the keys are for that and not for the questions. */
+  isWriting: boolean;
 }
+
+const isTurn = (part: Part): boolean => part.id.startsWith("turns/");
+const turnOf = (part: string): string => part.split("/", 2).join("/");
 
 /** What comes into view with a part. */
 const inView = (part: string): Partial<Focus> => {
@@ -36,7 +46,9 @@ const inView = (part: string): Partial<Focus> => {
   if (kind === "messages") return { text: part, message: part, documents: false };
   if (kind === "responses") return { text: part, response: part, documents: false };
   if (kind === "context") return { text: part, document: part, documents: true };
-  return kind === "turns" ? { text: part } : {};
+  if (kind !== "turns") return {};
+  const turn = turnOf(part);
+  return { text: turn, message: turn, ...(part !== turn && { response: part }) };
 };
 
 const cache = new WeakMap<Labels, Answers>();
@@ -49,9 +61,6 @@ export function answersOf(labels: Labels): Answers {
   }
   return answers;
 }
-
-const isTurn = (part: Part): boolean => part.id.startsWith("turns/");
-const turnOf = (part: Part): string => part.id.split("/", 2).join("/");
 
 const isEmpty = (value: unknown): boolean =>
   value == null || value === "" || (Array.isArray(value) && !value.length);
@@ -116,6 +125,11 @@ export class Flow {
   readonly store;
   /** Somebody marks words, so the next open question may be the one they left. */
   away = false;
+  /**
+   * Somebody writes the next message once a turn is judged. What is asked about the whole
+   * conversation waits then, and so does what they may say but do not have to.
+   */
+  talks = false;
   private readonly places: ReadonlyMap<Part, number>;
   /** The questions that an answer can end, such as the first mistake of a solution. */
   private readonly ending: Question[];
@@ -148,7 +162,7 @@ export class Flow {
         ((own.includes(first!) && first) || own.find((p) => p.questions.length) || own[0])?.id ?? ""
       );
     };
-    const message = opening("messages/");
+    const message = opening("messages/") || turnOf(opening("turns/"));
     const response = opening("responses/");
     this.store = createStore<Focus>()(() => ({
       part: first?.id ?? "",
@@ -162,6 +176,8 @@ export class Flow {
       response,
       ...inView(first?.id ?? ""),
       documents: false,
+      done: 0,
+      isWriting: false,
     }));
   }
 
@@ -239,13 +255,13 @@ export class Flow {
   touch(part: string, question?: string): void {
     const now = this.store.getState();
     if (question ? now.question === question : now.part === part) return;
-    const found = this.parts.find((p) => p.id === part);
+    const found = this.start(part);
     if (!found) return;
     this.store.setState({
-      part,
+      part: found.id,
       question: question ?? this.firstIn(found),
       write: null,
-      ...inView(part),
+      ...inView(found.id),
     });
   }
 
@@ -258,6 +274,12 @@ export class Flow {
     const isNeeded = (a: Asked) => a.question.required && isOpen(a, this.answers);
     if (found && this.asks(found).some(isNeeded)) this.touch(part);
     this.store.setState(inView(part));
+  }
+  /** Somebody begins or ends writing a message. What is asked is about the last turn then. */
+  write(isWriting: boolean): void {
+    const last = this.stops.at(-1);
+    if (isWriting && last && this.store.getState().message !== last.id) this.look(last.id);
+    this.store.setState({ isWriting });
   }
   showDocuments(documents: boolean): void {
     this.store.setState({ documents });
@@ -284,15 +306,28 @@ export class Flow {
     );
   }
 
+  /** Where the questions about a target begin. Those about a turn may be about its answers. */
+  private start(target: string): Part | undefined {
+    const own = this.parts.filter((p) => p.id === target || p.id.startsWith(`${target}/`));
+    return (
+      own.find((p) => this.asks(p).some(this.due)) ??
+      own.find((p) => p.questions.length) ??
+      own[0] ??
+      this.partWith(target)
+    );
+  }
+
   goTo(target: string): void {
-    const found = this.partWith(target);
-    if (found) this.set({ part: found.id, question: this.firstIn(found), isToRead: true });
+    const found = this.start(target);
+    const isToRead = found?.id === target;
+    if (found) this.set({ part: found.id, question: this.firstIn(found), isToRead });
   }
 
   /** The next or previous text: a message, a document or a response. */
   step(by: 1 | -1): void {
     const { part, text } = this.store.getState();
-    const at = this.place(this.parts.find((p) => p.id === (part === "item" ? text : part))!);
+    const now = part === "item" || part.startsWith("turns/") ? text : part;
+    const at = this.place(this.parts.find((p) => p.id === now)!);
     const next =
       by > 0
         ? this.stops.find((p) => this.place(p) > at)
@@ -410,7 +445,16 @@ export class Flow {
     if (this.fieldOf(asked) === "note") return this.set({ write: "note" });
     const all = this.all();
     const left = (x: { part: Part; asked: Asked }) =>
-      x.asked.key !== asked.key && this.isLeft(x.asked) && !this.isException(x);
+      x.asked.key !== asked.key &&
+      this.isLeft(x.asked) &&
+      !this.isException(x) &&
+      !(this.talks && comesLater(x));
+    const comesLater = (x: { part: Part; asked: Asked }) =>
+      (isTurn(part!) && x.part.id === "item") ||
+      (x.asked.question.type === "text" && !x.asked.question.required);
+    const newest = this.parts.findLast(isTurn);
+    const isGone = ({ id }: Part) =>
+      newest && ![turnOf(part!.id), turnOf(newest.id)].includes(turnOf(id));
     const next =
       all.find(
         (x) => x.part === part && x.asked.question.show_if?.field === asked.question.id && left(x),
@@ -420,9 +464,9 @@ export class Flow {
         (x) =>
           left(x) &&
           (this.due(x.asked) || this.suggested(x.asked)) &&
-          (!isTurn(x.part) || turnOf(x.part) === turnOf(part!)),
+          !(isTurn(x.part) && isGone(x.part)),
       );
-    if (!next) return this.set({});
+    if (!next) return this.set({ done: this.store.getState().move + 1 });
     this.set({ part: next.part.id, question: next.asked.key, write: this.fieldOf(next.asked) });
   }
 

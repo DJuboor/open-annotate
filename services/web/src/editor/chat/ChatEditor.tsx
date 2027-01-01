@@ -14,7 +14,7 @@ import { EditorFrame, useSmall } from "../Frame";
 import { Classes, Compare, LabelList, Relations, Suggestions } from "../panels";
 import { TalkEditor } from "../talk/TalkEditor";
 import { ThumbBar } from "../text/ThumbBar";
-import { AnswerSheet, COLUMNS, useBlocks } from "./AnswerSheet";
+import { AnswerSheet, COLUMNS, useBlocks, WIDTHS } from "./AnswerSheet";
 import { ClipBar, ClipKeys, Clips } from "./Clips";
 import { Comparison, isNarrow } from "./Comparison";
 import { Conversation } from "./Conversation";
@@ -71,10 +71,8 @@ export default function ChatEditor() {
   return talks ? <TalkEditor /> : <GivenChat />;
 }
 
-/** The width of the sheet by how many columns it has: a name for each answer, and room for two. */
-const WIDTHS = [368, 368, 408, 472, 544];
 /** Pixels of a phone's sheet around the question that it shows. */
-const AROUND = 36;
+export const AROUND = 36;
 /** With less room for the texts, the list of steps opens when somebody wants it. */
 const ROOM_FOR_LIST = 880;
 

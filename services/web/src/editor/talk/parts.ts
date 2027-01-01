@@ -1,57 +1,80 @@
-/** What people judge in a conversation they hold: every answer, every turn, and the whole at the end. */
+/** What people judge in a conversation they hold: every answer, every turn, and the whole of it. */
 import { type Asked, letter, type Part } from "../chat/content";
-import type { Answers } from "../required";
-import { answered, isWriting } from "../turns";
+import type { Chat } from "../chat/context";
+import { isWriting } from "../turns";
 import type { Question, Turn } from "../types";
 
-export const compares = ({ type }: Question): boolean =>
-  type === "preference" || type === "ranking";
+const compares = ({ type }: Question): boolean => type === "preference" || type === "ranking";
+const isAboutAll = (q: Question): boolean => (q.scope ?? "item") === "item" && !compares(q);
+
+/**
+ * What is asked about one turn: about each of its answers, and about all of them. Whichever the
+ * label schema asks first comes first.
+ */
+export function partsOfTurn(turn: Turn, number: number, questions: Question[]): Part[] {
+  const id = `turns/${number}`;
+  const part = (target: string, name: string, wanted: (q: Question) => boolean): Part => ({
+    id: target,
+    name,
+    questions: questions
+      .filter(wanted)
+      .map((question): Asked => ({ key: `${question.id}@${target}`, question, target })),
+  });
+  const given = turn.responses.filter((r) => r.state !== "failed");
+  const own = part(
+    id,
+    `Message ${number + 1}`,
+    (q) =>
+      ((q.scope ?? "item") === "item" && compares(q) && given.length > 1) ||
+      (q.scope === "message" && turn.message !== null),
+  );
+  const each = given.map((r) =>
+    part(
+      `${id}/responses/${r.id}`,
+      letter(turn.responses.indexOf(r)),
+      (q) => q.scope === "response",
+    ),
+  );
+  const first = questions.find((q) => !isAboutAll(q));
+  return first?.scope === "response" ? [...each, own] : [own, ...each];
+}
 
 /** The parts in the order people go through them. Answers count once all of a turn are complete. */
-export function partsOfTurns(turns: Turn[], questions: Question[], whole: boolean): Part[] {
-  const about = (scope: Question["scope"], wanted: (q: Question) => boolean, target?: string) =>
-    questions
-      .filter((q) => (q.scope ?? "item") === scope && wanted(q))
-      .map(
-        (question): Asked =>
-          target
-            ? { key: `${question.id}@${target}`, question, target }
-            : { key: question.id, question },
-      );
-  const all = () => true;
-  const parts = turns.flatMap((turn, i): Part[] => {
-    if (isWriting(turn)) return [];
-    const given = answered(turn);
-    const id = `turns/${i}`;
-    return [
-      ...given.map((r) => ({
-        id: `${id}/responses/${r.id}`,
-        name: letter(turn.responses.indexOf(r)),
-        questions: about("response", all, `${id}/responses/${r.id}`),
-      })),
-      {
-        id,
-        name: `Message ${i + 1}`,
-        questions: [
-          ...(given.length > 1 ? about("item", compares, id) : []),
-          ...(turn.message === null ? [] : about("message", all, id)),
-        ],
-      },
-    ];
-  });
-  if (whole)
-    parts.push({ id: "item", name: "Conclusion", questions: about("item", (q) => !compares(q)) });
-  return parts;
+export function partsOfTurns(turns: Turn[], questions: Question[]): Part[] {
+  const parts = turns.flatMap((turn, i) =>
+    isWriting(turn)
+      ? [{ id: `turns/${i}`, name: `Message ${i + 1}`, questions: [] }]
+      : partsOfTurn(turn, i, questions),
+  );
+  const whole = questions.filter(isAboutAll).map((question) => ({ key: question.id, question }));
+  return whole.length ? [...parts, { id: "item", name: "Overall", questions: whole }] : parts;
 }
 
-export const partsOfTurn = (parts: Part[], number: number): Part[] =>
-  parts.filter((p) => p.id === `turns/${number}` || p.id.startsWith(`turns/${number}/`));
+/** Whether a project asks about every answer, which takes a column for each of them. */
+export const asksEach = (questions: Question[]): boolean =>
+  questions.some((q) => q.scope === "response");
 
-/** How two answers of a turn compare, when that was asked and said. */
-export function verdictOn(part: Part | undefined, answers: Answers) {
-  for (const { key, question } of part?.questions ?? []) {
-    const value = answers.get(key)?.value;
-    if (question.type === "preference" && typeof value === "number") return { question, value };
-  }
-  return null;
-}
+/** A message on its way, whose answers nobody has written yet. */
+export const newTurn = (message: string | null, answers: number): Turn => ({
+  message,
+  responses: Array.from({ length: answers }, (_, i) => ({
+    id: "abcd"[i]!,
+    state: "writing",
+    content: "",
+  })),
+  chosen: null,
+  rewritten: null,
+  created_at: new Date().toISOString(),
+});
+
+/** A turn as the questions about it see it: its answers are the responses of a chat. */
+export const asChat = ({ responses }: Turn): Pick<Chat, "content" | "order"> => ({
+  content: {
+    topic: null,
+    messages: [],
+    responses: responses.filter((r) => r.state !== "failed"),
+    context: [],
+    reference: null,
+  },
+  order: responses,
+});

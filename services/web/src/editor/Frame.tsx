@@ -105,7 +105,7 @@ interface Slots {
   thumb?: (openPanel: () => void) => ReactNode;
   /** On a phone, how many pixels of the panel show while people work. */
   peek?: number;
-  /** What comes before submitting, in place of its button, such as ending a conversation. */
+  /** What comes before submitting, in place of its button, such as the next message of a conversation. */
   first?: First;
   /** The button that finishes the task stands below the last question, and not in the top bar. */
   finishesInPanel?: boolean;

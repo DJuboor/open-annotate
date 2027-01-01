@@ -69,6 +69,7 @@ async function say(page: Page, message: string): Promise<void> {
   await expect(field).toBeFocused(); // nobody has to click before they write
   await field.fill(message);
   await field.press("Enter");
+  await expect(page.locator("[data-active]")).toBeVisible(); // the answers are complete
   await expect(better(page)).toHaveCount(2);
   const isFirst = await page
     .getByRole("article", { name: "Answer A" })
@@ -139,7 +140,11 @@ test("people talk with two models, and what they prefer and correct trains the n
   await saved(ann.page);
   await ann.page.reload();
   await expect(ann.page.getByText("I am ill and cannot come").first()).toBeVisible();
-  await ann.page.getByRole("button", { name: /End the conversation/ }).click();
+  // What they did not prefer before is one click away, with what was asked about it.
+  const earlier = ann.page.getByRole("region", { name: "Message 1" });
+  await earlier.getByRole("button", { name: "Show answer", pressed: false }).click();
+  await expect(earlier.getByText("No idea.")).toBeVisible();
+  await expect(ann.page.getByText("Message 1 of 2")).toBeVisible();
   await ann.page.getByRole("button", { name: "Yes" }).click();
   await ann.page.getByRole("button", { name: "Submit" }).first().click();
   await expect(ann.page.getByText("Submitted", { exact: true })).toBeVisible();

@@ -67,10 +67,7 @@ function Document({ source, index }: { source: Source; index: number }) {
   const { flow } = useChat();
   const id = `context/${index}`;
   const part = flow.parts.find((p) => p.id === id)!;
-  const ref = useReveal<HTMLElement>(
-    useFocus((f) => f.part === id),
-    "start",
-  );
+  const ref = useReveal<HTMLElement>(useFocus((f) => f.part === id));
   return (
     <section
       ref={ref}
