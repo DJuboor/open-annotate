@@ -36,6 +36,20 @@ Versioning](https://semver.org).
   everyday things, such as people, cars, boats and dogs, by the names of your classes in about 15
   languages. It saves work and does not replace people: of 100 objects in test videos it followed 29
   well, and 35 were left to draw. Under **Models** it labels a whole project.
+- **`just up --models` starts OpenAnnotate together with its models and connects them**: on an NVIDIA
+  card, on the graphics card of a Mac, or on the processor, with Docker or without. `just up` keeps
+  them from then on, and `just up --no-models` goes back.
+- `just up --models --language` adds a language model that sees pictures, Qwen3.5-4B, on an NVIDIA card
+  with 24 GB or more. `just models --for ADDRESS` starts only the models, on another machine, and
+  prints the lines that connect them.
+- `OA_MODEL_SERVER`, `OA_MODEL_SERVER_KEY` and `OA_LANGUAGE_MODEL` name models that every organization
+  has without connecting anything. The Helm chart and Terraform set them, with a key made for the
+  installation. With Terraform and `model_server = true`, this update replaces the instance of the
+  model server: the new one connects by itself, and you disconnect the one you connected by hand.
+- The model server downloads its models when it starts and not at the first request. **Settings**,
+  **Models** shows how far that is, and on what it runs. With `compose.gpu.yaml`, the chart or
+  Terraform, it stops with a reason when it cannot use the NVIDIA card, where it ran on the processor
+  unnoticed before. Its NVIDIA image is published for Arm as well.
 - A function of your own can label recordings over time and medical images as well: `oa.serve` with
   `takes="series"` or `"volume"`. It gets them, and point clouds, as arrays of numpy. A function that
   takes point clouds got a path before, to a file that nothing could read.
