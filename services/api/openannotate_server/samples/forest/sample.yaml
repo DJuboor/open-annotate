@@ -1,0 +1,258 @@
+name: Birds in a forest
+summary: Six recordings of a forest in Pennsylvania at dawn. Box every song on the spectrogram and say which bird
+  it is.
+modality: audio
+instructions: |
+  Draw a box around every song and call on the spectrogram, and choose the bird that made it.
+
+  - **What gets a box:** every song and call that you can both hear and see. Leave out single clicks and chips much shorter than a fifth of a second, and what is so faint that you cannot see where it ends.
+  - **Where it begins and ends:** at the first and the last note, and from the lowest to the highest tone. Leave as little room as you can. Do not take in the echo after a song or the rumble at the bottom.
+  - **Several notes are one box** when they make one song, such as “drink your tea”. After a pause of about a second, the next song begins and gets a box of its own.
+  - **Calls over each other:** each gets its own whole box, and boxes may overlap. Look for what differs: most birds keep to a height of their own.
+  - **To hear only one of them,** select its box and press **I**. You then hear only the frequencies of the box. **K** plays it again, and **O** plays it slower.
+  - **A model went first.** It says when it heard a bird, and not how high, so what it suggests is as high as the spectrogram and often longer than the song. Click it, then drag over the song: that becomes its box. Box the other songs in it as well.
+  - **You do not know the bird?** Box it as **Unknown bird** rather than guess. Somebody else will look at it.
+
+  ![Right: one box around the whole song, from “drink” to “tea”](song-right.webp) ![Wrong: a box for each note](song-wrong.webp)
+
+  ![Right: two birds sing at once, and each has its own box](both-right.webp)
+label_schema:
+  classes:
+  - id: towhee
+    name: Eastern towhee
+    color: '#D55E00'
+    kinds:
+    - segment
+    bands: true
+    description: “Drink your tea”. One or two notes, then a trill, 2 to 5 kHz. It also calls its name, one short “tow-hee” that
+      rises from 3 to 4 kHz.
+  - id: wood_thrush
+    name: Wood thrush
+    color: '#0072B2'
+    kinds:
+    - segment
+    bands: true
+    description: “Ee-oh-lay”, like a flute. Level lines between 1.5 and 4 kHz, then a fine trill that reaches up to 10 kHz.
+  - id: cardinal
+    name: Northern cardinal
+    color: '#CC79A7'
+    kinds:
+    - segment
+    bands: true
+    description: Loud, clear whistles, such as “cheer, cheer, cheer”. Each is a thick line that slides down or up, 1 to 6 kHz.
+  - id: chickadee
+    name: Black-capped chickadee
+    color: '#E69F00'
+    kinds:
+    - segment
+    bands: true
+    description: “Fee-bee”. Two thin level lines, the second one lower, 3 to 4 kHz. Or a scratchy “chick-a-dee”, 5 to 8 kHz.
+  - id: titmouse
+    name: Tufted titmouse
+    color: '#009E73'
+    kinds:
+    - segment
+    bands: true
+    description: “Peter, peter, peter”. The same short whistle again and again, 2 to 3 kHz. Or thin squeaks above 6 kHz.
+  - id: green_warbler
+    name: Black-throated green warbler
+    color: '#F0E442'
+    kinds:
+    - segment
+    bands: true
+    description: “Zee-zee-zoo-zee”. High and buzzing, up and down in steps, 4 to 7.5 kHz.
+  - id: ovenbird
+    name: Ovenbird
+    color: '#56B4E9'
+    kinds:
+    - segment
+    bands: true
+    description: “Teacher, teacher, teacher”, louder and louder. A row of strokes that grow, from 3 up to 9 kHz.
+  - id: yellowthroat
+    name: Common yellowthroat
+    color: '#A53C2D'
+    kinds:
+    - segment
+    bands: true
+    description: “Witchity, witchity, witchity”. The same zigzag three or four times, 2.5 to 7 kHz.
+  - id: crow
+    name: American crow
+    color: '#1E3CFF'
+    kinds:
+    - segment
+    bands: true
+    description: “Caw, caw”. Rough and lowest of all, 1 to 2 kHz, close to the rumble at the bottom.
+  - id: unknown
+    name: Unknown bird
+    color: '#999999'
+    kinds:
+    - segment
+    bands: true
+    description: A song or call that you can see and hear but cannot name.
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: BirdNET+ V3.0
+items:
+# The easiest one, with two kinds of birds, comes first: people begin with it.
+- key: forest-6.mp3
+  file: forest-6.mp3
+  source: &recordings
+    page: https://doi.org/10.5061/dryad.d2547d81z
+    author: Lauren M. Chronister, Tessa A. Rhinehart, Aidan Place and Justin Kitzes, University of Pittsburgh
+    license: CC0-1.0
+    changes: Cut from recordings of five minutes, made louder, saved as MP3 again and renamed. The boxes are
+      theirs, moved to the start of each piece.
+  metadata:
+    original: Recording_4_Segment_08.mp3, from 138.5 s
+    taken: '2018-07-16 06:56'
+  labels:
+  - {"id": "58db93c0-95a8-5445-8aee-038bef57d3df", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 4002, "end_ms": 6407, "low_hz": 1454, "high_hz": 6502}}
+  - {"id": "25e2fae1-eaab-564d-a8ff-e302f942d0d2", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 4421, "end_ms": 5901, "low_hz": 1716, "high_hz": 5068}}
+  - {"id": "8a1db85b-9237-50dd-904b-f209a10fd361", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 10398, "end_ms": 11912, "low_hz": 1676, "high_hz": 4644}}
+  - {"id": "b6e34738-5061-5c78-9a7d-3a091096936b", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 12378, "end_ms": 14794, "low_hz": 1414, "high_hz": 6118}}
+  - {"id": "f26c1184-d0bf-5fa2-a4e3-5f64575e56d3", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 17697, "end_ms": 19105, "low_hz": 1696, "high_hz": 4685}}
+  - {"id": "681d50b2-4dd1-521e-8db4-72fdbad91c25", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 20324, "end_ms": 21997, "low_hz": 1636, "high_hz": 5311}}
+  suggestions:
+  - {"id": "96e63935-18f5-5533-9968-c5e9e6d50f7b", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 3000, "end_ms": 8000}, "confidence": 0.848}
+  - {"id": "20269ed8-20cb-5633-90e3-c92b7bb9d31e", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 9000, "end_ms": 13000}, "confidence": 0.833}
+  - {"id": "fefaef89-63dd-5f00-a535-1036936e208f", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 11000, "end_ms": 17000}, "confidence": 0.836}
+  - {"id": "c4a6105e-a68e-5c9b-8ec2-4a9f5f48423a", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 16000, "end_ms": 20000}, "confidence": 0.889}
+  - {"id": "a8701598-6023-5c72-be98-c1de187463ba", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 19000, "end_ms": 22250}, "confidence": 0.844}
+- key: forest-1.mp3
+  file: forest-1.mp3
+  source: *recordings
+  metadata:
+    original: Recording_1_Segment_20.mp3, from 190.7 s
+    taken: '2018-04-27 07:10'
+  gold: true
+  labels:
+  - {"id": "80f04fc5-05cc-5df3-9941-a5715e13deaf", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 2197, "end_ms": 3056, "low_hz": 2256, "high_hz": 3246}}
+  - {"id": "7778f2ef-e60d-5011-973e-5531ed99e026", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 4262, "end_ms": 5592, "low_hz": 2237, "high_hz": 5067}}
+  - {"id": "a5227ff9-ab04-5be4-bbfe-5fe3cd90f820", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 9088, "end_ms": 9954, "low_hz": 2256, "high_hz": 3246}}
+  - {"id": "e63ca353-a902-5b2a-95cf-8ee822e3a1d6", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 9105, "end_ms": 10428, "low_hz": 4889, "high_hz": 7343}}
+  - {"id": "48a7ed7c-892b-5c01-81e9-26a100210c61", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 11335, "end_ms": 12573, "low_hz": 2336, "high_hz": 5265}}
+  - {"id": "f73178a5-30db-56e0-acae-3f3cae89b267", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 17560, "end_ms": 18862, "low_hz": 2336, "high_hz": 5107}}
+  - {"id": "1a1378a1-bf39-5527-a518-77ef3d3d1184", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 19136, "end_ms": 19672, "low_hz": 2197, "high_hz": 3286}}
+  - {"id": "0762d509-84eb-5058-a520-09ebc3864c48", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 19321, "end_ms": 20592, "low_hz": 4889, "high_hz": 7343}}
+  - {"id": "2cbb4fc1-740a-588b-9a25-2cf99cad5bb8", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 24448, "end_ms": 25791, "low_hz": 2395, "high_hz": 5245}}
+  - {"id": "44810c83-2811-5ffc-aa3a-49836e30887c", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 26964, "end_ms": 27912, "low_hz": 2197, "high_hz": 3088}}
+  - {"id": "ad596933-63c8-5438-97af-ceef4f8c244f", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 28528, "end_ms": 29821, "low_hz": 4849, "high_hz": 7423}}
+  - {"id": "dc307b36-3f96-5c37-98f6-17bc1d2dd128", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 31008, "end_ms": 32071, "low_hz": 2375, "high_hz": 5126}}
+  - {"id": "e1ae6641-d5ef-59f3-b2dc-e390c96462e6", "class_id": "ovenbird", "kind": "segment", "data": {"start_ms": 31284, "end_ms": 33588, "low_hz": 2751, "high_hz": 9620}}
+  suggestions:
+  - {"id": "75a78b87-8664-5826-93bb-eba24fb25c7e", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 0, "end_ms": 5000}, "confidence": 0.733}
+  - {"id": "b51caedb-a404-588d-8e24-a6d5eb5f7e10", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 3000, "end_ms": 7000}, "confidence": 0.859}
+  - {"id": "2ee6aaa3-9e74-5152-ab48-f17e1ec0fbbd", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 7000, "end_ms": 12000}, "confidence": 0.91}
+  - {"id": "3f649305-01b1-52a8-bc49-03be239b6c63", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 8000, "end_ms": 11000}, "confidence": 0.743}
+  - {"id": "06d2811b-0694-5c4f-b207-8b1f91c97220", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 10000, "end_ms": 21000}, "confidence": 0.859}
+  - {"id": "1af00d82-6fa7-5e18-b38e-e3f9ba46e847", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 18000, "end_ms": 21000}, "confidence": 0.822}
+  - {"id": "84bd1aa7-30bf-5776-9215-a9e898f47e66", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 18000, "end_ms": 23000}, "confidence": 0.942}
+  - {"id": "443e729b-df91-594e-a60f-f78e526e9c2a", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 22000, "end_ms": 28000}, "confidence": 0.903}
+  - {"id": "6809ccc3-d6f8-5c5c-a60c-3918d4be0333", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 26000, "end_ms": 29000}, "confidence": 0.715}
+  - {"id": "e020779b-9369-53aa-94c2-28ad7f2123ea", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 27000, "end_ms": 31000}, "confidence": 0.925}
+  - {"id": "283f215e-d4c2-5fc2-9aaf-1940192963fb", "class_id": "ovenbird", "kind": "segment", "data": {"start_ms": 29000, "end_ms": 33800}, "confidence": 0.929}
+  - {"id": "8307970a-c537-58af-b550-52515a95f372", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 30000, "end_ms": 33800}, "confidence": 0.553}
+- key: forest-2.mp3
+  file: forest-2.mp3
+  source: *recordings
+  metadata:
+    original: Recording_1_Segment_24.mp3, from 121.5 s
+    taken: '2018-04-27 07:29'
+  gold: true
+  labels:
+  - {"id": "e9b35cb1-e8be-54f8-bed6-b67acdf76357", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 2128, "end_ms": 2742, "low_hz": 5351, "high_hz": 7514}}
+  - {"id": "b8f7365e-e3ab-5fd2-8164-ec4b1edee88b", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 3996, "end_ms": 4623, "low_hz": 5142, "high_hz": 7552}}
+  - {"id": "6d537274-bc30-56f4-9d89-d5111cf2c377", "class_id": "ovenbird", "kind": "segment", "data": {"start_ms": 6437, "end_ms": 9246, "low_hz": 2695, "high_hz": 9602}}
+  - {"id": "7ba7d6e7-ae92-543a-847c-d11831f77960", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 9518, "end_ms": 10248, "low_hz": 5086, "high_hz": 7496}}
+  - {"id": "86692757-0bc5-5c98-bc94-6c2e96077d9e", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 9539, "end_ms": 10882, "low_hz": 2296, "high_hz": 5104}}
+  - {"id": "db7732c9-5a91-5c83-9900-13435b9066ea", "class_id": "crow", "kind": "segment", "data": {"start_ms": 9764, "end_ms": 12198, "low_hz": 911, "high_hz": 2106}}
+  - {"id": "cc726165-0da4-5743-b5ef-caaf3b1e710b", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 14639, "end_ms": 15300, "low_hz": 5313, "high_hz": 7609}}
+  - {"id": "1c87e977-4443-571d-a081-161d69337cc0", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 17693, "end_ms": 18941, "low_hz": 2865, "high_hz": 8330}}
+  - {"id": "5a470109-d7df-5136-a73d-800cc39f727c", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 19756, "end_ms": 20608, "low_hz": 5275, "high_hz": 7496}}
+  - {"id": "559c839b-841a-5cea-a217-93a907b87aed", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 20452, "end_ms": 21836, "low_hz": 2258, "high_hz": 5086}}
+  - {"id": "cc63e8a0-dddd-59a4-b224-c368ff42728e", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 21754, "end_ms": 23227, "low_hz": 3890, "high_hz": 6471}}
+  - {"id": "a2054ac7-5ae2-5246-9493-d5980c8182ee", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 23929, "end_ms": 24658, "low_hz": 5408, "high_hz": 7458}}
+  suggestions:
+  - {"id": "e02b27dd-f37e-528a-bad0-f413828272fd", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 3000, "end_ms": 6000}, "confidence": 0.432}
+  - {"id": "0e724833-a5dc-568f-905f-2283b640c26f", "class_id": "ovenbird", "kind": "segment", "data": {"start_ms": 4000, "end_ms": 11000}, "confidence": 0.866}
+  - {"id": "04a437ef-e7a8-55ec-b1e5-32fe8f0de945", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 8000, "end_ms": 12000}, "confidence": 0.802}
+  - {"id": "ed1390f1-0239-5e92-9e7a-392ae6c8930b", "class_id": "crow", "kind": "segment", "data": {"start_ms": 8000, "end_ms": 14000}, "confidence": 0.762}
+  - {"id": "beee4fd8-f700-513b-b31d-cf574691be78", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 13000, "end_ms": 21000}, "confidence": 0.81}
+  - {"id": "f8e4dbbe-0959-5b0e-96ff-d1b5f39648e5", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 19000, "end_ms": 23000}, "confidence": 0.849}
+  - {"id": "5f312107-73f0-56f8-a760-fee1099410f4", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 21000, "end_ms": 25000}, "confidence": 0.906}
+  - {"id": "e32a5103-4244-59f7-b0fa-92e6402768da", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 24000, "end_ms": 26500}, "confidence": 0.556}
+- key: forest-3.mp3
+  file: forest-3.mp3
+  source: *recordings
+  metadata:
+    original: Recording_2_Segment_02.mp3, from 276 s
+    taken: '2018-05-08 05:41'
+  labels:
+  - {"id": "bd645cfc-c998-5cef-b6c7-00bfb0264cda", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 1733, "end_ms": 2760, "low_hz": 2921, "high_hz": 3958}}
+  - {"id": "7d7c3692-cd43-5da5-a702-3554417d9605", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 2908, "end_ms": 4549, "low_hz": 4083, "high_hz": 6847}}
+  - {"id": "921fb8e6-f423-5b5d-96a5-aa423dc1fe16", "class_id": "wood_thrush", "kind": "segment", "data": {"start_ms": 3262, "end_ms": 4832, "low_hz": 1256, "high_hz": 10083}}
+  - {"id": "e897fd1d-4dce-5388-ac5b-044e3f504e9a", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 5831, "end_ms": 6831, "low_hz": 2921, "high_hz": 3958}}
+  - {"id": "1023445b-ab9b-518e-b7cb-f9fe737f2740", "class_id": "wood_thrush", "kind": "segment", "data": {"start_ms": 7453, "end_ms": 8755, "low_hz": 1319, "high_hz": 9769}}
+  - {"id": "70799d04-0b51-5166-a2e9-241794978b93", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 9376, "end_ms": 10421, "low_hz": 3047, "high_hz": 4052}}
+  - {"id": "fcfad326-6fd6-51e8-aa80-a23e1e0b5ccb", "class_id": "wood_thrush", "kind": "segment", "data": {"start_ms": 10949, "end_ms": 12303, "low_hz": 1382, "high_hz": 9235}}
+  - {"id": "eacff6fc-00fa-5fa1-b8ff-b9526dc228bb", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 11797, "end_ms": 13445, "low_hz": 4178, "high_hz": 6942}}
+  - {"id": "04e6b2ae-5c63-5e7c-bb25-722d213f0362", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 12946, "end_ms": 14092, "low_hz": 3015, "high_hz": 3989}}
+  - {"id": "8305d047-666a-50b2-955a-9455e9265968", "class_id": "wood_thrush", "kind": "segment", "data": {"start_ms": 15006, "end_ms": 16423, "low_hz": 1225, "high_hz": 9329}}
+  - {"id": "55b69aeb-aeb3-59ad-866f-881a50accea2", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 16858, "end_ms": 17926, "low_hz": 2953, "high_hz": 3989}}
+  - {"id": "37077d17-f9d0-52af-8a83-f505353ad43e", "class_id": "wood_thrush", "kind": "segment", "data": {"start_ms": 19053, "end_ms": 20515, "low_hz": 1445, "high_hz": 7224}}
+  - {"id": "85fe1e21-0714-5b15-8fd8-02a3f80bc04a", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 20280, "end_ms": 22036, "low_hz": 4366, "high_hz": 7601}}
+  - {"id": "7e483867-02b9-5dae-9c71-6b90c1a2010e", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 20939, "end_ms": 21962, "low_hz": 2890, "high_hz": 3958}}
+  suggestions:
+  - {"id": "c4dfdd64-415f-57f1-af24-4bb222e4d66c", "class_id": "chickadee", "kind": "segment", "data": {"start_ms": 0, "end_ms": 23450}, "confidence": 0.83}
+  - {"id": "ce834996-07cc-5628-a01a-f468f9099e99", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 0, "end_ms": 4000}, "confidence": 0.475}
+  - {"id": "4ba17663-c6a2-57b5-bdd0-d75aac842e28", "class_id": "wood_thrush", "kind": "segment", "data": {"start_ms": 1000, "end_ms": 22000}, "confidence": 0.915}
+  - {"id": "962449d9-c8bd-58b4-878a-c1f9a8951e27", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 11000, "end_ms": 14000}, "confidence": 0.539}
+  - {"id": "4aa62873-9239-5431-91a6-c54b2fa4bede", "class_id": "green_warbler", "kind": "segment", "data": {"start_ms": 19000, "end_ms": 23450}, "confidence": 0.845}
+- key: forest-4.mp3
+  file: forest-4.mp3
+  source: *recordings
+  metadata:
+    original: Recording_4_Segment_26.mp3, from 218.3 s
+    taken: '2018-07-16 08:27'
+  labels:
+  - {"id": "3d33ca2f-52f9-502a-95a7-bee5a5699a43", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 293, "end_ms": 1300, "low_hz": 7325, "high_hz": 9203}}
+  - {"id": "25583a09-882d-5644-a9f7-6f4f4f207a11", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 1042, "end_ms": 1405, "low_hz": 2938, "high_hz": 4425}}
+  - {"id": "565f9994-0199-5454-b118-c10827b45f20", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 1692, "end_ms": 2102, "low_hz": 5894, "high_hz": 9166}}
+  - {"id": "aed922db-a2b0-5320-bb12-26a90d1040c5", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 2735, "end_ms": 3555, "low_hz": 8515, "high_hz": 11025}}
+  - {"id": "8614fdb6-71d3-5f60-ae60-14e765c26b1a", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 3504, "end_ms": 3849, "low_hz": 2789, "high_hz": 4239}}
+  - {"id": "fa25c7a7-3898-5d16-bc86-03c3b76d77e0", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 4072, "end_ms": 4804, "low_hz": 5578, "high_hz": 9054}}
+  - {"id": "d616ec7b-5580-5d45-b97c-b039ccb854bf", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 5228, "end_ms": 5544, "low_hz": 7325, "high_hz": 9984}}
+  - {"id": "88392b03-d9b1-5d09-98de-3e36616afd87", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 6632, "end_ms": 9274, "low_hz": 1171, "high_hz": 3718}}
+  - {"id": "88e454a0-4c78-5886-98d6-42e880531f0e", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 7047, "end_ms": 8002, "low_hz": 1859, "high_hz": 4890}}
+  - {"id": "a708f691-bc51-51c2-bd84-5ff595d3b309", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 13566, "end_ms": 14521, "low_hz": 1915, "high_hz": 4871}}
+  - {"id": "957da242-e0d1-5e21-9974-20cccc7560e6", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 16697, "end_ms": 17023, "low_hz": 3012, "high_hz": 4183}}
+  - {"id": "2560e89a-8f75-59f7-bcad-730efb3dfdeb", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 20863, "end_ms": 21771, "low_hz": 2026, "high_hz": 4927}}
+  - {"id": "913ed6cc-2136-53f0-b22a-da762332eaf5", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 22382, "end_ms": 22824, "low_hz": 2807, "high_hz": 4220}}
+  - {"id": "48dc49c4-d30a-55eb-9390-29f477bf72d3", "class_id": "yellowthroat", "kind": "segment", "data": {"start_ms": 24057, "end_ms": 25585, "low_hz": 2752, "high_hz": 6656}}
+  suggestions:
+  - {"id": "a67f896e-3cc6-50d0-a025-9b27f714d0d4", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 0, "end_ms": 10000}, "confidence": 0.89}
+  - {"id": "6380e373-58e8-510a-a6f6-cf336135c529", "class_id": "titmouse", "kind": "segment", "data": {"start_ms": 0, "end_ms": 5000}, "confidence": 0.64}
+  - {"id": "04129942-bb79-5eaf-b099-336eda8f6479", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 6000, "end_ms": 11000}, "confidence": 0.774}
+  - {"id": "b990821e-145e-5b58-9e45-58d50b43db79", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 11000, "end_ms": 24000}, "confidence": 0.86}
+  - {"id": "35d4e71c-3d03-5630-9479-163512c4aff9", "class_id": "yellowthroat", "kind": "segment", "data": {"start_ms": 23000, "end_ms": 26800}, "confidence": 0.797}
+- key: forest-5.mp3
+  file: forest-5.mp3
+  source: *recordings
+  metadata:
+    original: Recording_4_Segment_23.mp3, from 106.15 s
+    taken: '2018-07-16 08:10'
+  labels:
+  - {"id": "f628f962-661a-50b1-8031-adaf75638dec", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 208, "end_ms": 1302, "low_hz": 1727, "high_hz": 4934}}
+  - {"id": "06f1f18b-11dc-5dba-a95b-384fc8bc3937", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 241, "end_ms": 4238, "low_hz": 1120, "high_hz": 3112}}
+  - {"id": "3d007435-7819-5fd2-95f2-25400410ea7b", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 6067, "end_ms": 7185, "low_hz": 2011, "high_hz": 4915}}
+  - {"id": "4c5e3fe6-209f-5b77-aa63-cc5dcc0a6b65", "class_id": "yellowthroat", "kind": "segment", "data": {"start_ms": 6686, "end_ms": 8354, "low_hz": 3378, "high_hz": 6262}}
+  - {"id": "30ed6619-28bc-51c9-8f18-5d1d6ca09e53", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 9824, "end_ms": 13132, "low_hz": 1063, "high_hz": 2998}}
+  - {"id": "506458ae-9b09-578c-9787-9a3731733ae5", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 12726, "end_ms": 13854, "low_hz": 2068, "high_hz": 4820}}
+  suggestions:
+  - {"id": "6a6347af-4c1e-5bd9-8084-53c3667e74a7", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 0, "end_ms": 2000}, "confidence": 0.663}
+  - {"id": "87c7e1cb-3004-59e9-89a5-5214bd4d5136", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 0, "end_ms": 5000}, "confidence": 0.776}
+  - {"id": "082947ca-2d66-5c3f-896e-05c394c8adcd", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 5000, "end_ms": 8000}, "confidence": 0.597}
+  - {"id": "a02ef814-f789-5c06-ab08-a81ffe98a59f", "class_id": "yellowthroat", "kind": "segment", "data": {"start_ms": 6000, "end_ms": 9000}, "confidence": 0.528}
+  - {"id": "cc60f564-6ee3-564c-ad64-9d15c4b39669", "class_id": "cardinal", "kind": "segment", "data": {"start_ms": 8000, "end_ms": 15000}, "confidence": 0.7}
+  - {"id": "1d7e645c-baf0-5caa-a497-c7cbfd0ec727", "class_id": "towhee", "kind": "segment", "data": {"start_ms": 12000, "end_ms": 17000}, "confidence": 0.694}

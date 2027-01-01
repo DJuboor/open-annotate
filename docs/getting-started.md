@@ -30,9 +30,9 @@ the other. Then choose **Create account**. You are now the owner of this install
 
 ## 2. Try a sample
 
-**Home** offers samples: photos, video, sound, texts, chats, agent runs, documents, heartbeats, a
-robot, point clouds and scans. Click one to add it, or choose **Add 21 sample projects**. The first
-ones appear on this page within a minute. Point at "Street and harbor" and choose **Label**.
+**Home** offers samples: photos, video, sound, calls of birds, texts, chats, agent runs, documents,
+heartbeats, a robot, point clouds and scans. Click one to add it, or choose **Add 22 sample
+projects**. The first ones appear on this page within a minute. Point at "Street and harbor" and choose **Label**.
 
 Five of them have hundreds of items and show what a map does: **Sentences read aloud**, **Everyday
 sounds**, **Heart rhythms**, **Questions to a bank** and **Aerial photos**. Open one, then **Explore**

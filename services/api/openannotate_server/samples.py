@@ -65,6 +65,7 @@ IDS = (
     "write-rubrics",
     "crossing",
     "voices",
+    "forest",
     "heartbeats",
     "lidar",
     "robot",

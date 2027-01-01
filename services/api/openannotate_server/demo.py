@@ -135,6 +135,7 @@ _PLANS = {
     "papers": _Plan(11, 18, 2, 900, due_in=13),
     "crossing": _Plan(13, 13, 3, 1100),
     "voices": _Plan(10, 10, 3, 480, due_in=3),
+    "forest": _Plan(12, 16, 2, 240, left=2, due_in=7),
     "heartbeats": _Plan(9, 16, 2, 600, due_in=6),
     "lidar": _Plan(12, 17, 2, 900, due_in=7),
     "robot": _Plan(10, 18, 2, 90, due_in=14),
@@ -145,7 +146,8 @@ _PLANS = {
     "sounds": _Plan(5, 20, 3, 5, left=40, due_in=8, on_pages=True, last_review=12),
     "aerial": _Plan(3, 20, 3, 3, left=102, due_in=4, on_pages=True, last_review=10),
 }
-# What people take for something else, by sample. Elsewhere they choose any other answer.
+# What people take for something else, by sample: answers or classes. Elsewhere they choose any
+# other one.
 _MIX_UPS = {
     "aerial": {
         "dense_housing": "medium_housing",
@@ -153,6 +155,17 @@ _MIX_UPS = {
         "overpass": "freeway",
         "golf_course": "river",
         "harbor": "parking_lot",
+    },
+    "forest": {
+        "towhee": "cardinal",
+        "wood_thrush": "cardinal",
+        "cardinal": "titmouse",
+        "titmouse": "cardinal",
+        "chickadee": "titmouse",
+        "green_warbler": "yellowthroat",
+        "yellowthroat": "green_warbler",
+        "ovenbird": "yellowthroat",
+        "crow": "unknown",
     },
     "questions": {
         "card_arrival": "card_delivery_estimate",

@@ -69,7 +69,7 @@ def test_an_open_conversation_can_be_held_without_a_model():
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
-    assert size < 43_500_000
+    assert size < 45_000_000
 
 
 async def test_the_public_site_shows_samples_as_the_server_sends_them():
