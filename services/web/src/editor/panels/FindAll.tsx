@@ -23,6 +23,8 @@ export interface Finder {
   /** Names of the classes that it looks for, and of those with boxes that it does not know. */
   finds: string[];
   unknown: string[];
+  /** How many frames of each second it looks at. null for a picture. */
+  looks: number | null;
   /** About how long it takes, when that is long enough to say. */
   seconds: number | null;
   /** How much of the video is done, from 0 to 1. null while it is not looking for this person. */
@@ -33,15 +35,25 @@ export interface Finder {
   stop: () => void;
 }
 
-/** null where it cannot help: it is not installed, or knows none of the classes. */
-export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>): Finder | null {
+/**
+ * null where it cannot help: it is not installed, or knows none of the classes.
+ *
+ * modelId is for a connected model, which looks through a video in the same way. null is for none.
+ */
+export function useFinder(
+  part?: () => NonNullable<Schemas["PredictIn"]["part"]>,
+  modelId?: string | null,
+): Finder | null {
   const session = useSession();
   const { permissions, trial } = useEditorActions();
   const readOnly = useEditor((s) => s.readOnly);
   const { task, item } = useEditor((s) => s.workspace);
   const classes = useClasses();
   const isVideo = item.modality === "video";
-  const path = { task_id: task.id };
+  const params = {
+    path: { task_id: task.id },
+    query: modelId ? { model_connection_id: modelId } : {},
+  };
   const [isWanted, setWanted] = useState(false);
   const [isAsking, setAsking] = useState(false);
   const [message, setMessage] = useState<Finder["message"]>(null);
@@ -50,9 +62,10 @@ export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>
   const { data, refetch } = api.useQuery(
     "get",
     "/tasks/{task_id}/find",
-    { params: { path } },
+    { params },
     {
       enabled:
+        modelId !== null &&
         !trial &&
         !readOnly &&
         permissions.includes("task.annotate") &&
@@ -87,7 +100,7 @@ export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>
     else setMessage({ tone: "info", text: "Somebody stopped it." });
   }, [data, isWanted, isAsking]);
 
-  if (!data?.finds.length) return null;
+  if (modelId === null || !data?.finds.length) return null;
 
   const run = async () => {
     if (isAsking || isWanted) return;
@@ -99,12 +112,12 @@ export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>
     try {
       if (isVideo) {
         setWanted(true);
-        await http.POST("/tasks/{task_id}/find", { params: { path }, signal });
+        await http.POST("/tasks/{task_id}/find", { params, signal });
         await refetch();
       } else {
         const body = { model_connection_id: data.model_connection_id, task: "detect" } as const;
         const answer = await http.POST("/tasks/{task_id}/predict", {
-          params: { path },
+          params: { path: params.path },
           body: {
             ...body,
             class_ids: data.finds,
@@ -126,7 +139,7 @@ export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>
   const stop = async () => {
     setWanted(false);
     try {
-      await http.DELETE("/tasks/{task_id}/find", { params: { path } });
+      await http.DELETE("/tasks/{task_id}/find", { params });
       await refetch();
     } catch (error) {
       setMessage({ tone: "bad", text: messageOf(error) });
@@ -137,6 +150,7 @@ export function useFinder(part?: () => NonNullable<Schemas["PredictIn"]["part"]>
     name: isVideo ? "Find and follow everything" : "Find everything",
     finds: named(data.finds),
     unknown: named(data.unknown),
+    looks: isVideo ? data.looks_a_second : null,
     seconds: data.state !== "done" && (data.seconds ?? 0) >= LONG ? (data.seconds ?? null) : null,
     progress: isWanted ? (data.progress ?? 0) : null,
     isBusy: isAsking || isWanted,
@@ -153,18 +167,21 @@ const isOn = (found: Schemas["FinderOut"] | undefined): boolean =>
 export function FindAll({
   finder,
   look,
+  isConnected = false,
 }: {
   finder: Finder;
+  /** Not the built-in one, which has the shortcut and limits of its own. */
+  isConnected?: boolean;
   /** full says below what it looks for, icon is for next to the suggestions that are left. */
   look: "full" | "small" | "icon";
 }) {
-  const { name, finds, unknown, seconds, progress, isBusy, message, run, stop } = finder;
-  useShortcuts([{ keys: "shift+g", label: name, group: "Editing", run }]);
+  const { name, finds, unknown, looks, seconds, progress, isBusy, message, run, stop } = finder;
+  useShortcuts([{ keys: "shift+g", label: name, group: "Editing", run }], !isConnected);
   if (progress !== null) {
     return (
       <div className="flex min-h-7 flex-1 items-center gap-3">
         <span role="status" className="min-w-0 flex-1 text-ink-2">
-          Finding everything
+          {isConnected ? "Looking" : "Finding everything"}
         </span>
         <span className="num text-ink-3">{percent(progress)}</span>
         <Meter value={progress} />
@@ -183,13 +200,18 @@ export function FindAll({
         onClick={run}
       />
     );
-  const about = `${lookedFor(finds)}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
+  const often = looks ? ` It looks at ${looks} pictures of every second.` : "";
+  const about = `${lookedFor(finds)}${often}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
   const isFull = look === "full";
   return (
     <div className="min-w-0 flex-1 space-y-2">
       <Tooltip
-        content="Best with everyday things that are not too small. Look for what is tiny or in a crowd yourself."
-        keys="shift+g"
+        content={
+          isConnected
+            ? "You can go on labeling while it looks"
+            : "Best with everyday things that are not too small. Look for what is tiny or in a crowd yourself."
+        }
+        keys={isConnected ? undefined : "shift+g"}
       >
         <Button
           size={isFull ? "md" : "xs"}

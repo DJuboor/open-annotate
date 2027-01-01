@@ -222,7 +222,7 @@ async def test_two_people_wait_for_one_job(world: World, looks, tmp_path: Path):
         assert label["data"]["end_frame"] == 39
         assert [k["computed"] for k in label["data"]["keyframes"]] == ["followed"] * 2
     assert len(looks) == 20
-    body = {"model_connection_id": str(finder.ID), "task": "track"}
+    body = {"model_connection_id": str(finder.ID), "task": "detect"}
     assert (await ada.post(f"/tasks/{task}/predict", body, expect=422))["code"] == "takes_longer"
 
 

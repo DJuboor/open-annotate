@@ -20,6 +20,7 @@ from collections import Counter
 from collections.abc import AsyncGenerator, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from itertools import chain
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -925,8 +926,9 @@ def plan_run(
 ) -> Plan:
     """Decide what a model can label by itself in a project.
 
-    Each class is asked of the first capability that can label it. Capabilities to segment and
-    track that are interactive wait for a click of a person, so they are left out.
+    Each class is asked of the first capability that can label it. Those to segment and to track
+    are left out: they begin with a click of a person. In a video, a class that takes boxes gets
+    boxes, which move between the frames that a model looked at; outlines do not.
 
     Raises:
         Problem: 422 when the model can do nothing with the label schema.
@@ -941,13 +943,17 @@ def plan_run(
         if c.task == "classify":
             plan.questions = _answerable(model, schema.questions)
             hints = [_question_hint(q, class_prompts) for q in plan.questions]
-        elif c.task in ("chat", "embed") or (c.task in ("segment", "track") and c.interactive):
+        elif c.task in ("chat", "embed", "segment", "track"):
             continue
         else:
             chosen = [x for x in waiting if _can_label(model, c, x, None, class_prompts)]
             waiting = [x for x in waiting if x not in chosen]
             plan.classes += chosen
-            plan.calls += [(c.task, hints) for hints in rounds(c, chosen, class_prompts)]
+            asked = rounds(c, chosen, class_prompts)
+            if modality == Modality.VIDEO and c.task == "detect":
+                for hint in chain.from_iterable(asked):
+                    hint.kinds = [Kind.BBOX] if Kind.BBOX in hint.kinds else hint.kinds
+            plan.calls += [(c.task, hints) for hints in asked]
             continue
         if hints:
             plan.calls.append((c.task, hints))
@@ -1144,6 +1150,7 @@ async def ask(
             model=plan.model.config.get("trained"),
             classes=hints,
             min_confidence=plan.min_confidence,
+            is_run=not plan.soon,
         )
         answer = await call(http, plan.model, "/predict", request.model_dump(mode="json"))
         try:

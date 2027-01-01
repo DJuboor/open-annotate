@@ -47,7 +47,6 @@ NAME = "Built-in finder"
 MODALITIES = (Modality.IMAGE, Modality.VIDEO)
 FIND = "task.find"
 
-_LOOKS = 10  # a second of video
 # Seconds of a processor for each look, while a project has no video that says more.
 _LOOK_TAKES = 0.1
 
@@ -59,10 +58,7 @@ def model() -> ModelConnection | None:
     if not detector.is_installed():
         return None
     able = {"kinds": [Kind.BBOX], "model": "D-FINE small, Objects365", "license": "Apache-2.0"}
-    capabilities = [
-        Capability(task="detect", modalities=[Modality.IMAGE], **able),
-        Capability(task="track", modalities=[Modality.VIDEO], **able),
-    ]
+    capabilities = [Capability(task="detect", modalities=list(MODALITIES), **able)]
     now = datetime.now(UTC)
     config = {
         "capabilities": [c.model_dump(mode="json") for c in capabilities],
@@ -154,7 +150,7 @@ async def in_picture(
 
 
 def _step(item: Item) -> int:
-    return max(1, round((item.fps or _LOOKS) / _LOOKS))
+    return max(1, round((item.fps or tracks.LOOKS) / tracks.LOOKS))
 
 
 async def in_video(
@@ -227,33 +223,31 @@ async def in_video(
 # --- The job behind the button -----------------------------------------------------------
 
 
-def _asked(item: Item, classes: Mapping[str, str]) -> dict[str, Any]:
+def asked(item: Item, classes: Mapping[str, str]) -> dict[str, Any]:
     """Return what a job is asked for. The same for two people means that one job is enough."""
     return {"item_id": str(item.id), "classes": dict(classes), "model": detector.ID}
 
 
 async def job_of(
-    db: AsyncSession, project_id: uuid.UUID, item: Item, classes: Mapping[str, str]
+    db: AsyncSession, project_id: uuid.UUID, kind: str, asked: dict[str, Any]
 ) -> Job | None:
-    """Return the last job that looked for these classes in a video."""
-    query = select(Job).where(
-        Job.project_id == project_id, Job.kind == FIND, Job.payload == _asked(item, classes)
-    )
+    """Return the last job of a kind that was asked for the same in a video."""
+    query = select(Job).where(Job.project_id == project_id, Job.kind == kind, Job.payload == asked)
     return await db.scalar(query.order_by(Job.id.desc()).limit(1))
 
 
-async def start(db: AsyncSession, task: Task, item: Item, classes: Mapping[str, str]) -> Job:
-    """Return the job that looks for these classes in a video, or has done so. The caller commits.
+async def start(db: AsyncSession, task: Task, org_id: uuid.UUID, kind: str, asked: Any) -> Job:
+    """Return the job that looks for this in a video, or has done so. The caller commits.
 
     It belongs to nobody, because its tracks are for everybody who works on this video.
     """
     # Two requests at once wait for each other here, so only one of them starts a job.
-    await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"find {item.id}"))))
-    job = await job_of(db, task.project_id, item, classes)
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"find {task.item_id}"))))
+    job = await job_of(db, task.project_id, kind, asked)
     if job and job.state not in (JobState.FAILED, JobState.CANCELLED):
         return job
-    scope = {"org_id": item.org_id, "project_id": task.project_id}
-    job = enqueue(db, FIND, _asked(item, classes), **scope, priority=5)  # somebody waits
+    scope = {"org_id": org_id, "project_id": task.project_id}
+    job = enqueue(db, kind, asked, **scope, priority=5)  # somebody waits
     await db.flush()
     await db.refresh(job)
     return job

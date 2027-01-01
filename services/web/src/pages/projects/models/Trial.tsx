@@ -188,6 +188,12 @@ function Wishes({
             {model.needs_people && (
               <p className="text-ink-2">{model.needs_people}. It can still help them.</p>
             )}
+            {model.looks_a_second && (
+              <p className="text-ink-2">
+                It looks at {plural(model.looks_a_second, "picture")} of every second, and what it
+                finds is followed in between.
+              </p>
+            )}
             {isBuiltIn(model) && (
               <p className="text-ink-2">
                 It is good at everyday things and weak at small ones, crowds and dancers.

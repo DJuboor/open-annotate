@@ -1,42 +1,57 @@
-"""FinderOut everything in an open task with the model that is always there.
+"""Find everything in an open task with the model that is always there.
 
 It answers about a picture at once, like any other model: POST /tasks/{task_id}/predict. A video
-takes longer, so a job looks through it while people go on labeling.
+takes longer, so a job looks through it while people go on labeling. A connected model that finds
+things by name can look through a video in the same way.
 """
 
 import uuid
-from typing import Annotated, Literal
+from dataclasses import dataclass
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import work
+from openannotate_server import assist, suggestions, work
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.api.assist import open_item
 from openannotate_server.api.tasks import AnnotationIn
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
-from openannotate_server.finding import finder
+from openannotate_server.finding import finder, tracks
 from openannotate_server.labels import Kind, LabelSchema, Modality
-from openannotate_server.models import Item, Job, JobState, Source, Task, new_id
+from openannotate_server.models import Item, Job, JobState, ModelConnection, Source, Task, new_id
 from openannotate_server.schemas import Out
 
 router = APIRouter(tags=["models"])
 Db = Annotated[AsyncSession, Depends(get_db)]
 Opened = Annotated[Grant[Task], allow(Task, P.TASK_ANNOTATE)]
+Model = Annotated[
+    uuid.UUID,
+    Query(
+        alias="model_connection_id",
+        description="A connected model that finds objects by name in videos. Leave it out for the "
+        "built-in finder",
+    ),
+]
 
 
 class FinderOut(Out):
-    """What the built-in finder looks for in a picture or a video, and how far it is."""
+    """What a model looks for in a picture or a video, and how far it is."""
 
     model_connection_id: uuid.UUID = Field(description="What to call it in other requests")
     finds: list[str] = Field(
         description="Ids of the classes that it looks for. Empty when it cannot help here"
     )
     unknown: list[str] = Field(description="Ids of the classes with boxes that it does not know")
-    seconds: float | None = Field(description="About how long it takes for this video")
+    seconds: float | None = Field(
+        description="About how long it takes for this video. null when that is not known"
+    )
+    looks_a_second: int = Field(
+        description="How many frames of each second it looks at, when this is a video"
+    )
     state: Literal["none", "waiting", "looking", "done", "failed"] = Field(
         description="Of looking through this video for these classes, whoever asked for it"
     )
@@ -56,17 +71,48 @@ _STATES: dict[str, Literal["none", "waiting", "looking", "done", "failed"]] = {
 }
 
 
+@dataclass
+class _Search:
+    """What is looked for, by the built-in finder or a connected model."""
+
+    model_id: uuid.UUID
+    kind: str  # of the job for a video
+    asked: dict[str, Any]
+    finds: list[str]
+
+
+async def _search(
+    db: AsyncSession, grant: Grant[Task], item: Item, schema: LabelSchema, model_id: uuid.UUID
+) -> _Search:
+    if model_id == finder.ID:
+        classes = finder.classes_for(schema)
+        return _Search(model_id, finder.FIND, finder.asked(item, classes), list(classes))
+    model = await db.get(ModelConnection, model_id)
+    if model is None or model.org_id != grant.org_id:
+        raise Problem(404, "not_found", "Model not found")
+    try:
+        await assist.know(db, model)
+    except assist.ModelError as exc:
+        raise Problem(502, "model_failed", f"{model.name}: {exc}") from exc
+    assert grant.project is not None
+    checker = await work.checker_for(db, grant.project)
+    _, asked = suggestions.plan_following(model, grant.project, checker)
+    asked["item_id"] = str(item.id)
+    finds = list(dict.fromkeys(id_ for id_, *_ in asked["classes"]))  # one may have several names
+    return _Search(model_id, suggestions.FOLLOW, asked, finds)
+
+
 async def _finding(
-    db: AsyncSession, task: Task, item: Item, schema: LabelSchema, job: Job | None
+    db: AsyncSession, task: Task, item: Item, schema: LabelSchema, search: _Search, job: Job | None
 ) -> FinderOut:
-    classes = finder.classes_for(schema)
     boxed = [c.id for c in schema.classes if Kind.BBOX in c.kinds]
-    is_video = item.modality == Modality.VIDEO
+    is_known = item.modality == Modality.VIDEO and search.model_id == finder.ID
     found = FinderOut(
-        model_connection_id=finder.ID,
-        finds=list(classes),
-        unknown=[i for i in boxed if i not in classes],
-        seconds=await finder.seconds_for(db, task.project_id, item) if is_video else None,
+        model_connection_id=search.model_id,
+        finds=search.finds,
+        unknown=[i for i in boxed if i not in search.finds],
+        seconds=await finder.seconds_for(db, task.project_id, item) if is_known else None,
+        looks_a_second=tracks.LOOKS,
         state=_STATES[job.state] if job else "none",
     )
     if job and job.state in (JobState.QUEUED, JobState.RUNNING):
@@ -83,16 +129,22 @@ async def _finding(
 
 
 @router.get("/tasks/{task_id}/find")
-async def read_finding(grant: Opened, db: Db) -> FinderOut:
-    """Say what the built-in finder can look for in the open task.
+async def read_finding(grant: Opened, db: Db, model_id: Model = finder.ID) -> FinderOut:
+    """Say what a model can look for in the open task, by itself the built-in finder.
 
     For a video also whether somebody had it looked through, how far that is, and what was found.
     """
     assert grant.project is not None
     nothing = FinderOut(
-        model_connection_id=finder.ID, finds=[], unknown=[], seconds=None, state="none"
+        model_connection_id=model_id,
+        finds=[],
+        unknown=[],
+        seconds=None,
+        looks_a_second=tracks.LOOKS,
+        state="none",
     )
-    if grant.project.modality not in finder.MODALITIES or finder.model() is None:
+    is_missing = model_id == finder.ID and finder.model() is None
+    if grant.project.modality not in finder.MODALITIES or is_missing:
         return nothing
     try:
         item, _ = await open_item(grant, db)
@@ -101,13 +153,13 @@ async def read_finding(grant: Opened, db: Db) -> FinderOut:
             return nothing
         raise
     schema = (await work.checker_for(db, grant.project)).schema
-    classes = finder.classes_for(schema)
-    job = await finder.job_of(db, grant.row.project_id, item, classes)
-    return await _finding(db, grant.row, item, schema, job)
+    search = await _search(db, grant, item, schema, model_id)
+    job = await finder.job_of(db, grant.row.project_id, search.kind, search.asked)
+    return await _finding(db, grant.row, item, schema, search, job)
 
 
 @router.post("/tasks/{task_id}/find", status_code=202)
-async def start_finding(grant: Opened, db: Db) -> FinderOut:
+async def start_finding(grant: Opened, db: Db, model_id: Model = finder.ID) -> FinderOut:
     """Look for everything in the video of the open task, and follow it, in the background.
 
     When somebody asked for the same before, this returns what that found, or how far it is.
@@ -119,32 +171,33 @@ async def start_finding(grant: Opened, db: Db) -> FinderOut:
         raise Problem(
             422, "not_a_video", "This is for videos. Ask about a picture with /tasks/{id}/predict"
         )
-    if finder.model() is None:
+    if model_id == finder.ID and finder.model() is None:
         raise Problem(
             422,
             "not_installed",
             "The built-in finder is not installed. Run openannotate-server fetch-models",
         )
-    classes = finder.classes_for(schema)
-    if not classes:
+    search = await _search(db, grant, item, schema, model_id)
+    if not search.finds:
         raise Problem(
             422,
             "model_cannot_help",
             "It knows 365 everyday things, and none of the classes marked with boxes is one of "
             "them",
         )
-    job = await finder.start(db, grant.row, item, classes)
+    job = await finder.start(db, grant.row, item.org_id, search.kind, search.asked)
     await db.commit()
-    return await _finding(db, grant.row, item, schema, job)
+    return await _finding(db, grant.row, item, schema, search, job)
 
 
 @router.delete("/tasks/{task_id}/find", status_code=204)
-async def stop_finding(grant: Opened, db: Db) -> None:
+async def stop_finding(grant: Opened, db: Db, model_id: Model = finder.ID) -> None:
     """Stop looking through the video of the open task, for everybody who waits for it."""
     item, _ = await open_item(grant, db)
     assert grant.project is not None
     schema = (await work.checker_for(db, grant.project)).schema
-    job = await finder.job_of(db, grant.row.project_id, item, finder.classes_for(schema))
+    search = await _search(db, grant, item, schema, model_id)
+    job = await finder.job_of(db, grant.row.project_id, search.kind, search.asked)
     if job:
         await db.execute(
             update(Job)

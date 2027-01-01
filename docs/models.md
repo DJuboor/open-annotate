@@ -202,7 +202,8 @@ What each kind cannot do:
 **For one item:** in the editor, click **Ask a model** (<kbd>Shift</kbd> <kbd>G</kbd>), choose the
 model, and click **Ask**. Where the [built-in finder](#find-everything-with-the-built-in-finder) has
 that key, the button beside it is **Ask another model**. Only models that can make a label of this
-project are there: one that only finds boxes is missing where every class takes outlines.
+project are there: one that only finds boxes is missing where every class takes outlines. In a video,
+a connected model that finds things by name can look through **Whole video** or **This frame**.
 
 **For many items:** in the project, open **Models** and follow [First
 pass](#first-pass-let-a-model-finish-what-it-is-sure-of), or use code:
@@ -215,6 +216,14 @@ project = client.projects.get("Mail topics")
 job = project.suggest("keywords", limit=100)
 print(job.result["labeled"], "labeled,", job.result["failed"], "failed")
 ```
+
+**In videos**, a connected model that finds objects in pictures is asked about 10 frames of every
+second, and what it finds is followed from one to the next, as the built-in finder does it. It works
+for any class that the model finds by its name. A class that takes boxes gets boxes. A class that takes
+only outlines gets a new outline in each of these frames.
+
+**Long recordings and documents** may take their time: five minutes, one more second for each second of
+a recording, and ten for each page. They are sent two at a time.
 
 Items that somebody works on or has finished are left alone. A task that somebody only looked at
 starts from the newest suggestions when they open it again. A new run of the same model replaces its
@@ -749,7 +758,7 @@ It comes with OpenAnnotate and has open models for pictures, video, sound and do
 | It does | With |
 |---|---|
 | Outlines from a click or box, one object of any kind followed through a video | SAM 2.1 |
-| Boxes from any names of classes, also those that the built-in finder does not know | MM Grounding DINO |
+| Boxes from any names of classes, also those that the built-in finder does not know, and the same followed through videos | LLMDet |
 | [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
 | Speech as text, for people to correct | Whisper |
 | Text in pictures and PDF pages | PP-OCR |

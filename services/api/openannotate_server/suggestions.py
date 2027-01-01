@@ -25,7 +25,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import AsyncIterator, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from math import floor
 from typing import Any, Protocol
@@ -44,14 +44,16 @@ from openannotate_server.assist import (
     ModelRefused,
     Plan,
     ask,
+    capabilities_of,
     is_sure,
     model_of,
     plan_run,
 )
 from openannotate_server.batches import resolve, unpack
+from openannotate_server.checks import SchemaChecker
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
-from openannotate_server.finding import finder
+from openannotate_server.finding import finder, following, tracks
 from openannotate_server.labels import Kind, Modality
 from openannotate_server.models import (
     Annotation,
@@ -71,15 +73,20 @@ from openannotate_server.models import (
     TaskState,
     new_id,
 )
-from openannotate_server.protocol import PredictedLabel
+from openannotate_server.protocol import PredictedLabel, Prompt
 from openannotate_server.queue import Permanent, Running, handler
 from openannotate_server.response_order import in_letters
 from openannotate_server.work import checker_for
 
 SUGGEST = "project.suggest"
 _AT_ONCE = {"http": 8, "openai": 16, "decision": 16, finder.KIND: running.AT_ONCE}
+_LONG_AT_ONCE = 2  # recordings and documents, of which a server works on one at a time
 _ANSWER_SECONDS = 300
+_CONNECT_SECONDS = 10
+_PAGE_SECONDS = 10  # more for each page
 _READ_TASKS = 100
+FOLLOW = "task.follow"  # what somebody asked for in the editor about one video
+_SURE = 0.3  # of an object in it
 # How long to wait for a model that is busy or restarting before a run gives up.
 RETRY_SECONDS = [1, 4, 15, 30]
 _LONGEST_WAIT = 120  # that a model may ask for
@@ -295,6 +302,7 @@ class _Run:
     left_out: Counter[str] = field(default_factory=Counter)  # by what the model cannot see
     failures_in_a_row: int = 0
     errors: list[dict[str, str]] = field(default_factory=list)
+    watched: float = 0  # the share of the video that is looked at now
     is_waiting: bool = False  # the model said that it is busy, and has not answered since then
     reported_at: float = 0
 
@@ -326,7 +334,9 @@ class _Run:
         message = f"{self.labeled:,} of {self.wanted:,} tasks labeled{failed}"
         if self.is_waiting:
             message += ". The model is busy, so this waits and asks again"
-        await self.job.progress(self.finished / max(self.wanted, 1), message)
+        elif self.watched:
+            message += f", {self.watched:.0%} of the next video"
+        await self.job.progress((self.finished + self.watched) / max(self.wanted, 1), message)
 
     def note_failure(self, task_id: uuid.UUID, error: ModelError) -> None:
         """Count a task that failed. Too many in a row mean that the model is broken.
@@ -423,16 +433,90 @@ async def _tasks_to_label(run: _Run) -> AsyncIterator[_Work]:
             yield _Work(*row)
 
 
-async def _ask_patiently(http: httpx.AsyncClient, run: _Run, work: _Work) -> _Answer:
+def _at_once(plan: Plan) -> int:
+    """Return how many requests a model gets at the same time."""
+    if plan.model.kind != "http":
+        return _AT_ONCE[plan.model.kind]
+    able = [c for c in capabilities_of(plan.model) if plan.modality in c.modalities]
+    wants = []
+    for task, _ in plan.calls:
+        is_long = task == "transcribe" or plan.modality == Modality.DOCUMENT
+        said = next((c.at_once for c in able if c.task == task), None)
+        wants.append(said or (_LONG_AT_ONCE if is_long else _AT_ONCE["http"]))
+    return min(wants)
+
+
+def looks_a_second(plan: Plan) -> int | None:
+    """Return how many frames of each second of a video are looked at to find objects."""
+    if plan.modality != Modality.VIDEO or not plan.classes:
+        return None
+    return tracks.LOOKS
+
+
+def _length(item: Item) -> float:
+    """Return the seconds that a model may need because an item is long.
+
+    That is as long as a recording plays. The model that comes with the product takes a tenth of it
+    on the GPU of a Mac, and a fifth on its processor.
+    """
+    return (item.duration_ms or 0) / 1000 + _PAGE_SECONDS * (item.page_count or 0)
+
+
+async def _label(http: httpx.AsyncClient, run: _Run, work: _Work, ahead: float) -> _Answer:
+    """Ask about one task. ahead is how long those may take that were asked before."""
+    if not (longer := ahead + _length(work.item)):
+        return _Answer(work.task_id, await _ask_all(http, run, work))
+    seconds = _ANSWER_SECONDS + longer
+    async with net.client(seconds=seconds) as patient:
+        patient.timeout = httpx.Timeout(seconds, connect=_CONNECT_SECONDS)
+        return _Answer(work.task_id, await _ask_all(patient, run, work))
+
+
+async def _ask_all(http: httpx.AsyncClient, run: _Run, work: _Work) -> list[PredictedLabel]:
+    """Ask everything that the model can do about one task."""
+    plan = run.plan
+    if plan.model.kind != "http" or plan.modality != Modality.VIDEO:
+        return await _ask_patiently(http, run, plan, work)
+    # All wordings of a class are asked about in each frame, or a thing gets a track for each.
+    looking = [call for call in plan.calls if call[0] == "detect"]
+    others = [call for call in plan.calls if call[0] != "detect"]
+    labels = await _follow(http, run, replace(plan, calls=looking), work) if looking else []
+    if others:
+        labels += await _ask_patiently(http, run, replace(plan, calls=others), work)
+    return labels
+
+
+async def _follow(
+    http: httpx.AsyncClient, run: _Run, plan: Plan, work: _Work
+) -> list[PredictedLabel]:
+    """Ask about frames of a video, and link what was found in them into tracks."""
+    asked = replace(plan, min_confidence=following.unsure(plan.min_confidence))
+
+    async def look(frame: int) -> list[PredictedLabel]:
+        return await _ask_patiently(http, run, asked, work, Prompt(frame=frame))
+
+    async def tell(share: float) -> None:
+        run.watched = share
+        await run.report()
+
+    try:
+        return await following.in_video(work.item, look, plan.min_confidence, _at_once(plan), tell)
+    finally:
+        run.watched = 0
+
+
+async def _ask_patiently(
+    http: httpx.AsyncClient, run: _Run, plan: Plan, work: _Work, prompt: Prompt | None = None
+) -> list[PredictedLabel]:
     """Ask about one task, waiting for a model that is busy or restarting."""
     for seconds in [*RETRY_SECONDS, None]:
         try:
-            labels, _ = await ask(http, run.plan, work.item, work.connection)
+            labels, _ = await ask(http, plan, work.item, work.connection, prompt)
             run.is_waiting = False
             for label in labels:
                 if note := label.data.get("note"):
                     label.data["note"] = in_letters(note, work.task_id, work.item.content)
-            return _Answer(work.task_id, labels)
+            return labels
         except ModelBusy as exc:
             run.is_waiting = True
             if seconds is None:
@@ -556,9 +640,9 @@ async def suggest(job: Running) -> dict[str, Any]:
     run = await _start_run(job)
     asking: dict[asyncio.Task[_Answer], _Work] = {}
     tasks = _tasks_to_label(run)
-    at_once = _AT_ONCE[run.plan.model.kind]
-    if run.plan.model.kind == finder.KIND and run.plan.modality == Modality.VIDEO:
-        at_once = 1  # it looks at several frames at once
+    at_once = _at_once(run.plan)
+    if run.plan.modality == Modality.VIDEO and any(t == "detect" for t, _ in run.plan.calls):
+        at_once = 1  # several of its frames are looked at at once
     async with net.client(seconds=_ANSWER_SECONDS) as http:
         try:
             while True:
@@ -566,7 +650,8 @@ async def suggest(job: Running) -> dict[str, Any]:
                     work = await anext(tasks, None)
                     if work is None:
                         break
-                    asking[asyncio.create_task(_ask_patiently(http, run, work))] = work
+                    ahead = sum(_length(other.item) for other in asking.values())
+                    asking[asyncio.create_task(_label(http, run, work, ahead))] = work
                 if not asking:
                     break
                 done, _ = await asyncio.wait(asking, timeout=5, return_when=asyncio.FIRST_COMPLETED)
@@ -582,6 +667,70 @@ async def suggest(job: Running) -> dict[str, Any]:
     if run.failed and not run.labeled:
         raise Permanent(f"The model failed at every task. {run.errors[0]['message']}")
     return run.result()
+
+
+def plan_following(
+    model: ModelConnection, project: Project, checker: SchemaChecker
+) -> tuple[Plan, dict[str, Any]]:
+    """Decide what a connected model is asked to find and follow in a video of a project.
+
+    Returns also what the job for it is asked for, except for the video. The same for two people
+    means that one job is enough.
+
+    Raises:
+        Problem: 422 when it cannot find any of the classes in a video.
+    """
+    plan = plan_run(model, project, checker, {}, _SURE)
+    plan.calls = [call for call in plan.calls if call[0] == "detect"]
+    if model.kind != "http" or plan.modality != Modality.VIDEO or not plan.calls:
+        raise Problem(422, "model_cannot_help", f"{model.name} cannot follow objects here")
+    hints = [hint for _, hints in plan.calls for hint in hints]
+    return plan, {
+        "model_connection_id": str(model.id),
+        "model": [c.model for c in capabilities_of(model) if c.task == "detect"],
+        "classes": [[hint.id, hint.name, *hint.kinds] for hint in hints],
+    }
+
+
+@handler(FOLLOW, is_long=True)
+async def follow(job: Running) -> dict[str, Any]:
+    """Let a connected model look through one video. The result has the tracks."""
+    async with session() as db:
+        model = await db.get(ModelConnection, uuid.UUID(job.payload["model_connection_id"]))
+        project = await db.get(Project, job.project_id)
+        row = await db.execute(
+            select(Item, StorageConnection)
+            .join(Dataset, Dataset.id == Item.dataset_id)
+            .outerjoin(StorageConnection, StorageConnection.id == Dataset.connection_id)
+            .where(Item.id == uuid.UUID(job.payload["item_id"]))
+        )
+        found = row.one_or_none()
+        if model is None or project is None or found is None:
+            raise Permanent("The model was disconnected, or the video was deleted")
+        try:
+            plan, _ = plan_following(model, project, await checker_for(db, project))
+        except Problem as exc:
+            raise Permanent(str(exc.detail)) from exc
+    run = _Run(
+        job=job,
+        plan=plan,
+        origin="",
+        where=[],
+        wanted=1,
+        is_trial=True,
+        is_finished=False,
+        min_confidence=_SURE,
+        limits={},
+        prioritize=False,
+        front=None,
+    )
+    item, connection = found
+    async with net.client(seconds=_ANSWER_SECONDS) as http:
+        try:
+            labels = await _follow(http, run, plan, _Work(job.id, item, connection))
+        except ModelError as exc:
+            raise Permanent(f"{model.name}: {exc}") from exc
+    return {"labels": [label.model_dump(mode="json") for label in labels]}
 
 
 async def find_run(db: AsyncSession, project_id: uuid.UUID, model_id: uuid.UUID) -> Job | None:

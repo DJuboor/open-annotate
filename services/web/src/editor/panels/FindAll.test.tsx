@@ -10,9 +10,12 @@ import type { Workspace } from "../types";
 import { Suggestions } from "./Suggestions";
 
 vi.mock("../Frame", () => ({ useEditorActions: () => ({ permissions: ["task.annotate"] }) }));
-vi.mock("@/shell/project", () => ({ useProjectQuery: () => ({}) }));
+vi.mock("@/shell/project", () => ({ useProjectQuery: () => ({ data: { org_id: "o" } }) }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  queries.clear();
+});
 
 const box = (x: number) => ({ x, y: 0, w: 100, h: 100 });
 const track = (x: number) => ({
@@ -30,8 +33,8 @@ const found = (data: object) => ({
   edited: false,
 });
 
-it("looks through a video for everybody, and suggests what nobody has labeled", async () => {
-  const mine = { ...found(track(0)), id: "mine", source: "human" };
+/** The panel for a video in which these labels are made already. */
+function open(annotations: object[]) {
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
     {
@@ -45,21 +48,11 @@ it("looks through a video for everybody, and suggests what nobody has labeled", 
         ],
       },
       work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
-      annotations: [mine],
+      annotations,
       others: [],
       comments: [],
     } as unknown as Workspace,
   );
-  const about = { finds: ["car"], unknown: ["walk"], seconds: 9, model_connection_id: "m" };
-  let now: object = { ...about, state: "none", progress: 0, annotations: [] };
-  const answer = (body: unknown) => Response.json(body);
-  const asked: string[] = [];
-  vi.stubGlobal("fetch", async (request: Request) => {
-    const { pathname } = new URL(request.url);
-    asked.push(`${request.method} ${pathname.replace("/api/v1", "")}`);
-    if (request.method === "POST") now = { ...now, state: "looking", progress: 0.4 };
-    return answer(pathname.endsWith("/find") ? now : []);
-  });
   const session = new EditorSession(task.workspace());
   const page = render(
     <QueryClientProvider client={queries}>
@@ -70,6 +63,22 @@ it("looks through a video for everybody, and suggests what nobody has labeled", 
       </TooltipProvider>
     </QueryClientProvider>,
   );
+  return { session, page };
+}
+
+it("looks through a video for everybody, and suggests what nobody has labeled", async () => {
+  const mine = { ...found(track(0)), id: "mine", source: "human" };
+  const about = { finds: ["car"], unknown: ["walk"], seconds: 9, model_connection_id: "m" };
+  let now: object = { ...about, state: "none", progress: 0, annotations: [] };
+  const answer = (body: unknown) => Response.json(body);
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const { pathname } = new URL(request.url);
+    asked.push(`${request.method} ${pathname.replace("/api/v1", "")}`);
+    if (request.method === "POST") now = { ...now, state: "looking", progress: 0.4 };
+    return answer(pathname.endsWith("/find") ? now : []);
+  });
+  const { session, page } = open([mine]);
   const button = await page.findByRole("button", { name: "Find and follow everything" });
   act(() => void fireEvent.keyDown(document.body, { key: "G", code: "KeyG", shiftKey: true }));
   expect(await page.findByText("40%")).toBeTruthy();
@@ -84,5 +93,28 @@ it("looks through a video for everybody, and suggests what nobody has labeled", 
   expect([...session.state.selected]).toEqual([fresh?.id]);
   fireEvent.click(page.getByRole("button", { name: "All are right" }));
   expect(session.state.labels.get(fresh!.id)?.edited).toBe(true);
+  await session.close();
+});
+
+it("lets a connected model look through the whole video, or through one frame", async () => {
+  const able = { task: "detect", modalities: ["video"], kinds: ["bbox"], interactive: true };
+  const server = { id: "m", name: "Model server", kind: "http", capabilities: [able] };
+  const about = { finds: ["car", "walk"], unknown: [], seconds: null, looks_a_second: 10 };
+  const nothing = { ...about, finds: [], state: "none", progress: 0, annotations: [] };
+  let now: object = { ...nothing, ...about };
+  vi.stubGlobal("fetch", async (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    if (pathname.endsWith("/models")) return Response.json([server]);
+    if (!search) return Response.json(nothing); // the built-in finder is not installed
+    expect(search).toBe("?model_connection_id=m");
+    if (request.method === "POST")
+      now = { ...now, state: "done", progress: 1, annotations: [found(track(0))] };
+    return Response.json(now);
+  });
+  const { session, page } = open([]);
+  fireEvent.click(await page.findByRole("button", { name: "Ask a model" }));
+  expect(await page.findByText(/It looks at 10 pictures of every second/)).toBeTruthy();
+  fireEvent.click(page.getByRole("button", { name: "Find and follow everything" }));
+  await waitFor(() => expect(page.queryByText("1 suggestion to check")).not.toBeNull());
   await session.close();
 });

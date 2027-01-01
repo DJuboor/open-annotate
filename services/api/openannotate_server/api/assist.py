@@ -227,6 +227,10 @@ class ProjectModel(Out):
         description="It finds things in pictures by words, so they can be tried here. See "
         "GET /projects/{project_id}/words/pictures"
     )
+    looks_a_second: int | None = Field(
+        description="How many frames of each second of a video it looks at to find objects, before "
+        "they are followed in between. null for everything else"
+    )
 
 
 class ProjectModels(Out):
@@ -622,7 +626,7 @@ def _in_project(
 ) -> ProjectModel:
     """Say what a model can do in a project. earlier is a run that tells how much it reads."""
     schema = checker.schema
-    does, problem, tokens, requests = set[str](), None, None, None
+    does, problem, tokens, requests, looks = set[str](), None, None, None, None
     if "capabilities" not in model.config:
         problem = model.config.get("problem") or "It has not been checked yet"
     else:
@@ -634,6 +638,7 @@ def _in_project(
             does = {x.id for x in (*plan.questions, *plan.classes)}
             tokens = assist.tokens_per_item(plan, contents)
             requests = assist.requests_per_item(plan, contents)
+            looks = suggestions.looks_a_second(plan)
     if earlier and earlier.result:
         tokens = earlier.result["tokens"] / earlier.result["labeled"]
     named = {x.id: x.title for x in schema.questions} | {x.id: x.name for x in schema.classes}
@@ -653,6 +658,7 @@ def _in_project(
         sees_pictures=assist.sees_pictures(model),
         learns=bool(model.config.get("learns")) and bool(does),
         takes_words=project.modality == Modality.IMAGE and words.can_be_asked(model),
+        looks_a_second=looks,
     )
 
 

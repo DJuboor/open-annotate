@@ -7,7 +7,7 @@ seen too shortly or are too unsure are left out, and only the keyframes stay tha
 cannot replace.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -16,6 +16,9 @@ from numpy.typing import NDArray
 
 from openannotate_server.finding.detector import Boxes, Floats, overlaps
 
+# Frames of a second of video that are looked at. With half as many, between 9 % (ships) and 64 %
+# (a street from a moving camera) of what was followed was lost or broke apart in the sample videos.
+LOOKS = 10
 UNSURE = 0.2  # boxes below it are not looked at
 SURE = 0.4  # boxes that are looked at first. Only such a box begins an object
 
@@ -30,15 +33,19 @@ _LOOSE = 0.1  # how far an edge may be from where it was found, as a share of th
 
 @dataclass
 class Found:
-    """One object: where it was seen."""
+    """One object: where it was seen.
+
+    places says which of the boxes in the frame each of its boxes was.
+    """
 
     frames: list[int] = field(default_factory=list)
     boxes: list[Floats] = field(default_factory=list)
     scores: list[float] = field(default_factory=list)
     classes: list[int] = field(default_factory=list)
+    places: list[int] = field(default_factory=list)
     speed: Floats = field(default_factory=lambda: np.zeros(4))  # per frame
 
-    def add(self, frame: int, box: Floats, score: float, kind: int) -> None:
+    def add(self, frame: int, box: Floats, score: float, kind: int, place: int = 0) -> None:
         """Add a box, and learn the speed from it."""
         if self.frames:
             now = (box - self.boxes[-1]) / (frame - self.frames[-1])
@@ -48,6 +55,7 @@ class Found:
         self.boxes.append(box)
         self.scores.append(score)
         self.classes.append(kind)
+        self.places.append(place)
 
     def at(self, frame: int) -> Floats:
         """Return where the object would be by now. Its size stays."""
@@ -77,10 +85,14 @@ def _pairs(likeness: Floats, least: float) -> list[tuple[int, int]]:
 
 
 class Follower:
-    """Takes what was found in the frames of a video in order, and gives the objects."""
+    """Takes what was found in the frames of a video in order, and gives the objects.
 
-    def __init__(self, frames_per_second: float) -> None:
+    Only a box that the model is this sure of begins an object.
+    """
+
+    def __init__(self, frames_per_second: float, sure: float = SURE) -> None:
         self._rate = frames_per_second
+        self._sure = sure
         self._open: list[Found] = []
         self._done: list[Found] = []
 
@@ -89,12 +101,13 @@ class Follower:
         wait = _WAIT * self._rate
         self._done += [f for f in self._open if frame - f.frames[-1] > wait]
         waiting = [f for f in self._open if frame - f.frames[-1] <= wait]
-        sure, unsure = np.flatnonzero(seen.scores >= SURE), np.flatnonzero(seen.scores < SURE)
+        is_sure = seen.scores >= self._sure
+        sure, unsure = np.flatnonzero(is_sure), np.flatnonzero(~is_sure)
         left = self._go_on(waiting, frame, seen, sure, _MARGIN)
         self._go_on([f for f in waiting if f.frames[-1] != frame], frame, seen, unsure, 0)
         for i in left:
             waiting.append(Found())
-            waiting[-1].add(frame, seen.boxes[i], seen.scores[i], seen.classes[i])
+            waiting[-1].add(frame, seen.boxes[i], seen.scores[i], seen.classes[i], i)
         self._open = waiting
 
     @staticmethod
@@ -108,14 +121,14 @@ class Follower:
         taken = _pairs(overlaps(expected, seen.boxes[which], margin), _OVERLAP)
         for row, column in taken:
             i = which[column]
-            objects[row].add(frame, seen.boxes[i], seen.scores[i], seen.classes[i])
+            objects[row].add(frame, seen.boxes[i], seen.scores[i], seen.classes[i], i)
         return np.delete(which, [column for _, column in taken]).tolist()
 
     def finish(self) -> list[Found]:
         """Return the objects that are worth a look, in the order in which they appear."""
         joined = _join(self._done + self._open, self._rate)
         long = [f for f in joined if f.frames[-1] - f.frames[0] >= _SHORTEST * self._rate]
-        return sorted((f for f in long if f.sure() >= SURE), key=lambda f: f.frames[0])
+        return sorted((f for f in long if f.sure() >= self._sure), key=lambda f: f.frames[0])
 
 
 def _join(objects: list[Found], rate: float) -> list[Found]:
@@ -149,6 +162,7 @@ def _join(objects: list[Found], rate: float) -> list[Found]:
             one.boxes += objects[i].boxes
             one.scores += objects[i].scores
             one.classes += objects[i].classes
+            one.places += objects[i].places
         joined.append(one)
     return joined
 
@@ -157,7 +171,12 @@ def _join(objects: list[Found], rate: float) -> list[Found]:
 
 
 def to_track(
-    found: Found, rate: float, step: int, last_frame: int, picture: Floats
+    found: Found,
+    rate: float,
+    step: int,
+    last_frame: int,
+    picture: Floats,
+    shape_of: Callable[[int, int], dict[str, Any] | None] | None = None,
 ) -> dict[str, Any]:
     """Return an object as a track of the label contract.
 
@@ -167,6 +186,8 @@ def to_track(
         step: How many frames lie between two that were looked at.
         last_frame: The last one of the video.
         picture: Its width, height, width and height, which no edge goes beyond.
+        shape_of: Returns the outline of a box, by its frame and its place there. Then every look
+            has a keyframe with its own outline, because outlines do not move evenly.
     """
     frames = np.array(found.frames)
     boxes = np.array(found.boxes)
@@ -176,6 +197,10 @@ def to_track(
         if keyframes:
             last = keyframes[-1]
             keyframes.append({"frame": last["frame"] + 1, "shape": last["shape"], "hidden": True})
+        if shape_of:
+            shapes = ((int(frames[i]), shape_of(int(frames[i]), found.places[i])) for i in part)
+            keyframes += [{"frame": frame, "shape": shape} for frame, shape in shapes if shape]
+            continue
         edges = np.concatenate([boxes[part, :2], boxes[part, :2] + boxes[part, 2:]], axis=1)
         edges = np.clip(_steady(frames[part], edges, reach=max(0.1 * rate, step)), 0, picture)
         size = np.maximum(np.sqrt(np.prod(edges[:, 2:] - edges[:, :2], axis=1)), 1)

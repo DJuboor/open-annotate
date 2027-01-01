@@ -17,6 +17,8 @@ export interface Offer {
   does: string;
   /** What to type for it, when it takes words. A chat needs them. */
   words: string | null;
+  /** It can look through a whole video and follow what it finds. */
+  follows: boolean;
   /** The classes that it can label. None when it does not label things by class. */
   classIds: string[];
 }
@@ -85,6 +87,7 @@ export function offersFor(
           task,
           does,
           words,
+          follows: task === "detect" && model.kind === "http" && modality === "video",
           classIds,
         },
       ];

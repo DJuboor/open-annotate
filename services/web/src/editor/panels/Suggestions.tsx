@@ -26,14 +26,19 @@ import { useClasses, useEditor, useSession } from "../context";
 import { useEditorActions } from "../Frame";
 import { say } from "../say";
 import { isSuggestion, type Label, newId } from "../types";
-import { FindAll, useFinder } from "./FindAll";
+import { FindAll, type Finder, useFinder } from "./FindAll";
 import { isKnown, madeIn, type Offer, offersFor, seenIn } from "./suggest";
 
 /** Where somebody is in the item, for models that look at only one page or a part of a recording. */
 type Place = Pick<Schemas["Prompt"], "frame" | "page" | "start_ms" | "end_ms">;
 
 /** What was asked last, because the next task mostly needs the same. */
-const last = { offer: "", scope: "all" as "all" | "one", words: "" };
+const last = {
+  offer: "",
+  scope: "all" as "all" | "one",
+  words: "",
+  span: "whole" as "whole" | "frame",
+};
 
 /** The part on the screen, of a picture too large for a model. */
 type Part = () => NonNullable<Schemas["PredictIn"]["part"]>;
@@ -51,6 +56,9 @@ export function Suggestions(where: Where) {
   const readOnly = useEditor((s) => s.readOnly);
   const offers = useOffers();
   const finder = useFinder(where.part);
+  const [key, setKey] = useState(last.offer);
+  const offer = offers.find((o) => o.key === key) ?? offers[0];
+  const whole = useFinder(undefined, offer?.follows ? offer.modelId : null);
   const isReview = session.stage === "review";
   const open = useMemo(
     () =>
@@ -62,8 +70,16 @@ export function Suggestions(where: Where) {
   );
   if (readOnly || (!open.length && !offers.length && !finder)) return null;
   const isEmpty = ![...labels.values()].some((l) => l.kind !== "answer");
-  const ask = offers.length > 0 && (
-    <AskModel offers={offers} {...where} isSmall={open.length > 0} isOther={!!finder} />
+  const ask = offer && (
+    <AskModel
+      offers={offers}
+      offer={offer}
+      onOffer={setKey}
+      whole={whole}
+      {...where}
+      isSmall={open.length > 0}
+      isOther={!!finder}
+    />
   );
   if (!open.length) {
     return (
@@ -134,6 +150,9 @@ function useOffers(): Offer[] {
 
 function AskModel({
   offers,
+  offer,
+  onOffer,
+  whole,
   place,
   part,
   picture,
@@ -141,13 +160,17 @@ function AskModel({
   isOther,
 }: Where & {
   offers: Offer[];
+  offer: Offer;
+  onOffer: (key: string) => void;
+  /** Looks through the whole video with this model, when it can. */
+  whole: Finder | null;
   isSmall: boolean;
   /** The built-in finder has its own button, and the shortcut. */
   isOther: boolean;
 }) {
   const session = useSession();
   const [isOpen, setOpen] = useState(false);
-  const [key, setKey] = useState(last.offer);
+  const [span, setSpan] = useState(last.span);
   const [scope, setScope] = useState(last.scope);
   const [words, setWords] = useState(last.words);
   const [isBusy, setBusy] = useState(false);
@@ -161,9 +184,9 @@ function AskModel({
   );
   const classes = useClasses();
   const active = classes.get(useEditor((s) => s.activeClass) ?? "");
-  const offer = offers.find((o) => o.key === key) ?? offers[0]!;
   const markable = [...classes.values()].filter((c) => c.kinds.length).length;
   const canDoActive = !!active && offer.classIds.includes(active.id);
+  const isWhole = whole !== null && span === "whole";
   const canAsk = !isBusy && (offer.task !== "chat" || words.trim() !== "");
 
   const ask = async () => {
@@ -228,14 +251,20 @@ function AskModel({
       trigger={
         isSmall || isOther ? (
           <IconButton
-            icon={isBusy ? LoaderCircle : isOther ? MessageCircleQuestionMark : Sparkles}
+            icon={
+              isBusy || whole?.isBusy
+                ? LoaderCircle
+                : isOther
+                  ? MessageCircleQuestionMark
+                  : Sparkles
+            }
             label={isOther ? "Ask another model" : "Ask a model"}
             keys={isOther ? undefined : "shift+g"}
             size="xs"
-            className={cn(isBusy && "[&_svg]:animate-spin")}
+            className={cn((isBusy || whole?.isBusy) && "[&_svg]:animate-spin")}
           />
         ) : (
-          <Button size="xs" icon={Sparkles} loading={isBusy}>
+          <Button size="xs" icon={Sparkles} loading={isBusy || whole?.isBusy}>
             Ask a model
           </Button>
         )
@@ -247,7 +276,8 @@ function AskModel({
           size="sm"
           className="w-full"
           value={offer.key}
-          onChange={setKey}
+          onChange={onOffer}
+          disabled={whole?.isBusy}
           options={offers.map((o) => ({ value: o.key, label: o.name, description: o.does }))}
         />
       ) : (
@@ -257,7 +287,22 @@ function AskModel({
         {offer.does}.
         {part && " This picture is too large for it, so it gets what is on the screen."}
       </p>
-      {canDoActive && (
+      {whole && (
+        <Segmented
+          aria-label="How much of the video"
+          className="flex w-full"
+          value={span}
+          onChange={(value) => {
+            last.span = value;
+            setSpan(value);
+          }}
+          options={[
+            { value: "whole", label: "Whole video" },
+            { value: "frame", label: "This frame" },
+          ]}
+        />
+      )}
+      {canDoActive && !isWhole && (
         <Segmented
           aria-label="Classes"
           className="flex w-full"
@@ -301,9 +346,13 @@ function AskModel({
         </div>
       )}
       {problem && <Notice tone={problem.tone}>{problem.text}</Notice>}
-      <Button size="sm" className="w-full" loading={isBusy} disabled={!canAsk} onClick={ask}>
-        Ask
-      </Button>
+      {isWhole ? (
+        <FindAll finder={whole} look="full" isConnected />
+      ) : (
+        <Button size="sm" className="w-full" loading={isBusy} disabled={!canAsk} onClick={ask}>
+          Ask
+        </Button>
+      )}
     </Popover>
   );
 }
