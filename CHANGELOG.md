@@ -36,6 +36,9 @@ Versioning](https://semver.org).
   everyday things, such as people, cars, boats and dogs, by the names of your classes in about 15
   languages. It saves work and does not replace people: of 100 objects in test videos it followed 29
   well, and 35 were left to draw. Under **Models** it labels a whole project.
+- A function of your own can label recordings over time and medical images as well: `oa.serve` with
+  `takes="series"` or `"volume"`. It gets them, and point clouds, as arrays of numpy. A function that
+  takes point clouds got a path before, to a file that nothing could read.
 - Suggestions are checked with one key each. <kbd>Enter</kbd> says that one is right,
   <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest.
 - Models suggest less often what is labeled already: an overlap of half is enough, where it took 80%.
