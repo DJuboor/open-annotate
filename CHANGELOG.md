@@ -305,6 +305,8 @@ Versioning](https://semver.org).
 - The model server can find sounds by any words with PE-A-Frame, and 11,709 animals by their names in
   Latin and 31 languages with BirdNET+ V3.0. Both are off until you
   [switch them on](docs/models.md#find-sounds-by-name).
+- Fixed: in Lance tables, the times of stretches in recordings lost their parts of a millisecond, which
+  matters for heartbeats and for calls of bats. They keep them now.
 - Fixed: the spectrogram was hard to see in the dark theme.
 - Fixed: a quiet recording of a device that adds an offset was drawn as a dark bar.
 - **A model reads pages first.** It finds headings, paragraphs, lists, tables, formulas and pictures,
