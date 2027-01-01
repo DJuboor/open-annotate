@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { Journal, leftBehind } from "./journal";
 import { recall, sendLeftBehind } from "./later";
@@ -567,10 +567,12 @@ describe("changing labels", () => {
 });
 
 describe("newId", () => {
-  it("makes unique ids that sort by time", () => {
+  it("makes unique ids that sort by time, also when the clock is set back", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 1000);
+    onTestFinished(() => clock.mockRestore());
     const ids = Array.from({ length: 5000 }, newId);
     expect(new Set(ids).size).toBe(5000);
-    expect(ids.slice(0, 4000)).toEqual(ids.slice(0, 4000).sort());
+    expect(ids).toEqual(ids.toSorted());
     expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 });

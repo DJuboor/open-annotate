@@ -82,14 +82,16 @@ export function newId(): string {
   if (now > lastTime) {
     lastTime = now;
     counter = 0;
-  } else {
-    counter += 1;
+  } else if (++counter > 0x0fff) {
+    // The clock was set back, or so many were made at once.
+    lastTime += 1;
+    counter = 0;
   }
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const view = new DataView(bytes.buffer);
   view.setUint32(0, Math.floor(lastTime / 0x10000));
   view.setUint16(4, lastTime % 0x10000);
-  view.setUint16(6, 0x7000 | (counter & 0x0fff));
+  view.setUint16(6, 0x7000 | counter);
   bytes[8] = 0x80 | (bytes[8]! & 0x3f);
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
