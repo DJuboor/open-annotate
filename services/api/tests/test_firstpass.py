@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 import time
 import uuid
 from collections import Counter
@@ -255,9 +256,10 @@ async def _said(project, stage="suggest"):
     return list(found.values())
 
 
-async def _answers(project, stage, rows, *, origin=None, done=False, based_on=None):
+async def _answers(project, stage, rows, *, origin=None, done=False, based_on=None, by=None):
     """Save one answer to "spam" for tasks: rows holds the task id, the answer, the confidence."""
     shared = {"project_id": project.id, "stage": stage, "state": "submitted", "version": 1}
+    shared["user_id"] = by
     made = {task_id: new_id() for task_id, _, _ in rows}
     async with session() as db:
         await db.execute(
@@ -595,6 +597,54 @@ async def test_only_people_who_did_not_see_the_answers_count(world: World):
     assert (found["compared"], found["in_review"]) == (118, 2), "the others will not count either"
 
 
+async def test_a_share_is_corrected_by_items_chosen_at_random(world: World):
+    """Given a trial, and items people got because the model was unsure, only the trial counts.
+
+    The model calls half of all mail spam. In the trial, three people call half of that spam. They
+    call everything spam that it was unsure about, which says nothing about all mail.
+    """
+    owner = await world.person()
+    people = [await world.person("annotator", name) for name in ("Ann", "Bo", "Cy")]
+    project = await world.project(owner, contents=mails(160), schema=SPAM, labels_per_item=3)
+    tasks = [t.id for t in await _tasks(project)]
+
+    def think(text, options, evidence, picture):
+        found = re.search(r"Mail (\d+)", evidence)
+        if not found:
+            return about_mail(text, options, evidence, picture)
+        return 0.9 if int(found[1]) % 2 else 0.1
+
+    async with systemone(think) as url:
+        model = await _connect(owner, world, url)
+        await _suggest(owner, world, project, model, limit=80, compare=True)
+        tried = {t: x["spam"][0] for t, x in zip(tasks, await _said(project), strict=True) if x}
+        rest = await _suggest(owner, world, project, model, resume=True, prioritize=True)
+    called = [t for t, is_spam in tried.items() if is_spam]
+    spam = {t: t in called[::2] for t in tried}
+    unsure = [t for t in tasks if t not in spam][:40]
+    for person in people:  # Cy is the one who calls everything spam
+        rows = [(t, spam[t] or person is people[2], None) for t in tried]
+        rows += [(t, True, None) for t in unsure]
+        made = await _answers(project, "annotate", rows, done=person is people[0], by=person.id)
+        assert len(made) == 120
+    async with session() as db:
+        done = update(Task).where(Task.project_id == project.id, Task.state == "done")
+        await db.execute(done.values(completed_at=datetime.now(UTC)))
+        await db.commit()
+
+    found = await owner.get(f"/projects/{project.id}/first-pass?origin={rest['origin']}")
+    assert found["compared"] == 120
+    [question] = found["judged"]["questions"]
+    assert (question["random"], question["pool"]) == (80, "open")
+    [rate] = question["rates"]
+    share = len(called[::2]) / len(called) / 2
+    assert rate["says"] == 0.5 and rate["corrected"] == pytest.approx(share)
+    assert rate["low"] < share < rate["high"] < 0.5
+    assert question["more"] > 80
+    assert question["several"] == 120 and question["tested"] == 3
+    assert question["people"]["high"] > question["people"]["share"] > question["model"]["share"]
+
+
 # --- Accepting ---------------------------------------------------------------------------
 
 
@@ -754,7 +804,10 @@ async def test_what_models_can_do_here(world: World):
         await owner.post(f"/models/{model['id']}/check")
         found = await owner.get(path)
         assert found["job"] is None
-        assert await owner.get(f"{path}/items") == {"open": 3, "finished": 0}
+        assert await owner.get(f"{path}/items") == {
+            **{"open": 3, "finished": 0},
+            **{f"{which}_media": {"pictures": 0, "others": 0} for which in ("open", "finished")},
+        }
         [found] = found["models"]
         assert found["left"] == ["Why?"] and "Is it spam?" in found["does"]
         assert found["problem"] is None and found["needs_people"] is None

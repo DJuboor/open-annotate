@@ -629,6 +629,79 @@ class Lacking(Out):
     count: int = Field(description="Items to which it gave no answer, among those in suggested")
 
 
+class Share(Out):
+    """How often something was the same, and between which shares the true one surely lies."""
+
+    share: float
+    low: float = Field(description="Lower end of the 95 % interval")
+    high: float
+    items: int = Field(description="On how many items it was measured")
+
+
+class CorrectedRate(Out):
+    """How often one answer is right, when the errors of a model are taken into account."""
+
+    value: str | bool = Field(description="The answer: the id of an option, or true")
+    name: str
+    says: float = Field(description="The share of all items to which the model gives this answer")
+    corrected: float = Field(description="The share to which people would have given it")
+    low: float = Field(description="Lower end of the 95 % interval of corrected")
+    high: float
+
+
+class Agreed(Out):
+    """Whether a model gives the same answers as people, and whether people do among themselves.
+
+    people is null while fewer than 20 items have answers of several people. When it is there,
+    model is measured on the same items.
+    """
+
+    people: Share | None = Field(description="Two people gave the same answer")
+    model: Share | None = Field(description="The model gave the same answer as a person")
+    several: int = Field(description="Items that several people answered")
+    testable: int = Field(
+        description="People with at least 30 of these items. The alternative annotator test needs "
+        "three, and 50 items in all"
+    )
+    tested: int = Field(description="People the model was tested against. 0 when that is too early")
+    as_good: int = Field(
+        description="With how many of them the model agrees with the others as well as they do, "
+        "for certain (alternative annotator test, 0.1 in favor of people)"
+    )
+
+
+class JudgedQuestion(Agreed):
+    """Whether a model may answer one question in place of people."""
+
+    class_id: str
+    name: str
+    orders: Share | None = Field(
+        description="For a comparison of responses: the model gave the same answer when it was "
+        "asked again in the opposite order"
+    )
+    random: int = Field(
+        description="Items that people answered and that were chosen at random. Shares are "
+        "corrected from 30 on"
+    )
+    pool: Literal["open", "finished"] = Field(
+        description="What the shares are about: all items the model answered, or only those that "
+        "people had finished before"
+    )
+    rates: list[CorrectedRate] = Field(
+        description="For yes or no and for options. Empty while there are too few random items"
+    )
+    more: int | None = Field(
+        description="How many more random items with answers of people halve the widest range"
+    )
+
+
+class Judged(Out):
+    """Whether a model may judge in place of people: for each question, and all together."""
+
+    questions: list[JudgedQuestion]
+    whole: Agreed = Field(description="All questions of an item have the same answer")
+
+
 class FirstPass(Computed):
     """Whether a model can finish items of a project without people.
 
@@ -647,6 +720,10 @@ class FirstPass(Computed):
     )
     finished: int = Field(description="Those that the model finished without a person")
     unanswered: int = Field(description="Open items of the project that the model did not answer")
+    left_out: dict[str, int] = Field(
+        description="Items the last run did not send, by what the model cannot take: pictures, "
+        "videos, sounds or files"
+    )
     lacking: list[Lacking] = Field(description="Required questions that it left open")
     compared: int = Field(description="Those that people finished without seeing its answers")
     needed: int = Field(description="How many compared items a threshold needs at least")
@@ -663,6 +740,7 @@ class FirstPass(Computed):
         description="Up to 40 items it was right about and 40 it was wrong about, the surest "
         "first. They are spread over all thresholds"
     )
+    judged: Judged | None = Field(description="null in a project with things to mark")
 
 
 class Origin(Out):
@@ -1177,6 +1255,8 @@ _NO_FIRST_PASS: dict[str, Any] = {
     "in_review": 0,
     "finished": 0,
     "unanswered": 0,
+    "left_out": {},
+    "judged": None,
     "lacking": [],
     "check": None,
     "compared": 0,

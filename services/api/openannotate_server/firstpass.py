@@ -19,6 +19,8 @@ What people do when they see the answers does not count: they agree with what is
 Agreement comes with its Wilson interval of 95 %, because 19 of 20 is not yet 95 %. A threshold is
 only proposed when the lower end of that interval reaches the goal.
 
+Whether the model may judge at all, for each question, is measured on the same items: judging.py.
+
 What the model finished is watched by the items that were kept to check: those above the threshold
 that people answered since then, without seeing its answers. See _check. People get what the model
 is least sure of first, so these would come last; accept() spreads them among the others.
@@ -29,9 +31,10 @@ import math
 import random
 import uuid
 from bisect import bisect_left
-from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from itertools import batched
 from typing import Any
 
@@ -43,11 +46,14 @@ from openannotate_server import work
 from openannotate_server.batches import resolve, unpack
 from openannotate_server.checks import Label, SchemaChecker
 from openannotate_server.db import session
+from openannotate_server.judging import Answers, Judging, Z, wilson
 from openannotate_server.labels import Kind, LabelSchema, Question
 from openannotate_server.models import (
     Assignment,
+    AssignmentState,
     AuditEvent,
     Item,
+    Job,
     Project,
     Report,
     Source,
@@ -60,14 +66,17 @@ from openannotate_server.queue import Permanent, Running, handler
 from openannotate_server.reports import Progress, computes, outdate
 from openannotate_server.similarity import preferred
 from openannotate_server.suggestions import (
+    SUGGEST,
     open_tasks,
     somebody_saw_suggestions,
     somebody_works_on_it,
+    started,
 )
 from openannotate_server.tasklist import TaskFilter, shuffled
 
 ACCEPT = "suggestions.accept"
 ACCEPTED = "suggestions.accepted"  # what the audit log calls it
+COMPARED = "suggestions.compared"
 # A threshold is proposed from this many compared items above it on.
 NEEDED = 100
 _FROM_COMPARED = 20  # fewer items say so little that the curve starts here
@@ -78,20 +87,9 @@ _TOGETHER = 500
 _SHOWN = 10
 _EXAMPLES = 40  # right ones, and as many wrong ones
 _WATCHED = 200  # the check looks at this many of the last items, so that it notices a change
-_Z = 1.96
-
-Answers = dict[tuple[str, str | None], Any]
 
 
 # --- How sure and how right --------------------------------------------------------------
-
-
-def wilson(right: float, total: float) -> tuple[float, float]:
-    """Return between which shares the true one lies, with a certainty of 95 %."""
-    share, z2 = right / total, _Z**2 / total
-    middle = share + z2 / 2
-    margin = _Z * math.sqrt(share * (1 - share) / total + z2 / 4 / total)
-    return max((middle - margin) / (1 + z2), 0.0), min((middle + margin) / (1 + z2), 1.0)
 
 
 def misses(right: int, total: int, goal: float) -> bool:
@@ -309,7 +307,7 @@ def outlook(points: Sequence[dict[str, Any]], compared: int, goal: float) -> int
     for p in points:
         share = (p["agreed"] + 1) / (p["compared"] + 2)
         if share > goal:  # solves wilson(share * n, n)[0] == goal for n
-            above = max(_Z**2 * goal * (1 - goal) / (share - goal) ** 2, NEEDED)
+            above = max(Z**2 * goal * (1 - goal) / (share - goal) ** 2, NEEDED)
             needed.append(above * compared / p["compared"] - compared)
     return max(math.ceil(min(needed)), 1) if needed else None
 
@@ -340,8 +338,9 @@ async def measure(report: Report, progress: Progress) -> dict[str, Any]:
         project = await db.get_one(Project, report.project_id)
         checker = await work.checker_for(db, project)
         final = aliased(Assignment)
+        when = (Assignment.created_at.label("said_at"), Task.completed_at, Task.priority)
         by_people = (
-            _suggested(project.id, origin, Task.final_assignment_id, Task.completed_at)
+            _suggested(project.id, origin, Task.final_assignment_id, *when)
             .join(final, final.id == Task.final_assignment_id)
             .where(
                 Task.state == TaskState.DONE,
@@ -350,7 +349,7 @@ async def measure(report: Report, progress: Progress) -> dict[str, Any]:
             )
         )
         is_free = and_(Task.state == TaskState.TODO, ~somebody_works_on_it())
-        everything = _suggested(project.id, origin, is_free.label("is_free"))
+        everything = _suggested(project.id, origin, is_free.label("is_free"), *when)
         compared = (await db.execute(by_people.order_by(shuffled()).limit(_COMPARED_TASKS))).all()
         weighed = (await db.execute(everything.order_by(shuffled()).limit(_WEIGHED_TASKS))).all()
         by_model = Task.final_assignment_id == Assignment.id
@@ -371,20 +370,27 @@ async def measure(report: Report, progress: Progress) -> dict[str, Any]:
         left = left.where(*open_tasks(project.id, TaskFilter()), ~answered)
         unanswered = await db.scalar(left)
         accepted = await _accepted(db, project, origin) if finished else []
+        runs = await _runs(db, project, origin)
+        is_random = await _drawn(db, project, origin, runs)
+    only_asks = not (checker.schema.classes or checker.schema.relations)
+    judging = Judging(checker.schema, is_same) if only_asks else None
     comparison, sure = Comparison(checker.schema), []
     lacking = Counter[str]()  # items without an answer, for each question
     done, all_rows = 0, len(compared) + len(weighed)
     for rows, by_both in ((compared, True), (weighed, False)):
         for part in batched(rows, _TOGETHER):
             if by_both:
-                await _weigh(part, checker, comparison)
+                await _weigh(part, checker, judging, comparison, is_random=is_random)
             else:
-                sure += await _weigh(part, checker, lacking=lacking)
+                sure += await _weigh(part, checker, judging, lacking=lacking)
             done += len(part)
             await progress(done / all_rows, f"{done:,} of {all_rows:,} items compared")
+    if judging:
+        await _hear_people(project, origin, checker, judging)
+    # What the last run could not show the model is not waiting for it.
+    unseen = Counter((runs[-1].result or {}).get("left_out") or {}) if runs else Counter[str]()
     items = comparison.items
     names = checker.schema.titles
-    only_asks = not (checker.schema.classes or checker.schema.relations)
     points = curve([i[:2] for i in items], sure) if only_asks else []
     opened = [(s, r) for s, r in zip(sure, weighed, strict=True) if r.is_free]
     by_draw = [(s, work.blind_from(r.id)) for s, r in opened]
@@ -395,7 +401,8 @@ async def measure(report: Report, progress: Progress) -> dict[str, Any]:
         "open": still_open,
         "in_review": in_review,
         "finished": finished,
-        "unanswered": unanswered,
+        "unanswered": max((unanswered or 0) - unseen.total(), 0),
+        "left_out": dict(unseen),
         "lacking": [
             {"class_id": q.id, "name": q.title, "count": round(n * total / len(weighed))}
             for q in checker.schema.questions
@@ -413,7 +420,134 @@ async def measure(report: Report, progress: Progress) -> dict[str, Any]:
             for (q, model, people), n in comparison.mistakes.most_common(_SHOWN)
         ],
         "examples": comparison.examples() if only_asks else [],
+        "judged": judging.result(_orders(runs)) if judging else None,
     }
+
+
+async def _runs(db: AsyncSession, project: Project, origin: str) -> list[Job]:
+    """Return the runs that made the suggestions of an origin, which the first of them named."""
+    query = select(Job).where(Job.project_id == project.id, Job.kind == SUGGEST).order_by(Job.id)
+    return [
+        job
+        for job in await db.scalars(query)
+        if job.payload.get("origin") == origin
+        or (not job.payload.get("origin") and origin.endswith(f" · {started(job)}"))
+    ]
+
+
+def _orders(runs: Iterable[Job]) -> dict[str, list[int]]:
+    """Return how often each comparison was asked in both orders, and how often both agreed."""
+    found: dict[str, list[int]] = {}
+    for run in runs:
+        for question_id, counts in ((run.result or {}).get("orders") or {}).items():
+            before = found.get(question_id, [0, 0])
+            found[question_id] = [a + b for a, b in zip(before, counts, strict=True)]
+    return found
+
+
+async def _drawn(
+    db: AsyncSession, project: Project, origin: str, runs: Iterable[Job]
+) -> Callable[[Row[Any]], bool]:
+    """Return what tells whether people got an item at random, and not because of its answer.
+
+    They did in a trial, and when somebody gave them some items to compare. A priority with a
+    fraction says that the item went to people because a model was unsure. Once a model finished
+    what it was sure of, the rest is no random share either.
+    """
+    events = select(AuditEvent).where(
+        AuditEvent.org_id == project.org_id,
+        AuditEvent.action.in_([ACCEPTED, COMPARED]),
+        AuditEvent.target_id == project.id,
+    )
+    found = (await db.scalars(events.order_by(AuditEvent.id))).all()
+    end = next(
+        (e.created_at for e in found if e.action == ACCEPTED), datetime.max.replace(tzinfo=UTC)
+    )
+    fronts = {
+        e.detail.get("priority")
+        for e in found
+        if e.action == COMPARED and e.detail["origin"] == origin
+    }
+    trials = [
+        (run.created_at, run.finished_at or datetime.now(UTC))
+        for run in runs
+        if run.payload.get("compare") and run.payload.get("limit")
+    ]
+
+    def is_random(row: Row[Any]) -> bool:
+        if _pool(row) == "finished":
+            return True
+        if row.priority % 1 or not row.completed_at or row.completed_at > end:
+            return False
+        return row.priority in fronts or any(a <= row.said_at <= b for a, b in trials)
+
+    return is_random
+
+
+def _pool(row: Row[Any]) -> str:
+    """Return whether people had finished an item before the model answered it."""
+    is_before = row.completed_at is not None and row.completed_at < row.said_at
+    return "finished" if is_before else "open"
+
+
+async def _hear_people(
+    project: Project, origin: str, checker: SchemaChecker, judging: Judging
+) -> None:
+    """Add what each person said who did not see the model's answers, before any review.
+
+    Of an item that got more people because the first ones differed, only the first ones count:
+    the others were asked because it is hard.
+    """
+    final = aliased(Assignment)
+    answered = (
+        _suggested(project.id, origin)
+        .outerjoin(final, final.id == Task.final_assignment_id)
+        .where(
+            Task.state.in_([TaskState.REVIEW, TaskState.DONE]),
+            func.coalesce(final.stage, "") != Stage.SUGGEST,
+            ~somebody_saw_suggestions(),
+        )
+    )
+    async with session() as db:
+        tasks = (await db.execute(answered.order_by(shuffled()).limit(_COMPARED_TASKS))).all()
+    for part in batched(tasks, _TOGETHER):
+        async with session() as db:
+            query = select(Assignment.task_id, Assignment.id, Assignment.user_id).where(
+                Assignment.task_id.in_([t.id for t in part]),
+                Assignment.stage == Stage.ANNOTATE,
+                Assignment.state == AssignmentState.SUBMITTED,
+            )
+            by_task: dict[uuid.UUID, list[Row[Any]]] = defaultdict(list)
+            for row in await db.execute(query.order_by(Assignment.submitted_at, Assignment.id)):
+                by_task[row.task_id].append(row)
+            firsts = {
+                t.id: by_task[t.id][: work.workflow_of(project).labels_per_item] for t in part
+            }
+            sets = [row.id for rows in firsts.values() for row in rows]
+            labels = await labels_by_set(db, [*sets, *(t.suggestion_id for t in part)])
+            contents = await _contents(db, checker, firsts)
+
+        await asyncio.to_thread(_hear, judging, part, firsts, labels, contents)
+
+
+def _hear(
+    judging: Judging,
+    tasks: Iterable[Row[Any]],
+    sets: Mapping[uuid.UUID, Sequence[Row[Any]]],
+    labels: Mapping[uuid.UUID, Sequence[Any]],
+    contents: Mapping[uuid.UUID, Any],
+) -> None:
+    for t in tasks:
+        theirs = {str(row.user_id): labels.get(row.id, []) for row in sets[t.id]}
+        # Who asked a model for its answer did not work alone.
+        people = {
+            who: answers_in(said)
+            for who, said in theirs.items()
+            if all(a.source != Source.MODEL for a in said)
+        }
+        if people:
+            said = answers_in(labels.get(t.suggestion_id, []))
+            judging.compare(said, people, contents.get(t.id))
 
 
 async def _accepted(db: AsyncSession, project: Project, origin: str) -> list[AuditEvent]:
@@ -475,12 +609,15 @@ async def _contents(
 async def _weigh(
     rows: Sequence[Row[Any]],
     checker: SchemaChecker,
+    judging: Judging | None,
     comparison: Comparison | None = None,
     lacking: Counter[str] | None = None,
+    is_random: Callable[[Row[Any]], bool] | None = None,
 ) -> list[float]:
     """Return how sure the model is of items, or compare what it said with final labels.
 
-    lacking counts for each question the items to which the model gave no answer.
+    lacking counts for each question the items to which the model gave no answer. is_random tells
+    which of the compared items say something about all others.
     """
     finals = [r.final_assignment_id for r in rows] if comparison else []
     async with session() as db:
@@ -496,10 +633,14 @@ async def _weigh(
                 lacking.update(checker.unanswered(said, contents.get(r.id)))
             if comparison is None:
                 found.append(sure)
+                if judging:
+                    judging.weigh(_pool(r), answers_in(said), contents.get(r.id))
                 continue
             meant = labels.get(r.final_assignment_id, [])
             if all(label.source != Source.MODEL for label in meant):  # nobody asked a model either
                 comparison.add(str(r.id), sure, answers_in(meant), answers_in(said))
+                if judging and is_random and is_random(r):
+                    judging.learn(_pool(r), answers_in(said), answers_in(meant), contents.get(r.id))
         return found
 
     return await asyncio.to_thread(compute)

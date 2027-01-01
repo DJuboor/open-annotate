@@ -715,13 +715,13 @@ async def compare_suggestions(
     They do not see what the model said: this sets the blind_percent of the project to 100.
     """
     project = grant.row
-    moved = await suggestions.answer_first(db, project.id, body.origin, body.limit)
+    moved, front = await suggestions.answer_first(db, project.id, body.origin, body.limit)
     if not moved:
         raise Problem(422, "no_tasks", f"No open task has suggestions from {body.origin}")
     project.workflow = project.workflow | {"blind_percent": 100}
-    record(
-        db, grant.org_id, grant.caller, "suggestions.compared", project, origin=body.origin, n=moved
-    )
+    # By the priority it is known later which items people got at random, see judging.py.
+    detail = {"origin": body.origin, "n": moved, "priority": front}
+    record(db, grant.org_id, grant.caller, firstpass.COMPARED, project, **detail)
     await db.commit()
     return Compared(items=moved)
 

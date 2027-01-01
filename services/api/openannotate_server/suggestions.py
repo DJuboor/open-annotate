@@ -89,7 +89,12 @@ _DOUBT_FROM = 0.1  # with prioritize, also ask for labels the model hardly belie
 
 def origin_of(model: ModelConnection, job: Job) -> str:
     """Return how the suggestions of a run are named: the model, and when the run started."""
-    return f"{model.name} · {job.created_at:%Y-%m-%d %H:%M:%S} UTC"
+    return f"{model.name} · {started(job)}"
+
+
+def started(job: Job) -> str:
+    """Return when a run started, as its suggestions are named after it."""
+    return f"{job.created_at:%Y-%m-%d %H:%M:%S} UTC"
 
 
 def name_of(origin: str | None) -> str | None:
@@ -209,18 +214,22 @@ async def front_of(db: AsyncSession, project_id: uuid.UUID) -> int:
     return floor(await db.scalar(highest) or 0) + 1
 
 
-async def answer_first(db: AsyncSession, project_id: uuid.UUID, origin: str, limit: int) -> int:
-    """Let people get some of the items a model answered next. Returns how many there are."""
+async def answer_first(
+    db: AsyncSession, project_id: uuid.UUID, origin: str, limit: int
+) -> tuple[int, int]:
+    """Let people get some of the items a model answered next.
+
+    Returns how many there are, and the priority they got.
+    """
     suggested = tasklist.TaskFilter(origin=origin)
     chosen = select(Task.id).where(*open_tasks(project_id, suggested))
     chosen = chosen.order_by(tasklist.shuffled()).limit(limit)
     moved = update(Task).where(Task.id.in_(chosen.scalar_subquery()))
     front = await front_of(db, project_id)
-    return (
-        await db.execute(
-            moved.values(priority=front), execution_options={"synchronize_session": False}
-        )
-    ).rowcount
+    done = await db.execute(
+        moved.values(priority=front), execution_options={"synchronize_session": False}
+    )
+    return done.rowcount, front
 
 
 class _Sure(Protocol):
