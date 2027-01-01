@@ -25,7 +25,7 @@ document comes out as Markdown, HTML or JSON. Without a model, everything here i
    text of the document beside the page, in the order of reading. Click a block there to go to its
    box, and click it again to correct what it says. Click a cell of a table to go to it on the page
    and in the [table below](#tables), where you correct it.
-6. **Export** it as Markdown, HTML or [JSON](../data.md#export).
+6. **Export** it as Markdown, HTML or [JSON](../data.md#export-labels).
 
 ![A page of a paper with the blocks a model found, and its text beside it](../images/document-text.webp)
 
