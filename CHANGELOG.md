@@ -67,6 +67,11 @@ Versioning](https://semver.org).
 - While files are processed, pages load and answers are saved several times as fast:
   `openannotate-server up` runs background jobs in a process of their own. One that takes up all
   memory does not end the app any more.
+- A page of answers of **Many at a time** is stored in a few statements however many items are on it:
+  100 answers in about a tenth of a second instead of a second. Two people who send the same tasks at
+  the same moment cannot wait for each other in a circle any more.
+- Files of your own come before the files of samples. Whoever added the samples first waited for all of
+  them, for the tasks of a new project and for what it learns from the first answers.
 - The model server answers people before runs. On an M1 Max, a click during a run that draws outlines
   waits about half a second instead of two. Outlines of large pictures are drawn about ten times as
   fast, with the same result.
@@ -125,6 +130,10 @@ Versioning](https://semver.org).
   training files.
 - Fixed: in a Space of Hugging Face, the copy of the database in the bucket could miss what people did
   in the last seconds before a restart.
+- Fixed: a recording that is labeled in half minutes showed two of them at once as soon as the
+  instructions beside it were closed.
+- Fixed: a request that held the same label twice was an error of the server. It is refused with a
+  reason now.
 - Fixed: on computers without a graphics card, such as remote desktops, a map could block its page for
   many seconds after each movement. It comes to rest in half as many pictures now, and draws each in
   a sixth of the time.
