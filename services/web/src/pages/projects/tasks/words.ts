@@ -1,7 +1,7 @@
 /** What happened to tasks, what people said about them and what a change does, in words. */
 import type { Schemas } from "@/api/client";
 import { count, duration, plural } from "@/lib/format";
-import { comparedInWords } from "@/lib/labels";
+import { comparedInWords, rubricInWords } from "@/lib/labels";
 
 type HistoryEvent = Schemas["HistoryEvent"];
 type LabelSet = Schemas["LabelSet"];
@@ -79,6 +79,7 @@ export function history(events: HistoryEvent[], sets: LabelSet[]): Told[] {
 export function answerText(question: Question | undefined, value: unknown): string {
   if (value == null || value === "") return "No answer";
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (question?.type === "rubric") return rubricInWords(value);
   if (question?.type === "preference" && typeof value === "number")
     return comparedInWords(question, value);
   if (question?.type === "ranking" && Array.isArray(value))

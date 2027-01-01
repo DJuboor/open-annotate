@@ -1,5 +1,6 @@
 /** Kinds of answers, and new questions from what people type. */
 import {
+  ClipboardList,
   Hash,
   ListChecks,
   ListOrdered,
@@ -20,6 +21,11 @@ export const TYPES: Record<Question["type"], { name: string; note: string; icon:
   number: { name: "Number", note: "A count or a measurement", icon: Hash },
   text: { name: "Text", note: "Written in their own words", icon: TextCursorInput },
   preference: { name: "Compare", note: "Which of two responses is better", icon: Scale },
+  rubric: {
+    name: "Rubric",
+    note: "Criteria with points, by which others grade the responses",
+    icon: ClipboardList,
+  },
   ranking: { name: "Rank", note: "Responses from best to worst", icon: ListOrdered },
 };
 

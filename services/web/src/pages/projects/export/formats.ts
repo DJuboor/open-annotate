@@ -63,6 +63,11 @@ const READERS: Record<string, string> = {
   trl_process:
     "PRMTrainer, which TRL has up to version 1.13: the steps of an answer, and which are right.",
   rubric: "Your own graders: each response with its criteria, weights, answers and scores.",
+  healthbench:
+    "The public code of HealthBench: prompts with their criteria, and each response with what it meets and its score.",
+  rubrics_as_rewards:
+    "Training with rubrics as rewards: a question, a reference answer and a rubric with weights.",
+  verl: "verl and TRL, to train with rewards: each prompt with its rubric, and the responses that people graded.",
 };
 export const readBy = (format: Format): string => READERS[format.id] ?? format.description;
 
@@ -70,6 +75,9 @@ export const readBy = (format: Format): string => READERS[format.id] ?? format.d
 const ORDER = [
   "trl_preference",
   "rubric",
+  "healthbench",
+  "verl",
+  "rubrics_as_rewards",
   "trl_kto",
   "trl_process",
   "trl_sft",
@@ -97,6 +105,7 @@ const ORDER = [
   "ner_jsonl",
   "classification",
 ];
+const GRADED = ["rubric", "healthbench", "verl", "rubrics_as_rewards"];
 const TEXTS = ["spacy", "conll", "doccano", "prodigy", "ner_jsonl"];
 const placeOf = (id: string) => (ORDER.indexOf(id) + 1 || ORDER.length + 1) - 1;
 
@@ -112,6 +121,8 @@ export function fitOf(format: Format, project: Project): "all" | "some" | "none"
   const asks = (scopes: string[], types: string[]) =>
     questions.some((q) => scopes.includes(q.scope ?? "item") && types.includes(q.type));
   const rewrites = questions.some((q) => q.rewrites);
+  const judges = asks(["criterion"], ["boolean"]);
+  const writes = asks(["item"], ["rubric"]);
   const only = (fits: boolean) => (fits ? "all" : "none");
   switch (format.id) {
     case "lerobot": // only what came from there can go back
@@ -130,8 +141,16 @@ export function fitOf(format: Format, project: Project): "all" | "some" | "none"
     case "trl_sft":
       if (talk) return "all";
       return rewrites || asks(["message", "response"], ["boolean", "rating"]) ? "some" : "none";
+    case "healthbench":
+    case "verl":
+      if (!judges && !writes) return "none";
+      return questions.length === 1 ? "all" : "some";
+    case "rubrics_as_rewards": // it has no place for how responses were judged
+      return writes ? only(questions.length === 1) : judges ? "some" : "none";
     case "rubric":
-      if (!asks(["response"], ["boolean", "rating", "number", "select"])) return "none";
+      if (!asks(["response", "criterion"], ["boolean", "rating", "number", "select"]))
+        return "none";
+      if (judges) return "all";
       return questions.some((q) => q.weight != null) ? "all" : "some";
     case "class_folders": // a file is in one folder, so they say one answer
       if (!asks(["item"], ["select", "boolean", "rating"])) return "none";
@@ -176,7 +195,7 @@ function placesOf(format: Format, project: Project): number[] {
   const { classes = [], questions = [], relations = [] } = project.label_schema;
   if (isAsking(project)) {
     const missing = ["all", "some", "none"].indexOf(fitOf(format, project));
-    const compares = ["trl_preference", "rubric"].includes(format.id) && !missing;
+    const compares = [...GRADED, "trl_preference"].includes(format.id) && !missing;
     // Only questions about the steps of a solution end at the first mistake.
     const checks = format.id === "trl_process" && questions.some((q) => q.stop_after?.length);
     const lead = compares || checks ? 0 : format.id === "classification" ? 1 : 2;
@@ -229,7 +248,8 @@ const PURPOSES: { name: string; formats: string[] }[] = [
     name: "Tune a language model",
     formats: ["trl_preference", "trl_kto", "trl_process", "trl_sft"],
   },
-  { name: "Grade answers", formats: ["rubric"] },
+  { name: "Grade answers", formats: ["rubric", "healthbench"] },
+  { name: "Train with rubrics", formats: ["verl", "rubrics_as_rewards"] },
   { name: "Train a detector", formats: ["coco", "yolo", "kitti", "voc", "csv"] },
   { name: "Segment scans", formats: ["nifti"] },
   { name: "Send back to the hospital", formats: ["dicom_seg"] },
@@ -373,8 +393,11 @@ export function loadCode(format: string, files: string[], modality: Modality): s
     case "trl_sft":
     case "trl_process":
     case "rubric":
+    case "verl":
       return 'from datasets import load_dataset\n\ndata = load_dataset("labels")';
     case "openannotate":
+    case "healthbench":
+    case "rubrics_as_rewards":
     case "ner_jsonl":
     case "doccano":
     case "prodigy": {

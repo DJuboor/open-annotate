@@ -21,6 +21,8 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 /** In the chat or its sheet, or at what holds them, where the focus is when a task opens. */
 export const inside = ({ target }: Pick<KeyboardEvent, "target">): boolean => {
   const at = target as HTMLElement;
+  // A rubric that somebody writes has fields of its own to go through.
+  if (at.closest("[data-criterion]")) return false;
   return !!(at.closest("[data-chat]") ?? at.querySelector("[data-chat]"));
 };
 

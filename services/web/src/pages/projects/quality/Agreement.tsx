@@ -26,6 +26,7 @@ import { tasksAt } from "../parts";
 import { Alone } from "./Alone";
 import { AboutClass, BeyondChance, BeyondSaid, PairClasses, Ranged, Reported } from "./Beyond";
 import { Combined } from "./Combined";
+import { DisputedCriteria } from "./Criteria";
 import { DifferenceList, Part, useDifferences, Where } from "./Differences";
 import { ExampleTile } from "./Examples";
 import { MixedUp, MixupTile, Said, type Sides, TWO_PEOPLE } from "./Mixed";
@@ -89,6 +90,7 @@ export default function Agreement() {
       <Classes classes={data.classes} />
       <Reported measures={data.measures} />
       {data.rubrics.length > 0 && <Rubrics rubrics={data.rubrics} classes={data.classes} />}
+      {!!data.criteria?.differ && <DisputedCriteria of={data.criteria} />}
       {found && <Hardest examples={found.examples} />}
       {data.pairs.length > 0 && <Pairs pairs={data.pairs} />}
       <Details of={data} />
@@ -411,7 +413,7 @@ function Rubrics({
               </span>
             </p>
             <ul className="divide-y divide-line">
-              {r.criteria.map((id) => {
+              {(r.criteria.length > 1 ? r.criteria : []).map((id) => {
                 const c = criteria.get(id);
                 return (
                   <li key={id}>

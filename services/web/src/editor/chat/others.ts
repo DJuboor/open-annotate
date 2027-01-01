@@ -1,6 +1,6 @@
 /** For reviewers: what other people and models answered, and where they do not agree. */
 import type { Schemas } from "@/api/client";
-import { comparedInWords } from "@/lib/labels";
+import { comparedInWords, criteriaInWords } from "@/lib/labels";
 import { useEditor } from "../context";
 import { type Answers, askedTargets } from "../required";
 import type { Labels, Question, Workspace } from "../types";
@@ -65,6 +65,7 @@ export function disputed(others: Others, asked: Asked[]): ReadonlySet<string> {
       .filter(
         ({ key, question }) =>
           question.type !== "text" &&
+          question.type !== "rubric" &&
           new Set(
             others
               .get(key)
@@ -111,6 +112,8 @@ export function inWords(
       return (value as string[][])
         .map((group) => group.map(letterOf).sort().join(" and "))
         .join(", then ");
+    case "rubric":
+      return criteriaInWords(value);
     case "preference":
       return compared ? comparedInWords(question, value as number, compared) : String(value);
     default:

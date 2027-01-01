@@ -133,6 +133,23 @@ test.each([
   expect(rank(ALL, project).fitting[0]!.format.id).toBe(best);
 });
 
+test("criteria of each prompt go to what grades and trains by them, from both of their projects", () => {
+  const asks = (question: object) =>
+    ({
+      modality: "chat",
+      format_modalities: ["chat"],
+      workflow: {},
+      label_schema: { questions: [{ id: "q", title: "Q", ...question }] },
+    }) as unknown as Project;
+  const fits = (question: object) =>
+    ["rubric", "healthbench", "verl", "rubrics_as_rewards"].map((id) =>
+      fitOf(made(id, ["chat"], ["answer"]), asks(question)),
+    );
+  expect(fits({ type: "boolean", scope: "criterion" })).toEqual(["all", "all", "all", "some"]);
+  expect(fits({ type: "rubric" })).toEqual(["none", "all", "all", "all"]);
+  expect(fits({ type: "boolean", scope: "response" })).toEqual(["some", "none", "none", "none"]);
+});
+
 test("links between names need a format with a place for them, and speech one for its words", () => {
   const project = (modality: string, name: string, kind: string, relations: object[]) =>
     ({

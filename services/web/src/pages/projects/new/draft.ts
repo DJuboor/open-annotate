@@ -296,8 +296,9 @@ export const templateFor = (item: Schemas["ItemView"]): string | undefined =>
         ? templateForChat(item.content)
         : undefined;
 
-/** A chat has answers to compare, sources, or steps of an agent. */
+/** A chat has criteria of its own, answers to compare, sources, or steps of an agent. */
 function templateForChat(chat: Schemas["ChatContent"]): string | undefined {
+  if (chat.rubric?.length) return "prompt-rubric";
   if ((chat.responses?.length ?? 0) > 1) return "pairwise-preference";
   if (chat.context?.length) return "retrieval-groundedness";
   if (chat.messages?.some((m) => m.tool_calls?.length)) return "agent-trace";

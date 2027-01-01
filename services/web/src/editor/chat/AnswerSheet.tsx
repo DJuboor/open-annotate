@@ -23,6 +23,7 @@ import { Marks, Options, Segments, Tick } from "./controls";
 import { Faces, namesOf } from "./Faces";
 import { isPressed } from "./flow";
 import { byAnswer, disputed, inWords, type Said, useOthers } from "./others";
+import { RubricWriter } from "./RubricWriter";
 import { isCounted, scoreOf, scoreText } from "./score";
 import { Preference, Ranking, Verdict } from "./Verdict";
 import { useWords } from "./words";
@@ -46,6 +47,8 @@ export const COLUMNS = 4;
 export const WIDTHS = [368, 368, 408, 472, 544];
 /** Criteria that come with an item are sentences, mostly two or three lines of this width. */
 export const WIDTHS_FOR_CRITERIA = [480, 480, 520, 560, 600];
+/** Somebody writes them there, with points and tags beside each. */
+export const WIDTH_TO_WRITE = 600;
 const NAMES: Record<string, string> = {
   context: "Documents",
   responses: "Responses",
@@ -554,7 +557,8 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
       data-row
       data-active={active || undefined}
       {...useTouch(part, asked)}
-      className={cn(ROW, active && HERE)}
+      // In a rubric, the criterion is what the keys are for.
+      className={cn(ROW, active && question.type !== "rubric" && HERE)}
     >
       <div
         className={cn(
@@ -593,6 +597,7 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
   if (question.type === "preference")
     return <Preference question={question} value={value} set={set} {...look} />;
   if (question.type === "ranking") return <Ranking value={value} active={active} set={set} />;
+  if (question.type === "rubric") return <RubricWriter asked={asked} />;
   if (question.type === "text")
     return <Text asked={asked} value={(value as string | undefined) ?? ""} />;
   if (question.type === "boolean" || question.type === "rating")

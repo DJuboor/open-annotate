@@ -54,6 +54,9 @@ export function offersFor(
   modality: string,
   schema: LabelSchema,
 ): Offer[] {
+  const { classes = [], questions = [] } = schema;
+  // Criteria are drafted where they are written, see RubricWriter.tsx.
+  if (!classes.length && questions.length && questions.every((q) => q.type === "rubric")) return [];
   // The built-in one has a button of its own, see FindAll.tsx.
   const connected = models.filter((m) => m.kind !== "built-in");
   return connected.flatMap((model) =>
@@ -64,10 +67,10 @@ export function offersFor(
       if (!does || task === "embed" || task === "reply" || !modalities.includes(modality))
         return [];
       const classIds = byClass
-        ? (schema.classes ?? []).filter((c) => c.kinds.length && canLabel(able, c)).map((c) => c.id)
+        ? classes.filter((c) => c.kinds.length && canLabel(able, c)).map((c) => c.id)
         : [];
       if (byClass && !classIds.length) return [];
-      if (task === "classify" && !schema.questions?.length) return [];
+      if (task === "classify" && !questions.some((q) => q.type !== "rubric")) return [];
       // One that waits for clicks belongs to Smart select.
       if (task === "segment" && interactive) return [];
       const reads = model.kind === "openai" && (task === "detect" || task === "classify");

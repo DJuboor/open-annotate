@@ -6,7 +6,15 @@ import { createStore } from "zustand/vanilla";
 import { comparisons, steps } from "@/lib/labels";
 import { type Choice, choicesOf, valueOfKey } from "../panels/answerKeys";
 import { toggled } from "../panels/fields";
-import { type Answers, answersIn, goneOptions, isAsked, isLast, isSuggested } from "../required";
+import {
+  type Answers,
+  answersIn,
+  goneOptions,
+  isAsked,
+  isLast,
+  isSuggested,
+  unfinished,
+} from "../required";
 import type { EditorSession } from "../session";
 import type { Labels, Question } from "../types";
 import { type Asked, isAgainst, type Part, turned } from "./content";
@@ -78,6 +86,7 @@ const MOST = 20;
 export function isOpen({ key, question }: Asked, answers: Answers): boolean {
   const answer = answers.get(key);
   if (goneOptions(question, answer?.value).length) return true;
+  if (question.type === "rubric" && unfinished(question, answer?.value)) return true;
   return isEmpty(answer?.value) || (!!question.explain && !answer?.note);
 }
 /** Whether somebody has to do something about it: to answer it, or to complete an answer. */

@@ -25,7 +25,7 @@ import type { Projection } from "../canvas/board";
 import { useClasses, useEditor, useSession } from "../context";
 import { useEditorActions } from "../Frame";
 import { say } from "../say";
-import { isSuggestion, type Label, newId } from "../types";
+import { isSuggestion, type Label, newId, type Question } from "../types";
 import { FindAll, type Finder, useFinder } from "./FindAll";
 import { isKnown, madeIn, type Offer, offersFor, seenIn } from "./suggest";
 
@@ -50,6 +50,8 @@ interface Where {
   picture?: () => Projection;
 }
 
+const isRubric = (question: Question) => question.type === "rubric";
+
 export function Suggestions(where: Where) {
   const session = useSession();
   const labels = useEditor((s) => s.labels);
@@ -60,13 +62,14 @@ export function Suggestions(where: Where) {
   const offer = offers.find((o) => o.key === key) ?? offers[0];
   const whole = useFinder(undefined, offer?.follows ? offer.modelId : null);
   const isReview = session.stage === "review";
+  const rubric = useEditor((s) => s.workspace.label_schema.questions?.find(isRubric)?.id);
   const open = useMemo(
     () =>
       [...labels.values()].filter(
-        // A reviewer looks at every answer anyway.
-        (l) => isSuggestion(l) && !(isReview && l.kind === "answer"),
+        // A reviewer looks at every answer anyway, and the criteria of a rubric are taken one by one.
+        (l) => isSuggestion(l) && !(l.kind === "answer" && (isReview || l.class_id === rubric)),
       ),
-    [labels, isReview],
+    [labels, isReview, rubric],
   );
   if (readOnly || (!open.length && !offers.length && !finder)) return null;
   const isEmpty = ![...labels.values()].some((l) => l.kind !== "answer");
@@ -183,6 +186,7 @@ function AskModel({
     !isOther,
   );
   const classes = useClasses();
+  const questions = useEditor((s) => s.workspace.label_schema.questions);
   const active = classes.get(useEditor((s) => s.activeClass) ?? "");
   const markable = [...classes.values()].filter((c) => c.kinds.length).length;
   const canDoActive = !!active && offer.classIds.includes(active.id);
@@ -204,7 +208,12 @@ function AskModel({
         body: {
           model_connection_id: offer.modelId,
           task: offer.task,
-          class_ids: scope === "one" && canDoActive ? [active.id] : [],
+          class_ids:
+            scope === "one" && canDoActive
+              ? [active.id]
+              : offer.task === "classify" && questions?.some(isRubric)
+                ? questions.filter((q) => !isRubric(q)).map((q) => q.id)
+                : [],
           prompt: { points: [], ...place?.(), text: (offer.words && words.trim()) || null },
           part: part?.(),
         },

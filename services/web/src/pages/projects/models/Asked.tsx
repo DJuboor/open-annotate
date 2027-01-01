@@ -15,7 +15,10 @@ export function Requests({ model }: { model: Model }) {
   const why = [
     questions.some((q) => q.type === "preference" || q.type === "ranking") &&
       "responses are compared in both orders",
-    questions.some((q) => q.weight != null) && "each criterion with a weight is asked by itself",
+    questions.some((q) => q.scope === "criterion")
+      ? "each criterion is asked by itself"
+      : questions.some((q) => q.weight != null) &&
+        "each criterion with a weight is asked by itself",
   ].filter(Boolean);
   const times = often === 2 ? "twice" : `${Number(often.toFixed(1))} times`;
   return `Each item is sent ${times}, because ${why.join(", and ")}. `;

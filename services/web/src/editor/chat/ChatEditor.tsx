@@ -14,7 +14,14 @@ import { EditorFrame, useSmall } from "../Frame";
 import { Classes, Compare, LabelList, Relations, Suggestions } from "../panels";
 import { TalkEditor } from "../talk/TalkEditor";
 import { ThumbBar } from "../text/ThumbBar";
-import { AnswerSheet, COLUMNS, useBlocks, WIDTHS, WIDTHS_FOR_CRITERIA } from "./AnswerSheet";
+import {
+  AnswerSheet,
+  COLUMNS,
+  useBlocks,
+  WIDTH_TO_WRITE,
+  WIDTHS,
+  WIDTHS_FOR_CRITERIA,
+} from "./AnswerSheet";
 import { ClipBar, ClipKeys, Clips } from "./Clips";
 import { Comparison, isNarrow } from "./Comparison";
 import { Conversation } from "./Conversation";
@@ -189,6 +196,7 @@ function GivenChat() {
   const widths = flow.parts.some((p) => p.questions.some((a) => a.criterion))
     ? WIDTHS_FOR_CRITERIA
     : WIDTHS;
+  const writes = schema.questions?.some((q) => q.type === "rubric");
   const hasPanel = flow.parts.some((p) => p.questions.length) || marking || others.size > 0;
   const looks = {
     onFormatted: () => setFormatted(!formatted),
@@ -209,7 +217,7 @@ function GivenChat() {
   return (
     <ChatProvider value={chat}>
       <EditorFrame
-        panelWidth={widths[Math.max(1, ...columns)]}
+        panelWidth={writes ? WIDTH_TO_WRITE : widths[Math.max(1, ...columns)]}
         finishesInPanel
         peek={Math.min(tall + AROUND, window.innerHeight * 0.42)}
         thumb={(openPanel) =>

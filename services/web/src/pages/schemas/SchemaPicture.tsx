@@ -38,7 +38,7 @@ export function modalityOf(schema: Schema): Modality {
   const questions = schema.questions ?? [];
   const marks = (kind: Kind) => classes.some((c) => c.kinds?.includes(kind));
   const chat = questions.some(
-    (q) => (q.scope ?? "item") !== "item" || q.type === "ranking" || q.type === "preference",
+    (q) => (q.scope ?? "item") !== "item" || ["ranking", "preference", "rubric"].includes(q.type),
   );
   if (chat) return "chat";
   if (marks("cuboid")) return "pointcloud";
@@ -529,11 +529,19 @@ const said = (text: ReactNode) => (
   </p>
 );
 
+/** What somebody may write about rice. */
+const WRITTEN = [
+  { id: "1", title: "Says three to four days", weight: 5 },
+  { id: "2", title: "Says to cool it within an hour", weight: 3 },
+  { id: "3", title: "Says that smelling it is enough", weight: -4 },
+];
+
 /** What a chat schema asks about decides which part of a conversation is on the picture. */
 function Chat({ classes, questions }: { classes: ObjectClass[]; questions: Question[] }) {
   const of = (scope: Question["scope"]) => questions.find((q) => q.scope === scope);
   const judged = questions.find((q) => q.type === "preference" || q.type === "ranking");
-  const criteria = questions.filter((q) => q.weight != null);
+  const written = questions.some((q) => q.type === "rubric") && WRITTEN;
+  const criteria = written || questions.filter((q) => q.weight != null);
   const mark = (text: string, which = 0) =>
     classes[which] ? (
       <span style={marked(classes[which].color)} className="rounded-t-[0.8cqw]">
@@ -593,9 +601,13 @@ function Chat({ classes, questions }: { classes: ObjectClass[]; questions: Quest
   if (criteria.length) {
     return (
       <div className={frame}>
-        <p className={answer}>
-          Four days in the fridge, if it cooled within an hour. Heat it until it steams.
-        </p>
+        {written ? (
+          said("How long does cooked rice keep?")
+        ) : (
+          <p className={answer}>
+            Four days in the fridge, if it cooled within an hour. Heat it until it steams.
+          </p>
+        )}
         <ul className="space-y-[2.2cqw]">
           {criteria.slice(0, 4).map((q) => (
             <li key={q.id} className="flex items-center gap-[2.4cqw]">

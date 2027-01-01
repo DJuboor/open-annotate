@@ -1,6 +1,6 @@
 /** A project at a glance: for whoever works in it what to do, for others where it stands. */
 import { LayoutGrid, ListChecks, Plus, Shapes } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api } from "@/api/client";
 import { whyNoGrid } from "@/editor/grid/fit";
 import { useAddress } from "@/lib/address";
@@ -8,7 +8,7 @@ import { plural } from "@/lib/format";
 import { dayHere } from "@/lib/period";
 import { useCan } from "@/shell/me";
 import { hasNothingToLabel, useCanInProject, useProject } from "@/shell/project";
-import { Button, ButtonLink, DailyColumns, Empty, Notice, Page } from "@/ui";
+import { Button, ButtonLink, DailyColumns, Empty, Notice, Page, toastError } from "@/ui";
 import { AddData } from "./overview/AddData";
 import { Attention } from "./overview/Attention";
 import { Batches, useBatches } from "./overview/Batches";
@@ -31,6 +31,8 @@ function ForReaders() {
   const readsNumbers = useCanInProject("analytics.read");
   const manages = useCanInProject("project.manage");
   const canAdd = useCan("data.read") && manages && !project.archived_at;
+  const writes = useCan("data.write");
+  const navigate = useNavigate();
   const labels = useCanInProject("task.annotate") && !project.archived_at;
   const { one, openPanel, closePanel } = useAddress();
   const at = `/projects/${project.id}`;
@@ -48,12 +50,27 @@ function ForReaders() {
   // One or two columns are no picture of how the work goes.
   const isMoving = (stats?.days.filter((d) => d.completed).length ?? 0) > 2;
   const nothingToSay = hasNothingToLabel(project);
+  const canGrade =
+    writes && progress.done > 0 && project.label_schema.questions?.some((q) => q.type === "rubric");
+  const grade = api.useMutation("post", "/projects/{project_id}/rubrics/dataset", {
+    onSuccess: (made) => navigate(`/projects/new?dataset=${made.id}`),
+    onError: toastError,
+  });
   const actions = (
     <>
       {labels && progress.todo > 0 && !whyNoGrid(project) && (
         <ButtonLink to={`${at}/grid`} icon={LayoutGrid}>
           Many at a time
         </ButtonLink>
+      )}
+      {canGrade && (
+        <Button
+          icon={ListChecks}
+          loading={grade.isPending}
+          onClick={() => grade.mutate({ params: { path: { project_id: project.id } } })}
+        >
+          Grade by these rubrics
+        </Button>
       )}
       {canAdd && (
         <Button icon={Plus} onClick={() => openPanel({ add: "1" })}>

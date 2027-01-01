@@ -4090,6 +4090,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/criteria/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Criteria
+         * @description Ask a model which responses of the open task meet criteria that are being written.
+         *
+         *     It is asked once for each criterion, as it is when it grades by them later. A criterion that
+         *     all responses meet, or none, tells them apart as little as no criterion.
+         */
+        post: operations["check_criteria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/criteria/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Criteria Tags
+         * @description List the tags that the criteria of a project have so far, the most frequent first.
+         */
+        get: operations["list_criteria_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/rubrics/dataset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Rubric Dataset
+         * @description Make a dataset of the items whose criteria are finished, each with its own criteria.
+         *
+         *     They are copies: who changes the criteria here later changes nothing for those who grade.
+         */
+        post: operations["make_rubric_dataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/samples": {
         parameters: {
             query?: never;
@@ -6982,6 +7047,102 @@ export interface components {
             count: number;
         };
         /**
+         * CriteriaCheck
+         * @description Criteria that somebody is writing, and the model to ask about them.
+         */
+        CriteriaCheck: {
+            /**
+             * Model Connection Id
+             * Format: uuid
+             */
+            model_connection_id: string;
+            /** Criteria */
+            criteria: components["schemas"]["Criterion"][];
+        };
+        /**
+         * CriteriaMet
+         * @description Which of the responses at hand do what criteria say.
+         */
+        CriteriaMet: {
+            /**
+             * Met By
+             * @description The ids of the responses for each criterion that the model answered about
+             */
+            met_by: {
+                [key: string]: string[];
+            };
+        };
+        /**
+         * CriteriaReadings
+         * @description Which criteria that came with the items people read differently.
+         */
+        CriteriaReadings: {
+            /**
+             * Compared
+             * @description Criteria that several people answered. Same words are one
+             */
+            compared: number;
+            /** Differ */
+            differ: number;
+            /**
+             * Worst
+             * @description The clearest first, at most 50
+             */
+            worst: components["schemas"]["DisputedCriterion"][];
+        };
+        /**
+         * Criterion
+         * @description One thing that a good response to this item does, or that a bad one does.
+         */
+        Criterion: {
+            /** Id */
+            id: string;
+            /**
+             * Criterion
+             * @description What a response has to do to meet it
+             */
+            criterion: string;
+            /**
+             * Description
+             * @default null
+             */
+            description?: string | null;
+            /**
+             * Points
+             * @description What a response gets for meeting it. Below zero, it loses them
+             * @default 1
+             */
+            points?: number;
+            /**
+             * Tags
+             * @description Those with the same first tag stand together, or with the same axis, as HealthBench calls it
+             * @default []
+             */
+            tags?: string[];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * CriterionExample
+         * @description A response about which people differ.
+         */
+        CriterionExample: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Key */
+            key: string;
+            /**
+             * Response
+             * @description Its letter in the task. null without responses
+             */
+            response: string | null;
+            /** Said */
+            said: components["schemas"]["Verdict"][];
+        };
+        /**
          * Cut
          * @description Pictures of a project to cut, by task or by filter.
          */
@@ -7454,6 +7615,33 @@ export interface components {
              * @description Up to five items of the first group
              */
             looks: components["schemas"]["Look"][];
+        };
+        /**
+         * DisputedCriterion
+         * @description A criterion that people answer differently about the same response.
+         */
+        DisputedCriterion: {
+            /**
+             * Class Id
+             * @description The question that is asked about it
+             */
+            class_id: string;
+            /** Criterion */
+            criterion: string;
+            /**
+             * Pairs
+             * @description How often two people said whether the same response meets it
+             */
+            pairs: number;
+            /**
+             * Differ
+             * @description How often they said something else
+             */
+            differ: number;
+            /** Items */
+            items: number;
+            /** Examples */
+            examples: components["schemas"]["CriterionExample"][];
         };
         /**
          * Doubt
@@ -14361,6 +14549,8 @@ export interface components {
             classes: components["schemas"]["ClassAgreement"][];
             /** Rubrics */
             rubrics: components["schemas"]["RubricAgreement"][];
+            /** @description Where items bring criteria of their own. All of them together are in classes */
+            criteria: components["schemas"]["CriteriaReadings"] | null;
             /** Pairs */
             pairs: components["schemas"]["PairAgreement"][];
             /** Lowest */
@@ -14375,6 +14565,8 @@ export interface components {
          *     Scope decides how often the question is asked: once per item, or once for every message,
          *     response or context document of a chat item. With "criterion" it is asked for every criterion in
          *     the rubric of the item, about each of its responses, or about the whole item when it has none.
+         *
+         *     The type "rubric" asks somebody to write such a rubric.
          */
         Question: {
             /** Id */
@@ -14385,7 +14577,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "select" | "multiselect" | "boolean" | "rating" | "number" | "text" | "ranking" | "preference";
+            type: "select" | "multiselect" | "boolean" | "rating" | "number" | "text" | "ranking" | "preference" | "rubric";
             /**
              * Scope
              * @default item
@@ -15005,6 +15197,21 @@ export interface components {
             low?: number | null;
             /** High */
             high?: number | null;
+            /** Item Count */
+            item_count: number;
+        };
+        /**
+         * RubricDataset
+         * @description The dataset in which people grade by the criteria that others wrote.
+         */
+        RubricDataset: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
             /** Item Count */
             item_count: number;
         };
@@ -17672,6 +17879,15 @@ export interface components {
             id: string | null;
         };
         /**
+         * Verdict
+         * @description What one person said about a criterion.
+         */
+        Verdict: {
+            user: components["schemas"]["UserRef"];
+            /** Value */
+            value: unknown;
+        };
+        /**
          * VersionOut
          * @description A published version.
          */
@@ -18290,7 +18506,7 @@ export interface components {
          *     type: an option id, a list of option ids, a boolean, a number or text; for a ranking, groups of
          *     response ids from best to worst where a group holds ties; for a preference, a number that is
          *     below zero when the first response is better and above when the second is, up to 3 for much
-         *     better.
+         *     better; for a rubric, a list of WrittenCriterion.
          */
         Answer: {
             /** Value */
@@ -18389,38 +18605,6 @@ export interface components {
              * @default null
              */
             url?: string | null;
-        } & {
-            [key: string]: unknown;
-        };
-        /**
-         * Criterion
-         * @description One thing that a good response to this item does, or that a bad one does.
-         */
-        Criterion: {
-            /** Id */
-            id: string;
-            /**
-             * Criterion
-             * @description What a response has to do to meet it
-             */
-            criterion: string;
-            /**
-             * Description
-             * @default null
-             */
-            description?: string | null;
-            /**
-             * Points
-             * @description What a response gets for meeting it. Below zero, it loses them
-             * @default 1
-             */
-            points?: number;
-            /**
-             * Tags
-             * @description Those with the same first tag stand together, or with the same axis, as HealthBench calls it
-             * @default []
-             */
-            tags?: string[];
         } & {
             [key: string]: unknown;
         };
@@ -28320,6 +28504,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    check_criteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriteriaCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CriteriaMet"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_criteria_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    make_rubric_dataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RubricDataset"];
+                };
             };
             /** @description Something in the request is not valid */
             422: {

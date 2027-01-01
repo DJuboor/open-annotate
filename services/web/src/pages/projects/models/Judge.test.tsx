@@ -67,4 +67,7 @@ it("says before a run what is left out, and how often it asks", () => {
   screen.getByText("3 chats are left to people");
   rerender(<Requests model={model} />);
   screen.getByText("Each item is sent twice, because responses are compared in both orders.");
+  Object.assign(project.label_schema.questions[0]!, { type: "boolean", scope: "criterion" });
+  rerender(<Requests model={{ ...model, requests_per_item: 11.4 }} />);
+  screen.getByText("Each item is sent 11.4 times, because each criterion is asked by itself.");
 });

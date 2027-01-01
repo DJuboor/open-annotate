@@ -1,6 +1,6 @@
 /** What a set of labels says, in the words of the label schema it was made with. */
 import type { Schemas } from "@/api/client";
-import { comparedInWords } from "@/lib/labels";
+import { comparedInWords, rubricInWords } from "@/lib/labels";
 
 type Annotation = Schemas["AnnotationOut"];
 type LabelSchema = Schemas["LabelSchema"];
@@ -51,6 +51,7 @@ export function said(labels: Annotation[], schema: LabelSchema): Said {
 }
 
 export function answerInWords(question: Schemas["Question"] | undefined, value: unknown): string {
+  if (question?.type === "rubric") return rubricInWords(value);
   if (question?.type === "preference")
     return comparedInWords(question, Number(value), ["The first", "The second"]);
   if (Array.isArray(value))

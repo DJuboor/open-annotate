@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TooltipProvider } from "@/ui";
+import { type EditorActions, EditorActionsProvider } from "../actions";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
+import { missing } from "../required";
 import { EditorSession } from "../session";
 import type { Question, Workspace } from "../types";
 import { AnswerSheet, useBlocks } from "./AnswerSheet";
@@ -12,6 +14,11 @@ import { ChatProvider } from "./context";
 import { Flow } from "./flow";
 import { inside, Keys } from "./keys";
 
+vi.mock("@/api/client", async (original) => ({
+  ...(await original<typeof import("@/api/client")>()),
+  api: { useQuery: () => ({ data: undefined }) },
+}));
+vi.mock("@/shell/project", () => ({ useProjectQuery: () => ({ data: undefined }) }));
 vi.mock("@/shell/me", () => ({ useMe: () => ({ id: "me" }), useOrg: () => ({ id: "o" }) }));
 
 vi.hoisted(() => {
@@ -67,7 +74,11 @@ function open(
         <ChatProvider value={{ ...chat, formatted: false, marking: false }}>
           <Keys differing={new Set()} />
           <div data-chat>
-            <Sheet />
+            <EditorActionsProvider
+              value={{ permissions: [] as EditorActions["permissions"] } as EditorActions}
+            >
+              <Sheet />
+            </EditorActionsProvider>
           </div>
         </ChatProvider>
       </SessionProvider>
@@ -324,4 +335,49 @@ it("has a mark for each response at every criterion of the item", () => {
   expect([...flow.answers.keys()]).toHaveLength(4);
   act(() => session.undo());
   expect(pressed(), "a row is one step").toEqual(["false", "true", "mixed", "mixed"]);
+});
+
+const RUBRIC = { id: "rubric", title: "The rubric", type: "rubric", required: true } as Question;
+const criteriaOf = () =>
+  (session.answerTo("rubric")?.data.value as { criterion: string; points: number }[]).map(
+    (c) => `${c.points} ${c.criterion}`,
+  );
+
+/** Given an empty rubric, its criteria are written, weighed, moved and removed with keys alone. */
+it("writes a rubric with the keyboard", () => {
+  open([RUBRIC]);
+  const write = (words: string) => {
+    press("c");
+    fireEvent.change(document.activeElement!, { target: { value: words } });
+    press("Escape");
+  };
+  write("Names the dose");
+  press("7");
+  write("Is rude");
+  press("-");
+  press("3");
+  expect(criteriaOf()).toEqual(["7 Names the dose", "-3 Is rude"]);
+  fireEvent.keyDown(document.body, { key: "ArrowUp", altKey: true });
+  expect(criteriaOf()).toEqual(["-3 Is rude", "7 Names the dose"]);
+  press("Backspace");
+  expect(criteriaOf()).toEqual(["7 Names the dose"]);
+});
+
+/** Given a draft of a model, it is finished when each criterion was taken or removed. */
+it("takes the criteria that a model suggested one by one", () => {
+  const value = ["One", "Two", "Three"].map((criterion) => ({
+    id: criterion,
+    criterion,
+    points: 1,
+    tags: [],
+  }));
+  const draft = { id: "l", class_id: "rubric", kind: "answer", source: "model", data: { value } };
+  open([RUBRIC], [draft]);
+  press("Enter");
+  press("Backspace");
+  expect(criteriaOf()).toEqual(["1 One", "1 Three"]);
+  const left = () => missing({ questions: [RUBRIC] }, {}, session.state.labels);
+  expect(left()).toHaveLength(1);
+  press("Enter");
+  expect(left()).toEqual([]);
 });

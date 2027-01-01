@@ -351,6 +351,8 @@ function fits(label: Label, schema: LabelSchema): boolean {
       return comparisons(question).includes(value as number);
     case "text":
       return typeof value === "string";
+    case "rubric":
+      return Array.isArray(value) && value.every((c) => c instanceof Object && "criterion" in c);
     case "ranking":
       return Array.isArray(value) && value.every(Array.isArray);
   }

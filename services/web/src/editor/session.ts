@@ -464,9 +464,10 @@ export class EditorSession {
   /**
    * Answers a question. An empty value takes the answer away. null is an answer that was chosen
    * already and now chosen again: that takes it away too, but it confirms what a model suggested.
+   * @param merge As in `change`. An answer in words has one of its own.
    */
-  answer(question: string, value: unknown, target?: string): void {
-    const merge = typeof value === "string" ? `answer:${question}:${target}` : undefined;
+  answer(question: string, value: unknown, target?: string, merge?: string): void {
+    merge ??= typeof value === "string" ? `answer:${question}:${target}` : undefined;
     const existing = this.answerTo(question, target);
     const isOpen = existing && isSuggestion(existing);
     const again = value === null || JSON.stringify(value) === JSON.stringify(existing?.data.value);

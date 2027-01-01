@@ -36,6 +36,8 @@ import { TYPES } from "./questions";
 type Type = Question["type"];
 type Scope = NonNullable<Question["scope"]>;
 
+/** What is asked once about a whole conversation. */
+const ABOUT_ALL: Type[] = ["preference", "ranking", "rubric"];
 const SCOPES: { value: Scope; label: string }[] = [
   { value: "item", label: "The whole conversation" },
   { value: "message", label: "Each message" },
@@ -71,7 +73,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
     draft.update("questions", q.id, (t) => ({ ...(t as Question), ...part }), key);
   const chat = modality === "chat" || scope !== "item";
   const types = (Object.keys(TYPES) as Type[]).filter(
-    (t) => chat || (t !== "preference" && t !== "ranking") || t === q.type,
+    (t) => chat || !ABOUT_ALL.includes(t) || t === q.type,
   );
   const others = all.filter(
     (o) => o.id !== q.id && ((o.scope ?? "item") === "item" || o.scope === scope),
@@ -154,7 +156,8 @@ function One({ item: q, index }: { item: Question; index: number }) {
               edit({
                 type: t,
                 stop_after: [],
-                ...((t === "ranking" || t === "preference") && { scope: "item" as const }),
+                ...(ABOUT_ALL.includes(t) && { scope: "item" as const }),
+                ...(t === "rubric" && { explain: false, group: null, weight: null }),
                 ...(t === "rating" && { min: 1, max: 5 }),
                 ...((t === "number" || t === "preference") && { min: null, max: null }),
               })
@@ -228,12 +231,14 @@ function One({ item: q, index }: { item: Question; index: number }) {
               <span className="text-small">This is a better answer, to train models with</span>
             </Checkbox>
           )}
-          <Checkbox checked={q.explain ?? false} onChange={(explain) => edit({ explain })}>
-            <span className="text-small">Ask for a reason in writing</span>
-          </Checkbox>
+          {q.type !== "rubric" && (
+            <Checkbox checked={q.explain ?? false} onChange={(explain) => edit({ explain })}>
+              <span className="text-small">Ask for a reason in writing</span>
+            </Checkbox>
+          )}
         </div>
       </FormPart>
-      {chat && q.type !== "ranking" && q.type !== "preference" && (
+      {chat && !ABOUT_ALL.includes(q.type) && (
         <Fold
           title="About"
           value={SCOPES.find((s) => s.value === scope)?.label}
@@ -303,7 +308,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
           className="px-2.5 py-1.5 text-small"
         />
       </Fold>
-      {scope !== "criterion" && (
+      {scope !== "criterion" && q.type !== "rubric" && (
         <Fold
           title="Group"
           value={

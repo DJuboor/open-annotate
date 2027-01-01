@@ -1,5 +1,6 @@
 /** What a label schema means beyond its types. The server says the same in labels.py. */
 import type { Schemas } from "@/api/client";
+import { plural } from "./format";
 
 type ObjectClass = Schemas["ObjectClass"];
 type Attribute = Schemas["Attribute"];
@@ -141,3 +142,16 @@ export const answersTo = (
   question.type === "preference"
     ? comparisons(question).map((value) => ({ value, name: comparedInWords(question, value) }))
     : answersOf(question);
+
+interface Criterion {
+  criterion: string;
+  points?: number;
+}
+/** Criteria that somebody wrote as their answer: "8 criteria". */
+export const rubricInWords = (value: unknown): string =>
+  plural((value as Criterion[]).length, "criterion", "criteria");
+/** Each of them on a line of its own, with its points. */
+export const criteriaInWords = (value: unknown): string =>
+  (value as Criterion[])
+    .map((c) => `${String(c.points ?? 1).replace("-", "−")}: ${c.criterion}`)
+    .join("\n");

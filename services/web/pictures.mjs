@@ -99,6 +99,18 @@ const PICTURES = [
     size: windowOf(1180, 860),
   },
   {
+    name: "label-criteria",
+    page: "/tasks/{Answers by}/vat-freelancer-laptop",
+    size: windowOf(1300, 800),
+    steps: labelIt,
+  },
+  {
+    name: "label-rubric",
+    page: "/tasks/{Write rubrics}/rosemary-turns-brown",
+    size: windowOf(1300, 800),
+    steps: takeTwo,
+  },
+  {
     name: "label-conversation",
     page: "/tasks/{Talk with}/conversation-1",
     size: windowOf(1180, 790),
@@ -303,6 +315,20 @@ async function findTheRest({ page, api }) {
   await page.mouse.up();
   await page.keyboard.press("Shift+J");
   await page.getByRole("button", { name: /^Keep [1-9]/ }).waitFor({ timeout: 120_000 });
+}
+
+async function labelIt({ page }) {
+  await page.getByRole("button", { name: "Label this" }).click();
+  await page.getByRole("button", { name: /^Submit/ }).waitFor();
+  await settled(page);
+  await page.keyboard.press("Escape"); // closes the instructions
+}
+
+/** Takes the first two of the criteria that a model suggested. */
+async function takeTwo({ page }) {
+  await labelIt({ page });
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
 }
 
 async function fitWidth({ page }) {
