@@ -55,9 +55,14 @@ function load(server: MemoryServer, kind: KindId): Promise<string[]> {
           task.item.id,
           shapes.map((rings) => ({ rings })),
         );
+      // The worker that follows things in a video reads the file itself, from another folder.
+      const url = task.item.url && new URL(task.item.url, document.baseURI).href;
       // A project for each, so every photo starts with the class of what is on it.
       const id = task.task.id;
-      server.add({ ...project, id }, { ...task, project: { ...task.project, id } });
+      server.add(
+        { ...project, id },
+        { ...task, item: { ...task.item, url }, project: { ...task.project, id } },
+      );
       return id;
     });
   };

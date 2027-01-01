@@ -144,6 +144,7 @@ function forCloudflare(): Plugin {
 
 export default defineConfig({
   base: "./",
+  appType: "mpa", // an address that is not there is an error here as well, and not the first page
   publicDir: ".site",
   plugins: [react(), tailwindcss(), prerendered(), licenses(), forCloudflare()],
   resolve: { alias },
