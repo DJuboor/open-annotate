@@ -419,9 +419,27 @@ themselves, and the map is one click away, at the top right.
 ![The words "boats in the water" in the search field. On the left the photos of harbors that fit best, on the right the map with the places where they lie.](images/data-search.webp)
 
 The names on the map are guesses of the model that made it: a thing that the pictures of a group
-show, or a phrase that is frequent in its texts and rare in the others. A group where nothing fits
-well has none. In a project, the names are your own classes and answers wherever one of them sets a
-group apart.
+show, a sound such as a dog barking, or a phrase that is frequent in its texts and rare in the
+others. Voices have numbers. A group where nothing fits well has no name. In a project, the names
+are your own classes and answers wherever one of them sets a group apart.
+
+Things can be alike in more than one way, and each way has a map of its own. The switch above the
+colors, or <kbd>W</kbd>, takes you from one to the next:
+
+| Map | What lies together | Which data has it |
+|---|---|---|
+| **Looks** | What looks alike | Images, videos, scans, documents, point clouds |
+| **Words** | What is about the same thing | Texts, chats, documents, and recordings and videos in which somebody speaks |
+| **Voice** | What the same person says | Recordings and videos in which somebody speaks |
+| **Sound** | What sounds alike: speech, music, rain, an engine | Recordings, and videos with sound |
+| **Curves** | What runs alike | Time series |
+
+With one way there is one map and no switch.
+
+The points fly to their new places in the same colors, so color by the folder or by an answer on one
+map and see on the next whether it holds there too. What you chose, opened, searched and filtered
+stays. Recordings in which nobody speaks are not on the maps of voices and words, and the page says
+how many those have. The address says which map it is, so you can send it to somebody.
 
 - **Click a group** to see its pictures, and **Choose these** to do something with all of them. The
   group stays open while you draw around a part of it and tag that, then the next part.
@@ -430,9 +448,13 @@ group apart.
   broken or wrong files are often among them.
 - **Describe what to look for**, such as "a street at night", and what fits best lights up. Open an
   item and click **Find similar** for others like it. Type the name of an item, or a part of it, and
-  the items called that come first.
+  the items called that come first. With several maps, the page says what the words were compared
+  with, such as what is said or what it sounds like, and below the items on this map it shows what
+  fits by another way.
   This compares meanings. To find a word or an amount in texts, chats and PDFs, use the search field
   of the list. A scan without text is found by its name only.
+- **Hear what you point at** (<kbd>H</kbd>) plays a recording while the pointer rests on its point,
+  and stops when it leaves. Your browser remembers that you switched it on. On a phone, tap a point.
 - **Color by** paints the map with what you know about the items: folder, tag, metadata, or what was
   measured in the file, such as brightness. An item with several tags has the color of the rarest
   one, and counts for each of them.
@@ -441,12 +463,14 @@ group apart.
   <kbd>Alt</kbd> to take out.
 
 The buttons at the top right switch to photos, in the same groups, or to a list. Texts and chats are
-cards that you can read. Recordings play right there: click into the shape of one to go to a place
-in it, and <kbd>Space</kbd> plays and pauses. In photos and lists the arrow keys go from item to
-item, <kbd>Enter</kbd> opens one and <kbd>X</kbd> selects it. An item opens as large as the window,
-with the labels it has in each project. On pictures they are drawn, and you choose whose. The arrow
-keys or a swipe take you to the next one, and <kbd>T</kbd> adds a tag. The list stays as it is until
-you close the item.
+cards that you can read. Recordings play right there, and show how the speech in them begins, or
+else their shape: click into it to go to a place. <kbd>Space</kbd> plays and pauses. In photos and
+lists the arrow keys go from item to item, <kbd>Enter</kbd> opens one and <kbd>X</kbd> selects it.
+An item opens as large as the window, with the labels it has in each project. On pictures they are
+drawn, and you choose whose. Of a recording you read all that is said. A small model wrote it down,
+so expect mistakes in it. Under similar items you choose what makes them alike: the voice, the words
+or the sound. The arrow keys or a swipe take you to the next one, and <kbd>T</kbd> adds a tag. The
+list stays as it is until you close the item.
 
 Photos grouped by a number, such as brightness, begin with the highest. The button beside it, or
 <kbd>O</kbd>, turns that round. The list can be ordered by every number too, and by your metadata.
@@ -465,9 +489,10 @@ many the project would take too.
 for Excel with the names, tags, sizes and metadata.
 
 Datasets of up to 20,000 items get their map by themselves, about a minute after you add items. For
-larger ones, click **Make a map**. A map can have texts, chats, and everything with a picture, which
-is all but sound and time series. A small model that comes with OpenAnnotate compares them; it understands
-English best. The one of the [model server](models.md#run-the-model-server) is better, and is used
+larger ones, click **Make a map**. Small models that come with OpenAnnotate compare the items; the
+ones for pictures, words and sounds understand English best. In the **Settings** of a dataset,
+**Search by meaning** says for each way how many items it has and which model reads them. For
+pictures, the one of the [model server](models.md#run-the-model-server) is better, and is used
 instead when it is connected.
 
 ## Remove duplicates
@@ -756,11 +781,11 @@ come as close to your shares as they can, and each one stays in its part: when m
 in later exports with the same shares. If one video has most of the images, or there are fewer
 videos than parts, the page says so.
 
-**The warning.** If the dataset has a [map](#explore-a-dataset), the page compares up to 200 items of
-`val` and `test` with those in `train`. It warns when more than 10 of 100 are almost the same as one
-there, and offers what to keep together if that helps. No warning is not a promise: sounds, time
-series, scans and point clouds are not compared, and of more than 10,000 items only that many are
-looked at.
+**The warning.** If the dataset has a [map](#explore-a-dataset), the page compares up to 200 items
+of `val` and `test` with those in `train`. It warns when more than 10 of 100 are almost the same as
+one there, and offers what to keep together if that helps. Recordings are compared by voice, so it
+also warns when the same people speak in both. No warning is not a promise: time series, scans and
+point clouds are not compared, and of more than 10,000 items only that many are looked at.
 
 ```python
 splits = {"train": 0.8, "val": 0.2}

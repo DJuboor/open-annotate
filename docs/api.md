@@ -176,10 +176,25 @@ masks, buckets, your own model in the editor. For a route without a function the
 - **Coordinates** are pixels of the picture as it is shown, times are milliseconds, and positions in
   text count Unicode code points.
 
+### What is alike
+
+Items can be alike by `look`, `words`, `voice`, `sound` or `shape` (the curves of time series), and
+each of these ways has a map. `GET /datasets/DATASET/map?way=voice` says which map that is and which
+ways there are; without `way` it is the one that opens first. `POST` to the same address makes it.
+`POST /datasets/DATASET/search` finds what is like an item, or what fits a description:
+
+```json
+{"item_id": "ITEM", "way": "voice", "limit": 20}
+```
+
+Each result says by which `way` it was found. A description, `{"text": "a dog barking"}`, cannot be
+compared with voices or curves. Without `way` it is compared in every other way there is.
+
 ### Splits of an export
 
 `POST /projects/PROJECT/exports/splits` says what each split would hold before you make the export,
-and how many items of `val` and `test` are almost the same as one in `train`. `keep_together` is one
+and how many items of `val` and `test` are almost the same as one in `train`, or, of recordings,
+have a voice that is also there. `keep_together` is one
 of the values that `POST /projects/PROJECT/exports/keep-together` lists, with the same body:
 
 ```json

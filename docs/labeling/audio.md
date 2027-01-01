@@ -25,6 +25,9 @@ classes that have a text.
 - **In parts of one length:** a digit labels the marked part and the next one follows, as in
   [measurements over time](time-series.md).
 
+Before you label, **Explore** shows all recordings on [maps](../data.md#explore-a-dataset): by who
+speaks, by what is said, and by what they sound like.
+
 ## Keys
 
 | Keys | What they do |

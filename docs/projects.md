@@ -65,7 +65,8 @@ A label schema says what people can mark and what they are asked.
 people will see. When the data has tags, such as those from a column `category`, or lies in folders
 such as `cats/1.jpg`, the first choice is **Your tags** or **Your folders**: a question with these
 answers, in which each item begins with its own as a suggestion. **Only a part** takes less than all
-of the data: what a filter finds, a random sample, or the same number of each tag, folder or value.
+of the data: what a filter finds, a random sample, or the same number of each tag, folder, value or
+group of the map, such as each voice.
 
 For everything else, open **Schemas** in the menu. **New label schema** starts from a template, empty,
 from a pasted list or file, or from one of yours.
@@ -307,8 +308,10 @@ search field of the list finds names, words in texts, chats and PDFs, and what p
 labels, answers and transcripts.
 
 A project with items of several datasets has a map for each of them. Its photos are those of all,
-until you choose one dataset beside them. To see the items with the most labels first, click
-**Labels** above the list, or group the photos by **Number of labels**.
+until you choose one dataset beside them. Recordings, videos and documents can have [several
+maps](data.md#explore-a-dataset): by what they look like, what is said or written in them, who
+speaks, and what they sound like. To see the items with the most labels first, click **Labels**
+above the list, or group the photos by **Number of labels**.
 
 ## What needs checking
 
