@@ -500,7 +500,8 @@ a folder for each kind, as in `cats/1.jpg`, the choice is **Your folders**.
 
 Photos bring what the camera wrote into them, where it did: `latitude` and `longitude` in degrees,
 `altitude_m` in meters above the sea, `taken_at`, and the `maker` and `model` of the camera. Values
-that you give yourself under the same names win.
+that you give yourself under the same names win. Recordings of AudioMoth and of recorders that write
+GUANO, such as those of Wildlife Acoustics, bring the same.
 
 Metadata can also come from a file:
 
@@ -753,9 +754,14 @@ to the last. Events, links to databases and notes are left out and counted.
 - **Tables with moments**, as CSV or TSV: a file, a start such as `start`, `onset` or `begin_time`, an
   end or a `duration`, and a label such as `label`, `class` or `event`. Times are in seconds. A column with
   a transcript, a speaker or a confidence is read too, and rows with a confidence count as results of a
-  model. Tables of Raven, BirdNET, AudioSet and Kinetics need no change. Raven and BirdNET bring
-  frequencies, which become the attributes `Low Freq (Hz)` and `High Freq (Hz)` where a class has them.
+  model. Tables of Raven, BirdNET, AudioSet and Kinetics need no change.
   AudioSet needs `class_labels_indices.csv` beside its table for the names of its classes.
+- **Calls with frequencies**: selection tables of Raven, called like their recordings, as in
+  `forest.Table.1.selections.txt` for `forest.wav`, or with a column `Begin File`. Label files of
+  Audacity keep the frequencies of a spectral selection. Each row becomes a box in time and frequency,
+  and the columns that people added become attributes where a class has them. Results of BirdNET are
+  for pieces of 3 seconds, so they stay stretches, with the species as the class and its name in Latin
+  as an attribute.
 - **ELAN**: the `.eaf` files. Each tier becomes a class, and what its annotations say becomes the
   transcript. The file names its recording. Annotations without times of their own get those of the
   annotation that they belong to, or an equal share of them.
@@ -942,6 +948,7 @@ file `README.txt` in the export says what was kept together.
 | CTM (timed words) ⇄ | Audio, video | Each word that has a time, and who says it when there are several classes | Segments whose words have no times, attributes, answers |
 | Transcripts with words (JSON, as Whisper) ⇄ | Audio, video | A file for each recording: segments with transcripts, a second text, who speaks, and the time of each word | Other attributes, answers |
 | Sound events (table) ⇄ | Audio, video | Which sound is when, as in DESED and DCASE. Label files of Audacity and tables of Raven, BirdNET, AudioSet and Kinetics can be imported | Transcripts, attributes, answers |
+| Raven selection tables ⇄ | Audio, video | Calls with time and frequencies, to go on in Raven. A table for each recording, with classes and attributes as columns | Relations, answers. Sounds without frequencies get 0 to 24,000 Hz |
 | NeMo manifest (speech recognition) ⇄ | Audio, video | Transcripts for training, and the second text as a field of its own, such as `text_as_written` | Times of words, other attributes, answers other than the transcript |
 | Table of events ⇄ | Time series | A row for each label, in the dates or numbers of the recording | Answers |
 | A label for each row ⇄ | Time series | A Parquet file with as many rows as the recording has, for training | Texts, attributes, answers |

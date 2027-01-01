@@ -219,6 +219,9 @@ def _mark_type(classes: list[dict[str, Any]], modality: str, types: dict[str, An
         "span": {"start": whole, "end": whole, "target": text},
         "segment": {"start_ms": whole, "end_ms": whole, "text": text},
     }
+    if any(one.get("bands") for one in classes):
+        in_time = {"start_ms": number, "end_ms": number, "text": text}
+        shapes["segment"] = in_time | {"low_hz": number, "high_hz": number}
     kinds = {kind for one in classes for kind in one["kinds"]}
     shape = {k: v for kind in shapes if kind in kinds for k, v in shapes[kind].items()}
     followed = {k: v for k, v in shape.items() if k not in shapes["segment"]}

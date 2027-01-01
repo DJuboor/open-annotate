@@ -12,8 +12,10 @@ Conventions:
     - Text offsets count Unicode code points and exclude the end, like Python slices.
       Browsers count UTF-16 units, so editors convert at the boundary.
     - Times are integer milliseconds. Those in time series count from the start of the recording
-      and may have three decimals, so they are exact to a microsecond. Video positions are
+      and may have three decimals, so they are exact to a microsecond. So may those of a sound with
+      a lowest and a highest frequency: the call of a bat takes 3 milliseconds. Video positions are
       zero-based frame numbers, and so are the scans of a drive.
+    - Frequencies are hertz.
     - A medical image is a stack of slices, a loop over time, or a single picture. In the first two
       every shape is a track, as in a video, and a frame is a zero-based slice. In a single picture
       shapes are plain, as in an image. Coordinates are pixels of a slice as it is shown, whatever
@@ -94,14 +96,15 @@ def _finite(value: float) -> float:
     return value
 
 
-def _to_microseconds(value: float) -> float:
-    """Round milliseconds to three decimals, and write whole ones without any."""
+def _to_thousandths(value: float) -> float:
+    """Round milliseconds or hertz to three decimals, and write whole ones without any."""
     value = round(_finite(value), 3)
     return int(value) if value == int(value) else value
 
 
 Number = Annotated[float, AfterValidator(_finite)]
-Milliseconds = Annotated[float, AfterValidator(_to_microseconds)]
+Milliseconds = Annotated[float, AfterValidator(_to_thousandths)]
+Hertz = Annotated[float, AfterValidator(_to_thousandths)]
 Point = tuple[Number, Number]
 
 
@@ -356,6 +359,11 @@ class ObjectClass(Strict):
         ge=100,
         description="This class is for whole parts of a recording, each so long, such as 30000 for "
         "the half minutes of a night. Without it, what the label schema says for all classes holds",
+    )
+    bands: bool = Field(
+        False,
+        description="In recordings, a box in time and frequency on the spectrogram, such as the "
+        "call of a bird. Other classes mark stretches of time",
     )
     description: str | None = None
     words: list[Words] = Field(
@@ -970,7 +978,8 @@ class Segment(Strict):
     """A range of time in audio, video or a time series, with its transcript when there is one.
 
     In a time series both ends may be the same, which marks a moment, and channels names those
-    that the label is about. Without channels it is about all of them.
+    that the label is about. Without channels it is about all of them. In a recording of sound,
+    low_hz and high_hz make it a box in time and frequency.
 
     words says when each word of the transcript is said. They are in order, lie inside the range,
     and together say the same as text. When they do not, such as after a change by a program that
@@ -987,11 +996,17 @@ class Segment(Strict):
     channels: list[str] | None = Field(None, min_length=1)
     words: list[Word] | None = None
     voice: int | None = Field(None, ge=1)
+    low_hz: Hertz | None = Field(None, ge=0, description="The lowest frequency of a sound")
+    high_hz: Hertz | None = Field(None, description="The highest frequency of it")
 
     @model_validator(mode="after")
     def _is_in_order(self) -> Self:
         if self.end_ms < self.start_ms:
             raise ValueError("the end is before the start")
+        if (self.low_hz is None) != (self.high_hz is None):
+            raise ValueError("low_hz and high_hz belong together")
+        if self.low_hz is not None and self.high_hz is not None and self.high_hz <= self.low_hz:
+            raise ValueError("the highest frequency is not above the lowest")
         if self.channels and len(set(self.channels)) < len(self.channels):
             raise ValueError("channels names one twice")
         if self.words is not None and not self._do_words_fit(self.words):
@@ -1007,7 +1022,8 @@ class Segment(Strict):
         """Raise ValueError for what only a time series can have."""
         if self.end_ms <= self.start_ms:
             raise ValueError("the end is not after the start")
-        if isinstance(self.start_ms, float) or isinstance(self.end_ms, float):
+        is_exact = isinstance(self.start_ms, float) or isinstance(self.end_ms, float)
+        if is_exact and self.low_hz is None:
             raise ValueError("start_ms and end_ms must be whole milliseconds")
         if self.channels:
             raise ValueError("only labels of time series have channels")

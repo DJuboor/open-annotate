@@ -527,10 +527,10 @@ def test_label_files_of_audacity_are_read():
     assert item.key == "rivera"
     assert [(s.class_name, *s.data.values()) for s in item.labels] == [
         ("car", 40, 5240),
-        ("car/engine idling", 5000, 6500),
+        ("car/engine idling", 5000, 6500, 100, 2000),
         ("sound", 8000, 9000),
     ]
-    assert len(warnings) == 2
+    assert warnings == {"Left out: a segment without length": 1}
     with pytest.raises(ValueError, match="line 1 is not a sound"):
         read("sound_events", "a.wav\tlong", "list.tsv")
 

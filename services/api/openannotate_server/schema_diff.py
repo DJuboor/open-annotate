@@ -262,6 +262,7 @@ def _class_changes(old: ObjectClass | None, new: ObjectClass, path: str) -> Iter
         "snaps": "choice whether boxes close in on words",
         "beyond_edges": "choice whether shapes may leave the picture",
         "moments": "choice whether it marks moments",
+        "bands": "choice whether it is a box in time and frequency",
     }
     if set(old.kinds) == set(new.kinds):
         words["kinds"] = "order of the ways to mark it"

@@ -231,7 +231,7 @@ RTTM, CTM, TextGrid, WebVTT, SRT and NeMo manifests with their recordings go in 
 CoNLL, whose files are the texts already: a `.conll`, `.tsv` or `.txt` file with a word and its tag on
 each line.
 
-## Whisper, speech services, subtitles, ELAN, Common Voice, BirdNET
+## Whisper, speech services, subtitles, ELAN, Common Voice, Raven, BirdNET
 
 Drop the recordings together with one of these under **COCO, YOLO, VOC**, or on **Home**:
 
@@ -243,7 +243,9 @@ Drop the recordings together with one of these under **COCO, YOLO, VOC**, or on 
 - **ELAN**: the `.eaf` files. Each tier becomes a class.
 - **A table with transcripts**, such as those of Common Voice and LJ Speech. Its other columns become
   metadata.
-- **A table with moments**: a file, a start, an end and a label on each line, also from Raven, BirdNET,
+- **Raven selection tables**, called like their recordings. Calls become boxes in time and frequency,
+  and can go back to Raven with the same numbers.
+- **A table with moments**: a file, a start, an end and a label on each line, also from BirdNET,
   AudioSet and Kinetics. Those of BirdNET become suggestions, because they have a confidence.
 
 [Import labels](data.md#transcripts-and-moments-of-recordings) lists the columns that are read.

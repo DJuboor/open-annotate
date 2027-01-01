@@ -36,7 +36,8 @@ def of_objects(
     if family == "table":
         return _of_tables(left, right, pairs)
     found = {"overlap": (2 * sum(o for _, _, o in pairs), both)}
-    if family.endswith(("region", "cuboid")):
+    is_box = any("low_hz" in m.shape.data for m in (*left, *right))
+    if family.endswith(("region", "cuboid")) or is_box:
         for percent in (50, 75):
             same = sum(o >= percent / 100 for _, _, o in pairs)
             found[f"same_{percent}"] = (2 * same, both)

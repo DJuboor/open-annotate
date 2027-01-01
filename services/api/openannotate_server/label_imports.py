@@ -743,6 +743,7 @@ class NewClass:
     uses: Counter[str] = field(default_factory=Counter)  # how many labels have each attribute
     per_frame: set[str] = field(default_factory=set)
     moments: bool = True  # every segment so far ends where it starts
+    bands: bool = True  # every segment so far has a lowest and a highest frequency
 
     def learn(self, label: ImportLabel) -> None:
         """Remember what a label of this class has."""
@@ -752,6 +753,8 @@ class NewClass:
                 self.kinds.append(kind)
         if label.kind != Kind.SEGMENT or label.data.get("end_ms") != label.data["start_ms"]:
             self.moments = False
+        if "low_hz" not in label.data:
+            self.bands = False
         keyframes = label.data.get("keyframes") or []
         shapes = [k["shape"] for k in keyframes] or [label.data]
         for shape in shapes if label.kind == Kind.KEYPOINTS else ():
@@ -1440,6 +1443,8 @@ def with_new_classes(
         }
         if new.moments and new.kinds == [Kind.SEGMENT]:
             entry["moments"] = True
+        elif new.bands and new.kinds == [Kind.SEGMENT]:
+            entry["bands"] = True
         if above and not above.get("parent"):
             entry["parent"] = above["id"]
         if Kind.KEYPOINTS in new.kinds:

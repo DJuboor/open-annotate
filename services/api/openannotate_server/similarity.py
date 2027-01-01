@@ -6,7 +6,8 @@ Agreement between people and the evaluation of models are both built on these ma
     boxes, polygons, masks   intersection over union (IoU), in any mix
     keypoints                object keypoint similarity (OKS) over the points either side placed
     polylines                1 at no distance, 0 at a mean distance of a tenth of the length
-    spans, segments          shared length over total length
+    spans, segments          shared length over total length. Of boxes in time and frequency it is
+                             the shared area over the joined one, see bands.py
     moments                  the same up to 150 ms apart, which is how far two marks of one beat of
                              the heart may be in the standard for testing (EC57); nothing beyond
     tables                   the mean of how alike their rows, columns and cells are, and what
@@ -30,6 +31,7 @@ import numpy as np
 import shapely
 from numpy.typing import NDArray
 
+from openannotate_server.bands import in_frequency
 from openannotate_server.checks import is_empty, value_problem
 from openannotate_server.geometry import (
     Bounds,
@@ -408,7 +410,8 @@ def _ranges(left: Sequence[Shape], right: Sequence[Shape]) -> Matrix:
     shared = np.minimum(a[:, None, 1], b[None, :, 1]) - np.maximum(a[:, None, 0], b[None, :, 0])
     shared = np.clip(shared, 0, None)
     total = (a[:, 1] - a[:, 0])[:, None] + (b[:, 1] - b[:, 0])[None] - shared
-    return _where_heard(left, right, shared / total)
+    found = in_frequency([s.data for s in left], [s.data for s in right], a, b, shared / total)
+    return _where_heard(left, right, found)
 
 
 def _moments(left: Sequence[Shape], right: Sequence[Shape]) -> Matrix:

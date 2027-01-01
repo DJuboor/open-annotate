@@ -135,8 +135,9 @@ class SchemaChecker:
 
         Args:
             label: What to check.
-            modality: What kind of item it is on. Only in time series may a segment be a moment,
-                lie between milliseconds or name channels.
+            modality: What kind of item it is on. Only in time series may a segment be a moment or
+                name channels, and only there and in a box in time and frequency lie between
+                milliseconds.
 
         Raises:
             ValueError: If the label does not fit the schema. pydantic's ValidationError is one.
@@ -170,8 +171,11 @@ class SchemaChecker:
         if kind not in found.kinds:
             raise ValueError(f"class {found.id!r} is not labeled with {kind.value}")
         payload = parse_payload(kind, label.data)
-        if isinstance(payload, Segment) and modality != Modality.SERIES:
-            payload.check_for_media()
+        if isinstance(payload, Segment):
+            if modality != Modality.SERIES:
+                payload.check_for_media()
+            elif payload.low_hz is not None:
+                raise ValueError("only labels of sound have a lowest and a highest frequency")
         self.check_attributes(found, label.attributes)
         shapes = [payload]
         if isinstance(payload, Track):

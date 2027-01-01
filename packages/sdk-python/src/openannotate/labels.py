@@ -214,21 +214,26 @@ def segment(
     text: str | None = None,
     *,
     channels: Sequence[str] | None = None,
+    hz: tuple[float, float] | None = None,
     **more: Any,
 ) -> Label:
     """Return a stretch of audio, video or a time series, with what is said in it.
 
     In time series the times may have decimals, a moment ends where it starts, and channels says
-    which ones it is about. Without them it is about all.
+    which ones it is about. Without them it is about all. In a recording of sound, hz makes it a box
+    in time and frequency: the lowest and the highest frequency. Its times may have decimals too.
 
     >>> oa.segment("Speech", 1200, 4800, "Hello, how can I help?").data["end_ms"]
     4800
     >>> oa.segment("Beat", 812.5, 812.5, channels=["MLII"]).data["channels"]
     ['MLII']
+    >>> oa.segment("Robin", 1200, 4800.5, hz=(2000, 7500)).data["high_hz"]
+    7500
     """
     data: dict[str, Any] = {"start_ms": start_ms, "end_ms": end_ms}
     data |= {"text": text} if text is not None else {}
     data |= {"channels": list(channels)} if channels is not None else {}
+    data |= {"low_hz": hz[0], "high_hz": hz[1]} if hz is not None else {}
     return _label("segment", name, data, more)
 
 

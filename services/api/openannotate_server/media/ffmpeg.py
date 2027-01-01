@@ -53,8 +53,9 @@ _COMMON_RATES = [
 _OFF_GRID = 0.25
 _LONGEST_COPY_SIDE = 3840  # more than browsers decode smoothly
 
-_PEAKS_RATE = 16_000
-_PEAK_SAMPLES = _PEAKS_RATE // 50  # each gives two values, so 100 a second
+_PEAKS_RATE = 16_000  # and what has more than music keeps all: nothing else is heard of a bat
+_MUSIC_RATE = 48_000
+_PLAYED_RATES = (8_000, 384_000)  # samples a second of what browsers play. Whales have 100
 # Channels are shown apart when the loudness of two of them has less than this in common, as a
 # correlation: 0.2 for the headsets of four people in one room, 0.9 and more for music in stereo.
 _ALIKE = 0.8
@@ -70,6 +71,8 @@ _converting = asyncio.Semaphore(max((os.cpu_count() or 1) // 4, 1))
 # requests that this process answers: by 80 to 110 ms with 32 at once, and by 8 ms with 6, which
 # are nearly as fast.
 _measuring = asyncio.Semaphore(max((os.cpu_count() or 1) // 2, 1))
+# Parts of recordings that are read at once for people who look at a spectrogram.
+_listening = asyncio.Semaphore(4)
 
 
 def _input(address: str) -> list[str]:
@@ -424,14 +427,17 @@ async def _waveform(
     """
     path = folder / "peaks.bin"
     samples, rest, frame = 0, b"", channels * 2
-    piece = _PEAK_SAMPLES * frame
+    own_rate = int(audio["sample_rate"])
+    rate = own_rate // 50 * 50 if own_rate > _MUSIC_RATE else _PEAKS_RATE
+    size = rate // 50  # each gives two values, so 100 a second
+    piece = size * frame
     found: list[NDArray[np.int16]] = []
     arguments = (
         *("-nostdin", *_input(address), "-map", f"0:{audio['index']}"),
         # Without a number of channels they stay as they are, whatever each is meant for.
         *(("-ac", "1") if channels == 1 else ()),
         # Silence fills what is missing, so that a peak is at its time.
-        *("-af", f"aresample={_PEAKS_RATE}:async=1:first_pts=0", "-f", "s16le", "-"),
+        *("-af", f"aresample={rate}:async=1:first_pts=0", "-f", "s16le", "-"),
     )
     async with _running("ffmpeg", *arguments) as process:
         assert process.stdout is not None and process.stderr is not None
@@ -440,21 +446,21 @@ async def _waveform(
             samples += len(chunk)
             data = rest + chunk
             whole = len(data) - len(data) % piece
-            found.append(await asyncio.to_thread(_peaks, data[:whole], channels))
+            found.append(await asyncio.to_thread(_peaks, data[:whole], size, channels))
             rest = data[whole:]
         if rest:
-            found.append(_peaks(rest.ljust(piece, b"\0"), channels))
+            found.append(_peaks(rest.ljust(piece, b"\0"), size, channels))
         stderr = await errors
         await process.wait()
     if process.returncode or not samples:
         raise _error(stderr, media_type)
     apart = await asyncio.to_thread(_write_peaks, found, path)
-    return path, round(samples / frame / _PEAKS_RATE * 1000), apart
+    return path, round(samples / frame / rate * 1000), apart
 
 
-def _peaks(data: bytes, channels: int) -> NDArray[np.int16]:
+def _peaks(data: bytes, size: int, channels: int) -> NDArray[np.int16]:
     """Return the lowest and highest value of every 20 milliseconds: together, then by channel."""
-    values = np.frombuffer(data, "<i2").reshape(-1, _PEAK_SAMPLES, channels)
+    values = np.frombuffer(data, "<i2").reshape(-1, size, channels)
     if channels > 1:
         mixed = values.mean(axis=2, keepdims=True).astype(np.int16)
         values = np.concatenate([mixed, values], axis=2)
@@ -554,11 +560,13 @@ async def measure_audio(address: str, media_type: str, folder: Path) -> Measured
         )
         picture = await asyncio.to_thread(_picture, peaks, apart, folder)
         files = {"peaks_key": peaks, "thumb_key": picture}
+        rate = int(probe.audio["sample_rate"])
         is_known = probe.audio["codec_name"] in _AUDIO_CODECS.get(probe.format, ())
+        is_known = is_known and _PLAYED_RATES[0] <= rate <= _PLAYED_RATES[1]
         plays = is_known and await _seeks_exactly(address, probe, duration_ms, media_type)
     if not plays:
         copy = files["view_key"] = folder / "view.m4a"
-        rate = min(int(probe.audio["sample_rate"]), 48_000)
+        rate = max(min(rate, _MUSIC_RATE), _PLAYED_RATES[0])
         channels = min(channels, max(2, min(apart, 8)))
         async with _converting:
             await _run(
@@ -571,7 +579,77 @@ async def measure_audio(address: str, media_type: str, folder: Path) -> Measured
     return Measured({"duration_ms": duration_ms, "signals": {}}, files)
 
 
-# --- Parts of a file, for comparing items --------------------------------------------------
+# --- Parts of a file -----------------------------------------------------------------------
+
+
+async def rate_of(address: str, media_type: str) -> int:
+    """Return how many samples a second a recording has.
+
+    Raises:
+        Unreadable: If there is no sound in the file, or ffmpeg is missing.
+    """
+    probe = await _probe(address, media_type)
+    if probe.audio is None:
+        raise Unreadable("There is no sound in this file")
+    return int(probe.audio["sample_rate"])
+
+
+async def pieces_of(
+    address: str,
+    media_type: str,
+    rate: int,
+    *,
+    start: int,
+    length: int,
+    count: int = 1,
+    every: int = 0,
+    channel: int | None = None,
+) -> NDArray[np.float32]:
+    """Return pieces of a recording, one after the other. After its end there is silence.
+
+    Args:
+        address: What ffmpeg opens: a link, or a path after "file:".
+        media_type: The type that the item says it has.
+        rate: How many samples a second the file has.
+        start: The first sample.
+        length: How many samples each piece has.
+        count: How many pieces.
+        every: How many samples lie between the starts of two pieces, at least length.
+        channel: One of them. Without it, all together.
+
+    Raises:
+        Unreadable: If there is no sound in the file, or ffmpeg is missing.
+    """
+    found = np.zeros((count, length), np.float32)
+    total = (count - 1) * every + length
+    mixed = ("-ac", "1") if channel is None else ("-af", f"pan=mono|c0=c{channel}")
+    arguments = (
+        *("-nostdin", "-threads", "1", "-ss", f"{start / rate:.6f}", *_input(address)),
+        *("-t", f"{total / rate:.6f}", "-map", "0:a:0", *mixed),
+        *("-ar", str(rate), "-f", "f32le", "-"),
+    )
+    async with _listening, _running("ffmpeg", *arguments) as process:
+        assert process.stdout is not None and process.stderr is not None
+        errors = asyncio.create_task(process.stderr.read())
+        at, rest = 0, b""
+        while chunk := await process.stdout.read(1024 * 1024):
+            data = rest + chunk
+            values = np.frombuffer(data[: len(data) // 4 * 4], "<f4")
+            rest = data[len(values) * 4 :]
+            first = max(0, (at - length) // every + 1) if every else 0
+            for n in range(first, count):
+                piece = n * every - at  # where it begins in these values
+                if piece >= len(values):
+                    break
+                part = values[max(piece, 0) : piece + length]
+                begins = max(-piece, 0)
+                found[n, begins : begins + len(part)] = part
+            at += len(values)
+        stderr = await errors
+        await process.wait()
+    if process.returncode:
+        raise _error(stderr, media_type)
+    return found.ravel()
 
 
 async def sound_of(

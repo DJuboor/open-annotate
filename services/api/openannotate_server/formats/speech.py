@@ -32,7 +32,7 @@ from openannotate_server.formats.language import (
     split_of,
     write_line,
 )
-from openannotate_server.formats.names import unique_names
+from openannotate_server.formats.names import AttributeNames, unique_names
 from openannotate_server.labels import Kind, Modality
 from openannotate_server.rows import separator_of
 
@@ -48,7 +48,10 @@ _SECOND = "text_"  # before the id of a second text, where a format names its fi
 
 
 def _in_whole_ms(segment: ExportLabel) -> ExportLabel:
-    """Return a segment whose times are whole numbers, which the database may keep as 400.0."""
+    """Return a segment whose times are whole numbers, which the database may keep as 400.0.
+
+    Those of boxes in time and frequency may have decimals, which only tables of sounds can hold.
+    """
     times = {k: round(segment.data[k]) for k in ("start_ms", "end_ms")}
     return replace(segment, data=segment.data | times)
 
@@ -59,6 +62,8 @@ class _Segments:
     title = ""  # of formats that separate columns with spaces
     kinds = _SEGMENTS
     has_second_text = False  # whether there is a place for what somebody says in another way
+    is_exact = False  # it holds times between milliseconds, and frequencies
+    has_attributes = False
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive = archive
@@ -76,11 +81,16 @@ class _Segments:
             )
             return
         leave_out_others(self._archive, record, self.kinds)
-        found = [_in_whole_ms(label) for label in record.labels if label.kind is Kind.SEGMENT]
+        found = [label for label in record.labels if label.kind is Kind.SEGMENT]
+        if not self.is_exact:
+            found = [_in_whole_ms(segment) for segment in found]
         found.sort(key=lambda s: (s.data["start_ms"], s.data["end_ms"]))
         for segment in found:
-            held = [id_ for id_, _, _ in self._second_text(segment)]
-            drop_attributes(self._archive, segment, held if self.has_second_text else ())
+            if not self.has_attributes:
+                held = [id_ for id_, _, _ in self._second_text(segment)]
+                drop_attributes(self._archive, segment, held if self.has_second_text else ())
+            if "low_hz" in segment.data and not self.is_exact:
+                self._archive.warn("Left out: the frequencies of a sound")
         self.write(record, found)
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
@@ -178,9 +188,13 @@ def add_segment(
     text: str | None = None,
     confidence: float | None = None,
     attributes: dict[str, Any] | None = None,
+    band: tuple[float, float] | None = None,
 ) -> None:
-    """Add a segment whose times are in seconds."""
+    """Add a segment whose times are in seconds, and its lowest and highest frequency in hertz."""
     data: dict[str, Any] = {"start_ms": round(start * 1000), "end_ms": round(end * 1000)}
+    if band:
+        exact = [round(x, 3) for x in (start * 1000, end * 1000, *band)]
+        data = dict(zip(("start_ms", "end_ms", "low_hz", "high_hz"), exact, strict=True))
     if data["end_ms"] <= data["start_ms"]:
         source.warn("Left out: a segment without length")
         return
@@ -360,32 +374,105 @@ def _until_pauses(words: list[_Said]) -> Iterator[_Said]:
 # --- Tables of sounds --------------------------------------------------------------------
 
 _SOUND_COLUMNS = ("filename", "onset", "offset", "event_label")
+_BAND_COLUMNS = ("low_freq_hz", "high_freq_hz")
 _ONLY_A_RECORDING = re.compile(r"[^\t]+\.(wav|flac|mp3|ogg|m4a)\s*", re.IGNORECASE)
 
 
 class _SoundEvents(_Segments):
-    """Writes a row for each sound, in the columns of DESED and the DCASE challenge."""
+    """Writes a row for each sound, in the columns of DESED and the DCASE challenge.
+
+    Frequencies follow in two more, when a class marks boxes in time and frequency.
+    """
+
+    is_exact = True
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         super().__init__(archive, info)
         self._begun: set[str] = set()
+        self._has_bands = any(c.bands for c in info.schema.classes)
 
     def write(self, record: Record, segments: list[ExportLabel]) -> None:
         name = f"{split_of(record)}.tsv"
         if name not in self._begun:
             self._begun.add(name)
-            self._row(name, *_SOUND_COLUMNS)
+            self._row(name, *_SOUND_COLUMNS, *(_BAND_COLUMNS if self._has_bands else ()))
         for segment in segments:
             if segment.data.get("text"):
                 self._archive.warn("Left out: a transcript, which this table has no column for")
-            start, end = segment.data["start_ms"] / 1000, segment.data["end_ms"] / 1000
-            self._row(name, record.name, f"{start:.3f}", f"{end:.3f}", self._name(segment))
+            band = _band_of(segment)
+            start, end = (
+                f"{segment.data[k] / 1000:.{6 if band else 3}f}" for k in ("start_ms", "end_ms")
+            )
+            more = (band or ("", "")) if self._has_bands else ()
+            self._row(name, record.name, start, end, self._name(segment), *more)
         if not segments:  # DESED lists recordings without a sound like this
-            self._row(name, record.name, "", "", "")
+            self._row(name, record.name, "", "", "", *(("", "") if self._has_bands else ()))
 
     def _row(self, name: str, *cells: str) -> None:
         row = "\t".join(" ".join(cell.split()) for cell in cells)
         self._archive.open(name).write(f"{row}\n".encode())
+
+
+def _band_of(segment: ExportLabel) -> tuple[str, str] | None:
+    """Return the lowest and highest frequency of a segment as text, if it has them."""
+    if "low_hz" not in segment.data:
+        return None
+    return f"{segment.data['low_hz']:.3f}", f"{segment.data['high_hz']:.3f}"
+
+
+# Raven opens a table only when its own columns come first, in this order.
+_RAVEN_COLUMNS = (
+    *("Selection", "View", "Channel", "Begin Time (s)", "End Time (s)"),
+    *("Low Freq (Hz)", "High Freq (Hz)"),
+)
+_RAVEN_CLASS = "Class"
+_RAVEN_HIGHEST = 24_000  # Hz, for what has no frequencies
+
+
+class _Raven(_Segments):
+    """Writes a selection table for each recording, which Raven opens beside it."""
+
+    is_exact = True
+    has_attributes = True
+
+    def __init__(self, archive: Archive, info: ExportInfo) -> None:
+        super().__init__(archive, info)
+        self._attributes = AttributeNames(info.schema)
+        classes = [c for c in info.schema.classes if c.id in self._classes]
+        found = (
+            n for c in classes for n in self._attributes.of(c.id, {a.id: 0 for a in c.attributes})
+        )
+        # Names that the reader takes for something else get a word more.
+        self._titles = {name: _free_title(name) for name in dict.fromkeys(found)}
+
+    def write(self, record: Record, segments: list[ExportLabel]) -> None:
+        rows = [(*_RAVEN_COLUMNS, _RAVEN_CLASS, *self._titles.values())]
+        highest = max([_RAVEN_HIGHEST, *(s.data.get("high_hz", 0) for s in segments)])
+        for n, segment in enumerate(segments, 1):
+            if segment.data.get("text"):
+                self._archive.warn("Left out: a transcript, which this table has no column for")
+            band = _band_of(segment)
+            if not band:
+                self._archive.warn(
+                    "Wrote {n sounds} without frequencies from the lowest to the highest"
+                )
+            times = (f"{segment.data[k] / 1000:.6f}" for k in ("start_ms", "end_ms"))
+            given = self._attributes.of(segment.class_id, segment.attributes)
+            more = (_as_cell(given.get(name)) for name in self._titles)
+            place = (*times, *(band or ("0.000", f"{highest:.3f}")))
+            rows.append((str(n), "Spectrogram 1", "1", *place, self._name(segment), *more))
+        lines = ("\t".join(" ".join(cell.split()) for cell in row) for row in rows)
+        path = self._path(record, "Table.1.selections.txt")
+        self._archive.write(path, "".join(f"{line}\n" for line in lines))
+
+
+def _as_cell(value: Any) -> str:
+    """Return the value of an attribute as people write it in a table."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return ", ".join(map(str, value)) if isinstance(value, list) else str(value)
 
 
 class SoundTable(NamedTuple):
@@ -415,6 +502,10 @@ _RECORDING = re.compile(
     r".+\.(wav|flac|mp3|ogg|oga|opus|m4a|aac|wma|aiff?|amr|mp4|m4v|mov|mkv|webm|avi|mpe?g)",
     re.IGNORECASE,
 )
+
+
+def _column(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", title.casefold()).strip("_")
 
 
 def table_of(source: Source, name: str) -> SoundTable:
@@ -452,7 +543,7 @@ def table_of(source: Source, name: str) -> SoundTable:
             raise ValueError(f"{name}: line {n + 1} cannot be read: {exc}") from exc
 
     titles = [title.strip() for title in next(cells_of([first.lstrip("# ")]), [])]
-    names = [re.sub(r"[^a-z0-9]+", "_", title.casefold()).strip("_") for title in titles]
+    names = [_column(title) for title in titles]
     return SoundTable(dict(zip(names, titles, strict=True)), rows())
 
 
@@ -478,7 +569,22 @@ _SOUNDS = (
     *("action", "name", "type"),
 )
 _SURE = ("confidence", "score", "probability")
-_FREQUENCIES = ("low_freq_hz", "high_freq_hz", "low_freq", "high_freq")
+_LOWEST, _HIGHEST = ("low_freq_hz", "low_freq"), ("high_freq_hz", "high_freq")
+# Columns of Raven that say nothing about the sound itself, and its measurements.
+_OF_RAVEN = {"selection", "view", "channel", "begin_file", "end_file", "begin_path", "end_path"}
+_MEASURED = re.compile(r"\((s|k?Hz|dB.*|u.*|samples?|%|bits)\)$", re.IGNORECASE)
+_READ_AS = {*_STARTS, *_ENDS, *_LENGTHS, *_SURE, *_LOWEST, *_HIGHEST, *_OF_RAVEN}
+_READ_AS |= {*FILE_COLUMNS, *TEXT_COLUMNS, *("event_label", "label", "class", "file_offset_s")}
+
+
+_MORE = " of the sound"
+
+
+def _free_title(name: str) -> str:
+    """Return a title for the column of an attribute that no reader takes for something else."""
+    return f"{name}{_MORE}" if _column(name) in _READ_AS or _MEASURED.search(name) else name
+
+
 # Raven and BirdNET call a table like its recording, and add this.
 _OF_PROGRAM = re.compile(r"\.(Table\.\d+\.selections|BirdNET\..+)$", re.IGNORECASE)
 _WHISPER_TABLE = ["start", "end", "text"]
@@ -516,8 +622,21 @@ class _Moments:
         if not (sound or text or "speaker" in table.titles or "begin_time_s" in table.titles):
             self._source.warn("Left out {n tables} with times and without a class or a transcript")
             return True
-        used = {file, sound, text, sure, start, end, length, "file_offset_s", *_FREQUENCIES}
+        if sure and not re.match(r"[\d.]", first[1].get(sure, "") or "0"):
+            sure = None  # how sure a person was, in words
+        low, high = table.first_of(_LOWEST), table.first_of(_HIGHEST)
+        # BirdNET writes the band that it listens to, which is the same for every sound.
+        is_of_birdnet = "species_code" in table.titles
+        used = {file, sound, text, sure, start, end, length, "file_offset_s", low, high}
         used |= {"folder"} if file == "in_file" else {"speaker"} if not sound else set()
+        described = {"scientific_name"} - {sound}
+        if "begin_time_s" in table.titles and not is_of_birdnet:
+            described |= {
+                name
+                for name, title in table.titles.items()
+                if name not in used | _OF_RAVEN and not _MEASURED.search(title)
+            }
+        used |= described
         self._ignored.update((title, None) for n, title in table.titles.items() if n not in used)
         # Excel writes 0,5 where it separates columns with a semicolon.
         for n, row in chain([first], table.rows):
@@ -548,10 +667,9 @@ class _Moments:
             unnamed = _UNNAMED if text else _SOUND
             called = given[sound] or (not sound and row.get("speaker")) or unnamed
             attributes = {
-                table.titles[k]: float(row[k])
-                for k in _FREQUENCIES
-                if re.fullmatch(r"\d+(\.\d+)?", row.get(k, ""))
+                table.titles[k].removesuffix(_MORE): row[k] for k in described if row.get(k)
             }
+            band = None if is_of_birdnet else _band(row.get(low or ""), row.get(high or ""))
             for one in called.split(",") if sound == "positive_labels" else [called]:
                 class_name = self._ids.get(one.strip(), one.strip())
                 if re.match(r"/[mtg]/", class_name):
@@ -559,13 +677,13 @@ class _Moments:
                         "Left {n labels} with an id such as /m/09x0r for a class. Add "
                         "class_labels_indices.csv of AudioSet, which has their names"
                     )
-                same = (key, class_name, begins, ends, said)
+                same = (key, class_name, begins, ends, said, band)
                 if same in self._seen:  # Raven has a row for each view, BirdNET several tables
                     self._source.warn("Took {n sounds} once that the file has several times")
                     continue
                 self._seen.add(same)
                 add_segment(
-                    item, self._source, class_name, begins, ends, said, confidence, attributes
+                    item, self._source, class_name, begins, ends, said, confidence, attributes, band
                 )
         return True
 
@@ -585,6 +703,15 @@ def _seconds(text: str) -> float:
     if not re.fullmatch(r"[+-]?(\d{1,12}([.,]\d*)?|[.,]\d+)(e-?\d)?", text, re.IGNORECASE):
         raise ValueError(f"{text!r} is not a number of seconds")
     return float(text.replace(",", "."))
+
+
+def _band(low: str | None, high: str | None) -> tuple[float, float] | None:
+    """Return the lowest and highest frequency of a sound in hertz, where a table has them."""
+    try:
+        found = _seconds(low or ""), _seconds(high or "")
+    except ValueError:
+        return None
+    return found if 0 <= found[0] < found[1] else None
 
 
 def _names_of_audioset(source: Source) -> dict[str, str]:
@@ -621,6 +748,7 @@ def _read_sound_events(source: Source) -> Iterator[ImportItem]:
 def _read_plain_sounds(source: Source, name: str, items: dict[str, ImportItem]) -> None:
     """Read a table with tabs whose columns have no names."""
     order = [0, 1, 2, 3]
+    found: list[tuple[str, str, float, float, tuple[float, float] | None]] = []
     for n, line in enumerate(source.lines(name), 1):
         cells = [cell.strip() for cell in line.rstrip("\r\n").split("\t")]
         if n == 1 and len(cells) > 4 and not re.match(r"[\d.]", cells[1]):
@@ -630,8 +758,9 @@ def _read_plain_sounds(source: Source, name: str, items: dict[str, ImportItem]) 
         if _ONLY_A_RECORDING.fullmatch(line):  # one without a sound, in DCASE 2017
             items.setdefault(cells[0], ImportItem(cells[0], []))
             continue
-        if cells[0] == "\\":  # the frequencies of the label above, in Audacity
-            source.warn("Left out: the frequencies of a sound")
+        if cells[0] == "\\" and len(cells) > 2:  # frequencies of the label above, in Audacity
+            if found:
+                found[-1] = (*found[-1][:4], _band(cells[1], cells[2]))
             continue
         if len(cells) <= 3 and order == [0, 1, 2, 3]:
             cells = [name.rpartition(".")[0], *cells]
@@ -641,8 +770,10 @@ def _read_plain_sounds(source: Source, name: str, items: dict[str, ImportItem]) 
             times = float(start), float(end)
         except ValueError as exc:
             raise ValueError(f"{name}: line {n} is not a sound with a start and an end") from exc
-        item = items.setdefault(file, ImportItem(file, []))
-        add_segment(item, source, sound or _SOUND, *times)
+        items.setdefault(file, ImportItem(file, []))
+        found.append((file, sound or _SOUND, *times, None))
+    for file, sound, begins, ends, band in found:
+        add_segment(items[file], source, sound, begins, ends, band=band)
 
 
 # --- NeMo --------------------------------------------------------------------------------
@@ -1449,10 +1580,18 @@ _offer(
     "sound_events",
     "Sound events (table)",
     "A row for each sound with file, onset, offset and event_label, as in DESED and the DCASE "
-    "challenge. Tables of Raven, BirdNET, AudioSet and Kinetics and label files of Audacity can be "
-    "imported too.",
+    "challenge, and its frequencies. Tables of Raven, BirdNET, AudioSet and Kinetics and label "
+    "files of Audacity can be imported too.",
     _SoundEvents,
     _read_sound_events,
+)
+_offer(
+    "raven",
+    "Raven selection tables",
+    "A table for each recording with the time, the lowest and the highest frequency of each sound, "
+    "its class and its attributes. Raven opens it beside the recording. Such tables are imported "
+    "as sound events.",
+    _Raven,
 )
 _offer(
     "nemo",

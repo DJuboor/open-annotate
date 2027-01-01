@@ -1,0 +1,42 @@
+id: animal-calls
+name: Animal calls
+description: >-
+  Boxes in time and frequency around calls on the spectrogram, as in Raven, with the species, the
+  kind of call, how clear it is and whether others are heard over it. Once you know which species
+  occur, make each of them a class: that is faster than writing their names.
+modality: audio
+label_schema:
+  classes:
+    - id: bird
+      name: Bird
+      color: "#0072B2"
+      kinds: [segment]
+      bands: true
+      description: >-
+        One box for each song or call, from its lowest to its highest tone. Notes less than a second
+        apart belong together.
+      attributes: &call
+        - {id: species, name: Species, type: text}
+        - id: kind
+          name: Kind of call
+          type: select
+          options:
+            - {id: song, name: Song}
+            - {id: call, name: Call}
+            - {id: alarm, name: Alarm}
+            - {id: echolocation, name: Echolocation}
+            - {id: feeding, name: Feeding buzz}
+            - {id: drumming, name: Drumming}
+        - id: quality
+          name: Quality
+          type: select
+          options:
+            - {id: clear, name: Clear}
+            - {id: faint, name: Faint}
+            - {id: hardly_audible, name: Hardly audible}
+        - {id: overlap, name: Other sounds over it, type: boolean, default: false}
+    - {id: bat, name: Bat, color: "#D55E00", kinds: [segment], bands: true, description: "One box for each pulse, or one for a feeding buzz.", attributes: *call}
+    - {id: frog, name: Frog or toad, color: "#009E73", kinds: [segment], bands: true, attributes: *call}
+    - {id: insect, name: Insect, color: "#F0E442", kinds: [segment], bands: true, attributes: *call}
+    - {id: mammal, name: Other mammal, color: "#CC79A7", kinds: [segment], bands: true, attributes: *call}
+    - {id: unknown, name: Unknown animal, color: "#56B4E9", kinds: [segment], bands: true, attributes: *call}

@@ -51,6 +51,7 @@ EXPECTED = {
     "translation-mqm",
     "speech-transcription",
     "sound-events",
+    "animal-calls",
     "driving-3d",
     "lesion-diameters",
     "organs-and-lesions",

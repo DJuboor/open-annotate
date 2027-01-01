@@ -17,6 +17,7 @@ from openannotate_server import (
     conversations,
     likely,
     reading,
+    sounds,
     suggestions,
     talking,
     work,
@@ -29,6 +30,7 @@ from openannotate_server.events import record
 from openannotate_server.ground import ground_of, microns_of
 from openannotate_server.items import preview_of, thumb_url, view_url, with_links
 from openannotate_server.labels import Kind, LabelSchema, Modality, Slug, reason, title_of
+from openannotate_server.media.files import Unreachable, Unreadable
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -1065,6 +1067,67 @@ async def open_task(
     if assignment and not is_open and not asked_for and grant.can(P.PROJECT_READ):
         assignment = None  # finished work is shown together with everybody else's
     return await _workspace(db, grant, task.id, assignment)
+
+
+@router.get(
+    "/tasks/{task_id}/sound",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "Little-endian 16-bit numbers. X-Sample-Rate says how many of them are "
+            "a second, and X-Loudest which amplitude 32767 stands for, where 1 is full volume",
+            "content": {"application/octet-stream": {}},
+        }
+    },
+)
+async def read_sound(
+    grant: Annotated[Grant[Task], allow(Task, P.MEMBER)],
+    db: Db,
+    start: Annotated[int, Query(ge=0, description="The first sample")] = 0,
+    length: Annotated[int, Query(ge=1, le=sounds.MOST_SAMPLES, description="Of a piece")] = 1,
+    count: Annotated[int, Query(ge=1, le=10_000, description="How many pieces")] = 1,
+    every: Annotated[int, Query(ge=0, description="Samples between two starts of pieces")] = 0,
+    channel: Annotated[int | None, Query(ge=0, description="Without it, all together")] = None,
+) -> Response:
+    """Return samples of a recording at the rate of its file, as a spectrogram needs them."""
+    if count > 1 and every < length:
+        raise Problem(422, "invalid", "every must be at least length, so that no pieces overlap")
+    if count * length > sounds.MOST_SAMPLES or count * every > sounds.LONGEST_SPAN:
+        raise Problem(422, "too_long", "Ask for a shorter part of the recording")
+    if not grant.can(P.PROJECT_READ):
+        stages = (Stage.ANNOTATE, Stage.REVIEW)
+        own = [await work.own_assignment(db, grant.row.id, grant.user.id, s) for s in stages]
+        if not any(own):
+            raise Problem(404, "not_found", "Task not found")
+    query = (
+        select(Item, StorageConnection)
+        .join(Dataset, Dataset.id == Item.dataset_id)
+        .outerjoin(StorageConnection, StorageConnection.id == Dataset.connection_id)
+        .where(Item.id == grant.row.item_id)
+    )
+    item, connection = (await db.execute(query)).one()
+    if item.modality != Modality.AUDIO:
+        raise Problem(422, "not_a_recording", "This is not a recording of sound")
+    db.expunge_all()
+    await db.close()  # a slow file must not hold a database connection
+    try:
+        found = await sounds.sound_in(
+            item,
+            connection,
+            start=start,
+            length=length,
+            count=count,
+            every=every,
+            channel=channel,
+        )
+    except (Unreadable, Unreachable) as exc:
+        raise Problem(409, "not_readable", str(exc)) from exc
+    headers = {
+        "X-Sample-Rate": str(found.rate),
+        "X-Loudest": repr(found.loudest),
+        "Cache-Control": "private, max-age=3600",
+    }
+    return Response(found.samples, headers=headers, media_type="application/octet-stream")
 
 
 @router.get("/tasks/{task_id}/likely")

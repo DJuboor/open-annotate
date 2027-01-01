@@ -411,6 +411,8 @@ class Comparer:
         one = marked[0]
         if one.shape.kind != Kind.SEGMENT or one.shape.family == "moment":
             return False
+        if any("low_hz" in m.shape.data for m in marked):
+            return False  # boxes in time and frequency are objects, whatever is written about them
         # Beside the stages of a night, an apnea is a thing that has a beginning and an end.
         if self.parts:
             return one.class_id in self.parts

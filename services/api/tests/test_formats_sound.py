@@ -329,13 +329,13 @@ def test_tables_of_moments_are_read_by_the_names_of_their_columns(content, wante
 
 
 def test_tables_of_raven_keep_frequencies():
-    """Given a row for each view, a selection comes once, with its frequencies as attributes.
+    """Given a row for each view, a selection comes once, with its frequencies.
 
     In a table about several files, the offset says where in its file a sound is.
     """
     [item], warnings = read("sound_events", RAVEN, "dawn.Table.1.selections.txt")
     assert (item.key, segments(item.labels)) == ("dawn", [("Robin", 500, 1250, None)])
-    assert item.labels[0].attributes == {"Low Freq (Hz)": 800.0, "High Freq (Hz)": 2400.5}
+    assert (item.labels[0].data["low_hz"], item.labels[0].data["high_hz"]) == (800, 2400.5)
     assert warnings == {
         "Took {n sounds} once that the file has several times": 1,
         "Ignored columns that are not known here: Selection, View, Channel": 1,
