@@ -237,8 +237,8 @@ class ProjectModel(Out):
         "several of them, such as the left and the right kidney"
     )
     takes_words: bool = Field(
-        description="It finds things in pictures by words, so they can be tried here. See "
-        "GET /projects/{project_id}/words/pictures"
+        description="It finds things by words, so they can be tried here. See "
+        "GET /projects/{project_id}/words/pictures, and /words/texts for texts and chats"
     )
     looks_a_second: int | None = Field(
         description="How many frames of each second of a video it looks at to find objects, before "
@@ -693,7 +693,7 @@ def _in_project(
         learns=bool(model.config.get("learns")) and bool(does),
         knows=list(assist.own_classes(model, modality).values()),
         names=assist.known_to(model, modality, project, schema),
-        takes_words=project.modality == Modality.IMAGE and words.can_be_asked(model),
+        takes_words=words.can_be_asked(model, modality) and words.can_be_tried(project, schema),
         looks_a_second=looks,
     )
 

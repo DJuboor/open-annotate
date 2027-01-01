@@ -1,4 +1,4 @@
-"""Words for models: trying them on some pictures of a project, and keeping them. See words.py."""
+"""Words for models: trying them on some items of a project, and keeping them. See words.py."""
 
 import uuid
 from datetime import datetime
@@ -9,7 +9,7 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import assist, conversations, net, suggestions, words
+from openannotate_server import assist, conversations, llm, net, suggestions, words, work
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.api.assist import open_item
 from openannotate_server.db import get_db
@@ -17,7 +17,7 @@ from openannotate_server.errors import Problem
 from openannotate_server.events import record
 from openannotate_server.finding import finder
 from openannotate_server.items import thumb_url, view_url
-from openannotate_server.labels import MOST_WORDS, Modality, Slug, Title, Words
+from openannotate_server.labels import MOST_WORDS, Modality, Slug, Span, Title, Words
 from openannotate_server.models import Dataset, Job, JobState, Project, StorageConnection, Task
 from openannotate_server.schemas import In, Limits, Out
 
@@ -34,6 +34,42 @@ class MarkedOut(Out):
     is_crowd: bool = Field(
         description="Many that nobody separated: what is found there is not wrong"
     )
+
+
+class MarkedWords(Out):
+    """Words that people marked in a text."""
+
+    class_id: str
+    span: Span
+
+
+class PartToTry(Out):
+    """One of the texts of an item, which a model reads by itself."""
+
+    target: str | None = Field(description="What labels in it have as target. null in a text")
+    name: str | None = Field(description="Who wrote it, or what a document is called")
+    text: str
+
+
+class TextToTry(Out):
+    """A text or a chat of the project, and what people marked in it."""
+
+    task_id: uuid.UUID
+    item_key: str
+    parts: list[PartToTry]
+    is_finished: bool = Field(description="People finished it without seeing suggestions")
+    marked: list[MarkedWords]
+    unsure: list[str] = Field(
+        description="Classes of which there can be more than people marked, so that what else is "
+        "found is neither right nor wrong"
+    )
+
+
+class TextsToTry(Out):
+    """The texts to try words on, those that people finished first."""
+
+    texts: list[TextToTry]
+    lowest: float = Field(description="How sure a model has to be of what is returned here")
 
 
 class PictureToTry(Out):
@@ -61,22 +97,29 @@ class PicturesToTry(Out):
 
 
 class AskIn(In):
-    """Which words to look for in one picture."""
+    """Which words to look for in one item."""
 
     model_connection_id: uuid.UUID
     words: list[Words] = Field(min_length=1, max_length=40)
+    class_ids: list[str] = Field(
+        [],
+        max_length=40,
+        description="The classes that the words stand for, in the same order. Some models also"
+        " read what the label schema says about them, as in a run",
+    )
 
 
 class FoundOut(Out):
     """Something a model found."""
 
     n: int = Field(description="Which of the words it was found for, counted from 0")
-    box: words.Box = Field(description="x, y, width and height, in pixels")
+    box: words.Box | None = Field(description="x, y, width and height, in pixels of a picture")
+    span: Span | None = Field(description="Where it stands in a text or a chat")
     confidence: float
 
 
 class AskOut(Out):
-    """What a model found for some words in one picture."""
+    """What a model found for some words in one item."""
 
     found: list[FoundOut]
     unknown: list[int] = Field(
@@ -88,7 +131,10 @@ class ClassWordsIn(In):
     """What models look for to find a class."""
 
     class_id: Slug
-    name: Title | None = Field(None, description="To add a class that is not there, with boxes")
+    name: Title | None = Field(
+        None,
+        description="To add a class that is not there, for boxes, or for words in texts",
+    )
     words: list[Words] = Field(
         max_length=MOST_WORDS, description="Empty to look for the name of the class"
     )
@@ -123,10 +169,14 @@ class RunOut(Out):
     labels: int | None
 
 
-def _need_pictures(project: Project) -> None:
+_TEXTS = (Modality.TEXT, Modality.CHAT)
+
+
+def _need(project: Project, *modalities: Modality) -> None:
     conversations.refuse_in_talk(project)
-    if project.modality != Modality.IMAGE:
-        raise Problem(422, "not_pictures", "Words can be tried in projects with pictures")
+    if project.modality not in modalities:
+        why = "Words can be tried in projects with pictures, texts or chats"
+        raise Problem(422, "wrong_modality", why)
 
 
 @router.get("/projects/{project_id}/words/pictures")
@@ -137,8 +187,8 @@ async def list_pictures_to_try(
 
     Ask for what a model finds in each of them with POST /tasks/{task_id}/words.
     """
-    _need_pictures(grant.row)
-    shown = await words.pictures(db, grant.row)
+    _need(grant.row, Modality.IMAGE)
+    shown = await words.items_to_try(db, grant.row)
     datasets = {s.item.dataset_id for s in shown}
     buckets = select(Dataset.id, StorageConnection).outerjoin(
         StorageConnection, StorageConnection.id == Dataset.connection_id
@@ -155,10 +205,45 @@ async def list_pictures_to_try(
                 thumb_url=await thumb_url(s.item),
                 url=await view_url(s.item, connections[s.item.dataset_id]),
                 is_finished=s.is_finished,
-                marked=[MarkedOut(class_id=c, box=b, is_crowd=crowd) for c, b, crowd in s.marked],
+                marked=[
+                    MarkedOut(class_id=c, box=place, is_crowd=crowd)
+                    for c, place, crowd in s.marked
+                    if not isinstance(place, Span)
+                ],
                 unsure=sorted(s.unsure),
             )
             for s in shown
+        ],
+    )
+
+
+@router.get("/projects/{project_id}/words/texts")
+async def list_texts_to_try(
+    grant: Annotated[Grant[Project], allow(Project, P.PROJECT_MANAGE)], db: Db
+) -> TextsToTry:
+    """Return 50 texts or chats to try words on, always the same, as for pictures above."""
+    _need(grant.row, *_TEXTS)
+    return TextsToTry(
+        lowest=words.LOWEST,
+        texts=[
+            TextToTry(
+                task_id=s.task_id,
+                item_key=s.item.key,
+                parts=[
+                    PartToTry(target=target, name=name, text=text)
+                    for target, name, text in llm.texts_of(
+                        Modality(s.item.modality), s.item.content or {}
+                    )
+                ],
+                is_finished=s.is_finished,
+                marked=[
+                    MarkedWords(class_id=c, span=place)
+                    for c, place, _ in s.marked
+                    if isinstance(place, Span)
+                ],
+                unsure=sorted(s.unsure),
+            )
+            for s in await words.items_to_try(db, grant.row)
         ],
     )
 
@@ -167,20 +252,22 @@ async def list_pictures_to_try(
 async def try_words(
     body: AskIn, grant: Annotated[Grant[Task], allow(Task, P.PROJECT_MANAGE)], db: Db
 ) -> AskOut:
-    """Look for words in the picture of a task. Nothing is saved.
+    """Look for words in the item of a task. Nothing is saved.
 
     The words are asked together, and what else is asked for changes how sure a model is. To see
     what a run would find, give one wording of each class, in the order of the label schema. For a
     second wording of a class ask again, with it in place of the first one.
     """
     assert grant.project is not None
-    _need_pictures(grant.project)
+    _need(grant.project, Modality.IMAGE, *_TEXTS)
+    schema = (await work.checker_for(db, grant.project)).schema
+    said = {c.id: c.description for c in schema.classes}
     item, connection = await open_item(grant, db)
     model = await assist.model_of(db, body.model_connection_id)
     if model is None or model.org_id not in (None, grant.org_id):
         raise Problem(404, "not_found", "Model not found")
-    if not words.can_be_asked(model):
-        why = f"{model.name} does not find things in pictures by words that you type"
+    if not words.can_be_asked(model, Modality(item.modality)):
+        why = f"{model.name} does not find things in this {item.modality} by words that you type"
         raise Problem(422, "model_cannot_help", why)
     unknown = [
         n for n, name in enumerate(body.words) if model.id == finder.ID and not finder.knows(name)
@@ -188,11 +275,22 @@ async def try_words(
     await db.close()  # a slow model must not hold a database connection
     try:
         async with net.client(seconds=assist.WAIT_FOR_PERSON) as http:
-            found = await words.find(http, model, item, connection, body.words)
+            found = await words.find(
+                http, model, item, connection, body.words, [said.get(i) for i in body.class_ids]
+            )
     except assist.ModelError as exc:
         raise Problem(502, "model_failed", f"{model.name}: {exc}") from exc
     return AskOut(
-        found=[FoundOut(n=n, box=box, confidence=sure) for n, box, sure in found], unknown=unknown
+        found=[
+            FoundOut(
+                n=n,
+                box=None if isinstance(place, Span) else place,
+                span=place if isinstance(place, Span) else None,
+                confidence=sure,
+            )
+            for n, place, sure in found
+        ],
+        unknown=unknown,
     )
 
 
@@ -207,7 +305,7 @@ async def keep_words(
     asks a model: in runs, and in the editor.
     """
     project = grant.row
-    _need_pictures(project)
+    _need(project, Modality.IMAGE, *_TEXTS)
     model = await assist.model_of(db, body.model_connection_id)
     if model is None or model.org_id not in (None, grant.org_id):
         raise Problem(404, "not_found", "Model not found")

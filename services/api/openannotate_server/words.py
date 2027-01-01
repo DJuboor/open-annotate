@@ -1,17 +1,21 @@
-"""Words for models: trying them on a few pictures of a project, and keeping those that work.
+"""Words for models: trying them on a few items of a project, and keeping those that work.
+
+The items are pictures, or texts and chats, where a model finds names.
 
 A class can have several wordings that models look for, see labels.ObjectClass.words, and for each
-model a limit, how sure it has to be, see schemas.Workflow.limits. People try them on some pictures
-and see what each wording finds. A model is asked once about a picture, with a low limit, so that
+model a limit, how sure it has to be, see schemas.Workflow.limits. People try them on some items
+and see what each wording finds. A model is asked once about an item, with a low limit, so that
 the page can show at once what another limit would change.
 
-Here boxes are enough, also for classes with outlines: they come sooner, and say what was found.
+In pictures boxes are enough, also for classes with outlines: they come sooner, and say what was
+found.
 """
 
 import uuid
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from typing import Any
 
 import httpx
@@ -31,6 +35,7 @@ from openannotate_server.labels import (
     Kind,
     LabelSchema,
     Modality,
+    Span,
     class_lists,
     is_crowd,
     problems_in,
@@ -56,45 +61,72 @@ from openannotate_server.protocol import (
 )
 from openannotate_server.tasklist import TaskFilter, shuffled
 
-PICTURES = 50
+ITEMS = 50
 # How sure a model has to be here at least. Below that, nearly everything is wrong.
 LOWEST = 0.1
 _AREAS = (Kind.BBOX, Kind.POLYGON, Kind.MASK)
 
 Box = tuple[float, float, float, float]  # x, y, width, height
+Place = Box | Span
 
 
-def can_be_asked(model: ModelConnection) -> bool:
-    """Return whether a model finds things in pictures by whatever words somebody types."""
-    return model.id == finder.ID or (
-        model.kind == "http"
+def can_be_asked(model: ModelConnection, modality: Modality) -> bool:
+    """Return whether a model finds things in such items by whatever words somebody types."""
+    if model.id == finder.ID:
+        return modality == Modality.IMAGE
+    return (
+        modality in (Modality.IMAGE, Modality.TEXT, Modality.CHAT)
+        and model.kind == "http"
         and any(
-            c.task == "detect" and Modality.IMAGE in c.modalities and not c.classes
+            c.task == "detect" and modality in c.modalities and not c.classes
             for c in assist.capabilities_of(model)
         )
     )
 
 
+def can_be_tried(project: Project, schema: LabelSchema) -> bool:
+    """Return whether there is something to look for. Many texts and chats only have questions."""
+    if project.modality == Modality.IMAGE:
+        return True
+    has_names = any(Kind.SPAN in c.kinds for c in schema.classes)
+    return not project.workflow.get("talk") and (has_names or not schema.questions)
+
+
+def _place_of(label: Annotation | PredictedLabel) -> Place | None:
+    """Return the box around a thing, or where a name stands. None for all other labels."""
+    if label.kind == Kind.SPAN:
+        return Span.model_validate(label.data)
+    if label.kind not in _AREAS:
+        return None
+    x0, y0, x1, y1 = bounds_of(label.kind, label.data)
+    return x0, y0, x1 - x0, y1 - y0
+
+
+def marked_with(modality: str) -> Kind:
+    """Return what things are marked with while somebody tries words."""
+    return Kind.BBOX if modality == Modality.IMAGE else Kind.SPAN
+
+
 @dataclass
 class Shown:
-    """A picture to try words on, and what people marked in it."""
+    """An item to try words on, and what people marked in it."""
 
     task_id: uuid.UUID
     item: Item
     is_finished: bool
-    marked: list[tuple[str, Box, bool]] = field(default_factory=list)  # class, where, is a crowd
-    # Classes of which there can be more in the picture than people marked.
+    marked: list[tuple[str, Place, bool]] = field(default_factory=list)  # class, where, is a crowd
+    # Classes of which there can be more in the item than people marked.
     unsure: set[str] = field(default_factory=set)
 
 
-async def pictures(db: AsyncSession, project: Project) -> list[Shown]:
-    """Return the pictures to try words on: those that people finished, and then any others.
+async def items_to_try(db: AsyncSession, project: Project) -> list[Shown]:
+    """Return the items to try words on: those that people finished, and then any others.
 
     They are chosen by chance, and always the same.
     """
     finished = suggestions.finished_tasks(project.id, TaskFilter())
-    found = [Shown(t.id, item, True) for t, item in await _some(db, finished, PICTURES)]
-    left = PICTURES - len(found)
+    found = [Shown(t.id, item, True) for t, item in await _some(db, finished, ITEMS)]
+    left = ITEMS - len(found)
     others = [
         Task.project_id == project.id,
         Task.state != TaskState.SKIPPED,
@@ -115,7 +147,7 @@ async def _some(
 
 
 async def _add_marks(db: AsyncSession, project: Project, finished: Sequence[Shown]) -> None:
-    """Read what people marked in finished pictures."""
+    """Read what people marked in finished items."""
     schema = (await work.checker_for(db, project)).schema
     lists = class_lists(schema)
     finals = select(Task.final_assignment_id).where(Task.id.in_([s.task_id for s in finished]))
@@ -127,9 +159,7 @@ async def _add_marks(db: AsyncSession, project: Project, finished: Sequence[Show
     for shown in finished:
         said = labels[shown.task_id]
         for label in said:
-            if label.kind in _AREAS:
-                x0, y0, x1, y1 = bounds_of(label.kind, label.data)
-                place = (x0, y0, x1 - x0, y1 - y0)
+            if (place := _place_of(label)) is not None:
                 shown.marked.append((label.class_id, place, is_crowd(label.attributes)))
         chosen = {
             question: {
@@ -153,8 +183,17 @@ async def find(
     item: Item,
     connection: StorageConnection | None,
     words: Sequence[str],
-) -> list[tuple[int, Box, float]]:
-    """Return what a model finds in a picture: under which of the words, where, and how sure it is.
+    descriptions: Sequence[str | None] = (),
+) -> list[tuple[int, Place, float]]:
+    """Return what a model finds in an item: under which of the words, where, and how sure it is.
+
+    Args:
+        http: The client to ask with.
+        model: The model.
+        item: Where to look.
+        connection: Where the files of the item are, when they are elsewhere.
+        words: What to look for.
+        descriptions: What the label schema says about the class of each word, as a run tells it.
 
     Raises:
         ModelError: If it gave no usable answer.
@@ -173,7 +212,10 @@ async def find(
             task="detect",
             item=await assist.item_ref(item, connection, model.url),
             classes=[
-                ClassHint(id=str(n), name=name, kinds=[Kind.BBOX]) for n, name in enumerate(words)
+                ClassHint(
+                    id=str(n), name=name, description=about, kinds=[marked_with(item.modality)]
+                )
+                for n, (name, about) in enumerate(zip_longest(words, descriptions[: len(words)]))
             ],
             min_confidence=LOWEST,
         )
@@ -185,10 +227,9 @@ async def find(
     found = []
     for label in labels:
         known = label.class_id.isdecimal() and int(label.class_id) < len(words)
-        if known and label.kind in _AREAS:
-            x0, y0, x1, y1 = bounds_of(label.kind, label.data)
+        if known and (place := _place_of(label)) is not None:
             sure = 1.0 if label.confidence is None else label.confidence
-            found.append((int(label.class_id), (x0, y0, x1 - x0, y1 - y0), sure))
+            found.append((int(label.class_id), place, sure))
     return found
 
 
@@ -237,8 +278,9 @@ async def keep(
     before = LabelSchema.model_validate(now.label_schema).model_dump(mode="json")
     wanted = {c.class_id: c for c in chosen}
     known = {c["id"] for c in before["classes"]}
+    kind = marked_with(project.modality)
     added = [
-        {"id": c.class_id, "name": c.name, "kinds": [Kind.BBOX], "words": list(c.words)}
+        {"id": c.class_id, "name": c.name, "kinds": [kind], "words": list(c.words)}
         for c in chosen
         if c.class_id not in known
     ]

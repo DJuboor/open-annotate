@@ -247,6 +247,27 @@ def _parts(
     }
 
 
+def texts_of(
+    modality: Modality, content: dict[str, Any]
+) -> list[tuple[str | None, str | None, str]]:
+    """Return the texts of an item, which labels can point into, with their targets.
+
+    In between is who wrote each of a chat, or what a document is called. Nothing says which model
+    an answer is from.
+    """
+    found = []
+    for target, text in _parts(modality, content, names_of(content)).values():
+        group, _, which = (target or "").partition("/")
+        name = None
+        if group == "messages":
+            message = content["messages"][int(which)]
+            name = message.get("name") or message["role"]
+        elif group == "context":
+            name = content["context"][int(which)].get("title")
+        found.append((target, name, text))
+    return found
+
+
 def _describe_questions(questions: Sequence[Question], about: dict[str, list[str]]) -> str:
     lines = ["# Questions"]
     for q in questions:

@@ -1,4 +1,6 @@
-"""Words for models: trying them on pictures of a project, and keeping them with its classes."""
+"""Words for models: trying them on items of a project, and keeping them with its classes."""
+
+import uuid
 
 from sqlalchemy import select
 
@@ -65,8 +67,8 @@ async def test_a_model_is_asked_for_typed_words(world: World):
         body = {"model_connection_id": model["id"], "words": ["bus", "van"]}
         answer = await owner.post(f"/tasks/{task_id}/words", body)
     assert answer["found"] == [
-        {"n": 1, "box": [1, 2, 30, 40], "confidence": 0.9},
-        {"n": 1, "box": [50, 2, 30, 40], "confidence": 0.15},
+        {"n": 1, "box": [1, 2, 30, 40], "span": None, "confidence": 0.9},
+        {"n": 1, "box": [50, 2, 30, 40], "span": None, "confidence": 0.15},
     ]
     assert answer["unknown"] == [] and await owner.get(f"/tasks/{task_id}/labels") == []
 
@@ -140,3 +142,95 @@ async def test_words_travel_with_a_label_schema(world: World):
     body = {"name": "Copied", "label_schema": {"classes": [car]}}
     made = await owner.post(f"/orgs/{world.org.id}/ontologies", body, expect=201)
     assert made["draft"]["classes"][0]["words"] == ["van"]
+
+
+NAMES = {
+    "task": "detect",
+    "modalities": ["text", "chat"],
+    "kinds": ["span"],
+    "interactive": True,
+    "model": "names",
+}
+WHO = "People by name, without their titles."
+PEOPLE = {"classes": [{"id": "person", "name": "Person", "kinds": ["span"], "description": WHO}]}
+
+
+def reader_of(names, asked):
+    """A model server that finds each name where it stands first, in all texts of an item."""
+
+    async def answer(call):
+        if call.path == "/capabilities":
+            return 200, {"protocol": 1, "capabilities": [NAMES]}
+        asked.append(call.json)
+        content, labels = call.json["item"]["content"], []
+        texts = {f"messages/{n}": m["content"] for n, m in enumerate(content.get("messages", []))}
+        for target, text in (texts or {None: content.get("text")}).items():
+            for c in call.json["classes"]:
+                name, sure = names.get(c["name"], ("?", 0))
+                if name in text:
+                    data = {"start": text.index(name), "end": text.index(name) + len(name)}
+                    data |= {"target": target} if target else {}
+                    found = {"class_id": c["id"], "kind": "span", "data": data}
+                    labels.append(found | {"confidence": sure})
+        return 200, {"labels": labels}
+
+    return serve(answer)
+
+
+async def test_words_are_tried_on_texts(world: World):
+    """Given a finished text with an emoji, what people marked and what a model finds fit it."""
+    owner = await world.person()
+    texts = [{"text": "😀 Zo\u00eb met Ada."}, {"text": "Nobody."}]
+    project = await world.project(owner, contents=texts, schema=PEOPLE, review_percent=0)
+    task = (await owner.post(f"/projects/{project.id}/next", {}))["task"]
+    place = {"start": 2, "end": 5, "target": None}
+    zoe = {"id": str(uuid.uuid4()), "class_id": "person", "kind": "span", "data": place}
+    await owner.post(f"/tasks/{task['id']}/submit", {"base_version": 0, "upserts": [zoe]})
+
+    shown = (await owner.get(f"/projects/{project.id}/words/texts"))["texts"]
+    assert [one["is_finished"] for one in shown] == [True, False]
+    assert shown[0]["parts"] == [{"target": None, "name": None, "text": texts[0]["text"]}]
+    assert shown[0]["marked"] == [{"class_id": "person", "span": place}]
+    refused = await owner.get(f"/projects/{project.id}/words/pictures", expect=422)
+    assert refused["code"] == "wrong_modality"
+
+    asked = []
+    async with reader_of({"Human": ("Ada", 0.8)}, asked) as url:
+        model = await _connect(owner, world, url)
+        body = {"model_connection_id": model["id"], "words": ["Person", "Human"]}
+        body["class_ids"] = ["person", "person"]
+        answer = await owner.post(f"/tasks/{shown[0]['task_id']}/words", body)
+        known = (await owner.get(f"/projects/{project.id}/models"))["models"]
+        mine = {"model_connection_id": model["id"], "limits": {}}
+        new = {"class_id": "place", "name": "Place", "words": ["City"]}
+        await owner.put(f"/projects/{project.id}/words", mine | {"classes": [new]}, expect=204)
+    found = {"n": 1, "box": None, "span": {"start": 10, "end": 13, "target": None}}
+    assert answer["found"] == [found | {"confidence": 0.8}]
+    assert asked[0]["classes"][0]["kinds"] == ["span"]
+    assert [c["description"] for c in asked[0]["classes"]] == [WHO, WHO]
+    assert [m["takes_words"] for m in known if m["name"] == "Fake"] == [True]
+    assert (await _schema(project.id, owner))["classes"][1]["kinds"] == ["span"]
+
+
+async def test_words_are_tried_on_chats(world: World):
+    """Given a chat, each message is a text of its own, and what is found says in which."""
+    owner = await world.person()
+    messages = [
+        {"role": "user", "content": "Who was Ada?"},
+        {"role": "assistant", "content": "Ada Lovelace wrote programs."},
+    ]
+    chat = {"messages": messages, "responses": []}
+    project = await world.project(owner, contents=[chat], schema=PEOPLE)
+    [shown] = (await owner.get(f"/projects/{project.id}/words/texts"))["texts"]
+    assert [(p["target"], p["name"]) for p in shown["parts"]] == [
+        ("messages/0", "user"),
+        ("messages/1", "assistant"),
+    ]
+    async with reader_of({"Person": ("Ada", 0.8)}, []) as url:
+        model = await _connect(owner, world, url)
+        body = {"model_connection_id": model["id"], "words": ["Person"]}
+        found = (await owner.post(f"/tasks/{shown['task_id']}/words", body))["found"]
+    assert [one["span"] for one in found] == [
+        {"start": 8, "end": 11, "target": "messages/0"},
+        {"start": 0, "end": 3, "target": "messages/1"},
+    ]
