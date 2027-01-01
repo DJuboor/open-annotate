@@ -6,6 +6,7 @@ import { markable } from "@/lib/labels";
 import { Notice } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
+import { Preparing } from "../Preparing";
 import { Classes, Compare, Inspector, ItemQuestions, Relations } from "../panels";
 import { Suggestions } from "../panels/Suggestions";
 import { needsSpeaker } from "../required";
@@ -26,6 +27,18 @@ import { VoiceLines } from "./VoiceLines";
 import { Wave } from "./wave";
 
 export default function AudioEditor() {
+  const waits = useEditor(
+    ({ workspace: { item } }) => item.state === "processing" && !item.peaks_url,
+  );
+  if (!waits) return <Editor />;
+  return (
+    <EditorFrame panel={<ItemQuestions />}>
+      <Preparing />
+    </EditorFrame>
+  );
+}
+
+function Editor() {
   const tape = useNewTape();
   const small = useSmall();
   const isMarked = !!markable(useEditor((s) => s.workspace.label_schema)).length;

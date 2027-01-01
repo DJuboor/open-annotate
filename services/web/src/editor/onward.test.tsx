@@ -5,6 +5,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, queries, type Schemas } from "@/api/client";
 import { ToastHost, TooltipProvider } from "@/ui";
+import "./audio/AudioEditor"; // at hand at once, where the page would load it first
 import { useEditor, useSession } from "./context";
 import { EditorPage, QueuePage } from "./EditorPage";
 import { EditorFrame } from "./Frame";
@@ -239,4 +240,13 @@ it("waits for a file that is being prepared", async () => {
   expect(screen.queryByText("Check your connection")).toBeNull();
   item.state = "ready";
   await screen.findByText("The recording", {}, { timeout: 4000 });
+});
+
+/** Given sound that the server still reads, nothing could be marked in it. So that waits as well. */
+it("waits for sound that is being prepared", async () => {
+  vi.stubGlobal("CSS", { escape: (id: string) => id });
+  Object.assign(add("a").start.item, { modality: "audio", state: "processing" });
+  fireEvent.click(screen.getByText("Label"));
+  await screen.findByText(/It opens by itself/);
+  expect(screen.queryByRole("application")).toBeNull();
 });
