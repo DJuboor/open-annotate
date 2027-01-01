@@ -20,6 +20,7 @@ from openannotate_ml.detect import Detector, Found
 from openannotate_ml.embed import Embedder
 from openannotate_ml.files import Files, open_image
 from openannotate_ml.first_start import Downloads, card
+from openannotate_ml.hear import AnimalListener, Listener
 from openannotate_ml.layout import Layout
 from openannotate_ml.ocr import Line, Reader, Word
 from openannotate_ml.protocol import (
@@ -33,6 +34,7 @@ from openannotate_ml.protocol import (
     PredictedLabel,
     PredictRequest,
     PredictResponse,
+    Prompt,
 )
 from openannotate_ml.reading import LocalReader, RemoteReader
 from openannotate_ml.registry import models_in_use
@@ -55,6 +57,7 @@ log = logging.getLogger("openannotate_ml")
 SHAPES = ("mask", "polygon", "bbox")
 _LONGEST_TRACK = 1000  # frames per request
 _LONG = ("transcribe", "ocr", "layout", "read")  # a recording or document can take many minutes
+_HEARS = ("animals", "hear")  # the roles that find sounds by their names
 
 # Which model does each task, and what the task takes and gives.
 TASKS: dict[str, tuple[str, list[str], list[str]]] = {
@@ -102,9 +105,11 @@ class ModelServer:
             "verbatim": VerbatimTranscriber,
             "turns": lambda runtime, folder, _: TurnFinder(runtime, folder),
             "voices": lambda runtime, folder, _: VoiceReader(runtime, folder),
+            "hear": Listener,
+            "animals": AnimalListener,
         }
         for role, loader in helpers.items():
-            if self._can_use(role):  # speech is written down without them too, less well
+            if self._can_use(role):  # without one of them, the others do what they can
                 self.runtime.register(
                     role,
                     self._models[role],
@@ -141,6 +146,7 @@ class ModelServer:
                 able.classes = pages.CLASSES
         if reader := self._other_reader():
             found = [able for able in found if able.task != "read"] + [reader]
+        found += self._can_hear()
         return found + (self.trainer.capabilities(can_outline) if self.trainer else [])
 
     def _other_reader(self) -> Capability | None:
@@ -156,6 +162,22 @@ class ModelServer:
         return Capability(
             task="read", modalities=TASKS["read"][1], kinds=TASKS["read"][2], at_once=2, **about
         )
+
+    def _can_hear(self) -> list[Capability]:
+        """Finding sounds is one thing, also with two models. Names of animals go to theirs."""
+        models = [self._models[role] for role in _HEARS if self._can_use(role)]
+        if not models:
+            return []
+        return [
+            Capability(
+                task="detect",
+                modalities=["audio"],
+                kinds=["segment"],
+                model=" and ".join(model.name for model in models),
+                license=", ".join(dict.fromkeys(model.license for model in models)),
+                at_once=2,
+            )
+        ]
 
     def _can_use(self, role: str) -> bool:
         model = self._models.get(role)
@@ -228,6 +250,8 @@ class ModelServer:
         return PredictResponse(labels=labels_of(label, kind, bitmap, score))
 
     def _detect(self, request: PredictRequest) -> PredictResponse:
+        if request.item.modality == "audio":
+            return self._hear(request)
         if request.model:
             return self._detect_as_trained(request, request.model)
         classes = request.classes or [ClassHint(id="", name=request.prompt.text or "")]
@@ -376,15 +400,39 @@ class ModelServer:
         label, _ = what_to_return(request.classes, ["segment"])
         if sum(not c.kinds or "segment" in c.kinds for c in request.classes) > 1:
             label = ""  # which of them speaks, the sound does not say
-        prompt = request.prompt
-        start = prompt.start_ms or 0
-        if prompt.end_ms is not None and prompt.end_ms <= start:
-            raise HTTPException(422, "The end of the time range must be after its start.")
+        start, end = _part_of(request.prompt)
         path = self._files.path(request.item)
-        said = speech.said_in(self.runtime, path, start, prompt.end_ms, prompt.text)
+        said = speech.said_in(self.runtime, path, start, end, request.prompt.text)
         said = [s for s in said if s.confidence >= request.min_confidence]
         labels = [_label(label, "segment", _as_segment(one, start), one.confidence) for one in said]
         return PredictResponse(labels=labels, text=" ".join(s.text for s in said))
+
+    def _hear(self, request: PredictRequest) -> PredictResponse:
+        """Find sounds. Animals that their model knows are its work, and the rest of the other."""
+        prompt = request.prompt
+        classes = request.classes or [ClassHint(id="", name=prompt.text or "")]
+        waiting = [c for c in classes if c.name.strip()]
+        if not waiting:
+            raise HTTPException(422, "Say what to look for: choose classes or write it down.")
+        start, end = _part_of(prompt)
+        path = self._files.path(request.item)
+        labels = []
+        for role in filter(self._can_use, _HEARS):
+            with self.runtime.use(role) as model:
+                own = [c for c in waiting if model.knows(c.name)]
+                waiting = [c for c in waiting if c not in own]
+                sound = media.sound(path, start, end, rate=model.rate)
+                names = [c.name for c in own]
+                for one in model(sound, names, request.min_confidence) if own else []:
+                    place = {"start_ms": start + one.start_ms, "end_ms": start + one.end_ms}
+                    labels.append(_label(own[one.name].id, "segment", place, one.confidence))
+        if len(waiting) == len(classes):
+            raise HTTPException(
+                422,
+                f"{self._models['animals'].name} knows animals by their names, and none of these "
+                "is one. For other sounds, set OA_ML_HEAR on the model server.",
+            )
+        return PredictResponse(labels=sorted(labels, key=lambda label: label.data["start_ms"]))
 
     def _ocr(self, request: PredictRequest) -> PredictResponse:
         label, kind = what_to_return(request.classes, TASKS["ocr"][2])
@@ -582,6 +630,14 @@ def labels_of(
         return [_label(class_id, kind, shapes.to_turned_box(bitmap, turned_like), confidence)]
     make = {"mask": shapes.to_mask, "polygon": shapes.to_polygon, "bbox": shapes.to_box}[kind]
     return [_label(class_id, kind, make(bitmap), confidence)]
+
+
+def _part_of(prompt: Prompt) -> tuple[int, int | None]:
+    """Return the start and the end of the part of a recording to listen to."""
+    start = prompt.start_ms or 0
+    if prompt.end_ms is not None and prompt.end_ms <= start:
+        raise HTTPException(422, "The end of the time range must be after its start.")
+    return start, prompt.end_ms
 
 
 def _place(line: Line, kind: str, scale: tuple[float, float]) -> Data | None:

@@ -58,10 +58,13 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | `OA_ML_OCR` | **pp-ocr** | Apache-2.0 | installed | `ocr`: text in images and PDF pages |
 | `OA_ML_LAYOUT` | **pp-doclayout-v4** | Apache-2.0 | 138 MB | `layout`: the blocks of a page and the order in which they are read |
 | `OA_ML_READ` | paddleocr-vl-1.8 | Apache-2.0 | 1.9 GB | `read`: tables as HTML, formulas as LaTeX, and text in blocks. Off unless you choose it: see [Reading pages](#reading-pages) |
+| `OA_ML_HEAR` | pe-a-frame-base | Apache-2.0 | 2.2 GB | `detect` in recordings: sounds by any words, with start and end |
+| `OA_ML_ANIMALS` | birdnet-v3.0 | Apache-2.0 | 80 MB | `detect` in recordings: 11,709 animals by their names |
 | `OA_ML_TRAIN` | **rf-detr-nano** | Apache-2.0 | 122 MB | `/train`: what a detector of your own starts from |
 | `OA_ML_TRAIN_OUTLINES` | **rf-detr-seg-nano** | Apache-2.0 | 134 MB | The same for labels with outlines |
 
-**Bold** is the default. Set a role to another name, or to `off`.
+**Bold** is the default. Set a role to another name, or to `off`. The two that find sounds are off
+until you name them, because few projects need them.
 
 LLMDet tiny is the default because it leaves people the least to do of the models that answer in about
 a second on a Mac. It has the size and speed of MM Grounding DINO tiny, the default before. On 100

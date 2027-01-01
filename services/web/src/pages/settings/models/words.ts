@@ -32,6 +32,7 @@ function phrase(
         const others = classes.length - names.length;
         return `finds ${listed(others ? [...names, `${others} more`] : names)} in ${things}`;
       }
+      if (things === THINGS.audio) return `finds sounds by their names in ${things}`;
       return kinds.length && kinds.every((k) => LINES.has(k))
         ? `marks passages in ${things}`
         : `finds objects by their description in ${things}`;

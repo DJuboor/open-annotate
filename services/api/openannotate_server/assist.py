@@ -1536,6 +1536,9 @@ def surest(labels: list[PredictedLabel], several: Collection[str]) -> list[Predi
 
 
 def _is_same_thing(a: PredictedLabel, b: PredictedLabel) -> bool:
+    if a.kind == b.kind == Kind.SEGMENT:
+        (a0, a1), (b0, b1) = ((x.data["start_ms"], x.data["end_ms"]) for x in (a, b))
+        return min(a1, b1) - max(a0, b0) > _SAME_THING * min(a1 - a0, b1 - b0)
     is_area = {a.kind, b.kind} <= _AREAS and "keyframes" not in a.data and "keyframes" not in b.data
     if not is_area or a.data.get("page") != b.data.get("page"):
         return a.data == b.data

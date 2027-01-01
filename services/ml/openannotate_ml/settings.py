@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROLES = (
     *("segment", "detect", "embed", "transcribe", "verbatim", "turns", "voices"),
-    *("ocr", "layout", "read", "train", "train_outlines"),
+    *("ocr", "layout", "read", "hear", "animals", "train", "train_outlines"),
 )
 
 

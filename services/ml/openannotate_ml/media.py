@@ -141,17 +141,22 @@ def _read_ppm(file: BinaryIO) -> Image.Image | None:
 
 
 def sound(
-    path: Path, start_ms: int = 0, end_ms: int | None = None, channel: int | None = None
+    path: Path,
+    start_ms: int = 0,
+    end_ms: int | None = None,
+    channel: int | None = None,
+    rate: int = SAMPLE_RATE,
 ) -> Iterator[NDArray]:
-    """Yield the sound of a recording or video in pieces: one channel, 16,000 samples a second.
+    """Yield the sound of a recording or video in pieces of a second, as one channel.
 
-    The first sample is the one at start_ms. Without a channel, it is all of them together.
+    The first sample is the one at start_ms. Without a channel, it is all of them together. rate
+    is how many samples a second has. What is higher than half of it is lost.
     """
     if not _channels(path):
         raise HTTPException(422, "This file has no sound the model can open.")
     only = "" if channel is None else f"pan=mono|c0=c{channel},"
     options = ["-af", f"{only}aresample=async=1:first_pts=0", "-ac", "1"]
-    for piece in _samples(path, start_ms, end_ms, options):
+    for piece in _samples(path, start_ms, end_ms, options, rate=rate):
         yield np.frombuffer(piece, np.float32)
 
 
@@ -188,17 +193,22 @@ def _channels(path: Path) -> int:
 
 
 def _samples(
-    path: Path, start_ms: int, end_ms: int | None, options: list[str], channels: int = 1
+    path: Path,
+    start_ms: int,
+    end_ms: int | None,
+    options: list[str],
+    channels: int = 1,
+    rate: int = SAMPLE_RATE,
 ) -> Iterator[bytes]:
     """Yield a second after the other, as ffmpeg decodes it with these options."""
     part = ["-ss", str(start_ms / 1000)] if start_ms else []
     if end_ms is not None:
         part += ["-t", str((end_ms - start_ms) / 1000)]
     # The filter fills gaps with silence, so that sound which starts late keeps its time.
-    options = ["-map", "0:a:0", *options, "-ar", str(SAMPLE_RATE), "-f", "f32le"]
+    options = ["-map", "0:a:0", *options, "-ar", str(rate), "-f", "f32le"]
     each = 4 * channels
     with _ffmpeg(part, path, options) as output:
-        while piece := output.read(each * SAMPLE_RATE):
+        while piece := output.read(each * rate):
             yield piece[: len(piece) // each * each]
 
 

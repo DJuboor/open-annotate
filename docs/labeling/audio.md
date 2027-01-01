@@ -81,6 +81,9 @@ Nobody hears a bat at 50 kHz. Played 10 times slower it is at 5 kHz. Below 0.5×
 pitch changes with the speed; in between it stays. Quiet recordings are made louder then. To hear one
 call alone, select its box and press <kbd>I</kbd>.
 
+A model can go first: [BirdNET+ and PE-A-Frame](../models.md#find-sounds-by-name) find animals and
+other sounds by the names of your classes.
+
 Recordings can be hours long, and have up to 384,000 samples a second. Only the part in sight is
 loaded, from the original file.
 

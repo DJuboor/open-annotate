@@ -4,13 +4,14 @@ import hashlib
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
 from openannotate_ml import protocol
-from openannotate_ml.registry import all_models, models_in_use
+from openannotate_ml.registry import Model, all_models, models_in_use
 from openannotate_ml.settings import Settings
 
 API = Path(__file__).parents[2] / "api" / "openannotate_server"
@@ -22,16 +23,18 @@ def test_the_protocol_is_the_same_as_in_the_api():
 
 
 def test_every_model_may_be_used_by_everybody():
-    """Given models.yaml, all licenses are permissive, all revisions exact, one default a role.
+    """Given models.yaml, all licenses are permissive and all files exact.
 
-    Reading pages has none, because without a graphics card it takes half a minute for each.
+    Each role has a default, except for reading pages, which takes half a minute for each without
+    a graphics card, and for the two that find sounds, which few need.
     """
     models = all_models().values()
     assert {m.license for m in models} <= {"Apache-2.0", "MIT"}
-    assert all(len(m.revision) == 40 for m in models if not m.bundled)
-    assert sorted(m.role for m in models if m.default) == sorted(
-        {m.role for m in models} - {"read"}
-    )
+    for model in models:
+        exact = len(model.sha256) == len(model.files) if model.sha256 else len(model.revision) == 40
+        assert exact or model.bundled
+    with_default = {m.role for m in models} - {"read", "hear", "animals"}
+    assert sorted(m.role for m in models if m.default) == sorted(with_default)
 
 
 def test_settings_choose_models():
@@ -99,6 +102,20 @@ def test_download_fetches_what_is_configured_once(hub, tmp_path):
     hub.asked.clear()
     assert run("download", **env).returncode == 0
     assert hub.asked == []
+
+
+def test_files_from_an_address_are_checked(hub, tmp_path):
+    """Given a file at an address, it is kept when it has the checksum, and otherwise refused."""
+    address = f"http://127.0.0.1:{hub.server_port}"
+    right = hashlib.sha256(b"/a/b/c/d/a%2Bb.csv").hexdigest()
+    about = Model("a", "animals", "MIT", f"{address}/a/b/c/d", "1", 1, ("a+b.csv",), (right,))
+    settings = Settings(models_dir=tmp_path)
+    assert (about.download(settings) / "a+b.csv").read_bytes() == b"/a/b/c/d/a%2Bb.csv"
+
+    other = replace(about, name="b", sha256=("0" * 64,))
+    with pytest.raises(ValueError, match="is not the file"):
+        other.download(settings)
+    assert not other.is_installed(settings)
 
 
 def test_download_is_refused_offline(tmp_path):

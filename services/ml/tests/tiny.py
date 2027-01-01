@@ -5,6 +5,7 @@ Their answers mean nothing, but they take the same path from a request to a labe
 
 from pathlib import Path
 
+import onnx
 import torch
 import transformers as t
 from tokenizers import Tokenizer, models, pre_tokenizers
@@ -23,6 +24,9 @@ def save_all(models_dir: Path) -> None:
         part.save_pretrained(folders["siglip2-base-patch16-224"])
     for part in whisper():
         part.save_pretrained(folders["whisper-small"])
+    for part in listener():
+        part.save_pretrained(folders["pe-a-frame-base"])
+    animals(folders["birdnet-v3.0"])
     learner(t.RfDetrForObjectDetection).save_pretrained(folders["rf-detr-nano"])
     learner(t.RfDetrForInstanceSegmentation).save_pretrained(folders["rf-detr-seg-nano"])
     for name in ("pp-doclayout-v4", "paddleocr-vl-1.8"):
@@ -141,6 +145,45 @@ def whisper() -> list:
         setattr(model.generation_config, name, value)
     extractor = t.WhisperFeatureExtractor()
     return [model, t.WhisperProcessor(extractor, tokenizer)]
+
+
+def listener() -> list:
+    small = {"hidden_size": 16, "intermediate_size": 16, "num_hidden_layers": 1}
+    small |= {"num_attention_heads": 2}
+    sound = {"encoder_hidden_size": 4, "hidden_size": 16, "codebook_dim": 8}
+    sound |= {"downsampling_ratios": [2, 8, 10, 12], "upsampling_ratios": [12, 10, 8, 2]}
+    sound |= {"decoder_hidden_size": 16, "sampling_rate": 48000, "n_codebooks": 1}
+    config = t.PeAudioConfig(
+        text_config={**small, "model_type": "modernbert", "vocab_size": 300, "pad_token_id": 0},
+        audio_config={**small, "num_key_value_heads": 2, "head_dim": 8, "dac_config": sound},
+    )
+    return [t.PeAudioFrameLevelModel(config), letters("<pad>")]
+
+
+def animals(folder: Path) -> None:
+    """Save a model that is as sure of the blackbird as a window is loud, and never of a robin."""
+    make, kinds = onnx.helper, onnx.TensorProto
+    parts = [
+        make.make_node("Abs", ["input"], ["loud"]),
+        make.make_node("ReduceMean", ["loud", "along"], ["mean"], keepdims=1),
+        make.make_node("MatMul", ["mean", "of_each"], ["predictions"]),
+    ]
+    given = [make.make_tensor_value_info("input", kinds.FLOAT, [None, 96000])]
+    made = [make.make_tensor_value_info("predictions", kinds.FLOAT, [None, 2])]
+    numbers = [
+        make.make_tensor("along", kinds.INT64, [1], [1]),
+        make.make_tensor("of_each", kinds.FLOAT, [1, 2], [1.0, 0.0]),
+    ]
+    graph = make.make_graph(parts, "animals", given, made, numbers)
+    version = [make.make_opsetid("", 18)]
+    folder.mkdir(parents=True)
+    model, table = all_models()["birdnet-v3.0"].files
+    onnx.save(make.make_model(graph, opset_imports=version, ir_version=9), folder / model)
+    (folder / table).write_text(
+        "ix,taxon_group,scientific_name,common_name,common_name_en,common_name_de\n"
+        "0,Aves,Turdus merula,Common Blackbird,Common Blackbird,Amsel\n"
+        "1,Aves,Erithacus rubecula,European Robin,European Robin,Rotkehlchen\n"
+    )
 
 
 def sam3(folder: Path) -> None:

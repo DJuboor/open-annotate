@@ -361,6 +361,18 @@ async def test_all_wordings_of_a_class_are_asked(world: World):
     assert {(r["model"], r["version"]) for r in runs} == {("Fake", "fake-1")}
 
 
+def test_a_sound_under_two_wordings_is_one():
+    """Given a call found as "Wood Thrush" and a little longer in Latin, the surer one is kept."""
+
+    def call(confidence, start, end):
+        place = {"start_ms": start, "end_ms": end}
+        given = {"class_id": "thrush", "kind": "segment", "data": place, "confidence": confidence}
+        return PredictedLabel.model_validate(given)
+
+    short, whole, next_ = call(0.6, 1000, 3000), call(0.9, 1000, 4000), call(0.5, 3900, 5000)
+    assert assist.surest([short, whole, next_], {"thrush"}) == [whole, next_]
+
+
 async def test_each_class_has_its_own_limit(world: World):
     """Given limits of the project for a model, runs and the editor keep what reaches them."""
     owner, asked = await world.person(), []

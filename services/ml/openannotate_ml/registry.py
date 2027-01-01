@@ -3,8 +3,11 @@
 import logging
 from dataclasses import dataclass
 from functools import cache
+from hashlib import sha256
 from pathlib import Path
+from urllib.parse import quote
 
+import httpx
 import yaml
 from huggingface_hub import hf_hub_download
 
@@ -24,6 +27,7 @@ class Model:
     revision: str
     size_mb: int
     files: tuple[str, ...] = ()
+    sha256: tuple[str, ...] = ()  # of each file, where the source is an address on the web
     default: bool = False
 
     @property
@@ -42,19 +46,38 @@ class Model:
     def download(self, settings: Settings) -> Path:
         """Fetch the files that are missing and return their folder."""
         folder = self.folder(settings)
-        for file in self.files:
+        for n, file in enumerate(self.files):
             if not (folder / file).is_file():
                 log.info("downloading %s of %s", file, self.source)
+                if self.sha256:
+                    _fetch(f"{self.source}/{quote(file)}", folder / file, self.sha256[n])
+                    continue
                 hf_hub_download(self.source, file, revision=self.revision, local_dir=folder)
         return folder
+
+
+def _fetch(address: str, to: Path, expected: str) -> None:
+    """Download a file, which is there only once it is complete and the one that it should be."""
+    to.parent.mkdir(parents=True, exist_ok=True)
+    part, digest = to.with_name(f"{to.name}.part"), sha256()
+    with httpx.stream("GET", address, follow_redirects=True, timeout=60) as answer:
+        answer.raise_for_status()
+        with part.open("wb") as file:
+            for piece in answer.iter_bytes():
+                digest.update(piece)
+                file.write(piece)
+    if digest.hexdigest() != expected:
+        raise ValueError(f"{address} is not the file that models.yaml describes")
+    part.rename(to)
 
 
 @cache
 def all_models() -> dict[str, Model]:
     """Return every model of models.yaml by name."""
     entries = yaml.safe_load(Path(__file__).with_name("models.yaml").read_text())
+    lists = ("files", "sha256")
     return {
-        name: Model(name=name, **{**entry, "files": tuple(entry.get("files", ()))})
+        name: Model(name=name, **entry | {key: tuple(entry.get(key, ())) for key in lists})
         for name, entry in entries.items()
     }
 

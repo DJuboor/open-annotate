@@ -57,7 +57,7 @@ in [Terraform](../infrastructure/terraform/README.md).
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
 | [Speech as text, with who speaks](#speech-as-text) | The [model server](#run-the-model-server) | A machine with 6 GB of memory to spare, faster with a graphics card |
-| Boxes by any class name, text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| Boxes by any class name, [sounds and animals by name](#find-sounds-by-name), text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
 | Organs, bones and vessels in CT and MR, before anybody opens them | [TotalSegmentator](#organs-before-anybody-opens-the-scan) | A graphics card or a Mac. On a processor it takes minutes for each scan |
 | A lesion outlined on all slices from a few clicks | [nnInteractive or SAM-Med3D](#a-lesion-from-a-few-clicks) | You start it yourself, for nnInteractive with an NVIDIA card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
@@ -1004,6 +1004,7 @@ It comes with OpenAnnotate and has open models for pictures, video, sound and do
 | Text in pictures and PDF pages, and the words of scans | PP-OCR |
 | [Blocks of pages and their order](labeling/documents.md#from-pages-to-text) | PP-DocLayoutV4 |
 | Tables, formulas and text in the blocks of pages, if you [switch it on](../services/ml/README.md#reading-pages) | PaddleOCR-VL |
+| [Sounds by any words, and animals by their names](#find-sounds-by-name) | PE-A-Frame, BirdNET+ |
 | Search by meaning | SigLIP 2 |
 
 If you have accepted the license of SAM 3 and have its weights, there is an
@@ -1022,3 +1023,42 @@ Docker, connect `http://host.docker.internal:8090`.
 Models fetch files from OpenAnnotate. If yours cannot reach its public address, or runs on another
 machine than the app in Docker, set `OA_INTERNAL_URL` to an address that it reaches. When that is a
 private address, name its host in `OA_ML_ALLOWED_HOSTS` on the model server.
+
+### Find sounds by name
+
+Two models find sounds in recordings. They are off at first. Name them in `.env`, or in `models.env`
+of the Helm chart, and start the model server again. It downloads them by itself.
+
+```bash
+OA_ML_HEAR=pe-a-frame-base    # sounds by any words, 2.2 GB
+OA_ML_ANIMALS=birdnet-v3.0    # animals by their names, 80 MB
+```
+
+Then let it label a project of recordings on the **Models** page, as with pictures. What it finds are
+suggestions from when to when. They have no frequencies, so a box reaches from the bottom to the
+top until somebody makes it lower.
+
+- **PE-A-Frame** looks for the names of your classes, whatever they are: "Dog", "door closing",
+  "bird". Give a class words for models when its name alone does not say what it sounds like. It tells
+  that a bird sings, and not which.
+- **BirdNET+ V3.0** knows 11,709 animals, most of them birds. Name a class in Latin, in English or in
+  one of 30 other languages: "Turdus merula", "Amsel" and "Blackbird (Turdus merula)" are the same.
+  It listens to three seconds at a time, and hears nothing above 16 kHz, so no bats.
+
+With both, names that BirdNET+ knows go to it and the others to PE-A-Frame.
+
+What to expect, from a confidence of 0.3, with recordings that people had labeled:
+
+| Recordings | Looked for with | Found | Right |
+|---|---|---|---|
+| An hour of a forest at dawn, 1,919 calls of 9 kinds of birds | BirdNET+, by species | 90% of the calls | 94% of the suggestions |
+| The same hour | PE-A-Frame, "bird" | 99% of the seconds with a bird | 92% |
+| 54 minutes in rooms, 13 kinds of sounds | PE-A-Frame, phrases such as "a door opens or closes" | 84% of the seconds with the sound | 62% |
+
+In the rooms, "a man is speaking" and "a woman is speaking" were right 87% of the time. What it took
+for music was nearly always somebody who played an instrument. Short and quiet sounds are its weak
+side: it found 17% of the seconds with footsteps, and 26% of those with a door. Nor does it tell
+birds apart, whatever species you name.
+
+An hour of recording took 5 minutes with BirdNET+ on the processor of a busy M1 Max, and 5 to 6 with
+PE-A-Frame on its graphics card.
