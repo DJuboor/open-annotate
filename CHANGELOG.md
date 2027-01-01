@@ -323,8 +323,8 @@ Versioning](https://semver.org).
 - A call that a model heard gets its height when you select it and drag over it on the spectrogram.
 - A new sample, **Birds in a forest**, has six recordings from a forest in Pennsylvania, with the boxes
   that ornithologists drew and what BirdNET+ hears in them.
-- Another, **Words and sounds**, has five sentences in English and one in Vera’a, a language of
-  Vanuatu, each with its words and sounds.
+- Another, **Words and sounds**, has five recordings in English and one in Vera’a, a language of
+  Vanuatu, cut into sentences, words and the signs of the IPA.
 - Fixed: a recording that was opened while it was still being read had no waveform until the page was
   loaded again.
 - Fixed: in the list below a recording, some names had no space between their words.
