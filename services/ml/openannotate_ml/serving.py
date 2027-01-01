@@ -27,8 +27,12 @@ from openannotate_ml.protocol import (
     EmbedRequest,
     EmbedResponse,
     Findings,
+    Mark,
+    Outlined,
     PredictRequest,
     PredictResponse,
+    Session,
+    SessionRequest,
     Training,
     TrainRequest,
 )
@@ -69,6 +73,30 @@ class Trainer(Protocol):
         ...
 
 
+class OpenScans(Protocol):
+    """What a server needs to outline things in medical images from clicks. See sessions.py."""
+
+    def start(self, request: SessionRequest) -> Session:
+        """Open a scan."""
+        ...
+
+    def mark(self, id_: str, mark: Mark) -> Outlined:
+        """Take one more mark."""
+        ...
+
+    def undo(self, id_: str) -> Outlined:
+        """Take the last mark back."""
+        ...
+
+    def clear(self, id_: str) -> Outlined:
+        """Get ready for another thing in the same scan."""
+        ...
+
+    def end(self, id_: str) -> None:
+        """Close a scan."""
+        ...
+
+
 class NobodyWaits(Exception):
     """The client hung up, so the answer is not needed any more."""
 
@@ -85,6 +113,7 @@ def create_app(
     predict: Callable[[PredictRequest], PredictResponse],
     embed: Callable[[EmbedRequest], EmbedResponse] | None = None,
     trainer: Trainer | None = None,
+    scans: OpenScans | None = None,
     *,
     key: str | None = None,
     health: Callable[[], dict[str, Any]] = dict,
@@ -96,6 +125,7 @@ def create_app(
         predict: Answers POST /predict. Raise HTTPException to tell the person what is wrong.
         embed: Answers POST /embed.
         trainer: Makes models from labels.
+        scans: Outlines things in medical images from clicks.
         key: What clients must send as a bearer token. Read from OA_ML_KEY when omitted.
         health: More to say on GET /healthz.
     """
@@ -152,6 +182,8 @@ def create_app(
 
     if trainer is not None:
         _add_training(app, trainer, run, Depends(check_key))
+    if scans is not None:
+        _add_sessions(app, scans, run, Depends(check_key))
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, error: RequestValidationError) -> JSONResponse:
@@ -195,6 +227,32 @@ def _add_training(app: FastAPI, trainer: Trainer, run: Callable[..., Any], key: 
             if len(picture) > _MOST_BYTES:
                 raise HTTPException(413, "Send a picture of at most 100 MB.")
         return await run(request, lambda: trainer.find(id_, bytes(picture), min_confidence))
+
+    app.include_router(routes)
+
+
+def _add_sessions(app: FastAPI, scans: OpenScans, run: Callable[..., Any], key: Any) -> None:
+    routes = APIRouter(dependencies=[key])
+
+    @routes.post("/sessions")
+    async def post_session(body: SessionRequest, request: Request) -> Session:
+        return await run(request, lambda: scans.start(body))
+
+    @routes.post("/sessions/{id_}/marks")
+    async def post_mark(id_: str, body: Mark, request: Request) -> Outlined:
+        return await run(request, lambda: scans.mark(id_, body))
+
+    @routes.post("/sessions/{id_}/undo")
+    async def undo_mark(id_: str, request: Request) -> Outlined:
+        return await run(request, lambda: scans.undo(id_))
+
+    @routes.post("/sessions/{id_}/clear")
+    async def clear_marks(id_: str, request: Request) -> Outlined:
+        return await run(request, lambda: scans.clear(id_))
+
+    @routes.delete("/sessions/{id_}", status_code=204)
+    async def end_session(id_: str, request: Request) -> None:
+        await run(request, lambda: scans.end(id_))
 
     app.include_router(routes)
 

@@ -22,6 +22,17 @@ capability, with an id and its own classes.
     POST   /models/{id}/find       a picture     -> Findings, the picture being the whole body
     DELETE /models/{id}
 
+A server whose capability to "segment" a "volume" says sessions outlines things in medical images
+in all slices at once. It keeps one scan open for a person, who points at a thing and then at
+what is wrong with the outline. It forgets a session that nobody used for a while, and then
+answers 404.
+
+    POST   /sessions              SessionRequest -> Session
+    POST   /sessions/{id}/marks   Mark           -> Outlined
+    POST   /sessions/{id}/undo                   -> Outlined, without the last mark
+    POST   /sessions/{id}/clear                  -> Outlined, for the next thing in the same scan
+    DELETE /sessions/{id}
+
 When the connection has a key, it is sent as "Authorization: Bearer <key>". Errors are any
 status of 400 and above with {"detail": "..."}, which is shown to the person who asked.
 
@@ -62,6 +73,7 @@ class Capability(BaseModel):
         description="How many requests of a run it wants at the same time. null leaves it open: "
         "then it gets 8, and 2 when they are about recordings or documents",
     )
+    sessions: bool = Field(False, description="It takes POST /sessions, see above")
 
 
 class Capabilities(BaseModel):
@@ -293,3 +305,46 @@ class EmbedResponse(BaseModel):
     model: str
     images: list[list[float] | None] = []
     texts: list[list[float]] = []
+
+
+class SessionRequest(BaseModel):
+    """A scan to keep open. The answer comes once the model is ready for the first mark."""
+
+    item: ItemRef
+
+
+class Session(BaseModel):
+    """A scan that is open."""
+
+    id: str = Field(pattern=r"^[a-zA-Z0-9_-]{16,128}$", description="Nobody can guess it")
+
+
+class Mark(BaseModel):
+    """What somebody pointed at in a scan.
+
+    A place is a column, a row and the number of a slice. Columns and rows count pixels of the
+    original image from its corner, as in labels, so 0.5 is the middle of the first one. All places
+    of a mark lie in one slice, one column or one row, as somebody sees them on a screen.
+    """
+
+    kind: Literal["point", "box", "stroke", "lasso"]
+    places: list[tuple[float, float, int]] = Field(
+        min_length=1,
+        max_length=5000,
+        description="One for a point, two opposite corners of a box, and the line of a stroke or "
+        "around what a lasso holds",
+    )
+    inside: bool = Field(True, description="It belongs to the thing. Otherwise it does not")
+
+
+class OutlinedSlice(BaseModel):
+    """What belongs to the thing on one slice."""
+
+    slice: int
+    mask: dict[str, Any] | None = Field(description="As in labels. null when nothing does")
+
+
+class Outlined(BaseModel):
+    """The slices that a mark changed."""
+
+    slices: list[OutlinedSlice]

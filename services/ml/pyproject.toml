@@ -37,7 +37,7 @@ cuda = ["torch>=2.9", "torchvision>=0.24"]
 openannotate-ml = "openannotate_ml.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.11"]
+dev = ["openannotate-sdk", "pytest>=8.3", "ruff>=0.11"]
 
 [build-system]
 requires = ["hatchling"]
@@ -50,6 +50,7 @@ packages = ["openannotate_ml"]
 conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
 
 [tool.uv.sources]
+openannotate-sdk = { path = "../../packages/sdk-python" }
 torch = [{ index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux'" }]
 torchvision = [{ index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux'" }]
 
@@ -79,7 +80,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["ANN", "D", "S", "N"]
+"**/tests/**" = ["ANN", "D", "S", "N"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
