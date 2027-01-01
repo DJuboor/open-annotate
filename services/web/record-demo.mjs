@@ -16,9 +16,9 @@ import { installation, OWNER, PASSWORD, waitingTalks } from "./installation.mjs"
 
 const OUT = join(import.meta.dirname, ".site/recording");
 const AT_ONCE = 12; // requests
-/** What a demo cannot use: ways to sign in, and files that are made to be downloaded. */
+/** What a demo cannot use: ways to sign in, and files that are made to be downloaded. rest.ts answers sound. */
 const LEFT_OUT =
-  /^\/(auth\/sso|sso|storage|webhooks|jobs|invitations|browser-models)|\.\w+$|\/(download|file|complete|start|metadata|callback)$/;
+  /^\/(auth\/sso|sso|storage|webhooks|jobs|invitations|browser-models)|\.\w+$|\/(download|file|complete|start|metadata|callback|sound)$/;
 /** What people look for, beside the names of all classes and answers. */
 const WORDS = `airplane, animal, asphalt, bay, beach, bird, blue, boat, boats in the water, bridge, brown,
   building, bus, car, cars, cattle, city, cliff, coast, container, court, crop, crossroads, dark, desert, dirt,
