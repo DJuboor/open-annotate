@@ -193,6 +193,9 @@ What each kind cannot do:
 - **Chat API models** do not draw outlines, masks, key points or relations. Small ones that never
   answer in the form they are asked for can still be used to [talk
   with](projects.md#conversations-with-models).
+- **Chats with pictures** go only to models that said in the check that they see pictures. Chats with
+  videos, sounds or files go to none. They are left to people, never sent with something missing. The
+  page says how many before a run, and again after it.
 
 ## Get suggestions
 
@@ -318,6 +321,34 @@ as well, so it may finish almost 300 of the 750 images left.
 The gray band is where the true number probably lies (a 95% interval). A line is proposed only when
 the bottom of the band reaches your goal, because 19 of 20 can be luck. A narrower band needs more
 compared items. With 300, people may disagree with at most 7 before 95 of 100 is no longer certain.
+
+### Can it judge for you?
+
+On the same page, each question has the numbers that decide this, on one scale:
+
+- **Same in both orders.** Models like the response they read first. So every comparison, of two
+  responses or more, is asked twice, the second time in the opposite order. When both answers are the
+  same, that is the answer. When they differ, it is the mean of both, and half as sure. This number is
+  there before anybody has answered.
+- **People with each other** and **The model with people**, on the same items. If people agree in 75
+  of 100, a goal of 95 asks a model for more than they manage themselves. It takes 20 items that
+  several people answered, so set **Settings** to two or three people for each item during a trial.
+- **Whether it agrees with the others as well as each of your people does.** One person at a time is
+  left out, and the page counts for how many of them the model is as close to everybody else. It may
+  lose by 10 of 100 items at most, and that has to be certain. This is the [alternative annotator
+  test](https://arxiv.org/abs/2501.10970). It takes three people who each answered 30 of the same
+  items, and 50 items in all.
+- **How often the answer is yes**, or each option. A model that says yes to 70% is no proof that 70%
+  are right. The page says what that becomes when its errors are taken into account, with a range,
+  and about how many more items would halve the range. Only items that were chosen at random count, as
+  those of a trial are. Items that people got because the model was unsure do not. It takes 30.
+
+How a language model is asked: each question with a **weight** is a request of its own, and the model
+is not told the weight. All others share one request. That makes a rubric with ten criteria cost about
+ten times as much to read, and the price before a run counts all of it, both orders included.
+
+In a simulation of 1,000 projects with a known share and models that err in different ways, 96 of 100
+of these ranges held the truth.
 
 ### Keep checking
 

@@ -9,17 +9,20 @@ import { atLeast, ofHundred, type Point, sure } from "./words";
 export function Curve({
   points,
   goal,
+  people,
   at,
   onMove,
 }: {
   /** From high thresholds to low ones, so from little work to much. */
   points: Point[];
   goal: number;
+  /** How often people agree with each other, when that is known. */
+  people?: number;
   at: number;
   onMove: (index: number) => void;
 }) {
   const isSmall = useMedia(DOCKED);
-  const lowest = Math.min(...points.map((p) => p.low), goal);
+  const lowest = Math.min(...points.map((p) => p.low), goal, people ?? 1);
   const bottom = Math.max(Math.floor(lowest * 10 - 0.2) / 10, 0);
   const share = (p: Point) => p.agreed / p.compared;
   const chosen = points.slice(0, at + 1);
@@ -31,6 +34,14 @@ export function Curve({
         { name: "Right", mark: <span className="h-0.75 w-4 rounded-full bg-accent" /> },
         { name: "Likely range", mark: <span className="h-2.5 w-4 rounded-[3px] bg-pressed" /> },
         { name: "Goal", mark: <span className="w-4 border-ink-3 border-t-2 border-dotted" /> },
+        ...(people === undefined
+          ? []
+          : [
+              {
+                name: `People with each other, ${percent(people)}`,
+                mark: <span className="w-4 border-ink-2 border-t-2 border-dashed" />,
+              },
+            ]),
       ]}
       table={{
         head: ["Sure of at least", "Finishes", "Compared", "Same answers", "At least", "At most"],
@@ -90,6 +101,16 @@ export function Curve({
                 strokeLinecap="round"
                 strokeDasharray="0 5"
               />
+              {people !== undefined && (
+                <line
+                  x2={width}
+                  y1={y(people)}
+                  y2={y(people)}
+                  className="stroke-ink-2"
+                  strokeWidth={2}
+                  strokeDasharray="7 5"
+                />
+              )}
               <polyline
                 fill="none"
                 strokeWidth={3}

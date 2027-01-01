@@ -20,6 +20,7 @@ import {
   Waiting,
 } from "@/ui";
 import { items as itemsOf, things } from "../workflow";
+import { LeftOut, leftOut, Requests } from "./Asked";
 import { useItemsForModels } from "./rest";
 import { ended, leastSure, mayDiffer } from "./words";
 
@@ -121,6 +122,8 @@ function Wishes({
       onStarted();
     },
   });
+  const media = found[`${which}_media`];
+  const canAskAny = !!model && leftOut(model, media) < there;
   const sizes = SIZES.filter((s, i) => s < there || (SIZES[i - 1] ?? 0) < there);
   const differ = mayDiffer(items, 0.95);
   const asksQuestions = !model?.needs_people;
@@ -248,6 +251,7 @@ function Wishes({
               : "Nobody has finished an item here without help yet."}
           </Notice>
         )}
+        {model && there > 0 && <LeftOut model={model} media={media} />}
         {start.error != null && <Notice tone="bad">{messageOf(start.error)}</Notice>}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 stays">
           <Button
@@ -256,12 +260,13 @@ function Wishes({
             size="lg"
             className="max-md:w-full"
             loading={start.isPending}
-            disabled={!model || !!model.problem || items === 0}
+            disabled={!canAskAny || !!model.problem}
           >
             Try it on {itemsOf(items, project.modality)}
           </Button>
           {model && items > 0 && (
             <p className="min-w-0 flex-1 text-ink-3 text-small max-md:hidden">
+              <Requests model={model} />
               <Price model={model} items={items} />
             </p>
           )}

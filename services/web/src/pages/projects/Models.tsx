@@ -38,6 +38,7 @@ import { Differences } from "./models/Differences";
 import { Flow, type Step } from "./models/Flow";
 import { ForPeople } from "./models/ForPeople";
 import { FromCode } from "./models/FromCode";
+import { Judge } from "./models/Judge";
 import { LearnedModel, Pupils } from "./models/LearnedModel";
 import { HowGood, Look } from "./models/Look";
 import { isShown, useLearned } from "./models/learning";
@@ -352,6 +353,7 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
     origin?: string;
     failed?: number;
     labeled?: number;
+    left_out?: Record<string, number>;
     errors?: { task_id: string; message: string }[];
   };
   if (isRunning(job)) {
@@ -370,7 +372,8 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
     );
   }
   const failed = result.failed ?? 0;
-  if (hidden === job.id || (job.state !== "failed" && !failed)) return null;
+  const leftOut = Object.entries(result.left_out ?? {});
+  if (hidden === job.id || (job.state !== "failed" && !failed && !leftOut.length)) return null;
   const [first] = result.errors ?? [];
   return (
     <Notice
@@ -378,7 +381,12 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
       title={
         job.state === "failed"
           ? "The last run stopped"
-          : `${plural(failed, "item")} got no answer, ${count(result.labeled ?? 0)} did`
+          : failed
+            ? `${plural(failed, "item")} got no answer, ${count(result.labeled ?? 0)} did`
+            : `${plural(
+                leftOut.reduce((sum, [, n]) => sum + n, 0),
+                "chat",
+              )} left out, ${count(result.labeled ?? 0)} answered`
       }
       className="mb-8"
       action={
@@ -390,7 +398,7 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
         </div>
       }
     >
-      {ended(job.error ?? first?.message ?? "")}
+      {(job.error || first) && ended(job.error ?? first?.message ?? "")}
       {job.state === "failed" && " What it answered before that is kept."}
       {!job.error && first && (
         <>
@@ -399,6 +407,12 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
             Open the first one
           </Link>
         </>
+      )}
+      {leftOut.length > 0 && (
+        <p>
+          Not sent, because this model cannot take what is in them:{" "}
+          {leftOut.map(([what, n]) => `${count(n)} with ${what}`).join(", ")}. People answer these.
+        </p>
       )}
     </Notice>
   );
@@ -500,6 +514,7 @@ function Run({ origin, here, isBusy }: { origin: string; here: ProjectModels; is
           <Check found={data} goal={goal} isBusy={isBusy} />
         </div>
       )}
+      <Judge found={data} />
       {marks ? (
         <Objects {...shared} />
       ) : data.points.length ? (

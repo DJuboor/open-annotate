@@ -40,13 +40,18 @@ export function Check({
           : share < wanted
             ? "doubt"
             : "few";
+  const people = found.judged?.whole.people;
+  const hard =
+    people && people.high < wanted
+      ? ` People agree with each other in only ${ofHundred(people.share)} of 100.`
+      : "";
   const seen = `People gave the same answers to ${count(check.agreed)} of ${count(check.compared)}`;
   const says = {
     none: "Nobody has checked any of its work yet, so all you know is what you measured before.",
     holds: `${seen} that they checked, which is surely at least ${atLeast(check.low)} of 100. It keeps up what you asked for.`,
     few: `${seen} that they checked. That looks right, but it is too few to be sure of ${ofHundred(wanted)} of 100.`,
-    doubt: `${seen} that they checked. That is less than the ${ofHundred(wanted)} of 100 you asked for. With so few it can be chance, so let people check more before you go on.`,
-    below: `${seen} that they checked. That is at most ${ofHundred(check.high)} of 100, and you asked for ${ofHundred(wanted)}. Do not let it finish more. Take back what it finished, or look below at what goes wrong.`,
+    doubt: `${seen} that they checked. That is less than the ${ofHundred(wanted)} of 100 you asked for.${hard} With so few it can be chance, so let people check more before you go on.`,
+    below: `${seen} that they checked. That is at most ${ofHundred(check.high)} of 100, and you asked for ${ofHundred(wanted)}.${hard} Do not let it finish more. Take back what it finished, or look below at what goes wrong.`,
   }[state];
   const facts = (
     <>

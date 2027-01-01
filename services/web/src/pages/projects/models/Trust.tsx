@@ -53,7 +53,10 @@ export function Trust({ found, goal, model, isBusy }: Props) {
   const some = (n: number) => items(n, project.modality);
   const right = `${ofHundred(p.agreed / p.compared)}%`;
   const isOver = then.finishes === 0 && found.finished > 0;
-  const curve = <Curve points={found.points} goal={goal} at={at} onMove={move} />;
+  const people = found.judged?.whole.people;
+  const curve = (
+    <Curve points={found.points} goal={goal} people={people?.share} at={at} onMove={move} />
+  );
 
   if (isEarly) {
     return (
@@ -141,7 +144,9 @@ export function Trust({ found, goal, model, isBusy }: Props) {
           <>
             <p className="text-pretty text-body">
               {found.more === null
-                ? `At no setting do people agree with ${ofHundred(goal)} of 100. Choose a lower goal, make the instructions clearer, or use the model to help people.`
+                ? people && people.high < goal
+                  ? `At no setting do people agree with it in ${ofHundred(goal)} of 100. One reason is that they agree with each other in only ${ofHundred(people.share)}. Make the instructions clearer until people agree more, or choose a lower goal.`
+                  : `At no setting do people agree with ${ofHundred(goal)} of 100. Choose a lower goal, make the instructions clearer, or use the model to help people.`
                 : `If people go on to agree this often, comparing about ${count(roundUp(found.more))} more is enough for ${ofHundred(goal)}%.`}
             </p>
             <div>

@@ -136,7 +136,8 @@ export interface paths {
          *
          *     Tasks that somebody works on or finished are left alone, and earlier suggestions of the same
          *     model are replaced. The result of the job says how many tasks were labeled, failed, or were
-         *     taken by somebody in the meantime, and how many tokens the model read.
+         *     taken by somebody in the meantime, and how many tokens the model read. left_out counts chats
+         *     with something that the model cannot take, such as pictures. They are not sent.
          */
         post: operations["suggest_labels"];
         delete?: never;
@@ -5006,6 +5007,39 @@ export interface components {
             count: number;
         };
         /**
+         * Agreed
+         * @description Whether a model gives the same answers as people, and whether people do among themselves.
+         *
+         *     people is null while fewer than 20 items have answers of several people. When it is there,
+         *     model is measured on the same items.
+         */
+        Agreed: {
+            /** @description Two people gave the same answer */
+            people: components["schemas"]["Share"] | null;
+            /** @description The model gave the same answer as a person */
+            model: components["schemas"]["Share"] | null;
+            /**
+             * Several
+             * @description Items that several people answered
+             */
+            several: number;
+            /**
+             * Testable
+             * @description People with at least 30 of these items. The alternative annotator test needs three, and 50 items in all
+             */
+            testable: number;
+            /**
+             * Tested
+             * @description People the model was tested against. 0 when that is too early
+             */
+            tested: number;
+            /**
+             * As Good
+             * @description With how many of them the model agrees with the others as well as they do, for certain (alternative annotator test, 0.1 in favor of people)
+             */
+            as_good: number;
+        };
+        /**
          * Alike
          * @description How many items for checking are almost the same as one to learn from.
          *
@@ -6374,6 +6408,36 @@ export interface components {
              * @description What changed or has to be added by hand
              */
             notes: string[];
+        };
+        /**
+         * CorrectedRate
+         * @description How often one answer is right, when the errors of a model are taken into account.
+         */
+        CorrectedRate: {
+            /**
+             * Value
+             * @description The answer: the id of an option, or true
+             */
+            value: string | boolean;
+            /** Name */
+            name: string;
+            /**
+             * Says
+             * @description The share of all items to which the model gives this answer
+             */
+            says: number;
+            /**
+             * Corrected
+             * @description The share to which people would have given it
+             */
+            corrected: number;
+            /**
+             * Low
+             * @description Lower end of the 95 % interval of corrected
+             */
+            low: number;
+            /** High */
+            high: number;
         };
         /**
          * Counted
@@ -7923,6 +7987,13 @@ export interface components {
              */
             unanswered: number;
             /**
+             * Left Out
+             * @description Items the last run did not send, by what the model cannot take: pictures, videos, sounds or files
+             */
+            left_out: {
+                [key: string]: number;
+            };
+            /**
              * Lacking
              * @description Required questions that it left open
              */
@@ -7956,6 +8027,8 @@ export interface components {
              * @description Up to 40 items it was right about and 40 it was wrong about, the surest first. They are spread over all thresholds
              */
             examples: components["schemas"]["FirstPassExample"][];
+            /** @description null in a project with things to mark */
+            judged: components["schemas"]["Judged"] | null;
         };
         /**
          * FirstPassExample
@@ -9226,6 +9299,10 @@ export interface components {
              * @description Items people finished without seeing suggestions
              */
             finished: number;
+            /** @description What the open ones hold besides words, in chats */
+            open_media: components["schemas"]["Media"];
+            /** @description The same for the finished ones */
+            finished_media: components["schemas"]["Media"];
         };
         /**
          * ItemsIn
@@ -9307,6 +9384,73 @@ export interface components {
          * @enum {string}
          */
         JobState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * Judged
+         * @description Whether a model may judge in place of people: for each question, and all together.
+         */
+        Judged: {
+            /** Questions */
+            questions: components["schemas"]["JudgedQuestion"][];
+            /** @description All questions of an item have the same answer */
+            whole: components["schemas"]["Agreed"];
+        };
+        /**
+         * JudgedQuestion
+         * @description Whether a model may answer one question in place of people.
+         */
+        JudgedQuestion: {
+            /** @description Two people gave the same answer */
+            people: components["schemas"]["Share"] | null;
+            /** @description The model gave the same answer as a person */
+            model: components["schemas"]["Share"] | null;
+            /**
+             * Several
+             * @description Items that several people answered
+             */
+            several: number;
+            /**
+             * Testable
+             * @description People with at least 30 of these items. The alternative annotator test needs three, and 50 items in all
+             */
+            testable: number;
+            /**
+             * Tested
+             * @description People the model was tested against. 0 when that is too early
+             */
+            tested: number;
+            /**
+             * As Good
+             * @description With how many of them the model agrees with the others as well as they do, for certain (alternative annotator test, 0.1 in favor of people)
+             */
+            as_good: number;
+            /** Class Id */
+            class_id: string;
+            /** Name */
+            name: string;
+            /** @description For a comparison of responses: the model gave the same answer when it was asked again in the opposite order */
+            orders: components["schemas"]["Share"] | null;
+            /**
+             * Random
+             * @description Items that people answered and that were chosen at random. Shares are corrected from 30 on
+             */
+            random: number;
+            /**
+             * Pool
+             * @description What the shares are about: all items the model answered, or only those that people had finished before
+             * @enum {string}
+             */
+            pool: "open" | "finished";
+            /**
+             * Rates
+             * @description For yes or no and for options. Empty while there are too few random items
+             */
+            rates: components["schemas"]["CorrectedRate"][];
+            /**
+             * More
+             * @description How many more random items with answers of people halve the widest range
+             */
+            more: number | null;
+        };
         /**
          * Kept
          * @description What the labels of a task are when somebody settles it as it is.
@@ -10274,6 +10418,22 @@ export interface components {
              * @default 0
              */
             people?: number;
+        };
+        /**
+         * Media
+         * @description Chats that not every model can take. What a model cannot take is not sent to it.
+         */
+        Media: {
+            /**
+             * Pictures
+             * @description Chats with pictures and nothing else of this kind
+             */
+            pictures: number;
+            /**
+             * Others
+             * @description Chats with videos, sounds or files, which no model takes
+             */
+            others: number;
         };
         /**
          * MemberDay
@@ -12716,6 +12876,16 @@ export interface components {
              */
             measured: boolean;
             /**
+             * Requests Per Item
+             * @description How often it is asked about each item: comparisons in both orders, and each criterion of a rubric by itself. null for model servers
+             */
+            requests_per_item: number | null;
+            /**
+             * Sees Pictures
+             * @description It takes the pictures in chats. Otherwise chats with pictures are left out
+             */
+            sees_pictures: boolean;
+            /**
              * Learns
              * @description It can learn from what people finish here
              */
@@ -14287,6 +14457,26 @@ export interface components {
             password: string;
             /** Organization */
             organization: string;
+        };
+        /**
+         * Share
+         * @description How often something was the same, and between which shares the true one surely lies.
+         */
+        Share: {
+            /** Share */
+            share: number;
+            /**
+             * Low
+             * @description Lower end of the 95 % interval
+             */
+            low: number;
+            /** High */
+            high: number;
+            /**
+             * Items
+             * @description On how many items it was measured
+             */
+            items: number;
         };
         /**
          * ShowIf
