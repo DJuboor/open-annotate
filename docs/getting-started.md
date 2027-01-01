@@ -13,7 +13,7 @@ openannotate-server
 ```
 
 It prepares a database of its own, opens http://localhost:8080 in your browser, and downloads small
-models (610 MB) for finding objects, and for finding items by meaning, while you begin. With
+models (637 MB) for finding objects, and for finding items by meaning, while you begin. With
 [uv](https://docs.astral.sh/uv/), `uvx openannotate-server` does all of it without installing
 anything.
 
