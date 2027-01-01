@@ -203,7 +203,9 @@ def test_text_is_read_from_pictures_and_pages(start, files, contract):
 def test_capabilities_say_what_is_there(start, tmp_path):
     """Given an installation without internet, only models whose files are there are offered."""
     offered = start().get("/capabilities").json()["capabilities"]
-    tasks = {c["task"]: c for c in offered}
+    [names] = [c for c in offered if c["modalities"] == ["text", "chat"]]
+    assert (names["task"], names["kinds"]) == ("detect", ["span"])
+    tasks = {c["task"]: c for c in offered if c != names}
     assert set(tasks) == {
         *("segment", "track", "detect", "embed", "transcribe", "ocr", "layout", "read")
     }
@@ -219,7 +221,8 @@ def test_capabilities_say_what_is_there(start, tmp_path):
 def test_without_the_segment_model_found_objects_are_boxes(start, picture):
     """Given no model for outlines, only boxes are offered, and a class that takes both gets one."""
     client = start(models={"segment": "off"})
-    offered = {c["task"]: c["kinds"] for c in client.get("/capabilities").json()["capabilities"]}
+    able = client.get("/capabilities").json()["capabilities"]
+    offered = {c["task"]: c["kinds"] for c in able if "image" in c["modalities"]}
     assert {"segment", "track"}.isdisjoint(offered)
     assert offered["detect"] == ["bbox"]
     answer = ask(client, "detect", picture, classes=named("polygon", "bbox"), min_confidence=0)

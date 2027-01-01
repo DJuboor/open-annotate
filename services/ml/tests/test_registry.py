@@ -89,6 +89,7 @@ def test_download_fetches_what_is_configured_once(hub, tmp_path):
         "OA_ML_MODELS_DIR": str(tmp_path),
         "OA_ML_DETECT": "off",
         "OA_ML_TRANSCRIBE": "off",
+        "OA_ML_NAMES": "off",
         "HOME": str(tmp_path),
     }
     done = run("download", **env)

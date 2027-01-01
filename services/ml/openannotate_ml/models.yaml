@@ -176,6 +176,20 @@ paddleocr-vl-1.8:
     - added_tokens.json
     - model.safetensors
 
+gliner2.5-multi:
+  role: names
+  default: true
+  license: Apache-2.0
+  source: fastino/gliner2.5-multi-v1
+  revision: 7b005274e82da37dcf1f5fd9d6a2ef413c6a004c
+  size_mb: 1166
+  files:
+    - config.json
+    - encoder_config/config.json
+    - model.safetensors
+    - tokenizer.json
+    - tokenizer_config.json
+
 rf-detr-nano:
   role: train
   default: true

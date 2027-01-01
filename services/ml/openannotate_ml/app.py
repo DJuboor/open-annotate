@@ -18,6 +18,7 @@ from PIL import Image
 from openannotate_ml import alike, media, pages, shapes, speech
 from openannotate_ml.detect import Detector, Found
 from openannotate_ml.embed import Embedder
+from openannotate_ml.entities import NameFinder, Wanted, parts_of
 from openannotate_ml.files import Files, open_image
 from openannotate_ml.first_start import Downloads, card
 from openannotate_ml.hear import AnimalListener, Listener
@@ -115,6 +116,10 @@ class ModelServer:
                     self._models[role],
                     lambda folder, device, loader=loader: loader(self.runtime, folder, device),
                 )
+        if model := self._models.get("names"):
+            self.runtime.register(
+                "names", model, lambda folder, device: NameFinder(self.runtime, folder, device)
+            )
         can_train = "train" in self._models
         self.trainer = Trainer(settings, self.runtime, self._files) if can_train else None
 
@@ -147,6 +152,18 @@ class ModelServer:
         if reader := self._other_reader():
             found = [able for able in found if able.task != "read"] + [reader]
         found += self._can_hear()
+        if self._can_use("names"):
+            found.append(
+                Capability(
+                    task="detect",
+                    modalities=["text", "chat"],
+                    kinds=["span"],
+                    interactive=self.runtime.is_quick("names", expected=True),
+                    model=self._models["names"].name,
+                    license=self._models["names"].license,
+                    at_once=self._at_once("names"),
+                )
+            )
         return found + (self.trainer.capabilities(can_outline) if self.trainer else [])
 
     def _other_reader(self) -> Capability | None:
@@ -235,6 +252,8 @@ class ModelServer:
         }.get(request.task)
         if answer is None:
             raise HTTPException(422, "Vectors come from POST /embed.")
+        if request.task == "detect" and request.item.modality in ("text", "chat"):
+            answer = self._find_names
         return answer(request)
 
     # --- Images and videos ---------------------------------------------------------------
@@ -463,6 +482,21 @@ class ModelServer:
             down = (item.height or image.height) / image.height
             read(image, (across, down), None)
         return PredictResponse(labels=labels, text="\n".join(texts))
+
+    def _find_names(self, request: PredictRequest) -> PredictResponse:
+        classes = [c for c in request.classes if c.name.strip()]
+        if not classes:
+            raise HTTPException(422, "Say what to look for: choose classes.")
+        wanted = [Wanted(c.name.strip(), (c.description or "").strip()) for c in classes]
+        parts = parts_of(request.item)
+        with self.runtime.use("names") as model:
+            found = model(list(parts.values()), wanted, request.min_confidence)
+        labels = []
+        for target, mentions in zip(parts, found, strict=True):
+            for one in mentions:
+                data = {"start": one.start, "end": one.end} | ({"target": target} if target else {})
+                labels.append(_label(classes[one.name].id, "span", data, one.confidence))
+        return PredictResponse(labels=labels)
 
     # --- Vectors -------------------------------------------------------------------------
 

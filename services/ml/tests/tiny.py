@@ -8,6 +8,8 @@ from pathlib import Path
 import onnx
 import torch
 import transformers as t
+from gliner2.configuration import ExtractorConfig
+from gliner2.models.boundary import BoundaryExtractorModel
 from tokenizers import Tokenizer, models, pre_tokenizers
 
 from openannotate_ml.registry import all_models
@@ -27,6 +29,7 @@ def save_all(models_dir: Path) -> None:
     for part in listener():
         part.save_pretrained(folders["pe-a-frame-base"])
     animals(folders["birdnet-v3.0"])
+    name_finder().save_pretrained(folders["gliner2.5-multi"])
     learner(t.RfDetrForObjectDetection).save_pretrained(folders["rf-detr-nano"])
     learner(t.RfDetrForInstanceSegmentation).save_pretrained(folders["rf-detr-seg-nano"])
     for name in ("pp-doclayout-v4", "paddleocr-vl-1.8"):
@@ -184,6 +187,28 @@ def animals(folder: Path) -> None:
         "0,Aves,Turdus merula,Common Blackbird,Common Blackbird,Amsel\n"
         "1,Aves,Erithacus rubecula,European Robin,European Robin,Rotkehlchen\n"
     )
+
+
+def name_finder() -> BoundaryExtractorModel:
+    small = {"boundary_dim": 16, "pair_dim": 16, "content_dim": 8, "record_dim": 16}
+    small |= {"boundary_attention_heads": 2, "boundary_attention_layers": 1}
+    reader = t.DebertaV2Config(
+        vocab_size=400,
+        hidden_size=16,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=16,
+        type_vocab_size=0,
+        relative_attention=True,
+        position_buckets=32,
+        pos_att_type=["p2c", "c2p"],
+        norm_rel_ebd="layer_norm",
+        share_att_key=True,
+        position_biased_input=False,
+    )
+    config = ExtractorConfig("tiny", architecture="boundary", boundary_head=small)
+    model = BoundaryExtractorModel(config, encoder_config=reader, tokenizer=letters("[PAD]"))
+    return model
 
 
 def sam3(folder: Path) -> None:
