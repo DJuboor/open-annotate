@@ -10,18 +10,18 @@ const about = {
   state: "done",
 };
 const found = [{ id: "1", class_id: "car", data: { x: 1, y: 2, w: 3, h: 4 }, confidence: 0.9 }];
-const classes = [
-  { id: "car", name: "Car" },
-  { id: "dog", name: "Dog" },
-];
+const words = {
+  car: { found: [{ box: [1, 2, 3, 4], confidence: 0.9 }], isUnknown: false },
+  dog: { found: [], isUnknown: true },
+};
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const recording = {
     recorded_at: new Date().toISOString(),
     "/tasks/t1/find": about,
-    "/tasks/t1": { label_schema: { classes } },
     "found t1": found,
+    "words t1": words,
   };
   vi.stubGlobal("fetch", async () => Response.json(recording));
 });
@@ -49,13 +49,12 @@ it("looks for a while in the demo, and then has what was found when it was recor
   expect(other.code).toBe("not_in_demo");
 });
 
-it("knows the names of classes in the demo, and no other words", async () => {
-  const words = (...names: string[]) =>
+it("knows the words of classes in the demo, and no others", async () => {
+  const askFor = (...names: string[]) =>
     ask("POST", "/tasks/t1/words", { model_connection_id: "m", words: names });
-  const box = [1, 2, 3, 4];
-  expect(await words("Dog", "car")).toEqual({
-    found: [{ n: 1, box, confidence: 0.9 }],
+  expect(await askFor("Dog", "car")).toEqual({
+    found: [{ n: 1, box: [1, 2, 3, 4], confidence: 0.9 }],
     unknown: [0],
   });
-  expect((await words("van")).code).toBe("not_in_demo");
+  expect((await askFor("van")).code).toBe("not_in_demo");
 });

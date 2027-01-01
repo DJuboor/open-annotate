@@ -32,6 +32,20 @@ test("somebody sees what two people and a model mix up, with the photos behind i
   await expect(page.getByRole("dialog").getByRole("link").first()).toBeVisible();
 });
 
+test("somebody sees what a model finds for each class, and that other words need a server", async ({
+  page,
+}) => {
+  await openProject(page, "Street and harbor", "Models");
+  await page.getByRole("link", { name: "Words and limits" }).click();
+  await expect(page.getByRole("progressbar", { name: "Pictures asked" })).toHaveAttribute(
+    "aria-valuenow",
+    "10",
+  );
+  await page.getByRole("textbox", { name: "Another wording for “Car”" }).fill("taxi");
+  await page.keyboard.press("Enter");
+  await expect(refusal(page)).toBeVisible();
+});
+
 test("somebody reads the hours of one person in one project, and filters the log", async ({
   page,
 }) => {

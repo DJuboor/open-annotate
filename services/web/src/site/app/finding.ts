@@ -43,22 +43,20 @@ on("post", "/tasks/{task_id}/predict", async ({ ids: [id], body }) => {
   return { annotations, latency_ms: AT_ONCE };
 });
 
-/** Words are known when a class has them as its name. Others need the model. */
+interface Said {
+  found: Omit<Schemas["FoundOut"], "n">[];
+  isUnknown: boolean;
+}
+
+/** The words of all classes were asked for when this was recorded. Others need the model. */
 on("post", "/tasks/{task_id}/words", async ({ ids: [id], body }) => {
-  const found = (await foundIn(id!)) ?? [];
-  const about = (await answerTo(`/tasks/${id}/find`)) as Finding;
-  const { label_schema } = (await answerTo(`/tasks/${id}`)) as Schemas["Workspace"];
-  const classes = new Map(label_schema.classes?.map((c) => [c.name.toLowerCase(), c.id]));
-  const ids = body.words.map((word) => classes.get(word.toLowerCase()));
-  if (ids.some((c) => !c) || body.model_connection_id !== about.model_connection_id)
-    throw new Refused(403, "not_in_demo", NEEDS_SERVER);
+  const answers = await recorded(`tasks-${id!.at(-1)}`);
+  const known = answers[`words ${id}`] as Record<string, Said> | undefined;
+  const said = body.words.map((word) => known?.[word.toLowerCase()]);
+  if (!said.every((one) => one !== undefined)) throw new Refused(403, "not_in_demo", NEEDS_SERVER);
   await new Promise((go) => setTimeout(go, AT_ONCE));
   return {
-    found: found.flatMap(({ class_id, data, confidence }): Schemas["FoundOut"][] => {
-      const { x, y, w, h } = data as Record<"x" | "y" | "w" | "h", number>;
-      const n = ids.indexOf(class_id);
-      return n < 0 ? [] : [{ n, box: [x, y, w, h], confidence: confidence ?? 1 }];
-    }),
-    unknown: ids.flatMap((c, n) => (about.unknown.includes(c!) ? [n] : [])),
+    found: said.flatMap(({ found }, n) => found.map((one) => ({ n, ...one }))),
+    unknown: said.flatMap(({ isUnknown }, n) => (isUnknown ? [n] : [])),
   };
 });

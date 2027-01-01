@@ -514,6 +514,48 @@ async function record(ask) {
     }
   }
 
+  // --- What the same finder finds for each wording of a class, in the pictures to try words on ---
+
+  for (const project of known.project_id) {
+    const { modality, label_schema } = files[project][`/projects/${project}`];
+    if (modality !== "image") continue;
+    const model = files[project][`/projects/${project}/models`].models.find((m) => m.takes_words);
+    const wordings = (label_schema.classes ?? [])
+      .filter((c) => c.kinds.some((kind) => ["bbox", "polygon", "mask"].includes(kind)))
+      .map((c) => (c.words?.length ? c.words : [c.name]));
+    if (!model || !wordings.length) continue;
+    // As the page asks: one wording of each class at a time, next to the first ones of the others.
+    const rounds = [...Array(Math.max(...wordings.map((words) => words.length))).keys()].map((n) =>
+      wordings.map((words) => words[n] ?? words[0]),
+    );
+    const { pictures } = files[project][`/projects/${project}/words/pictures`];
+    for (const { task_id } of pictures) {
+      const found = {};
+      for (const words of rounds) {
+        const body = { model_connection_id: model.id, words };
+        const answer = await post(`/tasks/${task_id}/words`, body);
+        for (const [n, word] of words.entries())
+          found[word.toLowerCase()] ??= {
+            found: answer.found.filter((f) => f.n === n).map(({ n, ...rest }) => rest),
+            isUnknown: answer.unknown.includes(n),
+          };
+      }
+      keep(`tasks-${task_id.at(-1)}`, `words ${task_id}`, found);
+    }
+  }
+
+  // --- Every object that a model found and nobody has checked, with small pictures of it ---
+
+  for (const project of known.project_id) {
+    const { classes } = files[project][`/projects/${project}/objects`];
+    const left = classes.filter((c) => c.left);
+    const objects = left.map(async ({ class_id }) => {
+      const body = { class_id, limit: 500, side: 480 };
+      return [class_id, await post(`/projects/${project}/objects/next`, body)];
+    });
+    keep(project, "objects", Object.fromEntries(await Promise.all(objects)));
+  }
+
   // --- The tasks that can be done, as whoever takes them gets them. This changes them, so it is last ---
 
   const open = known.project_id
@@ -539,6 +581,11 @@ async function record(ask) {
   const media = new Map();
   const local = (address) => {
     const path = new URL(address, base).pathname;
+    if (path.endsWith("/tiles")) {
+      const name = `part-${createHash("sha256").update(address).digest("hex").slice(0, 16)}.jpg`;
+      media.set(address, { address, name });
+      return `recording/files/${name}`;
+    }
     if (!media.has(path)) {
       const name = decodeURIComponent(path.split("/").at(-1));
       const key = path.split("/").at(-2).slice(0, 12);
@@ -547,7 +594,8 @@ async function record(ask) {
     return `recording/files/${media.get(path).name}`;
   };
   // Pictures in instructions stand in the middle of a text.
-  const FILES = /(?<=")\/files\/[^"]+|\/api\/v1\/projects\/[^"\s)]+\/pictures\/[\w.]+/g;
+  const FILES =
+    /(?<=")\/files\/[^"]+|(?<=")\/api\/v1\/tiles\?[^"]+|\/api\/v1\/projects\/[^"\s)]+\/pictures\/[\w.]+/g;
   // Projects and datasets keep their addresses with every recording, for links that people share.
   const lasting = new Map([
     ...listOf(projects).map((p) => [p.id, idFrom(`project ${p.name}`)]),

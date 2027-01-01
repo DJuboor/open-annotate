@@ -15,6 +15,7 @@ import "./items";
 import "./lists";
 import "./many";
 import "./map";
+import "./objects";
 import "./refine";
 import "./rest";
 import { answer, NEEDS_SERVER } from "./server";
