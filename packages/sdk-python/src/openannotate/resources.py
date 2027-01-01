@@ -951,7 +951,8 @@ class Project(Resource):
             name: What people see in the list of exports.
             progress: Show a line with the progress. By default in terminals and notebooks.
             options: Others of the API: finished_since, finished_until, classes (their ids), seed,
-                batch_ids, canary.
+                batch_ids, canary. For trl_preference also min_votes, how many people have to agree
+                about a pair, and leave_out_if, a yes or no question whose yes leaves it out.
         """
         states = [state] if isinstance(state, str) else list(state)
         parts = [{"name": k, "share": v} for k, v in (splits or {}).items()]

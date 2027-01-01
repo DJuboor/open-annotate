@@ -2,7 +2,8 @@ id: pairwise-preference
 name: Pairwise preference
 description: >-
   Compare two responses to the same prompt, for reward models and direct preference optimization.
-  Two answers are enough for a pair. Pairs in which neither is good enough can be left out later.
+  Two answers are enough for a pair. The export for TRL can leave out pairs in which neither is good
+  enough, and says how many people agreed about each.
 modality: chat
 label_schema:
   questions:

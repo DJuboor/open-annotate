@@ -152,7 +152,20 @@ administrators, managers and viewers see the names, unless they judge answers th
 
 **Which one people prefer** is under **Quality**, **Preferred model**, with how sure that is. Only
 finished conversations count. Messages of the same conversation count for less than the same number
-of separate ones, because one good beginning helps everything after it.
+of separate ones, because one good beginning helps everything after it. So do many answers of the
+same person, who may have a taste of their own.
+
+- **Only people are counted**, and everybody who compared, not only the final answer. A reviewer who
+  decides counts once beside the others. The page says how many comparisons a model answered, which
+  are not in the numbers.
+- **With more than two models** the order comes from all comparisons together, so a model does not
+  come first because it met only weak ones. The share says how often a model would be preferred to an
+  average one of the others, and the line in the bar shows where the true share lies with a certainty
+  of 95%. If the lines of two models overlap, they cannot be told apart yet. Models that were never
+  compared, not even through others, get an order of their own.
+- **Longer answers:** people often like them better. The page says how often the longer one was
+  preferred. With enough comparisons it also says how strong each model is among answers of equal
+  length.
 
 The same page counts comparisons of finished responses that name their model in the field `model`.
 **Where each one is preferred** splits them by the groups of the map, or by a column that your items

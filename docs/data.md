@@ -861,11 +861,11 @@ file `README.txt` in the export says what was kept together.
 | Table of events ⇄ | Time series | A row for each label, in the dates or numbers of the recording | Answers |
 | A label for each row ⇄ | Time series | A Parquet file with as many rows as the recording has, for training | Texts, attributes, answers |
 | WFDB annotations ⇄ | Time series | Files such as `100.atr` beside the record, with the codes of the beats | Texts, attributes, answers. Recordings whose samples are not evenly spaced |
-| TRL preference (DPO, reward models) ⇄ | Chat | Pairs of a better and a worse response, and how clear it is. A conversation with models gives one for every message. Every better answer that somebody wrote gives one with the answer it replaces | Ties, answers that compare nothing |
-| TRL unpaired preference (KTO) ⇄ | Chat | Responses that are good or bad | Ratings in the middle |
-| TRL conversations (SFT) | Chat | Chats with accepted or rewritten responses and messages. A conversation with models is one row, as it went on | Responses that nobody accepted, and what follows a bad answer in a conversation |
+| TRL preference (DPO, reward models) ⇄ | Chat | Pairs of a better and a worse response, and how clear it is. A conversation with models gives one for every message. Every better answer that somebody wrote gives one with the answer it replaces. Pictures of the prompt | Ties, answers that compare nothing, pictures in answers |
+| TRL unpaired preference (KTO) ⇄ | Chat | Responses that are good or bad. Pictures of the prompt | Ratings in the middle |
+| TRL conversations (SFT) | Chat | Chats with accepted or rewritten responses and messages. A conversation with models is one row, as it went on. Pictures | Responses that nobody accepted, and what follows a bad answer in a conversation |
 | TRL stepwise supervision (process reward models) ⇄ | Chat | Yes or no, or a rating, for each step | Steps after one without an answer, results of tools |
-| Rubric grades | Chat | Every response with its criteria and scores | Answers about anything else |
+| Rubric grades | Chat | Every response with its criteria, points and score. Pictures of the prompt | Answers about anything else |
 
 In COCO files, `iscrowd` is the yes-or-no attribute `crowd`, which our templates have. A label with
 it is a group that nobody separated. COCO and the page about models leave such groups out of the
@@ -885,6 +885,19 @@ state **In review** as well, or the items that people disagree about are missing
 counted. Whoever saw a question with several options and ticked none counts as well: when one of
 three people ticks an option, its share is 1/3. In labels that you imported, only an empty answer that
 is in the file counts as none.
+
+**Pairs for training.** Each row of **TRL preference** says how many people preferred the chosen
+answer (`votes_chosen`), the other one (`votes_rejected`) or neither (`votes_tie`), and how strongly
+on average (`mean_strength`, below 0 when they lean to the rejected one). `decided_by` is `person`,
+`reviewer` or `model`. Models are not among the votes. Under **Which labels?** you can leave out pairs
+on which too few people agree, and those where the answer to a yes or no question, such as “Are both
+too bad to use?”, is yes. Chats with pictures have a column `images`: as files beside the rows in
+`jsonl/`, and inside of the Parquet files. The RewardTrainer of TRL reads only text. Its PRMTrainer,
+for steps, is in TRL up to version 1.13.
+
+**Scores of rubrics** are the points that a response reached, divided by the
+sum of all positive weights, and never below 0. This is how HealthBench counts. A criterion with a
+negative weight takes points off when it is met. Criteria that nobody answered are left out.
 
 **At the edge.** Labels that go beyond the picture are cut there in YOLO and Pascal VOC, and the
 export says how many. MOT has a visibility for each box: where nobody labeled it, it is worked out
