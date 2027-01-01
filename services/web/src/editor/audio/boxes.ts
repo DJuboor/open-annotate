@@ -30,6 +30,8 @@ export class Field {
     readonly axis: Axis,
     readonly top: number,
     readonly height: number,
+    /** Room at the left that names leave, where the frequencies stand on the spectrogram. */
+    readonly aside = 0,
   ) {}
 
   has(y: number): boolean {
@@ -171,7 +173,7 @@ export function drawBox(
   if (!look.selected && !look.hovered && wide + 8 > w) return;
   // Above the box, or inside where there is no room above.
   const isAbove = top - 15 >= field.top;
-  const x = Math.max(4, left + (isAbove ? 0 : 5));
+  const x = Math.max(4 + field.aside, left + (isAbove ? 0 : 5));
   const y = isAbove ? top - 8 : top + 10 + line * 15;
   ctx.textBaseline = "middle";
   ctx.lineWidth = 3;

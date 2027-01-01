@@ -34,6 +34,7 @@ const SOUND = 112; // least height of the waveform, and on a phone:
 const LOW_SOUND = 92;
 const FLAT_SOUND = 48; // of the waveform above a spectrogram with boxes
 const SIDE = 64; // at the left for frequencies, when there are no names
+const SCALE = 48; // what they take where they stand on the spectrogram
 /** Room at the left on a phone, when there is a button for each channel. */
 export const THUMB = 44;
 /** The least height of each waveform when there is one for every channel. */
@@ -238,7 +239,8 @@ export class Wave {
   private get field(): Field | null {
     const { tape } = this;
     if (!tape.showsSpectrum) return null;
-    return new Field(tape.view, tape.axis, RULER + this.sound, this.tall);
+    const aside = this.gutter < SIDE ? SCALE : 0;
+    return new Field(tape.view, tape.axis, RULER + this.sound, this.tall, aside);
   }
 
   private layOut(): void {
