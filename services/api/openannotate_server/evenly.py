@@ -34,6 +34,7 @@ from sqlalchemy import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import maps, search
+from openannotate_server.alike import NAMES, Way, ways_of
 from openannotate_server.arrange import NOWHERE
 from openannotate_server.datasets import find_facets
 from openannotate_server.errors import Problem
@@ -46,7 +47,7 @@ _FEW = 50  # values of a field that are kinds. With more, each has hardly any it
 _SHOWN = 1000
 
 
-class Way(Out):
+class KindsBy(Out):
     """What the kinds of a dataset can be."""
 
     evenly: str = Field(description="As a selection of items takes it: tag, or metadata:weather")
@@ -81,24 +82,32 @@ class _Kinds:
     total: int  # items, also those of no kind
 
 
-async def ways(db: AsyncSession, dataset: Dataset) -> list[Way]:
+async def choices(db: AsyncSession, dataset: Dataset) -> list[KindsBy]:
     """Return what the kinds of this dataset can be: whatever has at least two and not too many."""
     facets = await find_facets(db, dataset)
     tags = [tag for tag, n in facets.tags if n < dataset.item_count]
     folder = await folder_of(db, dataset.id)
     folders = select(func.count(folder.distinct())).where(Item.dataset_id == dataset.id)
-    made = await maps.newest(db, dataset.id)
+    there = (await maps.newest_in(db, [dataset.id]))[dataset.id]
     found = [
-        Way(evenly="tag", name="Tag", kinds=len(tags)),
-        Way(evenly="folder", name="Folder", kinds=await db.scalar(folders) or 0),
-        Way(evenly="region", name="Group of the map", kinds=len(made.regions) if made else 0),
+        KindsBy(evenly="tag", name="Tag", kinds=len(tags)),
+        KindsBy(evenly="folder", name="Folder", kinds=await db.scalar(folders) or 0),
         *(
-            Way(evenly=f"metadata:{name}", name=name, kinds=len(values))
+            KindsBy(
+                evenly=f"region:{way}" if len(there) > 1 else "region",
+                name=f"Group by {NAMES[way]}" if len(there) > 1 else "Group of the map",
+                kinds=len(there[way].regions),
+            )
+            for way in ways_of(dataset.modalities)
+            if way in there
+        ),
+        *(
+            KindsBy(evenly=f"metadata:{name}", name=name, kinds=len(values))
             for name, values in facets.metadata.items()
             if len(values) < _FEW
         ),
     ]
-    return [way for way in found if way.kinds > 1]
+    return [kinds for kinds in found if kinds.kinds > 1]
 
 
 async def map_for(db: AsyncSession, dataset: Dataset, selection: ToLabel) -> DatasetMap | None:
@@ -107,9 +116,10 @@ async def map_for(db: AsyncSession, dataset: Dataset, selection: ToLabel) -> Dat
     Raises:
         Problem: If there is no map yet.
     """
-    if selection.evenly != "region":
+    by, _, way = (selection.evenly or "").partition(":")
+    if by != "region":
         return None
-    if made := await maps.newest(db, dataset.id):
+    if made := await maps.newest(db, dataset.id, Way(way) if way else None):
         return made
     raise Problem(422, "no_map", "This dataset has no map with groups yet. Choose something else")
 

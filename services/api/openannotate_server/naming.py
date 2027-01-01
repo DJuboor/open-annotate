@@ -1,16 +1,16 @@
 """What a group of similar items seems to show, in a word or a few.
 
-Pictures are compared with a list of things and places. For texts, the choice is between phrases
-that are frequent in one group and rare in the others, or the language where that is what sets a
-group apart. The same model that says what is similar finds the best one. A name only says what sets
-a group apart, so a group that is like all the others gets none.
+Pictures are compared with a list of things and places, and recordings with a list of sounds. For
+texts, the choice is between phrases that are frequent in one group and rare in the others, or the
+language where that is what sets a group apart. The same model that says what is similar finds the
+best one. A name only says what sets a group apart, so a group that is like all the others gets
+none. Voices and curves have no names.
 """
 
 import asyncio
 import hashlib
 import logging
 import re
-import uuid
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from functools import cache
@@ -18,16 +18,19 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 import numpy as np
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import search
+from openannotate_server import alike, search
+from openannotate_server.alike import Way
 from openannotate_server.assist import ModelError
 from openannotate_server.config import data_dir
-from openannotate_server.errors import Problem
 
 log = logging.getLogger(__name__)
 
-_THINGS = Path(__file__).with_name("things.txt")
+# What a picture can show, or a recording sound like, and how each word is put to the model.
+_LISTS = {
+    Way.LOOK: (Path(__file__).with_name("things.txt"), "a photo of {}"),
+    Way.SOUND: (Path(alike.__file__).with_name("sounds.txt"), "{}"),
+}
 _FUNCTION_WORDS = Path(__file__).with_name("function_words.txt")
 
 # See _name_pictures. Chosen on 21 kinds of aerial photos, on everyday photos and on receipts.
@@ -61,87 +64,73 @@ _WITHOUT_SPACES = re.compile(r"[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u
 
 
 async def names_for(
-    db: AsyncSession,
-    org_id: uuid.UUID,
-    model: str,
+    model: search.Embedder,
+    made_by: str,
     vectors: np.ndarray,
     group_of: np.ndarray,
     count: int,
-    texts: Sequence[str | None],
+    texts: Sequence[str] | None = None,
 ) -> list[str | None]:
     """Return a name for each group, None where nothing stands out. Two can have the same.
 
     Args:
-        db: Used to find the model, and closed before that model works.
-        org_id: Whose model makes vectors now.
-        model: The name of the one that made these. Words can only be compared by the same.
+        model: What makes vectors now.
+        made_by: The name of what made these. Words can only be compared by the same.
         vectors: The items as float32 [n, 768], each of length one.
         group_of: The group of each item, or -1.
         count: How many groups there are.
-        texts: The text of each item, None for pictures.
+        texts: What each item says, when that is how they are compared.
     """
-    is_text = np.fromiter((t is not None for t in texts), bool, len(texts))
-    grouped = group_of >= 0
-    written = np.bincount(group_of[grouped & is_text], minlength=count)
-    seen = np.bincount(group_of[grouped & ~is_text], minlength=count)
     names: list[str | None] = [None] * count
-    try:
-        embedder = await search.find_embedder(db, org_id)
-    except Problem as exc:
-        log.warning("groups are named without a model: %s", exc)
-        embedder = None
-    await db.close()  # a slow model must not hold a database connection
-    # Groups of texts are compared with each other, and so are groups of pictures.
-    if len(of_texts := np.flatnonzero(written > seen)) > 1:
-        members = [np.flatnonzero((group_of == g) & is_text) for g in of_texts]
-        read = [[(texts[n] or "")[:_TEXT_LENGTH] for n in _some(m)] for m in members]
+    members = {g: m for g in range(count) if len(m := np.flatnonzero(group_of == g))}
+    if len(members) < 2:  # they are compared with each other
+        return names
+    if texts is not None:
+        read = [[texts[n][:_TEXT_LENGTH] for n in _some(m)] for m in members.values()]
         languages, phrases = await asyncio.to_thread(lambda: (_foreign(read), _phrases_of(read)))
         words = sorted(set().union(*phrases))
-        meanings = await _vectors(embedder, model, words)
+        meanings = await _vectors(model, made_by, words)
         if meanings is not None:
-            shown = np.stack([vectors[m].mean(0) for m in members])
+            shown = np.stack([vectors[m].mean(0) for m in members.values()])
             phrases = _fitting(phrases, shown, dict(zip(words, meanings, strict=True)))
-        for group, language, found, some in zip(of_texts, languages, phrases, read, strict=True):
+        for group, language, found, some in zip(members, languages, phrases, read, strict=True):
             names[group] = language or _name(list(found), some)
-    if len(of_pictures := np.flatnonzero((seen >= written) & (seen > 0))) > 1:
-        things, meanings = await _things(embedder, model)
+    elif model.way in _LISTS:
+        things, meanings = await _things(model, made_by)
         if meanings is not None:
-            looks = [vectors[(group_of == g) & ~is_text] for g in of_pictures]
+            looks = [vectors[m] for m in members.values()]
             best = await asyncio.to_thread(_name_pictures, looks, meanings)
-            for group, thing in zip(of_pictures, best, strict=True):
+            for group, thing in zip(members, best, strict=True):
                 names[group] = None if thing is None else things[thing]
     return [name and name[0].upper() + name[1:] for name in names]
 
 
-async def _vectors(
-    embedder: search.Embedder | None, model: str, words: list[str]
-) -> np.ndarray | None:
+async def _vectors(model: search.Embedder, made_by: str, words: list[str]) -> np.ndarray | None:
     """Return the vectors that a model makes of words, None when it is not the one at hand."""
-    if embedder is None or not words:
+    if not words:
         return None
     try:
-        made_by, vectors = await search.description_vectors(embedder, words)
+        name, vectors = await search.description_vectors(model, words)
     except ModelError as exc:
         log.warning("groups are named without a model: %s", exc)
         return None
-    return vectors if made_by == model else None
+    return vectors if name == made_by else None
 
 
-# --- Pictures ----------------------------------------------------------------------------
+# --- Pictures and sounds -----------------------------------------------------------------
 
 
-async def _things(
-    embedder: search.Embedder | None, model: str
-) -> tuple[list[str], np.ndarray | None]:
-    """Return the words of the list and the vectors that a model makes of them, only once."""
-    lines = _THINGS.read_text(encoding="utf-8").splitlines()
+async def _things(model: search.Embedder, made_by: str) -> tuple[list[str], np.ndarray | None]:
+    """Return the words of a list and the vectors that a model makes of them, only once."""
+    path, phrase = _LISTS[model.way]
+    lines = path.read_text(encoding="utf-8").splitlines()
     words = [w.strip() for line in lines if line and line[0] != "#" for w in line.split(",")]
-    phrases = [f"a photo of {word}" for word in words]
-    key = hashlib.sha256("\n".join([model, *phrases]).encode()).hexdigest()[:16]
+    phrases = [phrase.format(word) for word in words]
+    key = hashlib.sha256("\n".join([made_by, *phrases]).encode()).hexdigest()[:16]
     path = data_dir() / "names" / f"{key}.npy"
     if path.exists():
         return words, np.load(path)
-    made = await _vectors(embedder, model, phrases)
+    made = await _vectors(model, made_by, phrases)
     if made is not None:
         path.parent.mkdir(exist_ok=True)
         # Another process may be doing the same, so the file appears in one step.

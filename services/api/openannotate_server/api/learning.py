@@ -12,11 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import firstpass, learned, learning, search, suggestions, work
 from openannotate_server.access import Grant, P, allow
+from openannotate_server.alike import ways_of
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
 from openannotate_server.events import record
-from openannotate_server.labels import LabelSchema, Modality, Question
+from openannotate_server.items import datasets_of
+from openannotate_server.labels import LabelSchema, Question
 from openannotate_server.models import (
+    Dataset,
     Job,
     JobState,
     LearnedModel,
@@ -125,10 +128,8 @@ class LearnedHelp(In):
 
 
 def _can_learn(project: Project, schema: LabelSchema) -> bool:
-    # Nothing that finds items by meaning listens to sound, see search.py.
-    # And where people talk with models, there is nothing to answer before they did.
-    is_talk = bool(project.workflow.get("talk"))
-    return project.modality != Modality.AUDIO and not is_talk and bool(learned.learnable(schema))
+    # Where people talk with models, there is nothing to answer before they did.
+    return not project.workflow.get("talk") and bool(learned.learnable(schema))
 
 
 @router.get("/projects/{project_id}/learned")
@@ -160,7 +161,7 @@ async def get_learned(
     record_of = row.result.get("record", {})
     seen, problem = row.result.get("seen", 0), None
     if can_learn and row.learned_at and finished >= learning.NEEDED and not record_of:
-        problem = await _why_not(db, grant.org_id, questions, row.result)
+        problem = await _why_not(db, project, questions, row.result)
     model = await db.get(ModelConnection, row.pupil_id) if row.pupil_id else None
     return ProjectLearned(
         can_learn=can_learn,
@@ -183,7 +184,7 @@ async def get_learned(
 
 
 async def _why_not(
-    db: AsyncSession, org_id: uuid.UUID, questions: list[Question], result: dict[str, Any]
+    db: AsyncSession, project: Project, questions: list[Question], result: dict[str, Any]
 ) -> str:
     if not result["given"]:
         titles = ", ".join(f"“{q.title}”" for q in questions)
@@ -193,8 +194,13 @@ async def _why_not(
             f"It takes {learning.NEEDED} answers to one question, and two different ones that "
             "people gave several times"
         )
+    kinds = await db.scalars(
+        select(Dataset.modalities).where(Dataset.id.in_(datasets_of(project.id)))
+    )
+    ways = ways_of({kind: n for of_one in kinds for kind, n in of_one.items()})
     try:
-        await search.find_embedder(db, org_id)
+        if not (await search.embedders(db, project.org_id)).keys() & set(ways):
+            await search.find_embedder(db, project.org_id, ways[0])
     except Problem as exc:
         return str(exc.detail)
     return "It could not read these items"

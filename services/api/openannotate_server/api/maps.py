@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import doubts, items, layers, maps, search, tasklist
 from openannotate_server.access import Grant, P, allow
+from openannotate_server.alike import Way, ways_of
 from openannotate_server.cards import MapItem
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
@@ -25,6 +26,10 @@ router = APIRouter(tags=["maps"])
 Db = Annotated[AsyncSession, Depends(get_db)]
 MapId = Annotated[uuid.UUID, Query(description="The map whose points the answer is about")]
 By = Annotated[str, Query(max_length=300, description="One of the layers that the map offers")]
+AlikeBy = Annotated[
+    Way | None,
+    Query(description="How items are compared. Without it, this is about the map that opens first"),
+]
 
 
 class MapPoints(Out):
@@ -97,9 +102,9 @@ def _found_out(found: Found) -> MapFound:
     )
 
 
-async def _vector(
+async def _wanted(
     db: AsyncSession, made: DatasetMap, owner: Dataset | Project, body: MapFind
-) -> str | None:
+) -> search.Wanted | None:
     if body.like is not None:
         return await maps.vector_like(db, made, owner, body.like)
     return await maps.vector_of(db, made, body.q) if body.q else None
@@ -110,33 +115,46 @@ async def _vector(
 
 @router.get("/datasets/{dataset_id}/map")
 async def get_dataset_map(
-    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_READ)], db: Db
+    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_READ)], db: Db, way: AlikeBy = None
 ) -> DatasetMapStatus:
-    """Return the map of a dataset, how much is on it, and what is being done about it."""
-    return await maps.status_of(db, grant.row)
+    """Return a map of a dataset, how much is on it, and what is being done about it.
+
+    There is one for each way to compare the items: recordings can be alike by who speaks, by what
+    is said, or by what they sound like.
+    """
+    return await maps.status_of(db, grant.row, way)
 
 
 @router.post("/datasets/{dataset_id}/map", status_code=202)
 async def renew_dataset_map(
-    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_WRITE)], db: Db
+    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_WRITE)],
+    db: Db,
+    way: Annotated[
+        Way | None,
+        Query(
+            description="How items are compared. Without it, every map is made for which one "
+            "processor needs less than an hour"
+        ),
+    ] = None,
 ) -> JobOut:
     """Make a map of a dataset, or a new one that starts from the last.
 
     Small datasets get theirs without being asked, a minute after items were added.
     """
     dataset = grant.row
-    await search.find_embedder(db, dataset.org_id)
-    status = await maps.status_of(db, dataset)
-    if status.reason:
-        raise Problem(409, "nothing_for_a_map", status.reason)
-    if not status.possible:
+    ways = [way] if way else ways_of(dataset.modalities)
+    made_by = await search.embedders(db, dataset.org_id)
+    if ways and not made_by.keys() & set(ways):
+        await search.find_embedder(db, dataset.org_id, ways[0])
+    status = await maps.status_of(db, dataset, way)
+    if not status.possible or way not in (None, status.way):
         raise Problem(
             409,
             "nothing_for_a_map",
-            "None of these items can be on a map. Recordings and time series never are, and other"
-            " files only after they were read",
+            status.reason
+            or "None of these items can be on such a map. Files can only be once they were read",
         )
-    job = await maps.renew(db, dataset, grant.user.id)
+    job = await maps.renew(db, dataset, grant.user.id, way)
     await db.commit()
     await db.refresh(job)
     return JobOut.model_validate(job)
@@ -144,14 +162,14 @@ async def renew_dataset_map(
 
 @router.get("/projects/{project_id}/maps")
 async def list_project_maps(
-    grant: Annotated[Grant[Project], allow(Project, P.PROJECT_READ)], db: Db
+    grant: Annotated[Grant[Project], allow(Project, P.PROJECT_READ)], db: Db, way: AlikeBy = None
 ) -> list[MapStatus]:
     """Return the maps of the datasets that a project has items of, most tasks first.
 
     The numbers of items are about this project. Regions are called by what people said here: the
     answer that most gave, or a class that most items have, where it is rare elsewhere.
     """
-    found = await maps.statuses_in(db, grant.row)
+    found = await maps.statuses_in(db, grant.row, way)
     await layers.name_regions(db, grant.row, found)
     return found
 
@@ -212,9 +230,9 @@ async def find_on_map(
     """Find the points that match a filter, and say how well each fits words or an example."""
     dataset = grant.row
     made = await maps.map_for(db, body.map_id, dataset)
-    vector = await _vector(db, made, dataset, body)
+    wanted = await _wanted(db, made, dataset, body)
     where = items.conditions(dataset.id, body.filter) if body.filter else None
-    return _found_out(await maps.find(db, made, dataset, where, vector, body.q))
+    return _found_out(await maps.find(db, made, dataset, where, wanted, body.q))
 
 
 @router.post("/datasets/{dataset_id}/map/items")
@@ -261,9 +279,9 @@ async def find_on_project_map(
     """Find the points whose task matches, and say how well each fits words or an example."""
     project = grant.row
     made = await maps.map_for(db, body.map_id, project)
-    vector = await _vector(db, made, project, body)
+    wanted = await _wanted(db, made, project, body)
     where = tasklist.conditions(project.id, body.filter) if body.filter else None
-    return _found_out(await maps.find(db, made, project, where, vector, body.q))
+    return _found_out(await maps.find(db, made, project, where, wanted, body.q))
 
 
 @router.post("/projects/{project_id}/map/items")

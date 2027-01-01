@@ -1,8 +1,11 @@
 """Finding items by meaning, and finding duplicates.
 
-A model turns pictures and texts into vectors, so that things that mean the same are close to each
-other. That is a connected model server, or else the models inside this one, in embedder.py. The
-vectors of all organizations share one HNSW index. A small dataset is compared vector by vector
+Models turn items into vectors, so that those that are alike are close to each other. There are
+several ways to be alike, such as the same voice or the same words, and each has vectors of its own:
+see the package alike, which also holds the models that make them. A connected model server that
+looks at pictures or reads texts takes their place.
+
+The vectors of all organizations share one HNSW index. A small dataset is compared vector by vector
 instead, which is exact and fast enough.
 """
 
@@ -12,20 +15,22 @@ import contextlib
 import json
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
-from itertools import batched, combinations, groupby, pairwise
+from itertools import accumulate, batched, combinations, pairwise
 from typing import Any, Literal
 
 import httpx
 import numpy as np
-import obstore
 from pgvector.sqlalchemy import HALFVEC
 from pydantic import Field, ValidationError
 from sqlalchemy import (
+    ARRAY,
+    UUID,
     ColumnElement,
     Text,
     and_,
+    case,
     cast,
     exists,
     func,
@@ -36,8 +41,22 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
-from openannotate_server import embedder, net
+from openannotate_server import net
+from openannotate_server.alike import (
+    DESCRIBED,
+    HEARD,
+    NAMES,
+    WAYS,
+    Way,
+    embedder,
+    reading,
+    running,
+    sound,
+    speech,
+    ways_of,
+)
 from openannotate_server.assist import (
     ModelBusy,
     ModelError,
@@ -58,6 +77,8 @@ from openannotate_server.items import (
     thumb_url,
     view_url,
 )
+from openannotate_server.labels import Modality
+from openannotate_server.media.files import Unreachable, Unreadable
 from openannotate_server.media.images import LOOK_BYTES, same_look
 from openannotate_server.models import (
     Dataset,
@@ -73,34 +94,40 @@ from openannotate_server.models import (
 from openannotate_server.protocol import EMBEDDING_SIZE, EmbedRequest, EmbedResponse
 from openannotate_server.queue import Permanent, Running, enqueue, handler
 from openannotate_server.schemas import In
-from openannotate_server.storage import own
 
 INDEX = "dataset.index"
 _BATCH = 64  # the most a model server takes at once
 _BATCHES = 4  # sent at the same time
-_TEXT_LENGTH = 2000  # models that embed text read less than this
+_SECONDS = 10  # of work that are done and stored together
+_A_MINUTE = 60
 _EXACT_BELOW = 50_000  # vectors in a dataset; comparing this many takes about 40 ms
 _NEAR_BITS = 5  # by which the hashes of two images may differ to be compared
 _LOOKS_TOGETHER = 10_000
 _GROUP_ITEMS = 100
 
 
-# --- Models that make embeddings ---------------------------------------------------------
+# --- Models that make vectors ------------------------------------------------------------
 
 
 @dataclass(frozen=True)
-class BuiltIn:
-    """The models of embedder.py, where a model connection could be."""
+class Embedder:
+    """What makes the vectors of one way: a connected model server, or else our own models."""
 
-    name: str = "OpenAnnotate's own model"
+    way: Way
+    server: ModelConnection | None = None
+
+    @property
+    def name(self) -> str:
+        """Return what people call it."""
+        return self.server.name if self.server else "OpenAnnotate's own model"
 
 
-Embedder = ModelConnection | BuiltIn
 HOW_TO_GET_ONE = (
     "Run `openannotate-server fetch-models` on the server, which downloads a small one. Or start a"
     " server that speaks the OpenAnnotate model protocol, and connect it in the settings under"
     " Models"
 )
+_SERVED = {Way.LOOK: "image", Way.WORDS: "text"}  # what a connected server can do
 
 
 def _modalities(model: ModelConnection) -> set[str]:
@@ -108,24 +135,30 @@ def _modalities(model: ModelConnection) -> set[str]:
     return {m for c in capabilities_of(model) if c.task == "embed" for m in c.modalities}
 
 
-async def find_embedder(db: AsyncSession, org_id: uuid.UUID) -> Embedder:
-    """Return what makes embeddings for an organization: its model server, or the built-in models.
-
-    Raises:
-        Problem: If there is neither, with how to get one.
-    """
+async def embedders(db: AsyncSession, org_id: uuid.UUID) -> dict[Way, Embedder]:
+    """Return what makes the vectors of an organization, for each way that something can make."""
+    found = {way: Embedder(way) for way in Way if reading.is_installed(way)}
     models = await db.scalars(
         select(ModelConnection)
         .where(ModelConnection.org_id == org_id, ModelConnection.kind == "http")
-        .order_by(ModelConnection.id)
+        .order_by(ModelConnection.id.desc())  # of several servers the first one wins
     )
     for model in models.all():
         with contextlib.suppress(ModelError):
             await know(db, model)
-        if _modalities(model):
-            return model
-    if embedder.is_installed():
-        return BuiltIn()
+        can = _modalities(model)
+        found |= {way: Embedder(way, model) for way, kind in _SERVED.items() if kind in can}
+    return found
+
+
+async def find_embedder(db: AsyncSession, org_id: uuid.UUID, way: Way) -> Embedder:
+    """Return what makes the vectors of a way for an organization.
+
+    Raises:
+        Problem: If nothing does, with how to get it.
+    """
+    if model := (await embedders(db, org_id)).get(way):
+        return model
     raise Problem(
         409,
         "no_embedding_model",
@@ -133,22 +166,39 @@ async def find_embedder(db: AsyncSession, org_id: uuid.UUID) -> Embedder:
     )
 
 
-async def embedder_for(db: AsyncSession, dataset: Dataset) -> Embedder:
-    """Return what makes embeddings for a dataset.
+async def embedders_for(
+    db: AsyncSession, dataset: Dataset, among: Collection[Way] = tuple(Way)
+) -> list[Embedder]:
+    """Return what makes the vectors of a dataset, for what says most about its items first.
+
+    Args:
+        db: The session of the request.
+        dataset: Where the items are.
+        among: The ways that are of interest.
 
     Raises:
         Problem: If nothing does, or if it can look at none of the items.
     """
-    model = await find_embedder(db, dataset.org_id)
-    some = exists().where(Item.dataset_id == dataset.id, embeddable(model))
-    if not await db.scalar(select(some)):
+    ways = [way for way in ways_of(dataset.modalities) if way in among]
+    found = await embedders(db, dataset.org_id)
+    if ways and not found.keys() & set(ways):
+        await find_embedder(db, dataset.org_id, ways[0])
+    models = await usable(db, dataset, [found[way] for way in ways if way in found])
+    if not models:
         raise Problem(
             409,
             "nothing_to_search",
-            f"{model.name} cannot look at any item of this dataset. Recordings and time series can"
-            " never be searched by meaning, and other files only after they were read",
+            "Nothing in this dataset can be found like this. Words find no curves, and files are"
+            " found once they were read",
         )
-    return model
+    return models
+
+
+async def usable(db: AsyncSession, dataset: Dataset, models: Sequence[Embedder]) -> list[Embedder]:
+    """Return those of some models that can look at one item of a dataset at least."""
+    here = Item.dataset_id == dataset.id
+    some = [await db.scalar(select(exists().where(here, embeddable(m)))) for m in models]
+    return [model for model, can in zip(models, some, strict=True) if can]
 
 
 async def _embed(
@@ -177,77 +227,229 @@ async def _embed(
     return found
 
 
-# --- Making the index --------------------------------------------------------------------
+# --- Which items can be compared ---------------------------------------------------------
+
+_IS_HEARD = and_(Item.modality.in_(HEARD), Item.peaks_key.is_not(None))
 
 
 def embeddable(model: Embedder) -> ColumnElement[bool]:
-    """Match items that a model can look at.
+    """Match items that can be compared in the way of a model, as far as one knows beforehand.
 
     A thumbnail counts as a picture, but not that of a sound or a time series: models see curves
     there, and not what was recorded.
     """
-    is_built_in = isinstance(model, BuiltIn)
-    can = {"image", "text"} if is_built_in else _modalities(model)
-    kinds: list[ColumnElement[bool]] = []
-    if "image" in can:
-        kinds.append(and_(Item.thumb_key.isnot(None), Item.modality.not_in(["audio", "series"])))
-        if not is_built_in:  # that one only looks at thumbnails
-            kinds.append(Item.modality == "image")
-    if "text" in can:
-        kinds.append(Item.modality.in_(["text", "chat"]) & Item.content.isnot(None))
-    return and_(Item.state == ItemState.READY, or_(*kinds))
+    there: dict[Way, ColumnElement[bool]] = {
+        Way.LOOK: Item.thumb_key.is_not(None),
+        Way.WORDS: or_(Item.content.is_not(None), Item.file_text.is_not(None)),
+        Way.VOICE: _IS_HEARD,
+        Way.SOUND: _IS_HEARD,
+        Way.SHAPE: Item.view_key.is_not(None),
+    }
+    if speech.is_installed():
+        there[Way.WORDS] |= _IS_HEARD
+    if model.server:  # ours only look at what was made when the file was read
+        there[Way.LOOK] |= Item.modality == Modality.IMAGE
+    kinds = [kind for kind, ways in WAYS.items() if model.way in ways]
+    return and_(Item.state == ItemState.READY, Item.modality.in_(kinds), there[model.way])
 
 
-def words_of(item: Item) -> str:
-    """Return the text that stands for a text or chat."""
-    content = item.content or {}
-    if isinstance(content.get("text"), str):
-        return content["text"][:_TEXT_LENGTH].strip() or item.key
-    said = [str(content["topic"])] if content.get("topic") else []
-    for message in [*content.get("messages", []), *content.get("responses", [])]:
-        if message.get("role") == "system":
-            continue  # the same in every chat, so it says nothing about this one
-        parts = message.get("content")
-        parts = parts if isinstance(parts, list) else [{"text": parts}]
-        said += [p["text"] for p in parts if isinstance(p, dict) and isinstance(p.get("text"), str)]
-    return "\n".join(said)[:_TEXT_LENGTH].strip() or item.key
+_IS_OURS = ItemEmbedding.model.startswith("built-in")  # a server never calls its model so
 
 
-async def _thumbnail(item: Item) -> bytes:
-    """Return the thumbnail of an item from storage, or nothing when it is gone."""
-    try:
-        found = await obstore.get_async(own().store, item.thumb_key or "")
-        return bytes(await found.bytes_async())
-    except FileNotFoundError:
-        return b""
+def _unread(model: Embedder, name: str | None) -> list[ColumnElement[bool]]:
+    """Match items without a vector of this model. None stands for the name of a server's model.
+
+    That is only known when the server answers, but it is not the name of ours.
+    """
+    made = ItemEmbedding.model == name if name else ~_IS_OURS
+    is_left = ~exists().where(
+        ItemEmbedding.item_id == Item.id, ItemEmbedding.way == model.way, made
+    )
+    if model.way == Way.WORDS:  # what is said is forgotten when a file is read again
+        is_left |= _IS_HEARD & Item.file_text.is_(None)
+    return [embeddable(model), is_left]
 
 
-async def _embed_items(
+def _seconds(model: Embedder) -> ColumnElement[float]:
+    """Return how long reading an item keeps one processor of a laptop busy."""
+    length = Item.duration_ms / 1000.0
+    if model.way == Way.VOICE:
+        return 0.05 * func.least(length, 48)
+    if model.way == Way.SOUND:
+        return 0.015 * func.least(func.greatest(length, 10), 240)
+    if model.way == Way.WORDS:
+        writing = 0.09 * func.least(func.greatest(length, 30), 120)
+        return case((_IS_HEARD & Item.file_text.is_(None), writing), else_=0.03)
+    several = {Modality.VIDEO: 1.7, Modality.VOLUME: 0.6, Modality.POINTCLOUD: 0.4}
+    is_large = (Item.modality == Modality.IMAGE) & Item.levels_key.is_not(None)
+    return case(
+        *((Item.modality == kind, seconds) for kind, seconds in several.items()),
+        (is_large, 1.0),
+        else_=0.03,
+    )
+
+
+async def effort(db: AsyncSession, dataset: Dataset, model: Embedder) -> float:
+    """Return how many seconds one processor needs for what was not read yet."""
+    if model.server:
+        return 0
+    left = select(func.sum(_seconds(model))).where(
+        Item.dataset_id == dataset.id, *_unread(model, reading.MADE_BY[model.way])
+    )
+    return float(await db.scalar(left) or 0)
+
+
+# --- Reading items -----------------------------------------------------------------------
+
+type Vector = list[float] | None  # None where there is nothing of this kind in an item
+
+
+async def _from_server(
+    web: httpx.AsyncClient,
+    model: ModelConnection,
+    way: Way,
+    items: Sequence[Item],
+    connection: StorageConnection | None,
+) -> dict[uuid.UUID, Vector]:
+    """Return the vectors that a server makes of up to 64 items. What it cannot read is missing."""
+    if way == Way.LOOK:
+        links = [await thumb_url(i) or await view_url(i, connection) or "" for i in items]
+        images = [openable(link, model.url) for link in links]
+        seen = (await _embed(web, model, images=images)).images
+        return {i.id: v for i, v in zip(items, seen, strict=True) if v is not None}
+    parts: dict[uuid.UUID, list[list[float]]] = {item.id: [] for item in items}
+    texts = [(item.id, words) for item in items for words in reading.texts_of(item)]
+    for some in batched(texts, _BATCH):
+        read = (await _embed(web, model, texts=[words for _, words in some])).texts
+        for (item_id, _), vector in zip(some, read, strict=True):
+            parts[item_id].append(vector)
+    found: dict[uuid.UUID, Vector] = {}
+    for item_id, vectors in parts.items():
+        if len(vectors) > 1:
+            whole = running.together([running.unit(np.array(vector)) for vector in vectors])
+            found[item_id] = whole.tolist()
+        else:
+            found[item_id] = vectors[0] if vectors else None
+    return found
+
+
+async def _by_ourselves(
+    way: Way, items: Sequence[Item], connection: StorageConnection | None, *, soon: bool
+) -> tuple[dict[uuid.UUID, Vector], dict[uuid.UUID, str]]:
+    """Return the vectors that our own models make of items, and why others could not be read."""
+    found: dict[uuid.UUID, Vector] = {}
+    failed: dict[uuid.UUID, str] = {}
+    heard = [item for item in items if item.modality in HEARD]
+    silent = await _without_speech(heard) if way in (Way.VOICE, Way.WORDS) and heard else set()
+
+    async def read(item: Item) -> None:
+        try:
+            if item.id in silent:
+                vector = None
+            else:
+                vector = await reading.vector_of(item, way, connection, soon=soon)
+            found[item.id] = None if vector is None else vector.tolist()
+        except (Unreadable, Unreachable) as exc:
+            failed[item.id] = str(exc)
+
+    await asyncio.gather(*(read(item) for item in items))
+    return found, failed
+
+
+async def _without_speech(items: Sequence[Item]) -> set[uuid.UUID]:
+    """Return the recordings in which nobody speaks, as far as one knows what they sound like."""
+    query = select(ItemEmbedding.item_id, ItemEmbedding.embedding).where(
+        ItemEmbedding.item_id.in_([item.id for item in items]),
+        ItemEmbedding.way == Way.SOUND,
+        ItemEmbedding.model == sound.MODEL,
+    )
+    async with session() as db:
+        rows = (await db.execute(query)).all()
+    silent = {row.item_id for row in rows if row.embedding is None}
+    if heard := [row for row in rows if row.embedding is not None]:
+        vectors = np.array([row.embedding for row in heard], np.float32)
+        speaks = await asyncio.to_thread(sound.has_speech, vectors)
+        silent |= {row.item_id for row, is_said in zip(heard, speaks, strict=True) if not is_said}
+    return silent
+
+
+async def _write_down(
+    items: Sequence[Item], connection: StorageConnection | None, *, soon: bool
+) -> dict[uuid.UUID, str]:
+    """Keep what is said in recordings as their text. Returns why some could not be read."""
+    silent = await _without_speech(items)
+    failed: dict[uuid.UUID, str] = {}
+
+    async def write(item: Item) -> None:
+        try:
+            item.file_text = (
+                "" if item.id in silent else await reading.written(item, connection, soon=soon)
+            )
+        except (Unreadable, Unreachable) as exc:
+            failed[item.id] = str(exc)
+
+    await asyncio.gather(*(write(item) for item in items))
+    done = [item for item in items if item.id not in failed]
+    async with session() as db:
+        await db.execute(
+            text("""
+                UPDATE items SET file_text = new.words
+                FROM unnest(
+                    CAST(:ids AS uuid[]), CAST(:files AS text[]), CAST(:words AS text[])
+                ) AS new (id, uri, words)
+                WHERE items.id = new.id AND items.uri = new.uri  -- it may have been replaced
+            """),
+            {
+                "ids": [item.id for item in done],
+                "files": [item.uri for item in done],
+                "words": [item.file_text for item in done],
+            },
+        )
+        await db.commit()
+    return failed
+
+
+async def _read_some(
     web: httpx.AsyncClient,
     model: Embedder,
-    items: list[Item],
+    name: str,
+    items: Sequence[Item],
     connection: StorageConnection | None,
+    *,
     soon: bool = False,
-) -> list[list[float] | None]:
-    """Return the vectors of up to 64 items, None for files the model cannot read."""
-    texts = [i for i in items if i.content is not None]
-    pictures = [i for i in items if i.content is None]
-    if isinstance(model, BuiltIn):
-        files = await asyncio.gather(*(_thumbnail(i) for i in pictures))
-        seen = await embedder.pictures(files, soon)
-        read = await embedder.texts([words_of(i) for i in texts], soon)
-        made = dict(zip([i.id for i in [*pictures, *texts]], [*seen, *read], strict=True))
-        return [None if (v := made[i.id]) is None else v.tolist() for i in items]
-    links = [await thumb_url(i) or await view_url(i, connection) or "" for i in pictures]
-    images = [openable(link, model.url) for link in links]
-    words = [words_of(i) for i in texts]
-    found = await _embed(web, model, images=images, texts=words)
-    vectors = dict(zip([i.id for i in pictures], found.images, strict=True))
-    vectors |= dict(zip([i.id for i in texts], found.texts, strict=True))
-    return [vectors[i.id] for i in items]
+) -> dict[uuid.UUID, str]:
+    """Make and store the vectors of some items. Returns why those could not be read that have none.
+
+    Args:
+        web: For a connected server.
+        model: What makes them.
+        name: What the vectors are stored under.
+        items: The items. For their words, with their file_text.
+        connection: The bucket of their dataset.
+        soon: Whether somebody waits for it, who should not be behind thousands of items.
+    """
+    failed: dict[uuid.UUID, str] = {}
+    unwritten = [item for item in items if item.modality in HEARD]
+    if model.way == Way.WORDS and (unwritten := [i for i in unwritten if i.file_text is None]):
+        failed = await _write_down(unwritten, connection, soon=soon)
+        items = [item for item in items if item.id not in failed]
+    if model.server is None:
+        vectors, others = await _by_ourselves(model.way, items, connection, soon=soon)
+        failed |= others
+    else:
+        answers = await asyncio.gather(
+            *(
+                _from_server(web, model.server, model.way, part, connection)
+                for part in batched(items, _BATCH)
+            )
+        )
+        vectors = {item_id: vector for answer in answers for item_id, vector in answer.items()}
+        failed |= {i.id: "The model could not read it" for i in items if i.id not in vectors}
+    await _save(name, model.way, vectors)
+    return failed
 
 
-async def _save(model: str, vectors: dict[uuid.UUID, list[float]]) -> None:
+async def _save(model: str, way: Way, vectors: Mapping[uuid.UUID, Vector]) -> None:
     """Store vectors. Items that were deleted meanwhile are left out.
 
     They are stored in the order of their ids, so that of two jobs with the same items one waits.
@@ -255,156 +457,333 @@ async def _save(model: str, vectors: dict[uuid.UUID, list[float]]) -> None:
     async with session() as db:
         await db.execute(
             text("""
-                INSERT INTO item_embeddings (item_id, dataset_id, model, embedding)
-                SELECT items.id, items.dataset_id, :model, CAST(new.vector AS halfvec)
+                INSERT INTO item_embeddings (item_id, way, dataset_id, model, embedding)
+                SELECT items.id, :way, items.dataset_id, :model, CAST(new.vector AS halfvec)
                 FROM unnest(CAST(:ids AS uuid[]), CAST(:vectors AS text[])) AS new (id, vector)
                 JOIN items ON items.id = new.id
                 ORDER BY items.id
-                ON CONFLICT (item_id) DO UPDATE
+                ON CONFLICT (item_id, way) DO UPDATE
                 SET model = excluded.model, embedding = excluded.embedding
             """),
             {
                 "model": model,
+                "way": way,
                 "ids": list(vectors),
-                "vectors": [json.dumps(v) for v in vectors.values()],
+                "vectors": [None if v is None else json.dumps(v) for v in vectors.values()],
             },
         )
         await db.commit()
 
 
-async def index_soon(db: AsyncSession, dataset: Dataset, user_id: uuid.UUID | None) -> Job:
-    """Have the new items of a dataset embedded, unless a job does so. The caller commits."""
-    payload = {"dataset_id": str(dataset.id)}
+async def _name_of(web: httpx.AsyncClient, model: Embedder) -> str:
+    """Return the name that decides which vectors are current. A server tells its own."""
+    if model.server is None:
+        return reading.MADE_BY[model.way]
+    return (await _embed(web, model.server, texts=["hello"])).model
+
+
+async def embed_some(org_id: uuid.UUID, item_ids: Sequence[uuid.UUID], most: int) -> None:
+    """Read those of some items that were not read yet, the last ones first, before all others.
+
+    That ends after a minute or so for each way. What is said in recordings is left out unless it
+    is written down already, as that takes longer.
+
+    Args:
+        org_id: The organization.
+        item_ids: The items.
+        most: How many to read at most.
+
+    Raises:
+        ModelError: If a server does not answer, or with nonsense.
+    """
+    async with session() as db:
+        models = await embedders(db, org_id)
+    async with net.client(seconds=120) as web:
+        for model in (models[way] for way in _ORDER if way in models):
+            these = (
+                func.unnest(cast(list(item_ids), ARRAY(UUID)))
+                .table_valued("id", with_ordinality="n")
+                .render_derived(name="these")
+            )
+            name = None if model.server else reading.MADE_BY[model.way]
+            seconds = literal(0.0) if model.server else _seconds(model)
+            query = (
+                select(Item, StorageConnection, seconds)
+                .join(these, these.c.id == Item.id)
+                .join(Dataset, Dataset.id == Item.dataset_id)
+                .outerjoin(StorageConnection, StorageConnection.id == Dataset.connection_id)
+                .where(*_unread(model, name))
+                .order_by(these.c.n.desc())
+                .limit(most)
+                .options(undefer(Item.file_text))
+            )
+            if model.way == Way.WORDS:
+                query = query.where(or_(~_IS_HEARD, Item.file_text.is_not(None)))
+            async with session() as db:
+                rows = (await db.execute(query)).all()
+            if not rows:
+                continue
+            ends = accumulate(seconds for _, _, seconds in rows)
+            rows = [row for row, end in zip(rows, ends, strict=True) if end <= _A_MINUTE]
+            name = await _name_of(web, model)
+            by_dataset = defaultdict[uuid.UUID, list[Any]](list)
+            for row in rows:
+                by_dataset[row[0].dataset_id].append(row)
+            for some in by_dataset.values():
+                items = [item for item, _, _ in some]
+                await _read_some(web, model, name, items, some[0][1], soon=True)
+
+
+# --- Jobs that read whole datasets -------------------------------------------------------
+
+AN_HOUR = 3600  # of one processor. What takes longer is only done when somebody asks for it
+# Whether anybody speaks is known from the sound, and writing down what is said takes longest.
+_ORDER = (Way.LOOK, Way.SHAPE, Way.SOUND, Way.VOICE, Way.WORDS)
+_THINGS = {
+    Modality.IMAGE: "pictures",
+    Modality.VIDEO: "videos",
+    Modality.AUDIO: "recordings",
+    Modality.TEXT: "texts",
+    Modality.CHAT: "chats",
+    Modality.DOCUMENT: "documents",
+    Modality.SERIES: "time series",
+    Modality.VOLUME: "scans",
+    Modality.POINTCLOUD: "point clouds",
+}
+
+
+@dataclass(frozen=True)
+class Step:
+    """One way to compare the items of a dataset, as a part of a job."""
+
+    job: Running
+    dataset: Dataset
+    connection: StorageConnection | None
+    model: Embedder
+    seconds: float  # that one processor needs for what was not read yet
+    is_wanted: bool  # somebody asked for it, rather than that it comes by itself
+    title: str  # in front of what the job says, when it has several steps
+    start: float  # of its share of the job, from 0 to 1
+    size: float
+    reading: float  # share of the step that is reading. The rest is for what comes after
+
+    @property
+    def things(self) -> str:
+        """Return what the items are that can be compared so."""
+        kinds = [k for k in map(Modality, self.dataset.modalities) if self.model.way in WAYS[k]]
+        return _THINGS[kinds[0]] if len(kinds) == 1 else "items"
+
+    async def tell_reading(self, share: float, message: str) -> None:
+        """Say how much is read."""
+        await self._tell(self.reading * share, message)
+
+    async def tell(self, share: float, message: str) -> None:
+        """Say how far what comes after reading is."""
+        await self._tell(self.reading + (1 - self.reading) * share, message)
+
+    async def _tell(self, share: float, message: str) -> None:
+        await self.job.progress(self.start + self.size * share, self.title + message)
+
+
+async def _chosen(
+    db: AsyncSession, dataset: Dataset, way: str | None, *, is_wanted: bool
+) -> list[tuple[Embedder, float]]:
+    """Return for which ways a job makes vectors, in their order, and how long each takes.
+
+    Without a way these are all that one processor can do in an hour. When somebody asked and there
+    is none, it is the one that says most about the items.
+
+    Raises:
+        Problem: If nothing makes such vectors, or none of the items can have one.
+    """
+    wanted = {Way(way)} if way else set(Way)
+    models = await embedders_for(db, dataset, wanted)
+    if wanted & {Way.VOICE, Way.WORDS} and Way.SOUND not in wanted:
+        with contextlib.suppress(Problem):
+            models += await embedders_for(db, dataset, [Way.SOUND])
+    efforts = [(model, await effort(db, dataset, model)) for model in models]
+    if not way:
+        efforts = [(model, seconds) for model, seconds in efforts if seconds <= AN_HOUR]
+        if is_wanted and not efforts:
+            return await _chosen(db, dataset, models[0].way, is_wanted=True)
+    return sorted(efforts, key=lambda step: _ORDER.index(step[0].way))
+
+
+async def each_way(
+    job: Running, work: Callable[[Step], Awaitable[dict[str, Any]]], after: float = 0
+) -> dict[Way, dict[str, Any]]:
+    """Do something for each way in which a job compares the items of a dataset.
+
+    When a model server fails, what needs no server is done before the job fails.
+
+    Args:
+        job: The job, with the dataset and maybe a way in its payload.
+        work: What to do.
+        after: How many seconds it takes for each item besides reading, for the progress.
+
+    Returns:
+        What came of it by way. Nothing when nobody asked for it and no model is there.
+    """
+    way, is_wanted = job.payload.get("way"), job.kind == INDEX or job.created_by is not None
+    async with session() as db:
+        dataset = await db.get(Dataset, uuid.UUID(job.payload["dataset_id"]))
+        if dataset is None or dataset.deleted_at:
+            raise Permanent("The dataset was deleted")
+        connection = await connection_of(db, dataset)
+        try:
+            chosen = await _chosen(db, dataset, way, is_wanted=is_wanted)
+        except Problem as exc:
+            if not is_wanted:
+                return {}
+            raise Permanent(str(exc.detail)) from exc
+    sizes = [seconds + after * dataset.item_count + 1 for _, seconds in chosen]
+    starts = np.cumsum([0, *sizes]) / sum(sizes)
+    done: dict[Way, dict[str, Any]] = {}
+    problem: Permanent | None = None
+    for n, (model, seconds) in enumerate(chosen):
+        step = Step(
+            job,
+            dataset,
+            connection,
+            model,
+            seconds,
+            is_wanted=is_wanted and way in (None, model.way),
+            title=f"{NAMES[model.way].capitalize()}: " if len(chosen) > 1 else "",
+            start=float(starts[n]),
+            size=float(starts[n + 1] - starts[n]),
+            reading=(seconds + 1) / sizes[n],
+        )
+        try:
+            done[model.way] = await work(step)
+        except ModelError as exc:
+            if isinstance(exc, ModelBusy) and not job.last_try:
+                raise
+            problem = Permanent(f"{model.name}: {exc}")
+            problem.__cause__ = exc
+    if problem:
+        raise problem
+    return done
+
+
+async def read_items(step: Step) -> dict[str, Any]:
+    """Make the vectors that are missing in one way.
+
+    Returns:
+        The name that they are stored under, how many were made, and what could not be read.
+    """
+    model, dataset_id = step.model, step.dataset.id
+    done = 0
+    failed: list[dict[str, str]] = []
+    after = uuid.UUID(int=0)
+    async with net.client(seconds=120) as web:
+        name = await _name_of(web, model)
+        waiting = [Item.dataset_id == dataset_id, *_unread(model, name)]
+        async with session() as db:
+            total = await db.scalar(select(func.count(Item.id)).where(*waiting)) or 0
+        size = _BATCH * _BATCHES
+        if step.seconds:
+            together = running.AT_ONCE * _SECONDS * total / step.seconds
+            size = round(min(max(together, 4 * running.AT_ONCE), size))
+        while total:
+            async with session() as db:
+                query = select(Item).where(*waiting, Item.id > after).order_by(Item.id).limit(size)
+                if model.way == Way.WORDS:
+                    query = query.options(undefer(Item.file_text))
+                items = list(await db.scalars(query))
+            if not items:
+                break
+            after = items[-1].id
+            problems = await _read_some(web, model, name, items, step.connection)
+            key_of = {item.id: item.key for item in items}
+            failed += [{"key": key_of[i], "message": why} for i, why in problems.items()]
+            done += len(items)
+            about = f"{done:,} of {max(total, done):,} {step.things} read"
+            await step.tell_reading(min(done / total, 1), about)
+    return {
+        "indexed": done - len(failed),
+        "failed": len(failed),
+        "errors": failed[:50],
+        "model": name,
+    }
+
+
+@handler(INDEX, is_long=True)
+async def index_items(job: Running) -> dict[str, Any]:
+    """Make the vectors of the items of a dataset that have none of the current models."""
+    found = (await each_way(job, read_items)).values()
+    return {
+        "indexed": sum(one["indexed"] for one in found),
+        "failed": sum(one["failed"] for one in found),
+        "errors": [error for one in found for error in one["errors"]][:50],
+        "model": ", ".join(dict.fromkeys(one["model"] for one in found)),
+    }
+
+
+async def index_soon(
+    db: AsyncSession, dataset: Dataset, user_id: uuid.UUID | None, way: Way | None = None
+) -> Job:
+    """Have the new items of a dataset read, unless a job does so. The caller commits."""
+    payload = {"dataset_id": str(dataset.id)} | ({"way": way} if way else {})
     waiting = select(Job).where(
         Job.org_id == dataset.org_id,
         Job.kind == INDEX,
         Job.state.in_([JobState.QUEUED, JobState.RUNNING]),
-        Job.payload.contains(payload),
+        Job.payload == payload,
     )
     job = await db.scalar(waiting.limit(1))
     return job or enqueue(db, INDEX, payload, org_id=dataset.org_id, created_by=user_id)
 
 
-@handler(INDEX, is_long=True)
-async def index_items(job: Running) -> dict[str, Any]:
-    """Embed the items of a dataset that have no vector of the current model."""
-    dataset_id = uuid.UUID(job.payload["dataset_id"])
-    async with session() as db:
-        dataset = await db.get(Dataset, dataset_id)
-        if dataset is None or dataset.deleted_at:
-            raise Permanent("The dataset was deleted")
-        connection = await connection_of(db, dataset)
-        try:
-            model = await find_embedder(db, dataset.org_id)
-        except Problem as exc:
-            raise Permanent(str(exc.detail)) from exc
-    try:
-        return await _index(job, dataset_id, connection, model)
-    except ModelError as exc:
-        if isinstance(exc, ModelBusy) and not job.last_try:
-            raise
-        raise Permanent(f"{model.name}: {exc}") from exc
-
-
-async def _index(
-    job: Running,
-    dataset_id: uuid.UUID,
-    connection: StorageConnection | None,
-    model: Embedder,
-) -> dict[str, Any]:
-    done = 0
-    failed: list[str] = []
-    after = uuid.UUID(int=0)
-    async with net.client(seconds=120) as web:
-        name = await _name_of(web, model)
-        current = exists().where(ItemEmbedding.item_id == Item.id, ItemEmbedding.model == name)
-        waiting = [Item.dataset_id == dataset_id, embeddable(model), ~current]
-        async with session() as db:
-            total = await db.scalar(select(func.count()).select_from(Item).where(*waiting)) or 0
-        while True:
-            async with session() as db:
-                query = select(Item).where(*waiting, Item.id > after).order_by(Item.id)
-                items = list(await db.scalars(query.limit(_BATCH * _BATCHES)))
-            if not items:
-                break
-            after = items[-1].id
-            batches = [items[n : n + _BATCH] for n in range(0, len(items), _BATCH)]
-            answers = await asyncio.gather(
-                *(_embed_items(web, model, batch, connection) for batch in batches)
-            )
-            vectors = dict(zip((i.id for i in items), (v for a in answers for v in a), strict=True))
-            failed += [i.key for i in items if vectors[i.id] is None]
-            await _save(name, {i: v for i, v in vectors.items() if v is not None})
-            done += len(items)
-            await job.progress(done / max(total, 1), f"{done:,} of {total:,} items")
-    return {
-        "indexed": done - len(failed),
-        "failed": len(failed),
-        "errors": [{"key": key, "message": "The model could not read it"} for key in failed[:50]],
-        "model": name,
-    }
-
-
-async def _name_of(web: httpx.AsyncClient, model: Embedder) -> str:
-    """Return the name that decides which vectors are current. A server tells its own."""
-    if isinstance(model, BuiltIn):
-        return embedder.MODEL
-    return (await _embed(web, model, texts=["hello"])).model
-
-
-async def embed_some(org_id: uuid.UUID, item_ids: Sequence[uuid.UUID]) -> None:
-    """Embed these items before all others, as far as the model can look at them.
-
-    Raises:
-        Problem: If no model makes embeddings here.
-        ModelError: If it does not answer, or with nonsense.
-    """
-    async with session() as db:
-        model = await find_embedder(db, org_id)
-        query = (
-            select(Item, StorageConnection)
-            .join(Dataset, Dataset.id == Item.dataset_id)
-            .outerjoin(StorageConnection, StorageConnection.id == Dataset.connection_id)
-            .where(Item.id.in_(item_ids), embeddable(model))
-            .order_by(Dataset.id)
-        )
-        rows = (await db.execute(query)).all()
-    async with net.client(seconds=120) as web:
-        name = await _name_of(web, model)
-        for _, group in groupby(rows, key=lambda row: row[0].dataset_id):
-            for part in batched(group, _BATCH):
-                items, connection = [item for item, _ in part], part[0][1]
-                vectors = await _embed_items(web, model, items, connection, soon=True)
-                found = zip(items, vectors, strict=True)
-                await _save(name, {i.id: v for i, v in found if v is not None})
-
-
 @dataclass
 class Index:
-    """What search by meaning can find in a dataset."""
+    """How many items of a dataset can be found in one way."""
 
-    model: str | None  # the name of what makes embeddings; without it there is no search
+    way: Way
+    model: str  # the name of what makes the vectors
     indexed: int
     possible: int  # items that the model can look at, indexed or not
 
 
-async def index_of(db: AsyncSession, dataset: Dataset) -> Index:
-    """Say how much of a dataset can be searched by meaning."""
-    try:
-        model = await find_embedder(db, dataset.org_id)
-    except Problem:
-        return Index(None, 0, 0)
-    # Which model a server runs is only known when it answers. That it is not the built-in one is
-    # known, so connecting or removing a server shows that everything has to be indexed again.
-    is_ours = ItemEmbedding.model == embedder.MODEL
-    vectors = select(func.count()).select_from(ItemEmbedding)
-    vectors = vectors.where(is_ours if isinstance(model, BuiltIn) else ~is_ours)
-    indexed = await db.scalar(vectors.where(ItemEmbedding.dataset_id == dataset.id)) or 0
-    items = select(func.count(Item.id)).where(Item.dataset_id == dataset.id, embeddable(model))
-    return Index(model.name, indexed, await db.scalar(items) or 0)
+async def index_of(db: AsyncSession, dataset: Dataset) -> list[Index]:
+    """Say how much of a dataset can be found, for each way that something here can make."""
+    models = await embedders(db, dataset.org_id)
+    found = []
+    for model in (models[way] for way in ways_of(dataset.modalities) if way in models):
+        # Which model a server runs is only known when it answers. That it is not one of ours is
+        # known, so connecting or removing a server shows that everything has to be read again.
+        is_current = (
+            ~_IS_OURS if model.server else ItemEmbedding.model == reading.MADE_BY[model.way]
+        )
+        vectors = select(func.count()).where(
+            ItemEmbedding.dataset_id == dataset.id, ItemEmbedding.way == model.way, is_current
+        )
+        items = select(func.count(Item.id)).where(Item.dataset_id == dataset.id, embeddable(model))
+        possible = await db.scalar(items) or 0
+        if possible:
+            indexed = await db.scalar(vectors) or 0
+            found.append(Index(model.way, model.name, indexed, possible))
+    return found
 
 
 # --- Searching ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """A vector that others are compared with."""
+
+    way: Way
+    model: str  # made it, and the vectors that it can be compared with
+    vector: str  # as Postgres reads it
+
+
+@dataclass(frozen=True)
+class Hit:
+    """An item that was found, in which way, and how close it is, from 0 to 1."""
+
+    item_id: uuid.UUID
+    way: Way
+    score: float
 
 
 async def description_vectors(model: Embedder, words: Sequence[str]) -> tuple[str, np.ndarray]:
@@ -413,19 +792,20 @@ async def description_vectors(model: Embedder, words: Sequence[str]) -> tuple[st
     Raises:
         ModelError: If a connected model does not answer, or with nonsense.
     """
-    if isinstance(model, BuiltIn):
-        return embedder.MODEL, np.stack(await embedder.descriptions(words))
+    if model.server is None:
+        describe = sound.descriptions if model.way == Way.SOUND else embedder.descriptions
+        return reading.MADE_BY[model.way], np.stack(await describe(words))
     name, vectors = "", []
     async with net.client(seconds=30) as web:
-        for n in range(0, len(words), _BATCH):
-            found = await _embed(web, model, texts=words[n : n + _BATCH])
+        for some in batched(words, _BATCH):
+            found = await _embed(web, model.server, texts=some)
             name = found.model
             vectors += found.texts
     return name, np.array(vectors, np.float32)
 
 
-async def text_vector(model: Embedder, words: str) -> tuple[str, str]:
-    """Return the vector of a description, and the name of the model that made it.
+async def text_vector(model: Embedder, words: str) -> Wanted:
+    """Return the vector of a description.
 
     Raises:
         Problem: If the model does not answer.
@@ -434,85 +814,159 @@ async def text_vector(model: Embedder, words: str) -> tuple[str, str]:
         name, vectors = await description_vectors(model, [words])
     except ModelError as exc:
         raise Problem(502, "model_failed", f"{model.name}: {exc}") from exc
-    return name, json.dumps(vectors[0].tolist())
+    return Wanted(model.way, name, json.dumps(vectors[0].tolist()))
 
 
-async def item_vector(db: AsyncSession, org_id: uuid.UUID, item_id: uuid.UUID) -> tuple[str, str]:
-    """Return the stored vector of an item, and the name of the model that made it.
+_NOTHING = {
+    Way.LOOK: "There is no picture of this item to compare with others",
+    Way.WORDS: "Nothing is said or written in this item",
+    Way.VOICE: "Nobody speaks in this item",
+    Way.SOUND: "There is nothing to hear in this item",
+    Way.SHAPE: "These curves are too short to compare them with others",
+}
+
+
+async def item_vector(
+    db: AsyncSession, org_id: uuid.UUID, item_id: uuid.UUID, way: Way | None = None
+) -> Wanted:
+    """Return the stored vector of an item, without a way the one that says most about it.
 
     Raises:
         Problem: If there is no such item in the organization, or it has no vector.
     """
-    row = (
+    vector = ItemEmbedding.embedding.cast(Text).label("vector")
+    rows = (
         await db.execute(
-            select(Item.id, ItemEmbedding.model, ItemEmbedding.embedding.cast(Text).label("vector"))
+            select(Item.modality, ItemEmbedding.way, ItemEmbedding.model, vector)
             .outerjoin(ItemEmbedding, ItemEmbedding.item_id == Item.id)
             .where(Item.id == item_id, Item.org_id == org_id)
         )
-    ).one_or_none()
-    if row is None:
+    ).all()
+    if not rows:
         raise Problem(404, "not_found", "Item not found")
-    if row.model is None:
-        raise Problem(
-            409, "not_indexed", "This item is not in the search index yet. Index its dataset first"
-        )
-    return row.model, row.vector
+    ways = [way] if way else WAYS[Modality(rows[0].modality)]
+    found = {row.way: row for row in rows}
+    for one in ways:
+        if one in found and found[one].vector:
+            return Wanted(one, found[one].model, found[one].vector)
+    if read := [one for one in ways if one in found]:
+        raise Problem(409, "nothing_to_compare", _NOTHING[read[0]])
+    raise Problem(
+        409, "not_indexed", "This item is not in the search index yet. Index its dataset first"
+    )
+
+
+def _comparable(dataset_id: uuid.UUID, wanted: Wanted) -> list[ColumnElement[bool]]:
+    """Match the vectors of a dataset that another can be compared with."""
+    return [
+        ItemEmbedding.dataset_id == dataset_id,
+        ItemEmbedding.way == wanted.way,
+        ItemEmbedding.model == wanted.model,
+        ItemEmbedding.embedding.is_not(None),
+    ]
+
+
+def distance_to(wanted: Wanted) -> ColumnElement[float]:
+    """Return how far a vector is from another, from 0 to 2."""
+    return ItemEmbedding.embedding.cosine_distance(cast(literal(wanted.vector, Text), HALFVEC))
 
 
 async def nearest(
     db: AsyncSession,
     dataset_id: uuid.UUID,
-    model: str,
-    vector: str,
+    wanted: Wanted,
     limit: int,
     among: ItemFilter | None = None,
-) -> list[tuple[uuid.UUID, float]]:
-    """Return the items of a dataset closest to a vector (as text), with a score from 0 to 1.
+) -> list[Hit]:
+    """Return the items of a dataset that are closest to a vector.
 
     With a filter, only what it matches is compared, vector by vector.
 
     Raises:
         Problem: If the dataset was not indexed with this model.
     """
-    some = select(ItemEmbedding.item_id).where(
-        ItemEmbedding.dataset_id == dataset_id, ItemEmbedding.model == model
-    )
+    some = select(ItemEmbedding.item_id).where(*_comparable(dataset_id, wanted))
     size = await db.scalar(select(func.count()).select_from(some.limit(_EXACT_BELOW).subquery()))
     if not size:
         raise Problem(
             409, "not_indexed", "This dataset has no search index for the current model. Index it"
         )
     if among:
-        distance = ItemEmbedding.embedding.cosine_distance(cast(literal(vector, Text), HALFVEC))
-        matches = select(Item.id).where(*conditions(dataset_id, among))
-        ours = (
-            some.add_columns(distance.label("distance"))
-            .where(ItemEmbedding.item_id.in_(matches))
-            .cte("ours")
-            .prefix_with("MATERIALIZED", dialect="postgresql")
+        some = some.where(
+            ItemEmbedding.item_id.in_(select(Item.id).where(*conditions(dataset_id, among)))
         )
-        rows = await db.execute(select(ours).order_by(ours.c.distance, ours.c.item_id).limit(limit))
-        return [(row.item_id, max(0.0, 1 - row.distance)) for row in rows]
-    query = {"dataset_id": dataset_id, "model": model, "vector": vector, "limit": limit}
-    if size >= _EXACT_BELOW:
-        found = await _through_index(db, query)
+    elif size >= _EXACT_BELOW:
+        found = await _through_index(db, dataset_id, wanted, limit)
         if len(found) == limit:
             return found
     # MATERIALIZED keeps the planner from walking the index of everybody's vectors.
-    rows = await db.execute(
-        text("""
-            WITH ours AS MATERIALIZED (
-                SELECT item_id, embedding <=> CAST(:vector AS halfvec) AS distance
-                FROM item_embeddings WHERE dataset_id = :dataset_id AND model = :model
-            )
-            SELECT item_id, distance FROM ours ORDER BY distance, item_id LIMIT :limit
-        """),
-        query,
+    ours = (
+        some.add_columns(distance_to(wanted).label("distance"))
+        .cte("ours")
+        .prefix_with("MATERIALIZED", dialect="postgresql")
     )
-    return [(row.item_id, max(0.0, 1 - row.distance)) for row in rows]
+    rows = await db.execute(select(ours).order_by(ours.c.distance, ours.c.item_id).limit(limit))
+    return [Hit(row.item_id, wanted.way, max(0.0, 1 - row.distance)) for row in rows]
 
 
-async def _through_index(db: AsyncSession, query: dict[str, Any]) -> list[tuple[uuid.UUID, float]]:
+# How much the items of a dataset differ in how close they are to a description, with our models.
+# Measured with pictures of videos, pages of documents, scans and point clouds, with speech, and
+# with sounds. In a small dataset, its own spread says more about the two or three that fit.
+_SPREAD = {Way.LOOK: 0.012, Way.WORDS: 0.055, Way.SOUND: 0.11}
+
+
+async def described(
+    db: AsyncSession,
+    dataset: Dataset,
+    words: str,
+    limit: int,
+    among: ItemFilter | None = None,
+    way: Way | None = None,
+) -> list[Hit]:
+    """Return the items that a description fits best, going by what one sees, reads or hears.
+
+    How close a picture comes to some words says nothing next to how close a text does. So with
+    several ways an item counts by the one in which it stands out most from the rest of the dataset.
+
+    Raises:
+        Problem: If no model is there, if one does not answer, or if nothing was indexed.
+    """
+    models = await embedders_for(db, dataset, [way] if way else DESCRIBED)
+    await db.close()  # a slow model must not hold a database connection
+    best: dict[uuid.UUID, tuple[float, Hit]] = {}
+    problems = []
+    for model in models:
+        wanted = await text_vector(model, words)
+        try:
+            found = await nearest(db, dataset.id, wanted, limit, among)
+        except Problem as exc:  # nothing was read in this way yet
+            problems.append(exc)
+            continue
+        usual, spread = await _usual(db, dataset.id, wanted) if len(models) > 1 else (0, 1)
+        if model.server is None:
+            spread = _SPREAD[model.way]
+        for hit in found:
+            stands_out = (hit.score - usual) / spread
+            if hit.item_id not in best or stands_out > best[hit.item_id][0]:
+                best[hit.item_id] = stands_out, hit
+    if len(problems) == len(models):
+        raise problems[0]
+    in_order = sorted(best.values(), key=lambda found: -found[0])
+    return [hit for _, hit in in_order[:limit]]
+
+
+async def _usual(db: AsyncSession, dataset_id: uuid.UUID, wanted: Wanted) -> tuple[float, float]:
+    """Return how close the items of a dataset are to a vector in the mean, and how this differs."""
+    near = (1 - distance_to(wanted)).label("near")
+    some = select(near).where(*_comparable(dataset_id, wanted)).limit(_EXACT_BELOW).subquery()
+    row = await db.execute(select(func.avg(some.c.near), func.stddev_pop(some.c.near)))
+    mean, spread = row.one()
+    return mean, max(spread, 1e-6)
+
+
+async def _through_index(
+    db: AsyncSession, dataset_id: uuid.UUID, wanted: Wanted, limit: int
+) -> list[Hit]:
     """Walk the index until four times as many vectors of the dataset were met as are wanted.
 
     The walk meets them only roughly in order, so the first ones are not always the closest.
@@ -531,18 +985,19 @@ async def _through_index(db: AsyncSession, query: dict[str, Any]) -> list[tuple[
         await db.execute(
             text("SELECT set_config(:name, :value, true)"), {"name": name, "value": value}
         )
-    rows = await db.execute(
-        text("""
-            WITH walked AS MATERIALIZED (
-                SELECT item_id, embedding <=> CAST(:vector AS halfvec) AS distance
-                FROM item_embeddings WHERE dataset_id = :dataset_id AND model = :model
-                ORDER BY embedding <=> CAST(:vector AS halfvec) LIMIT 4 * :limit
-            )
-            SELECT item_id, distance FROM walked ORDER BY distance, item_id LIMIT :limit
-        """),
-        query,
+    distance = distance_to(wanted)
+    walked = (
+        select(ItemEmbedding.item_id, distance.label("distance"))
+        .where(*_comparable(dataset_id, wanted))
+        .order_by(distance)
+        .limit(4 * limit)
+        .cte("walked")
+        .prefix_with("MATERIALIZED", dialect="postgresql")
     )
-    return [(row.item_id, max(0.0, 1 - row.distance)) for row in rows]
+    rows = await db.execute(
+        select(walked).order_by(walked.c.distance, walked.c.item_id).limit(limit)
+    )
+    return [Hit(row.item_id, wanted.way, max(0.0, 1 - row.distance)) for row in rows]
 
 
 # --- Duplicates --------------------------------------------------------------------------

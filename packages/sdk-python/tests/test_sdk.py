@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import math
 import os
 import socket
 import subprocess
@@ -124,6 +125,27 @@ def test_recordings_are_items_and_no_tables(client, name, tmp_path):
     dataset.wait(timeout=60)
     found = {i.key: (i.modality, i.state) for i in dataset.items()}
     assert found == {"walk.csv": ("series", "ready"), "ecg.hea": ("series", "ready")}
+
+
+def test_items_like_another(client, name, tmp_path):
+    """Given recordings of two slow waves and two fast ones, each finds the other of its kind."""
+    for key, hertz in {"slow-1": 1, "slow-2": 1.1, "fast-1": 8, "fast-2": 9}.items():
+        rows = (f"{i / 50},{math.sin(2 * math.pi * hertz * i / 50)}\n" for i in range(1000))
+        (tmp_path / f"{key}.csv").write_text("time,x\n" + "".join(rows))
+    dataset = client.datasets.create(name)
+    dataset.add(tmp_path, modality="series", progress=False)
+    items = {item.key: item for item in dataset.wait(timeout=60).items()}
+    client.connection.call("POST", f"/datasets/{dataset.id}/index")  # or 45 seconds later by itself
+    for _ in range(100):
+        try:
+            found = dataset.search(like=items["fast-1.csv"], by="shape")
+        except oa.OpenAnnotateError:
+            time.sleep(0.2)
+        else:
+            if len(found) == 3:
+                break
+    (score, closest), (next_score, _), _ = found
+    assert closest.key == "fast-2.csv" and score > next_score + 0.1
 
 
 def test_a_folder_with_scans(client, name, tmp_path):

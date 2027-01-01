@@ -430,6 +430,16 @@ def _check(archive: zipfile.ZipFile, size: int) -> None:
         raise Unreadable("This ZIP would unpack to far more than its size, so it was refused")
 
 
+def middle_scan(copy: Path) -> bytes:
+    """Return the copy of the scan in the middle of a drive."""
+    with copy.open("rb") as file:
+        (length,) = struct.unpack("<4xI", file.read(8))
+        scans = json.loads(file.read(length))["scans"]
+        middle = scans[len(scans) // 2]
+        file.seek(8 + length + middle["at"])
+        return file.read(middle["bytes"])
+
+
 def _write(unpack: Callable[[str], IO[bytes]], found: _Found, folder: Path) -> Measured:
     if len(found.scans) > _MOST_SCANS:
         raise Unreadable(

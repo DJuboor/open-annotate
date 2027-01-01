@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from openannotate_server import embedder, model_files
+from openannotate_server import model_files
+from openannotate_server.alike import embedder
 from openannotate_server.tokens import BytePairs, WordPieces
 
 SENTENCES = {  # what the package tokenizers says, for CLIP and for MiniLM

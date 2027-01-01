@@ -24,7 +24,6 @@ from openannotate_server.models import (
     Annotation,
     Assignment,
     AssignmentState,
-    ItemEmbedding,
     Job,
     JobState,
     LearnedModel,
@@ -35,6 +34,7 @@ from openannotate_server.models import (
     new_id,
 )
 from openannotate_server.queue import enqueue
+from openannotate_server.vectors import vectors_of
 
 LEARN = "project.learn"
 # How people read who made these suggestions. Those for one task at a time have no date.
@@ -57,9 +57,9 @@ def learnable(schema: LabelSchema) -> list[Question]:
 
 @dataclass(frozen=True)
 class Knowledge:
-    """What was learned about each question, and which model made the vectors for it."""
+    """What was learned about each question, and what made the vectors for it."""
 
-    vectors: str
+    vectors: dict[str, str]  # the model, for each way to compare items
     questions: dict[str, Learned]
     useful: list[str]  # those where it does better than always giving the most frequent answer
 
@@ -106,14 +106,19 @@ def pack(knowledge: Knowledge) -> bytes:
 
 
 def unpack(packed: bytes) -> Knowledge:
-    """Return what pack made bytes of."""
+    """Return what pack made bytes of.
+
+    Before 1.2 there was only one way to compare items, and its vectors had another meaning for
+    some of them. So that knowledge has no vectors, and is of no use until it learns again.
+    """
     with np.load(io.BytesIO(packed), allow_pickle=False) as found:
         about = json.loads(str(found["about"]))
         questions = {
             q: Learned(weights=found[f"weights{n}"], offsets=found[f"offsets{n}"], **more)
             for n, (q, more) in enumerate(about["questions"].items())
         }
-    return Knowledge(about["vectors"], questions, about["useful"])
+    vectors = about["vectors"] if isinstance(about["vectors"], dict) else {}
+    return Knowledge(vectors, questions, about["useful"])
 
 
 _known: OrderedDict[tuple[uuid.UUID, datetime], Knowledge] = OrderedDict()
@@ -169,23 +174,14 @@ async def propose(
     )
     at = await db.scalar(query)
     known = await _knowledge(db, project.id, at) if at else None
-    if known is None or not known.useful:
+    if known is None or not known.useful or not known.vectors:
         return {}
-    items = {t.item_id: t.id for t in tasks}
-    found = await db.execute(
-        select(ItemEmbedding.item_id, ItemEmbedding.embedding).where(
-            ItemEmbedding.item_id.in_(items), ItemEmbedding.model == known.vectors
-        )
-    )
-    rows = found.all()
-    if not rows:
+    vectors, is_read = await vectors_of(db, [t.item_id for t in tasks], known.vectors)
+    those = [t.id for t, is_one in zip(tasks, is_read, strict=True) if is_one]
+    if not those:
         return {}
-    vectors = np.stack([np.array(r.embedding, np.float32) for r in rows])
-    said = {
-        items[row.item_id]: one
-        for row, one in zip(rows, known.say(schema, vectors, SURE), strict=True)
-        if one
-    }
+    answers = known.say(schema, vectors[is_read], SURE)
+    said = {task_id: one for task_id, one in zip(those, answers, strict=True) if one}
     made = {task_id: new_id() for task_id in said}
     db.add_all(
         Assignment(

@@ -24,6 +24,10 @@ test("a part that checks nothing is said with the number, and what changes it", 
     "Of 200 images looked at in val, 136 look almost the same as one in train, like frames of one " +
       "video. A score on them says more about memory than about new images.",
   );
+  expect(alikeInWords({ checked: 236, alike: 200, is_much: true }, parts, "audio")).toBe(
+    "Of the 236 recordings in val, 200 are of somebody who also speaks in train. A score on them " +
+      "says little about the voices of other people.",
+  );
   expect(remedyInWords({ by: "metadata:video", checked: 200, alike: 3 })).toBe(
     "With each video kept together, it is 3 of 200.",
   );

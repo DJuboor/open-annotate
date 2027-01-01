@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import datasets, evenly, imports, items, listing, scans, search
 from openannotate_server.access import Grant, P, allow
+from openannotate_server.alike import DESCRIBED, HEARD, Way
 from openannotate_server.api.auth import Name
 from openannotate_server.config import cfg_get
 from openannotate_server.db import get_db
@@ -34,7 +35,7 @@ from openannotate_server.items import (
     item_out,
     media_type_of,
     modality_of,
-    sound_urls,
+    sounds_of,
     storable,
     view_url,
 )
@@ -121,6 +122,11 @@ class ItemDetail(ItemOut):
     fps: float | None
     checksum: str | None
     series: Series | None = Field(None, description="The channels and the time of a time series")
+    speech: str | None = Field(
+        None,
+        description="What is said in a recording or a video, as a small model understood it. Of a "
+        "long one these are four parts of half a minute",
+    )
     uses: list[ItemUse]
 
 
@@ -426,6 +432,12 @@ class SearchIn(In):
 
     text: str | None = Field(None, max_length=500)
     item_id: uuid.UUID | None = None
+    way: Way | None = Field(
+        None,
+        description="Compare by what one sees (look), what is written or said (words), who speaks "
+        "(voice), what it sounds like (sound) or how curves run (shape). Without it, words look in "
+        "all of these where they can, and an item is compared by what says most about it",
+    )
     filter: ItemFilter | None = Field(None, description="Look only among these items")
     limit: int = Field(50, ge=1, le=500)
 
@@ -433,6 +445,8 @@ class SearchIn(In):
     def _one_query(self) -> Self:
         if (self.text is None) == (self.item_id is None):
             raise ValueError("give either text or item_id")
+        if self.text is not None and self.way not in (None, *DESCRIBED):
+            raise ValueError("words can describe what is seen, said or heard: look, words or sound")
         return self
 
 
@@ -440,17 +454,26 @@ class SearchHit(Out):
     """An item and how close it is, from 0 to 1."""
 
     item: ItemOut
-    score: float
+    way: Way = Field(description="How it was compared")
+    score: float = Field(description="Only comparable with others that were compared the same way")
+
+
+class IndexedWay(Out):
+    """How many items can be found in one way."""
+
+    way: Way
+    model: str = Field(description="What makes embeddings: a connection or the built-in model")
+    indexed: int
+    possible: int = Field(description="Items that the model can look at, indexed or not")
 
 
 class IndexState(Out):
-    """Whether a dataset can be searched by meaning."""
+    """Whether a dataset can be searched by meaning. The numbers add up those of all ways."""
 
-    model: str | None = Field(
-        description="What makes embeddings: a connection or the built-in model"
-    )
+    model: str | None = Field(description="What makes embeddings of what says most about the items")
     indexed: int
-    possible: int = Field(description="Items that the model can look at, indexed or not")
+    possible: int
+    ways: list[IndexedWay]
 
 
 class DuplicateGroup(Out):
@@ -532,7 +555,8 @@ class DuplicatesCount(Out):
 async def _items_out(db: AsyncSession, ids: list[uuid.UUID]) -> list[ItemOut]:
     """Return items in the order of their ids."""
     found = {i.id: i for i in await db.scalars(select(Item).where(Item.id.in_(ids)))}
-    return [await item_out(found[i]) for i in ids if i in found]
+    sounds = await sounds_of(db, found.values())
+    return [await item_out(found[i], sounds.get(i)) for i in ids if i in found]
 
 
 # What S3 and Azure accept in one request, in megabytes.
@@ -613,8 +637,10 @@ async def _detail(db: AsyncSession, grant: Grant[Item]) -> ItemDetail:
             ProjectMember.project_id == Project.id, ProjectMember.user_id == grant.user.id
         )
         uses = uses.where(member)
+    speech = select(Item.file_text).where(Item.id == item.id, Item.modality.in_(HEARD))
     return ItemDetail(
-        **(await item_out(item)).model_dump(),
+        **(await item_out(item)).model_dump(exclude={"speech"}),
+        speech=await db.scalar(speech) or None,
         uri=item.uri,
         url=url,
         content=item.content,
@@ -735,7 +761,7 @@ async def query_items(
         offset=body.offset,
         limit=body.limit,
     )
-    sounds = await sound_urls(db, found)
+    sounds = await sounds_of(db, found)
     return Page(items=[await item_out(i, sounds.get(i.id)) for i in found], next=more)
 
 
@@ -836,9 +862,9 @@ async def download_items_csv(
 @router.get("/datasets/{dataset_id}/kinds")
 async def get_kinds(
     grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_READ)], db: Db
-) -> list[evenly.Way]:
+) -> list[evenly.KindsBy]:
     """Return what the same number of each can be taken of: tags, folders, and so on."""
-    return await evenly.ways(db, grant.row)
+    return await evenly.choices(db, grant.row)
 
 
 @router.post("/datasets/{dataset_id}/items/spread")
@@ -1087,19 +1113,19 @@ async def get_facets(
 async def search_items(
     body: SearchIn, grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_READ)], db: Db
 ) -> list[SearchHit]:
-    """Find items by meaning, with a connected model that makes embeddings or the built-in one."""
+    """Find items by meaning, with a connected model that makes embeddings or the built-in ones."""
     dataset = grant.row
     if body.item_id:
-        model, vector = await search.item_vector(db, dataset.org_id, body.item_id)
+        wanted = await search.item_vector(db, dataset.org_id, body.item_id, body.way)
+        # One more, because an item is always the closest to itself.
+        found = await search.nearest(db, dataset.id, wanted, body.limit + 1, body.filter)
     else:
-        embedder = await search.embedder_for(db, dataset)
-        await db.close()  # a slow model must not hold a database connection
-        model, vector = await search.text_vector(embedder, body.text or "")
-    # One more, because an item is always the closest to itself.
-    found = await search.nearest(db, dataset.id, model, vector, body.limit + 1, body.filter)
-    scores = {i: score for i, score in found if i != body.item_id}
-    items = await _items_out(db, list(scores)[: body.limit])
-    return [SearchHit(item=item, score=scores[item.id]) for item in items]
+        found = await search.described(
+            db, dataset, body.text or "", body.limit, body.filter, body.way
+        )
+    hits = {hit.item_id: hit for hit in found if hit.item_id != body.item_id}
+    items = await _items_out(db, list(hits)[: body.limit])
+    return [SearchHit(item=i, way=hits[i.id].way, score=hits[i.id].score) for i in items]
 
 
 @router.get("/datasets/{dataset_id}/index")
@@ -1107,17 +1133,31 @@ async def get_index(
     grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_READ)], db: Db
 ) -> IndexState:
     """Say whether a dataset can be searched by meaning, and how much of it."""
-    return IndexState(**vars(await search.index_of(db, grant.row)))
+    ways = await search.index_of(db, grant.row)
+    return IndexState(
+        model=ways[0].model if ways else None,
+        indexed=sum(way.indexed for way in ways),
+        possible=sum(way.possible for way in ways),
+        ways=[IndexedWay(**vars(way)) for way in ways],
+    )
 
 
 @router.post("/datasets/{dataset_id}/index", status_code=202)
 async def index_dataset(
-    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_WRITE)], db: Db
+    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_WRITE)],
+    db: Db,
+    way: Annotated[
+        Way | None,
+        Query(
+            description="How items are compared. Without it, in every way for which one processor "
+            "needs less than an hour"
+        ),
+    ] = None,
 ) -> JobOut:
     """Compute the embeddings that search needs, for items that have none yet."""
     dataset = grant.row
-    await search.embedder_for(db, dataset)
-    job = await search.index_soon(db, dataset, grant.user.id)
+    await search.embedders_for(db, dataset, [way] if way else tuple(Way))
+    job = await search.index_soon(db, dataset, grant.user.id, way)
     await db.commit()
     return JobOut.model_validate(job)
 

@@ -1,12 +1,14 @@
 """Cutting text into the numbered pieces that the built-in models read.
 
 The package that does this elsewhere (tokenizers) brings a client for the Hugging Face Hub and
-everything that one needs. Two models need two short algorithms, so they are here. They give the
+everything that one needs. Our models need three short algorithms, so they are here. They give the
 same numbers as that package, with two exceptions: the name of a control token in a text, such as
 "<|endoftext|>", is read as the characters it consists of, and which signs of rare scripts are
 punctuation depends on the version of Unicode that Python knows.
 """
 
+import json
+import re
 import unicodedata
 from functools import lru_cache
 from itertools import groupby, pairwise
@@ -34,24 +36,45 @@ def _lower(text: str) -> str:
     return "".join(char.lower() for char in text)
 
 
+def _letters() -> dict[int, str]:
+    """Return how lists of pairs write each byte: those that cannot be seen as letters from 256."""
+    seen = [*range(33, 127), *range(161, 173), *range(174, 256)]
+    hidden = [b for b in range(256) if b not in seen]
+    return {b: chr(b) for b in seen} | {b: chr(256 + n) for n, b in enumerate(hidden)}
+
+
+def _join(parts: list[str], rank: dict[tuple[str, ...], int]) -> list[str]:
+    """Join neighbors pair by pair, in the order that was learned."""
+    while len(parts) > 1:
+        best = min(pairwise(parts), key=lambda pair: rank.get(pair, len(rank)))
+        if best not in rank:
+            break
+        joined, n = [], 0
+        while n < len(parts):
+            if tuple(parts[n : n + 2]) == best:
+                joined.append(parts[n] + parts[n + 1])
+                n += 2
+            else:
+                joined.append(parts[n])
+                n += 1
+        parts = joined
+    return parts
+
+
 class BytePairs:
     """The tokenizer of CLIP: bytes, joined pair by pair in the order that was learned."""
 
     START, END = 49406, 49407
 
     def __init__(self, merges: Path) -> None:
-        # Bytes that cannot be seen are written as letters from 256 on in the list of pairs.
-        seen = [*range(33, 127), *range(161, 173), *range(174, 256)]
-        hidden = [b for b in range(256) if b not in seen]
-        self._letter = {b: chr(b) for b in seen}
-        self._letter |= {b: chr(256 + n) for n, b in enumerate(hidden)}
+        self._letter = _letters()
         single = list(self._letter.values())
         lines = merges.read_text(encoding="utf-8").splitlines()[1:]  # the first says the version
         pairs = [tuple(line.split()) for line in lines]
         pieces = [*single, *(c + "</w>" for c in single), *("".join(p) for p in pairs)]
         self._ids = {piece: n for n, piece in enumerate(pieces)}
         self._rank = {pair: n for n, pair in enumerate(pairs)}
-        self._word = lru_cache(50_000)(self._join)
+        self._word = lru_cache(50_000)(self._cut)
 
     def encode(self, text: str, most: int = 77) -> list[int]:
         """Return the ids of a text between a start and an end, at most this many."""
@@ -63,23 +86,10 @@ class BytePairs:
                 break
         return [self.START, *ids[: most - 2], self.END]
 
-    def _join(self, word: str) -> list[int]:
+    def _cut(self, word: str) -> list[int]:
         parts = [self._letter[b] for b in word.encode(errors="replace")]
         parts[-1] += "</w>"
-        while len(parts) > 1:
-            best = min(pairwise(parts), key=lambda pair: self._rank.get(pair, len(self._rank)))
-            if best not in self._rank:
-                break
-            joined, n = [], 0
-            while n < len(parts):
-                if tuple(parts[n : n + 2]) == best:
-                    joined.append(parts[n] + parts[n + 1])
-                    n += 2
-                else:
-                    joined.append(parts[n])
-                    n += 1
-            parts = joined
-        return [self._ids[part] for part in parts]
+        return [self._ids[part] for part in _join(parts, self._rank)]
 
 
 def _clip_kind(char: str) -> str:
@@ -107,6 +117,59 @@ def _clip_words(text: str) -> list[str]:
         elif kind != " " and run:
             words.append(run)
     return words
+
+
+class SpacedBytePairs:
+    """The tokenizer of RoBERTa. Unlike that of CLIP it keeps capitals and spaces before words."""
+
+    START, END = 0, 2
+
+    def __init__(self, folder: Path) -> None:
+        self._letter = _letters()
+        self._ids: dict[str, int] = json.loads((folder / "vocab.json").read_text(encoding="utf-8"))
+        lines = (folder / "merges.txt").read_text(encoding="utf-8").splitlines()[1:]
+        self._rank = {tuple(line.split(" ")): n for n, line in enumerate(filter(None, lines))}
+        self._word = lru_cache(50_000)(self._cut)
+
+    def encode(self, text: str, most: int = 77) -> list[int]:
+        """Return the ids of a text between a start and an end, at most this many."""
+        ids: list[int] = []
+        for word in _spaced_words(text):
+            ids += self._word(word)
+            if len(ids) >= most - 2:
+                break
+        return [self.START, *ids[: most - 2], self.END]
+
+    def _cut(self, word: str) -> list[int]:
+        parts = [self._letter[b] for b in word.encode(errors="replace")]
+        return [self._ids[part] for part in _join(parts, self._rank)]
+
+
+_RUNS = re.compile(r" ?L+| ?N+| ?S+|\s+(?!\S)|\s+")  # in the kinds of the characters of a text
+_ENDING = re.compile(r"'(?:s|t|re|ve|m|ll|d)")
+
+
+def _spaced_words(text: str) -> list[str]:
+    """Split into runs of letters, numbers and other signs, each with the space before it."""
+    kinds = "".join(" " if c == " " else k if (k := _clip_kind(c)) != " " else "\n" for c in text)
+    words, at = [], 0
+    while at < len(text):
+        found = _ENDING.match(text, at) or _RUNS.match(kinds, at)
+        assert found is not None  # every kind of character is in one of the runs
+        words.append(text[at : found.end()])
+        at = found.end()
+    return words
+
+
+def bytes_of_tokens(vocabulary: Path) -> dict[int, bytes]:
+    """Return what each token stands for that Whisper writes. A letter can take several tokens."""
+    byte = {letter: b for b, letter in _letters().items()}
+    pieces = json.loads(vocabulary.read_text(encoding="utf-8"))
+    return {
+        token: bytes(byte[letter] for letter in piece)
+        for piece, token in pieces.items()
+        if all(letter in byte for letter in piece)
+    }
 
 
 class WordPieces:

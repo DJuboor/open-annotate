@@ -208,6 +208,51 @@ def length_of(recording: Recording) -> float:
     return round(max(clock.end for clock in recording.clocks), 3)
 
 
+_LONGEST_PAUSES = 4  # times the samples, when they are put at even distances
+
+
+def _evenly(times: Values, values: Values, gap: float | None) -> tuple[Values, float]:
+    """Return values at even distances in time, which are not there in pauses, and the distance."""
+    span = float(times[-1] - times[0])
+    step = max(float(np.median(np.diff(times))), span / (_LONGEST_PAUSES * len(times)))
+    even = np.arange(times[0], times[-1] + step / 2, step)
+    found = np.interp(even, times, values)
+    if gap is not None:
+        after = np.clip(np.searchsorted(times, even), 1, len(times) - 1)
+        found[times[after] - times[after - 1] > gap] = np.nan
+    return found, step
+
+
+def channels_in(copy: Path) -> Iterator[tuple[Values, float]]:
+    """Yield the samples of each channel of a copy at even distances, and how many in a second."""
+    data = np.memmap(copy, np.uint8, "r")
+    (length,) = struct.unpack("<I", data[4:8].tobytes())
+    head = json.loads(data[8 : 8 + length].tobytes())
+    members: dict[int, list[int]] = {}
+    for i, channel in enumerate(head["channels"]):
+        members.setdefault(channel["clock"], []).append(i)
+    for i, channel in enumerate(head["channels"]):
+        clock, beside = head["clocks"][channel["clock"]], members[channel["clock"]]
+        level, before = clock["levels"][0], 0 if clock["step"] else 8
+        width = before + 4 * len(beside)  # bytes for the time and the values of each moment
+
+        def column(at: int, kind: str, level: Any = level, width: int = width) -> Values:
+            """Return what is this many bytes after the beginning of each moment."""
+            found, start = [], 8 + length + level["at"]
+            for first in range(0, level["count"], level["block"]):
+                count = min(level["block"], level["count"] - first)
+                found.append(np.frombuffer(data, kind, count, start + at * count))
+                start += width * count
+            return np.concatenate(found).astype(np.float64)
+
+        values = column(before + 4 * beside.index(i), "<f4") + channel["offset"]
+        if step := clock["step"]:
+            yield values, 1000 / step
+        else:
+            values, step = _evenly(column(0, "<f8"), values, clock["gap"])
+            yield values, 1000 / step
+
+
 # --- The picture ---------------------------------------------------------------------------
 
 

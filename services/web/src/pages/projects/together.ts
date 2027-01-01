@@ -61,11 +61,12 @@ export function alikeInWords(alike: Alike, parts: Part[], modality: Modality): s
     alike.checked < all
       ? `Of ${items(alike.checked, modality)} looked at in`
       : `Of the ${items(alike.checked, modality)} in`;
+  const where = `${which} ${listed(checking.map((p) => p.name))}, ${count(alike.alike)}`;
+  if (modality === "audio") {
+    return `${where} are of somebody who also speaks in train. A score on them says little about the voices of other people.`;
+  }
   const like = modality === "image" ? ", like frames of one video" : "";
-  return (
-    `${which} ${listed(checking.map((p) => p.name))}, ${count(alike.alike)} ${same(modality)} ` +
-    `as one in train${like}. A score on them says more about memory than about new ${things(2, modality)}.`
-  );
+  return `${where} ${same(modality)} as one in train${like}. A score on them says more about memory than about new ${things(2, modality)}.`;
 }
 
 /** What is left when that is kept together. */

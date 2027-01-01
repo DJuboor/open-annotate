@@ -4,7 +4,7 @@ import uuid
 
 import numpy as np
 
-from openannotate_server import embedder
+from openannotate_server.alike import Way, embedder, reading
 from openannotate_server.models import ItemEmbedding
 from tests.world import World, box
 
@@ -25,7 +25,7 @@ async def test_likely_classes_fit_the_picture_or_are_common_in_the_project(
         return [_vector(int(w.removeprefix("a photo of thing "))) for w in words]
 
     monkeypatch.setattr(embedder, "is_installed", lambda: True)
-    monkeypatch.setattr(embedder, "MODEL", f"fake-{uuid.uuid4()}")
+    monkeypatch.setitem(reading.MADE_BY, Way.LOOK, f"fake-{uuid.uuid4()}")
     monkeypatch.setattr(embedder, "descriptions", descriptions)
     names = [{"id": f"c{n}", "name": f"thing {n}"} for n in range(120)]
     classes = [c | {"color": "#2563EB", "kinds": ["bbox"]} for c in names]
@@ -48,7 +48,8 @@ async def test_likely_classes_fit_the_picture_or_are_common_in_the_project(
         ItemEmbedding(
             item_id=uuid.UUID(task["item"]["id"]),
             dataset_id=(await world.dataset_of(project)).id,
-            model=embedder.MODEL,
+            way=Way.LOOK,
+            model=reading.MADE_BY[Way.LOOK],
             embedding=_vector(7, 90).tolist(),
         )
     )

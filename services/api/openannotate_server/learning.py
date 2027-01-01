@@ -20,6 +20,7 @@ A connected model that can learn gets the same answers, with POST /learn of prot
 """
 
 import asyncio
+import contextlib
 import math
 import random
 import uuid
@@ -36,12 +37,12 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
-from openannotate_server import firstpass, learned, maps, net, search, suggestions, work
+from openannotate_server import firstpass, learned, net, search, suggestions, work
+from openannotate_server.alike import Way
 from openannotate_server.assist import ModelBusy, ModelError, teach
 from openannotate_server.batches import resolve
 from openannotate_server.batches import unpack as unpack_ids
 from openannotate_server.db import session
-from openannotate_server.errors import Problem
 from openannotate_server.items import datasets_of
 from openannotate_server.labels import Kind, LabelSchema, Question
 from openannotate_server.learned import LEARN, NAME, Knowledge, Said, learnable
@@ -66,6 +67,7 @@ from openannotate_server.protocol import PredictedLabel
 from openannotate_server.queue import Permanent, Running, Temporary, enqueue, handler
 from openannotate_server.reports import outdate
 from openannotate_server.tasklist import TaskFilter, shuffled
+from openannotate_server.vectors import vectors_of
 
 ANSWER = "project.answer"
 NEEDED = 50  # answers, before it says anything
@@ -74,6 +76,7 @@ _MORE = 1.1  # it learns again when there are a tenth more answers
 _MOST_ANSWERS = 50_000
 _POOL = 5000  # open items to choose the next ones from
 _EMBED_AT_ONCE = 500
+_NEARLY_ALL = 0.9  # of the items, compared with the way in which most were read
 _RECENT = 300  # how it did lately, for the page
 _TELLING = 30  # of them, to say whether it is of any use
 _CURVE = 40  # points
@@ -175,36 +178,52 @@ async def _read(
 
 async def _vectors(
     org_id: uuid.UUID, answered: Sequence[_Answered]
-) -> tuple[str, list[_Answered], Array]:
-    """Return which model made the vectors, the tasks that have one, and their vectors.
+) -> tuple[dict[str, str], list[_Answered], Array]:
+    """Return what the items of some tasks are like, in every way in which they were compared.
 
-    Where items have none yet, which is so in large datasets, some of them get one now.
+    Where items were not read yet, which is so in large datasets, some of them are read now.
+
+    Returns:
+        The model that made the vectors, for each way; the tasks whose items were read; and the
+        vectors of these.
     """
     ids = [a.item_id for a in answered]
-    # As one array, because a query takes only 32,767 values.
-    is_one = ItemEmbedding.item_id == func.any(cast(ids, ARRAY(UUID)))
-    has_one = select(ItemEmbedding.item_id).where(is_one)
+    with contextlib.suppress(ModelError):  # what was read before may be enough
+        await search.embed_some(org_id, ids, _EMBED_AT_ONCE)
     async with session() as db:
-        there = set(await db.scalars(has_one))
-    missing = [i for i in ids if i not in there][-_EMBED_AT_ONCE:]
-    if missing:
-        try:
-            await search.embed_some(org_id, missing)
-        except (Problem, ModelError):
-            if not there:  # nothing makes vectors here, which the page says
-                return "", [], np.zeros((0, 1), np.float32)
-    async with session() as db:
-        count = func.count()
-        by_model = (
-            select(ItemEmbedding.model)
-            .where(is_one)
-            .group_by(ItemEmbedding.model)
-            .order_by(count.desc())
-        )
-        model = await db.scalar(by_model.limit(1)) or ""
-        vectors, is_there = await maps.vectors_of(db, ids, model)
-    kept = [a for a, has in zip(answered, is_there, strict=True) if has]
-    return model, kept, vectors[is_there]
+        made_by = await _made_by(db, ids)
+        if not made_by:  # nothing makes vectors here, which the page says
+            return {}, [], np.zeros((0, 1), np.float32)
+        answered = answered[-_MOST_ANSWERS // len(made_by) :]  # so that they fit in memory
+        vectors, is_read = await vectors_of(db, [a.item_id for a in answered], made_by)
+    return (
+        made_by,
+        [a for a, is_one in zip(answered, is_read, strict=True) if is_one],
+        vectors[is_read],
+    )
+
+
+async def _made_by(db: AsyncSession, item_ids: Sequence[uuid.UUID]) -> dict[str, str]:
+    """Return the ways in which some items can be compared by now, and what made the vectors.
+
+    A way in which only a part was read is left out, or all others could not be learned from.
+    """
+    these = cast(item_ids, ARRAY(UUID))  # because a query takes only 32,767 values
+    count = func.count()
+    rows = await db.execute(
+        select(ItemEmbedding.way, ItemEmbedding.model, count)
+        .where(ItemEmbedding.item_id == func.any(these))
+        .group_by(ItemEmbedding.way, ItemEmbedding.model)
+        .order_by(count)
+    )
+    most = {Way(way): (model, n) for way, model, n in rows}  # the last one is the largest
+    shares = {}
+    for way, (_, n) in most.items():
+        can = search.embeddable(search.Embedder(way))
+        possible = await db.scalar(select(count).where(Item.id == func.any(these), can)) or 0
+        shares[way] = n / max(possible, n)
+    enough = _NEARLY_ALL * max(shares.values(), default=0)
+    return {way.value: most[way][0] for way in Way if shares.get(way, -1) >= enough}
 
 
 # --- Learning, and how often it is right -------------------------------------------------
@@ -225,7 +244,10 @@ class _Studied:
 
 
 def _study(
-    model: str, questions: Sequence[Question], answered: Sequence[_Answered], vectors: Array
+    made_by: dict[str, str],
+    questions: Sequence[Question],
+    answered: Sequence[_Answered],
+    vectors: Array,
 ) -> _Studied:
     """Learn every question that was answered often enough."""
     found, held = {}, dict[uuid.UUID, Said]()
@@ -239,7 +261,7 @@ def _study(
         said, sure = found[q.id].answers(chances)
         for place, value, share in zip(places, said, sure.tolist(), strict=True):
             held.setdefault(answered[rows[place]].task_id, {})[q.id] = (value, share)
-    return _Studied(Knowledge(model, found, []), held)
+    return _Studied(Knowledge(made_by, found, []), held)
 
 
 def _now(
@@ -330,7 +352,10 @@ def how_good(recent: Sequence[Sequence[Any]]) -> tuple[int, Any, int, bool]:
 
 
 def _replay(
-    model: str, questions: Sequence[Question], answered: Sequence[_Answered], vectors: Array
+    made_by: dict[str, str],
+    questions: Sequence[Question],
+    answered: Sequence[_Answered],
+    vectors: Array,
 ) -> dict[str, Any]:
     """Go through answers that were there before it learned anything, as if they came in now."""
     order = np.random.default_rng(0).permutation(len(answered))
@@ -338,7 +363,7 @@ def _replay(
     size = NEEDED
     while size < len(answered):
         known, then = order[:size], order[size : (size := math.ceil(size * 1.4))]
-        studied = _study(model, questions, [answered[i] for i in known], vectors[known])
+        studied = _study(made_by, questions, [answered[i] for i in known], vectors[known])
         some = [answered[i] for i in then]
         results = _test(studied.knowledge, questions, some, vectors[then])
         record = _note(record, len(known), results)
@@ -384,15 +409,16 @@ async def _learn(
     async with session() as db:
         whole = undefer(LearnedModel.weights)
         row = await db.get_one(LearnedModel, project.id, options=[whole])
+        before = learned.unpack(row.weights) if row.weights else None
         finished = await count_finished(db, project.id)
         due = max(row.answers * _MORE, row.answers + 10, NEEDED)
-        if finished < due and not (is_changed and row.weights):
+        is_outdated = before is not None and not before.vectors
+        if finished < due and not is_outdated and not (is_changed and before):
             return None
         answered = await _read(db, project, schema, row.helps_since)
     given = len(answered)
-    model, answered, vectors = await _vectors(project.org_id, answered)
-    before = learned.unpack(row.weights) if row.weights else None
-    if before and before.vectors == model:
+    made_by, answered, vectors = await _vectors(project.org_id, answered)
+    if before and before.vectors == made_by:
         until = datetime.fromisoformat(row.result["until"])
         new = np.array([i for i, a in enumerate(answered) if a.completed_at > until], int)
         results = await asyncio.to_thread(
@@ -401,9 +427,9 @@ async def _learn(
         record = _note(row.result["record"], row.result["seen"], results)
     else:
         record = None
-    studied = await asyncio.to_thread(_study, model, questions, answered, vectors)
+    studied = await asyncio.to_thread(_study, made_by, questions, answered, vectors)
     if record is None:
-        record = await asyncio.to_thread(_replay, model, questions, answered, vectors)
+        record = await asyncio.to_thread(_replay, made_by, questions, answered, vectors)
         record = _now(record, questions, answered, studied.held)
     for q in studied.knowledge.questions:
         if q in record and how_good(record[q]["recent"])[-1]:
@@ -417,7 +443,7 @@ async def _learn(
         "rest": None,
     }
     if studied.knowledge.questions:
-        pool = await _pool(project.id, model)
+        pool = await _pool(project.id, made_by)
         result["rest"] = await asyncio.to_thread(_rest, schema, studied, answered, pool)
         if row.asks_first:
             await _put_first(project, studied.knowledge, pool, finished)
@@ -448,16 +474,16 @@ class _Pool:
     vectors: Array
 
 
-async def _pool(project_id: uuid.UUID, model: str) -> _Pool:
+async def _pool(project_id: uuid.UUID, made_by: dict[str, str]) -> _Pool:
     where = suggestions.open_tasks(project_id, TaskFilter())
     whole = func.floor(Task.priority)
     query = select(Task.id, Task.item_id).where(*where)
     async with session() as db:
         total = await db.scalar(select(func.count()).select_from(Task).where(*where)) or 0
         rows = (await db.execute(query.order_by(whole.desc(), shuffled()).limit(_POOL))).all()
-        vectors, has = await maps.vectors_of(db, [r.item_id for r in rows], model)
-    some = [r for r, is_there in zip(rows, has, strict=True) if is_there]
-    return _Pool(total, [r.id for r in some], vectors[has])
+        vectors, is_read = await vectors_of(db, [r.item_id for r in rows], made_by)
+    some = [r.id for r, is_one in zip(rows, is_read, strict=True) if is_one]
+    return _Pool(total, some, vectors[is_read])
 
 
 def _rest(
@@ -567,8 +593,8 @@ async def answer(job: Running) -> dict[str, Any]:
         row = await db.get_one(LearnedModel, project.id)
         started = (await db.get_one(Job, job.id)).created_at
         answered = await _read(db, project, schema, row.helps_since)
-    model, answered, vectors = await _vectors(project.org_id, answered)
-    studied = await asyncio.to_thread(_study, model, learnable(schema), answered, vectors)
+    made_by, answered, vectors = await _vectors(project.org_id, answered)
+    studied = await asyncio.to_thread(_study, made_by, learnable(schema), answered, vectors)
     if not studied.knowledge.questions:
         raise Permanent("It has not learned enough yet. Let people answer more items first")
     origin = f"{NAME} · {started:%Y-%m-%d %H:%M:%S} UTC"
@@ -591,9 +617,9 @@ async def answer(job: Running) -> dict[str, Any]:
             items = dict(
                 (await db.execute(select(Task.id, Task.item_id).where(Task.id.in_(ids)))).all()
             )
-            found, has = await maps.vectors_of(db, list(items.values()), model)
-        seen = [i for i, is_there in zip(items, has, strict=True) if is_there]
-        said = await asyncio.to_thread(studied.knowledge.say, schema, found[has])
+            found, is_read = await vectors_of(db, list(items.values()), made_by)
+        seen = [i for i, is_one in zip(items, is_read, strict=True) if is_one]
+        said = await asyncio.to_thread(studied.knowledge.say, schema, found[is_read])
         saved = await put(dict(zip(seen, said, strict=True)))
         labeled, unseen = labeled + len(saved), unseen + len(items) - len(seen)
         labels += sum(len(s) for i, s in zip(seen, said, strict=True) if i in saved)
@@ -633,8 +659,7 @@ async def index(db: AsyncSession, project: Project) -> None:
     """
     theirs = select(Dataset).where(Dataset.id.in_(datasets_of(project.id)))
     for dataset in (await db.scalars(theirs)).all():
-        found = await search.index_of(db, dataset)
-        if found.indexed < found.possible:
+        if any(way.indexed < way.possible for way in await search.index_of(db, dataset)):
             await search.index_soon(db, dataset, None)
 
 

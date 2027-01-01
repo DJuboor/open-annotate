@@ -197,7 +197,7 @@ on("post", "/datasets/{dataset_id}/items/tags", async ({ ids: [id], body }) => {
 });
 
 on("get", "/datasets/{dataset_id}/kinds", async ({ ids: [id] }) => {
-  const ways = await get<Schemas["Way"][]>(`/datasets/${id}/kinds`);
+  const ways = await get<Schemas["KindsBy"][]>(`/datasets/${id}/kinds`);
   const { rows } = await datasetOf(id!);
   const kinds = tagsOf(rows).filter(([, n]) => n < rows.length).length;
   return kinds > 1 ? [{ evenly: "tag", name: "Tag", kinds }, ...ways] : ways;
@@ -235,10 +235,16 @@ on("post", "/datasets/{dataset_id}/search", async ({ ids: [dataset], body }) => 
   const like = id && ((await recorded(`items-${id.at(-1)}`))[`like ${id}`] as Search | undefined);
   if (!like) throw new Refused(403, "not_in_demo", NEEDS_SERVER);
   const { rows, cards } = await datasetOf(dataset!);
+  const map = await get<Schemas["DatasetMapStatus"]>(`/datasets/${dataset}/map`);
+  const way = body.way ?? map.way!;
   const closeness = fromBase64(like.closeness!);
   const at = new Map(cards!.map((card) => [card.n, card.id]));
   return like.best
     .filter((n) => at.get(n) !== id)
     .slice(0, body.limit ?? 50)
-    .map((n) => ({ item: rows.find((i) => i.id === at.get(n))!, score: closeness[n]! / 255 }));
+    .map((n) => ({
+      item: rows.find((i) => i.id === at.get(n))!,
+      way,
+      score: closeness[n]! / 255,
+    }));
 });

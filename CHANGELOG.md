@@ -5,6 +5,17 @@ Versioning](https://semver.org).
 
 ## Unreleased
 
+- **Every kind of data has a map**, where only pictures, texts, chats and documents had one.
+  Recordings have three: by who speaks, by what is said and by what they sound like. Videos can be
+  compared in the same ways and by what one sees, time series by how their curves run, and 3D scans
+  and point clouds by their shape. Small models that come with the app do it on any processor.
+- On the map of voices, everybody who speaks in five or more recordings is a region of their own.
+- A search in words finds sounds as well, such as "a dog barking", and recordings and videos by what
+  is said in them. Similar recordings can be asked for by voice, by words or by sound, also with the
+  Python SDK: `dataset.search(like=item, by="voice")`.
+- A project says when somebody speaks in the part to learn from and in the one to test on as well.
+- After this update, recordings, videos, scans and time series are read once in the background.
+  Labeling goes on meanwhile. The container image is about 260 MB larger.
 - Chats, comparisons, rubrics and agent runs are judged on one page. Everything that is asked stands
   beside the text, with a column for each response, and nothing has to be opened first. An agent's
   steps are in a list, and one key gives all steps without an answer the usual one.

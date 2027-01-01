@@ -338,9 +338,10 @@ async def _vectors(db: AsyncSession, made: DatasetMap, points: Ints) -> Floats:
             SELECT string_agg(int4send(p.n), '') AS n,
                 string_agg(halfvec_send(e.embedding), '') AS vectors
             FROM map_points p JOIN item_embeddings e ON e.item_id = p.item_id
-            WHERE p.map_id = :map_id AND p.n = ANY(:points) AND e.model = :model
+            WHERE p.map_id = :map_id AND p.n = ANY(:points) AND e.way = :way AND e.model = :model
+                AND e.embedding IS NOT NULL
         """),
-        {"map_id": made.id, "points": points.tolist(), "model": made.model},
+        {"map_id": made.id, "points": points.tolist(), "way": made.way, "model": made.model},
     )
     n, packed = row.one()
     if n is None:
@@ -395,11 +396,13 @@ async def _scores(
                 string_agg(float4send((e.embedding <#> CAST(:weights AS halfvec))::real), '')
                     AS scores
             FROM map_points p JOIN item_embeddings e ON e.item_id = p.item_id
-            WHERE p.map_id = :map_id AND p.n = ANY(:points) AND e.model = :model
+            WHERE p.map_id = :map_id AND p.n = ANY(:points) AND e.way = :way AND e.model = :model
+                AND e.embedding IS NOT NULL
         """),
         {
             "map_id": made.id,
             "points": points.tolist(),
+            "way": made.way,
             "model": made.model,
             "weights": f"[{scaled}]",
         },

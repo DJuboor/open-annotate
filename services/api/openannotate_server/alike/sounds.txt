@@ -1,0 +1,38 @@
+# Sounds, from which the names of groups of recordings are picked.
+# Plain nouns of one to three words, separated by commas. Lines that begin with # say what follows.
+
+# People
+speech, conversation, man speaking, woman speaking, child speaking, many people talking, crowd, whispering, shouting, screaming, laughter, children laughing, baby laughing, baby crying, crying, sobbing, sighing, groaning, breathing, heavy breathing, snoring, gasping, yawning, coughing, sneezing, sniffing, throat clearing, hiccups, burping, chewing, drinking, gargling, spitting, kissing, whistling, humming, heartbeat, clapping, applause, cheering, booing, finger snapping, footsteps, running, children playing, lecture, radio broadcast, phone call, prayer, auction, sports commentary
+
+# Animals
+dog barking, dog growling, dog howling, puppy whining, cat meowing, cat purring, cat hissing, horse neighing, hoofbeats, cow mooing, pig grunting, sheep bleating, goat bleating, donkey braying, hen clucking, rooster crowing, turkey gobbling, duck quacking, goose honking, lion roaring, wolf howling, elephant trumpeting, monkey, bear growling, mouse squeaking, birdsong, chirping birds, parrot, pigeon cooing, crow cawing, owl hooting, seagulls, woodpecker, flapping wings, frog croaking, crickets, cicadas, buzzing insect, bees, fly, mosquito, snake hissing, whale song, dolphin, seal, bat
+
+# Weather, water and fire
+rain, heavy rain, rain on a roof, thunder, thunderstorm, wind, strong wind, rustling leaves, hail, sea waves, stream, river, waterfall, dripping water, pouring water, running tap, splashing, bubbling, boiling water, steam, swimming, underwater, fire crackling
+
+# At home
+door closing, door creaking, knocking on a door, doorbell, drawer, keys jingling, lock turning, footsteps on stairs, dishes, cutlery, chopping food, frying food, microwave oven, blender, coffee machine, kettle whistling, can opening, cork popping, refrigerator hum, dishwasher, washing machine, tumble dryer, vacuum cleaner, hair dryer, electric shaver, electric toothbrush, brushing teeth, toilet flushing, shower, bathtub filling, sink, clock ticking, alarm clock, cuckoo clock, clock chime, zipper, scissors, sweeping, sewing machine, air conditioner, fan, paper rustling, paper tearing, page turning, writing, plastic bag, packing tape, coins, dice, cards shuffled
+
+# Office and electronics
+keyboard typing, mouse clicking, typewriter, printer, phone ringing, phone vibrating, dial tone, busy signal, ringtone, camera shutter, cash register, beeping, electronic tone, computer fan, static noise, white noise, electric hum, feedback squeal, radio tuning, video game, sound effect, synthesized sound, robot voice
+
+# Vehicles and traffic
+traffic, car passing by, car engine starting, engine idling, engine revving, car horn, car door, car interior, tires screeching, turn signal, windshield wipers, truck, truck reversing, bus, motorcycle, race car, bicycle, bicycle bell, train, train horn, steam train, subway, tram, railroad crossing, airplane, jet engine, propeller plane, helicopter, drone, boat, motorboat, ship horn, rowing, hot-air balloon, skateboard, tractor
+
+# Alarms and bells
+siren, police siren, ambulance siren, fire engine siren, smoke alarm, fire alarm, burglar alarm, car alarm, buzzer, church bells, bell, wind chimes, cowbell, school bell, gong, whistle, air horn, foghorn
+
+# Machines and tools
+engine, diesel engine, machine hum, factory, conveyor belt, pump, compressor, generator, electric motor, gears, rattling, squeaking, grinding, chainsaw, circular saw, hand saw, drill, jackhammer, hammer, sanding, angle grinder, welding, lawn mower, leaf blower, excavator, construction site, nail gun, screwdriver, hydraulic press, air leak, spray can, pneumatic hiss, ventilation, bearing noise, turbine, loom
+
+# Bangs and materials
+explosion, gunshot, machine gun, fireworks, firecracker, balloon popping, glass breaking, glass clinking, wood breaking, tree falling, metal clanging, metal scraping, chain rattling, falling object, thud, crash, slap, punch, scratching, rubbing, rolling ball, bouncing ball, basketball, tennis, table tennis, bowling, golf, billiards, ice skating, skiing, walking on snow, walking on gravel, digging, sword fight, whip, bow and arrow
+
+# Instruments
+piano, electric piano, organ, harpsichord, accordion, harmonica, acoustic guitar, electric guitar, bass guitar, banjo, ukulele, mandolin, sitar, harp, violin, cello, double bass, string orchestra, orchestra, flute, recorder, clarinet, oboe, saxophone, trumpet, trombone, tuba, French horn, bagpipes, didgeridoo, drums, drum kit, snare drum, bass drum, cymbals, hi-hat, hand drums, tabla, tambourine, maracas, xylophone, vibraphone, steel drum, triangle, music box, synthesizer, theremin, turntable scratching, drum machine
+
+# Music
+singing, man singing, woman singing, children singing, choir, opera, a cappella singing, rapping, beatboxing, chanting, yodeling, lullaby, rock music, heavy metal, punk rock, pop music, hip hop, rhythm and blues, soul music, funk, disco, jazz, blues, country music, folk music, bluegrass, reggae, classical music, chamber music, electronic music, house music, techno, drum and bass, dubstep, ambient music, trance music, salsa, flamenco, Latin music, Indian music, Arabic music, Chinese music, African music, Christmas music, film music, marching band, circus music, gospel music, lo-fi beats, jingle
+
+# Places
+busy street, quiet street, park, forest, forest at night, jungle, beach, harbor, farm, village, restaurant, cafe, bar, kitchen, supermarket, shopping mall, market, office, classroom, library, museum, hospital, church, train station, subway station, airport, inside a train, inside a bus, inside a car, inside an airplane, elevator, swimming pool, gym, stadium, playground, concert, party, empty room, large hall, tunnel, bathroom, residential area, silence

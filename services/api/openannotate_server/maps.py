@@ -1,8 +1,10 @@
 """Maps of datasets: every item is a point, and similar items are close together.
 
-arrange.py computes where the points go. This module brings it the vectors that search.py keeps,
-stores what comes back, and answers what the page asks about the points: which ones match a filter
-or resemble something, and what the items at some of them are. layers.py says how to color them.
+There is a map for each way to compare items, such as by voice and by what is said, see the package
+alike. arrange.py computes where the points go. This module brings it the vectors that search.py
+keeps, stores what comes back, and answers what the page asks about the points: which ones match a
+filter or resemble something, and what the items at some of them are. layers.py says how to color
+them.
 
 Points have numbers: n is the position of a point in the packed numbers of its map. Sets of points
 travel as bits, see items.Points. A map never changes. A new one is made next to it and starts from
@@ -14,20 +16,18 @@ import base64
 import threading
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Sequence
+from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from itertools import batched
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
-from pgvector.sqlalchemy import HALFVEC
 from pydantic import Field
 from sqlalchemy import (
     REAL,
     ColumnElement,
-    Text,
     and_,
     case,
     cast,
@@ -35,18 +35,21 @@ from sqlalchemy import (
     exists,
     func,
     literal,
+    or_,
     select,
     text,
 )
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from openannotate_server import items, naming, search
-from openannotate_server.arrange import Arrangement, Axes, arrange, places_of
+from openannotate_server.alike import DESCRIBED, Way, reading, running, voice, ways_of
+from openannotate_server.arrange import SIZE, Arrangement, Axes, arrange, places_of
 from openannotate_server.cards import MapItem, card_of, map_items
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
-from openannotate_server.items import sound_urls
+from openannotate_server.items import sounds_of
 from openannotate_server.labels import Modality
 from openannotate_server.models import (
     Assignment,
@@ -65,11 +68,12 @@ from openannotate_server.models import (
     TaskState,
     new_id,
 )
-from openannotate_server.protocol import EMBEDDING_SIZE
-from openannotate_server.queue import Cancelled, Permanent, Running, enqueue, handler
+from openannotate_server.queue import Cancelled, Permanent, Running, enqueue, handler, periodic
 from openannotate_server.schemas import JobOut, Out
+from openannotate_server.vectors import copy, unit, uuids, vectors_of
 
-_KEPT = 2  # the newest map, and the one that people may still be looking at
+_CATCH_UP = "maps.catch_up"
+_KEPT = 2  # of each way: the newest map, and the one that people may still be looking at
 _SAMPLE = 50_000  # vectors that say in which directions all of them differ
 _READ_FOR_NAMES = 300  # items of each region
 
@@ -77,9 +81,18 @@ _READ_FOR_NAMES = 300  # items of each region
 # --- Making a map ------------------------------------------------------------------------
 
 
-async def renew(db: AsyncSession, dataset: Dataset, user_id: uuid.UUID) -> Job:
-    """Have a map made now, unless that is happening already. The caller commits."""
-    job = (await _jobs(db, dataset.org_id, [dataset.id])).get(dataset.id)
+async def renew(
+    db: AsyncSession, dataset: Dataset, user_id: uuid.UUID, way: Way | None = None
+) -> Job:
+    """Have a map made now, unless that is happening already. The caller commits.
+
+    Args:
+        db: The session of the request.
+        dataset: Of which items.
+        user_id: Who asks for it.
+        way: How the items are compared. Without it, every map is made that does not take long.
+    """
+    job = await _job_for(db, dataset, way)
     if job and job.state == JobState.RUNNING:
         return job
     if job and job.state == JobState.QUEUED:
@@ -87,89 +100,157 @@ async def renew(db: AsyncSession, dataset: Dataset, user_id: uuid.UUID) -> Job:
         job.run_at, job.created_by = func.now(), job.created_by or user_id
         job.priority, job.message = 0, None
         return job
-    payload = {"dataset_id": str(dataset.id)}
+    payload = {"dataset_id": str(dataset.id)} | ({"way": way} if way else {})
     return enqueue(db, items.MAP, payload, org_id=dataset.org_id, created_by=user_id)
 
 
-async def _jobs(
-    db: AsyncSession, org_id: uuid.UUID, dataset_ids: Collection[uuid.UUID]
-) -> dict[uuid.UUID, Job]:
-    """Return the job that is making a map of each dataset, or else its last one."""
-    about = Job.payload["dataset_id"].astext
+type Jobs = dict[tuple[uuid.UUID, str | None], Job]
+
+
+async def _jobs(db: AsyncSession, org_id: uuid.UUID, dataset_ids: Collection[uuid.UUID]) -> Jobs:
+    """Return the job that is making maps of each dataset, or else its last one.
+
+    There can be one for each way, and one that makes all those that do not take long.
+    """
+    about, way = Job.payload["dataset_id"].astext, Job.payload["way"].astext
     is_open = Job.state.in_([JobState.RUNNING, JobState.QUEUED])
     jobs = await db.scalars(
         select(Job)
         .where(Job.org_id == org_id, Job.kind == items.MAP, about.in_(map(str, dataset_ids)))
-        .order_by(about, is_open.desc(), (Job.state == JobState.RUNNING).desc(), Job.id.desc())
-        .ext(distinct_on(about))
+        .order_by(about, way, is_open.desc(), (Job.state == JobState.RUNNING).desc(), Job.id.desc())
+        .ext(distinct_on(about, way))
         .execution_options(populate_existing=True)
     )
-    return {uuid.UUID(job.payload["dataset_id"]): job for job in jobs}
+    return {(uuid.UUID(job.payload["dataset_id"]), job.payload.get("way")): job for job in jobs}
 
 
-@dataclass
-class _Reading(Running):
-    """The first half of the job, in which a model reads the items. See search.index_items."""
-
-    things: str = "items"
-
-    async def progress(self, fraction: float, message: str | None = None) -> None:
-        """Say what is read, instead of which items."""
-        words = message.replace("items", self.things) + " read" if message else None
-        await super().progress(fraction / 2, words)
+def _is_open(job: Job | None) -> bool:
+    return job is not None and job.state in (JobState.QUEUED, JobState.RUNNING)
 
 
-_THINGS = {("image",): "pictures", ("text",): "texts", ("chat",): "chats"}
+async def _job_for(
+    db: AsyncSession, dataset: Dataset, way: Way | None, jobs: Jobs | None = None
+) -> Job | None:
+    """Return the job that is making the map of a way, or else the last one that did."""
+    jobs = await _jobs(db, dataset.org_id, [dataset.id]) if jobs is None else jobs
+    own, every = jobs.get((dataset.id, way)), jobs.get((dataset.id, None))
+    if way is None or _is_open(own):
+        return own
+    if _is_open(every):
+        # It leaves out what takes long.
+        model = (await search.embedders(db, dataset.org_id)).get(way)
+        if model and await search.effort(db, dataset, model) <= search.AN_HOUR:
+            return every
+        return own
+    return max(filter(None, (own, every)), key=lambda job: job.id, default=None)
+
+
+@periodic(timedelta(minutes=5))
+async def look_for_models() -> None:
+    """Have old datasets read by models that are new here: after an upgrade, or a download.
+
+    Whoever adds items causes a new map, but nobody adds any to those.
+    """
+    made_by = {way.value: reading.MADE_BY[way] for way in Way if reading.is_installed(way)}
+    async with session() as db:
+        did = select(Job.id).where(Job.org_id.is_(None), Job.kind == _CATCH_UP)
+        if await db.scalar(did.where(Job.payload == made_by).limit(1)) is None:
+            enqueue(db, _CATCH_UP, made_by)
+            await db.commit()
+
+
+@handler(_CATCH_UP)
+async def catch_up(job: Running) -> dict[str, int]:
+    """Have maps made of every small dataset that lacks one, or has one by an older model of ours.
+
+    The job has the names of our models, for each way in which they compare items.
+    """
+    wanted = set[uuid.UUID]()
+    async with session() as db:
+        for way, name in job.payload.items():
+            last = (
+                select(DatasetMap.model)
+                .where(DatasetMap.dataset_id == Dataset.id, DatasetMap.way == way)
+                .order_by(DatasetMap.id.desc())
+                .limit(1)
+                .scalar_subquery()
+            )
+            is_possible = exists().where(
+                Item.dataset_id == Dataset.id, search.embeddable(search.Embedder(Way(way)))
+            )
+            wanted.update(
+                await db.scalars(
+                    select(Dataset.id).where(
+                        Dataset.deleted_at.is_(None),
+                        Dataset.item_count.between(1, items.MAP_BY_ITSELF),
+                        or_(last.is_(None), and_(last.startswith("built-in"), last != name)),
+                        is_possible,
+                    )
+                )
+            )
+        is_queued = exists().where(
+            Job.org_id == Dataset.org_id,
+            Job.kind == items.MAP,
+            Job.state == JobState.QUEUED,
+            Job.payload == func.jsonb_build_object("dataset_id", Dataset.id),
+        )
+        query = select(Dataset.id, Dataset.org_id).where(Dataset.id.in_(wanted), ~is_queued)
+        for dataset_id, org_id in (await db.execute(query)).all():
+            payload = {"dataset_id": str(dataset_id)}
+            enqueue(db, items.MAP, payload, org_id=org_id, priority=items.MAP_LATER)
+        await db.commit()
+    return {"datasets": len(wanted)}
 
 
 @handler(items.MAP, is_long=True)
 async def make_map(job: Running) -> dict[str, Any]:
-    """Read the items that are new, arrange all of them, and store the map."""
-    dataset_id = uuid.UUID(job.payload["dataset_id"])
-    by_itself = job.created_by is None
-    async with session() as db:
-        dataset = await db.get(Dataset, dataset_id)
-        if dataset is None or dataset.deleted_at:
-            raise Permanent("The dataset was deleted")
-        if by_itself:
-            try:
-                await search.find_embedder(db, dataset.org_id)
-            except Problem:
-                return {}  # nobody asked for a map, so nobody has to know what is missing
-    things = _THINGS.get(tuple(dataset.modalities), "items")
-    await search.index_items(_Reading(**vars(job), things=things))
+    """Read the items that are new, arrange all of them, and store a map, for each way."""
+    return {"maps": await search.each_way(job, _make, after=0.001)}
 
+
+async def _make(step: search.Step) -> dict[str, Any]:
+    """Make the map of one way.
+
+    When nobody asked for it, and there is nothing new, the one that is there stays. When there is
+    nothing to compare, a map without points says so.
+    """
+    dataset, way = step.dataset, step.model.way
+    read = await search.read_items(step)
     async with session() as db:
-        old = await newest(db, dataset_id)
+        old = await newest(db, dataset.id, way)
         old_ids = await _ids_of(db, old) if old else np.zeros(0, "S16")
         old_places = None
         if old:
             packed = await db.scalar(select(DatasetMap.places).where(DatasetMap.id == old.id))
             old_places = places_of(np.frombuffer(packed, "<u2").reshape(-1, 2), old.aspect)
-    model, ids, vectors = await _read(dataset_id)
-    if model is None:
-        if by_itself:
-            return {}
-        raise Permanent("None of the items could be read, so there is nothing to put on a map")
-    if by_itself and old and old.model == model and np.array_equal(ids, old_ids):
+    model, ids, vectors = await _read(dataset.id, way)
+    model = model or read["model"]
+    is_same = old and old.model == model and np.array_equal(ids, old_ids) and not read["indexed"]
+    if old and is_same and not step.is_wanted:
         return {"map_id": str(old.id), "points": old.count}
     start = None
     if old_places is not None:
         start = np.full(len(ids), np.nan, np.complex64)
         _, now, before = np.intersect1d(ids, old_ids, assume_unique=True, return_indices=True)
         start[now] = old_places[before]
-    found = await _arrange(job, vectors, start, f"Arranging {len(ids):,} {things}")
-    await job.progress(0.96, "Naming what is alike")
-    names = await _names(dataset, model, ids, found)
-    map_id = await _store(dataset, model, ids, found, names)
+    found = await _arrange(step, vectors, start)
+    names: Sequence[str | None] = []
+    if found.regions:
+        await step.tell(0.9, "Naming what is alike")
+        names = await _names(step.model, model, ids, found)
+    map_id = await _store(dataset, way, model, ids, found, names)
+    if step.is_wanted and not len(ids) and read["failed"]:
+        raise Permanent("None of the items could be read, so there is nothing to put on a map")
     return {"map_id": str(map_id), "points": len(ids)}
 
 
 async def _arrange(
-    job: Running, vectors: NDArray[np.float32], start: NDArray[np.complex64] | None, message: str
+    step: search.Step, vectors: NDArray[np.float32], start: NDArray[np.complex64] | None
 ) -> Arrangement:
     """Compute a map in a thread, and stop it when the job is cancelled or this process ends."""
     loop, stopped, told = asyncio.get_running_loop(), threading.Event(), time.monotonic()
+    message = f"Arranging {len(vectors):,} {step.things}"
+    same = voice.SAME if step.model.way == Way.VOICE else None
 
     def report(share: float) -> None:
         nonlocal told
@@ -177,106 +258,54 @@ async def _arrange(
             raise Cancelled
         if time.monotonic() - told > 1:
             told = time.monotonic()
-            progress = job.progress(0.55 + 0.4 * share, message)
+            progress = step.tell(0.9 * share, message)
             asyncio.run_coroutine_threadsafe(progress, loop).result()
 
-    await job.progress(0.55, message)
+    await step.tell(0, message)
     try:
-        return await asyncio.to_thread(arrange, vectors, start, report)
+        return await asyncio.to_thread(arrange, vectors, start, report, same)
     except asyncio.CancelledError:
         stopped.set()
         raise
 
 
-# How Postgres sends a row with an id and a halfvec in a binary COPY.
-_ROW = np.dtype(
-    [
-        ("fields", ">i2"),
-        ("id_size", ">i4"),
-        ("id", "S16"),
-        ("size", ">i4"),
-        ("numbers", ">i2"),
-        ("unused", ">i2"),
-        ("vector", ">f2", EMBEDDING_SIZE),
-    ]
-)
-_HEADER = 19  # bytes before the first row
-_POINT = np.dtype(
-    [
-        ("fields", ">i2"),
-        ("map_size", ">i4"),
-        ("map_id", "S16"),
-        ("n_size", ">i4"),
-        ("n", ">i4"),
-        ("item_size", ">i4"),
-        ("item_id", "S16"),
-    ]
-)
-_TOGETHER = 4000  # rows that are taken apart at once
-
-
-async def _copy(
-    db: AsyncSession, query: str, *args: Any, take: Callable[[NDArray[Any]], Awaitable[None]]
-) -> None:
-    """Hand over ids and vectors as Postgres sends them, some thousand rows at a time."""
-    waiting, skip = bytearray(), _HEADER
-
-    async def collect(part: bytes, *, is_last: bool = False) -> None:
-        nonlocal skip
-        waiting.extend(part)
-        whole = (len(waiting) - skip) // _ROW.itemsize  # what follows the last row is shorter
-        if whole >= _TOGETHER or (is_last and whole > 0):
-            end = skip + whole * _ROW.itemsize
-            await take(np.frombuffer(bytes(waiting[skip:end]), _ROW))
-            del waiting[:end]
-            skip = 0
-
-    raw = await (await db.connection()).get_raw_connection()
-    await raw.driver_connection.copy_from_query(query, *args, output=collect, format="binary")
-    await collect(b"", is_last=True)
-
-
-def _unit(rows: NDArray[Any]) -> NDArray[np.float32]:
-    """Return the vectors in some rows, each of length one, as the search compares them."""
-    vectors = rows["vector"].astype(np.float32)
-    return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9)
-
-
 async def _read(
-    dataset_id: uuid.UUID,
+    dataset_id: uuid.UUID, way: Way
 ) -> tuple[str | None, NDArray[np.bytes_], NDArray[np.float32]]:
     """Return the model that made most vectors of a dataset, the items it read, and the vectors.
 
     The vectors are reduced as they arrive, so that a million of them fit in memory. The items are
-    in the order of their ids.
+    in the order of their ids. Those with nothing to compare are left out.
     """
     async with session() as db:
         count = func.count()
+        is_there = ItemEmbedding.embedding.is_not(None)
         most = await db.execute(
             select(ItemEmbedding.model, count)
-            .where(ItemEmbedding.dataset_id == dataset_id)
+            .where(ItemEmbedding.dataset_id == dataset_id, ItemEmbedding.way == way, is_there)
             .group_by(ItemEmbedding.model)
             .order_by(count.desc(), ItemEmbedding.model)
             .limit(1)
         )
         model, total = most.one_or_none() or (None, 0)
-        ids, vectors = np.empty(total, "S16"), np.empty((total, 0), np.float32)
+        ids, vectors = np.empty(total, "S16"), np.empty((total, 1), np.float32)
         if model is None:
             return None, ids, vectors
         # Drawn by their hash and in order, so that the same items always give the same map.
         some = """
             SELECT item_id, embedding FROM item_embeddings
-            WHERE dataset_id = $1 AND model = $2
-                AND ($3 = 1 OR uuid_hash_extended(item_id, 1) % $3 = 0)
+            WHERE dataset_id = $1 AND way = $2 AND model = $3 AND embedding IS NOT NULL
+                AND ($4 = 1 OR uuid_hash_extended(item_id, 1) % $4 = 0)
         """
         every = total // _SAMPLE + 1
         drawn: list[NDArray[np.float32]] = []
 
         async def draw(rows: NDArray[Any]) -> None:
-            drawn.append(_unit(rows))
+            drawn.append(unit(rows))
 
-        await _copy(db, some + "ORDER BY item_id", dataset_id, model, every, take=draw)
-        axes = await asyncio.to_thread(Axes.of, np.concatenate(drawn))
+        await copy(db, some + "ORDER BY item_id", dataset_id, way, model, every, take=draw)
+        size = voice.SIZE if way == Way.VOICE else SIZE
+        axes = await asyncio.to_thread(Axes.of, np.concatenate(drawn), size)
         drawn.clear()
         vectors = np.empty((total, axes.directions.shape[1]), np.float32)
         done = 0
@@ -286,10 +315,10 @@ async def _read(
             rows = rows[: total - done]  # some may have been added since they were counted
             here = slice(done, done + len(rows))
             ids[here] = rows["id"]
-            vectors[here] = await asyncio.to_thread(lambda: axes.reduce(_unit(rows)))
+            vectors[here] = await asyncio.to_thread(lambda: axes.reduce(unit(rows)))
             done += len(rows)
 
-        await _copy(db, some, dataset_id, model, 1, take=reduce)
+        await copy(db, some, dataset_id, way, model, 1, take=reduce)
     order = np.argsort(ids[:done], kind="stable")
     return model, ids[order], vectors[order]
 
@@ -305,72 +334,68 @@ async def _ids_of(db: AsyncSession, made: DatasetMap) -> NDArray[np.bytes_]:
     return np.frombuffer(packed or b"", "S16")
 
 
-def uuids(ids: NDArray[np.bytes_]) -> list[uuid.UUID]:
-    """Return ids as other modules use them. On its own, numpy cuts zeros off the end of one."""
-    packed = ids.tobytes()
-    return [uuid.UUID(bytes=packed[n : n + 16]) for n in range(0, len(packed), 16)]
-
-
-async def vectors_of(
-    db: AsyncSession, item_ids: Sequence[uuid.UUID], model: str
-) -> tuple[NDArray[np.float32], NDArray[np.bool_]]:
-    """Return the vectors that a model made of items, and which items have one."""
-    row_of = {item_id: i for i, item_id in enumerate(item_ids)}
-    vectors = np.zeros((len(item_ids), EMBEDDING_SIZE), np.float32)
-    is_there = np.zeros(len(item_ids), bool)
-
-    async def take(rows: NDArray[Any]) -> None:
-        places = [row_of[i] for i in uuids(rows["id"])]
-        vectors[places], is_there[places] = _unit(rows), True
-
-    wanted = """
-        SELECT item_id, embedding FROM item_embeddings
-        WHERE item_id = ANY($1::uuid[]) AND model = $2
-    """
-    await _copy(db, wanted, list(item_ids), model, take=take)
-    return vectors, is_there
+def _made(way: str, model: str) -> ColumnElement[bool]:
+    return and_(ItemEmbedding.way == way, ItemEmbedding.model == model)
 
 
 async def _names(
-    dataset: Dataset, model: str, ids: NDArray[np.bytes_], found: Arrangement
+    model: search.Embedder, made_by: str, ids: NDArray[np.bytes_], found: Arrangement
 ) -> list[str | None]:
     """Say in a word or two what each region is about, going by some of its items."""
     regions = range(len(found.regions))
+    if found.are_same:
+        return [f"Voice {region + 1}" for region in regions]
     members = [np.flatnonzero(found.region_of == region) for region in regions]
-    some = np.concatenate(
-        [np.zeros(0, int), *(m[:: len(m) // _READ_FOR_NAMES + 1] for m in members)]
-    )
+    some = np.concatenate([m[:: len(m) // _READ_FOR_NAMES + 1] for m in members])
     row_of = {item_id: i for i, item_id in enumerate(uuids(ids[some]))}
     region_of = found.region_of[some].astype(int)
-    texts: list[str | None] = [None] * len(some)
+    texts: list[str] | None = None
     async with session() as db:
-        vectors, _ = await vectors_of(db, list(row_of), model)
-        for part in batched(row_of, 1000):
-            written = select(Item).where(Item.id.in_(part), Item.content.is_not(None))
-            for item in await db.scalars(written):
-                texts[row_of[item.id]] = search.words_of(item)
-            db.expunge_all()
-            # The list of things to name pictures after says nothing about points and curves.
-            unseen = Item.modality.in_([Modality.POINTCLOUD, Modality.AUDIO, Modality.SERIES])
-            others = select(Item.id).where(Item.id.in_(part), Item.content.is_(None), unseen)
-            region_of[[row_of[item_id] for item_id in await db.scalars(others)]] = -1
-        return await naming.names_for(
-            db, dataset.org_id, model, vectors, region_of, len(found.regions), texts
-        )
+        vectors, _ = await vectors_of(db, list(row_of), {model.way: made_by})
+        if model.way == Way.WORDS:
+            texts = [""] * len(some)
+            for part in batched(row_of, 1000):
+                written = select(Item).where(Item.id.in_(part)).options(undefer(Item.file_text))
+                for item in await db.scalars(written):
+                    texts[row_of[item.id]] = "\n".join(reading.texts_of(item))
+                db.expunge_all()
+        elif model.way == Way.LOOK:
+            # The list of things to name pictures after says nothing about points, and calls the
+            # CT of a neck a dental x-ray.
+            no_names = Item.modality.in_([Modality.POINTCLOUD, Modality.VOLUME])
+            unseen = await db.scalars(select(Item.id).where(Item.id.in_(list(row_of)), no_names))
+            region_of[[row_of[item_id] for item_id in unseen]] = -1
+    return await naming.names_for(model, made_by, vectors, region_of, len(regions), texts)
+
+
+# How Postgres takes a point in a binary COPY.
+_POINT = np.dtype(
+    [
+        ("fields", ">i2"),
+        ("map_size", ">i4"),
+        ("map_id", "S16"),
+        ("n_size", ">i4"),
+        ("n", ">i4"),
+        ("item_size", ">i4"),
+        ("item_id", "S16"),
+    ]
+)
 
 
 async def _store(
     dataset: Dataset,
+    way: Way,
     model: str,
     ids: NDArray[np.bytes_],
     found: Arrangement,
     names: Sequence[str | None],
 ) -> uuid.UUID:
-    """Store a map with its points, and delete all but the one before it."""
+    """Store a map with its points, and delete all of this way but the one before it."""
     made = DatasetMap(
         id=new_id(),
         org_id=dataset.org_id,
         dataset_id=dataset.id,
+        way=way,
         model=model,
         count=len(ids),
         aspect=found.aspect,
@@ -407,11 +432,11 @@ async def _store(
             columns=["map_id", "n", "item_id"],
             format="binary",
         )
-        of_dataset = DatasetMap.dataset_id == dataset.id
-        kept = select(DatasetMap.id).where(of_dataset).order_by(DatasetMap.id.desc()).limit(_KEPT)
+        same = and_(DatasetMap.dataset_id == dataset.id, DatasetMap.way == way)
+        kept = select(DatasetMap.id).where(same).order_by(DatasetMap.id.desc()).limit(_KEPT)
         await db.execute(
             delete(DatasetMap)
-            .where(of_dataset, DatasetMap.id.not_in(kept.scalar_subquery()))
+            .where(same, DatasetMap.id.not_in(kept.scalar_subquery()))
             .execution_options(synchronize_session=False)
         )
         await db.commit()
@@ -441,12 +466,25 @@ class MapOut(Out):
     regions: list[RegionOut]
 
 
+class WayOut(Out):
+    """A way to compare the items, and how many are on the map of it."""
+
+    way: Way
+    points: int | None = Field(description="null when that map was not made yet")
+
+
 class MapStatus(Out):
-    """The map of a dataset, and what is being done about it."""
+    """A map of a dataset, and what is being done about it."""
 
     dataset_id: uuid.UUID
     dataset_name: str
     items: int = Field(description="In the dataset, or tasks of the project with an item in it")
+    ways: list[WayOut] = Field(
+        description="How the items can be compared, each with a map of its own. look: what one "
+        "sees. words: what is written or said. voice: who speaks. sound: what it sounds like. "
+        "shape: how the curves run. What says most about the items comes first"
+    )
+    way: Way | None = Field(description="The one that this is about. null when there is none yet")
     map: MapOut | None
     job: JobOut | None = Field(description="What makes the next map, or failed to")
     reason: str | None = Field(description="Why there can be no map, and what to do about it")
@@ -456,16 +494,54 @@ class DatasetMapStatus(MapStatus):
     """The same for a whole dataset, with how much of it is on the map."""
 
     placed: int = Field(description="How many items are on the map")
-    possible: int = Field(description="How many can be on one")
+    possible: int = Field(description="How many can be on one, as far as one knows")
+    minutes: int = Field(
+        description="About how long reading the others takes, when nothing does it yet"
+    )
 
 
 _NO_MODEL = f"A map needs a model that says what is similar. {search.HOW_TO_GET_ONE}"
+_EMPTY = {
+    Way.LOOK: "There is no picture of these items to compare",
+    Way.WORDS: "No words were found in these items",
+    Way.VOICE: "No voice was found in these items",
+    Way.SOUND: "No sound was found in these items",
+    Way.SHAPE: "These curves are too short to compare them",
+}
+_MOST = 0.8  # of the points of the largest map: with as many, the one that says most opens first
 
 
-async def newest(db: AsyncSession, dataset_id: uuid.UUID) -> DatasetMap | None:
-    """Return the current map of a dataset, without its packed numbers."""
-    query = select(DatasetMap).where(DatasetMap.dataset_id == dataset_id)
-    return await db.scalar(query.order_by(DatasetMap.id.desc()).limit(1))
+async def newest_in(
+    db: AsyncSession, dataset_ids: Collection[uuid.UUID], *where: ColumnElement[bool]
+) -> dict[uuid.UUID, dict[Way, DatasetMap]]:
+    """Return the current maps of some datasets, without their packed numbers."""
+    last = (
+        select(DatasetMap.id)
+        .where(DatasetMap.dataset_id.in_(dataset_ids))
+        .order_by(DatasetMap.dataset_id, DatasetMap.way, DatasetMap.id.desc())
+        .ext(distinct_on(DatasetMap.dataset_id, DatasetMap.way))
+    )
+    found: dict[uuid.UUID, dict[Way, DatasetMap]] = {i: {} for i in dataset_ids}
+    for made in await db.scalars(select(DatasetMap).where(DatasetMap.id.in_(last), *where)):
+        found[made.dataset_id][Way(made.way)] = made
+    return found
+
+
+async def newest(
+    db: AsyncSession, dataset_id: uuid.UUID, way: Way | None = None
+) -> DatasetMap | None:
+    """Return the current map of a way, and without one the map that opens first."""
+    found = (await newest_in(db, [dataset_id]))[dataset_id]
+    if way:
+        return found.get(way)
+    modalities = await db.scalar(select(Dataset.modalities).where(Dataset.id == dataset_id))
+    return opening(found, ways_of(modalities or {}))
+
+
+def opening(maps: Mapping[Way, DatasetMap], order: Sequence[Way]) -> DatasetMap | None:
+    """Return the map that opens first: what says most, among those with most of the items."""
+    enough = _MOST * max((made.count for made in maps.values()), default=0)
+    return next((m for way in order if (m := maps.get(way)) and m.count >= max(enough, 1)), None)
 
 
 async def map_for(db: AsyncSession, map_id: uuid.UUID, owner: Dataset | Project) -> DatasetMap:
@@ -490,80 +566,125 @@ async def map_for(db: AsyncSession, map_id: uuid.UUID, owner: Dataset | Project)
     return made
 
 
-async def status_of(db: AsyncSession, dataset: Dataset) -> DatasetMapStatus:
-    """Say what there is to see of a dataset."""
-    made = await newest(db, dataset.id)
-    model = await _embedder(db, dataset.org_id)
-    placed = possible = 0
+async def status_of(db: AsyncSession, dataset: Dataset, way: Way | None = None) -> DatasetMapStatus:
+    """Say what there is to see of a dataset.
+
+    Args:
+        db: The session of the request.
+        dataset: The dataset.
+        way: How the items are compared. Without it, or when they cannot be compared so, this is
+            about the map that opens first.
+    """
+    order = ways_of(dataset.modalities)
+    made_by = await search.embedders(db, dataset.org_id)
+    models = {
+        model.way: model
+        for model in await search.usable(db, dataset, [made_by[w] for w in order if w in made_by])
+    }
+    there = (await newest_in(db, [dataset.id]))[dataset.id]
+    ways = [
+        WayOut(way=w, points=m.count if (m := there.get(w)) else None)
+        for w in order
+        if w in models or w in there
+    ]
+    first = opening(there, order)
+    if way not in {w.way for w in ways}:
+        way = Way(first.way) if first else next((w.way for w in ways), None)
+    made, model = there.get(way) if way else None, models.get(way) if way else None
+    job = await _job_for(db, dataset, way)
+    has_model = any(w in made_by for w in order)
+    status = _status(dataset, dataset.item_count, ways, way, made, job, has_model=has_model)
+    placed = possible = seconds = 0
     if made:
         query = select(func.count()).select_from(MapPoint).join(Item, Item.id == MapPoint.item_id)
         placed = await db.scalar(query.where(MapPoint.map_id == made.id)) or 0
     if model:
-        those = (Item.dataset_id == dataset.id, search.embeddable(model))
+        has_nothing = exists().where(
+            ItemEmbedding.item_id == Item.id,
+            ItemEmbedding.way == way,
+            ItemEmbedding.embedding.is_(None),
+        )
+        those = (Item.dataset_id == dataset.id, search.embeddable(model), ~has_nothing)
         possible = await db.scalar(select(func.count(Item.id)).where(*those)) or 0
-    job = (await _jobs(db, dataset.org_id, [dataset.id])).get(dataset.id)
-    status = _status(dataset, dataset.item_count, made, job, has_model=model is not None)
-    return DatasetMapStatus(**status.__dict__, placed=placed, possible=possible)
+        if possible > placed and not _is_open(job):
+            seconds = await search.effort(db, dataset, model)
+    return DatasetMapStatus(
+        **status.__dict__,
+        placed=placed,
+        possible=possible,
+        minutes=round(seconds / running.AT_ONCE / 60),
+    )
 
 
-async def statuses_in(db: AsyncSession, project: Project) -> list[MapStatus]:
+async def statuses_in(
+    db: AsyncSession, project: Project, way: Way | None = None
+) -> list[MapStatus]:
     """Say what there is to see of each dataset that a project has items of, most tasks first.
 
     This counts nothing, because every page of a project asks for it, and it may have a million
     tasks.
     """
-    maps = select(DatasetMap.id).where(DatasetMap.dataset_id == Dataset.id).correlate(Dataset)
-    last = maps.order_by(DatasetMap.id.desc()).limit(1).scalar_subquery()
+    found = await db.execute(
+        select(Dataset, ProjectDataset.task_count)
+        .join(ProjectDataset, ProjectDataset.dataset_id == Dataset.id)
+        .where(Dataset.id.in_(items.datasets_of(project.id)))
+        .where(ProjectDataset.project_id == project.id)
+        .order_by(ProjectDataset.task_count.desc(), Dataset.id)
+    )
+    rows = found.all()
+    ids = [dataset.id for dataset, _ in rows]
     # A map made before all items of a project came to it shows nothing of the project.
     is_seen = exists().where(
         MapPoint.map_id == DatasetMap.id,
         Task.item_id == MapPoint.item_id,
         Task.project_id == project.id,
     )
-    found = await db.execute(
-        select(Dataset, ProjectDataset.task_count, DatasetMap)
-        .join(ProjectDataset, ProjectDataset.dataset_id == Dataset.id)
-        .outerjoin(DatasetMap, and_(DatasetMap.id == last, is_seen))
-        .where(Dataset.id.in_(items.datasets_of(project.id)))
-        .where(ProjectDataset.project_id == project.id)
-        .order_by(ProjectDataset.task_count.desc(), Dataset.id)
-    )
-    rows = found.all()
-    jobs = await _jobs(db, project.org_id, [dataset.id for dataset, _, _ in rows])
-    has_model = await _embedder(db, project.org_id) is not None
-    return [
-        _status(dataset, count, made, jobs.get(dataset.id), has_model=has_model)
-        for dataset, count, made in rows
-    ]
-
-
-async def _embedder(db: AsyncSession, org_id: uuid.UUID) -> search.Embedder | None:
-    try:
-        return await search.find_embedder(db, org_id)
-    except Problem:
-        return None
+    maps = await newest_in(db, ids, is_seen)
+    jobs = await _jobs(db, project.org_id, ids)
+    made_by = await search.embedders(db, project.org_id)
+    statuses = []
+    for dataset, count in rows:
+        there, order = maps[dataset.id], ways_of(dataset.modalities)
+        first = opening(there, order)
+        made = (there.get(way) if way else None) or first
+        about = Way(made.way) if made else next(iter(order), None)
+        ways = [WayOut(way=w, points=there[w].count) for w in order if w in there]
+        job = await _job_for(db, dataset, about, jobs)
+        has_model = any(w in made_by for w in order)
+        statuses.append(_status(dataset, count, ways, about, made, job, has_model=has_model))
+    return statuses
 
 
 def _status(
-    dataset: Dataset, count: int, made: DatasetMap | None, job: Job | None, *, has_model: bool
+    dataset: Dataset,
+    count: int,
+    ways: list[WayOut],
+    way: Way | None,
+    made: DatasetMap | None,
+    job: Job | None,
+    *,
+    has_model: bool,
 ) -> MapStatus:
     reason = None
-    if count == 0:
+    if made and made.count:  # there is one to look at, whatever is in the way of the next
+        pass
+    elif count == 0:
         reason = "There are no items yet. Add some, and the map follows"
     elif not has_model:
         reason = _NO_MODEL
-    if made:  # there is one to look at, whatever is in the way of the next
-        reason = None
-    is_open = job is not None and job.state in (JobState.QUEUED, JobState.RUNNING)
+    elif made:
+        reason = _EMPTY[Way(made.way)]
     has_failed = (
         job is not None and job.state == JobState.FAILED and (made is None or job.id > made.id)
     )
-    is_news = (is_open and has_model) or has_failed
+    is_news = (_is_open(job) and has_model) or has_failed
     return MapStatus(
         dataset_id=dataset.id,
         dataset_name=dataset.name,
         items=count,
-        map=MapOut.model_validate(made) if made else None,
+        ways=ways,
+        way=way,
+        map=MapOut.model_validate(made) if made and made.count else None,
         job=JobOut.model_validate(job) if is_news else None,
         reason=reason,
     )
@@ -611,7 +732,7 @@ async def find(
     made: DatasetMap,
     owner: Dataset | Project,
     where: Sequence[ColumnElement[bool]] | None,
-    vector: str | None,
+    wanted: search.Wanted | None,
     words: str | None = None,
 ) -> Found:
     """Look for points, among those that belong to a dataset or have a task in a project.
@@ -621,8 +742,9 @@ async def find(
         made: The map.
         owner: A dataset or project that the caller may read.
         where: Conditions on Item for a dataset, and on Task for a project.
-        vector: What to compare every point with, as text.
-        words: What the vector says. A few items with these words in their names fit best.
+        wanted: What to compare every point with. That can be in another way than the map: nobody
+            can describe a voice, but what it says.
+        words: What people typed. A few items with these words in their names fit best.
     """
     in_project = isinstance(owner, Project)
     matches = closeness = None
@@ -635,45 +757,67 @@ async def find(
         chosen = await db.scalar(query.where(MapPoint.map_id == made.id, *where))
         matches[numbers_in(chosen)] = True
         count = int(matches.sum())
-    if vector is not None:
-        # Every vector is compared, because every point gets a color, so an index is of no use.
-        far = ItemEmbedding.embedding.cosine_distance(cast(literal(vector, Text), HALFVEC))
-        points = (
-            select(MapPoint.n, far.label("far"))
-            .join(ItemEmbedding, ItemEmbedding.item_id == MapPoint.item_id)
-            .where(MapPoint.map_id == made.id, ItemEmbedding.model == made.model)
-        )
-        if in_project:
-            theirs = and_(Task.item_id == MapPoint.item_id, Task.project_id == owner.id)
-            points = points.join(Task, theirs)
-        compared = points.subquery()
-        all_far = func.string_agg(func.float4send(cast(compared.c.far, REAL)), literal(b""))
-        n, far_of_n = (await db.execute(select(packed(compared.c.n), all_far))).one()
-        numbers, distance = numbers_in(n), np.frombuffer(far_of_n or b"", ">f4").astype(np.float32)
+    if wanted or words:
         closeness = np.zeros(made.count, np.uint8)
-        closeness[numbers] = _as_colors(distance)
-        order = numbers[np.lexsort((numbers, distance))]
-        if matches is None:
-            count = len(numbers)
-        else:
-            order = order[matches[order]]
-        if words and (called := await _called(db, made, words)):
-            is_named = np.isin(order, called)
-            order, named = np.r_[order[is_named], order[~is_named]], int(is_named.sum())
+        order = np.zeros(0, np.int64)
+        if wanted:
+            order, distance = await _compared(db, made, owner, wanted)
+            closeness[order] = _as_colors(distance)
+        if words and (called := await _called(db, made, owner, words)):
+            order = np.r_[called, order[~np.isin(order, called)]]
             closeness = np.minimum(closeness, 254)
             closeness[called] = 255
+            is_named = np.ones(len(called), bool) if matches is None else matches[called]
+            named = int(is_named.sum())
+        if matches is None:
+            count = len(order)
+        else:
+            order = order[matches[order]]
         best = order[:_BEST].tolist()
     return Found(count, matches, closeness, best, named)
 
 
-async def _called(db: AsyncSession, made: DatasetMap, words: str) -> list[int]:
+async def _compared(
+    db: AsyncSession, made: DatasetMap, owner: Dataset | Project, wanted: search.Wanted
+) -> tuple[NDArray[np.int64], NDArray[np.float32]]:
+    """Return the points of a map and how far each is from a vector, the closest first.
+
+    Every vector is compared, because every point gets a color, so an index is of no use.
+    """
+    points = (
+        select(MapPoint.n, search.distance_to(wanted).label("far"))
+        .join(ItemEmbedding, ItemEmbedding.item_id == MapPoint.item_id)
+        .where(
+            MapPoint.map_id == made.id,
+            _made(wanted.way, wanted.model),
+            ItemEmbedding.embedding.is_not(None),
+        )
+    )
+    if isinstance(owner, Project):
+        theirs = and_(Task.item_id == MapPoint.item_id, Task.project_id == owner.id)
+        points = points.join(Task, theirs)
+    compared = points.subquery()
+    all_far = func.string_agg(func.float4send(cast(compared.c.far, REAL)), literal(b""))
+    n, far_of_n = (await db.execute(select(packed(compared.c.n), all_far))).one()
+    numbers, distance = numbers_in(n), np.frombuffer(far_of_n or b"", ">f4").astype(np.float32)
+    order = np.lexsort((numbers, distance))
+    return numbers[order], distance[order]
+
+
+async def _called(
+    db: AsyncSession, made: DatasetMap, owner: Dataset | Project, words: str
+) -> list[int]:
     """Return the points of the few items that have these words in their names."""
     if len(words) < 3:
         return []
     theirs = Item.dataset_id == made.dataset_id, items.contains(Item.key, words)
     few = select(Item.id).where(*theirs).limit(_NAMED + 1).subquery()
     query = select(MapPoint.n).join(few, few.c.id == MapPoint.item_id)
-    found = (await db.scalars(query.where(MapPoint.map_id == made.id))).all()
+    if isinstance(owner, Project):
+        query = query.join(
+            Task, and_(Task.item_id == MapPoint.item_id, Task.project_id == owner.id)
+        )
+    found = (await db.scalars(query.where(MapPoint.map_id == made.id).order_by(MapPoint.n))).all()
     return [] if len(found) > _NAMED else list(found)
 
 
@@ -693,7 +837,7 @@ def _as_colors(distance: NDArray[np.float32]) -> NDArray[np.uint8]:
 
 async def vector_like(
     db: AsyncSession, made: DatasetMap, owner: Dataset | Project, item_id: uuid.UUID
-) -> str:
+) -> search.Wanted:
     """Return the vector of an item, which has to belong to the dataset or project.
 
     Raises:
@@ -704,26 +848,37 @@ async def vector_like(
         query = query.where(exists().where(Task.item_id == Item.id, Task.project_id == owner.id))
     if await db.scalar(query) is None:
         raise Problem(404, "not_found", "This item is not here any more")
-    model, vector = await search.item_vector(db, made.org_id, item_id)
-    _check_model(made, model)
-    return vector
+    wanted = await search.item_vector(db, made.org_id, item_id, Way(made.way))
+    _check_model(made, wanted)
+    return wanted
 
 
-async def vector_of(db: AsyncSession, made: DatasetMap, words: str) -> str:
-    """Return the vector of a description.
+async def vector_of(db: AsyncSession, made: DatasetMap, words: str) -> search.Wanted | None:
+    """Return what the points of a map can be compared with to find what a description fits.
+
+    Nobody can describe a voice, but what it says, or else what it sounds like. Nothing describes
+    a curve, so None is returned for those.
 
     Raises:
-        Problem: If no model can make one, or another model than that of the map does.
+        Problem: If no model can make a vector, or another model than that of the map does.
     """
-    embedder = await search.find_embedder(db, made.org_id)
-    await db.close()  # a slow model must not hold a database connection
-    model, vector = await search.text_vector(embedder, words)
-    _check_model(made, model)
-    return vector
+    way = Way(made.way)
+    for one in (Way.WORDS, Way.SOUND) if way == Way.VOICE else (way,) if way in DESCRIBED else ():
+        here = ItemEmbedding.dataset_id == made.dataset_id, ItemEmbedding.way == one
+        was_read = exists().where(*here, ItemEmbedding.embedding.is_not(None))
+        if one != way and not await db.scalar(select(was_read)):
+            continue
+        model = await search.find_embedder(db, made.org_id, one)
+        await db.close()  # a slow model must not hold a database connection
+        wanted = await search.text_vector(model, words)
+        if one == way:
+            _check_model(made, wanted)
+        return wanted
+    return None
 
 
-def _check_model(made: DatasetMap, model: str) -> None:
-    if model != made.model:
+def _check_model(made: DatasetMap, wanted: search.Wanted) -> None:
+    if wanted.model != made.model:
         raise Problem(
             409,
             "map_outdated",
@@ -742,8 +897,8 @@ async def items_at(db: AsyncSession, made: DatasetMap, points: Sequence[int]) ->
         .where(MapPoint.map_id == made.id, MapPoint.n.in_(points))
     )
     items = dict(rows.all())
-    sounds = await sound_urls(db, items.values())
-    found = {n: await card_of(item, n, sound_url=sounds.get(item.id)) for n, item in items.items()}
+    sounds = await sounds_of(db, items.values())
+    found = {n: await card_of(item, n, sound=sounds.get(item.id)) for n, item in items.items()}
     return [found[n] for n in dict.fromkeys(points) if n in found]
 
 

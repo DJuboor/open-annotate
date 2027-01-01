@@ -1,9 +1,11 @@
 """Groups of tasks whose labels need somebody to decide, so that one look settles many of them.
 
     differ             People said different things about an item.
-    unlike_neighbors   The label differs from what most of the closest items on the map have, and
+    unlike_neighbors   The label differs from what most of the closest items on a map have, and
                        more of them than chance would bring together. This also finds mistakes when
-                       only one person labels each item.
+                       only one person labels each item. Of several maps, the one counts for a
+                       question on which its answers lie together most: who speaks shows in the
+                       voice, and what it is about in the words.
     model              A model was sure of another answer than the one that people gave.
     unusual            Items without a label that are unlike everything else in the dataset. That is
                        no decision about a label, so it comes last, once tasks are finished.
@@ -30,7 +32,7 @@ import uuid
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from itertools import batched, combinations
+from itertools import accumulate, batched, chain, combinations, pairwise
 from statistics import fmean
 from typing import Any, Literal
 
@@ -47,10 +49,12 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.dialects.postgresql import aggregate_order_by, distinct_on
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
+from openannotate_server import maps
+from openannotate_server.alike import ways_of
 from openannotate_server.areas import near_of
 from openannotate_server.batches import resolve, unpack
 from openannotate_server.cards import MapItem, comparable
@@ -143,6 +147,7 @@ class _Found:
     schema: LabelSchema
     limit: float
     maps: list[DatasetMap]
+    of_datasets: list[range]  # which of the maps each dataset has, the one that opens first first
     cases: dict[str, list[_Case]] = field(default_factory=lambda: defaultdict(list))
     taken: set[uuid.UUID] = field(default_factory=set)
 
@@ -154,22 +159,28 @@ class _Found:
                 self.cases[kind].append(case)
 
 
-async def maps_of(db: AsyncSession, project: Project) -> list[DatasetMap]:
-    """Return the newest map of every dataset that a project has items of."""
-    newest = (
-        select(DatasetMap.id)
-        .join(Dataset, Dataset.id == DatasetMap.dataset_id)
+async def maps_of(db: AsyncSession, project: Project) -> list[list[DatasetMap]]:
+    """Return the newest maps of every dataset that a project has items of.
+
+    There is one for each way to compare the items. The one that opens first comes first.
+    """
+    datasets = await db.scalars(
+        select(Dataset)
         .where(Dataset.id.in_(datasets_of(project.id)), Dataset.deleted_at.is_(None))
-        .ext(distinct_on(DatasetMap.dataset_id))
-        .order_by(DatasetMap.dataset_id, DatasetMap.id.desc())
+        .order_by(Dataset.id)
     )
+    orders = {dataset.id: ways_of(dataset.modalities) for dataset in datasets}
     is_used = exists().where(
         MapPoint.map_id == DatasetMap.id,
         MapPoint.item_id == Task.item_id,
         Task.project_id == project.id,
     )
-    query = select(DatasetMap).where(DatasetMap.id.in_(newest), is_used).order_by(DatasetMap.id)
-    return list(await db.scalars(query))
+    there = await maps.newest_in(db, orders, is_used)
+    found = []
+    for dataset_id, order in orders.items():
+        if first := maps.opening(there[dataset_id], order):
+            found.append([first, *(m for m in there[dataset_id].values() if m is not first)])
+    return found
 
 
 @computes("doubts")
@@ -180,11 +191,13 @@ async def find(report: Report, progress: Progress) -> dict[str, Any]:
         project = await db.get_one(Project, report.project_id)
         schema = (await checker_for(db, project)).schema
         numbers = [undefer(c) for c in (DatasetMap.places, DatasetMap.near, DatasetMap.oddness)]
-        maps = [
+        each = await maps_of(db, project)
+        made = [
             await db.get_one(DatasetMap, m.id, options=numbers, populate_existing=True)
-            for m in await maps_of(db, project)
+            for m in chain(*each)
         ]
-    found = _Found(project, schema, dispute_limit(workflow_of(project)), maps)
+    of_datasets = [range(*ends) for ends in pairwise(accumulate(map(len, each), initial=0))]
+    found = _Found(project, schema, dispute_limit(workflow_of(project)), made, of_datasets)
     await progress(0, "Comparing what people marked")
     close = await _find_different_objects(found) if schema.classes else []
     await progress(0.1, "Comparing what people answered")
@@ -193,8 +206,8 @@ async def find(report: Report, progress: Progress) -> dict[str, Any]:
     asked = [q for q in schema.questions if q.scope == "item" and q.type in ("select", "boolean")]
     for n, question in enumerate(asked):
         await progress(0.6 + 0.3 * n / len(asked), "Comparing labels with those of similar items")
-        for number in range(len(maps)):
-            await _find_unlike_neighbors(found, question, number)
+        for some in of_datasets:
+            await _find_unlike_neighbors(found, question, some)
     for question in asked:
         await _find_sure_models(found, question)
     await _find_unusual(found)
@@ -420,31 +433,21 @@ def _as_text(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
-async def _find_unlike_neighbors(found: _Found, q: Question, number: int) -> None:
-    """Find items on a map whose answer most of the closest items do not have."""
-    made, values = found.maps[number], _values_of(q)
-    async with session() as db:
-        # Packed into two values, a million answers arrive without creating an object for each.
-        row = await db.execute(
-            text(f"""
-                WITH {_GIVEN}
-                SELECT string_agg(int4send(p.n), '') AS n,
-                    string_agg(int4send(v.number::int - 1), '') AS answers
-                FROM given
-                JOIN map_points p ON p.map_id = :map_id AND p.item_id = given.item_id
-                JOIN unnest(CAST(:values AS text[])) WITH ORDINALITY v (value, number)
-                    ON v.value = given.value
-            """),  # noqa: S608
-            {
-                "project_id": found.project.id,
-                "question": q.id,
-                "map_id": made.id,
-                "values": [_as_text(v) for v in values],
-            },
-        )
-        n, given = (np.frombuffer(part or b"", ">i4") for part in row.one())
-    answers = np.full(made.count, -1, np.int32)
-    answers[n] = given
+async def _find_unlike_neighbors(found: _Found, q: Question, some: Sequence[int]) -> None:
+    """Find items of a dataset whose answer most of the closest items do not have.
+
+    Of some maps, this looks at the one on which the same answers lie together most.
+    """
+    values = _values_of(q)
+    answers_on = {n: await _answers_on(found, q, found.maps[n]) for n in some}
+    number = some[0]
+    if len(some) > 1:
+        together = [
+            await asyncio.to_thread(lie_with_the_same, near_of(found.maps[n]), answers)
+            for n, answers in answers_on.items()
+        ]
+        number = some[int(np.argmax(together))]
+    made, answers = found.maps[number], answers_on[number]
     unlike, says, votes = await asyncio.to_thread(unlike_neighbors, near_of(made), answers)
     by_point = {
         int(n): (int(says), int(votes)) for n, says, votes in zip(unlike, says, votes, strict=True)
@@ -470,6 +473,55 @@ async def _find_unlike_neighbors(found: _Found, q: Question, number: int) -> Non
                     for i, n in rows
                 ),
             )  # fmt: skip
+
+
+async def _answers_on(found: _Found, q: Question, made: DatasetMap) -> NDArray[np.int32]:
+    """Return the number of the answer that each point of a map has, or -1."""
+    async with session() as db:
+        # Packed into two values, a million answers arrive without creating an object for each.
+        row = await db.execute(
+            text(f"""
+                WITH {_GIVEN}
+                SELECT string_agg(int4send(p.n), '') AS n,
+                    string_agg(int4send(v.number::int - 1), '') AS answers
+                FROM given
+                JOIN map_points p ON p.map_id = :map_id AND p.item_id = given.item_id
+                JOIN unnest(CAST(:values AS text[])) WITH ORDINALITY v (value, number)
+                    ON v.value = given.value
+            """),  # noqa: S608
+            {
+                "project_id": found.project.id,
+                "question": q.id,
+                "map_id": made.id,
+                "values": [_as_text(v) for v in _values_of(q)],
+            },
+        )
+        n, given = (np.frombuffer(part or b"", ">i4") for part in row.one())
+    answers = np.full(made.count, -1, np.int32)
+    answers[n] = given
+    return answers
+
+
+def lie_with_the_same(near: NDArray[np.int64], answers: NDArray[np.int32]) -> float:
+    """Return how many more of the closest points have the same answer than of all points.
+
+    That is the share for each point, added up, so a map without most of the items gets little.
+
+    Args:
+        near: The closest points of every point. The number after the last point is nobody.
+        answers: The number of the answer of every point, or -1.
+    """
+    padded = np.append(answers, -1)
+    labeled = np.flatnonzero(answers >= 0)
+    shares = (np.bincount(answers[labeled]) - 1) / max(len(labeled) - 1, 1)
+    total = 0.0
+    for start in range(0, len(labeled), _READ):
+        points = labeled[start : start + _READ]
+        around, own = padded[near[points]], answers[points]
+        known = (around >= 0).sum(1)
+        same = (around == own[:, None]).sum(1)
+        total += float((same[known > 0] / known[known > 0] - shares[own[known > 0]]).sum())
+    return total
 
 
 def unlike_neighbors(
@@ -567,14 +619,14 @@ async def _find_unusual(found: _Found) -> None:
     async with session() as db:
         count = select(func.count()).where(Task.project_id == found.project.id)
         most = int((await db.scalar(count) or 0) * _UNUSUAL)
-        for number, made in enumerate(found.maps):
-            oddness = np.frombuffer(made.oddness, np.uint8)
+        for number, *_ in found.of_datasets:
+            oddness = np.frombuffer(found.maps[number].oddness, np.uint8)
             points = np.flatnonzero(oddness >= _ODD).tolist()
             rows = await db.execute(
                 select(Task.id, MapPoint.n)
                 .join(MapPoint, MapPoint.item_id == Task.item_id)
                 .where(
-                    MapPoint.map_id == made.id,
+                    MapPoint.map_id == found.maps[number].id,
                     MapPoint.n == func.any(cast(points, ARRAY(Integer))),
                     Task.project_id == found.project.id,
                     is_open("unusual", found.limit),
@@ -590,10 +642,10 @@ async def _find_unusual(found: _Found) -> None:
 
 
 async def _place(found: _Found) -> None:
-    """Look up where the tasks are that are not on a map yet."""
+    """Look up where the tasks are that are not on a map yet, on the map that opens first."""
     if not found.maps:
         return
-    numbers = {m.id: n for n, m in enumerate(found.maps)}
+    numbers = {found.maps[number].id: number for number, *_ in found.of_datasets}
     left = {c.task_id: c for cases in found.cases.values() for c in cases if c.at is None}
     async with session() as db:
         for part in batched(left, _READ):

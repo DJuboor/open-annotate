@@ -6,7 +6,7 @@ their folder or a field of their metadata.
 
 A model that is checked on frames of a video it learned from mostly shows that it remembers. The
 vectors of search.py say whether that is so: Look counts the items for checking that are almost
-the same as one to learn from.
+the same as one to learn from. Of recordings, it counts those with a voice that is in both parts.
 """
 
 import asyncio
@@ -41,10 +41,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import BIT, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import embedder, maps
+from openannotate_server.alike import Way, embedder, voice
 from openannotate_server.labels import LabelSchema, Modality
 from openannotate_server.models import Export, Item, ItemEmbedding, TrainedModel
 from openannotate_server.schemas import In, Out
+from openannotate_server.vectors import vectors_of
 
 FOLDER, FIELD = "folder", "metadata:"
 _LONGEST = 200  # characters in the name of a field
@@ -67,15 +68,22 @@ _FEW = 5  # items that are alike by chance
 #     different things: 0 (photos of COCO), 1 (leaves), 3 (receipts), 3 (galaxies), 4 (pages)
 # SigLIP 2, of the model server: 90, 27 and 77; 0, not measured, 4, 0 and 2. Only plain satellite
 # tiles of water and forest are over a tenth with both (24 and 13), and those do look the same.
+#
+# Of 100 recordings of two seconds and more whose speaker is also in one to learn from, the model
+# for voices finds 67 to 100, in noise 37 to 94. Of 100 whose speaker is in none, it takes one.
 _BORDERS = {
     embedder.MODEL: (0.03, 0.15),
     "siglip2-base-patch16-224": (0.03, 0.08),
+    voice.MODEL: (0.3, 1.0),
 }
-# Sounds have no vectors, and those of scans and point clouds were not measured. Neither were those
-# that SigLIP makes of texts.
+# Scans, point clouds and series were not measured, and neither were texts read by SigLIP.
 _SEEN = [Modality.IMAGE, Modality.VIDEO, Modality.DOCUMENT]
 _READ = [Modality.TEXT, Modality.CHAT]
-_COMPARABLE = {embedder.MODEL: _SEEN + _READ, "siglip2-base-patch16-224": _SEEN}
+_COMPARABLE = {
+    embedder.MODEL: _SEEN + _READ,
+    "siglip2-base-patch16-224": _SEEN,
+    voice.MODEL: [Modality.AUDIO],
+}
 _MANY = 0.1  # share of the items for checking from which on it is worth a warning
 
 
@@ -289,7 +297,10 @@ async def choices(db: AsyncSession, items: Select[uuid.UUID], schema: LabelSchem
 
 
 class Alike(Out):
-    """How many items for checking are almost the same as one to learn from."""
+    """How many items for checking are almost the same as one to learn from.
+
+    Of recordings, how many are of somebody who also speaks in one to learn from.
+    """
 
     checked: int = Field(description="Items for checking that were looked at")
     alike: int
@@ -355,25 +366,31 @@ async def look_at(db: AsyncSession, items: Select[uuid.UUID]) -> Look | None:
     """
     query = (
         select(Item.id, Item.key)
-        .where(Item.id.in_(items), Item.modality.in_(_SEEN + _READ))
+        .where(Item.id.in_(items), Item.modality.in_([*_SEEN, *_READ, Modality.AUDIO]))
         .order_by(func.uuid_hash_extended(Item.id, 0))
         .limit(_LOOKED_AT)
     )
     rows = (await db.execute(query)).all()
     ids = [r.id for r in rows]
+    way = case(
+        (Item.modality.in_(_READ), Way.WORDS),
+        (Item.modality == Modality.AUDIO, Way.VOICE),
+        else_=Way.LOOK,
+    )
     kinds = (
-        select(ItemEmbedding.model, Item.modality)
+        select(ItemEmbedding.model, Item.modality, ItemEmbedding.way)
         .join(Item, Item.id == ItemEmbedding.item_id)
-        .where(ItemEmbedding.item_id.in_(ids[:_CHECKED]))
+        .where(ItemEmbedding.item_id.in_(ids[:_CHECKED]), ItemEmbedding.way == way)
+        .where(ItemEmbedding.embedding.is_not(None))
     )
     found = Counter(await db.execute(kinds)).most_common(1)
     if not found:
         return None
-    model, modality = found[0][0]
+    model, modality, way = found[0][0]
     if modality not in _COMPARABLE.get(model, []):
         return None
-    vectors, has_vector = await maps.vectors_of(db, ids, model)
-    return Look(ids, [r.key for r in rows], vectors, has_vector, _BORDERS[model])
+    vectors, _ = await vectors_of(db, ids, {way: model})
+    return Look(ids, [r.key for r in rows], vectors, vectors.any(axis=1), _BORDERS[model])
 
 
 async def remedy(

@@ -1,7 +1,7 @@
 """The files of the models that come with an installation.
 
 Two run in the browser, so that clicking on an object and finding everything like it need no server
-with a GPU. The others run in this process and say what is similar; see embedder.py. Each is a
+with a GPU. The others run in this process and say what is similar; see the package alike. Each is a
 folder with a manifest.json and the files it lists, in data_dir()/models or in the models folder of
 the built web app. `openannotate-server fetch-models` downloads those in model_files.json, which
 pins a revision and the checksum of every file. An installation without internet access gets a copy

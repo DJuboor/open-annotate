@@ -6,6 +6,7 @@ Videos that do not fit the grid are copied onto one, and so are those that brows
 """
 
 import asyncio
+import io
 import json
 import logging
 import os
@@ -498,3 +499,73 @@ async def measure_audio(address: str, media_type: str, folder: Path) -> Measured
                 media_type=media_type,
             )
     return Measured({"duration_ms": duration_ms, "signals": {}}, files)
+
+
+# --- Parts of a file, for comparing items --------------------------------------------------
+
+
+async def sound_of(
+    address: str, rate: int, media_type: str, *, start: float = 0, seconds: float | None = None
+) -> NDArray[np.float32]:
+    """Return the sound of a file, or of a part of it, as one channel from -1 to 1.
+
+    Args:
+        address: What ffmpeg opens: a link, or a path after "file:".
+        rate: Samples a second that are wanted.
+        media_type: The type that the item says it has.
+        start: Where the part begins, in seconds.
+        seconds: How long it is. Without it, everything from there on.
+
+    Raises:
+        Unreadable: If there is no sound in the file, or ffmpeg is missing.
+    """
+    # Jumping to a place reads only that part, also from a bucket. In an MP3 file the place is
+    # guessed from the size (fastseek), as everything before it would be read otherwise.
+    part = ["-fflags", "+fastseek", "-ss", f"{start:.3f}"] if start else []
+    part += ["-t", f"{seconds:.3f}"] if seconds else []
+    printed = await _run(
+        "ffmpeg",
+        *("-nostdin", "-threads", "1", *part, *_input(address), "-map", "0:a:0"),
+        *("-ac", "1", "-ar", str(rate), "-f", "f32le", "-"),
+        media_type=media_type,
+    )
+    return np.frombuffer(printed, "<f4")
+
+
+async def frames_of(
+    address: str,
+    places: Sequence[float],
+    size: tuple[int, int],
+    media_type: str,
+    *,
+    only_key_frames: bool = False,
+) -> list[Image.Image]:
+    """Return the frames at some places of a video, without those that are the same.
+
+    Args:
+        address: What ffmpeg opens: a link, or a path after "file:".
+        places: In seconds.
+        size: Width and height that every frame is squeezed into.
+        media_type: The type that the item says it has.
+        only_key_frames: Take the key frame before each place. It needs no other frame, so this
+            takes as long for an hour as for a minute.
+
+    Raises:
+        Unreadable: If the file is not a video, is damaged, or ffmpeg is missing.
+    """
+    quick = ("-skip_frame", "nokey", "-noaccurate_seek") if only_key_frames else ()
+    found = [
+        await _run(
+            "ffmpeg",
+            *("-nostdin", "-threads", "1", *quick, "-ss", f"{place:.3f}", *_input(address)),
+            # V leaves out the cover picture that some files have.
+            *("-map", "0:V:0", "-frames:v", "1"),
+            *("-vf", f"scale={size[0]}:{size[1]}:flags=bicubic"),
+            *("-c:v", "bmp", "-f", "image2pipe", "-"),
+            media_type=media_type,
+        )
+        for place in places
+    ]
+    return [
+        Image.open(io.BytesIO(one)).convert("RGB") for one in dict.fromkeys(filter(None, found))
+    ]

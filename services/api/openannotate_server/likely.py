@@ -1,7 +1,8 @@
 """Which classes and answers an item probably has, where there are too many to look through.
 
-Two things say it together: how well the name of a class fits the item, by the model that finds
-items by meaning, and in how many finished tasks of the project it was used. On photos of LVIS
+Two things say it together: how well the name of a class fits what one sees, reads or hears, by the
+model that finds items by meaning, and in how many finished tasks of the project it was used. On
+photos of LVIS
 (1,203 classes) a third of the classes that people marked are among the first eight, and on photos
 of Open Images eight in ten of those eight are right. What is common finds next to nothing in the
 first, and what fits finds less than half as much in the second.
@@ -21,14 +22,16 @@ from sqlalchemy import Text, case, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import search
+from openannotate_server.alike import DESCRIBED, WAYS, Way
 from openannotate_server.assist import ModelError
 from openannotate_server.config import data_dir
 from openannotate_server.errors import Problem
-from openannotate_server.labels import LabelSchema
+from openannotate_server.labels import LabelSchema, Modality
 from openannotate_server.models import (
     Annotation,
     Assignment,
     AssignmentState,
+    Item,
     ItemEmbedding,
     Stage,
     Task,
@@ -58,17 +61,28 @@ async def likely_in(
     if not lists:
         return {}
     stored = await db.execute(
-        select(ItemEmbedding.model, ItemEmbedding.embedding.cast(Text)).where(
-            ItemEmbedding.item_id == task.item_id
+        select(
+            Item.modality,
+            ItemEmbedding.way,
+            ItemEmbedding.model,
+            ItemEmbedding.embedding.cast(Text),
         )
+        .join(ItemEmbedding, ItemEmbedding.item_id == Item.id)
+        .where(Item.id == task.item_id, ItemEmbedding.embedding.is_not(None))
     )
-    if (row := stored.one_or_none()) is None:
+    read = {Way(way): (WAYS[Modality(kind)], model, v) for kind, way, model, v in stored}
+    # Of what words can describe, this is what says most about the item.
+    way = next(
+        (w for order, _, _ in read.values() for w in order if w in DESCRIBED and w in read), None
+    )
+    if way is None:
         return {}
-    model, item = row[0], np.array(json.loads(row[1]), np.float32)
+    _, model, vector = read[way]
+    item = np.array(json.loads(vector), np.float32)
     used = await _used(db, task, list(lists))
     found = {}
     try:
-        embedder = await search.find_embedder(db, org_id)
+        embedder = await search.find_embedder(db, org_id, way)
         await db.close()  # a slow model must not hold a database connection
         for of, names in lists.items():
             fits = await _meanings(embedder, model, [name for _, name in names]) @ item
@@ -120,7 +134,7 @@ async def _meanings(embedder: search.Embedder, model: str, names: Sequence[str])
     Raises:
         ModelError: If it does not answer, or is not the one that has seen the items.
     """
-    phrases = [f"a photo of {name}" for name in names]
+    phrases = [f"a photo of {name}" if embedder.way == Way.LOOK else name for name in names]
     key = hashlib.sha256("\n".join([model, *phrases]).encode()).hexdigest()[:16]
     path = data_dir() / "names" / f"{key}.npy"
     if not path.exists():

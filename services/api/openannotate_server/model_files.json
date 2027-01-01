@@ -127,5 +127,77 @@
         "source": "vocab.txt"
       }
     }
+  },
+  {
+    "id": "clap",
+    "runs_on": "server",
+    "license": "Apache-2.0",
+    "repository": "Xenova/clap-htsat-unfused",
+    "revision": "c28f2883575e590e04d3146ff0713c2448d691ba",
+    "files": {
+      "audio_model_quantized.onnx": {
+        "sha256": "3fcff2c8824e7bcb83a983f2a49edab3b60cbcf4872ac70efee517355173bd1f",
+        "size": 34301667,
+        "source": "onnx/audio_model_quantized.onnx"
+      },
+      "text_model_quantized.onnx": {
+        "sha256": "1a3df8b197e249816e08415fd040434c44762b2eea7eb7bf8a48a0f0bf3c14e5",
+        "size": 126603263,
+        "source": "onnx/text_model_quantized.onnx"
+      },
+      "vocab.json": {
+        "sha256": "ed19656ea1707df69134c4af35c8ceda2cc9860bf2c3495026153a133670ab5e",
+        "size": 798293,
+        "source": "vocab.json"
+      },
+      "merges.txt": {
+        "sha256": "1ce1664773c50f3e0cc8842619a93edc4624525b728b188a9e0be33b7726adc5",
+        "size": 456318,
+        "source": "merges.txt"
+      }
+    }
+  },
+  {
+    "id": "redimnet2",
+    "runs_on": "server",
+    "license": "MIT",
+    "repository": "lzrhahahahaha/ReDimNet2-ONNX",
+    "revision": "04f41495369d7798eb856999095c2b5f16c7ccc7",
+    "files": {
+      "redimnet2_b3.onnx": {
+        "sha256": "89a91b71ec1bb811684a8165931592f66b85099cc208e04ff6bad0a38eb0e6be",
+        "size": 19317281,
+        "source": "fp32/b3-vb2%2Bvox2%2Bcnc2_v0-lm.onnx"
+      }
+    }
+  },
+  {
+    "id": "whisper",
+    "runs_on": "server",
+    "license": "Apache-2.0",
+    "repository": "onnx-community/whisper-base",
+    "revision": "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c",
+    "files": {
+      "encoder_model_int8.onnx": {
+        "sha256": "ca6177401f86a2c6b4dc5f7fc02fbca680678906bd0c22f6d89f0b80f124253f",
+        "size": 23201297,
+        "source": "onnx/encoder_model_int8.onnx"
+      },
+      "decoder_model_merged_int8.onnx": {
+        "sha256": "fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b",
+        "size": 53693315,
+        "source": "onnx/decoder_model_merged_int8.onnx"
+      },
+      "vocab.json": {
+        "sha256": "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a",
+        "size": 1036584,
+        "source": "vocab.json"
+      },
+      "generation_config.json": {
+        "sha256": "61070cf8de25b1e9256e8e102ded49d8d24a8369ed36ef84fdf21549e68125a0",
+        "size": 3832,
+        "source": "generation_config.json"
+      }
+    }
   }
 ]

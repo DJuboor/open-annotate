@@ -21,6 +21,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import layers, maps
+from openannotate_server.alike import NAMES, Way
 from openannotate_server.conversations import complete, content_with, turns_of_all
 from openannotate_server.datasets import find_facets
 from openannotate_server.db import session
@@ -272,10 +273,12 @@ async def _datasets_of(db: AsyncSession, project: Project) -> list[Dataset]:
 async def _splits(db: AsyncSession, datasets: list[Dataset]) -> list[Json]:
     """Return what tells the items of a project apart: groups of the map, and columns."""
     found = {}
-    for dataset in datasets:
-        made = await maps.newest(db, dataset.id)
-        if made and len(made.regions) > 1:
-            found["region"] = "Groups of the map"
+    there = await maps.newest_in(db, [dataset.id for dataset in datasets])
+    ways = {way for of_one in there.values() for way, m in of_one.items() if len(m.regions) > 1}
+    if len(ways) == 1:
+        found["region"] = "Groups of the map"
+    elif ways:
+        found = {f"region:{way}": f"Groups by {NAMES[way]}" for way in Way if way in ways}
     for dataset in datasets:
         for name, values in (await find_facets(db, dataset)).metadata.items():
             if len(values) > 1:
@@ -292,8 +295,9 @@ class _Groups:
 
     async def read_maps(self, db: AsyncSession, project: Project, datasets: list[Dataset]) -> None:
         """Read the groups of the maps. Those of several datasets have nothing in common."""
-        for dataset in datasets if self.by == "region" else []:
-            if made := await maps.newest(db, dataset.id):
+        kind, _, way = (self.by or "").partition(":")
+        for dataset in datasets if kind == "region" else []:
+            if made := await maps.newest(db, dataset.id, Way(way) if way else None):
                 view = await layers.View.of_project(db, made, project, is_blind=False)
                 layer = await layers.layer(db, view, "region")
                 more = f" ({dataset.name})" if len(datasets) > 1 else ""

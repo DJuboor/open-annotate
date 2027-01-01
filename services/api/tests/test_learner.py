@@ -47,6 +47,28 @@ def test_several_answers_at_once():
     assert sure.max() <= 1
 
 
+def test_it_finds_the_way_to_compare_that_answers_a_question():
+    """Given items with a voice and a sound, it learns who speaks from voices alone.
+
+    With only 80 answers, what the others add would hide it.
+    """
+    voices, kinds = _items(1080, 4, apart=1.2)
+    draw = np.random.default_rng(1)
+    sounds = np.pad(draw.normal(size=(1080, 500)), ((0, 0), (0, 268))).astype(np.float32)
+    names = [f"kind {k}" for k in kinds]
+    both = np.hstack([sounds / 10, voices])
+
+    def share_right(vectors):
+        learned, *_ = learn(vectors[:80], names[:80])
+        said, _ = learned.answers(learned.chances(vectors[80:]))
+        return np.mean(np.array(said) == np.array(names[80:])), learned
+
+    alone, _ = share_right(voices)
+    found, learned = share_right(both)
+    assert found == pytest.approx(alone, abs=0.01) and alone > 0.6
+    assert not learned.weights[:768].any()
+
+
 def test_nothing_to_learn_is_not_hidden():
     """Given answers that have nothing to do with the items, it is no surer than it can be."""
     vectors, _ = _items(900, 3)
@@ -57,12 +79,15 @@ def test_nothing_to_learn_is_not_hidden():
 
 
 def test_what_was_learned_is_kept_as_bytes():
+    """Given what version 1.1 kept, when there was one way to compare, it has no vectors."""
     vectors, kinds = _items(100, 3)
     learned, *_ = learn(vectors, [bool(k) for k in kinds])
-    kept = unpack(pack(Knowledge("a model", {"q": learned}, ["q"])))
+    made_by = {"look": "a model"}
+    kept = unpack(pack(Knowledge(made_by, {"q": learned}, ["q"])))
     assert (kept.vectors, kept.useful, kept.questions["q"].options) == (
-        "a model",
+        made_by,
         ["q"],
         [False, True],
     )
     assert np.array_equal(kept.questions["q"].chances(vectors), learned.chances(vectors))
+    assert unpack(pack(Knowledge("a model", {"q": learned}, ["q"]))).vectors == {}

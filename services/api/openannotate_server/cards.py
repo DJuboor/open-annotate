@@ -12,7 +12,7 @@ from sqlalchemy import Row, case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server.differences import in_words
-from openannotate_server.items import preview_of, reply_of, sound_urls, thumb_url
+from openannotate_server.items import Sound, preview_of, reply_of, sounds_of, thumb_url
 from openannotate_server.labels import Kind, LabelSchema, Modality, Question, class_lists
 from openannotate_server.models import (
     Annotation,
@@ -68,6 +68,9 @@ class MapItem(Out):
     preview: str | None = Field(description="The first words of text and chats")
     reply: str | None = Field(None, description="How the answer in a chat begins")
     sound_url: str | None = Field(None, description="Link to a recording, to play it in a list")
+    speech: str | None = Field(
+        None, description="How what is said in a recording begins, as a small model understood it"
+    )
     width: int | None
     height: int | None
     duration_ms: int | None
@@ -179,7 +182,7 @@ async def card_of(
     item: Item,
     n: int | None = None,
     task: MapTask | None = None,
-    sound_url: str | None = None,
+    sound: Sound | None = None,
 ) -> MapItem:
     """Return an item as a card, with its point on a map and its task where there is one."""
     return MapItem(
@@ -190,7 +193,8 @@ async def card_of(
         thumb_url=await thumb_url(item),
         preview=preview_of(item.content),
         reply=reply_of(item.content),
-        sound_url=sound_url,
+        sound_url=sound.url if sound else None,
+        speech=sound.speech if sound else None,
         width=item.width,
         height=item.height,
         duration_ms=item.duration_ms,
@@ -234,7 +238,7 @@ async def map_items(
     said = await said_about(db, project, tasks, blind=blind)
     wanted = select(Item).where(Item.id.in_([t.item_id for t in tasks]))
     items = {i.id: i for i in await db.scalars(wanted)}
-    sounds = await sound_urls(db, items.values())
+    sounds = await sounds_of(db, items.values())
     questions = {q.id: q for q in (await checker_for(db, project)).schema.questions}
     found = {}
     for t in tasks:

@@ -15,7 +15,8 @@ import pytest
 from PIL import Image, ImageEnhance
 from sqlalchemy import select, update
 
-from openannotate_server import embedder, search
+from openannotate_server import search
+from openannotate_server.alike import Way, embedder, reading, sound, speech
 from openannotate_server.config import reload
 from openannotate_server.db import session
 from openannotate_server.media.images import look_alike_hash, look_of
@@ -80,12 +81,39 @@ def _part(words: str, size: int) -> np.ndarray:
 
 @pytest.fixture
 def built_in(monkeypatch):
-    """Built-in models that see every picture as a street, and know texts by their words."""
+    """Built-in models that are not read from files. See pretend."""
+    pretend(monkeypatch)
+
+
+def pretend(monkeypatch) -> None:
+    """Have built-in models that see every picture as a street, and know texts by their words.
+
+    Who speaks in a recording, what is said and what else one hears is in its metadata.
+    """
 
     def look(file: bytes) -> np.ndarray | None:
         return _part("street", 512) if file.startswith(b"RIFF") else None
 
-    monkeypatch.setattr(embedder, "is_installed", lambda: True)
+    compare = reading.vector_of
+
+    async def vector_of(item: Item, way: Way, *where: object, soon: bool) -> np.ndarray | None:
+        if way not in (Way.VOICE, Way.SOUND):
+            return await compare(item, way, *where, soon=soon)
+        heard = item.meta.get(way)
+        return np.array(meaning(heard)) if heard else None
+
+    async def written(item: Item, *_: object, soon: bool) -> str:
+        return item.meta["words"]
+
+    async def describe(words: list[str]) -> list[np.ndarray]:
+        return [np.array(meaning(w)) for w in words]
+
+    monkeypatch.setattr(reading, "is_installed", lambda way: True)
+    monkeypatch.setattr(speech, "is_installed", lambda: True)
+    monkeypatch.setattr(reading, "vector_of", vector_of)
+    monkeypatch.setattr(reading, "written", written)
+    monkeypatch.setattr(sound, "descriptions", describe)
+    monkeypatch.setattr(sound, "has_speech", lambda heard: heard @ meaning("speech") > 0.5)
     monkeypatch.setattr(embedder, "_look", look)
     monkeypatch.setattr(embedder, "_describe", lambda words: _part(words, 512))
     monkeypatch.setattr(embedder, "_read", lambda words: _part(words, 256))
@@ -120,7 +148,8 @@ async def test_searching_texts_and_chats(world: World, model: Model):
     problem = await viewer.post(f"/datasets/{dataset.id}/search", {"text": "cat"}, expect=409)
     assert problem["code"] == "not_indexed"
     index = f"/datasets/{dataset.id}/index"
-    assert await viewer.get(index) == {"model": "CLIP", "indexed": 0, "possible": 3}
+    counts = {"model": "CLIP", "indexed": 0, "possible": 3}
+    assert await viewer.get(index) == counts | {"ways": [{"way": "words"} | counts]}
     job = await _index(world, dataset)
     assert job.result == {"indexed": 3, "failed": 0, "errors": [], "model": "clip-1"}
     await _index(world, other)
@@ -147,16 +176,110 @@ async def test_searching_texts_and_chats(world: World, model: Model):
     assert (await _index(world, dataset)).result["indexed"] == 3
 
 
-async def test_recordings_cannot_be_searched(world: World, built_in):
-    """Given only recordings, search and index say so at once instead of naming each other."""
-    manager = await world.person("manager")
-    dataset = await world.dataset(images=1)
+RECORDINGS = [
+    {"voice": "anna", "words": "the train is late", "sound": "speech"},
+    {"voice": "anna", "words": "buy milk and bread", "sound": "speech"},
+    {"voice": "ben", "words": "my train was late again", "sound": "speech rain"},
+    {"voice": "", "words": "never written down", "sound": "rain"},
+]
+
+
+async def recordings(world: World, *about: dict[str, str], seconds: int = 10) -> Dataset:
+    """Add recordings that were read, with what the built-in models will hear in them."""
+    dataset = await world.dataset(images=len(about))
     async with session() as db:
-        await db.execute(update(Item).where(Item.dataset_id == dataset.id).values(modality="audio"))
+        mine = select(Item).where(Item.dataset_id == dataset.id).order_by(Item.key)
+        for n, (item, heard) in enumerate(zip(await db.scalars(mine), about, strict=True)):
+            item.key, item.meta, item.modality = f"{n}.wav", heard, "audio"
+            item.duration_ms, item.peaks_key = seconds * 1000, f"{item.id}/peaks"
+        (await db.get_one(Dataset, dataset.id)).modalities = {"audio": len(about)}
+        await db.commit()
+    return dataset
+
+
+async def test_recordings_are_alike_by_voice_by_words_and_by_sound(world: World, built_in):
+    """Given recordings, each way to compare them finds others. What is said is written down."""
+    dataset = await recordings(world, *RECORDINGS)
+    manager, path = await world.person("manager"), f"/datasets/{dataset.id}"
+    job = await _index(world, dataset)
+    assert job.result["indexed"] == 12 and job.result["failed"] == 0
+    index = await manager.get(f"{path}/index")
+    assert [(w["way"], w["indexed"]) for w in index["ways"]] == [
+        ("voice", 4),
+        ("words", 4),
+        ("sound", 4),
+    ]
+    items = await world.items_of(dataset)
+
+    async def like(n: int, **way: str) -> list[str]:
+        body = {"item_id": str(items[f"{n}.wav"].id), "limit": 1} | way
+        return [h["item"]["key"] for h in await manager.post(f"{path}/search", body)]
+
+    assert await like(0) == await like(0, way="voice") == ["1.wav"], "the same person"
+    assert await like(0, way="words") == ["2.wav"], "both are about the train"
+    assert await like(3, way="sound") == ["2.wav"], "it rains in both"
+    silent = {"item_id": str(items["3.wav"].id), "way": "voice"}
+    problem = await manager.post(f"{path}/search", silent, expect=409)
+    assert problem["code"] == "nothing_to_compare" and "Nobody speaks" in problem["message"]
+
+    async def told(words: str, **way: str) -> list[tuple[str, str]]:
+        hits = await manager.post(f"{path}/search", {"text": words} | way)
+        return [(h["item"]["key"], h["way"]) for h in hits]
+
+    assert (await told("late train"))[:2] == [("0.wav", "words"), ("2.wav", "words")]
+    assert (await told("rain"))[0] == ("3.wav", "sound")
+    assert len(await told("rain", way="words")) == 3, "there are no words in the fourth"
+    await manager.post(f"{path}/search", {"text": "anna", "way": "voice"}, expect=422)
+
+    written = await manager.post(f"{path}/items/query", {"filter": {"q": "train"}})
+    assert {i["key"] for i in written["items"]} == {"0.wav", "2.wav"}
+    assert (await _index(world, dataset)).result["indexed"] == 0
+
+
+async def test_what_takes_long_is_read_when_somebody_asks_for_it(world: World, built_in):
+    """Given hours of recordings, their words wait until somebody wants to compare these."""
+    many = [RECORDINGS[n % 3] for n in range(6)]
+    dataset = await recordings(world, *many, seconds=7200)
+    async with session() as db:
+        # As many as 600 recordings would take.
+        db.add_all(
+            Item(
+                org_id=world.org.id,
+                dataset_id=dataset.id,
+                key=f"more {n}",
+                modality="audio",
+                media_type="audio/wav",
+                uri=f"{n}.wav",
+                state="ready",
+                duration_ms=7_200_000,
+                peaks_key="peaks",
+                meta=RECORDINGS[0],
+            )
+            for n in range(594)
+        )
+        await db.commit()
+    manager = await world.person("manager")
+    await _index(world, dataset)
+    counts = {
+        w["way"]: w["indexed"] for w in (await manager.get(f"/datasets/{dataset.id}/index"))["ways"]
+    }
+    assert counts == {"voice": 600, "words": 0, "sound": 600}
+    await manager.post(f"/datasets/{dataset.id}/index?way=words", expect=202)
+    await world.run_jobs()
+    index = await manager.get(f"/datasets/{dataset.id}/index")
+    assert index["ways"][1]["indexed"] == 600
+
+
+async def test_files_that_were_not_read_cannot_be_searched(world: World, built_in):
+    """Given only recordings that nobody could open, search and index say so at once."""
+    manager = await world.person("manager")
+    dataset = await recordings(world, {})
+    async with session() as db:
+        await db.execute(update(Item).where(Item.dataset_id == dataset.id).values(peaks_key=None))
         await db.commit()
     for path, body in (("search", {"text": "car"}), ("index", None)):
         problem = await manager.post(f"/datasets/{dataset.id}/{path}", body, expect=409)
-        assert problem["code"] == "nothing_to_search" and "Recordings" in problem["message"]
+        assert problem["code"] == "nothing_to_search" and "were read" in problem["message"]
 
 
 async def test_pictures_are_sent_as_links(world: World, model: Model, monkeypatch):
@@ -202,7 +325,8 @@ async def test_the_built_in_models_find_pictures_and_texts(world: World, built_i
     path = f"/datasets/{dataset.id}"
     name = "OpenAnnotate's own model"
     # The third picture has no thumbnail, so there is nothing to look at.
-    assert await viewer.get(f"{path}/index") == {"model": name, "indexed": 0, "possible": 4}
+    index = await viewer.get(f"{path}/index")
+    assert (index["model"], index["indexed"], index["possible"]) == (name, 0, 4)
     job = await _index(world, dataset)
     assert (job.result["indexed"], job.result["model"]) == (3, embedder.MODEL)
     assert [e["key"] for e in job.result["errors"]] == ["00001.jpg"]
@@ -219,12 +343,17 @@ async def test_a_connected_server_wins(world: World, built_in, model: Model):
     [item] = (await world.items_of(dataset)).values()
     await world.add(
         ItemEmbedding(
-            item_id=item.id, dataset_id=dataset.id, model=embedder.MODEL, embedding=meaning("cat")
+            item_id=item.id,
+            dataset_id=dataset.id,
+            way=Way.WORDS,
+            model=embedder.MODEL,
+            embedding=meaning("cat"),
         )
     )
     viewer = await world.person("viewer")
     index = f"/datasets/{dataset.id}/index"
-    assert await viewer.get(index) == {"model": "CLIP", "indexed": 0, "possible": 1}
+    before = await viewer.get(index)
+    assert (before["model"], before["indexed"], before["possible"]) == ("CLIP", 0, 1)
     assert (await _index(world, dataset)).result == {
         "indexed": 1,
         "failed": 0,
@@ -234,7 +363,7 @@ async def test_a_connected_server_wins(world: World, built_in, model: Model):
     assert model.texts == ["hello", "a cat"]
     assert (await viewer.get(index))["indexed"] == 1
     async with session() as db:
-        server = await search.find_embedder(db, world.org.id)
+        server = await search.find_embedder(db, world.org.id, Way.WORDS)
     words = [f"thing {n}" for n in range(100)]  # as many as the names of groups need
     made_by, vectors = await search.description_vectors(server, words)
     assert made_by == "clip-1" and vectors[99] == pytest.approx(np.array(meaning("thing 99")))
@@ -279,24 +408,20 @@ async def test_a_small_part_of_a_large_index_is_searched_well(world: World, monk
         for dataset in (small, large):
             ids = await db.scalars(select(Item.id).where(Item.dataset_id == dataset.id))
             db.add_all(
-                ItemEmbedding(item_id=i, dataset_id=dataset.id, model="m", embedding=v.tolist())
+                ItemEmbedding(
+                    item_id=i, dataset_id=dataset.id, way="look", model="m", embedding=v.tolist()
+                )
                 for i, v in ((i, rng.normal(size=768)) for i in ids.all())
             )
         await db.commit()
         for _ in range(5):
-            wanted = json.dumps(rng.normal(size=768).tolist())
-            query = {
-                "dataset_id": small.id,
-                "model": "m",
-                "vector": wanted,
-                "limit": 20,
-            }
-            walked = await search._through_index(db, query)
+            wanted = search.Wanted(Way.LOOK, "m", json.dumps(rng.normal(size=768).tolist()))
+            walked = await search._through_index(db, small.id, wanted, 20)
             monkeypatch.setattr(search, "_EXACT_BELOW", 10_000)
-            exact = await search.nearest(db, small.id, "m", wanted, 20)
+            exact = await search.nearest(db, small.id, wanted, 20)
             monkeypatch.setattr(search, "_EXACT_BELOW", 50)
             assert len(walked) == 20
-            assert len({i for i, _ in walked} & {i for i, _ in exact}) >= 18
+            assert len({h.item_id for h in walked} & {h.item_id for h in exact}) >= 18
 
 
 async def test_two_jobs_save_the_same_vectors(world: World):
@@ -305,7 +430,8 @@ async def test_two_jobs_save_the_same_vectors(world: World):
     async with session() as db:
         ids = (await db.scalars(select(Item.id).where(Item.dataset_id == dataset.id))).all()
     orders = (ids, ids[::-1])
-    await asyncio.gather(*(search._save("m", dict.fromkeys(i, meaning("car"))) for i in orders))
+    both = (dict.fromkeys(ids, meaning("car")) for ids in orders)
+    await asyncio.gather(*(search._save("m", Way.LOOK, vectors) for vectors in both))
 
 
 def _look(scene: int, copy: int = 0) -> bytes:

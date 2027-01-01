@@ -395,7 +395,8 @@ class Item(Identified, Updated, Base):
     media_type: Mapped[str] = mapped_column(String(128))
     uri: Mapped[str | None]
     content: Mapped[dict[str, Any] | None]
-    # What is written in a PDF, to find it by that. See media/documents.py.
+    # What is written in a PDF (media/documents.py) or said in a recording or a video, as a small
+    # model wrote it down (alike/speech.py). To find them by that.
     file_text: Mapped[str | None] = mapped_column(deferred=True)
     meta: Mapped[dict[str, Any]] = mapped_column("metadata", server_default="{}")
     tags: Mapped[list[str]] = mapped_column(server_default="{}")
@@ -739,10 +740,11 @@ class Comment(Identified, Updated, Base):
 
 
 class ItemEmbedding(Base):
-    """A vector per item for search by meaning, made by one model for the whole organization."""
+    """A vector for each way in which an item can be compared with others, see alike/__init__.py."""
 
     __tablename__ = "item_embeddings"
     __table_args__ = (
+        PrimaryKeyConstraint("item_id", "way"),
         Index(
             "ix_item_embeddings_cosine",
             "embedding",
@@ -751,25 +753,27 @@ class ItemEmbedding(Base):
         ),
     )
 
-    item_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("items.id", ondelete="CASCADE"), primary_key=True
-    )
+    item_id: Mapped[uuid.UUID] = owned_by("items.id")
+    way: Mapped[str] = mapped_column(String(8))
     dataset_id: Mapped[uuid.UUID] = owned_by("datasets.id", index=True)
     model: Mapped[str]
-    embedding: Mapped[Any] = mapped_column(HALFVEC(768))
+    # NULL where the model found nothing of this kind, such as a voice in a recording of rain.
+    embedding: Mapped[Any | None] = mapped_column(HALFVEC(768))
 
 
 class DatasetMap(Identified, Base):
     """Where the items of a dataset lie when similar ones are close together. See maps.py.
 
-    A map never changes. When the dataset has, a new one is made and the last one goes away.
+    There is one for each way to compare them. A map never changes. When the dataset has, a new one
+    is made and the last one goes away. One without points says that nothing can be compared so.
     """
 
     __tablename__ = "dataset_maps"
-    __table_args__ = (Index(None, "dataset_id", "id"),)
+    __table_args__ = (Index(None, "dataset_id", "way", "id"),)
 
     org_id: Mapped[uuid.UUID] = owned_by("organizations.id", index=True)
     dataset_id: Mapped[uuid.UUID] = owned_by("datasets.id")
+    way: Mapped[str] = mapped_column(String(8))
     model: Mapped[str]  # made the vectors that say what is similar
     count: Mapped[int]  # points
     aspect: Mapped[float]  # width of the map divided by its height

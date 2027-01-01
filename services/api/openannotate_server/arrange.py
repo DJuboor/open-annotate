@@ -13,6 +13,8 @@ Numbers in, numbers out, with nothing but numpy. maps.py brings the vectors and 
     apart stays apart and what was close stays close.
 4.  Groups are where many items are close together. From every place, going to where there are more
     leads to the middle of its group, and groups without a thinner part between them are one.
+    Of voices it is known how much two recordings of one person differ. There, each person is a
+    group.
 
 The same input always gives the same map.
 """
@@ -60,6 +62,7 @@ class Arrangement:
     region_of: NDArray[np.uint16]
     oddness: NDArray[np.uint8]
     near: NDArray[np.uint32]  # [n, up to NEAR], the closest first
+    are_same: bool = False  # each region is one and the same thing, such as a person
 
 
 @dataclass(frozen=True)
@@ -70,12 +73,12 @@ class Axes:
     directions: Floats
 
     @classmethod
-    def of(cls, vectors: Floats) -> "Axes":
+    def of(cls, vectors: Floats, size: int = SIZE) -> "Axes":
         """Find them in some vectors, which should be a random part of all."""
         center = vectors.mean(0)
         apart = vectors - center
         _, found = np.linalg.eigh(apart.T @ apart)
-        directions = found[:, ::-1][:, :SIZE]
+        directions = found[:, ::-1][:, :size]
         # The sign of a direction is arbitrary, and would turn the map around.
         largest = np.abs(directions).argmax(0)
         directions = directions * np.sign(directions[largest, np.arange(directions.shape[1])])
@@ -87,7 +90,10 @@ class Axes:
 
 
 def arrange(
-    vectors: Floats, old: Places | None = None, report: Report = lambda _: None
+    vectors: Floats,
+    old: Places | None = None,
+    report: Report = lambda _: None,
+    same: float | None = None,
 ) -> Arrangement:
     """Lay out items by their vectors.
 
@@ -96,6 +102,8 @@ def arrange(
         old: Where the items are on the map before this one, as places_of returns it, and NaN for
             new ones. Items keep these places unless a large part is new.
         report: Is told the share of the work that is done. May raise to stop.
+        same: How far items of one thing are from each other, when that is known, see one_and_same.
+            Then each such thing is a region, unless hardly any has enough items.
     """
     n = len(vectors)
     if n == 0:
@@ -117,7 +125,8 @@ def arrange(
         places = _lay_out_many(vectors, near, old, rng, lambda s: report(0.4 + 0.5 * s))
         places = _fill_rectangle(places, turn=not known.any())
     places, aspect = _to_box(_make_room(places, near, rng))
-    region_of, regions = _regions(places, aspect, vectors)
+    group = None if same is None else _large_ones(one_and_same(vectors, near, same))
+    region_of, regions = _regions(places, aspect, vectors, group)
     report(1)
     return Arrangement(
         places=np.stack([places.real / aspect * 65535, places.imag * 65535], 1)
@@ -128,6 +137,7 @@ def arrange(
         region_of=region_of,
         oddness=_oddness(near, distance),
         near=near.astype(np.uint32),
+        are_same=group is not None,
     )
 
 
@@ -600,14 +610,77 @@ def _make_room(places: Places, near: NDArray[np.int32], rng: np.random.Generator
 # --- Groups ------------------------------------------------------------------------------
 
 _FEWEST, _MOST = 5, 60  # groups that say something about a dataset
+_MOST_KNOWN = 500  # groups of which each is one thing
 _THIN = 0.4  # of the usual density: here nobody belongs to a group
 _EXAMPLES = 8
 
 
+def one_and_same(vectors: Floats, near: NDArray[np.integer], far: float) -> NDArray[np.int64]:
+    """Return a number for each item, the same for those of one thing, such as one person.
+
+    The two closest groups become one, as long as their items are close enough in the mean. Looking
+    at the mean of all keeps a few that are in between from joining two people.
+
+    Args:
+        vectors: The items, in all directions of vectors of length 1.
+        near: The closest others of each.
+        far: The mean cosine distance from which on two groups are not of one thing.
+    """
+    n = len(vectors)
+    group, count = np.arange(n), np.ones(n)
+    middle = vectors.astype(np.float64)
+    square = (middle**2).sum(1)  # the mean of its members
+    one, other = np.repeat(group, near.shape[1]), near.ravel().astype(np.int64)
+    is_last = False
+    while True:
+        low, high = np.minimum(group[one], group[other]), np.maximum(group[one], group[other])
+        low, high = np.divmod(np.unique((low * n + high)[low != high]), n)
+        # Half of the squared distance is the cosine distance of vectors of length 1.
+        apart = (square[low] + square[high]) / 2 - (middle[low] * middle[high]).sum(1)
+        is_close = apart < far
+        low, high, apart = low[is_close], high[is_close], apart[is_close]
+        if not len(low):
+            if is_last:
+                return group
+            # The closest ones of an item in a large group are all in there, so compare the groups.
+            large = np.flatnonzero(count >= _FEWEST)[: 4 * _MOST_KNOWN]
+            one, other = (large[side] for side in np.triu_indices(len(large), 1))
+            is_last = True
+            continue
+        closest = np.full(n, np.inf)
+        np.minimum.at(closest, low, apart)
+        np.minimum.at(closest, high, apart)
+        both = (apart <= closest[low]) & (apart <= closest[high])
+        to = np.arange(n)
+        to[high[both]] = low[both]
+        while (to[to] != to).any():
+            to = to[to]
+        total = np.maximum(np.bincount(to, count, n), 1)
+        joined = np.zeros_like(middle)
+        np.add.at(joined, to, middle * count[:, None])
+        middle, square = joined / total[:, None], np.bincount(to, square * count, n) / total
+        group, count = to[group], np.bincount(to, count, n)
+
+
+def _large_ones(group: NDArray[np.int64]) -> NDArray[np.int64] | None:
+    """Return -1 for those in groups of a few. None when most are, or when there are too many."""
+    sizes = np.bincount(group, minlength=1)
+    found = np.where(sizes[group] >= _FEWEST, group, -1)
+    is_useful = np.mean(found >= 0) >= 0.5 and np.sum(sizes >= _FEWEST) <= _MOST_KNOWN
+    return found if is_useful else None
+
+
 def _regions(
-    places: Places, aspect: float, vectors: Floats
+    places: Places, aspect: float, vectors: Floats, known: NDArray[np.int64] | None = None
 ) -> tuple[NDArray[np.uint16], list[Region]]:
-    """Return the group of every item, or NOWHERE, and the groups, the largest first."""
+    """Return the group of every item, or NOWHERE, and the groups, the largest first.
+
+    Args:
+        places: Where the items are.
+        aspect: The width of the map.
+        vectors: The items.
+        known: The group of each, or -1, when it does not follow from the places.
+    """
     n = len(places)
     region_of = np.full(n, NOWHERE, np.uint16)
     if n < _FEW:
@@ -622,9 +695,9 @@ def _regions(
     filled = np.bincount(cell, minlength=rows * columns).reshape(rows, columns)
     density = _blur(filled.astype(float), width * rows)
     usual = float(np.median(density.ravel()[cell]))
-    group = np.full(n, -1)
+    group = np.full(n, -1) if known is None else known
     # Groups stay apart when the density between them falls below this share of the less dense one.
-    for share in (0.8, 0.7, 0.6, 0.5, 0.4, 0.3):
+    for share in (0.8, 0.7, 0.6, 0.5, 0.4, 0.3) if known is None else ():
         found = _dense_parts(density, _THIN * usual, share)[cell]
         sizes = np.bincount(found[found >= 0], minlength=1)
         found[(found >= 0) & (sizes[found] < max(_FEWEST, n // 1000))] = -1

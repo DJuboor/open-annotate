@@ -12,7 +12,8 @@ import pytest
 from PIL import Image
 from sqlalchemy import delete, func, select, update
 
-from openannotate_server import embedder
+from openannotate_server import items, maps, queue
+from openannotate_server.alike import Way, embedder, reading
 from openannotate_server.arrange import ASPECT, NOWHERE, arrange, places_of
 from openannotate_server.db import session
 from openannotate_server.items import MAP, count_tasks_in
@@ -31,7 +32,7 @@ from openannotate_server.models import (
     new_id,
 )
 from tests.servers import serve
-from tests.test_search import Model, meaning
+from tests.test_search import Model, meaning, pretend, recordings
 from tests.world import Person, World, bits
 
 
@@ -139,6 +140,28 @@ def test_few_items(count: int):
     assert np.isfinite(found.aspect) and found.aspect > 0
 
 
+def test_each_person_is_a_region():
+    """Given recordings of 32 people on two devices, everybody with five or more is a region.
+
+    Where most people have only one, regions are the dense places, as on every other map.
+    """
+    rng = np.random.default_rng(0)
+    sizes = [80, 40, *[20] * 10, *[6] * 18, 4, 3]
+    person = np.repeat(np.arange(len(sizes)), sizes)
+    device = rng.normal(size=(2, 192))[np.arange(len(person)) % 2]
+    voices = rng.normal(size=(len(sizes), 192))[person] + 0.4 * device
+    voices += 0.4 * rng.normal(size=voices.shape)
+    voices /= np.linalg.norm(voices, axis=1, keepdims=True)
+    found = arrange(voices.astype("f4"), same=0.45)
+    assert found.are_same and len(found.regions) == 30
+    for who, size in enumerate(sizes):
+        regions = set(found.region_of[person == who].tolist())
+        assert len(regions) == 1 and (regions == {NOWHERE}) == (size < 5)
+    strangers = rng.normal(size=(300, 192))
+    strangers /= np.linalg.norm(strangers, axis=1, keepdims=True)
+    assert not arrange(strangers.astype("f4"), same=0.45).are_same
+
+
 def test_thousands_of_copies():
     """Given 3,000 times the same vector, there is a map, and nobody lies on top of all others."""
     found = arrange(np.ones((3000, 64), "f4") / 8)
@@ -178,6 +201,12 @@ async def model(world: World):
     async with serve(server.answer) as url:
         await world.add(ModelConnection(org_id=world.org.id, name="CLIP", kind="http", url=url))
         yield server
+
+
+@pytest.fixture
+def built_in(monkeypatch):
+    """Built-in models that know recordings by their metadata. See pretend."""
+    pretend(monkeypatch)
 
 
 async def renewed(world: World, manager: Person, dataset: Dataset) -> dict[str, Any]:
@@ -308,15 +337,110 @@ async def test_what_stands_in_the_way_of_a_map(world: World, monkeypatch: pytest
     assert (await manager.get(f"/datasets/{dataset.id}/map"))["job"] is None
 
 
-async def test_recordings_are_never_on_a_map(world: World, model: Seeing):
-    """Given only recordings, a map is refused at once, and no job fails because of them."""
+async def test_files_that_were_not_read_are_on_no_map(world: World, built_in):
+    """Given only recordings that nobody could open, a map is refused at once."""
     manager = await world.person("manager")
-    dataset = await world.dataset(images=1)
+    dataset = await recordings(world, {})
     async with session() as db:
-        await db.execute(update(Item).where(Item.dataset_id == dataset.id).values(modality="audio"))
+        await db.execute(update(Item).where(Item.dataset_id == dataset.id).values(peaks_key=None))
         await db.commit()
     problem = await manager.post(f"/datasets/{dataset.id}/map", expect=409)
-    assert problem["code"] == "nothing_for_a_map" and "Recordings" in problem["message"]
+    assert problem["code"] == "nothing_for_a_map" and "were read" in problem["message"]
+
+
+TALKS = [
+    {"voice": f"{who} v{n}", "words": f"{about} w{n}", "sound": f"speech {where}"}
+    for n in range(20)
+    for who in ("anna soprano", "ben baritone")
+    for about in ("stock prices fell", "goal match football")
+    for where in ("street car", "office quiet")
+]
+SILENT = [{"voice": "", "words": "", "sound": f"rain on leaves {n}"} for n in range(20)]
+
+
+async def test_recordings_have_a_map_for_each_way_to_compare_them(world: World, built_in):
+    """Given two people who speak about two things in two places, each map has other regions.
+
+    Nobody speaks in some recordings, so these are only on the map of sounds. Words find what is
+    said also on the map of voices, and an item finds others of its voice.
+    """
+    dataset = await recordings(world, *TALKS, *SILENT)
+    manager, path = await world.person("manager"), f"/datasets/{dataset.id}/map"
+    first = await renewed(world, manager, dataset)
+    assert (first["way"], first["placed"], first["possible"]) == ("voice", 160, 160)
+    points = {"voice": 160, "words": 160, "sound": 180}
+    assert {w["way"]: w["points"] for w in first["ways"]} == points
+    listed = (await manager.post(f"/datasets/{dataset.id}/items/query", {}))["items"]
+    assert [i["speech"] for i in listed] == [i["metadata"]["words"] or None for i in listed]
+
+    maps = {way: await manager.get(path, params={"way": way}) for way in points}
+    assert maps["voice"]["map"]["id"] == first["map"]["id"]
+    for way, field in (("voice", "voice"), ("words", "words"), ("sound", "sound")):
+        about = {"map_id": maps[way]["map"]["id"]}
+        layer = await manager.get(f"{path}/layer", params=about | {"by": "region"})
+        regions = unpack(layer["codes"])
+        points_of = {"points": list(range(len(regions)))}
+        shown = await manager.post(f"{path}/items", about | points_of)
+        known = await world.items_of(dataset)
+        of_region: dict[int, set[str]] = {}
+        for card in shown:
+            assert card["speech"] == (known[card["key"]].meta["words"] or None)
+            heard = known[card["key"]].meta[field].rsplit(" ", 1)[0]
+            of_region.setdefault(int(regions[card["n"]]), set()).add(heard)
+        of_region.pop(255, None)
+        assert len(of_region) >= 2, way
+        assert all(len(heard) == 1 for heard in of_region.values()), (way, of_region)
+    people = [(r["name"], r["count"]) for r in maps["voice"]["map"]["regions"]]
+    assert people == [("Voice 1", 80), ("Voice 2", 80)]
+
+    about = {"map_id": first["map"]["id"]}
+    said = await manager.post(f"{path}/find", about | {"q": "football goal"})
+    every = {"map_id": about["map_id"], "points": said["best"][:20]}
+    keys = {c["key"] for c in await manager.post(f"{path}/items", every)}
+    assert all("football" in known[key].meta["words"] for key in keys)
+    like = await manager.post(f"{path}/find", about | {"like": str(known["0.wav"].id)})
+    every = {"map_id": about["map_id"], "points": like["best"][:20]}
+    keys = {c["key"] for c in await manager.post(f"{path}/items", every)}
+    assert {known[key].meta["voice"].split()[0] for key in keys} == {"anna"}
+
+
+async def test_where_nobody_speaks_the_map_of_sounds_opens(world: World, built_in):
+    """Given recordings without a voice, their sounds are shown, and the others say why not."""
+    dataset = await recordings(world, *SILENT)
+    manager = await world.person("manager")
+    status = await renewed(world, manager, dataset)
+    assert (status["way"], status["map"]["count"]) == ("sound", 20)
+    voices = await manager.get(f"/datasets/{dataset.id}/map", params={"way": "voice"})
+    assert voices["map"] is None and "No voice was found" in voices["reason"]
+
+
+async def test_old_datasets_get_the_maps_of_new_models(world: World, built_in, monkeypatch):
+    """Given datasets from before an upgrade, each gets its maps once, and large ones do not."""
+    monkeypatch.setitem(reading.MADE_BY, Way.VOICE, f"built-in-voice-{uuid.uuid4()}")
+    no_map, old, served, large = [await recordings(world, *TALKS[:3]) for _ in range(4)]
+    for dataset, by in ((old, "built-in-voice-0"), (served, "a server's model")):
+        for way in (Way.VOICE, Way.WORDS, Way.SOUND):
+            made, _ = await world.map_of(dataset, way=way)
+            async with session() as db:
+                there = await db.get_one(DatasetMap, made.id)
+                there.model = by if way == Way.VOICE else reading.MADE_BY[way]
+                await db.commit()
+    async with session() as db:
+        (await db.get_one(Dataset, large.id)).item_count = items.MAP_BY_ITSELF + 1
+        await db.execute(delete(Job).where(Job.org_id == world.org.id))
+        await db.commit()
+    await world.run_jobs()
+
+    await maps.look_for_models()
+    await maps.look_for_models()
+    await queue.run_one()
+    async with session() as db:
+        later = (Job.kind == MAP, Job.priority == items.MAP_LATER)
+        jobs = await db.scalars(select(Job).where(*later, Job.org_id == world.org.id))
+        found = [uuid.UUID(job.payload["dataset_id"]) for job in jobs]
+        await db.execute(delete(Job).where(*later))  # also those of other tests
+        await db.commit()
+    assert sorted(found) == sorted([no_map.id, old.id])
 
 
 # --- Layers and finding ------------------------------------------------------------------

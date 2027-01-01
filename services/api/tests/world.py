@@ -17,9 +17,11 @@ from PIL import Image
 from sqlalchemy import event, select, text
 
 from openannotate_server import queue
+from openannotate_server.alike import WAYS, Way
 from openannotate_server.auth import COOKIE
 from openannotate_server.db import engine, session
 from openannotate_server.items import ItemIn, add_items, count_tasks_in
+from openannotate_server.labels import Modality
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -232,6 +234,7 @@ class World:
         places: Sequence[tuple[float, float]] = (),
         vectors: Sequence[Sequence[float]] = (),
         oddness: Sequence[int] = (),
+        way: Way | None = None,
     ) -> tuple[DatasetMap, list[MapPoint]]:
         """Put the items of a dataset on a map, in the order of their names.
 
@@ -240,9 +243,11 @@ class World:
             places: Where they lie, from 0 to 1.
             vectors: What says how similar they are. The closest five of each go on the map.
             oddness: How unlike everything else they are, up to 255.
+            way: How they were compared. By default what says most about them.
         """
         items = await self.items_of(dataset)
         count = len(items)
+        way = way or WAYS[Modality(next(iter(items.values())).modality)][0]
         near = b""
         if len(vectors):
             unit = np.array(vectors) / np.linalg.norm(vectors, axis=1, keepdims=True)
@@ -253,6 +258,7 @@ class World:
             DatasetMap(
                 org_id=self.org.id,
                 dataset_id=dataset.id,
+                way=way,
                 model="a model",
                 count=count,
                 aspect=1.5,
@@ -271,7 +277,7 @@ class World:
             db.add_all(points)
             for point, vector in zip(points, vectors, strict=False):
                 padded = [*vector, *[0] * (768 - len(vector))]
-                more = {"dataset_id": dataset.id, "model": made.model}
+                more = {"dataset_id": dataset.id, "way": way, "model": made.model}
                 db.add(ItemEmbedding(item_id=point.item_id, embedding=padded, **more))
             await db.commit()
         return made, points

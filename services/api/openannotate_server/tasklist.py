@@ -49,7 +49,7 @@ from openannotate_server.items import (
     part_of,
     preview_of,
     says,
-    sound_urls,
+    sounds_of,
     tagged,
     thumb_url,
     view_url,
@@ -691,7 +691,7 @@ async def task_rows(db: AsyncSession, tasks: Sequence[Task]) -> list[TaskRow]:
         i.id: i
         for i in await db.scalars(select(Item).where(Item.id.in_([t.item_id for t in tasks])))
     }
-    sounds = await sound_urls(db, items.values())
+    sounds = await sounds_of(db, items.values())
     people: dict[uuid.UUID, list[TaskPerson]] = defaultdict(list)
     workers = await db.execute(
         select(Assignment, User)
@@ -730,7 +730,7 @@ async def task_rows(db: AsyncSession, tasks: Sequence[Task]) -> list[TaskRow]:
             item_key=items[t.item_id].key,
             thumb_url=await thumb_url(items[t.item_id]),
             preview=preview_of(items[t.item_id].content),
-            sound_url=sounds.get(t.item_id),
+            sound_url=sound.url if (sound := sounds.get(t.item_id)) else None,
             duration_ms=items[t.item_id].duration_ms,
             state=TaskState(t.state),
             round=t.round,

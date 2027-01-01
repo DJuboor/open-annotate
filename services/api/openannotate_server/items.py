@@ -12,6 +12,7 @@ import re
 import uuid
 from collections import Counter
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import PurePosixPath
@@ -42,6 +43,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from openannotate_server.alike import Way
 from openannotate_server.labels import ChatContent, Modality
 from openannotate_server.models import (
     Batch,
@@ -131,7 +133,8 @@ _PROCESS_TOGETHER = 50
 # The job that makes the map of a dataset, see maps.py. It starts by itself for datasets up to this
 # size, when no items came for a while, or after the longest time that people should wait for it.
 MAP = "dataset.map"
-_MAP_BY_ITSELF = 20_000
+MAP_BY_ITSELF = 20_000
+MAP_LATER = -20  # the priority of a map that nobody asked for, so that all other work comes first
 _MAP_AFTER, _MAP_AT_MOST_AFTER = timedelta(seconds=45), timedelta(minutes=10)
 # How many of the newest items are gone through before a filter counts as one that few match.
 # Fewer when words are looked for: reading so many long texts would take a second.
@@ -223,6 +226,9 @@ class ItemOut(Out):
     preview: str | None = Field(description="The first words of text and chats")
     reply: str | None = Field(None, description="How the answer in a chat begins")
     sound_url: str | None = Field(None, description="Link to a recording, to play it in a list")
+    speech: str | None = Field(
+        None, description="How what is said in a recording begins, as a small model understood it"
+    )
     width: int | None
     height: int | None
     duration_ms: int | None
@@ -303,14 +309,18 @@ class Selection(In):
         return self
 
 
+_KINDS = rf"^(tag|folder|region(:({'|'.join(Way)}))?|metadata:.+)$"
+
+
 class ToLabel(Selection):
     """Items to put into a project."""
 
-    evenly: Annotated[str, Field(pattern="^(tag|folder|region|metadata:.+)$")] | None = Field(
+    evenly: Annotated[str, Field(pattern=_KINDS)] | None = Field(
         None,
         description="With sample: take the same number of each kind, as far as there are enough. "
-        "Kinds are tag, folder, region (the groups of the map), or metadata: and a field. Of "
-        "pictures that look almost the same, one is taken as long as its kind has others",
+        "Kinds are tag, folder, region (the groups of the map that opens first), region: and a way "
+        "to compare items, such as region:voice, or metadata: and a field. Of pictures that look "
+        "almost the same, one is taken as long as its kind has others",
     )
 
     @model_validator(mode="after")
@@ -674,22 +684,34 @@ async def view_url(item: Item, connection: StorageConnection | None) -> str | No
     return await item_link(item.uri, connection) if item.uri else None
 
 
-async def sound_urls(db: AsyncSession, items: Iterable[Item]) -> dict[uuid.UUID, str]:
-    """Return links to the recordings among some items, by the id of the item."""
+@dataclass(frozen=True)
+class Sound:
+    """What lists show of a recording: a link to play it, and how what is said in it begins."""
+
+    url: str | None = None
+    speech: str | None = None
+
+
+async def sounds_of(db: AsyncSession, items: Iterable[Item]) -> dict[uuid.UUID, Sound]:
+    """Return what there is to hear in the recordings among some items, by the id of the item."""
     sounds = [i for i in items if i.modality == Modality.AUDIO and i.uri]
     if not sounds:
         return {}
+    begins = select(Item.id, func.left(Item.file_text, 280)).where(Item.file_text != "")
+    speech = dict((await db.execute(begins.where(Item.id.in_([i.id for i in sounds])))).all())
     query = select(Dataset.id, StorageConnection).outerjoin(
         StorageConnection, StorageConnection.id == Dataset.connection_id
     )
     found = await db.execute(query.where(Dataset.id.in_({i.dataset_id for i in sounds})))
     connections = dict(found.all())
-    links = {}
+    found_of = {}
     for item in sounds:
+        url = None
         # A bucket that is not connected any more is like a file that is gone.
         with contextlib.suppress(LookupError):
-            links[item.id] = await view_url(item, connections[item.dataset_id])
-    return {i: url for i, url in links.items() if url}
+            url = await view_url(item, connections[item.dataset_id])
+        found_of[item.id] = Sound(url, speech.get(item.id))
+    return found_of
 
 
 def media_in(content: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -718,7 +740,7 @@ async def with_links(item: Item, connection: StorageConnection | None) -> dict[s
     return content
 
 
-async def item_out(item: Item, sound_url: str | None = None) -> ItemOut:
+async def item_out(item: Item, sound: Sound | None = None) -> ItemOut:
     """Return an item as lists show it."""
     return ItemOut(
         id=item.id,
@@ -729,7 +751,8 @@ async def item_out(item: Item, sound_url: str | None = None) -> ItemOut:
         thumb_url=await thumb_url(item),
         preview=preview_of(item.content),
         reply=reply_of(item.content),
-        sound_url=sound_url,
+        sound_url=sound.url if sound else None,
+        speech=sound.speech if sound else None,
         width=item.width,
         height=item.height,
         duration_ms=item.duration_ms,
@@ -884,25 +907,23 @@ def process(db: AsyncSession, dataset: Dataset, item_ids: Sequence[uuid.UUID]) -
 
 
 async def map_soon(db: AsyncSession, dataset: Dataset) -> None:
-    """Have the map of a small dataset made again, once no more items come. The caller commits."""
+    """Have the maps of a small dataset made again, once no more items come. The caller commits."""
     await db.flush()  # or the refresh takes back the new count
     # Whoever adds items at the same time waits here, and then finds the job.
     await db.refresh(dataset, ["item_count"], with_for_update={"key_share": True})
-    if not 0 < dataset.item_count <= _MAP_BY_ITSELF:
+    if not 0 < dataset.item_count <= MAP_BY_ITSELF:
         return
-    now = datetime.now(UTC)
+    now, payload = datetime.now(UTC), {"dataset_id": str(dataset.id)}
     job = await db.scalar(
         select(Job).where(
             Job.org_id == dataset.org_id,
             Job.kind == MAP,
             Job.state == JobState.QUEUED,
-            Job.payload["dataset_id"].astext == str(dataset.id),
+            Job.payload == payload,
         )
     )
     if job is None:
-        # Nobody asked for it, so all other work comes first.
-        payload = {"dataset_id": str(dataset.id)}
-        job = enqueue(db, MAP, payload, org_id=dataset.org_id, priority=-20)
+        job = enqueue(db, MAP, payload, org_id=dataset.org_id, priority=MAP_LATER)
         job.run_at, job.message = now + _MAP_AFTER, "Starts when no more items arrive"
     elif job.created_by is None:
         job.run_at = min(now + _MAP_AFTER, job.created_at + _MAP_AT_MOST_AFTER)

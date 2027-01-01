@@ -1,6 +1,6 @@
 """How a project's own model learns to answer a question, from what people answered.
 
-It works on the numbers that search uses to find similar items (see embedder.py), so it needs
+It works on the numbers that search uses to find similar items (see the package alike), so it needs
 nothing but numpy and takes seconds. What it does is linear discriminant analysis: each answer has
 a middle, which is the mean of its items, and an item gets the answer whose middle is closest.
 Distances count less in directions in which the items of one answer differ anyway.
@@ -9,15 +9,20 @@ How far these differences are smoothed, and how much a distance says, has to fit
 answers. A fifth of them is put aside in turn, and what explains those best is taken. That also
 makes the chances mean something: of the answers it is 80 % sure of, about 80 % are right.
 
+Where items can be compared in several ways, such as by voice and by words, the same test says
+whether one of them answers the question, or all together do.
+
 A question with several answers at once is a question with yes or no for each of its options.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import product
 from typing import Any
 
 import numpy as np
+
+from openannotate_server.protocol import EMBEDDING_SIZE
 
 Array = np.ndarray[Any, np.dtype[Any]]
 
@@ -96,6 +101,15 @@ class _Sums:
             *(a - b for a, b in zip(vars(self).values(), vars(part).values(), strict=True))
         )
 
+    def only(self, columns: Array) -> "_Sums":
+        """Return the same about some of the numbers of each item."""
+        return replace(
+            self,
+            whole=self.whole[columns],
+            sums=self.sums[:, columns],
+            products=self.products[np.ix_(columns, columns)],
+        )
+
 
 @dataclass(frozen=True)
 class _Fit:
@@ -156,7 +170,7 @@ def learn(
     """Learn a question from the answers to it.
 
     Args:
-        vectors: A row for each item.
+        vectors: A row for each item, with 768 numbers for each way in which they are compared.
         answers: What people answered: a value, or a list of them with several.
         several: Whether any number of options can be right at once.
 
@@ -170,47 +184,66 @@ def learn(
     given = np.zeros((len(answers), len(options)), np.float32)
     for row, answer in enumerate(answers):
         given[row, [place[o] for o in (answer if several else [answer])]] = 1
-    used = np.flatnonzero(vectors.any(0))  # half of the numbers is for pictures, half for texts
-    x, fit = vectors[:, used].astype(np.float32), _fit_several if several else _fit_one
+    used = np.flatnonzero(vectors.any(0))  # no model makes all of the numbers
+    x, size, sets = _balanced(vectors[:, used], used // EMBEDDING_SIZE)
+    fit = _fit_several if several else _fit_one
     known = _Sums.of(x, given)
     held = np.random.default_rng(0).permutation(len(x))[:_HELD]
-    scores = np.zeros((len(_SMOOTHING), len(held), len(options)), np.float32)
-    priors = np.zeros((len(held), len(options)), np.float32)
-    for fold in range(_FOLDS):
-        part = held[fold::_FOLDS]
-        for n, one in enumerate(fit(known.without(_Sums.of(x[part], given[part])))):
-            scores[n, fold::_FOLDS] = x[part] @ one.weights + one.offsets
-            priors[fold::_FOLDS] = one.priors
+    parts = [held[fold::_FOLDS] for fold in range(_FOLDS)]
+    others = [known.without(_Sums.of(x[part], given[part])) for part in parts]
     truth = given[held]
     best = np.full(len(options) if several else 1, np.inf)
-    chosen = np.zeros((3, len(best)))
-    kept = np.zeros_like(priors)
-    # An answer given once says nothing about how well the others are told apart.
-    seen = np.ones(len(held), bool) if several else (priors * truth).sum(1) > _NEVER
-    for n, scale, prior in product(range(len(_SMOOTHING)), _SCALES, _PRIORS):
-        chances = _shares_or_yes(_mix(scores[n], priors, scale, prior), several)
-        if several:
-            loss = -np.log(np.where(truth > 0, chances, 1 - chances) + 1e-9).mean(0)
-        else:
-            loss = -np.log((chances * truth).sum(1)[seen] + 1e-9).mean(keepdims=True)
-        better = loss < best
-        best = np.where(better, loss, best)
-        chosen[:, better] = np.array([[n], [scale], [prior]])
-        kept = np.where(better, chances, kept)
-    fits = fit(known)
-    smoothing, scale, prior = np.broadcast_to(chosen, (3, len(options)))
-    columns = [(fits[int(n)], i) for i, n in enumerate(smoothing)]
+    chosen = np.zeros((4, len(best)))
+    kept = np.zeros((len(held), len(options)), np.float32)
+    for s, columns in enumerate(sets):
+        scores = np.zeros((len(_SMOOTHING), *kept.shape), np.float32)
+        priors = np.zeros_like(kept)
+        for fold, (part, rest) in enumerate(zip(parts, others, strict=True)):
+            for n, one in enumerate(fit(rest.only(columns))):
+                scores[n, fold::_FOLDS] = x[np.ix_(part, columns)] @ one.weights + one.offsets
+                priors[fold::_FOLDS] = one.priors
+        # An answer given once says nothing about how well the others are told apart.
+        seen = np.ones(len(held), bool) if several else (priors * truth).sum(1) > _NEVER
+        for n, scale, prior in product(range(len(_SMOOTHING)), _SCALES, _PRIORS):
+            chances = _shares_or_yes(_mix(scores[n], priors, scale, prior), several)
+            if several:
+                loss = -np.log(np.where(truth > 0, chances, 1 - chances) + 1e-9).mean(0)
+            else:
+                loss = -np.log((chances * truth).sum(1)[seen] + 1e-9).mean(keepdims=True)
+            better = loss < best
+            best = np.where(better, loss, best)
+            chosen[:, better] = np.array([[s], [n], [scale], [prior]])
+            kept = np.where(better, chances, kept)
+    fits = {s: fit(known.only(sets[int(s)])) for s in np.unique(chosen[0])}
     weights = np.zeros((vectors.shape[1], len(options)), np.float32)
-    weights[used] = np.stack([f.weights[:, i] for f, i in columns], 1) * scale
-    offsets = np.array(
-        [
-            _mix(f.offsets[i], f.priors[i], s, p)
-            for (f, i), s, p in zip(columns, scale, prior, strict=True)
-        ]
-    )
+    offsets = np.zeros(len(options))
+    for i, (s, n, scale, prior) in enumerate(np.broadcast_to(chosen, (4, len(options))).T):
+        one, columns = fits[s][int(n)], sets[int(s)]
+        weights[used[columns], i] = one.weights[:, i] * scale * size[columns]
+        offsets[i] = _mix(one.offsets[i], one.priors[i], scale, prior)
     surprise = 0.0 if several else float((known.counts == 1).sum() / len(x))
     learned = Learned(options, several, weights, offsets.astype(np.float32), surprise)
     return learned, held, kept * (1 - surprise)
+
+
+def _balanced(vectors: Array, way: Array) -> tuple[Array, Array, list[Array]]:
+    """Return the same numbers so that each way of comparing counts as much as the others.
+
+    Pictures lie much closer together than voices, which says nothing about what matters here.
+
+    Args:
+        vectors: A row for each item.
+        way: To which way each of its numbers belongs.
+
+    Returns:
+        The numbers; what each column was multiplied by; and the columns that can answer a question
+        together: all, and with several ways also those of each.
+    """
+    ways, of_way, count = np.unique(way, return_inverse=True, return_counts=True)
+    spread = np.bincount(of_way, vectors.var(0)) / count
+    size = (1 / np.sqrt(np.maximum(spread, 1e-9)))[of_way].astype(np.float32)
+    each = [np.flatnonzero(of_way == n) for n in range(len(ways))] if len(ways) > 1 else []
+    return vectors * size, size, [np.arange(len(way)), *each]
 
 
 def _mix(scores: Any, priors: Any, scale: Any, prior: Any) -> Any:

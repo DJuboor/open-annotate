@@ -334,6 +334,13 @@ def pieces_of(cloud: Cloud) -> Iterator[bytes]:
         yield cloud.color.tobytes()
 
 
+def positions_of(copy: bytes) -> np.ndarray:
+    """Return the points in a copy as float32 [count, 3], relative to its offset."""
+    (length,) = struct.unpack("<I", copy[4:8])
+    count = json.loads(copy[8 : 8 + length])["count"]
+    return np.frombuffer(copy, "<f4", 3 * count, 8 + length).reshape(-1, 3)
+
+
 def draw_cloud(cloud: Cloud) -> Image.Image:
     """Draw a cloud as from a drone behind its middle, x ahead, y to the left and z up.
 

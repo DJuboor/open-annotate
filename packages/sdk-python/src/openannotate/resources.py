@@ -268,12 +268,27 @@ class Dataset(Resource):
         for row in _pages(self.connection, path, found | more, limit, 500):
             yield Item.of(self._client, row)
 
-    def search(self, text: str, *, limit: int = 50) -> list[tuple[float, Item]]:
-        """Find items by meaning.
+    def search(
+        self,
+        text: str | None = None,
+        *,
+        like: Item | None = None,
+        by: str | None = None,
+        limit: int = 50,
+    ) -> list[tuple[float, Item]]:
+        """Find items by meaning: by a description, or those like another item.
 
-        The built-in model does this, or a connected one that makes embeddings.
+        Built-in models do this, or connected ones that make embeddings. Numbers can only be
+        compared with others that were found by the same.
+
+        Args:
+            text: What one sees, hears or reads in them.
+            like: An item of this dataset, instead of a description.
+            by: look, words, voice, sound or shape. Without it, a description looks everywhere it
+                can, and an item is compared by what says most about it: recordings by who speaks.
+            limit: At most this many, the closest first.
         """
-        body = {"text": text, "limit": limit}
+        body = {"text": text, "item_id": like.id if like else None, "way": by, "limit": limit}
         hits = self.connection.call("POST", f"/datasets/{self.id}/search", body, again=True)
         return [(hit["score"], Item.of(self._client, hit["item"])) for hit in hits]
 

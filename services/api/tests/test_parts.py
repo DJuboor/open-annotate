@@ -7,9 +7,9 @@ from collections import defaultdict
 
 import numpy as np
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from openannotate_server import embedder
+from openannotate_server.alike import embedder, voice
 from openannotate_server.db import session
 from openannotate_server.models import Item, ItemEmbedding, Project, Task
 from openannotate_server.parts import Split, counts, part_at, place_of
@@ -19,7 +19,14 @@ from tests.world import World, box
 SPLITS = [{"name": "train", "share": 0.8}, {"name": "val", "share": 0.2}]
 
 
-async def film(project: Project, videos: list[str | None], *, alike: float | None = None) -> None:
+async def film(
+    project: Project,
+    videos: list[str | None],
+    *,
+    alike: float | None = None,
+    way: str = "look",
+    model: str = embedder.MODEL,
+) -> None:
     """Say from which video each picture is, one value per picture, in the order of their keys.
 
     With alike, pictures also get vectors: those of a video are that similar, all others are not.
@@ -34,7 +41,7 @@ async def film(project: Project, videos: list[str | None], *, alike: float | Non
             if alike is not None:
                 noise = chance.normal(size=768) * np.sqrt(1 / alike - 1)
                 vector = scenes[video or item.key] + noise
-                more = {"dataset_id": item.dataset_id, "model": embedder.MODEL}
+                more = {"dataset_id": item.dataset_id, "way": way, "model": model}
                 db.add(ItemEmbedding(item_id=item.id, embedding=vector.tolist(), **more))
         await db.commit()
 
@@ -149,6 +156,22 @@ async def test_pictures_that_are_only_similar_are_no_problem(world: World):
     await film(project, ["receipts"] * 100, alike=0.93)
     found = await owner.post(f"/projects/{project.id}/exports/splits", of({}))
     assert found["alike"]["alike"] == 0 and not found["alike"]["is_much"]
+
+
+async def test_a_voice_in_both_parts_is_said(world: World):
+    """Given ten people with ten recordings each, a split is fair when each is in one part."""
+    owner = await world.person("owner")
+    project = await world.project(owner, images=100)
+    people = [f"p{i % 10}" for i in range(100)]
+    await film(project, people, alike=0.8, way="voice", model=voice.MODEL)
+    async with session() as db:
+        mine = select(Task.item_id).where(Task.project_id == project.id)
+        await db.execute(update(Item).where(Item.id.in_(mine)).values(modality="audio"))
+        await db.commit()
+    path = f"/projects/{project.id}/exports/splits"
+    found = await owner.post(path, of({}))
+    assert found["alike"]["is_much"] and found["alike"]["alike"] == found["alike"]["checked"]
+    assert found["remedy"]["alike"] == 0
 
 
 async def test_the_database_divides_as_python_does(world: World):

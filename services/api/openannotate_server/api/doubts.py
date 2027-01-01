@@ -2,7 +2,7 @@
 
 import uuid
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any
@@ -242,13 +242,18 @@ async def _report(db: AsyncSession, grant: Grant[Project]) -> Latest:
 
 
 async def _cards(
-    db: AsyncSession, grant: Grant[Project], tasks: Sequence[Task], map_ids: set[uuid.UUID]
+    db: AsyncSession,
+    grant: Grant[Project],
+    tasks: Sequence[Task],
+    map_of: Mapping[uuid.UUID, uuid.UUID],
 ) -> dict[uuid.UUID, MapItem]:
-    """Return tasks as cards, with where they are on these maps."""
-    on_map = select(MapPoint.item_id, MapPoint.n).where(
-        MapPoint.map_id.in_(map_ids), MapPoint.item_id.in_([t.item_id for t in tasks])
+    """Return tasks as cards, with where each is on its map."""
+    map_by_item = {t.item_id: map_of[t.id] for t in tasks if t.id in map_of}
+    on_map = select(MapPoint.item_id, MapPoint.map_id, MapPoint.n).where(
+        MapPoint.map_id.in_(set(map_by_item.values())), MapPoint.item_id.in_(map_by_item)
     )
-    points = dict((await db.execute(on_map)).all())
+    rows = await db.execute(on_map)
+    points = {item_id: n for item_id, map_id, n in rows if map_by_item[item_id] == map_id}
     found = await map_items(db, grant.row, tasks, points, blind=grant.hides_names(grant.row))
     await doubts.mark_open(db, grant.row, found.values())
     return found
@@ -270,7 +275,12 @@ async def list_doubts(
     kept = select(DatasetMap.id).where(DatasetMap.id.in_({d["map_id"] for d in found} - {None}))
     maps = set(await db.scalars(kept))
     wanted = select(Task).where(Task.id.in_([i for s in states for i in s.some]))
-    cards = await _cards(db, grant, (await db.scalars(wanted)).all(), maps)
+    map_of = {
+        task_id: uuid.UUID(d["map_id"])
+        for d, state in zip(found, states, strict=True)
+        for task_id in (state.some if d["map_id"] else ())
+    }
+    cards = await _cards(db, grant, (await db.scalars(wanted)).all(), map_of)
     listed = []
     for d, state in zip(found, states, strict=True):
         has_map = d["map_id"] is not None and uuid.UUID(d["map_id"]) in maps
@@ -322,8 +332,8 @@ async def list_doubt_tasks(
     chosen, more = await doubts.page_in(
         db, ids, found["kind"], limit, after=page.after, size=page.limit, open_only=open_only
     )
-    maps = {uuid.UUID(found["map_id"])} if found["map_id"] else set()
-    cards = await _cards(db, grant, chosen, maps)
+    map_of = {t.id: uuid.UUID(found["map_id"]) for t in chosen} if found["map_id"] else {}
+    cards = await _cards(db, grant, chosen, map_of)
     items = await db.execute(
         select(Item, StorageConnection)
         .join(Dataset, Dataset.id == Item.dataset_id)

@@ -1202,7 +1202,7 @@ export interface paths {
         put?: never;
         /**
          * Search Items
-         * @description Find items by meaning, with a connected model that makes embeddings or the built-in one.
+         * @description Find items by meaning, with a connected model that makes embeddings or the built-in ones.
          */
         post: operations["search_items"];
         delete?: never;
@@ -2240,7 +2240,10 @@ export interface paths {
         };
         /**
          * Get Dataset Map
-         * @description Return the map of a dataset, how much is on it, and what is being done about it.
+         * @description Return a map of a dataset, how much is on it, and what is being done about it.
+         *
+         *     There is one for each way to compare the items: recordings can be alike by who speaks, by what
+         *     is said, or by what they sound like.
          */
         get: operations["get_dataset_map"];
         put?: never;
@@ -4948,6 +4951,8 @@ export interface components {
         /**
          * Alike
          * @description How many items for checking are almost the same as one to learn from.
+         *
+         *     Of recordings, how many are of somebody who also speaks in one to learn from.
          */
         Alike: {
             /**
@@ -6225,6 +6230,13 @@ export interface components {
              * @description In the dataset, or tasks of the project with an item in it
              */
             items: number;
+            /**
+             * Ways
+             * @description How the items can be compared, each with a map of its own. look: what one sees. words: what is written or said. voice: who speaks. sound: what it sounds like. shape: how the curves run. What says most about the items comes first
+             */
+            ways: components["schemas"]["WayOut"][];
+            /** @description The one that this is about. null when there is none yet */
+            way: components["schemas"]["Way"] | null;
             map: components["schemas"]["MapOut"] | null;
             /** @description What makes the next map, or failed to */
             job: components["schemas"]["JobOut"] | null;
@@ -6240,9 +6252,14 @@ export interface components {
             placed: number;
             /**
              * Possible
-             * @description How many can be on one
+             * @description How many can be on one, as far as one knows
              */
             possible: number;
+            /**
+             * Minutes
+             * @description About how long reading the others takes, when nothing does it yet
+             */
+            minutes: number;
         };
         /**
          * DatasetOfProject
@@ -8155,14 +8172,32 @@ export interface components {
         };
         /**
          * IndexState
-         * @description Whether a dataset can be searched by meaning.
+         * @description Whether a dataset can be searched by meaning. The numbers add up those of all ways.
          */
         IndexState: {
             /**
              * Model
-             * @description What makes embeddings: a connection or the built-in model
+             * @description What makes embeddings of what says most about the items
              */
             model: string | null;
+            /** Indexed */
+            indexed: number;
+            /** Possible */
+            possible: number;
+            /** Ways */
+            ways: components["schemas"]["IndexedWay"][];
+        };
+        /**
+         * IndexedWay
+         * @description How many items can be found in one way.
+         */
+        IndexedWay: {
+            way: components["schemas"]["Way"];
+            /**
+             * Model
+             * @description What makes embeddings: a connection or the built-in model
+             */
+            model: string;
             /** Indexed */
             indexed: number;
             /**
@@ -8340,6 +8375,11 @@ export interface components {
              * @description Link to a recording, to play it in a list
              */
             sound_url?: string | null;
+            /**
+             * Speech
+             * @description What is said in a recording or a video, as a small model understood it. Of a long one these are four parts of half a minute
+             */
+            speech?: string | null;
             /** Width */
             width: number | null;
             /** Height */
@@ -8545,6 +8585,11 @@ export interface components {
              * @description Link to a recording, to play it in a list
              */
             sound_url?: string | null;
+            /**
+             * Speech
+             * @description How what is said in a recording begins, as a small model understood it
+             */
+            speech?: string | null;
             /** Width */
             width: number | null;
             /** Height */
@@ -8953,6 +8998,24 @@ export interface components {
             items: number;
             /** Taken */
             taken: number;
+        };
+        /**
+         * KindsBy
+         * @description What the kinds of a dataset can be.
+         */
+        KindsBy: {
+            /**
+             * Evenly
+             * @description As a selection of items takes it: tag, or metadata:weather
+             */
+            evenly: string;
+            /** Name */
+            name: string;
+            /**
+             * Kinds
+             * @description How many there are
+             */
+            kinds: number;
         };
         /**
          * KnownOut
@@ -9630,6 +9693,11 @@ export interface components {
              * @description Link to a recording, to play it in a list
              */
             sound_url?: string | null;
+            /**
+             * Speech
+             * @description How what is said in a recording begins, as a small model understood it
+             */
+            speech?: string | null;
             /** Width */
             width: number | null;
             /** Height */
@@ -9710,7 +9778,7 @@ export interface components {
         };
         /**
          * MapStatus
-         * @description The map of a dataset, and what is being done about it.
+         * @description A map of a dataset, and what is being done about it.
          */
         MapStatus: {
             /**
@@ -9725,6 +9793,13 @@ export interface components {
              * @description In the dataset, or tasks of the project with an item in it
              */
             items: number;
+            /**
+             * Ways
+             * @description How the items can be compared, each with a map of its own. look: what one sees. words: what is written or said. voice: who speaks. sound: what it sounds like. shape: how the curves run. What says most about the items comes first
+             */
+            ways: components["schemas"]["WayOut"][];
+            /** @description The one that this is about. null when there is none yet */
+            way: components["schemas"]["Way"] | null;
             map: components["schemas"]["MapOut"] | null;
             /** @description What makes the next map, or failed to */
             job: components["schemas"]["JobOut"] | null;
@@ -13463,7 +13538,12 @@ export interface components {
          */
         SearchHit: {
             item: components["schemas"]["ItemOut"];
-            /** Score */
+            /** @description How it was compared */
+            way: components["schemas"]["Way"];
+            /**
+             * Score
+             * @description Only comparable with others that were compared the same way
+             */
             score: number;
         };
         /**
@@ -13475,6 +13555,8 @@ export interface components {
             text?: string | null;
             /** Item Id */
             item_id?: string | null;
+            /** @description Compare by what one sees (look), what is written or said (words), who speaks (voice), what it sounds like (sound) or how curves run (shape). Without it, words look in all of these where they can, and an item is compared by what says most about it */
+            way?: components["schemas"]["Way"] | null;
             /** @description Look only among these items */
             filter?: components["schemas"]["ItemFilter"] | null;
             /**
@@ -15013,7 +15095,7 @@ export interface components {
             sample?: number | null;
             /**
              * Evenly
-             * @description With sample: take the same number of each kind, as far as there are enough. Kinds are tag, folder, region (the groups of the map), or metadata: and a field. Of pictures that look almost the same, one is taken as long as its kind has others
+             * @description With sample: take the same number of each kind, as far as there are enough. Kinds are tag, folder, region (the groups of the map that opens first), region: and a way to compare items, such as region:voice, or metadata: and a field. Of pictures that look almost the same, one is taken as long as its kind has others
              */
             evenly?: string | null;
         };
@@ -15614,21 +15696,21 @@ export interface components {
         };
         /**
          * Way
-         * @description What the kinds of a dataset can be.
+         * @description A way to compare items.
+         * @enum {string}
          */
-        Way: {
+        Way: "look" | "words" | "voice" | "sound" | "shape";
+        /**
+         * WayOut
+         * @description A way to compare the items, and how many are on the map of it.
+         */
+        WayOut: {
+            way: components["schemas"]["Way"];
             /**
-             * Evenly
-             * @description As a selection of items takes it: tag, or metadata:weather
+             * Points
+             * @description null when that map was not made yet
              */
-            evenly: string;
-            /** Name */
-            name: string;
-            /**
-             * Kinds
-             * @description How many there are
-             */
-            kinds: number;
+            points: number | null;
         };
         /**
          * WebhookIn
@@ -18800,7 +18882,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Way"][];
+                    "application/json": components["schemas"]["KindsBy"][];
                 };
             };
             /** @description Something in the request is not valid */
@@ -19344,7 +19426,10 @@ export interface operations {
     };
     index_dataset: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How items are compared. Without it, in every way for which one processor needs less than an hour */
+                way?: components["schemas"]["Way"] | null;
+            };
             header?: never;
             path: {
                 dataset_id: string;
@@ -21606,7 +21691,10 @@ export interface operations {
     };
     get_dataset_map: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How items are compared. Without it, this is about the map that opens first */
+                way?: components["schemas"]["Way"] | null;
+            };
             header?: never;
             path: {
                 dataset_id: string;
@@ -21646,7 +21734,10 @@ export interface operations {
     };
     renew_dataset_map: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How items are compared. Without it, every map is made for which one processor needs less than an hour */
+                way?: components["schemas"]["Way"] | null;
+            };
             header?: never;
             path: {
                 dataset_id: string;
@@ -21686,7 +21777,10 @@ export interface operations {
     };
     list_project_maps: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description How items are compared. Without it, this is about the map that opens first */
+                way?: components["schemas"]["Way"] | null;
+            };
             header?: never;
             path: {
                 project_id: string;
