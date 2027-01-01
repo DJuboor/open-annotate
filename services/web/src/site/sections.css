@@ -497,7 +497,7 @@
     }
   }
 
-  /* --- Round trips --- */
+  /* --- What models find first, and round trips --- */
   .trips {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
@@ -533,6 +533,8 @@
     grid-row: 2;
     font-size: 1.0625rem;
     font-weight: 620;
+    line-height: 1.4;
+    text-wrap: pretty;
   }
   .trips li p {
     grid-row: 3;

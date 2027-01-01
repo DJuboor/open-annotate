@@ -1,5 +1,6 @@
 import { Compare } from "./Compare";
 import { Cost } from "./Cost";
+import { FirstLabels } from "./FirstLabels";
 import { FirstPass } from "./FirstPass";
 import { Install } from "./Install";
 import type { Kind } from "./kinds";
@@ -61,6 +62,7 @@ export function Page({ kinds }: { kinds: Kind[] }) {
         </Hero>
         <Try kinds={kinds} />
         <Rest />
+        <FirstLabels />
         <Phones />
         <RoundTrips />
         <Train />
