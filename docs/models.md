@@ -345,6 +345,23 @@ ones are confirmed, changed ones have their new class, and the rest are still su
 model said is kept beside it. When a model looks at the pictures again, what people decided stays,
 and nobody is asked about the same object twice. A picture that somebody has open is left alone.
 
+### How good the model is at each class
+
+Two numbers stand beside every class. Both are ranges that hold the true share in 95 of 100 cases.
+
+- **Right** (precision): how many of the objects that the model marked are right. Only those that came
+  by chance count, because the others were shown for being doubtful.
+- **Found** (recall): how many of the objects that are there the model marked. The page cannot show
+  what is missing, so this comes from pictures that people labeled without seeing suggestions: some
+  that are kept for it (**Keep some items without it** under **Models**, or the button on this page),
+  and those that people finished before the model came along. It is the share of what people found,
+  and people miss things too. An object under another class counts as not found.
+
+Objects in one picture are often right or wrong together. The ranges therefore count pictures, and are
+wider than the number of objects suggests. Below 20 objects in 10 pictures it says "too few", and
+about how many more it takes. Pictures that somebody labels by hand do not count for **Right** any
+more.
+
 ## First pass: let a model finish what it is sure of
 
 A model says how sure it is of each answer. The first pass checks that against people: a sample is

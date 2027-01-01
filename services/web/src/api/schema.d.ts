@@ -8704,6 +8704,12 @@ export interface components {
              * @description People gave these another class
              */
             other: number;
+            /** @description Right among the marked: how many of the objects that a model marked are right, from those that people got by chance */
+            precision: components["schemas"]["ShareOut"];
+            /** @description The same among objects that are as sure as those nobody has decided about */
+            precision_left: components["schemas"]["ShareOut"];
+            /** @description Found among all: the share of the objects it marked, of those that people found who labeled pictures without seeing suggestions */
+            recall: components["schemas"]["ShareOut"];
         };
         /**
          * FoundObjectOut
@@ -8748,6 +8754,11 @@ export interface components {
         FoundObjects: {
             /** Classes */
             classes: components["schemas"]["FoundClass"][];
+            /**
+             * Goal
+             * @description object_goal of the project
+             */
+            goal: number;
             /**
              * Computed At
              * @description When these numbers were true. null until they exist: ask again in a moment
@@ -13441,6 +13452,7 @@ export interface components {
              *       "lease_minutes": 60,
              *       "allow_skip": true,
              *       "blind_percent": 0,
+             *       "object_goal": 0.9,
              *       "blind_review": false,
              *       "shown_fields": [],
              *       "answers_from_tags": {},
@@ -15340,6 +15352,45 @@ export interface components {
              * @description On how many items it was measured
              */
             items: number;
+        };
+        /**
+         * ShareOut
+         * @description A share, measured on some objects, with the range that holds the true one in 95 % of cases.
+         *
+         *     The range counts pictures, because objects in one picture are often right or wrong together.
+         */
+        ShareOut: {
+            /** Right */
+            right: number;
+            /** Total */
+            total: number;
+            /**
+             * Pictures
+             * @description Pictures that these objects are in
+             */
+            pictures: number;
+            /**
+             * Low
+             * @description null when there are too few to say
+             */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /**
+             * Reaches
+             * @description The lower end is as high as the goal of the project
+             */
+            reaches: boolean;
+            /**
+             * Missing
+             * @description About how many more objects it takes until it likely reaches the goal. null when it is not that good
+             */
+            missing: number | null;
+            /**
+             * Missing Pictures
+             * @description The same in pictures, where that is known
+             */
+            missing_pictures: number | null;
         };
         /**
          * ShowIf
@@ -17516,6 +17567,12 @@ export interface components {
              * @default 0
              */
             blind_percent?: number;
+            /**
+             * Object Goal
+             * @description How good a model has to be at finding each class before pictures are finished with objects that nobody looked at: the share of right ones among those it marked, and the share it found of those that are there
+             * @default 0.9
+             */
+            object_goal?: number;
             /**
              * Blind Review
              * @description Hide from reviewers who made the labels

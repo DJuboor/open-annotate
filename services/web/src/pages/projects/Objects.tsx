@@ -27,6 +27,7 @@ import {
   Waiting,
 } from "@/ui";
 import { checkable, type ObjectClass } from "./objects/checkable";
+import { isRightEnough, Measured, Range } from "./objects/Numbers";
 import { firstSize, Wall } from "./objects/Wall";
 import { leftOf, ObjectsWork } from "./objects/work";
 
@@ -129,6 +130,7 @@ function Checking({ project, found }: { project: Project; found: Schemas["FoundO
       classes={some}
       counts={counts}
       countedAt={found.computed_at}
+      goal={found.goal}
       work={work}
       onOpen={open}
     />
@@ -140,7 +142,7 @@ function Checking({ project, found }: { project: Project; found: Schemas["FoundO
   ) : (
     <div className="flex h-full gap-5 px-4 pb-4">
       <Heading className="sr-only">Check objects</Heading>
-      <aside className="flex w-64 shrink-0 flex-col overflow-y-auto lg:w-72">{list}</aside>
+      <aside className="flex w-72 shrink-0 flex-col overflow-y-auto lg:w-84">{list}</aside>
       {wall}
     </div>
   );
@@ -211,21 +213,29 @@ function ClassList({
   classes,
   counts,
   countedAt,
+  goal,
   work,
   onOpen,
 }: {
   classes: readonly ObjectClass[];
   counts: ReadonlyMap<string, FoundClass>;
   countedAt: string | null;
+  goal: number;
   work: ObjectsWork;
   onOpen: (id: string) => void;
 }) {
   return (
     <>
+      <p aria-hidden className="flex gap-2 px-3 pb-1 text-caption text-ink-3">
+        <span className="flex-1">Class</span>
+        <span className="w-15 text-right">Right</span>
+        <span className="w-15 text-right">Found</span>
+        <span className="w-10 text-right">Left</span>
+      </p>
       <ul className="space-y-0.5">
         {classes.map((c) => {
           const is = c.id === work.classId;
-          const { left } = counts.get(c.id)!;
+          const found = counts.get(c.id)!;
           return (
             <li key={c.id}>
               <button
@@ -233,33 +243,36 @@ function ClassList({
                 aria-current={is || undefined}
                 onClick={() => onOpen(c.id)}
                 className={cn(
-                  "flex h-10 w-full items-center gap-2.5 rounded-sm px-3 text-left text-small transition-colors pointer-coarse:h-12",
+                  "flex h-9 w-full items-center gap-2 rounded-sm px-3 text-left text-small transition-colors pointer-coarse:h-12",
                   is ? "bg-pressed font-[600]" : "text-ink-2 hover:bg-hover",
                 )}
               >
                 <Swatch color={c.color} />
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                {is ? (
-                  <Left work={work} counted={left} countedAt={countedAt} />
-                ) : left ? (
-                  <span className="num text-ink-3">{count(left)}</span>
-                ) : (
-                  <Check className="size-4 text-good" aria-label="Nothing is left" />
-                )}
+                <Range share={found.precision} good={isRightEnough(found)} />
+                <Range share={found.recall} good={found.recall.reaches} />
+                <span className="flex w-10 shrink-0 justify-end">
+                  {is ? (
+                    <Left work={work} counted={found.left} countedAt={countedAt} />
+                  ) : found.left ? (
+                    <span className="num font-normal text-ink-3">{count(found.left)}</span>
+                  ) : (
+                    <Check className="size-4 text-good" aria-label="Nothing is left" />
+                  )}
+                </span>
               </button>
             </li>
           );
         })}
       </ul>
-      <p className="mt-4 px-3 text-caption text-ink-3 pointer-coarse:hidden">
-        Point at one and press a key, or drag over many.
-      </p>
-      <p className="mt-2 px-3 text-caption text-ink-3">
+      <div className="mt-5 border-t pt-4">
+        <Measured found={counts.get(work.classId)!} goal={goal} />
+      </div>
+      <p className="mt-5 px-3 pb-2 text-caption text-ink-3">
+        <span className="pointer-coarse:hidden">
+          Point at one and press a key, or drag over many.{" "}
+        </span>
         The least sure come first, and objects of one size together.
-      </p>
-      <p className="mt-2 px-3 text-caption text-ink-3">
-        This page cannot show what the model missed. People find that when they label pictures
-        without seeing suggestions.
       </p>
     </>
   );

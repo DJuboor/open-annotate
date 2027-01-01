@@ -102,6 +102,14 @@ class Workflow(In):
         description="Share of items people label without seeing what a model suggested, which "
         "measures the model. On the others they start from its suggestions",
     )
+    object_goal: float = Field(
+        0.9,
+        ge=0.5,
+        le=0.99,
+        description="How good a model has to be at finding each class before pictures are finished "
+        "with objects that nobody looked at: the share of right ones among those it marked, and "
+        "the share it found of those that are there",
+    )
     blind_review: bool = Field(False, description="Hide from reviewers who made the labels")
     shown_fields: list[str] = Field(
         [],

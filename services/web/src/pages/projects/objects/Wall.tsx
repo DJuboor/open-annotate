@@ -42,7 +42,7 @@ const usualWidth = (small: boolean): number =>
 /** How many fit, before the wall is there to be measured. */
 export function firstSize(small: boolean): { size: number; side: number } {
   const [width, height] = [
-    window.innerWidth - (small ? 0 : 420),
+    window.innerWidth - (small ? 0 : 480),
     window.innerHeight - (small ? 130 : 190),
   ];
   const walls = wallsFor(width, height, 1);

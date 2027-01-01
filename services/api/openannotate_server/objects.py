@@ -33,7 +33,7 @@ from openannotate_server import learned, work
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
 from openannotate_server.geometry import bounds_of, iou, to_polygon
-from openannotate_server.labels import Kind, LabelSchema, ObjectClass
+from openannotate_server.labels import LabelSchema, ObjectClass
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -49,11 +49,17 @@ from openannotate_server.models import (
     TaskState,
     new_id,
 )
+from openannotate_server.object_quality import (
+    KINDS,
+    SAME,
+    as_result,
+    found_among_all,
+    right_among_marked,
+)
 from openannotate_server.reports import Progress, computes
 from openannotate_server.suggestions import somebody_works_on_it
 from openannotate_server.tiles import around, tile_of
 
-KINDS = {Kind.BBOX, Kind.POLYGON, Kind.MASK}
 RIGHT, WRONG, OTHER = "right", "wrong", "other"
 # One of so many objects on a page is there by chance.
 _BY_CHANCE = 4
@@ -61,7 +67,6 @@ _BY_CHANCE = 4
 _HELD = timedelta(minutes=10)
 _NEAR, _WIDE = 1.7, 4.0  # how much larger than the object a tile is, and the same when opened
 _WIDE_SIDE = 960
-_SAME = 0.5  # two outlines that share this much of what they cover are one object
 _TOGETHER = 500  # pictures
 _SMOOTH = 1 / 150  # of a tile: how far the outline of a mask may be off
 
@@ -213,7 +218,7 @@ def _recognize(decided: Sequence[FoundObject], labels: Sequence[Annotation]) -> 
             if f.verdict != WRONG or label.class_id == f.class_id
         ]
         share, at = max(overlaps, default=(0, 0))
-        if share < _SAME:
+        if share < SAME:
             f.suggestion_id = None
             continue
         label = left.pop(at)
@@ -222,11 +227,12 @@ def _recognize(decided: Sequence[FoundObject], labels: Sequence[Annotation]) -> 
             f.verdict, f.became = (RIGHT, None) if label.class_id == is_a else (OTHER, is_a)
         f.suggestion_id, f.label_id = label.assignment_id, label.id
         f.class_id, f.confidence = label.class_id, label.confidence
+        f.place = int((label.confidence or 0) * 20) + f.place % 1
 
 
 @computes("objects")
 async def report(owner: Report, progress: Progress) -> dict[str, Any]:
-    """Collect what models found, and count it."""
+    """Collect what models found, count it, and say how good it is."""
     async with session() as db:
         project = await db.get_one(Project, owner.project_id)
         await progress(0.1, "Collecting what models found")
@@ -243,7 +249,21 @@ async def report(owner: Report, progress: Progress) -> dict[str, Any]:
             {"project_id": project.id},
         )
         counts = {row.class_id: dict(row._mapping) for row in rows}
-    return {"classes": counts}
+        precision, of_left = await right_among_marked(db, project.id)
+    recall = await found_among_all(project, progress)
+    none = {"left": 0, "right": 0, "wrong": 0, "other": 0}
+    return {
+        "classes": {
+            c: {
+                **none,
+                **counts.get(c, {}),
+                "precision": as_result(precision.get(c)),
+                "precision_left": as_result(of_left.get(c)),
+                "recall": as_result(recall.get(c)),
+            }
+            for c in counts.keys() | recall.keys()
+        }
+    }
 
 
 # --- Looking at them ---------------------------------------------------------------------

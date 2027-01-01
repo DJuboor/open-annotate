@@ -3,12 +3,22 @@
 import io
 import uuid
 
+import pytest
 from PIL import Image, ImageDraw
 from sqlalchemy import select
 
 from openannotate_server import reports, suggestions, work
 from openannotate_server.db import session
-from openannotate_server.models import Assignment, Item, Project, Task
+from openannotate_server.models import (
+    Annotation,
+    Assignment,
+    FoundObject,
+    Item,
+    Project,
+    Task,
+    new_id,
+)
+from openannotate_server.object_quality import Share
 from openannotate_server.protocol import PredictedLabel
 from tests.world import Person, World
 
@@ -203,10 +213,8 @@ async def test_a_later_run_leaves_alone_what_people_checked(world: World):
     await suggest(project, second, run="09:00:00")
     await reports.compute_again(project.id, "objects")
     await world.run_jobs()
-    assert await counts(rosa, project) == {
-        "class_id": "car",
-        **{"left": 1, "right": 2, "wrong": 1, "other": 0},
-    }
+    cars = await counts(rosa, project)
+    assert [cars[k] for k in ("left", "right", "wrong", "other")] == [1, 2, 1, 0]
     assert (await counts(rosa, project, "person"))["right"] == 1
     assert list(by_place(await page(rosa, project))) == [400]
     labels = await opened(ann, project)
@@ -216,3 +224,81 @@ async def test_a_later_run_leaves_alone_what_people_checked(world: World):
         300: ("car", True),
         400: ("car", False),
     }
+
+
+async def finished_by_people(project: Project, cars: dict[uuid.UUID, list[int]]) -> None:
+    """Finish pictures with cars at these places, as somebody who started from nothing."""
+    async with session() as db:
+        for task_id, places in cars.items():
+            where = {"task_id": task_id, "project_id": project.id}
+            final = Assignment(id=new_id(), **where, stage="annotate", state="submitted", version=1)
+            db.add(final)
+            await db.flush()
+            task = await db.get_one(Task, task_id)
+            task.state, task.final_assignment_id = "done", final.id
+            for x in places:
+                box = {"x": x, "y": 10, "w": 50, "h": 50}
+                label = {"id": new_id(), "class_id": "car", "kind": "bbox", "data": box}
+                db.add(Annotation(assignment_id=final.id, **where, **label))
+        await db.commit()
+
+
+async def test_how_good_a_model_is_equals_a_count_by_hand(world: World):
+    """Given decisions about the least sure objects and some by chance, and pictures that people
+    labeled without seeing suggestions, both shares are what a count by hand gives.
+    """
+    rosa = await world.person("manager", "Rosa")
+    project = await world.project(rosa, images=80, blind_percent=40)
+    tasks = await tasks_of(project)
+    blind = {t for t in tasks if work.is_blind(project, t)}
+    # In every picture the model finds the car at 0 and is right about it when it is sure. People
+    # find it too where they look without suggestions, and another one in every third picture.
+    pictures = [[found(0, (i + 1) / 100), found(300, 0.9, "person")] for i in range(80)]
+    await suggest(project, *pictures)
+    await counts(rosa, project)
+    people = {t: [4, 200] if i % 3 == 0 else [4] for i, t in enumerate(tasks) if t in blind}
+    await finished_by_people(project, people)
+
+    shown = await page(rosa, project, limit=24)
+    bad = [o["id"] for o in shown if o["confidence"] < 0.3]
+    await decide(rosa, project, "wrong", *bad)
+    await decide(rosa, project, "right", *(o["id"] for o in shown if o["id"] not in bad))
+    async with session() as db:
+        rows = (
+            await db.scalars(
+                select(FoundObject).where(
+                    FoundObject.project_id == project.id, FoundObject.class_id == "car"
+                )
+            )
+        ).all()
+    first = min(f.draw for f in rows if f.verdict is None)
+    chance = [f for f in rows if f.draw < first]
+    assert 6 <= len(chance) < 24
+
+    await reports.outdate(project.id, "objects")
+    said = await counts(rosa, project)
+    precision, recall = said["precision"], said["recall"]
+    assert (precision["right"], precision["total"]) == (
+        sum(f.verdict == "right" for f in chance),
+        len(chance),
+    )
+    there = sum(len(places) for places in people.values())
+    assert (recall["right"], recall["total"]) == (len(people), there)
+    assert recall["low"] < len(people) / there < recall["high"]
+    assert not recall["reaches"]
+
+
+@pytest.mark.parametrize(
+    ("pictures", "range_"),
+    [
+        # One object each: 90 of 100 is the plain Wilson interval.
+        ([(1, 1)] * 90 + [(0, 1)] * 10, (0.826, 0.945)),
+        # The same share in ten pictures that are all right or all wrong says much less.
+        ([(10, 10)] * 9 + [(0, 10)], (0.631, 0.979)),
+        # Nobody made a mistake, which promises less than that there are none.
+        ([(1, 1)] * 20, (0.839, 1.0)),
+    ],
+)
+def test_a_range_counts_pictures(pictures, range_):
+    share = Share.of(pictures)
+    assert (share.low, share.high) == pytest.approx(range_, abs=0.001)

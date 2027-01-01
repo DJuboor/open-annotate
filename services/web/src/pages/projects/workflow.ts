@@ -15,6 +15,7 @@ export const NEW_WORKFLOW: Workflow = {
   lease_minutes: 60,
   allow_skip: true,
   blind_percent: 0,
+  object_goal: 0.9,
   blind_review: false,
   shown_fields: [],
   answers_from_tags: {},

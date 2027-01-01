@@ -1,19 +1,21 @@
 """Found objects one by one. See objects.py for how it works, and tiles.py for the pictures."""
 
+import math
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import Field, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import objects, quality, tiles, work
+from openannotate_server import object_quality, objects, quality, tiles, work
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.db import get_db
 from openannotate_server.errors import Problem
 from openannotate_server.labels import Kind, Slug
 from openannotate_server.models import Project
+from openannotate_server.object_quality import Share
 from openannotate_server.reports import latest
 from openannotate_server.schemas import In, Out
 
@@ -24,6 +26,44 @@ Reviewed = Annotated[Grant[Project], allow(Project, P.TASK_REVIEW)]
 _MOST = 5000
 
 
+class ShareOut(Out):
+    """A share, measured on some objects, with the range that holds the true one in 95 % of cases.
+
+    The range counts pictures, because objects in one picture are often right or wrong together.
+    """
+
+    right: int
+    total: int
+    pictures: int = Field(description="Pictures that these objects are in")
+    low: float | None = Field(description="null when there are too few to say")
+    high: float | None
+    reaches: bool = Field(description="The lower end is as high as the goal of the project")
+    missing: int | None = Field(
+        description="About how many more objects it takes until it likely reaches the goal. null "
+        "when it is not that good"
+    )
+    missing_pictures: int | None = Field(description="The same in pictures, where that is known")
+
+    @classmethod
+    def made_from(cls, result: dict[str, Any] | None, goal: float) -> Self:
+        """Read what the report kept, and compare it with a goal."""
+        share = Share(**result) if result else None
+        reaches = share is not None and share.is_known and share.low >= goal
+        missing = 0 if reaches else object_quality.missing(share, goal)
+        known = share if share and share.is_known else None
+        per_picture = share.total / share.pictures if share else None
+        return cls(
+            right=share.right if share else 0,
+            total=share.total if share else 0,
+            pictures=share.pictures if share else 0,
+            low=known and known.low,
+            high=known and known.high,
+            reaches=reaches,
+            missing=missing,
+            missing_pictures=math.ceil(missing / per_picture) if missing and per_picture else None,
+        )
+
+
 class FoundClass(Out):
     """A class, and how far people are with what models found of it."""
 
@@ -32,12 +72,24 @@ class FoundClass(Out):
     right: int
     wrong: int
     other: int = Field(description="People gave these another class")
+    precision: ShareOut = Field(
+        description="Right among the marked: how many of the objects that a model marked are "
+        "right, from those that people got by chance"
+    )
+    precision_left: ShareOut = Field(
+        description="The same among objects that are as sure as those nobody has decided about"
+    )
+    recall: ShareOut = Field(
+        description="Found among all: the share of the objects it marked, of those that people "
+        "found who labeled pictures without seeing suggestions"
+    )
 
 
 class FoundObjects(Out):
     """What models found in a project, class by class."""
 
     classes: list[FoundClass]
+    goal: float = Field(description="object_goal of the project")
     computed_at: datetime | None = Field(
         description="When these numbers were true. null until they exist: ask again in a moment"
     )
@@ -105,6 +157,17 @@ class Decided(Out):
     at: datetime = Field(description="Numbers computed after this have it")
 
 
+def _class_out(class_id: str, found: dict[str, Any], goal: float) -> FoundClass:
+    return FoundClass(
+        class_id=class_id,
+        **{name: found.get(name, 0) for name in ("left", "right", "wrong", "other")},
+        **{
+            name: ShareOut.made_from(found.get(name), goal)
+            for name in ("precision", "precision_left", "recall")
+        },
+    )
+
+
 @router.get("/projects/{project_id}/objects")
 async def list_found_objects(grant: Reviewed, db: Db) -> FoundObjects:
     """Say how many objects models found of each class, and how many of them are decided."""
@@ -117,13 +180,11 @@ async def list_found_objects(grant: Reviewed, db: Db) -> FoundObjects:
         at_once=await quality.is_small(db, project),
     )
     schema = (await work.checker_for(db, project)).schema
-    counts = (found.result or {}).get("classes", {})
-    none = {"left": 0, "right": 0, "wrong": 0, "other": 0}
+    goal = work.workflow_of(project).object_goal
+    known = (found.result or {}).get("classes", {})
     return FoundObjects(
-        classes=[
-            FoundClass.model_validate({"class_id": c.id} | counts.get(c.id, none))
-            for c in objects.classes_of(schema)
-        ],
+        classes=[_class_out(c.id, known.get(c.id, {}), goal) for c in objects.classes_of(schema)],
+        goal=goal,
         computed_at=found.computed_at,
         refreshing=found.refreshing,
     )
