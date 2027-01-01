@@ -1,6 +1,6 @@
 /** What would happen to files before anything is sent: which can be labeled, and why others cannot. */
 import { http, type Schemas } from "@/api/client";
-import { listed, plural } from "@/lib/format";
+import { bytes, listed, plural } from "@/lib/format";
 import { pack } from "@/pages/projects/import/pack";
 import type { FoundFile, ItemLook, Modality } from "@/ui";
 import { scansAmong } from "../scans";
@@ -26,13 +26,37 @@ const ABOUT = 5; // each text among more files of other kinds than this is a not
 const START = 64 * 1024;
 const BOOKS = 8 * 1024 * 1024; // of Excel files, which say something only as a whole
 const PLACES = 50;
+/** The list of drives in a data set with the layout of nuScenes, beside its other tables. */
+const SCENES = /(^|\/)(v\d[^/]*|annotation)\/scene\.json$/;
+const LARGEST = 4e9; // of an archive that this page can make
+
+/**
+ * The tables of nuScenes say which files make a drive, so they stay together in one archive, which
+ * the server takes apart.
+ */
+async function withScenes(files: FoundFile[]): Promise<FoundFile[]> {
+  const scenes = files.find((f) => SCENES.test(f.path));
+  if (!scenes) return files;
+  const root = scenes.path.replace(SCENES, "$1");
+  const parts = files.filter((f) => f.path.startsWith(root));
+  const size = parts.reduce((sum, f) => sum + f.file.size, 0);
+  if (size > LARGEST)
+    throw new Error(
+      `This nuScenes folder has ${bytes(size)}, and a browser can pack up to ${bytes(LARGEST)}. Import it from a bucket, or add a ZIP for a part of its drives`,
+    );
+  const path = `${root.replace(/\/$/, "").split("/").pop() || "nuscenes"}.zip`;
+  const inside = parts.map(({ path, file }) => ({ path: path.slice(root.length), file }));
+  const packed = { path, file: new File([await pack(inside)], path) };
+  return [packed, ...files.filter((f) => !f.path.startsWith(root))];
+}
 
 /**
  * PhysioNet records are a header and files with its signals, which are one item together: they are
  * packed into one file here. A long record can name headers of its segments instead, each with
  * files of its own. Notes beside them, such as .atr, are labels and come in as those.
  */
-export async function bundled(files: FoundFile[]): Promise<FoundFile[]> {
+export async function bundled(found: FoundFile[]): Promise<FoundFile[]> {
+  const files = await withScenes(found);
   const headers = files.filter((f) => /\.hea$/i.test(f.path));
   if (!headers.length) return files;
   const by = new Map(files.map((f) => [f.path, f]));
@@ -143,14 +167,16 @@ const NAMES = 4 * 1024 * 1024; // the list of files at the end of a ZIP is short
 export async function isDrive(file: Blob): Promise<boolean> {
   const end = new DataView(await file.slice(Math.max(0, file.size - NAMES)).arrayBuffer());
   const letters = new TextDecoder("latin1");
+  let hasScans = false;
   for (let at = 0; at + 46 < end.byteLength; at++) {
     if (end.getUint32(at) !== 0x504b0102) continue; // where an entry of the list begins
     const length = Math.min(end.getUint16(at + 28, true), end.byteLength - at - 46);
     const name = letters.decode(new Uint8Array(end.buffer, at + 46, length));
-    if (/\.(bin|pcd|ply|las|laz)$/i.test(name)) return true;
+    if (SCENES.test(name)) return false; // many drives, each an item
+    hasScans ||= /\.(bin|pcd|ply|las|laz)$/i.test(name);
     at += 45 + length;
   }
-  return false;
+  return hasScans;
 }
 
 export interface Sorted {

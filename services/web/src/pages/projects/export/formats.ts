@@ -29,6 +29,9 @@ const READERS: Record<string, string> = {
   measurements:
     "Excel, R and pandas: a row for each label and reader with its diameters, area, volume and the values inside, and how far readers agree.",
   dicom_seg: "3D Slicer, OHIF, archives and the other systems of a hospital.",
+  nuscenes:
+    "nuscenes-devkit, MMDetection3D and OpenPCDet: drives with the tracks of their cuboids.",
+  openlabel: "Tools for ASAM OpenLABEL 1.0.0, a JSON file for each drive.",
   kitti: "Detectors that take KITTI labels: cuboids in point clouds, boxes in images.",
   geojson:
     "QGIS, QuPath and geopandas: outlines at their place on the earth, or in pixels of a slide.",
@@ -111,7 +114,9 @@ const ORDER = [
   "activitynet",
   "wfdb",
   "edf",
+  "nuscenes",
   "kitti",
+  "openlabel",
   "sound_events",
   "rttm",
   "nemo",
@@ -271,7 +276,7 @@ const PURPOSES: { name: string; formats: string[] }[] = [
   },
   { name: "Grade answers", formats: ["rubric", "healthbench"] },
   { name: "Train with rubrics", formats: ["verl", "rubrics_as_rewards"] },
-  { name: "Train a detector", formats: ["coco", "yolo", "kitti", "voc", "csv"] },
+  { name: "Train a detector", formats: ["coco", "yolo", "nuscenes", "kitti", "voc", "csv"] },
   { name: "Get the tables", formats: ["html_tables"] },
   { name: "Train a model that reads tables", formats: ["pubtables"] },
   { name: "Segment scans", formats: ["nifti"] },
@@ -303,6 +308,7 @@ const BESIDE = [
   "coco",
   "pubtables",
   "yolo",
+  "nuscenes",
   "kitti",
   "voc",
   "masks",

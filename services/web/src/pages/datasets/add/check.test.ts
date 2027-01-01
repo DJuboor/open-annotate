@@ -105,6 +105,7 @@ it("sees by the names in a ZIP whether it is a drive", async () => {
     ]);
   expect(await isDrive(listed("a/drive.json", "a/lidar/000000.bin"))).toBe(true);
   expect(await isDrive(listed("annotations.json", "images/a.bin.jpg"))).toBe(false);
+  expect(await isDrive(listed("samples/a.bin", "v1.0-mini/scene.json"))).toBe(false);
 });
 
 it("names a dataset after the folder, the only file, or what is in it", () => {
@@ -138,6 +139,16 @@ it("packs the segments of a long record together with what they name", async () 
   expect(found.map((f) => f.path)).toEqual(["icu/night.hea"]);
   const inside = [...(await filesIn(found[0]!.file))!.keys()];
   expect(inside).toEqual(["night.hea", "night_layout.hea", "night_0001.hea", "night_0001.dat"]);
+});
+
+it("packs a folder with the tables of nuScenes, and leaves other files beside it", async () => {
+  const files = found("city/v1.0-mini/scene.json", "city/samples/LIDAR_TOP/a.pcd.bin", "b.jpg");
+  const [archive, other] = await bundled(files);
+  expect([archive!.path, other!.path]).toEqual(["city.zip", "b.jpg"]);
+  expect([...(await filesIn(archive!.file))!.keys()]).toEqual([
+    "v1.0-mini/scene.json",
+    "samples/LIDAR_TOP/a.pcd.bin",
+  ]);
 });
 
 it("sends Excel files as a whole to be looked at, as far as they are small", async () => {
