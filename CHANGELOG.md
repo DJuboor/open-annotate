@@ -57,6 +57,20 @@ Versioning](https://semver.org).
   again. Finished pictures say how much work each wording leaves for people, and one click runs it on
   the rest (**Models**, **Words and limits**). A class can have up to five words for models, and a
   limit of its own for how sure a model has to be.
+- **The model server marks names in texts and chats**: people, companies, drugs, or whatever your
+  classes are called, without a key, training or a graphics card. It reads the description of each
+  class. In English articles and abstracts it left 33 to 39 of 100 parts of the work, in German news
+  52, in Chinese and Thai about 70. `OA_ML_NAMES=off` leaves it out.
+- **Words and limits** works for texts and chats as well: it shows what each wording marks in 50 of
+  them, what was wrong or missed in those that people finished, and how much work is left.
+- **`just up --models --phrases` adds a model that reads sentences about pictures**, such as "the
+  person holding an umbrella". Use one as the words of a class, under **Words and limits**, or in the
+  editor. Of 265 phrases it got 66 of 100 right, where the detector got 11. It needs an NVIDIA card
+  with 8 GB or a Mac with 16 GB, and downloads 2.5 GB.
+- Where you type words for a model, a line says whether it reads them as a sentence or only looks for
+  the words, and what was found says which model found it.
+- Objects from a model that gives no score come first for people to check, where they came last, and
+  **Words and limits** says that a limit does nothing there.
 - Fixed: the detector of the model server got the description of a class in place of its name, and
   found less.
 - **Runs of a connected model over videos follow what they find**, for any class by its name, and look
@@ -150,7 +164,8 @@ Versioning](https://semver.org).
   others and goes on. The template is called **Rubric of each prompt**.
 - Questions with yes or no about two to four responses have the same marks, and take fewer keys.
 - Suggestions are checked with one key each. <kbd>Enter</kbd> says that one is right,
-  <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest.
+  <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest, also
+  with <kbd>Shift</kbd>+<kbd>Enter</kbd>, and <kbd>Shift</kbd>+<kbd>Backspace</kbd> removes it.
 - Models suggest less often what is labeled already: an overlap of half is enough, where it took 80%.
 - Chats, comparisons, rubrics and agent runs are judged on one page. Everything that is asked stands
   beside the text, with a column for each response, and nothing has to be opened first. An agent's
@@ -277,13 +292,33 @@ Versioning](https://semver.org).
   two words instead of running over 84 letters or 7 seconds.
 - Changed: importing CTM makes segments up to a pause of half a second, where it made one for each word,
   and words without a speaker get the class `speech` instead of `word`.
+- **Calls of animals and sounds of machines are boxes in time and frequency**, drawn on the
+  spectrogram with the mouse, with keys or with a finger, or typed. The template is called **Animal
+  calls**.
+- The spectrogram has settings for speech, birds, bats, whales and machines, and for its window,
+  frequencies, contrast and height. It shows recordings with up to 384,000 samples a second and of
+  many hours, from the original file. They play from 20 times slower to 20 times faster, so that bats
+  and whales can be heard, and <kbd>I</kbd> plays only the frequencies of the selected box.
+- Raven selection tables come in and go out with their frequencies. Labels of Audacity keep theirs,
+  and results of BirdNET their Latin names. Recordings of AudioMoth and other recorders bring the time
+  and the place where they were made.
+- The model server can find sounds by any words with PE-A-Frame, and 11,709 animals by their names in
+  Latin and 31 languages with BirdNET+ V3.0. Both are off until you
+  [switch them on](docs/models.md#find-sounds-by-name).
+- Fixed: the spectrogram was hard to see in the dark theme.
+- Fixed: a quiet recording of a device that adds an offset was drawn as a dark bar.
 - **A model reads pages first.** It finds headings, paragraphs, lists, tables, formulas and pictures,
   puts them in the order of reading, and fills in what they say. Press <kbd>Shift</kbd>+<kbd>G</kbd>
   for the open page, or start a run for the whole project. What a PDF says itself is taken from it.
   Scans, tables and formulas are read by PaddleOCR-VL, which you
   [switch on](services/ml/README.md#reading-pages).
+- That model makes table labels with rows, columns, merged cells, headers and texts, also for one
+  table that you draw. Of 200 tables from scientific articles, 150 needed no correction in PDFs and
+  148 in pictures of the page. The class Table of the template **Document layout** takes them.
+  Projects that exist stay as they are.
 - See a document as it will come out beside its pages, with <kbd>Shift</kbd>+<kbd>D</kbd>. Click a block
-  to go to its box, and again to correct it, in tables cell by cell.
+  to go to its box, and again to correct it, in tables cell by cell. A click on a cell of a table label
+  goes to that cell in the table editor.
 - Documents come out as Markdown, HTML, or JSON with every block. Paragraphs that go on over a page are
   joined, and headers, footers and page numbers stay out unless you want them. COCO has the order of
   the blocks.
@@ -291,7 +326,7 @@ Versioning](https://semver.org).
   text, and search finds the document.
 - Checking texts one by one begins with those the model was least sure of. Removing a block no longer
   leaves a gap in the reading order.
-- The model server downloads about 4.7 GB by default, up from 3.6 GB.
+- The model server downloads about 5.9 GB by default, up from 3.6 GB.
 
 ## 1.1.0 (2026-12-31)
 
