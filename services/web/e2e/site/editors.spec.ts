@@ -107,6 +107,36 @@ test("somebody answers for a page of photos and takes all of it back", async ({ 
   await expect(page.getByText(/^[1-9]\d* of \d+ answered/)).toBeVisible();
 });
 
+test("somebody chooses the channels of ECGs for everybody, and finds them in the next one", async ({
+  page,
+}) => {
+  await openProject(page, "Heartbeats");
+  await begin(page, "Label", "Start labeling");
+  const item = await openItem(page);
+  const channels = page.getByRole("application", { name: /^Channels/ });
+  await expect(channels.getByText("V1")).toBeVisible();
+  await page.getByRole("button", { name: "2 channels" }).click();
+  await page.getByRole("button", { name: "Set up for everybody" }).click();
+  const all = page.getByRole("region", { name: "Channels for everybody" });
+  await all.getByRole("button", { name: /^Every channel as it is/ }).click();
+  await all.getByRole("button", { name: /^V1/ }).click();
+  await all.getByRole("button", { name: "Remove this channel" }).click();
+  await all.getByRole("button", { name: "Save for everybody" }).click();
+  await expect(channels.getByText("V1")).toBeHidden();
+
+  await page.getByRole("button", { name: "Submit" }).click();
+  await page.getByRole("link", { name: /tasks? of Heartbeats/ }).click();
+  await page
+    .locator("main")
+    .getByRole("link", { name: /^ecg-/ })
+    .filter({ hasNotText: item })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { level: 1, name: item })).toBeHidden();
+  await expect(channels.getByText("MLII")).toBeVisible();
+  await expect(channels.getByText("V1")).toBeHidden();
+});
+
 test("somebody holds a whole conversation with the messages that wait for them", async ({
   page,
 }) => {
