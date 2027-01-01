@@ -102,3 +102,4 @@ class Recording:
     channels: list[Channel]
     reversed: bool = False
     notes: list[str] = field(default_factory=list)  # for whoever opens it
+    frame: float | None = None  # milliseconds of what the annotations of a WFDB record count

@@ -127,6 +127,19 @@ it("packs a PhysioNet record with its signals, and leaves its notes out", async 
   expect([...(await filesIn(found[0]!.file))!.keys()]).toEqual(["100.hea", "100.dat"]);
 });
 
+it("packs the segments of a long record together with what they name", async () => {
+  const file = (path: string, text: string) => ({ path, file: new File([text], path) });
+  const found = await bundled([
+    file("icu/night_0001.hea", "night_0001 1 125 9\nnight_0001.dat 80"),
+    file("icu/night_0001.dat", "signals"),
+    file("icu/night_layout.hea", "night_layout 1 125 0\n~ 0"),
+    file("icu/night.hea", "night/3 1 125 18\nnight_layout 0\n~ 9\nnight_0001 9"),
+  ]);
+  expect(found.map((f) => f.path)).toEqual(["icu/night.hea"]);
+  const inside = [...(await filesIn(found[0]!.file))!.keys()];
+  expect(inside).toEqual(["night.hea", "night_layout.hea", "night_0001.hea", "night_0001.dat"]);
+});
+
 it("sends Excel files as a whole to be looked at, as far as they are small", async () => {
   const post = vi.spyOn(http, "POST").mockResolvedValue({ data: [] } as never);
   const book = (path: string, size: number) => ({ path, file: new File(["x".repeat(size)], path) });

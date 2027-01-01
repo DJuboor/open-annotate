@@ -931,10 +931,15 @@ def _add_file(archive: Archive, path: str, content: IO[bytes]) -> None:
     elif zipfile.is_zipfile(content):
         folder = path.rpartition("/")[0]
         with zipfile.ZipFile(content) as files:
-            for name in files.namelist():
+            names = files.namelist()
+            # A long recording has headers of its segments as well.
+            headers = [name for name in names if name.endswith(".hea")]
+            own = path.rpartition("/")[2]
+            header = own if own in headers else next(iter(headers), None)
+            for name in names:
                 with files.open(name) as file:
-                    is_header = name.endswith(".hea")
-                    archive.copy(path if is_header else f"{folder}/{name}".lstrip("/"), file)
+                    target = path if name == header else f"{folder}/{name}".lstrip("/")
+                    archive.copy(target, file)
     else:
         content.seek(0)
         archive.copy(f"{path}0001.dcm" if is_folder else path, content)

@@ -543,7 +543,7 @@ class Matcher:
         )
         for item, task_id in chosen:
             if item.times != "ms" and task_id in targets:
-                targets[task_id] = await _timed(db, targets[task_id], by_row=item.times == "row")
+                targets[task_id] = await _timed(db, targets[task_id], by_row=item.times != "file")
         return [(item, targets.get(c) if c else None) for item, c in chosen]
 
     async def _by_key(self, db: AsyncSession, keys: set[str]) -> dict[str, list[uuid.UUID]]:
@@ -993,7 +993,7 @@ class Fitter:
             try:
                 resolved = places.moved(self._names.resolve(label))
                 if item.times != "ms" and resolved.kind is Kind.SEGMENT:
-                    data = _in_ms(resolved.data, target, by_row=item.times == "row")
+                    data = _in_ms(resolved.data, target, item.times)
                     resolved = replace(resolved, data=data)
                 if label.region:
                     resolved = self._placed(resolved, target, placer)
@@ -1308,8 +1308,8 @@ async def _timed(db: AsyncSession, target: Target, *, by_row: bool) -> Target:
     return replace(target, series=series, times=times)
 
 
-def _in_ms(data: dict[str, Any], target: Target, *, by_row: bool) -> dict[str, Any]:
-    """Return a segment in milliseconds, from the times or the rows of its recording.
+def _in_ms(data: dict[str, Any], target: Target, times: str) -> dict[str, Any]:
+    """Return a segment in milliseconds, from what its recording counts. See ImportItem.times.
 
     Raises:
         ValueError: If they are none of it.
@@ -1318,11 +1318,17 @@ def _in_ms(data: dict[str, Any], target: Target, *, by_row: bool) -> dict[str, A
     assert series
     start, end = data["start_ms"], data.get("end_ms")
     kept = {k: v for k, v in data.items() if k not in ("duration", "rows")}
-    if not by_row:
+    if times == "file":
         axis = series["axis"]
         began = ms_of(axis, start)
         ended = began + data["duration"] * axis["ms"] if "duration" in data else ms_of(axis, end)
         return kept | {"start_ms": began, "end_ms": round(ended, 3)}
+    if times == "frame" and (frame := series.get("frame")):
+        frames = round(series["length"] / frame)
+        if start > frames:
+            raise ValueError(f"the recording ends after {frames:,} frames")
+        ended = series["length"] if end is None else round(end * frame, 3)
+        return kept | {"start_ms": round(start * frame, 3), "end_ms": ended}
     clock = series["clocks"][main_clock(series)]
     count = clock["count"]
     if (rows := data.get("rows")) not in (None, count):

@@ -203,7 +203,7 @@ from openannotate_server.media.files import (
 from openannotate_server.media.images import measure_image, needs_parts, picture_for_text
 from openannotate_server.media.pointclouds import measure_pointcloud
 from openannotate_server.media.series import measure_series
-from openannotate_server.media.signals import signal_files
+from openannotate_server.media.signals import files_of, signal_files
 from openannotate_server.media.volumes import measure_volume
 from openannotate_server.models import Dataset, Item, ItemState, ModelConnection, StorageConnection
 from openannotate_server.queue import Running, enqueue, handler, periodic
@@ -297,11 +297,25 @@ async def _with_signals(
     record.mkdir()
     shutil.copy(path, record / "record.hea")
     beside, _, _ = str(item.uri).rpartition("/")
-    for name in signal_files(start.decode("latin-1")):
-        there = folder / "signal"
-        there.mkdir(exist_ok=True)
-        found = await Source(f"{beside}/{name}", connection).on_disk(there)
-        shutil.copy(found, record / name)
+    at_once = asyncio.Semaphore(_AT_ONCE)
+
+    async def fetch(names: list[str]) -> None:
+        async def one(name: str) -> None:
+            async with at_once:
+                with tempfile.TemporaryDirectory(dir=folder) as there:
+                    found = await Source(f"{beside}/{name}", connection).on_disk(Path(there))
+                    shutil.copy(found, record / name)
+
+        await asyncio.gather(*map(one, names))
+
+    def header_of(name: str) -> str:
+        return (record / name).read_text("latin-1")
+
+    # Those of a record in segments are headers, which name files themselves.
+    header = start.decode("latin-1")
+    first = signal_files(header)
+    await fetch(first)
+    await fetch([name for name in files_of(header, header_of) if name not in first])
     return record
 
 

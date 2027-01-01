@@ -29,7 +29,8 @@ const PLACES = 50;
 
 /**
  * PhysioNet records are a header and files with its signals, which are one item together: they are
- * packed into one file here. Notes beside them, such as .atr, are labels and come in as those.
+ * packed into one file here. A long record can name headers of its segments instead, each with
+ * files of its own. Notes beside them, such as .atr, are labels and come in as those.
  */
 export async function bundled(files: FoundFile[]): Promise<FoundFile[]> {
   const headers = files.filter((f) => /\.hea$/i.test(f.path));
@@ -37,16 +38,25 @@ export async function bundled(files: FoundFile[]): Promise<FoundFile[]> {
   const by = new Map(files.map((f) => [f.path, f]));
   const gone = new Set<string>();
   const packed = new Map<string, FoundFile>();
+  const about = new Map<string, { isSplit: boolean; parts: string[] }>();
   for (const { path, file } of headers) {
     const folder = path.slice(0, path.lastIndexOf("/") + 1);
     const lines = (await file.text()).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
-    const names = [...new Set(lines.slice(1).map((l) => l.trim().split(/\s+/)[0]!))];
-    const parts = names.flatMap((name) => by.get(folder + name) ?? []);
-    if (!parts.length) continue;
+    const [record = "", ...names] = lines.map((l) => l.trim().split(/\s+/)[0]!);
+    const isSplit = record.includes("/");
+    const parts = [...new Set(names)].map((name) => folder + name + (isSplit ? ".hea" : ""));
+    about.set(path, { isSplit, parts: parts.filter((part) => by.has(part)) });
+  }
+  const segments = new Set([...about.values()].flatMap((r) => (r.isSplit ? r.parts : [])));
+  for (const { path, file } of headers) {
+    const own = about.get(path)!.parts;
+    const parts = new Set(own.flatMap((part) => [part, ...(about.get(part)?.parts ?? [])]));
+    if (!parts.size || segments.has(path)) continue;
+    const folder = path.slice(0, path.lastIndexOf("/") + 1);
     const inside = [{ path: path.slice(folder.length), file }];
     for (const part of parts) {
-      gone.add(part.path);
-      inside.push({ path: part.path.slice(folder.length), file: part.file });
+      gone.add(part);
+      inside.push({ path: part.slice(folder.length), file: by.get(part)!.file });
     }
     packed.set(path, { path, file: new File([await pack(inside)], path) });
     const record = path.replace(/\.hea$/i, ".");

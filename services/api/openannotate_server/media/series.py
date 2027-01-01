@@ -454,6 +454,8 @@ def write_recording(recording: Recording, folder: Path) -> Measured:
         ],
         "reversed": recording.reversed,
     }
+    if recording.frame:
+        series["frame"] = recording.frame
     values: dict[str, Any] = {
         "notes": recording.notes,
         "duration_ms": max(1, round(length)),

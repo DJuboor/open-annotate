@@ -2,13 +2,19 @@
 
 A WFDB record is a header (.hea) that names the files with its signals. As one recording is one
 item, they come together in a ZIP: the browser packs them when a folder is dropped, and imports
-from buckets do the same.
+from buckets do the same. A long one can be split into segments, which are records themselves. Then
+the header names those, and a segment without a signal leaves a gap in it.
+
+WFDB counts time in frames. A signal can have several samples in each, when it was measured more
+often than others, and annotations still count frames.
 """
 
 import io
 import re
+import shutil
+import subprocess
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path, PurePosixPath
@@ -250,9 +256,11 @@ class _Signal:
     file: str
     format: int
     per_frame: int
+    skew: int  # frames that were recorded before the first one
     skip: int  # bytes before the first sample
     gain: float
     baseline: float
+    initial: int  # the value before the first one, for the format that stores differences
     unit: str
     name: str
 
@@ -261,18 +269,50 @@ _SIGNAL = re.compile(r"^(?P<format>\d+)(?:x(?P<per>\d+))?(?::(?P<skew>\d+))?(?:\
 _GAIN = re.compile(r"^(?P<gain>[-+\d.eE]+)(?:\((?P<base>-?\d+)\))?(?:/(?P<unit>\S+))?$")
 # What stands for a sample that is not there.
 _MISSING = {212: -2048, 310: -512, 311: -512, 8: None, 80: -128, 24: -(2**23), 32: -(2**31)}
-_FORMATS = (8, 16, 24, 32, 61, 80, 160, 212, 310, 311)
+_FORMATS = (8, 16, 24, 32, 61, 80, 160, 212, 310, 311, 508, 516, 524)
+_DIFFERENCES = 8  # the format in which every sample is how much was added to the last one
+_MOST = 2**31  # samples in a record. A header can claim any time without a signal
+_FLAC = 500  # formats from here on are sound files, with samples of this many bits less
 
 
 def signal_files(header: str) -> list[str]:
     """Return the files that a WFDB header names, in order: signals, or headers of its segments."""
     lines = _header_lines(header)
-    if not lines:
-        return []
-    is_split = "/" in lines[0].split()[0]
     names = [PurePosixPath(line.split()[0]).name for line in lines[1:] if line.split()]
     names = [name for name in dict.fromkeys(names) if name != "~"]
-    return [f"{name}.hea" for name in names] if is_split else names
+    return [f"{name}.hea" for name in names] if _is_split(lines) else names
+
+
+def files_of(header: str, read: Callable[[str], str | None]) -> list[str]:
+    """Return all files that belong to a record: its signals, or its segments with theirs.
+
+    Args:
+        header: The text of its header.
+        read: Returns the text of another header beside it, None when it is not there.
+    """
+    names = signal_files(header)
+    if not _is_split(_header_lines(header)):
+        return names
+    inside = [name for segment in names for name in signal_files(read(segment) or "")]
+    return list(dict.fromkeys([*names, *inside]))
+
+
+def segments_among(paths: Collection[str], read: Callable[[str], str | None]) -> set[str]:
+    """Return the headers of segments among the paths of files, which are no records of their own.
+
+    Only headers without signals beside them that are called the same can name segments.
+    """
+    found = set()
+    for path in paths:
+        if path.endswith(".hea") and f"{path.removesuffix('.hea')}.dat" not in paths:
+            text, folder = read(path) or "", path.rpartition("/")[0]
+            if _is_split(_header_lines(text)):
+                found |= {f"{folder}/{name}".lstrip("/") for name in signal_files(text)}
+    return found
+
+
+def _is_split(lines: list[str]) -> bool:
+    return bool(lines) and "/" in lines[0].split()[0]
 
 
 def _header_lines(header: str) -> list[str]:
@@ -283,12 +323,7 @@ def _wfdb_header(text: str) -> tuple[Fraction, int, float | None, list[_Signal]]
     """Return the frames in a second, how many (0 if unknown), the time of day, and the signals."""
     lines = _header_lines(text)
     record = lines[0].split()
-    if "/" in record[0]:
-        raise Unreadable(
-            "This record is split into segments, which cannot be read yet. Convert it into one "
-            "record, or into EDF"
-        )
-    count = int(record[1])
+    count = 0 if _is_split(lines) else int(record[1])
     rate = Fraction(re.split(r"[/(]", record[2])[0]) if len(record) > 2 else Fraction(250)
     frames = int(record[3]) if len(record) > 3 else 0
     clock_ms = _time_of_day(record[4]) if len(record) > 4 else None
@@ -309,9 +344,11 @@ def _wfdb_header(text: str) -> tuple[Fraction, int, float | None, list[_Signal]]
                 PurePosixPath(words[0]).name,
                 int(form["format"]),
                 int(form["per"] or 1),
+                int(form["skew"] or 0),
                 int(form["skip"] or 0),
                 gain,
                 zero if base is None else base,
+                int(words[5]) if len(words) > 5 else 0,
                 unit,
                 words[8].strip() if len(words) > 8 else f"Signal {n + 1}",
             )
@@ -355,6 +392,24 @@ def _samples(data: NDArray[np.uint8], form: int) -> NDArray[Any]:
 _GROUPS = {212: (3, 2), 310: (4, 3), 311: (4, 3), 24: (3, 1), 32: (4, 1), 8: (1, 1), 80: (1, 1)}
 
 
+@dataclass
+class _Segment:
+    """A part of a record. All of a record that is not split is one."""
+
+    frames: int  # 0 if unknown
+    signals: list[_Signal]  # none where nothing was recorded
+
+
+@dataclass
+class _Track:
+    """A signal of a record, from its first segment to its last."""
+
+    name: str
+    unit: str
+    per_frame: int
+    column: Column
+
+
 def read_wfdb(record: Path, folder: Path) -> Recording:
     """Read a WFDB record.
 
@@ -365,38 +420,92 @@ def read_wfdb(record: Path, folder: Path) -> Recording:
     Raises:
         Unreadable: If it is damaged, or a file is not there. The message says which.
     """
-    names = {path.name for path in record.iterdir()}
-    header = next((name for name in sorted(names) if name.endswith(".hea")), None)
+    headers = {path.name: path.read_text("latin-1") for path in sorted(record.glob("*.hea"))}
+    segments = segments_among(headers, headers.get)
+    header = next((name for name in headers if name not in segments), None)
     if header is None:
         raise Unreadable("This ZIP has no header (.hea) of a recording")
     try:
-        text = (record / header).read_text("latin-1")
-        rate, frames, clock_ms, signals = _wfdb_header(text)
+        rate, frames, clock_ms, signals = _wfdb_header(headers[header])
+        is_split = _is_split(_header_lines(headers[header]))
+        parts = _segments_of(header, headers) if is_split else [_Segment(frames, signals)]
     except (ValueError, IndexError) as exc:
         raise Unreadable("The header of this record is damaged") from exc
-    if not signals:
+    by_name = _tracks_of(parts, folder)
+    tracks = list(by_name.values())
+    if not tracks:
         raise Unreadable("This record has annotations and no signals")
-    if gone := [s.file for s in signals if s.file not in names]:
-        raise Unreadable(
-            f"The file {gone[0]} is missing. Add it together with {header}, which names it"
-        )
-    groups: dict[str, list[_Signal]] = defaultdict(list)
-    for signal in signals:
-        groups[signal.file].append(signal)
-    columns = {id(signal): Column(folder) for signal in signals}
-    for name, members in groups.items():
-        _read_signals(record / name, members, columns, frames)
-    found = [(signal, columns[id(signal)]) for signal in signals]
-    rates = sorted({(s.per_frame, c.count) for s, c in found}, reverse=True)
+    if is_split and sum(p.frames for p in parts) * sum(t.per_frame for t in tracks) > _MOST:
+        raise Unreadable("This record is too long for one item. Split it into several")
+    names = {path.name for path in record.iterdir()}
+    done = 0
+    for part in parts:
+        if not part.frames and is_split:
+            continue  # it only says which signals there are
+        if gone := [s.file for s in part.signals if s.file not in names]:
+            raise Unreadable(
+                f"The file {gone[0]} is missing. Add it together with {header}, which names it"
+            )
+        own = {id(signal): by_name[key] for key, signal in _named(part.signals)}
+        groups: dict[str, list[_Signal]] = defaultdict(list)
+        for signal in part.signals:
+            groups[signal.file].append(signal)
+        for name, members in groups.items():
+            _read_signals(record / name, members, own, part.frames, folder)
+        done += part.frames
+        if is_split or any(signal.skew for signal in part.signals):
+            for track in tracks:
+                _fill(track.column, done * track.per_frame)
+    rates = sorted({(track.per_frame, track.column.count) for track in tracks}, reverse=True)
     clocks = [Clock(count, float(1000 / (rate * per))) for per, count in rates]
     channels = [
-        Channel(s.name, c.values(), s.unit, rates.index((s.per_frame, c.count))) for s, c in found
+        Channel(t.name, t.column.values(), t.unit, rates.index((t.per_frame, t.column.count)))
+        for t in tracks
     ]
-    return Recording(_seconds_axis(clock_ms), clocks, channels)
+    return Recording(_seconds_axis(clock_ms), clocks, channels, frame=float(1000 / rate))
+
+
+def _segments_of(header: str, headers: dict[str, str]) -> list[_Segment]:
+    """Return the segments of a record in their order. ~ is a time in which nothing was recorded."""
+    found = []
+    for line in _header_lines(headers[header])[1:]:
+        name, frames = line.split()[:2]
+        if name != "~" and f"{name}.hea" not in headers:
+            raise Unreadable(
+                f"The file {name}.hea is missing. Add it together with {header}, which names it"
+            )
+        signals = _wfdb_header(headers[f"{name}.hea"])[3] if name != "~" else []
+        found.append(_Segment(int(frames), signals))
+    return found
+
+
+def _tracks_of(parts: list[_Segment], folder: Path) -> dict[tuple[str, int], _Track]:
+    """Return the signals of a record by their names. Segments need not have the same ones."""
+    tracks: dict[tuple[str, int], _Track] = {}
+    for part in parts:
+        for key, signal in _named(part.signals):
+            if key not in tracks:
+                tracks[key] = _Track(signal.name, signal.unit, 1, Column(folder))
+            tracks[key].per_frame = max(tracks[key].per_frame, signal.per_frame)
+    return tracks
+
+
+def _named(signals: list[_Signal]) -> Iterator[tuple[tuple[str, int], _Signal]]:
+    """Yield signals with their names, counted where several are called the same."""
+    seen: dict[str, int] = defaultdict(int)
+    for signal in signals:
+        yield (signal.name, seen[signal.name]), signal
+        seen[signal.name] += 1
+
+
+def _fill(column: Column, count: int) -> None:
+    """Add what is missing up to a number of samples."""
+    while column.count < count:
+        column.add(np.full(min(count - column.count, _AT_ONCE // 8), np.nan))
 
 
 def _read_signals(
-    path: Path, members: list[_Signal], columns: dict[int, Column], frames: int
+    path: Path, members: list[_Signal], tracks: dict[int, _Track], frames: int, folder: Path
 ) -> None:
     """Read the signals of one file, whose samples take turns."""
     form = members[0].format
@@ -404,15 +513,12 @@ def _read_signals(
         raise Unreadable(f"This record is stored in format {form}, which cannot be read")
     if path.stat().st_size <= members[0].skip:
         raise Unreadable(f"The file {members[0].file} is empty")
-    data = np.memmap(path, np.uint8, "r", members[0].skip)
+    missing = _MISSING.get(form % _FLAC if form > _FLAC else form, -32768)
     in_frame = sum(s.per_frame for s in members)
-    size, _ = _GROUPS.get(form, (2, 1))
-    # Pieces that hold whole groups and whole frames.
-    piece = size * in_frame * max(1, _AT_ONCE // (size * in_frame * 8))
-    missing = _MISSING.get(form, -32768)
     left = frames or None
-    for start in range(0, len(data), piece):
-        values = _samples(np.asarray(data[start : start + piece]), form)
+    skewed = {id(s): s.skew * s.per_frame for s in members}
+    last = {id(s): s.initial for s in members}
+    for values in _pieces(path, members, folder):
         whole = len(values) // in_frame
         if left is not None:
             whole = min(whole, left)
@@ -422,12 +528,62 @@ def _read_signals(
         for signal in members:
             part = table[:, at : at + signal.per_frame].reshape(-1)
             at += signal.per_frame
+            if form == _DIFFERENCES and len(part):
+                part = last[id(signal)] + np.cumsum(part, dtype=np.int64)
+                last[id(signal)] = int(part[-1])
+            before = min(skewed[id(signal)], len(part))
+            skewed[id(signal)] -= before
+            part = part[before:]
             numbers = (part.astype(np.float64) - signal.baseline) / signal.gain
             if missing is not None:
                 numbers[part == missing] = np.nan
-            columns[id(signal)].add(numbers)
+            track = tracks[id(signal)]
+            if track.per_frame != signal.per_frame:  # measured more often in other segments
+                more = np.arange(len(part) * track.per_frame // signal.per_frame)
+                numbers = numbers[more * signal.per_frame // track.per_frame]
+            track.column.add(numbers)
         if left == 0:
             break
+
+
+def _pieces(path: Path, members: list[_Signal], folder: Path) -> Iterator[NDArray[Any]]:
+    """Yield the samples of a file in pieces, each of which holds whole frames."""
+    form, in_frame = members[0].format, sum(s.per_frame for s in members)
+    if form > _FLAC:
+        yield from _from_flac(path, members, folder)
+        return
+    data = np.memmap(path, np.uint8, "r", members[0].skip)
+    size, _ = _GROUPS.get(form, (2, 1))
+    # Pieces that hold whole groups and whole frames.
+    piece = size * in_frame * max(1, _AT_ONCE // (size * in_frame * 8))
+    for start in range(0, len(data), piece):
+        yield _samples(np.asarray(data[start : start + piece]), form)
+
+
+def _from_flac(path: Path, members: list[_Signal], folder: Path) -> Iterator[NDArray[Any]]:
+    """Yield the samples of a FLAC file, in which every signal is a channel."""
+    per_frame, count = members[0].per_frame, len(members)
+    if any(s.per_frame != per_frame for s in members):
+        raise Unreadable(f"The signals in {members[0].file} do not have the same rate")
+    raw = folder / f"{path.name}.raw"
+    wanted = ("-v", "error", "-y", "-f", "flac", "-i", f"file:{path}", "-f", "s32le", str(raw))
+    program = shutil.which("ffmpeg")
+    if program is None:
+        raise Unreadable("This record is stored as FLAC. Install ffmpeg on the server to read it")
+    done = subprocess.run([program, *wanted], stdin=subprocess.DEVNULL, capture_output=True)  # noqa: S603  # no name in it was chosen by anybody
+    if done.returncode or not raw.stat().st_size:
+        raise Unreadable(f"The file {members[0].file} is damaged")
+    data = np.memmap(raw, "<i4", "r")
+    if len(data) % count:
+        raise Unreadable(f"The file {members[0].file} does not have {count} signals")
+    piece = count * per_frame * max(1, _AT_ONCE // (count * per_frame * 4))
+    for start in range(0, len(data), piece):
+        # ffmpeg fills all 32 bits. Those of a signal in one frame have to lie side by side.
+        part = np.asarray(data[start : start + piece]) >> (32 - members[0].format % _FLAC)
+        whole = len(part) // (count * per_frame)
+        part = part[: whole * count * per_frame].reshape(whole, per_frame, count)
+        yield part.swapaxes(1, 2).reshape(-1)
+    raw.unlink()
 
 
 # --- WFDB annotations ----------------------------------------------------------------------
@@ -514,9 +670,10 @@ def read_beats(data: bytes) -> tuple[list[Beat], float | None]:
                         rate = float(found[1])
                     if text.startswith("##"):
                         beats.pop()
-        elif 0 < code < 50:
+        elif code < 50:
             sample += passed
-            beats.append(Beat(sample, code, 0, channel, number))
+            if code:  # without one only time passes, as behind what WFDB says about a file
+                beats.append(Beat(sample, code, 0, channel, number))
         else:
             raise Unreadable("This is not a readable WFDB annotation file")
     else:  # any text can be read as beats, but only such a file says where they end
@@ -524,14 +681,29 @@ def read_beats(data: bytes) -> tuple[list[Beat], float | None]:
     return beats, rate
 
 
-def write_beats(beats: list[Beat]) -> bytes:
-    """Return annotations as a WFDB file in the MIT format. They have to be in order."""
+def write_beats(beats: list[Beat], rate: float | None = None) -> bytes:
+    """Return annotations as a WFDB file in the MIT format.
+
+    Args:
+        beats: The annotations, in order.
+        rate: The ticks in a second, to say so in the file. Without it they are the frames of the
+            record that the file lies beside.
+    """
     out = bytearray()
 
     def word(code: int, value: int) -> None:
         out.extend((value & 0xFF, code << 2 | value >> 8 & 3))
 
     last, channel, number = 0, 0, 0
+    if rate:
+        # WFDB writes it like this: a comment, one tick back, and a tick without an annotation.
+        said = f"## time resolution: {rate:.12g}".encode()
+        word(22, 0)
+        word(63, len(said))
+        out.extend(said + bytes(len(said) % 2))
+        word(59, 0)
+        out.extend(b"\xff\xff\xff\xff")
+        word(0, 1)
     for beat in beats:
         passed = beat.sample - last
         if passed > 1023:

@@ -19,12 +19,13 @@ from sqlalchemy import select
 
 from openannotate_server.db import session
 from openannotate_server.media.files import Unreadable
+from openannotate_server.media.recordings import Recording
 from openannotate_server.media.series import measure_series
 from openannotate_server.media.sheets import recognized
-from openannotate_server.media.signals import Beat, edf_notes, read_beats, write_beats
+from openannotate_server.media.signals import Beat, edf_notes, read_beats, read_wfdb, write_beats
 from openannotate_server.models import Annotation, Item, new_id
 from openannotate_server.series import ms_of, own_time, time_of_day
-from tests.sample_files import zipped
+from tests.sample_files import ffmpeg, zipped
 from tests.test_imports import bucket, run
 from tests.test_media import stored
 from tests.world import World
@@ -294,6 +295,69 @@ def _packed(pairs: list[tuple[int, int]]) -> bytes:
     return bytes(out)
 
 
+# A recording of two minutes at 1 frame a second, in which the ECG has 4 samples in each. It begins
+# with a minute without any signal, and the blood pressure came later.
+LONG = {
+    "long.hea": "long/4 2 1 120\nlong_layout 0\n~ 60\nlong_1 30\nlong_2 30\n",
+    "long_layout.hea": "long_layout 2 1 0\n~ 0 200/mV 12 0 0 0 0 II\n~ 0 1/mmHg 12 0 0 0 0 ABP\n",
+    "long_1.hea": "long_1 1 1 30\nlong_1.dat 16x4 100/mV 16 0 0 0 0 II\n",
+    "long_1.dat": np.arange(120, dtype="<i2").tobytes(),
+    "long_2.hea": "long_2 2 1 30\nlong_2.dat 16 1/mmHg 16 0 0 0 0 ABP\n"
+    "long_2.dat 16x4 200/mV 16 0 0 0 0 II\n",
+    "long_2.dat": np.tile(np.arange(5, dtype="<i2"), 30).tobytes(),
+}
+
+
+def record(folder: Path, files: dict[str, str | bytes]) -> Recording:
+    """Read the files of a WFDB record."""
+    (folder / "record").mkdir()
+    for name, data in files.items():
+        (folder / "record" / name).write_bytes(data if isinstance(data, bytes) else data.encode())
+    return read_wfdb(folder / "record", folder)
+
+
+def test_segments_of_a_long_recording_are_one(tmp_path: Path):
+    """Given segments with other signals, and time without any, there are gaps where none was."""
+    found = record(tmp_path, LONG)
+    ecg, pressure = found.channels
+    assert (ecg.name, ecg.unit, pressure.name) == ("II", "mV", "ABP")
+    assert [(c.count, c.step) for c in found.clocks] == [(480, 250.0), (120, 1000.0)]
+    assert np.isnan(ecg.values[:240]).all() and np.isnan(pressure.values[:90]).all()
+    np.testing.assert_allclose(ecg.values[240:360], np.arange(120) / 100)
+    np.testing.assert_allclose(ecg.values[360:364], [0.005, 0.01, 0.015, 0.02])
+    assert pressure.values[90:].tolist() == [0] * 30 and found.frame == 1000
+    (tmp_path / "other").mkdir()
+    with pytest.raises(Unreadable, match=r"long_2\.dat is missing"):
+        record(tmp_path / "other", {k: v for k, v in LONG.items() if k != "long_2.dat"})
+
+
+async def test_segments_in_a_bucket_are_one_recording(world: World):
+    """Given a long recording in a bucket, whose parts come first there, it is one item."""
+    renamed = {name.replace("long.hea", "stay.hea"): data for name, data in LONG.items()}
+    files = {f"icu/{n}": d if isinstance(d, bytes) else d.encode() for n, d in renamed.items()}
+    dataset = await bucket(world, files)
+    assert (await run(world, dataset, source="bucket", path="", pattern="*"))["created"] == 1
+    await world.run_jobs()
+    [(key, item)] = (await world.items_of(dataset)).items()
+    assert (key, item.state, item.error) == ("icu/stay.hea", "ready", None)
+
+
+def test_signals_are_what_wfdb_reads(tmp_path: Path):
+    """Given differences, a signal that begins later, and FLAC, each is read as WFDB means it."""
+    header = "a 3 100 6\na.d8 8 1/mV 8 0 50 0 0 D\na.dat 16:2 1/mV 16 0 0 0 0 S\na.flac 516 1\n"
+    steps = np.array([1, 2, -3, 0, 0, 5], "i1").tobytes()
+    later = np.array([9, 9, 1, 2, 3, 4], "<i2").tobytes()
+    sound = ("-f", "s16le", "-ar", "8000", "-ac", "1", "-i", str(tmp_path / "raw"))
+    (tmp_path / "raw").write_bytes(np.arange(-3, 3, dtype="<i2").tobytes())
+    ffmpeg(*sound, folder=tmp_path, name="a.flac")
+    flac = (tmp_path / "a.flac").read_bytes()
+    found = record(tmp_path, {"a.hea": header, "a.d8": steps, "a.dat": later, "a.flac": flac})
+    difference, skewed, sounds = (c.values.tolist() for c in found.channels)
+    assert difference == [51, 53, 50, 50, 50, 55]
+    assert skewed[:4] == [1, 2, 3, 4] and np.isnan(skewed[4:]).all()
+    assert sounds == [-3, -2, -1, 0, 1, 2]
+
+
 async def test_a_zip_of_physionet_has_one_item_for_each_recording(world: World):
     """Given headers beside signals and notes, each recording is one item with all channels."""
     signals = _packed([(995, 0), (1024, -100), (1224, 100), (-2048, 5)])
@@ -302,6 +366,7 @@ async def test_a_zip_of_physionet_has_one_item_for_each_recording(world: World):
         "mit/100.dat": signals,
         "mit/100.atr": b"\0\0",
         "mit/RECORDS": "100",
+        **{f"icu/{name}": data for name, data in LONG.items()},
         "walk/one.csv": table("time,x\n", lambda i: f"{i},{i}"),
         "walk/two.csv": table("time,x\n", lambda i: f"{i},{i}"),
     }
@@ -313,10 +378,11 @@ async def test_a_zip_of_physionet_has_one_item_for_each_recording(world: World):
     await world.run_jobs()
     done = await maya.get(f"/jobs/{job['id']}")
     assert done["state"] == "succeeded"
-    assert done["result"]["created"] == 3
+    assert done["result"]["created"] == 4
     items = await world.items_of(dataset)
     assert {key.split("/", 1)[1]: i.modality for key, i in items.items()} == {
         "mit/100.hea": "series",
+        "icu/long.hea": "series",
         "walk/one.csv": "series",
         "walk/two.csv": "series",
     }
@@ -329,6 +395,9 @@ async def test_a_zip_of_physionet_has_one_item_for_each_recording(world: World):
     detail = await maya.get(f"/items/{ecg.id}")
     assert detail["series"]["clocks"] == [{"count": 4, "step": 1000 / 360, "gap": None}]
     assert detail["signals"]["channels"] == 2
+    [long] = [i for key, i in items.items() if key.endswith("long.hea")]
+    assert (long.state, long.error) == ("ready", None)
+    assert (await maya.get(f"/items/{long.id}"))["series"]["frame"] == 1000
 
 
 def test_annotations_of_physionet_go_out_as_they_came_in():
@@ -345,6 +414,8 @@ def test_annotations_of_physionet_go_out_as_they_came_in():
     assert [(b.sample, b.code, b.subtype, b.text) for b in found] == [
         (b.sample, b.code, b.subtype, b.text) for b in beats
     ]
+    found, rate = read_beats(write_beats(beats, 128.5))
+    assert rate == 128.5 and [b.sample for b in found] == [b.sample for b in beats]
 
 
 # --- Which files are recordings --------------------------------------------------------------

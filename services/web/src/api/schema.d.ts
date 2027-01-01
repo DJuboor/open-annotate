@@ -16325,6 +16325,11 @@ export interface components {
              * @default false
              */
             reversed?: boolean;
+            /**
+             * Frame
+             * @description For WFDB records, the milliseconds of a frame. Annotation files count frames, also where a signal has several samples in each
+             */
+            frame?: number | null;
         };
         /**
          * Session

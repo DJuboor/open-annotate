@@ -79,6 +79,11 @@ class Series(Out):
     clocks: list[Clock]
     channels: list[Channel]
     reversed: bool = Field(False, description="The rows of the file begin with the latest")
+    frame: float | None = Field(
+        None,
+        description="For WFDB records, the milliseconds of a frame. Annotation files count frames, "
+        "also where a signal has several samples in each",
+    )
 
 
 def own_time(axis: dict[str, Any], ms: float) -> str | int | float:

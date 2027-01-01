@@ -318,8 +318,9 @@ row an item, when you ask for it. Tables with fewer than 20 rows, and Excel file
   first. Of an Excel file, the first sheet with measurements is read, and the item says which sheets
   were not.
 - **PhysioNet:** drop the folder, or the `.hea` file together with the files it names, as in `100.hea`
-  and `100.dat`. They become one item, `100.hea`. Records that are split into segments cannot be
-  read.
+  and `100.dat`. They become one item, `100.hea`. A long record that is split into segments is one
+  item too: drop its folder. Where a segment has no signal, or not all of them, there is a gap. All
+  formats of WFDB can be read, also FLAC.
 
 A file may have up to 2,000 channels and be as large as the server allows, which is 2 GB unless
 somebody changed it. The original stays as it is; people see a copy that opens at once however long
@@ -893,7 +894,7 @@ file `README.txt` in the export says what was kept together.
 | LeRobot ⇄ | Time series that came from LeRobot | Subtasks at every frame, answers about each episode, and other marks in a file of their own, in the version that came in. [How to use it](labeling/robots.md#train-with-the-result) | Attributes |
 | Stages and events | Time series | For a night of sleep: a table with the stage of every part, and one with the onset and duration of every event, in seconds and with the time of day | Answers |
 | EDF+ annotations ⇄ | Time series | A file such as `night_labels.edf` with the labels and no signals, for EDFbrowser, MNE and others. Also the notes of EDF+ files | Attributes, answers, which of several channels a label is about |
-| WFDB annotations ⇄ | Time series | Files such as `100.atr` beside the record, with the codes of the beats | Texts, attributes, answers. Recordings whose samples are not evenly spaced |
+| WFDB annotations ⇄ | Time series | Files such as `100.atr` beside the record, with the codes of the beats. Times count the frames of the record, as WFDB does, also where a signal has several samples in each. For a recording that was no WFDB record the file says itself how many there are in a second | Texts, attributes, answers. Recordings whose samples are not evenly spaced |
 | TRL preference (DPO, reward models) ⇄ | Chat | Pairs of a better and a worse response, and how clear it is. A conversation with models gives one for every message. Every better answer that somebody wrote gives one with the answer it replaces. Pictures of the prompt | Ties, answers that compare nothing, pictures in answers |
 | TRL unpaired preference (KTO) ⇄ | Chat | Responses that are good or bad. Pictures of the prompt | Ratings in the middle |
 | TRL conversations (SFT) | Chat | Chats with accepted or rewritten responses and messages. A conversation with models is one row, as it went on. Pictures | Responses that nobody accepted, and what follows a bad answer in a conversation |

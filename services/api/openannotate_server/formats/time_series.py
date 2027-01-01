@@ -374,15 +374,16 @@ class _WfdbWriter:
         segments = _segments(self._archive, record)
         if not (series := record.item.series):
             return
-        clock = series["clocks"][main_clock(series)]
-        if clock["step"] is None:
+        frame = series.get("frame")
+        tick = frame or series["clocks"][main_clock(series)]["step"]
+        if tick is None:
             message = "Left out the labels of {n recordings} whose samples are not evenly spaced"
             return self._archive.leave_out(message, len(segments))
         channels = {c["name"]: i for i, c in enumerate(series["channels"])}
         beats = []
         for n, segment in enumerate(segments):
             drop_attributes(self._archive, segment)
-            start, end = (round(segment.data[k] / clock["step"]) for k in ("start_ms", "end_ms"))
+            start, end = (round(segment.data[k] / tick) for k in ("start_ms", "end_ms"))
             own = segment.data.get("channels") or []
             channel = channels.get(own[0], 0) if len(own) == 1 else 0
             name = self._names.get(segment.class_id, segment.class_id)
@@ -394,14 +395,16 @@ class _WfdbWriter:
                     Beat(start, _RHYTHM, channel=channel, text=f"({_RHYTHM_CODES.get(name, name)}")
                 )
                 later = (s.data["start_ms"] for s in segments[n + 1 :])
-                if not any(round(ms / clock["step"]) == end for ms in later):
+                if not any(round(ms / tick) == end for ms in later):
                     beats.append(Beat(end, _RHYTHM, channel=channel, text="("))
             elif code := self._codes.get(segment.class_id):
                 beats.append(Beat(start, code, channel=channel))
             else:
                 beats.append(Beat(start, _COMMENT, channel=channel, text=name))
         beats.sort(key=lambda b: b.sample)
-        self._archive.write(f"{stem(record.name)}.atr", write_beats(beats))
+        # No header beside it says what the numbers count when the recording was no WFDB record.
+        data = write_beats(beats, None if frame else 1000 / tick)
+        self._archive.write(f"{stem(record.name)}.atr", data)
 
     def finish(self) -> None:
         """Everything is written already."""
@@ -423,7 +426,7 @@ def _read_wfdb(source: Source) -> Iterator[ImportItem]:
                 raise ValueError(f"{name}: {exc}") from exc
         if not beats:
             raise ValueError(f"{name} has no annotations")
-        item = ImportItem(stem(name), [], times="ms" if rate else "row")
+        item = ImportItem(stem(name), [], times="ms" if rate else "frame")
         open_: ImportLabel | None = None
         before = ""
         for beat in beats:

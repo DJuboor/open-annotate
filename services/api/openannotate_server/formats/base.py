@@ -378,8 +378,9 @@ class ImportItem:
     crs: str | None = None
     # Attributes are the columns of a table, of which new classes do not need all.
     is_table: bool = False
-    # What the times of segments count: milliseconds, what the recording itself counts, or its rows.
-    times: Literal["ms", "file", "row"] = "ms"
+    # What the times of segments count: milliseconds, what the recording itself counts, its rows, or
+    # the frames of a WFDB record, which are rows where nothing says how long a frame is.
+    times: Literal["ms", "file", "row", "frame"] = "ms"
     size: tuple[int, int] | None = None  # width and height according to the file
     content: dict[str, Any] | None = None  # the item itself, in formats that contain it
     # The parts of a chat that the offsets of its labels refer to, in formats that have only those.

@@ -16,10 +16,11 @@ from openannotate_server.labels import LabelSchema
 from openannotate_server.media.signals import read_beats
 from openannotate_server.models import Project, new_id
 from tests import formats_help as files
+from tests.sample_files import zipped
 from tests.test_exports import do_task, download, make
 from tests.test_label_imports import bring_in, labels_by_key
 from tests.test_moving import everything, move
-from tests.test_series import HEADER, edf, table
+from tests.test_series import HEADER, LONG, edf, table
 from tests.world import Person, World
 
 HEART = {
@@ -152,6 +153,36 @@ async def test_labels_come_back_from_every_format_in_the_time_of_their_file(worl
         (540, 28, "(Noise"),
         (720, 28, "("),
     ]
+
+
+async def test_annotations_of_physionet_count_frames(world: World):
+    """Given an ECG with 4 samples in each frame, files of WFDB say in which frame a beat was."""
+    owner = await world.person("owner")
+    dataset = await world.dataset()
+    uri = await world.upload("long.zip", zipped(LONG))
+    await owner.post(f"/datasets/{dataset.id}/imports", {"source": "file", "uri": uri}, expect=202)
+    await world.run_jobs()
+    body = {"modality": "series", "label_schema": HEART, "dataset_id": str(dataset.id)}
+    body |= {"workflow": {"review_percent": 0}}
+    made = [
+        await owner.post(f"/orgs/{world.org.id}/projects", body | {"name": n}, expect=201)
+        for n in ("First", "Other")
+    ]
+    await world.run_jobs()
+    async with session() as db:
+        first, other = [await db.get_one(Project, uuid.UUID(p["id"])) for p in made]
+    await owner.post(f"/projects/{first.id}/next")
+    await do_task(owner, first, segment("n", 90_250, 90_250), segment("walking", 100_000, 120_000))
+    data = await download(owner, await make(world, owner, first, "wfdb", include_media=True))
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    [name] = [n for n in archive.namelist() if n.endswith("long.atr")]
+    beats, rate = read_beats(archive.read(name))
+    assert rate is None and [b.sample for b in beats] == [90, 100, 120]
+    there = {n.rpartition("/")[2]: archive.read(n) for n in archive.namelist()}
+    assert all(there[n] == (d if isinstance(d, bytes) else d.encode()) for n, d in LONG.items())
+    await bring_in(world, owner, other, data, "back.zip", format="wfdb", use_as="final")
+    [back] = (await labels_by_key(world, owner, other)).values()
+    assert plain(back) == [("n", 90_000, 90_000), ("walking", 100_000, 120_000)]
 
 
 @pytest.mark.parametrize(

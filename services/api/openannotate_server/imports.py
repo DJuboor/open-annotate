@@ -58,7 +58,7 @@ from openannotate_server.items import (
 from openannotate_server.labels import Modality
 from openannotate_server.letters import decoded
 from openannotate_server.media import drives, sheets
-from openannotate_server.media.signals import signal_files
+from openannotate_server.media.signals import files_of, segments_among
 from openannotate_server.models import Dataset, Item, StorageConnection
 from openannotate_server.queue import Permanent, Running, handler
 from openannotate_server.rows import (
@@ -337,6 +337,12 @@ def _bucket(
 
     measurements = _Measurements(piece)
 
+    def segments_in(folder: str) -> set[str]:
+        """Return the headers in a folder that are parts of long recordings, in any order there."""
+        there = obstore.list_with_delimiter(store, f"{folder}/" if folder else None)
+        paths = {f["path"] for f in there["objects"]}
+        return segments_among(paths, lambda p: read(p).decode("latin-1") if p in paths else None)
+
     def is_item(path: str) -> bool:
         is_zip = path.lower().endswith(".zip")
         return labelable(path) and (not is_zip or drives.is_drive(_open_stored(store, path)[0]))
@@ -376,6 +382,7 @@ def _bucket(
 
     def found() -> Iterator[Candidate | None]:
         count = 0
+        segments: dict[str, set[str]] = {}  # headers of parts of long recordings, by folder
         waiting: list[str] = []  # files that may be scans, of one folder and those below it
         with ThreadPoolExecutor(_TOGETHER) as pool:
             for paths in chain(
@@ -384,6 +391,10 @@ def _bucket(
                 names = set() if only_names else {p for p in paths or [] if p.endswith(".json")}
                 wanted_here, ready = [], []
                 used = {_sidecar(p) for p in paths or [] if labelable(p)}
+                for parent in {p.rpartition("/")[0] for p in paths or [] if p.endswith(".hea")}:
+                    if parent not in segments:
+                        segments[parent] = segments_in(parent)
+                    used |= segments[parent]
                 records = {p.removesuffix(".hea") for p in paths or [] if p.endswith(".hea")}
                 series: set[str] = set()
                 for path in paths or []:
@@ -626,16 +637,24 @@ def _archive(
     closed = {n for n in names if n.lower().endswith(".zip")}
     closed -= {n for n in closed if drives.is_drive(archive.open(n))}
 
+    def text_of(path: str) -> str | None:
+        return archive.read(path).decode("latin-1") if path in names else None
+
+    segments = segments_among(names.keys(), text_of)
+
     def is_item(path: str) -> bool:
-        return path not in closed and (labelable(path) or measurements.has(path))
+        is_one = labelable(path) or measurements.has(path)
+        return is_one and path not in closed and path not in segments
 
     def record_of(member: zipfile.ZipInfo) -> NewFile:
         """Return the header of a recording together with its signals, as a ZIP of its own."""
         folder = member.filename.rpartition("/")[0]
-        beside = [
-            f"{folder}/{name}".lstrip("/")
-            for name in signal_files(archive.read(member).decode("latin-1"))
-        ]
+
+        def there(name: str) -> str:
+            return f"{folder}/{name}".lstrip("/")
+
+        header = archive.read(member).decode("latin-1")
+        beside = [there(name) for name in files_of(header, lambda name: text_of(there(name)))]
         parts = [member, *(names[name] for name in beside if name in names)]
 
         def read() -> BinaryIO:
