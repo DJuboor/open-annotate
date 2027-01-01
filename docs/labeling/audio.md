@@ -99,8 +99,9 @@ click is a **moment**, which has a time and no length.
 
 **Begin.** With files of ELAN or Praat, open **Projects**, **Import**, **ELAN and Praat**, and drop the
 recordings with their `.eaf` or `.TextGrid` files. The tiers become classes that lie in each other as
-before. With recordings alone, start a project with the template **Words and sounds**. For classes of
-your own, **Lies in** in the label schema says where one belongs.
+before. With recordings alone, start a project with the template **Words and sounds**. To try it
+first, add the sample project **Words and sounds**, where a program has marked all three layers. For
+classes of your own, **Lies in** in the label schema says where one belongs.
 
 **Go through a recording.**
 

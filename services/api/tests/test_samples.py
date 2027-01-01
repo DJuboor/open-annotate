@@ -4,6 +4,7 @@ import random
 import re
 import runpy
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -36,7 +37,9 @@ def test_a_sample_is_complete(sample_id: str):
     for item in chosen.items:
         assert checker.missing(item.labels, item.content) == [], item.key
         assert len({x.id for x in item.labels}) == len(item.labels), item.key
-        assert all(x.confidence for x in item.suggestions), item.key
+        # An aligner puts sounds in their places and does not say how sure it is.
+        says_how_sure = chosen.suggested_by != "Montreal Forced Aligner"
+        assert all(bool(x.confidence) == says_how_sure for x in item.suggestions), item.key
         if item.file:
             assert item.source, item.key
             assert item.source.license in FREE, item.key
@@ -69,7 +72,7 @@ def test_an_open_conversation_can_be_held_without_a_model():
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
-    assert size < 45_000_000
+    assert size < 45_500_000
 
 
 async def test_the_public_site_shows_samples_as_the_server_sends_them():
@@ -208,6 +211,38 @@ def test_samples_with_a_map_have_as_many_of_each_kind(sample_id: str, kinds: int
     counts = Counter(i.labels[0].data["value"] for i in chosen.items)
     assert len(counts) == kinds
     assert set(counts.values()) == {each}
+
+
+@pytest.mark.parametrize("who", ["right", "suggested", "careless"])
+def test_sounds_fill_words_and_words_lie_in_sentences(who: str):
+    """Given sentences with words and sounds, no label sticks out of the one that it lies in.
+
+    That holds for the right labels, for what the program found, and for what somebody makes of
+    them in the demo who moves many edges.
+    """
+    chosen = samples.sample("words")
+    careless = Hand(SchemaChecker(chosen.label_schema), 0.3, random.Random(0))
+    for item in chosen.items:
+        labels = {"right": item.labels, "suggested": item.suggestions}.get(who)
+        if labels is None:
+            attempt = careless.label(item.labels, item.suggestions, None)
+            labels = attempt.labels
+            assert attempt.wrong, item.key
+        at: dict[str, list[tuple[int, int]]] = {"sentence": [], "word": [], "sound": []}
+        for label in labels:
+            if label.class_id in at:
+                at[label.class_id].append((label.data["start_ms"], label.data["end_ms"]))
+        for ranges in at.values():
+            edges = [ms for found in ranges for ms in found]
+            assert edges == sorted(edges), item.key
+            assert all(start < end for start, end in ranges), item.key
+        for start, end in at["word"]:
+            assert any(a <= start and end <= b for a, b in at["sentence"]), (item.key, start)
+            inside = [(a, b) for a, b in at["sound"] if start <= a and b <= end]
+            assert (inside[0][0], inside[-1][1]) == (start, end), (item.key, start)
+            assert all(a[1] == b[0] for a, b in pairwise(inside)), (item.key, start)
+        for a, b in at["sound"]:
+            assert any(start <= a and b <= end for start, end in at["word"]), (item.key, a)
 
 
 def test_everybody_is_heard_often_enough_for_the_map_of_voices():

@@ -135,6 +135,7 @@ _PLANS = {
     "papers": _Plan(11, 18, 2, 900, due_in=13),
     "crossing": _Plan(13, 13, 3, 1100),
     "voices": _Plan(10, 10, 3, 480, due_in=3),
+    "words": _Plan(9, 13, 2, 1300, left=2, due_in=10),
     "forest": _Plan(12, 16, 2, 240, left=2, due_in=7),
     "heartbeats": _Plan(9, 16, 2, 600, due_in=6),
     "lidar": _Plan(12, 17, 2, 900, due_in=7),

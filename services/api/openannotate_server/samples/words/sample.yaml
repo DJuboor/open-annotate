@@ -1,0 +1,707 @@
+name: Words and sounds
+summary: Five recordings in English and one in Vera’a, a language of Vanuatu. Mark the sentences,
+  the words in them and the sounds in those, as in ELAN and Praat.
+modality: audio
+instructions: |
+  Mark every sentence, the words in it and the sounds in those.
+
+  - **A sentence** goes from its first sound to its last. Write it as in a book. In a language other than English, write the translation under it, and under each word what it means.
+  - **A word** ends where the next one begins. Leave a gap only for a pause. Inside a word, one sound follows the other without a gap.
+  - **The suggestions are close, not right.** They come from a program that knows how words are usually said. Zoom in until you see single sounds, listen, and move each edge to where the spectrogram changes. Where it changes slowly, take the middle.
+  - **Write the sounds that you hear**, in the signs of the IPA and without fine marks such as the ʰ of tʰ. The tt in "matter" is ɾ. The t in "that" can be ʔ, a short catch in the throat.
+  - **The silence before p, t, k, b, d or ɡ belongs to that sound.** After a pause, begin at the burst.
+  - **Two words share one sound**, as in "ride Dude": put the edge in the middle.
+  - **A vowel before m, n or ŋ** ends where the dark bands above 1 kHz turn pale all at once.
+  - **Nobody spoke a sound** that is in the dictionary: leave it out, and let its neighbors meet. In the recording below there is no o in "Antonia".
+
+  ![Right: each word gets half of the d](same-sound-right.webp) ![Wrong: almost all of it is in “ride”](same-sound-wrong.webp)
+
+  ![Right: n begins where the bands turn pale](before-n-right.webp) ![Wrong: that is still the vowel](before-n-wrong.webp)
+
+  ![Right: no o, so n follows t](not-spoken-right.webp) ![Wrong: an o where nothing is heard](not-spoken-wrong.webp)
+label_schema:
+  classes:
+  - id: sentence
+    name: Sentence
+    color: '#0072B2'
+    kinds:
+    - segment
+    description: From the first sound to the last. The translation is for sentences that are not in
+      English.
+    attributes:
+    - id: translation
+      name: Translation
+      type: text
+      second_text: true
+  - id: word
+    name: Word
+    color: '#E69F00'
+    kinds:
+    - segment
+    within: sentence
+    description: A pause in a sentence belongs to no word. The gloss is for words that are not English.
+    attributes:
+    - id: gloss
+      name: Gloss
+      type: text
+      second_text: true
+  - id: sound
+    name: Sound
+    color: '#009E73'
+    kinds:
+    - segment
+    within: word
+    fills: true
+    description: One sound in the signs of the IPA. Where two flow into each other, take the middle.
+  questions:
+  - id: usable
+    title: Is the recording clear enough to tell the sounds apart?
+    type: boolean
+    required: true
+workflow:
+  review_percent: 100
+  gold_percent: 10
+suggested_by: Montreal Forced Aligner
+items:
+- key: ride-dude-home.flac
+  file: ride-dude-home.flac
+  metadata: {"language": "English"}
+  source:
+    page: "https://www.openslr.org/12/"
+    author: "Sharon Bautista (reader), LibriSpeech by Vassil Panayotov and others"
+    license: "CC-BY-4.0"
+    changes: "Nothing. It is 2035-147960-0011, from “My Ántonia”. The suggestions are its alignment by Loren Lugosch and others, CC BY 4.0, https://zenodo.org/records/2619474, with the signs of the IPA for those of ARPABET. The labels are ours."
+  labels:
+  - {"id": "e5d5ddae-e531-5850-a1fb-4f8bce56c671", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 553, "end_ms": 3895, "text": "We decided that Antonia should ride Dude home, and I would walk."}}
+  - {"id": "5739fbe9-bb0b-5c09-a178-2d5020ed3e1b", "class_id": "word", "kind": "segment", "data": {"start_ms": 553, "end_ms": 620, "text": "we"}}
+  - {"id": "19d158c2-f6ff-5e20-8878-248da1c5f461", "class_id": "word", "kind": "segment", "data": {"start_ms": 620, "end_ms": 1080, "text": "decided"}}
+  - {"id": "d60b189b-efca-57ef-92fe-e760fa986201", "class_id": "word", "kind": "segment", "data": {"start_ms": 1080, "end_ms": 1262, "text": "that"}}
+  - {"id": "f43532c5-11ce-584b-a3d3-a85845b424e0", "class_id": "word", "kind": "segment", "data": {"start_ms": 1262, "end_ms": 1830, "text": "Antonia"}}
+  - {"id": "58baa486-a06f-521b-a657-fc109d5c1208", "class_id": "word", "kind": "segment", "data": {"start_ms": 1830, "end_ms": 2008, "text": "should"}}
+  - {"id": "3a1cdcd9-6abf-5a5b-a59a-628131efec5a", "class_id": "word", "kind": "segment", "data": {"start_ms": 2008, "end_ms": 2277, "text": "ride"}}
+  - {"id": "a1ae8884-6c79-5d87-be0a-1afcdf3d3b31", "class_id": "word", "kind": "segment", "data": {"start_ms": 2277, "end_ms": 2492, "text": "Dude"}}
+  - {"id": "31a0a91c-a1ff-59d8-b58e-e4951889517f", "class_id": "word", "kind": "segment", "data": {"start_ms": 2492, "end_ms": 2910, "text": "home"}}
+  - {"id": "1b5e68a2-23d1-5dce-a6e1-bd1f94dae8d9", "class_id": "word", "kind": "segment", "data": {"start_ms": 3066, "end_ms": 3172, "text": "and"}}
+  - {"id": "bfc88980-b6c6-5da5-a633-5709db65ec35", "class_id": "word", "kind": "segment", "data": {"start_ms": 3172, "end_ms": 3292, "text": "I"}}
+  - {"id": "02dbe248-920c-593e-9e41-9f5ab40ea271", "class_id": "word", "kind": "segment", "data": {"start_ms": 3292, "end_ms": 3408, "text": "would"}}
+  - {"id": "5b4d4076-4ee5-5ef2-befa-1ec682e9b180", "class_id": "word", "kind": "segment", "data": {"start_ms": 3408, "end_ms": 3895, "text": "walk"}}
+  - {"id": "b7deca20-217e-56b0-9478-e8a94780c763", "class_id": "sound", "kind": "segment", "data": {"start_ms": 553, "end_ms": 570, "text": "w"}}
+  - {"id": "c45a1aed-ac19-5fe6-a031-2f0d0a437a91", "class_id": "sound", "kind": "segment", "data": {"start_ms": 570, "end_ms": 620, "text": "i"}}
+  - {"id": "77be8b18-d2b3-51a8-9499-4c8988fc6d4f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 620, "end_ms": 643, "text": "d"}}
+  - {"id": "34f2c53a-3d09-5d6f-8d91-c201d8c11eaf", "class_id": "sound", "kind": "segment", "data": {"start_ms": 643, "end_ms": 714, "text": "ɪ"}}
+  - {"id": "241535ed-33cf-5b78-89c0-6a3ce7f5d313", "class_id": "sound", "kind": "segment", "data": {"start_ms": 714, "end_ms": 821, "text": "s"}}
+  - {"id": "49ff092a-93b8-5852-a12d-5525d6e5b086", "class_id": "sound", "kind": "segment", "data": {"start_ms": 821, "end_ms": 968, "text": "aɪ"}}
+  - {"id": "cc320b13-4bb0-5152-8538-9c058d2d9d80", "class_id": "sound", "kind": "segment", "data": {"start_ms": 968, "end_ms": 984, "text": "ɾ"}}
+  - {"id": "dd088089-259c-5336-b252-77b427c56622", "class_id": "sound", "kind": "segment", "data": {"start_ms": 984, "end_ms": 1053, "text": "ɪ"}}
+  - {"id": "c9df1d77-6e1a-5a75-a372-8055c939b7c4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1053, "end_ms": 1080, "text": "d"}}
+  - {"id": "cdab8938-517f-54b3-8b5f-b11c106a701e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1080, "end_ms": 1122, "text": "ð"}}
+  - {"id": "5db8621e-18c2-539e-8b91-430cda3ac2d9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1122, "end_ms": 1166, "text": "æ"}}
+  - {"id": "888e433b-ef78-581b-a089-22c3846fec15", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1166, "end_ms": 1262, "text": "ʔ"}}
+  - {"id": "18111af4-1cab-586f-a72b-037620f1fbea", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1262, "end_ms": 1390, "text": "æ"}}
+  - {"id": "45b05df9-501a-5867-bf28-19056dc8156d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1390, "end_ms": 1452, "text": "n"}}
+  - {"id": "6ddc8dab-8e56-54bb-8715-43f1b59ead08", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1452, "end_ms": 1565, "text": "t"}}
+  - {"id": "a70aedd1-2b03-57d2-a150-e1d34426415f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1565, "end_ms": 1607, "text": "n̩"}}
+  - {"id": "6276987d-d034-525f-8802-f752fd0d29fd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1607, "end_ms": 1735, "text": "i"}}
+  - {"id": "11778ae3-cbea-5fd7-9d4c-c584c5c75e31", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1735, "end_ms": 1830, "text": "ə"}}
+  - {"id": "768b0f12-23f0-54ea-b167-7b21b581f0d3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1830, "end_ms": 1946, "text": "ʃ"}}
+  - {"id": "d268f8e2-2b5f-531e-a0c8-e9c73b5b7a92", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1946, "end_ms": 1962, "text": "ʊ"}}
+  - {"id": "4abcd0d5-0981-5c7f-a15e-f8350ea81af5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1962, "end_ms": 2008, "text": "d"}}
+  - {"id": "afc927d6-d934-5f46-9ad6-9106217d1545", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2008, "end_ms": 2095, "text": "ɹ"}}
+  - {"id": "e358b189-600a-59f3-86bd-5323264410e7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2095, "end_ms": 2230, "text": "aɪ"}}
+  - {"id": "19d7271b-40b1-59d1-905d-f6347837b96a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2230, "end_ms": 2277, "text": "d"}}
+  - {"id": "d60fe16d-cefc-5e71-898e-ea9ec18397c8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2277, "end_ms": 2344, "text": "d"}}
+  - {"id": "611a8126-e435-57f0-9db0-3d7b15c72f74", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2344, "end_ms": 2437, "text": "u"}}
+  - {"id": "304781b2-e4a0-5e83-b928-a540ca745d0d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2437, "end_ms": 2492, "text": "d"}}
+  - {"id": "d70d8fec-bf7f-548b-b3f0-e32fca70db3d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2492, "end_ms": 2578, "text": "h"}}
+  - {"id": "1e267aef-daf8-507e-8009-be4ed91e2149", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2578, "end_ms": 2752, "text": "oʊ"}}
+  - {"id": "184a5ba3-ea88-59fa-9aa8-0f6bad55ef1c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2752, "end_ms": 2910, "text": "m"}}
+  - {"id": "9c22bd5e-b48f-57f0-b93c-41ab903972a7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3066, "end_ms": 3131, "text": "æ"}}
+  - {"id": "51435623-7b44-5d69-be97-28802947a44c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3131, "end_ms": 3172, "text": "n"}}
+  - {"id": "0d8499a1-05b5-5abb-a8ee-c2672f0cb473", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3172, "end_ms": 3292, "text": "aɪ"}}
+  - {"id": "61b30b0d-ebd9-549e-aa76-78d6a2e86afc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3292, "end_ms": 3337, "text": "w"}}
+  - {"id": "2513b69a-8041-59c7-9dbc-57b0eb1e631d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3337, "end_ms": 3380, "text": "ʊ"}}
+  - {"id": "a6b0cdbd-9f55-5741-a47a-83e78f7bcdf6", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3380, "end_ms": 3408, "text": "d"}}
+  - {"id": "17d084ba-8122-5b1a-830f-238cf02beed8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3408, "end_ms": 3512, "text": "w"}}
+  - {"id": "c0885747-ea46-5268-a3ca-850e82463985", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3512, "end_ms": 3718, "text": "ɑ"}}
+  - {"id": "d7baab99-b5f9-55a0-ac5c-33f82ec46732", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3718, "end_ms": 3895, "text": "k"}}
+  - {"id": "e9da4d6b-94d4-59de-b53d-a37563884d02", "class_id": "usable", "kind": "answer", "data": {"value": true}}
+  suggestions:
+  - {"id": "e5d5ddae-e531-5850-a1fb-4f8bce56c671", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 500, "end_ms": 3900, "text": "we decided that antonia should ride dude home and i would walk"}}
+  - {"id": "5739fbe9-bb0b-5c09-a178-2d5020ed3e1b", "class_id": "word", "kind": "segment", "data": {"start_ms": 500, "end_ms": 620, "text": "we"}}
+  - {"id": "19d158c2-f6ff-5e20-8878-248da1c5f461", "class_id": "word", "kind": "segment", "data": {"start_ms": 620, "end_ms": 1090, "text": "decided"}}
+  - {"id": "d60b189b-efca-57ef-92fe-e760fa986201", "class_id": "word", "kind": "segment", "data": {"start_ms": 1090, "end_ms": 1260, "text": "that"}}
+  - {"id": "f43532c5-11ce-584b-a3d3-a85845b424e0", "class_id": "word", "kind": "segment", "data": {"start_ms": 1260, "end_ms": 1860, "text": "antonia"}}
+  - {"id": "58baa486-a06f-521b-a657-fc109d5c1208", "class_id": "word", "kind": "segment", "data": {"start_ms": 1860, "end_ms": 2020, "text": "should"}}
+  - {"id": "3a1cdcd9-6abf-5a5b-a59a-628131efec5a", "class_id": "word", "kind": "segment", "data": {"start_ms": 2020, "end_ms": 2300, "text": "ride"}}
+  - {"id": "a1ae8884-6c79-5d87-be0a-1afcdf3d3b31", "class_id": "word", "kind": "segment", "data": {"start_ms": 2300, "end_ms": 2480, "text": "dude"}}
+  - {"id": "31a0a91c-a1ff-59d8-b58e-e4951889517f", "class_id": "word", "kind": "segment", "data": {"start_ms": 2480, "end_ms": 3020, "text": "home"}}
+  - {"id": "1b5e68a2-23d1-5dce-a6e1-bd1f94dae8d9", "class_id": "word", "kind": "segment", "data": {"start_ms": 3050, "end_ms": 3190, "text": "and"}}
+  - {"id": "bfc88980-b6c6-5da5-a633-5709db65ec35", "class_id": "word", "kind": "segment", "data": {"start_ms": 3190, "end_ms": 3290, "text": "i"}}
+  - {"id": "02dbe248-920c-593e-9e41-9f5ab40ea271", "class_id": "word", "kind": "segment", "data": {"start_ms": 3290, "end_ms": 3440, "text": "would"}}
+  - {"id": "5b4d4076-4ee5-5ef2-befa-1ec682e9b180", "class_id": "word", "kind": "segment", "data": {"start_ms": 3440, "end_ms": 3900, "text": "walk"}}
+  - {"id": "8a4c0ea7-1c76-530a-9a10-374f2f227665", "class_id": "sound", "kind": "segment", "data": {"start_ms": 500, "end_ms": 560, "text": "w"}}
+  - {"id": "c45a1aed-ac19-5fe6-a031-2f0d0a437a91", "class_id": "sound", "kind": "segment", "data": {"start_ms": 560, "end_ms": 620, "text": "i"}}
+  - {"id": "77be8b18-d2b3-51a8-9499-4c8988fc6d4f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 620, "end_ms": 650, "text": "d"}}
+  - {"id": "34f2c53a-3d09-5d6f-8d91-c201d8c11eaf", "class_id": "sound", "kind": "segment", "data": {"start_ms": 650, "end_ms": 720, "text": "ɪ"}}
+  - {"id": "241535ed-33cf-5b78-89c0-6a3ce7f5d313", "class_id": "sound", "kind": "segment", "data": {"start_ms": 720, "end_ms": 830, "text": "s"}}
+  - {"id": "49ff092a-93b8-5852-a12d-5525d6e5b086", "class_id": "sound", "kind": "segment", "data": {"start_ms": 830, "end_ms": 950, "text": "aɪ"}}
+  - {"id": "0cf1f92d-8a96-50b1-b1b5-ae8826b1f36a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 950, "end_ms": 1010, "text": "d"}}
+  - {"id": "dd088089-259c-5336-b252-77b427c56622", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1010, "end_ms": 1050, "text": "ɪ"}}
+  - {"id": "c9df1d77-6e1a-5a75-a372-8055c939b7c4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1050, "end_ms": 1090, "text": "d"}}
+  - {"id": "cdab8938-517f-54b3-8b5f-b11c106a701e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1090, "end_ms": 1130, "text": "ð"}}
+  - {"id": "888e433b-ef78-581b-a089-22c3846fec15", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1130, "end_ms": 1230, "text": "æ"}}
+  - {"id": "2b8602d8-fe56-5519-9a90-8209fe2b98fa", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1230, "end_ms": 1260, "text": "t"}}
+  - {"id": "18111af4-1cab-586f-a72b-037620f1fbea", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1260, "end_ms": 1380, "text": "æ"}}
+  - {"id": "45b05df9-501a-5867-bf28-19056dc8156d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1380, "end_ms": 1450, "text": "n"}}
+  - {"id": "6ddc8dab-8e56-54bb-8715-43f1b59ead08", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1450, "end_ms": 1560, "text": "t"}}
+  - {"id": "a70aedd1-2b03-57d2-a150-e1d34426415f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1560, "end_ms": 1590, "text": "oʊ"}}
+  - {"id": "c732c0ac-a972-5bf5-a226-7effe0853909", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1590, "end_ms": 1620, "text": "n"}}
+  - {"id": "6276987d-d034-525f-8802-f752fd0d29fd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1620, "end_ms": 1750, "text": "i"}}
+  - {"id": "11778ae3-cbea-5fd7-9d4c-c584c5c75e31", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1750, "end_ms": 1860, "text": "ə"}}
+  - {"id": "768b0f12-23f0-54ea-b167-7b21b581f0d3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1860, "end_ms": 1930, "text": "ʃ"}}
+  - {"id": "d268f8e2-2b5f-531e-a0c8-e9c73b5b7a92", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1930, "end_ms": 1970, "text": "ʊ"}}
+  - {"id": "4abcd0d5-0981-5c7f-a15e-f8350ea81af5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1970, "end_ms": 2020, "text": "d"}}
+  - {"id": "afc927d6-d934-5f46-9ad6-9106217d1545", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2020, "end_ms": 2120, "text": "ɹ"}}
+  - {"id": "e358b189-600a-59f3-86bd-5323264410e7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2120, "end_ms": 2230, "text": "aɪ"}}
+  - {"id": "19d7271b-40b1-59d1-905d-f6347837b96a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2230, "end_ms": 2300, "text": "d"}}
+  - {"id": "d60fe16d-cefc-5e71-898e-ea9ec18397c8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2300, "end_ms": 2360, "text": "d"}}
+  - {"id": "611a8126-e435-57f0-9db0-3d7b15c72f74", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2360, "end_ms": 2440, "text": "u"}}
+  - {"id": "304781b2-e4a0-5e83-b928-a540ca745d0d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2440, "end_ms": 2480, "text": "d"}}
+  - {"id": "d70d8fec-bf7f-548b-b3f0-e32fca70db3d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2480, "end_ms": 2570, "text": "h"}}
+  - {"id": "1e267aef-daf8-507e-8009-be4ed91e2149", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2570, "end_ms": 2750, "text": "oʊ"}}
+  - {"id": "184a5ba3-ea88-59fa-9aa8-0f6bad55ef1c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2750, "end_ms": 3020, "text": "m"}}
+  - {"id": "9c22bd5e-b48f-57f0-b93c-41ab903972a7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3050, "end_ms": 3110, "text": "æ"}}
+  - {"id": "d4efabe1-2091-53be-8388-3c8b53de772b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3110, "end_ms": 3140, "text": "n"}}
+  - {"id": "51435623-7b44-5d69-be97-28802947a44c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3140, "end_ms": 3190, "text": "d"}}
+  - {"id": "0d8499a1-05b5-5abb-a8ee-c2672f0cb473", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3190, "end_ms": 3290, "text": "aɪ"}}
+  - {"id": "61b30b0d-ebd9-549e-aa76-78d6a2e86afc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3290, "end_ms": 3330, "text": "w"}}
+  - {"id": "2513b69a-8041-59c7-9dbc-57b0eb1e631d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3330, "end_ms": 3370, "text": "ʊ"}}
+  - {"id": "1e548391-1426-5494-94b7-19775c1441ee", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3370, "end_ms": 3440, "text": "d"}}
+  - {"id": "17d084ba-8122-5b1a-830f-238cf02beed8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3440, "end_ms": 3540, "text": "w"}}
+  - {"id": "c0885747-ea46-5268-a3ca-850e82463985", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3540, "end_ms": 3720, "text": "ɑ"}}
+  - {"id": "d7baab99-b5f9-55a0-ac5c-33f82ec46732", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3720, "end_ms": 3900, "text": "k"}}
+- key: antonia-pointed-up.flac
+  file: antonia-pointed-up.flac
+  metadata: {"language": "English"}
+  source:
+    page: "https://www.openslr.org/12/"
+    author: "Ransom (reader), LibriSpeech by Vassil Panayotov and others"
+    license: "CC-BY-4.0"
+    changes: "Nothing. It is 1988-147956-0023, from “My Ántonia”. The suggestions are its alignment by Loren Lugosch and others, CC BY 4.0, https://zenodo.org/records/2619474, with the signs of the IPA for those of ARPABET. The labels are ours."
+  labels:
+  - {"id": "99b9dace-b486-5a81-8091-73b6ac905f00", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 532, "end_ms": 3882, "text": "Antonia pointed up to the sky and questioned me with her glance."}}
+  - {"id": "516a1f60-7b83-5805-8e4d-15a1a344a5b5", "class_id": "word", "kind": "segment", "data": {"start_ms": 532, "end_ms": 1017, "text": "Antonia"}}
+  - {"id": "c6cf83d9-b572-51de-9063-2e9b9da4bf70", "class_id": "word", "kind": "segment", "data": {"start_ms": 1017, "end_ms": 1396, "text": "pointed"}}
+  - {"id": "2b848b6d-1287-549d-a907-5c6f5ab2a4f3", "class_id": "word", "kind": "segment", "data": {"start_ms": 1396, "end_ms": 1573, "text": "up"}}
+  - {"id": "a0f866b0-0f27-5206-b689-f6e84add9d50", "class_id": "word", "kind": "segment", "data": {"start_ms": 1573, "end_ms": 1686, "text": "to"}}
+  - {"id": "f68e45ea-a547-5007-92aa-86feb478bf20", "class_id": "word", "kind": "segment", "data": {"start_ms": 1686, "end_ms": 1788, "text": "the"}}
+  - {"id": "b3513362-7f4c-56fe-bed4-f741804e0b1f", "class_id": "word", "kind": "segment", "data": {"start_ms": 1788, "end_ms": 2195, "text": "sky"}}
+  - {"id": "78a5546d-e1f7-5349-8dba-38e344281e66", "class_id": "word", "kind": "segment", "data": {"start_ms": 2415, "end_ms": 2532, "text": "and"}}
+  - {"id": "1952ec50-a4b2-5d81-9ef0-be69adf56ae5", "class_id": "word", "kind": "segment", "data": {"start_ms": 2532, "end_ms": 2991, "text": "questioned"}}
+  - {"id": "01e33b62-5312-5e38-b1e2-cc64df8c822d", "class_id": "word", "kind": "segment", "data": {"start_ms": 2991, "end_ms": 3112, "text": "me"}}
+  - {"id": "8dcb3256-09f2-5d55-98bf-c133cdea797c", "class_id": "word", "kind": "segment", "data": {"start_ms": 3112, "end_ms": 3265, "text": "with"}}
+  - {"id": "60ed387a-56d9-549b-8906-30643f34fd87", "class_id": "word", "kind": "segment", "data": {"start_ms": 3265, "end_ms": 3355, "text": "her"}}
+  - {"id": "c6a16665-f5f2-5b8c-9ba4-1341f77fd042", "class_id": "word", "kind": "segment", "data": {"start_ms": 3355, "end_ms": 3882, "text": "glance"}}
+  - {"id": "375f1744-a3be-52c2-a477-4c93f38fd1cc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 532, "end_ms": 610, "text": "æ"}}
+  - {"id": "36bdf465-05a7-515b-82c3-9731ae099a6c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 610, "end_ms": 668, "text": "n"}}
+  - {"id": "0e5cc45a-e6e0-598f-8a8f-0b9ef917e2d0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 668, "end_ms": 752, "text": "t"}}
+  - {"id": "bf6c23d2-168b-5cde-be56-5c8e31684c2d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 752, "end_ms": 785, "text": "ə"}}
+  - {"id": "4b6f506b-3e03-590d-a2de-963e9d921131", "class_id": "sound", "kind": "segment", "data": {"start_ms": 785, "end_ms": 849, "text": "n"}}
+  - {"id": "4528dafc-dcd1-5b9e-9092-725ec853d4ab", "class_id": "sound", "kind": "segment", "data": {"start_ms": 849, "end_ms": 945, "text": "i"}}
+  - {"id": "6253ca3f-efcd-53a9-a719-d6fe479140cb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 945, "end_ms": 1017, "text": "ə"}}
+  - {"id": "4754cce9-3087-5df5-a41c-3840f3d3d343", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1017, "end_ms": 1163, "text": "p"}}
+  - {"id": "9526dbbc-d56f-5806-a356-6ea73255690f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1163, "end_ms": 1260, "text": "ɔɪ"}}
+  - {"id": "2094b0ef-7a29-58e8-864c-cc4538209017", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1260, "end_ms": 1280, "text": "n"}}
+  - {"id": "b9db0337-5391-5713-b79b-f5f2fb33c80b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1280, "end_ms": 1314, "text": "t"}}
+  - {"id": "342ef4ab-af17-5dfd-a85e-abda19fbb9b1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1314, "end_ms": 1351, "text": "ɪ"}}
+  - {"id": "cef2789d-3bf3-53f6-934d-2bcf8b4f4642", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1351, "end_ms": 1396, "text": "d"}}
+  - {"id": "2cc686e7-37e6-5d2c-a010-5af6fe181533", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1396, "end_ms": 1489, "text": "ʌ"}}
+  - {"id": "7a17ae59-06b1-570c-9803-7fae1744df6a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1489, "end_ms": 1573, "text": "p"}}
+  - {"id": "9cf2e051-419f-54fc-a30b-3388c245fa1f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1573, "end_ms": 1645, "text": "t"}}
+  - {"id": "5d055104-f087-5f3d-ac1e-842442a266b1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1645, "end_ms": 1686, "text": "ə"}}
+  - {"id": "094e12a5-31b8-5ec1-aa3e-57f338b37af8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1686, "end_ms": 1729, "text": "ð"}}
+  - {"id": "6d4d3335-8b0f-579d-b170-ab2437d12773", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1729, "end_ms": 1788, "text": "ə"}}
+  - {"id": "bd72f45a-c0bb-5a47-bffd-8cfd06ea8813", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1788, "end_ms": 1892, "text": "s"}}
+  - {"id": "36082560-06f7-5f0d-b503-2884d3f27732", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1892, "end_ms": 1957, "text": "k"}}
+  - {"id": "5211e544-9301-5865-8353-499dfba2c413", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1957, "end_ms": 2195, "text": "aɪ"}}
+  - {"id": "48b08a9d-8718-5b3e-8e25-593e9c0b975f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2415, "end_ms": 2464, "text": "æ"}}
+  - {"id": "4fa99ef7-4d5a-593e-83a5-377763f15053", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2464, "end_ms": 2512, "text": "n"}}
+  - {"id": "a4e91401-041b-52da-a49c-12667f2d5b60", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2512, "end_ms": 2532, "text": "d"}}
+  - {"id": "76d189d2-b764-55b7-b4dc-cc3f014a40f9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2532, "end_ms": 2600, "text": "k"}}
+  - {"id": "7afd9a03-0bb0-553d-b799-ec9f4718040d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2600, "end_ms": 2633, "text": "w"}}
+  - {"id": "dfee7322-8d8c-52bb-916f-bd4055962d64", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2633, "end_ms": 2697, "text": "ɛ"}}
+  - {"id": "3c61b9ec-5778-5456-ae39-86ba6009cb38", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2697, "end_ms": 2785, "text": "s"}}
+  - {"id": "69a7989f-6648-5035-8e1e-92927746842f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2785, "end_ms": 2848, "text": "t͡ʃ"}}
+  - {"id": "a130adc3-e541-591d-b951-5cf1332bdba2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2848, "end_ms": 2897, "text": "ə"}}
+  - {"id": "b45c8426-2d28-5f39-b68a-49ce1f499068", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2897, "end_ms": 2940, "text": "n"}}
+  - {"id": "e9e42eaa-631a-5800-bc01-d39389cce8fe", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2940, "end_ms": 2991, "text": "d"}}
+  - {"id": "fef480c3-d992-58a8-a081-44e9e5be964d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2991, "end_ms": 3041, "text": "m"}}
+  - {"id": "df6fa4be-5a9f-5035-a231-5c40fad7afdd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3041, "end_ms": 3112, "text": "i"}}
+  - {"id": "8a1064b0-9e7a-5d1b-9b2a-2dcafb62d70a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3112, "end_ms": 3162, "text": "w"}}
+  - {"id": "ac7d49c7-b546-5951-9d14-2d05e2474fb7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3162, "end_ms": 3201, "text": "ɪ"}}
+  - {"id": "6328414f-d753-5cd9-87a8-64c693dbf7c2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3201, "end_ms": 3265, "text": "θ"}}
+  - {"id": "ad7c5525-470c-56cd-ac71-b2fd49d23264", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3265, "end_ms": 3303, "text": "h"}}
+  - {"id": "af918e31-5eed-553a-bdce-e8b1ec59187f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3303, "end_ms": 3355, "text": "ɚ"}}
+  - {"id": "cb4c40d5-8f7d-5808-aa1e-c448cf81d220", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3355, "end_ms": 3403, "text": "ɡ"}}
+  - {"id": "70e29a69-af84-514c-b7b8-69590a5480ee", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3403, "end_ms": 3472, "text": "l"}}
+  - {"id": "7f006e36-9513-579d-bb69-7f4dcfddef75", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3472, "end_ms": 3630, "text": "æ"}}
+  - {"id": "76b77298-691c-552f-be01-ad229d9502a1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3630, "end_ms": 3665, "text": "n"}}
+  - {"id": "4f019ccb-8aea-55d9-9801-e71e7a1c7022", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3665, "end_ms": 3719, "text": "t"}}
+  - {"id": "fea3682d-fab2-5014-a315-b16f86a2974c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3719, "end_ms": 3882, "text": "s"}}
+  - {"id": "daf814e2-8f43-588d-821e-3c00968d1c73", "class_id": "usable", "kind": "answer", "data": {"value": true}}
+  suggestions:
+  - {"id": "99b9dace-b486-5a81-8091-73b6ac905f00", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 490, "end_ms": 3900, "text": "antonia pointed up to the sky and questioned me with her glance"}}
+  - {"id": "516a1f60-7b83-5805-8e4d-15a1a344a5b5", "class_id": "word", "kind": "segment", "data": {"start_ms": 490, "end_ms": 1040, "text": "antonia"}}
+  - {"id": "c6cf83d9-b572-51de-9063-2e9b9da4bf70", "class_id": "word", "kind": "segment", "data": {"start_ms": 1040, "end_ms": 1420, "text": "pointed"}}
+  - {"id": "2b848b6d-1287-549d-a907-5c6f5ab2a4f3", "class_id": "word", "kind": "segment", "data": {"start_ms": 1420, "end_ms": 1590, "text": "up"}}
+  - {"id": "a0f866b0-0f27-5206-b689-f6e84add9d50", "class_id": "word", "kind": "segment", "data": {"start_ms": 1590, "end_ms": 1690, "text": "to"}}
+  - {"id": "f68e45ea-a547-5007-92aa-86feb478bf20", "class_id": "word", "kind": "segment", "data": {"start_ms": 1690, "end_ms": 1810, "text": "the"}}
+  - {"id": "b3513362-7f4c-56fe-bed4-f741804e0b1f", "class_id": "word", "kind": "segment", "data": {"start_ms": 1810, "end_ms": 2270, "text": "sky"}}
+  - {"id": "78a5546d-e1f7-5349-8dba-38e344281e66", "class_id": "word", "kind": "segment", "data": {"start_ms": 2360, "end_ms": 2530, "text": "and"}}
+  - {"id": "1952ec50-a4b2-5d81-9ef0-be69adf56ae5", "class_id": "word", "kind": "segment", "data": {"start_ms": 2530, "end_ms": 3000, "text": "questioned"}}
+  - {"id": "01e33b62-5312-5e38-b1e2-cc64df8c822d", "class_id": "word", "kind": "segment", "data": {"start_ms": 3000, "end_ms": 3110, "text": "me"}}
+  - {"id": "8dcb3256-09f2-5d55-98bf-c133cdea797c", "class_id": "word", "kind": "segment", "data": {"start_ms": 3110, "end_ms": 3270, "text": "with"}}
+  - {"id": "60ed387a-56d9-549b-8906-30643f34fd87", "class_id": "word", "kind": "segment", "data": {"start_ms": 3270, "end_ms": 3360, "text": "her"}}
+  - {"id": "c6a16665-f5f2-5b8c-9ba4-1341f77fd042", "class_id": "word", "kind": "segment", "data": {"start_ms": 3360, "end_ms": 3900, "text": "glance"}}
+  - {"id": "375f1744-a3be-52c2-a477-4c93f38fd1cc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 490, "end_ms": 600, "text": "æ"}}
+  - {"id": "36bdf465-05a7-515b-82c3-9731ae099a6c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 600, "end_ms": 670, "text": "n"}}
+  - {"id": "0e5cc45a-e6e0-598f-8a8f-0b9ef917e2d0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 670, "end_ms": 760, "text": "t"}}
+  - {"id": "bf6c23d2-168b-5cde-be56-5c8e31684c2d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 760, "end_ms": 790, "text": "oʊ"}}
+  - {"id": "4b6f506b-3e03-590d-a2de-963e9d921131", "class_id": "sound", "kind": "segment", "data": {"start_ms": 790, "end_ms": 850, "text": "n"}}
+  - {"id": "4528dafc-dcd1-5b9e-9092-725ec853d4ab", "class_id": "sound", "kind": "segment", "data": {"start_ms": 850, "end_ms": 960, "text": "i"}}
+  - {"id": "6253ca3f-efcd-53a9-a719-d6fe479140cb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 960, "end_ms": 1040, "text": "ə"}}
+  - {"id": "4754cce9-3087-5df5-a41c-3840f3d3d343", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1040, "end_ms": 1140, "text": "p"}}
+  - {"id": "9526dbbc-d56f-5806-a356-6ea73255690f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1140, "end_ms": 1240, "text": "ɔɪ"}}
+  - {"id": "ad625662-41d8-5390-aab0-e734508c76ca", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1240, "end_ms": 1270, "text": "n"}}
+  - {"id": "b9db0337-5391-5713-b79b-f5f2fb33c80b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1270, "end_ms": 1310, "text": "t"}}
+  - {"id": "342ef4ab-af17-5dfd-a85e-abda19fbb9b1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1310, "end_ms": 1350, "text": "ə"}}
+  - {"id": "cef2789d-3bf3-53f6-934d-2bcf8b4f4642", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1350, "end_ms": 1420, "text": "d"}}
+  - {"id": "2cc686e7-37e6-5d2c-a010-5af6fe181533", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1420, "end_ms": 1500, "text": "ʌ"}}
+  - {"id": "7a17ae59-06b1-570c-9803-7fae1744df6a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1500, "end_ms": 1590, "text": "p"}}
+  - {"id": "9cf2e051-419f-54fc-a30b-3388c245fa1f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1590, "end_ms": 1640, "text": "t"}}
+  - {"id": "5d055104-f087-5f3d-ac1e-842442a266b1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1640, "end_ms": 1690, "text": "ə"}}
+  - {"id": "094e12a5-31b8-5ec1-aa3e-57f338b37af8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1690, "end_ms": 1740, "text": "ð"}}
+  - {"id": "6d4d3335-8b0f-579d-b170-ab2437d12773", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1740, "end_ms": 1810, "text": "ə"}}
+  - {"id": "bd72f45a-c0bb-5a47-bffd-8cfd06ea8813", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1810, "end_ms": 1890, "text": "s"}}
+  - {"id": "36082560-06f7-5f0d-b503-2884d3f27732", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1890, "end_ms": 1980, "text": "k"}}
+  - {"id": "5211e544-9301-5865-8353-499dfba2c413", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1980, "end_ms": 2270, "text": "aɪ"}}
+  - {"id": "48b08a9d-8718-5b3e-8e25-593e9c0b975f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2360, "end_ms": 2440, "text": "æ"}}
+  - {"id": "4fa99ef7-4d5a-593e-83a5-377763f15053", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2440, "end_ms": 2490, "text": "n"}}
+  - {"id": "a4e91401-041b-52da-a49c-12667f2d5b60", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2490, "end_ms": 2530, "text": "d"}}
+  - {"id": "76d189d2-b764-55b7-b4dc-cc3f014a40f9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2530, "end_ms": 2590, "text": "k"}}
+  - {"id": "7afd9a03-0bb0-553d-b799-ec9f4718040d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2590, "end_ms": 2630, "text": "w"}}
+  - {"id": "dfee7322-8d8c-52bb-916f-bd4055962d64", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2630, "end_ms": 2700, "text": "ɛ"}}
+  - {"id": "3c61b9ec-5778-5456-ae39-86ba6009cb38", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2700, "end_ms": 2790, "text": "s"}}
+  - {"id": "69a7989f-6648-5035-8e1e-92927746842f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2790, "end_ms": 2850, "text": "t͡ʃ"}}
+  - {"id": "a130adc3-e541-591d-b951-5cf1332bdba2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2850, "end_ms": 2890, "text": "ə"}}
+  - {"id": "b45c8426-2d28-5f39-b68a-49ce1f499068", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2890, "end_ms": 2930, "text": "n"}}
+  - {"id": "e9e42eaa-631a-5800-bc01-d39389cce8fe", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2930, "end_ms": 3000, "text": "d"}}
+  - {"id": "fef480c3-d992-58a8-a081-44e9e5be964d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3000, "end_ms": 3050, "text": "m"}}
+  - {"id": "df6fa4be-5a9f-5035-a231-5c40fad7afdd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3050, "end_ms": 3110, "text": "i"}}
+  - {"id": "8a1064b0-9e7a-5d1b-9b2a-2dcafb62d70a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3110, "end_ms": 3160, "text": "w"}}
+  - {"id": "ac7d49c7-b546-5951-9d14-2d05e2474fb7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3160, "end_ms": 3200, "text": "ɪ"}}
+  - {"id": "6328414f-d753-5cd9-87a8-64c693dbf7c2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3200, "end_ms": 3270, "text": "θ"}}
+  - {"id": "ad7c5525-470c-56cd-ac71-b2fd49d23264", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3270, "end_ms": 3310, "text": "h"}}
+  - {"id": "af918e31-5eed-553a-bdce-e8b1ec59187f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3310, "end_ms": 3360, "text": "ɚ"}}
+  - {"id": "cb4c40d5-8f7d-5808-aa1e-c448cf81d220", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3360, "end_ms": 3400, "text": "ɡ"}}
+  - {"id": "70e29a69-af84-514c-b7b8-69590a5480ee", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3400, "end_ms": 3480, "text": "l"}}
+  - {"id": "7f006e36-9513-579d-bb69-7f4dcfddef75", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3480, "end_ms": 3610, "text": "æ"}}
+  - {"id": "4f019ccb-8aea-55d9-9801-e71e7a1c7022", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3610, "end_ms": 3720, "text": "n"}}
+  - {"id": "fea3682d-fab2-5014-a315-b16f86a2974c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3720, "end_ms": 3900, "text": "s"}}
+- key: looked-again.flac
+  file: looked-again.flac
+  metadata: {"language": "English"}
+  source:
+    page: "https://www.openslr.org/12/"
+    author: "David Mecionis (reader), LibriSpeech by Vassil Panayotov and others"
+    license: "CC-BY-4.0"
+    changes: "Nothing. It is 8297-275155-0003, from “The Evil Genius”. The suggestions are its alignment by Loren Lugosch and others, CC BY 4.0, https://zenodo.org/records/2619474, with the signs of the IPA for those of ARPABET. The labels are ours."
+  labels:
+  - {"id": "a0742d57-b99f-50dd-95b0-76d77a8af5fd", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 474, "end_ms": 3045, "text": "Randal looked again at the first words in the paragraph."}}
+  - {"id": "20b315b0-f039-5ddb-b85b-b96c6c2e152c", "class_id": "word", "kind": "segment", "data": {"start_ms": 474, "end_ms": 779, "text": "Randal"}}
+  - {"id": "6c7c10fa-0f2f-5d6c-91fb-bfc06eabefaf", "class_id": "word", "kind": "segment", "data": {"start_ms": 779, "end_ms": 994, "text": "looked"}}
+  - {"id": "3eeddbde-65be-5f88-8432-b1b99b4efd61", "class_id": "word", "kind": "segment", "data": {"start_ms": 994, "end_ms": 1353, "text": "again"}}
+  - {"id": "e1215525-c7f4-5031-9901-8350ce8c579c", "class_id": "word", "kind": "segment", "data": {"start_ms": 1353, "end_ms": 1447, "text": "at"}}
+  - {"id": "54a8e348-60b5-5bb8-91ed-632bc17410e6", "class_id": "word", "kind": "segment", "data": {"start_ms": 1447, "end_ms": 1550, "text": "the"}}
+  - {"id": "d6e9dc80-59c3-57aa-a57c-28aa8e99121f", "class_id": "word", "kind": "segment", "data": {"start_ms": 1550, "end_ms": 1942, "text": "first"}}
+  - {"id": "a60cdf75-3ee7-5e6e-bc44-f139c1168a2b", "class_id": "word", "kind": "segment", "data": {"start_ms": 1942, "end_ms": 2172, "text": "words"}}
+  - {"id": "1f6acf7c-4b43-520d-876a-225cd4ac855c", "class_id": "word", "kind": "segment", "data": {"start_ms": 2172, "end_ms": 2243, "text": "in"}}
+  - {"id": "056635dd-13ff-5c4e-973c-44f9778ea251", "class_id": "word", "kind": "segment", "data": {"start_ms": 2243, "end_ms": 2305, "text": "the"}}
+  - {"id": "97ee8962-f380-508d-89de-abf4b3004d62", "class_id": "word", "kind": "segment", "data": {"start_ms": 2305, "end_ms": 3045, "text": "paragraph"}}
+  - {"id": "2afb614c-ec3b-53c3-b0c6-151fdb14c5a3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 474, "end_ms": 530, "text": "ɹ"}}
+  - {"id": "11cd1665-d2e3-5e56-932a-bab95415312b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 530, "end_ms": 619, "text": "æ"}}
+  - {"id": "b3e52c85-f0d1-5c44-b7b0-80462c226d2b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 619, "end_ms": 667, "text": "n"}}
+  - {"id": "dd840a74-adae-5854-a84e-2951726966e0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 667, "end_ms": 703, "text": "d"}}
+  - {"id": "09c40d68-0feb-5483-bebb-6103526a8bb7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 703, "end_ms": 731, "text": "ə"}}
+  - {"id": "70db3229-f93f-5558-ad41-61d507450727", "class_id": "sound", "kind": "segment", "data": {"start_ms": 731, "end_ms": 779, "text": "l"}}
+  - {"id": "7b4e21ca-fe7d-51cf-9b5d-1996bd064225", "class_id": "sound", "kind": "segment", "data": {"start_ms": 779, "end_ms": 826, "text": "l"}}
+  - {"id": "ac594364-1516-5361-8ace-65818a2c8ecd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 826, "end_ms": 884, "text": "ʊ"}}
+  - {"id": "8ba0ff45-420e-542f-ab5d-ab916fec0fb1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 884, "end_ms": 924, "text": "k"}}
+  - {"id": "cbdcb67b-7014-55ce-8b51-cc02fb717cbc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 924, "end_ms": 994, "text": "t"}}
+  - {"id": "a60b0b41-7dc2-5181-8459-f899bd35d302", "class_id": "sound", "kind": "segment", "data": {"start_ms": 994, "end_ms": 1038, "text": "ə"}}
+  - {"id": "e454bf54-e6f5-5d8c-bdf3-4a690b3b9bc8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1038, "end_ms": 1126, "text": "ɡ"}}
+  - {"id": "4903f30f-4262-5214-a6e3-8e4d6d2c7781", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1126, "end_ms": 1308, "text": "ɛ"}}
+  - {"id": "d63eb05d-94c4-5df7-98c5-91acdef0355d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1308, "end_ms": 1353, "text": "n"}}
+  - {"id": "49bd6477-c596-5f79-8d78-45c2a2a8e336", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1353, "end_ms": 1407, "text": "æ"}}
+  - {"id": "da40b478-388b-5b92-a820-1c643cc893d6", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1407, "end_ms": 1447, "text": "t"}}
+  - {"id": "0dca7c85-4f23-5395-b054-e4581cd94b5c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1447, "end_ms": 1511, "text": "ð"}}
+  - {"id": "f3a4ff72-e912-5ef5-8395-7fd2af6602f0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1511, "end_ms": 1550, "text": "ə"}}
+  - {"id": "46e07517-08cf-5a6f-9388-85362092bfc3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1550, "end_ms": 1673, "text": "f"}}
+  - {"id": "17ef34a0-80fc-500b-8991-9d9e7b501ee9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1673, "end_ms": 1765, "text": "ɝ"}}
+  - {"id": "c4844ed8-3ef3-5022-b319-8951579c2460", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1765, "end_ms": 1885, "text": "s"}}
+  - {"id": "cb66a0b6-2dc7-5599-9b52-9b9d28aac96b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1885, "end_ms": 1942, "text": "t"}}
+  - {"id": "a1be50a4-3089-562c-b7aa-8da8ec85042d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1942, "end_ms": 1985, "text": "w"}}
+  - {"id": "9669f0d7-7144-5718-8646-13a85eb42ec1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1985, "end_ms": 2057, "text": "ɝ"}}
+  - {"id": "fde946d9-3155-58e4-bf2c-6a2c879bcbb4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2057, "end_ms": 2094, "text": "d"}}
+  - {"id": "7ab0e524-f41e-5b28-9391-855fa6825b31", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2094, "end_ms": 2172, "text": "z"}}
+  - {"id": "74b1874f-9c49-5281-bd88-08a1241e3487", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2172, "end_ms": 2206, "text": "ɪ"}}
+  - {"id": "18a14418-dda1-5149-963a-d68a2a85a3e5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2206, "end_ms": 2243, "text": "n"}}
+  - {"id": "f4438f20-45cb-5c40-9879-79e2f92a1801", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2243, "end_ms": 2280, "text": "n"}}
+  - {"id": "a275ff8c-d55b-57a1-99f3-3d46ad1e9108", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2280, "end_ms": 2305, "text": "ə"}}
+  - {"id": "5f3edc5b-08c0-5db0-9118-8bd365108e61", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2305, "end_ms": 2446, "text": "p"}}
+  - {"id": "77cc754f-ed28-5062-98cc-7e083f96b7fe", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2446, "end_ms": 2527, "text": "ɛ"}}
+  - {"id": "877595b5-9d52-57fe-8d25-070313b35f3a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2527, "end_ms": 2621, "text": "ɚ"}}
+  - {"id": "27bd0517-db86-55de-96aa-c4d53274175e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2621, "end_ms": 2682, "text": "ɡ"}}
+  - {"id": "fe5d6d80-758e-5fb8-a8fa-9693c642e369", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2682, "end_ms": 2732, "text": "ɹ"}}
+  - {"id": "029f7fb7-8eb8-5c95-9d6e-db3aa546c461", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2732, "end_ms": 2866, "text": "æ"}}
+  - {"id": "eecda1ae-7341-5a41-a3a5-af687b6de7c2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2866, "end_ms": 3045, "text": "f"}}
+  - {"id": "825fbcb5-67d7-5cc1-aef9-2dca3613854e", "class_id": "usable", "kind": "answer", "data": {"value": true}}
+  suggestions:
+  - {"id": "a0742d57-b99f-50dd-95b0-76d77a8af5fd", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 390, "end_ms": 3110, "text": "randal looked again at the first words in the paragraph"}}
+  - {"id": "20b315b0-f039-5ddb-b85b-b96c6c2e152c", "class_id": "word", "kind": "segment", "data": {"start_ms": 390, "end_ms": 760, "text": "randal"}}
+  - {"id": "6c7c10fa-0f2f-5d6c-91fb-bfc06eabefaf", "class_id": "word", "kind": "segment", "data": {"start_ms": 760, "end_ms": 990, "text": "looked"}}
+  - {"id": "3eeddbde-65be-5f88-8432-b1b99b4efd61", "class_id": "word", "kind": "segment", "data": {"start_ms": 990, "end_ms": 1360, "text": "again"}}
+  - {"id": "e1215525-c7f4-5031-9901-8350ce8c579c", "class_id": "word", "kind": "segment", "data": {"start_ms": 1360, "end_ms": 1460, "text": "at"}}
+  - {"id": "54a8e348-60b5-5bb8-91ed-632bc17410e6", "class_id": "word", "kind": "segment", "data": {"start_ms": 1460, "end_ms": 1550, "text": "the"}}
+  - {"id": "d6e9dc80-59c3-57aa-a57c-28aa8e99121f", "class_id": "word", "kind": "segment", "data": {"start_ms": 1550, "end_ms": 1930, "text": "first"}}
+  - {"id": "a60cdf75-3ee7-5e6e-bc44-f139c1168a2b", "class_id": "word", "kind": "segment", "data": {"start_ms": 1930, "end_ms": 2160, "text": "words"}}
+  - {"id": "1f6acf7c-4b43-520d-876a-225cd4ac855c", "class_id": "word", "kind": "segment", "data": {"start_ms": 2160, "end_ms": 2250, "text": "in"}}
+  - {"id": "056635dd-13ff-5c4e-973c-44f9778ea251", "class_id": "word", "kind": "segment", "data": {"start_ms": 2250, "end_ms": 2310, "text": "the"}}
+  - {"id": "97ee8962-f380-508d-89de-abf4b3004d62", "class_id": "word", "kind": "segment", "data": {"start_ms": 2310, "end_ms": 3110, "text": "paragraph"}}
+  - {"id": "2afb614c-ec3b-53c3-b0c6-151fdb14c5a3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 390, "end_ms": 540, "text": "ɹ"}}
+  - {"id": "11cd1665-d2e3-5e56-932a-bab95415312b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 540, "end_ms": 610, "text": "æ"}}
+  - {"id": "b3e52c85-f0d1-5c44-b7b0-80462c226d2b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 610, "end_ms": 650, "text": "n"}}
+  - {"id": "dd840a74-adae-5854-a84e-2951726966e0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 650, "end_ms": 690, "text": "d"}}
+  - {"id": "09c40d68-0feb-5483-bebb-6103526a8bb7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 690, "end_ms": 730, "text": "ə"}}
+  - {"id": "70db3229-f93f-5558-ad41-61d507450727", "class_id": "sound", "kind": "segment", "data": {"start_ms": 730, "end_ms": 760, "text": "l"}}
+  - {"id": "7b4e21ca-fe7d-51cf-9b5d-1996bd064225", "class_id": "sound", "kind": "segment", "data": {"start_ms": 760, "end_ms": 830, "text": "l"}}
+  - {"id": "ac594364-1516-5361-8ace-65818a2c8ecd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 830, "end_ms": 890, "text": "ʊ"}}
+  - {"id": "8ba0ff45-420e-542f-ab5d-ab916fec0fb1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 890, "end_ms": 930, "text": "k"}}
+  - {"id": "cbdcb67b-7014-55ce-8b51-cc02fb717cbc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 930, "end_ms": 990, "text": "t"}}
+  - {"id": "a60b0b41-7dc2-5181-8459-f899bd35d302", "class_id": "sound", "kind": "segment", "data": {"start_ms": 990, "end_ms": 1040, "text": "ə"}}
+  - {"id": "e454bf54-e6f5-5d8c-bdf3-4a690b3b9bc8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1040, "end_ms": 1150, "text": "ɡ"}}
+  - {"id": "4903f30f-4262-5214-a6e3-8e4d6d2c7781", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1150, "end_ms": 1300, "text": "ɛ"}}
+  - {"id": "d63eb05d-94c4-5df7-98c5-91acdef0355d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1300, "end_ms": 1360, "text": "n"}}
+  - {"id": "49bd6477-c596-5f79-8d78-45c2a2a8e336", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1360, "end_ms": 1400, "text": "æ"}}
+  - {"id": "da40b478-388b-5b92-a820-1c643cc893d6", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1400, "end_ms": 1460, "text": "t"}}
+  - {"id": "0dca7c85-4f23-5395-b054-e4581cd94b5c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1460, "end_ms": 1510, "text": "ð"}}
+  - {"id": "f3a4ff72-e912-5ef5-8395-7fd2af6602f0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1510, "end_ms": 1550, "text": "ʌ"}}
+  - {"id": "46e07517-08cf-5a6f-9388-85362092bfc3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1550, "end_ms": 1690, "text": "f"}}
+  - {"id": "17ef34a0-80fc-500b-8991-9d9e7b501ee9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1690, "end_ms": 1770, "text": "ɝ"}}
+  - {"id": "c4844ed8-3ef3-5022-b319-8951579c2460", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1770, "end_ms": 1820, "text": "s"}}
+  - {"id": "cb66a0b6-2dc7-5599-9b52-9b9d28aac96b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1820, "end_ms": 1930, "text": "t"}}
+  - {"id": "a1be50a4-3089-562c-b7aa-8da8ec85042d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1930, "end_ms": 1990, "text": "w"}}
+  - {"id": "9669f0d7-7144-5718-8646-13a85eb42ec1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1990, "end_ms": 2050, "text": "ɝ"}}
+  - {"id": "fde946d9-3155-58e4-bf2c-6a2c879bcbb4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2050, "end_ms": 2100, "text": "d"}}
+  - {"id": "7ab0e524-f41e-5b28-9391-855fa6825b31", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2100, "end_ms": 2160, "text": "z"}}
+  - {"id": "74b1874f-9c49-5281-bd88-08a1241e3487", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2160, "end_ms": 2200, "text": "ɪ"}}
+  - {"id": "18a14418-dda1-5149-963a-d68a2a85a3e5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2200, "end_ms": 2250, "text": "n"}}
+  - {"id": "f4438f20-45cb-5c40-9879-79e2f92a1801", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2250, "end_ms": 2280, "text": "ð"}}
+  - {"id": "a275ff8c-d55b-57a1-99f3-3d46ad1e9108", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2280, "end_ms": 2310, "text": "ʌ"}}
+  - {"id": "5f3edc5b-08c0-5db0-9118-8bd365108e61", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2310, "end_ms": 2440, "text": "p"}}
+  - {"id": "77cc754f-ed28-5062-98cc-7e083f96b7fe", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2440, "end_ms": 2510, "text": "ɛ"}}
+  - {"id": "877595b5-9d52-57fe-8d25-070313b35f3a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2510, "end_ms": 2580, "text": "ɹ"}}
+  - {"id": "61ded038-72aa-547f-adbb-742352a1c8eb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2580, "end_ms": 2620, "text": "ə"}}
+  - {"id": "27bd0517-db86-55de-96aa-c4d53274175e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2620, "end_ms": 2670, "text": "ɡ"}}
+  - {"id": "fe5d6d80-758e-5fb8-a8fa-9693c642e369", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2670, "end_ms": 2730, "text": "ɹ"}}
+  - {"id": "029f7fb7-8eb8-5c95-9d6e-db3aa546c461", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2730, "end_ms": 2850, "text": "æ"}}
+  - {"id": "eecda1ae-7341-5a41-a3a5-af687b6de7c2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2850, "end_ms": 3110, "text": "f"}}
+- key: matter-very-much.flac
+  file: matter-very-much.flac
+  metadata: {"language": "English"}
+  source:
+    page: "https://www.openslr.org/12/"
+    author: "Peter Eastman (reader), LibriSpeech by Vassil Panayotov and others"
+    license: "CC-BY-4.0"
+    changes: "Nothing. It is 174-84280-0011, from “The Passionate Friends”. The suggestions are its alignment by Loren Lugosch and others, CC BY 4.0, https://zenodo.org/records/2619474, with the signs of the IPA for those of ARPABET. The labels are ours."
+  gold: true
+  labels:
+  - {"id": "5a1a632b-7a10-5a2e-a9d9-b90b720c1250", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 433, "end_ms": 3022, "text": "But now it doesn't seem to matter very much."}}
+  - {"id": "1318cf41-68b9-5261-a949-41f59e4deae6", "class_id": "word", "kind": "segment", "data": {"start_ms": 433, "end_ms": 620, "text": "but"}}
+  - {"id": "c7c5b592-7c51-5174-9d74-5dfcc1d19264", "class_id": "word", "kind": "segment", "data": {"start_ms": 620, "end_ms": 985, "text": "now"}}
+  - {"id": "1393bd23-62d7-511a-ba91-8d57f2beb353", "class_id": "word", "kind": "segment", "data": {"start_ms": 985, "end_ms": 1110, "text": "it"}}
+  - {"id": "869154ec-746b-5c17-a67d-7a5305a69606", "class_id": "word", "kind": "segment", "data": {"start_ms": 1110, "end_ms": 1472, "text": "doesn't"}}
+  - {"id": "6b917389-a8f0-502e-b898-0b9acd1def72", "class_id": "word", "kind": "segment", "data": {"start_ms": 1472, "end_ms": 1866, "text": "seem"}}
+  - {"id": "b6371ac2-576b-5d88-8c53-01df1406d95b", "class_id": "word", "kind": "segment", "data": {"start_ms": 1866, "end_ms": 1968, "text": "to"}}
+  - {"id": "05216c8b-0bce-54a5-9cf5-f96122560491", "class_id": "word", "kind": "segment", "data": {"start_ms": 1968, "end_ms": 2366, "text": "matter"}}
+  - {"id": "5d987903-8093-5e52-bffa-07dfadb1a0fa", "class_id": "word", "kind": "segment", "data": {"start_ms": 2366, "end_ms": 2657, "text": "very"}}
+  - {"id": "4d6af9f7-a656-596f-a050-c256a9501b3a", "class_id": "word", "kind": "segment", "data": {"start_ms": 2657, "end_ms": 3022, "text": "much"}}
+  - {"id": "41f2f139-9f32-5ad1-899c-7aa5b02d22b9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 433, "end_ms": 443, "text": "b"}}
+  - {"id": "ea1b4b6b-6dd3-5109-a964-8af43a361171", "class_id": "sound", "kind": "segment", "data": {"start_ms": 443, "end_ms": 490, "text": "ʌ"}}
+  - {"id": "7d573bc2-3e4b-527f-a8bc-ff63be6fb84f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 490, "end_ms": 620, "text": "t"}}
+  - {"id": "52659452-130b-5f50-a64a-c99910e650a5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 620, "end_ms": 668, "text": "n"}}
+  - {"id": "34a5b846-2e96-5426-b2d3-477c68e73c02", "class_id": "sound", "kind": "segment", "data": {"start_ms": 668, "end_ms": 985, "text": "aʊ"}}
+  - {"id": "0ae0d5e0-e546-5958-a586-6b3eeb2d6b38", "class_id": "sound", "kind": "segment", "data": {"start_ms": 985, "end_ms": 1050, "text": "ɪ"}}
+  - {"id": "a814a2ba-92d8-51a9-b242-d12280a08308", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1050, "end_ms": 1110, "text": "t"}}
+  - {"id": "88715e47-7bc2-52d6-be0e-b9a808547965", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1110, "end_ms": 1182, "text": "d"}}
+  - {"id": "408501be-7cf8-53cb-97e6-a3c3a0702b39", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1182, "end_ms": 1281, "text": "ʌ"}}
+  - {"id": "8eabe7d1-8def-5919-b5f0-a977db14f16e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1281, "end_ms": 1358, "text": "z"}}
+  - {"id": "2fe696f1-1a16-5e94-9716-fb4fbe48e2cb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1358, "end_ms": 1472, "text": "n̩"}}
+  - {"id": "f28c5755-cece-5778-ab28-2924928bfbc7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1472, "end_ms": 1652, "text": "s"}}
+  - {"id": "1d836de0-a6f1-508b-a959-aac11b055208", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1652, "end_ms": 1762, "text": "i"}}
+  - {"id": "f3c53b79-af28-5d4a-9d76-f0a3a9a5cc4f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1762, "end_ms": 1866, "text": "m"}}
+  - {"id": "55a47429-6022-5f43-9f25-05092d40c2e2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1866, "end_ms": 1931, "text": "t"}}
+  - {"id": "8f7a61a4-5a20-5d44-a8d5-159ee7c5d9ac", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1931, "end_ms": 1968, "text": "ə"}}
+  - {"id": "30ba5524-51f2-563f-930c-ce3a23b8b1ff", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1968, "end_ms": 2070, "text": "m"}}
+  - {"id": "2ef14b05-4072-5a15-9273-f38e4f9ca77f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2070, "end_ms": 2220, "text": "æ"}}
+  - {"id": "c8799a80-d83e-5e79-9ce0-d92ca5bda319", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2220, "end_ms": 2262, "text": "ɾ"}}
+  - {"id": "7eaa1309-9c62-5eb9-ac4d-98ecb42d6ce9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2262, "end_ms": 2366, "text": "ɚ"}}
+  - {"id": "f4e831cc-19f4-5525-9f60-1f10eb6db973", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2366, "end_ms": 2430, "text": "v"}}
+  - {"id": "51fd1a4d-bd20-5bdb-9c3b-d7f01953475c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2430, "end_ms": 2487, "text": "ɛ"}}
+  - {"id": "fd8f007b-8826-57df-9cda-f79a4ebf3478", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2487, "end_ms": 2575, "text": "ɹ"}}
+  - {"id": "a7d79b54-37c2-5a35-b84d-23d3221403f2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2575, "end_ms": 2657, "text": "i"}}
+  - {"id": "44935476-fe80-54db-be8d-1cca0714482e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2657, "end_ms": 2700, "text": "m"}}
+  - {"id": "2a23a487-5793-52c1-8ebf-e151c0a3ca0a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2700, "end_ms": 2835, "text": "ʌ"}}
+  - {"id": "73e34df7-d723-5ac5-88a5-93a9e70e1d50", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2835, "end_ms": 3022, "text": "t͡ʃ"}}
+  - {"id": "696a827b-8afb-5679-be89-677a4648516f", "class_id": "usable", "kind": "answer", "data": {"value": true}}
+  suggestions:
+  - {"id": "5a1a632b-7a10-5a2e-a9d9-b90b720c1250", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 380, "end_ms": 3090, "text": "but now it doesn't seem to matter very much"}}
+  - {"id": "1318cf41-68b9-5261-a949-41f59e4deae6", "class_id": "word", "kind": "segment", "data": {"start_ms": 380, "end_ms": 620, "text": "but"}}
+  - {"id": "c7c5b592-7c51-5174-9d74-5dfcc1d19264", "class_id": "word", "kind": "segment", "data": {"start_ms": 620, "end_ms": 1000, "text": "now"}}
+  - {"id": "1393bd23-62d7-511a-ba91-8d57f2beb353", "class_id": "word", "kind": "segment", "data": {"start_ms": 1000, "end_ms": 1140, "text": "it"}}
+  - {"id": "869154ec-746b-5c17-a67d-7a5305a69606", "class_id": "word", "kind": "segment", "data": {"start_ms": 1140, "end_ms": 1480, "text": "doesn't"}}
+  - {"id": "6b917389-a8f0-502e-b898-0b9acd1def72", "class_id": "word", "kind": "segment", "data": {"start_ms": 1480, "end_ms": 1870, "text": "seem"}}
+  - {"id": "b6371ac2-576b-5d88-8c53-01df1406d95b", "class_id": "word", "kind": "segment", "data": {"start_ms": 1870, "end_ms": 1980, "text": "to"}}
+  - {"id": "05216c8b-0bce-54a5-9cf5-f96122560491", "class_id": "word", "kind": "segment", "data": {"start_ms": 1980, "end_ms": 2370, "text": "matter"}}
+  - {"id": "5d987903-8093-5e52-bffa-07dfadb1a0fa", "class_id": "word", "kind": "segment", "data": {"start_ms": 2370, "end_ms": 2660, "text": "very"}}
+  - {"id": "4d6af9f7-a656-596f-a050-c256a9501b3a", "class_id": "word", "kind": "segment", "data": {"start_ms": 2660, "end_ms": 3090, "text": "much"}}
+  - {"id": "04cf1eed-605b-5fb9-bf06-1d1f0cd97485", "class_id": "sound", "kind": "segment", "data": {"start_ms": 380, "end_ms": 430, "text": "b"}}
+  - {"id": "ea1b4b6b-6dd3-5109-a964-8af43a361171", "class_id": "sound", "kind": "segment", "data": {"start_ms": 430, "end_ms": 490, "text": "ʌ"}}
+  - {"id": "7d573bc2-3e4b-527f-a8bc-ff63be6fb84f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 490, "end_ms": 620, "text": "t"}}
+  - {"id": "52659452-130b-5f50-a64a-c99910e650a5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 620, "end_ms": 690, "text": "n"}}
+  - {"id": "34a5b846-2e96-5426-b2d3-477c68e73c02", "class_id": "sound", "kind": "segment", "data": {"start_ms": 690, "end_ms": 1000, "text": "aʊ"}}
+  - {"id": "0ae0d5e0-e546-5958-a586-6b3eeb2d6b38", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1000, "end_ms": 1050, "text": "ɪ"}}
+  - {"id": "a814a2ba-92d8-51a9-b242-d12280a08308", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1050, "end_ms": 1140, "text": "t"}}
+  - {"id": "88715e47-7bc2-52d6-be0e-b9a808547965", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1140, "end_ms": 1210, "text": "d"}}
+  - {"id": "408501be-7cf8-53cb-97e6-a3c3a0702b39", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1210, "end_ms": 1280, "text": "ʌ"}}
+  - {"id": "8eabe7d1-8def-5919-b5f0-a977db14f16e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1280, "end_ms": 1360, "text": "z"}}
+  - {"id": "2fe696f1-1a16-5e94-9716-fb4fbe48e2cb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1360, "end_ms": 1410, "text": "ə"}}
+  - {"id": "336b362a-3998-5237-b1b8-065daadf5f27", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1410, "end_ms": 1480, "text": "n"}}
+  - {"id": "f28c5755-cece-5778-ab28-2924928bfbc7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1480, "end_ms": 1670, "text": "s"}}
+  - {"id": "1d836de0-a6f1-508b-a959-aac11b055208", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1670, "end_ms": 1770, "text": "i"}}
+  - {"id": "f3c53b79-af28-5d4a-9d76-f0a3a9a5cc4f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1770, "end_ms": 1870, "text": "m"}}
+  - {"id": "55a47429-6022-5f43-9f25-05092d40c2e2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1870, "end_ms": 1930, "text": "t"}}
+  - {"id": "8f7a61a4-5a20-5d44-a8d5-159ee7c5d9ac", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1930, "end_ms": 1980, "text": "ə"}}
+  - {"id": "30ba5524-51f2-563f-930c-ce3a23b8b1ff", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1980, "end_ms": 2080, "text": "m"}}
+  - {"id": "2ef14b05-4072-5a15-9273-f38e4f9ca77f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2080, "end_ms": 2220, "text": "æ"}}
+  - {"id": "c8799a80-d83e-5e79-9ce0-d92ca5bda319", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2220, "end_ms": 2280, "text": "t"}}
+  - {"id": "7eaa1309-9c62-5eb9-ac4d-98ecb42d6ce9", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2280, "end_ms": 2370, "text": "ɚ"}}
+  - {"id": "f4e831cc-19f4-5525-9f60-1f10eb6db973", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2370, "end_ms": 2430, "text": "v"}}
+  - {"id": "51fd1a4d-bd20-5bdb-9c3b-d7f01953475c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2430, "end_ms": 2480, "text": "ɛ"}}
+  - {"id": "fd8f007b-8826-57df-9cda-f79a4ebf3478", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2480, "end_ms": 2590, "text": "ɹ"}}
+  - {"id": "a7d79b54-37c2-5a35-b84d-23d3221403f2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2590, "end_ms": 2660, "text": "i"}}
+  - {"id": "44935476-fe80-54db-be8d-1cca0714482e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2660, "end_ms": 2710, "text": "m"}}
+  - {"id": "2a23a487-5793-52c1-8ebf-e151c0a3ca0a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2710, "end_ms": 2840, "text": "ʌ"}}
+  - {"id": "73e34df7-d723-5ac5-88a5-93a9e70e1d50", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2840, "end_ms": 3090, "text": "t͡ʃ"}}
+- key: pressed-his-hand.flac
+  file: pressed-his-hand.flac
+  metadata: {"language": "English"}
+  source:
+    page: "https://www.openslr.org/12/"
+    author: "E. Tavano (reader), LibriSpeech by Vassil Panayotov and others"
+    license: "CC-BY-4.0"
+    changes: "Nothing. It is 1462-170142-0026, from “Alexander’s Bridge”. The suggestions are its alignment by Loren Lugosch and others, CC BY 4.0, https://zenodo.org/records/2619474, with the signs of the IPA for those of ARPABET. The labels are ours."
+  labels:
+  - {"id": "352cbf2a-a73a-5c5d-84d0-febf7f0d419e", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 464, "end_ms": 2582, "text": "She pressed his hand gently in gratitude."}}
+  - {"id": "aff574b5-eec8-5e62-a928-ffa39cd28fa6", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 3030, "end_ms": 4488, "text": "Weren't you happy then, at all?"}}
+  - {"id": "73400403-0995-5509-b159-86bbd4f9f563", "class_id": "word", "kind": "segment", "data": {"start_ms": 464, "end_ms": 606, "text": "she"}}
+  - {"id": "ce88251b-8553-50cd-8fa5-4704ee57b630", "class_id": "word", "kind": "segment", "data": {"start_ms": 606, "end_ms": 945, "text": "pressed"}}
+  - {"id": "97a42c6f-06bc-5268-84bf-9666bb708a29", "class_id": "word", "kind": "segment", "data": {"start_ms": 945, "end_ms": 1098, "text": "his"}}
+  - {"id": "8a248e48-4ad7-5bdd-a53f-689b9e6c5237", "class_id": "word", "kind": "segment", "data": {"start_ms": 1098, "end_ms": 1381, "text": "hand"}}
+  - {"id": "03ab52de-b51e-57ab-ba5a-6431277cf095", "class_id": "word", "kind": "segment", "data": {"start_ms": 1381, "end_ms": 1822, "text": "gently"}}
+  - {"id": "8da313cf-e5f2-5d59-9976-1ac76990ca3c", "class_id": "word", "kind": "segment", "data": {"start_ms": 1822, "end_ms": 1942, "text": "in"}}
+  - {"id": "ec27560a-e364-51f7-b623-e78612660d2d", "class_id": "word", "kind": "segment", "data": {"start_ms": 1942, "end_ms": 2582, "text": "gratitude"}}
+  - {"id": "c0a9695f-8752-5cc7-ad9c-142f621411e3", "class_id": "word", "kind": "segment", "data": {"start_ms": 3030, "end_ms": 3297, "text": "weren't"}}
+  - {"id": "8705edb7-a246-5419-816d-bba73752d823", "class_id": "word", "kind": "segment", "data": {"start_ms": 3297, "end_ms": 3408, "text": "you"}}
+  - {"id": "d999010b-5ca2-5609-9ecd-410e5b398d83", "class_id": "word", "kind": "segment", "data": {"start_ms": 3408, "end_ms": 3727, "text": "happy"}}
+  - {"id": "f841c42e-cd7f-5115-b12d-8bd1f1ba113c", "class_id": "word", "kind": "segment", "data": {"start_ms": 3727, "end_ms": 4040, "text": "then"}}
+  - {"id": "10963a15-3225-50aa-a97e-b294bb0fdcf0", "class_id": "word", "kind": "segment", "data": {"start_ms": 4092, "end_ms": 4184, "text": "at"}}
+  - {"id": "ffd3fcac-0c33-53bf-9034-268b400b384d", "class_id": "word", "kind": "segment", "data": {"start_ms": 4184, "end_ms": 4488, "text": "all"}}
+  - {"id": "d29ece4c-3cc8-514f-b74d-ea7fce7ced59", "class_id": "sound", "kind": "segment", "data": {"start_ms": 464, "end_ms": 567, "text": "ʃ"}}
+  - {"id": "b1bbc6fd-115d-5061-9e98-b8f003c57078", "class_id": "sound", "kind": "segment", "data": {"start_ms": 567, "end_ms": 606, "text": "i"}}
+  - {"id": "8e5e284a-a367-5341-a7c3-64b6884f0bb7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 606, "end_ms": 690, "text": "p"}}
+  - {"id": "453ca977-6478-53bc-a913-d18d1940e3b7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 690, "end_ms": 737, "text": "ɹ"}}
+  - {"id": "4e41280a-ad5d-5578-8602-7a3244065037", "class_id": "sound", "kind": "segment", "data": {"start_ms": 737, "end_ms": 833, "text": "ɛ"}}
+  - {"id": "36ecc114-6336-5656-a3a2-b87de9d43410", "class_id": "sound", "kind": "segment", "data": {"start_ms": 833, "end_ms": 905, "text": "s"}}
+  - {"id": "3d9fca81-9286-52a8-a0ed-8960dc2ec267", "class_id": "sound", "kind": "segment", "data": {"start_ms": 905, "end_ms": 945, "text": "t"}}
+  - {"id": "9536a621-0704-5014-b841-e4b801f82b45", "class_id": "sound", "kind": "segment", "data": {"start_ms": 945, "end_ms": 977, "text": "h"}}
+  - {"id": "1dd87da9-7938-543f-8802-603ba2c683ca", "class_id": "sound", "kind": "segment", "data": {"start_ms": 977, "end_ms": 1036, "text": "ɪ"}}
+  - {"id": "870dc593-4d31-510c-9835-19a8a98a4cd0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1036, "end_ms": 1098, "text": "z"}}
+  - {"id": "7f496f07-1099-513d-be53-5ef4466b22b4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1098, "end_ms": 1163, "text": "h"}}
+  - {"id": "281b9564-90f4-50c4-b39b-80d8a76d1713", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1163, "end_ms": 1300, "text": "æ"}}
+  - {"id": "ad61a09e-15cb-5e5d-90ea-a4e9765bbc8f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1300, "end_ms": 1342, "text": "n"}}
+  - {"id": "305e55c6-99fe-50d5-a543-1a1c71cafc77", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1342, "end_ms": 1381, "text": "d"}}
+  - {"id": "3b630129-fe47-532b-b014-323f38e526fa", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1381, "end_ms": 1459, "text": "d͡ʒ"}}
+  - {"id": "6592543d-3ce6-58b4-b7a4-a52d571b41aa", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1459, "end_ms": 1564, "text": "ɛ"}}
+  - {"id": "02e6a6c3-d377-5fea-a4e2-846f2377c150", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1564, "end_ms": 1605, "text": "n"}}
+  - {"id": "1d301f54-70bf-508f-8ff8-0f0ccceb6288", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1605, "end_ms": 1672, "text": "l"}}
+  - {"id": "5603e98b-4fae-5020-ae29-90ace5dd3018", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1672, "end_ms": 1822, "text": "i"}}
+  - {"id": "cb5cf86c-91e3-5d79-90be-2df5875a9bae", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1822, "end_ms": 1859, "text": "ɪ"}}
+  - {"id": "d69807b5-df74-5a67-9d56-ab313a434d2a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1859, "end_ms": 1942, "text": "n"}}
+  - {"id": "2f0159aa-1c53-5bf8-ae94-f4c7d28dcbcb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1942, "end_ms": 1985, "text": "ɡ"}}
+  - {"id": "4c04d39e-7191-589d-ab2b-9f4ec6bef94b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1985, "end_ms": 2033, "text": "ɹ"}}
+  - {"id": "e8ac65ba-333b-5157-950b-7b0ff27f6c6a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2033, "end_ms": 2136, "text": "æ"}}
+  - {"id": "c8a510df-02cf-5d64-9154-63b98c9eddc7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2136, "end_ms": 2185, "text": "ɾ"}}
+  - {"id": "67fe2f9e-0c66-546e-9336-4078a6284600", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2185, "end_ms": 2262, "text": "ɪ"}}
+  - {"id": "0a811955-8746-5ce8-8ef7-5fcf8bbc232c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2262, "end_ms": 2364, "text": "t"}}
+  - {"id": "1f15c68c-c139-5bd3-badb-844afeef31ce", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2364, "end_ms": 2512, "text": "u"}}
+  - {"id": "89ca74d5-c1da-596f-bf95-1bb51d336669", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2512, "end_ms": 2582, "text": "d"}}
+  - {"id": "3eaf40e8-bd16-59f4-98c6-0ed00ee3ec6e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3030, "end_ms": 3095, "text": "w"}}
+  - {"id": "a7a24760-b0be-5515-a9bd-e80330614fe5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3095, "end_ms": 3176, "text": "ɝ"}}
+  - {"id": "415c91a3-d492-5149-acb2-8227bf5c621a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3176, "end_ms": 3222, "text": "n"}}
+  - {"id": "fb1f24d6-b3f1-5a3f-af79-7ba3c00097e8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3222, "end_ms": 3297, "text": "t"}}
+  - {"id": "2cc489fa-b080-5e0c-be34-8ec794e0dc5e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3297, "end_ms": 3345, "text": "j"}}
+  - {"id": "7bf45ecd-de6e-5657-9ee5-3c608a5adab0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3345, "end_ms": 3408, "text": "u"}}
+  - {"id": "26150e85-a14e-5b05-86d7-33f91bd34be1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3408, "end_ms": 3467, "text": "ɦ"}}
+  - {"id": "2843b63d-4709-518d-b54d-c6ba1d3c41c3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3467, "end_ms": 3569, "text": "æ"}}
+  - {"id": "20912379-9738-5a14-a092-14da2a6b97b8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3569, "end_ms": 3645, "text": "p"}}
+  - {"id": "cb213947-94da-56ad-8823-eb0a3d2172df", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3645, "end_ms": 3727, "text": "i"}}
+  - {"id": "a13141b7-cb2a-5933-bc5e-123559c14672", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3727, "end_ms": 3788, "text": "ð"}}
+  - {"id": "f8ae9a37-b580-5316-8ea2-516b968ed357", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3788, "end_ms": 3922, "text": "ɛ"}}
+  - {"id": "6db091bf-1cc4-5f42-a93a-fc954892feb4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3922, "end_ms": 4040, "text": "n"}}
+  - {"id": "24232c4e-e850-57b0-8629-dea2b7a492a3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4092, "end_ms": 4157, "text": "æ"}}
+  - {"id": "afbf8863-6cb7-56e4-bd54-6d0ecaab9524", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4157, "end_ms": 4184, "text": "ɾ"}}
+  - {"id": "2c11b298-fd4f-58e1-a50c-11f9284e94c3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4184, "end_ms": 4352, "text": "ɔ"}}
+  - {"id": "80aa018c-e137-5bfd-8dd7-58b6677b9e86", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4352, "end_ms": 4488, "text": "l"}}
+  - {"id": "9fd62b57-ef55-5451-abda-e6852349a47d", "class_id": "usable", "kind": "answer", "data": {"value": true}}
+  suggestions:
+  - {"id": "352cbf2a-a73a-5c5d-84d0-febf7f0d419e", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 410, "end_ms": 4490, "text": "she pressed his hand gently in gratitude weren't you happy then at all"}}
+  - {"id": "73400403-0995-5509-b159-86bbd4f9f563", "class_id": "word", "kind": "segment", "data": {"start_ms": 410, "end_ms": 610, "text": "she"}}
+  - {"id": "ce88251b-8553-50cd-8fa5-4704ee57b630", "class_id": "word", "kind": "segment", "data": {"start_ms": 610, "end_ms": 940, "text": "pressed"}}
+  - {"id": "97a42c6f-06bc-5268-84bf-9666bb708a29", "class_id": "word", "kind": "segment", "data": {"start_ms": 940, "end_ms": 1080, "text": "his"}}
+  - {"id": "8a248e48-4ad7-5bdd-a53f-689b9e6c5237", "class_id": "word", "kind": "segment", "data": {"start_ms": 1080, "end_ms": 1410, "text": "hand"}}
+  - {"id": "03ab52de-b51e-57ab-ba5a-6431277cf095", "class_id": "word", "kind": "segment", "data": {"start_ms": 1410, "end_ms": 1820, "text": "gently"}}
+  - {"id": "8da313cf-e5f2-5d59-9976-1ac76990ca3c", "class_id": "word", "kind": "segment", "data": {"start_ms": 1820, "end_ms": 1940, "text": "in"}}
+  - {"id": "ec27560a-e364-51f7-b623-e78612660d2d", "class_id": "word", "kind": "segment", "data": {"start_ms": 1940, "end_ms": 2590, "text": "gratitude"}}
+  - {"id": "c0a9695f-8752-5cc7-ad9c-142f621411e3", "class_id": "word", "kind": "segment", "data": {"start_ms": 2980, "end_ms": 3280, "text": "weren't"}}
+  - {"id": "8705edb7-a246-5419-816d-bba73752d823", "class_id": "word", "kind": "segment", "data": {"start_ms": 3280, "end_ms": 3400, "text": "you"}}
+  - {"id": "d999010b-5ca2-5609-9ecd-410e5b398d83", "class_id": "word", "kind": "segment", "data": {"start_ms": 3400, "end_ms": 3730, "text": "happy"}}
+  - {"id": "f841c42e-cd7f-5115-b12d-8bd1f1ba113c", "class_id": "word", "kind": "segment", "data": {"start_ms": 3730, "end_ms": 4040, "text": "then"}}
+  - {"id": "10963a15-3225-50aa-a97e-b294bb0fdcf0", "class_id": "word", "kind": "segment", "data": {"start_ms": 4070, "end_ms": 4220, "text": "at"}}
+  - {"id": "ffd3fcac-0c33-53bf-9034-268b400b384d", "class_id": "word", "kind": "segment", "data": {"start_ms": 4220, "end_ms": 4490, "text": "all"}}
+  - {"id": "d29ece4c-3cc8-514f-b74d-ea7fce7ced59", "class_id": "sound", "kind": "segment", "data": {"start_ms": 410, "end_ms": 560, "text": "ʃ"}}
+  - {"id": "b1bbc6fd-115d-5061-9e98-b8f003c57078", "class_id": "sound", "kind": "segment", "data": {"start_ms": 560, "end_ms": 610, "text": "i"}}
+  - {"id": "8e5e284a-a367-5341-a7c3-64b6884f0bb7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 610, "end_ms": 710, "text": "p"}}
+  - {"id": "453ca977-6478-53bc-a913-d18d1940e3b7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 710, "end_ms": 760, "text": "ɹ"}}
+  - {"id": "4e41280a-ad5d-5578-8602-7a3244065037", "class_id": "sound", "kind": "segment", "data": {"start_ms": 760, "end_ms": 830, "text": "ɛ"}}
+  - {"id": "36ecc114-6336-5656-a3a2-b87de9d43410", "class_id": "sound", "kind": "segment", "data": {"start_ms": 830, "end_ms": 890, "text": "s"}}
+  - {"id": "3d9fca81-9286-52a8-a0ed-8960dc2ec267", "class_id": "sound", "kind": "segment", "data": {"start_ms": 890, "end_ms": 940, "text": "t"}}
+  - {"id": "9536a621-0704-5014-b841-e4b801f82b45", "class_id": "sound", "kind": "segment", "data": {"start_ms": 940, "end_ms": 990, "text": "h"}}
+  - {"id": "1dd87da9-7938-543f-8802-603ba2c683ca", "class_id": "sound", "kind": "segment", "data": {"start_ms": 990, "end_ms": 1030, "text": "ɪ"}}
+  - {"id": "870dc593-4d31-510c-9835-19a8a98a4cd0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1030, "end_ms": 1080, "text": "z"}}
+  - {"id": "7f496f07-1099-513d-be53-5ef4466b22b4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1080, "end_ms": 1170, "text": "h"}}
+  - {"id": "281b9564-90f4-50c4-b39b-80d8a76d1713", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1170, "end_ms": 1290, "text": "æ"}}
+  - {"id": "ad61a09e-15cb-5e5d-90ea-a4e9765bbc8f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1290, "end_ms": 1330, "text": "n"}}
+  - {"id": "305e55c6-99fe-50d5-a543-1a1c71cafc77", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1330, "end_ms": 1410, "text": "d"}}
+  - {"id": "3b630129-fe47-532b-b014-323f38e526fa", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1410, "end_ms": 1480, "text": "d͡ʒ"}}
+  - {"id": "6592543d-3ce6-58b4-b7a4-a52d571b41aa", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1480, "end_ms": 1560, "text": "ɛ"}}
+  - {"id": "02e6a6c3-d377-5fea-a4e2-846f2377c150", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1560, "end_ms": 1590, "text": "n"}}
+  - {"id": "1d301f54-70bf-508f-8ff8-0f0ccceb6288", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1590, "end_ms": 1630, "text": "t"}}
+  - {"id": "2239ae16-e9d5-5e01-a274-3d89e964f5db", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1630, "end_ms": 1680, "text": "l"}}
+  - {"id": "5603e98b-4fae-5020-ae29-90ace5dd3018", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1680, "end_ms": 1820, "text": "i"}}
+  - {"id": "cb5cf86c-91e3-5d79-90be-2df5875a9bae", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1820, "end_ms": 1860, "text": "ɪ"}}
+  - {"id": "d69807b5-df74-5a67-9d56-ab313a434d2a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1860, "end_ms": 1940, "text": "n"}}
+  - {"id": "2f0159aa-1c53-5bf8-ae94-f4c7d28dcbcb", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1940, "end_ms": 1990, "text": "ɡ"}}
+  - {"id": "4c04d39e-7191-589d-ab2b-9f4ec6bef94b", "class_id": "sound", "kind": "segment", "data": {"start_ms": 1990, "end_ms": 2030, "text": "ɹ"}}
+  - {"id": "e8ac65ba-333b-5157-950b-7b0ff27f6c6a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2030, "end_ms": 2130, "text": "æ"}}
+  - {"id": "c8a510df-02cf-5d64-9154-63b98c9eddc7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2130, "end_ms": 2180, "text": "t"}}
+  - {"id": "67fe2f9e-0c66-546e-9336-4078a6284600", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2180, "end_ms": 2260, "text": "ə"}}
+  - {"id": "0a811955-8746-5ce8-8ef7-5fcf8bbc232c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2260, "end_ms": 2370, "text": "t"}}
+  - {"id": "1f15c68c-c139-5bd3-badb-844afeef31ce", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2370, "end_ms": 2510, "text": "u"}}
+  - {"id": "89ca74d5-c1da-596f-bf95-1bb51d336669", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2510, "end_ms": 2590, "text": "d"}}
+  - {"id": "3eaf40e8-bd16-59f4-98c6-0ed00ee3ec6e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2980, "end_ms": 3100, "text": "w"}}
+  - {"id": "a7a24760-b0be-5515-a9bd-e80330614fe5", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3100, "end_ms": 3140, "text": "ɝ"}}
+  - {"id": "7ca7a531-ae5a-5b80-8091-548fef6928fc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3140, "end_ms": 3170, "text": "ə"}}
+  - {"id": "415c91a3-d492-5149-acb2-8227bf5c621a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3170, "end_ms": 3210, "text": "n"}}
+  - {"id": "fb1f24d6-b3f1-5a3f-af79-7ba3c00097e8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3210, "end_ms": 3280, "text": "t"}}
+  - {"id": "2cc489fa-b080-5e0c-be34-8ec794e0dc5e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3280, "end_ms": 3350, "text": "j"}}
+  - {"id": "7bf45ecd-de6e-5657-9ee5-3c608a5adab0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3350, "end_ms": 3400, "text": "u"}}
+  - {"id": "26150e85-a14e-5b05-86d7-33f91bd34be1", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3400, "end_ms": 3470, "text": "h"}}
+  - {"id": "2843b63d-4709-518d-b54d-c6ba1d3c41c3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3470, "end_ms": 3580, "text": "æ"}}
+  - {"id": "20912379-9738-5a14-a092-14da2a6b97b8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3580, "end_ms": 3630, "text": "p"}}
+  - {"id": "cb213947-94da-56ad-8823-eb0a3d2172df", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3630, "end_ms": 3730, "text": "i"}}
+  - {"id": "a13141b7-cb2a-5933-bc5e-123559c14672", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3730, "end_ms": 3790, "text": "ð"}}
+  - {"id": "f8ae9a37-b580-5316-8ea2-516b968ed357", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3790, "end_ms": 3920, "text": "ɛ"}}
+  - {"id": "6db091bf-1cc4-5f42-a93a-fc954892feb4", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3920, "end_ms": 4040, "text": "n"}}
+  - {"id": "24232c4e-e850-57b0-8629-dea2b7a492a3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4070, "end_ms": 4140, "text": "æ"}}
+  - {"id": "e274ae62-38ca-514a-acfd-c1eff98baaa0", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4140, "end_ms": 4220, "text": "t"}}
+  - {"id": "2c11b298-fd4f-58e1-a50c-11f9284e94c3", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4220, "end_ms": 4370, "text": "ɔ"}}
+  - {"id": "80aa018c-e137-5bfd-8dd7-58b6677b9e86", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4370, "end_ms": 4490, "text": "l"}}
+- key: rat-and-cat.flac
+  file: rat-and-cat.flac
+  metadata: {"language": "Vera’a"}
+  source:
+    page: "https://zenodo.org/records/14860737"
+    author: "Stefan Schnell, Multi-CAST Vera’a, version 2311"
+    license: "CC-BY-4.0"
+    changes: "Five seconds of the story “Cat and rat” (gabg, 2:47.8 to 2:52.9), made mono, louder and 16,000 samples a second. Text, glosses and translation are those of the corpus. The times and the sounds are ours."
+  gold: true
+  labels:
+  - {"id": "90eeba9e-da46-5de6-93bf-50f45d511730", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 163, "end_ms": 3368, "text": "gōsuwō gōsuwō nēm tek mēn e buskat"}, "attributes": {"translation": "Rat, Rat said to Cat:"}}
+  - {"id": "533acf62-e95a-5a40-81bd-7619e7e1cef6", "class_id": "sentence", "kind": "segment", "data": {"start_ms": 4064, "end_ms": 4960, "text": "bulsal non milin̄sal"}, "attributes": {"translation": "\"Friend, I am hungry.\""}}
+  - {"id": "733314b6-f584-5f4b-831f-7b77ac0d903c", "class_id": "word", "kind": "segment", "data": {"start_ms": 163, "end_ms": 628, "text": "gōsuwō"}, "attributes": {"gloss": "rat"}}
+  - {"id": "80c1ee12-36e1-57e0-bb05-c4e24333a5b9", "class_id": "word", "kind": "segment", "data": {"start_ms": 2095, "end_ms": 2405, "text": "gōsuwō"}, "attributes": {"gloss": "rat"}}
+  - {"id": "3e18b0c5-7c3b-5d86-b1ff-ebcbfe20a06a", "class_id": "word", "kind": "segment", "data": {"start_ms": 2405, "end_ms": 2548, "text": "nēm"}, "attributes": {"gloss": "DEM1=TAM1"}}
+  - {"id": "65702692-9001-5a0f-839d-17d8dd1049dc", "class_id": "word", "kind": "segment", "data": {"start_ms": 2548, "end_ms": 2832, "text": "tek"}, "attributes": {"gloss": "speak"}}
+  - {"id": "1ae0a345-2b52-573e-a21b-0a947495fe1f", "class_id": "word", "kind": "segment", "data": {"start_ms": 2832, "end_ms": 2926, "text": "mēn"}, "attributes": {"gloss": "DAT-CS"}}
+  - {"id": "09510e66-dffa-5edc-ab89-bd4288ae5504", "class_id": "word", "kind": "segment", "data": {"start_ms": 2926, "end_ms": 2975, "text": "e"}, "attributes": {"gloss": "PERS.ART"}}
+  - {"id": "40e8ef28-5a00-5ba2-9708-c5d8ca263cf8", "class_id": "word", "kind": "segment", "data": {"start_ms": 2975, "end_ms": 3368, "text": "buskat"}, "attributes": {"gloss": "cat"}}
+  - {"id": "80c9a61a-025d-5a59-b0d6-5db83dac3c80", "class_id": "word", "kind": "segment", "data": {"start_ms": 4064, "end_ms": 4368, "text": "bulsal"}, "attributes": {"gloss": "friend"}}
+  - {"id": "6494d12c-5f31-5f98-a6cb-c6b6bbc0dd6a", "class_id": "word", "kind": "segment", "data": {"start_ms": 4368, "end_ms": 4540, "text": "non"}, "attributes": {"gloss": "1SG=ART"}}
+  - {"id": "14ba9ac5-6780-5c92-9b45-7ace04b593fa", "class_id": "word", "kind": "segment", "data": {"start_ms": 4540, "end_ms": 4960, "text": "milin̄sal"}, "attributes": {"gloss": "hungry"}}
+  - {"id": "819dbb6d-7238-581d-b95b-4a359a12c1ca", "class_id": "sound", "kind": "segment", "data": {"start_ms": 163, "end_ms": 198, "text": "ɣ"}}
+  - {"id": "881b9bea-405b-5ea2-a3e0-b33642f304ee", "class_id": "sound", "kind": "segment", "data": {"start_ms": 198, "end_ms": 300, "text": "ʊ"}}
+  - {"id": "e4518626-4fd5-5f2f-baa5-a2dbb419fac2", "class_id": "sound", "kind": "segment", "data": {"start_ms": 300, "end_ms": 400, "text": "s"}}
+  - {"id": "1c33dc28-9e21-57c9-9d1a-5581c93979dc", "class_id": "sound", "kind": "segment", "data": {"start_ms": 400, "end_ms": 445, "text": "u"}}
+  - {"id": "4fa1cda0-65d2-5cef-a96f-d1777f13e49c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 445, "end_ms": 512, "text": "w"}}
+  - {"id": "748965ab-611c-5a4f-b62a-87299dfbc5b7", "class_id": "sound", "kind": "segment", "data": {"start_ms": 512, "end_ms": 628, "text": "ʊ"}}
+  - {"id": "d1572b4d-04ce-5005-a7ca-ffd3f0c1113d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2095, "end_ms": 2125, "text": "ɣ"}}
+  - {"id": "17fd1848-5642-5843-9e07-6e426d07c3be", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2125, "end_ms": 2200, "text": "ʊ"}}
+  - {"id": "7bd67511-cd31-5df0-8642-062695dbef24", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2200, "end_ms": 2280, "text": "s"}}
+  - {"id": "7f6adab6-75c4-56a0-9694-1de786871715", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2280, "end_ms": 2305, "text": "u"}}
+  - {"id": "9e1ab1da-428f-59f5-adfa-391105db6d47", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2305, "end_ms": 2343, "text": "w"}}
+  - {"id": "1b27fdc2-2b92-565c-90b5-de9a17083d07", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2343, "end_ms": 2405, "text": "ʊ"}}
+  - {"id": "d546297d-fe30-5f91-b6a6-e85393487850", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2405, "end_ms": 2457, "text": "n"}}
+  - {"id": "13a63ce3-ef8c-52fb-bbab-f2a42fd7a139", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2457, "end_ms": 2487, "text": "ɪ"}}
+  - {"id": "128880d7-d838-5edc-933f-8dcf2ec62f28", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2487, "end_ms": 2548, "text": "m"}}
+  - {"id": "40126fcf-13b2-50ec-b313-d8266ab6a85f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2548, "end_ms": 2617, "text": "t"}}
+  - {"id": "ed33cf32-2860-56f8-ab9d-126676b7cc3e", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2617, "end_ms": 2680, "text": "ɛ"}}
+  - {"id": "9b6fa4b1-8366-5d37-a15c-fcadeda69933", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2680, "end_ms": 2832, "text": "k"}}
+  - {"id": "39b96d99-d47b-54bd-a490-5d7c8d29d2cd", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2832, "end_ms": 2861, "text": "m"}}
+  - {"id": "4d51a1ca-935d-5bb1-8392-ae452c0ed204", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2861, "end_ms": 2888, "text": "ɪ"}}
+  - {"id": "9101821a-a554-5a82-a15a-010f6967bc26", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2888, "end_ms": 2926, "text": "n"}}
+  - {"id": "d8986d67-fccd-52d7-b40d-97ba2f38be71", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2926, "end_ms": 2975, "text": "ɛ"}}
+  - {"id": "a8b6ed05-1336-58b6-9605-8de48fcd1621", "class_id": "sound", "kind": "segment", "data": {"start_ms": 2975, "end_ms": 3060, "text": "ᵐb"}}
+  - {"id": "f71829bf-5ce0-5124-b30c-7c2d3f7a270f", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3060, "end_ms": 3100, "text": "u"}}
+  - {"id": "3aa53549-65a8-5975-8d60-672569942012", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3100, "end_ms": 3157, "text": "s"}}
+  - {"id": "ffeb682a-c8d5-5720-97e8-6ceb37914566", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3157, "end_ms": 3247, "text": "k"}}
+  - {"id": "562f9ea1-0f6d-553e-948a-37760266d69c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3247, "end_ms": 3318, "text": "a"}}
+  - {"id": "3fed477c-bc5e-5cdc-a437-6f1973594c8d", "class_id": "sound", "kind": "segment", "data": {"start_ms": 3318, "end_ms": 3368, "text": "t"}}
+  - {"id": "cd8656b0-80c0-5b4f-8172-d77a6b88953c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4064, "end_ms": 4090, "text": "ᵐb"}}
+  - {"id": "66d74140-0e68-5705-97a8-c23d004ebe6a", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4090, "end_ms": 4121, "text": "u"}}
+  - {"id": "7f03068f-ed8d-5dab-aa4e-a30c08a75b22", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4121, "end_ms": 4164, "text": "l"}}
+  - {"id": "b553847f-7934-5ef3-84c0-4d7a38db9770", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4164, "end_ms": 4237, "text": "s"}}
+  - {"id": "987d301e-a12b-5a00-9983-dcb277e5f271", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4237, "end_ms": 4328, "text": "a"}}
+  - {"id": "89004e19-edc8-522b-9c0d-dc95ddd3893c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4328, "end_ms": 4368, "text": "l"}}
+  - {"id": "2b223917-efc3-5450-847d-0405325aee85", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4368, "end_ms": 4435, "text": "n"}}
+  - {"id": "7fdad146-be9c-5546-9e1a-1d278bc876ce", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4435, "end_ms": 4498, "text": "ɔ"}}
+  - {"id": "cd69b5a6-6928-5f61-847d-efcb8c563714", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4498, "end_ms": 4540, "text": "n"}}
+  - {"id": "c972eeaa-c4aa-518b-b658-740d420b2396", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4540, "end_ms": 4588, "text": "m"}}
+  - {"id": "f6702e12-2344-5513-9d75-1379d6e13dec", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4588, "end_ms": 4612, "text": "i"}}
+  - {"id": "9e35fea4-93aa-5d46-b952-1a169dcac684", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4612, "end_ms": 4648, "text": "l"}}
+  - {"id": "f842cc8b-804f-5a06-a18b-edd71d7e043c", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4648, "end_ms": 4682, "text": "i"}}
+  - {"id": "15bc172f-f5b9-5e93-b941-c9c86785f7d8", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4682, "end_ms": 4737, "text": "ŋ"}}
+  - {"id": "5324cb9d-e067-5cf6-92c2-25c49437e107", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4737, "end_ms": 4810, "text": "s"}}
+  - {"id": "4ed7f930-77fe-500c-af90-ecaa0368b782", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4810, "end_ms": 4893, "text": "a"}}
+  - {"id": "cba97d47-8b92-5760-bcfe-8b917f8ae733", "class_id": "sound", "kind": "segment", "data": {"start_ms": 4893, "end_ms": 4960, "text": "l"}}
+  - {"id": "aa9b444e-e6ac-54cd-8d6c-a35d348585c2", "class_id": "usable", "kind": "answer", "data": {"value": true}}
