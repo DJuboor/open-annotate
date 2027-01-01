@@ -549,6 +549,9 @@ class Crossed:
         self._a: list[str | None] = []
         self._b: list[str | None] = []
 
+    def __len__(self) -> int:
+        return len(self._item)
+
     def add(
         self, item: int, pair: tuple[int, int], a: str | None, b: str | None, amount: float
     ) -> None:

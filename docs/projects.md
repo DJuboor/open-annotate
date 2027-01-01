@@ -197,16 +197,23 @@ asked. When all have submitted, the task gets an *agreement* from 0 to 100%:
 | Compared | Counts as |
 |---|---|
 | Boxes, outlines, masks | the area they share, for objects of the same class |
-| Text and sound | the part of the marked text or time they share |
-| Moments | half when they are 150 ms apart, 0% from 300 ms on |
+| Videos and scans | the area they share over all frames or slices. Of long videos some frames are looked at, with at least 20 of each object |
+| Text and sound | the part of the marked text or time they share. Texts that only touch share nothing |
+| Speech: who speaks, and what is written down | the time both gave to the same speaker, in however many turns, and for half of it the words |
+| Recordings in equal parts, such as sleep | the parts with the same class, of those that anybody labeled |
+| Moments | 100% up to 150 ms apart, 0% beyond |
+| Joints of a body | how close they are, and for half of it whether the same ones are hidden, when any are |
 | A label only one person made | 0% |
-| Attributes | half of the result of a label that has some |
+| Attributes | half of the result of a label that has some. Text read in a picture counts by the characters that are the same |
 | Choices, yes or no | 100% when equal, otherwise 0% |
 | Ratings and numbers | a part, when they are close |
 | Written answers | not compared, as nobody writes the same text twice |
 | Boxes in 3D | the space they share, and whether they face the same way |
 | Speakers, and other classes that only tell things apart | who belongs together. It does not matter who was called Speaker 1 |
 | Labels that are the same thing | every two that somebody joined count as one pair |
+
+In speech, capital letters, punctuation and marks such as `[laughter]` are no difference. Chinese,
+Japanese, Thai and other scripts without spaces are compared by character.
 
 When an item has both labels and answers, each counts for half of the number that you see. Somebody
 who saw a question with several options and ticked none has answered it: two people who both tick

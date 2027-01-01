@@ -307,5 +307,14 @@ and ticked none has answered it, with none of them.
 - Intervals: the 2.5% and 97.5% points of 1,000 draws of items with replacement, all parts of an
   item together. Where something did not happen once, such as a difference, the interval also
   reaches as far as it may be without having been seen yet.
-- All other names are measures of the field, as a share of 1 where more is better.
+- `same_50`, `same_75`: F1 of objects matched at an overlap (IoU) of 0.5 and 0.75. `overlap` is the
+  mean overlap of matched objects, where one without a partner counts 0.
+- `exact`: F1 of marked text that begins and ends at the same character.
+- `voxels`: Dice of the area marked, over all slices or frames of an item together.
+- `identity`: IDF1, the share of frames in which one object is followed as one.
+- `same_time`: the share of the time that either person labeled in which both gave the same class,
+  or of the equal parts of a recording, such as the half minutes of a night.
+- `moments`: F1 of moments at most 150 ms apart. `edges_20`, `edges_50`: the share of the edges of
+  matched stretches that are at most 20 and 50 ms apart.
+- `words`, `characters`: 1 - edit distance / length of the longer text.
 """

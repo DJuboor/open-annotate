@@ -4,6 +4,7 @@ import csv
 import io
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import select
@@ -170,6 +171,38 @@ def test_speakers_differ_where_a_turn_went_to_somebody_else_and_not_by_their_num
     names = {differ.names_of(m) for m in found.mixups}
     assert (None, "Speakers", "Speakers, another one") in names
     assert ("Speakers: Loud", None, "Yes") in names
+
+
+def test_speech_cut_in_other_places_is_no_difference():
+    """Given one turn that Ben cut in two, with the same words, there is nothing to settle."""
+    differ = Differ(LabelSchema.model_validate(NUMBERED))
+
+    def said(speaker: str, start: int, end: int, text: str) -> dict[str, Any]:
+        turn = _turn(speaker, start, end)
+        return turn | {"data": turn["data"] | {"text": text}}
+
+    a = [said("s1", 0, 9000, "one two three four")]
+    b = [said("s2", 0, 4000, "One two,"), said("s2", 4000, 9000, "three four.")]
+    found = differ.compare(a, b)
+    (row,) = found.rows
+    assert (row.a_count, row.b_count, row.is_alike, row.overlap) == (1, 2, True, 1)
+    assert not found.mixups
+    (row,) = differ.compare(a, [b[0], said("s2", 4000, 9000, "nine ten")]).rows
+    assert not row.is_alike and row.value_count == 1
+
+
+def test_equal_parts_differ_one_by_one():
+    """Given 10 parts of sleep, one of which Ben calls deep in the middle of a light stretch."""
+    classes = [
+        {"id": c, "name": c, "color": "#000000", "kinds": ["segment"]} for c in ("light", "deep")
+    ]
+    differ = Differ(LabelSchema.model_validate({"classes": classes, "part_ms": 1000}))
+    ben = [_turn("light", 0, 4000), _turn("deep", 4000, 5000), _turn("light", 5000, 10_000)]
+    found = differ.compare([_turn("light", 0, 10_000)], ben)
+    rows = {r.class_id: (r.a_count, r.b_count, r.matched) for r in found.rows}
+    assert rows == {"light": (10, 9, 9), "deep": (0, 1, 0)}
+    assert found.mixups == {Mixup(None, "light", "deep"): 1}
+    assert not any(r.is_alike for r in found.rows)
 
 
 async def test_the_heading_of_the_speakers_finds_the_tasks_with_any_of_them(world: World):

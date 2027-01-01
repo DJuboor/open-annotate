@@ -8,6 +8,20 @@ transcript, half of that depends on whether those agree as well. The score of al
 
 so an object only one person marked costs as much as a pair that does not overlap.
 
+Some things are compared by time instead, because where people cut them says nothing. Speech, which
+is speakers and every class whose stretches are written down, scores the time that both gave to the
+same class:
+
+    2 * (time both gave to it) / (time one person gave to it + time the other gave to it)
+
+Half of that depends on the words, all that somebody says in a recording one after the other. It
+weighs as much as the stretches that both made. Recordings in equal parts, such as the half minutes
+of a night, score the share of parts that have the same class for both, of all that at least one
+of them labeled (see timeline.py).
+
+Beside the score, every comparison carries what papers report about such data, as fractions that
+add up over items (see Comparison).
+
 Some classes only tell things apart, such as Speaker 1 and Speaker 2. Who got which number says
 nothing, so the numbers of one person are first given to the other's in the way in which most is
 shared: the most time for segments, as in scores for who speaks when, and the most overlap for
@@ -63,20 +77,29 @@ from openannotate_server.chance import (
 )
 from openannotate_server.checks import Label, is_empty, is_last, value_problem
 from openannotate_server.labels import Kind, LabelSchema, ObjectClass, Question, RelationType
+from openannotate_server.measures import Fractions, of_edges, of_objects, of_texts
 from openannotate_server.similarity import (
     Marked,
     assign,
     frames_of,
     match,
     order_of_pairs,
+    over_time,
     preferred,
     scale_of,
     shape_of,
+    shared_by_time,
     shared_time,
     similarity,
+    similarity_of_attributes,
     similarity_of_details,
     similarity_of_values,
 )
+from openannotate_server.timeline import Table, in_parts, side_by_side
+from openannotate_server.wording import spoken
+
+# Two marks that share this much are one thing, whatever they are called.
+SAME_THING = 0.5
 
 AnyLabel = Label | dict[str, Any]
 Asked = tuple[str, str | None]  # a question and the part of the item it is about
@@ -154,22 +177,30 @@ class LabelSet:
         return counts
 
 
+OfClass = dict[tuple[str, str | None], tuple[float, float]]
+
+
 @dataclass
 class Comparison:
     """How two sets of labels compare."""
 
-    # For each class, twice the sum of the scores of matched pairs, and the number of objects.
-    objects: dict[str, tuple[float, int]]
-    answers: dict[Asked, float]
-    written: dict[Asked, float]  # answers in people's own words
+    # For each class, twice the sum of the scores of matched pairs, and the number of objects. What
+    # is compared by time has its score times the number of stretches, and that number.
+    objects: dict[str, tuple[float, float]] = field(default_factory=dict)
+    answers: dict[Asked, float] = field(default_factory=dict)
+    written: dict[Asked, float] = field(default_factory=dict)  # answers in people's own words
     # What the field of this data reports, as the two parts of a fraction that add up over items:
     # (how much was the same, how much there was), by the name of the measure and the class. The
-    # class is None for a measure about everything that was marked.
-    measures: dict[tuple[str, str | None], tuple[float, float]] = field(default_factory=dict)
+    # class is None for a measure about everything that was marked. services/web/src/pages/
+    # projects/quality/measures.ts says what each of them is.
+    measures: OfClass = field(default_factory=dict)
     # What the first called something and what the second called it, None for nothing, with how much
-    # there was of it (equal parts, milliseconds or objects). For classes that exclude each other,
-    # and for two marks at one place.
-    table: Counter[tuple[str | None, str | None]] = field(default_factory=Counter)
+    # there was of it: equal parts, milliseconds of speech, or objects. Classes that are compared by
+    # time have their own id here, speakers the numbers of the first. All others go by what they
+    # are counted as, and only two that share at least half of their place are one thing.
+    table: Table = field(default_factory=Counter)
+    # How much is wrong if the first is right, and how much the first has of it: der, wer and cer.
+    errors: OfClass = field(default_factory=dict)
 
     @property
     def is_only_written(self) -> bool:
@@ -305,32 +336,156 @@ class Comparer:
     def compare(self, a: LabelSet, b: LabelSet, frames: Sequence[int]) -> Comparison:
         """Compare two sets of labels for one item."""
         b = self.aligned(a, b, frames)
-        objects: dict[str, tuple[float, int]] = {}
+        found = Comparison()
         partner: dict[str, str] = {}
+        timed: tuple[list[Marked], list[Marked]] = ([], [])
+        spare: dict[str, tuple[list[Marked], list[Marked]]] = defaultdict(lambda: ([], []))
         for key in sorted(a.objects.keys() | b.objects.keys()):
+            class_id, family = key
             left, right = a.objects.get(key, []), b.objects.get(key, [])
-            score = 0.0
             shapes_a, shapes_b = [m.shape for m in left], [m.shape for m in right]
-            for i, j, overlap in match(similarity(shapes_a, shapes_b, frames)):
-                partner[left[i].id] = right[j].id
-                fields = self.attributes.get(key[0], [])
+            is_over_time = family.startswith("track")
+            over = over_time(shapes_a, shapes_b, frames) if is_over_time else None  # type: ignore[arg-type]
+            pairs = match(over.score if over else similarity(shapes_a, shapes_b, frames))
+            partner |= {left[i].id: right[j].id for i, j, _ in pairs}
+            counted, is_part = self.counted_as(class_id), self.schema.part_ms is not None
+            if (left or right)[0].shape.kind == Kind.SEGMENT and family == "range" and not is_part:
+                _report(found.measures, counted, of_edges(left, right, pairs))
+            if self.is_by_time([*left, *right]):
+                timed[0].extend(left)
+                timed[1].extend(right)
+                continue
+            fields, score = self.attributes.get(class_id, []), 0.0
+            for i, j, overlap in pairs:
                 details = similarity_of_details(fields, left[i], right[j], frames)
                 score += overlap if details is None else overlap * (1 + details) / 2
-            _add(objects, self.counted_as(key[0]), 2 * score, len(left) + len(right))
+            _add(found.objects, counted, 2 * score, len(left) + len(right))
+            _report(found.measures, counted, of_objects(left, right, pairs, over))
+            if family == "region":
+                read = [f.id for f in fields if f.type == "text"]
+                _compare_texts(found, counted, read, [(left[i], right[j]) for i, j, _ in pairs])
+            if pairs:
+                found.table[counted, counted] += len(pairs)
+            taken = {i for i, _, _ in pairs}, {j for _, j, _ in pairs}
+            spare[family][0].extend(m for i, m in enumerate(left) if i not in taken[0])
+            spare[family][1].extend(m for j, m in enumerate(right) if j not in taken[1])
+        for left, right in spare.values():
+            self._call(found, left, right, frames)
+        if timed[0] or timed[1]:
+            self._compare_times(found, *timed)
         there = b.relations_as(b)
         here = a.relations_as(b, partner)
         for relation in {r for r, _, _ in (*a.relations, *b.relations)}:
             same = sum(n for key, n in (here & there).items() if key[0] == relation)
             total = sum(r[0] == relation for r in (*a.relations, *b.relations))
-            _add(objects, relation, 2 * same, total)
+            _add(found.objects, relation, 2 * same, total)
         first, second = self.up_to_the_end(a.answers, b.answers)
-        answers: dict[Asked, float] = {}
-        written: dict[Asked, float] = {}
         for asked in first.keys() | second.keys():
             question = self.questions[asked[0]]
-            into = written if question.type == "text" else answers
+            into = found.written if question.type == "text" else found.answers
             into[asked] = similarity_of_values(question, first.get(asked), second.get(asked))
-        return Comparison(objects, answers, written)
+        return found
+
+    def is_by_time(self, marked: Sequence[Marked]) -> bool:
+        """Return whether only the time these have counts, and not where they were cut.
+
+        Args:
+            marked: What both sides marked with one class, in one way.
+        """
+        one = marked[0]
+        if one.shape.kind != Kind.SEGMENT or one.shape.family == "moment":
+            return False
+        is_speaker = one.class_id in self.numbered
+        return self.schema.part_ms is not None or is_speaker or any(m.transcript for m in marked)
+
+    def _call(
+        self, found: Comparison, left: list[Marked], right: list[Marked], frames: Sequence[int]
+    ) -> None:
+        """Count what has no counterpart in its class: under another name, or only one has it."""
+        first = [self.counted_as(m.class_id) for m in left]
+        second = [self.counted_as(m.class_id) for m in right]
+        overlaps = similarity([m.shape for m in left], [m.shape for m in right], frames)
+        # Something called Mouse 2 in place of Mouse 1 is one that is missing and one too many.
+        is_other = np.array(first, object)[:, None] != np.array(second, object)[None]
+        pairs = match(np.where((overlaps >= SAME_THING) & is_other, overlaps, 0))
+        found.table.update((first[i], second[j]) for i, j, _ in pairs)
+        taken = {i for i, _, _ in pairs}, {j for _, j, _ in pairs}
+        found.table.update((c, None) for i, c in enumerate(first) if i not in taken[0])
+        found.table.update((None, c) for j, c in enumerate(second) if j not in taken[1])
+
+    def times(self, left: Sequence[Marked], right: Sequence[Marked]) -> Table:
+        """Return for how long, or for how many equal parts, what was called what."""
+        first, second = ([(m.class_id, *m.shape.range) for m in s] for s in (left, right))  # type: ignore[union-attr]
+        if self.schema.part_ms is not None:
+            first, second = in_parts(first, second, self.schema.part_ms)
+        return side_by_side(first, second)
+
+    def _compare_times(
+        self, found: Comparison, left: Sequence[Marked], right: Sequence[Marked]
+    ) -> None:
+        """Compare stretches whose borders say nothing: speech, and recordings in equal parts."""
+        part, table = self.schema.part_ms, self.times(left, right)
+        found.table.update(table)
+        marks = Counter(self.counted_as(m.class_id) for m in (*left, *right))
+        for counted in marks:
+            # The time in which both, the first and the second say it, and at least one of them.
+            both = by_first = by_second = either = counts = 0.0
+            for said, time in table.items():
+                mine, theirs = (c is not None and self.counted_as(c) == counted for c in said)
+                both += time * (mine and said[0] == said[1])
+                by_first, by_second = by_first + time * mine, by_second + time * theirs
+                either += time * (mine or theirs)
+                # Where each says something else, half of the time counts for each of the two.
+                counts += time * (mine or theirs if None in said else (mine + theirs) / 2)
+            details = self._said(found, counted, left, right)
+            alike = both if details is None else both * (1 + details) / 2
+            _report(found.measures, counted, {"same_time": (both, either)}, everything=False)
+            if part is None:
+                marked, there = marks[counted], (by_first + by_second) / 2
+            else:
+                marked, there = counts * marks.total() / table.total(), counts
+            _add(found.objects, counted, marked * alike / there, marked)
+            _report(found.measures, counted, {"overlap": (marked * both / there, marked)})
+            if counted in self.numbered.values():
+                _report(found.errors, counted, {"der": (either - both, by_first)})
+        same = sum(time for (x, y), time in table.items() if x == y)
+        _report(found.measures, None, {"same_time": (same, table.total())})
+
+    def _said(
+        self, found: Comparison, counted: str, left: Sequence[Marked], right: Sequence[Marked]
+    ) -> float | None:
+        """Compare what is written with the time of a class: its words and its attributes.
+
+        Returns:
+            How much is the same, from 0 to 1, or None when nothing was written.
+        """
+        texts: list[tuple[str, str]] = []
+        scores: list[tuple[float, float]] = []  # of attributes, with the time they are about
+        for class_id in sorted({m.class_id for m in (*left, *right)}):
+            if self.counted_as(class_id) != counted:
+                continue
+            mine, theirs = (
+                sorted((m for m in s if m.class_id == class_id), key=lambda m: m.shape.range)  # type: ignore[union-attr]
+                for s in (left, right)
+            )
+            one, other = (spoken(" ".join(m.transcript or "" for m in s)) for s in (mine, theirs))
+            if one or other:
+                texts.append((one, other))
+            fields = self.attributes.get(class_id, [])
+            if fields and mine and theirs:
+                shared = shared_by_time([m.shape for m in mine], [m.shape for m in theirs])  # type: ignore[arg-type]
+                for i, j in zip(*np.nonzero(shared), strict=True):
+                    of = mine[i].attributes, theirs[j].attributes
+                    score = similarity_of_attributes(fields, *of)
+                    if score is not None:
+                        scores.append((score, float(shared[i, j])))
+        same, wrong = of_texts(texts)
+        _report(found.measures, counted, same)
+        _report(found.errors, counted, wrong)
+        known = [same["words"][0] / same["words"][1]] if texts else []
+        if scores:
+            known.append(sum(s * t for s, t in scores) / sum(t for _, t in scores))
+        return fmean(known) if known else None
 
     def compare_all(self, sets: Sequence[LabelSet]) -> dict[tuple[int, int], Comparison]:
         """Compare every two of several sets of labels for one item."""
@@ -363,9 +518,35 @@ def _shared(left: Sequence[Marked], right: Sequence[Marked], frames: Sequence[in
     return float(similarity(*shapes, frames).sum())
 
 
-def _add(totals: dict[str, tuple[float, int]], key: str, score: float, count: int) -> None:
+def _add[K](totals: dict[K, tuple[float, float]], key: K, score: float, count: float) -> None:
     before = totals.get(key, (0.0, 0))
     totals[key] = (before[0] + score, before[1] + count)
+
+
+def _report(
+    into: OfClass, class_id: str | None, found: Fractions, *, everything: bool = True
+) -> None:
+    """Add fractions for a class, and for everything unless they are only about the class."""
+    for name, (same, total) in found.items():
+        if total or same:
+            for about in {class_id, None} if everything else {class_id}:
+                _add(into, (name, about), same, total)
+
+
+def _compare_texts(
+    found: Comparison,
+    counted: str,
+    fields: Sequence[str],
+    pairs: Sequence[tuple[Marked, Marked]],
+) -> None:
+    """Compare what two people read at the same places of a picture."""
+
+    def read(marked: Marked, name: str) -> str:
+        return " ".join(str(marked.attributes.get(name) or "").split())
+
+    same, wrong = of_texts((read(a, f), read(b, f)) for a, b in pairs for f in fields)
+    _report(found.measures, counted, same)
+    _report(found.errors, counted, wrong)
 
 
 def compare(a: Sequence[AnyLabel], b: Sequence[AnyLabel], schema: LabelSchema) -> float:
@@ -521,8 +702,6 @@ def rubric_scores(
 
 Pair = tuple[int, int]  # the numbers of two people, the smaller one first
 _ALL = ""  # in place of a class or question: everything that people said
-# The measure of classes that exclude each other, such as the stages of a night, see Comparison.
-_EXCLUSIVE = ("same_time", None)
 # How many pairs of different items say how much people agree who guess.
 _CHANCE_PAIRS = 5_000
 _CHANCE_PAIRS_PER_ITEM = 5
@@ -592,6 +771,7 @@ class Tally:
         *,
         nothing_ticked: Mapping[str, Iterable[Asked]] | None = None,
         size: tuple[float, ...] = (),
+        duration_ms: float | None = None,
         saw_suggestions: bool = False,
     ) -> None:
         """Add an item, with the labels of each person by their id.
@@ -601,6 +781,8 @@ class Tally:
             nothing_ticked: The questions that each saw and left empty, see Comparer.read.
             size: How large the item is, in whatever way. Labels of items of about the same size
                 are compared to see how much people agree who guess.
+            duration_ms: How long the recording is. Of one in equal parts, those in which nobody
+                labeled anything count as well.
             saw_suggestions: Whether somebody started from what a model suggested.
         """
         for person in sorted(labels):
@@ -615,7 +797,8 @@ class Tally:
             self._presence[class_id].add(self._item, k, len(sets))
         self._add_ratings(who, sets)
         self._add_rubrics(who, sets)
-        self._add_pairs(who, sets)
+        length = self._comparer.schema.part_ms
+        self._add_pairs(who, sets, duration_ms / length if length and duration_ms else None)
         if self._kept_labels < _CHANCE_LABELS:
             self._kept.append(_Kept(self._item, size, sets))
             self._kept_labels += sum(
@@ -623,8 +806,16 @@ class Tally:
             )
         self._item += 1
 
-    def _add_pairs(self, who: Sequence[int], sets: Sequence[LabelSet]) -> None:
-        """Add how every two people compare. An item counts once, with the mean of its pairs."""
+    def _add_pairs(
+        self, who: Sequence[int], sets: Sequence[LabelSet], length: float | None
+    ) -> None:
+        """Add how every two people compare. An item counts once, with the mean of its pairs.
+
+        Args:
+            who: The people.
+            sets: What each of them said.
+            length: How many equal parts the item has, if it is labeled in such parts.
+        """
         scores: dict[str, list[float]] = defaultdict(list)
         whole: list[float] = []
         parts: dict[tuple[str, str | None], list[tuple[float, float]]] = defaultdict(list)
@@ -643,8 +834,9 @@ class Tally:
                 self._pair_shares[pair][row].add(self._item, fmean(values))
             for key, both in found.measures.items():
                 parts[key].append(both)
-            if _EXCLUSIVE in found.measures:
-                for (a, b), amount in found.table.items():
+            if length:
+                parts_of = self._parts_of(found, length)
+                for (a, b), amount in parts_of.items():
                     self._crossed.add(self._item, pair, a, b, amount / len(compared))
         if whole:
             self._whole.add(self._item, fmean(whole))
@@ -653,6 +845,20 @@ class Tally:
         for key, several in parts.items():
             same, there = (sum(x) / len(compared) for x in zip(*several, strict=True))
             self._measures[key].add(self._item, same, there)
+
+    def _parts_of(self, found: Comparison, length: float) -> Table:
+        """Return how many equal parts of an item are what for the first and for the second."""
+        in_parts = {c for name, c in found.measures if name == "same_time"}
+        # Moments stand in the same table, and are no parts.
+        table: Table = Counter(
+            {
+                (a, b): n
+                for (a, b), n in found.table.items()
+                if {self._comparer.counted_as(c) for c in (a, b) if c} <= in_parts
+            }
+        )
+        table[None, None] = max(length - table.total(), 0)  # type: ignore[assignment]
+        return table
 
     def _use(self, row: str, people: Iterable[int]) -> None:
         if self._last_use.get(row) != self._item:
@@ -717,6 +923,11 @@ class Tally:
                     "class_name": names.get(class_id or ""),
                     **number._asdict(),
                     "item_count": shares.items(),
+                    "people": len(
+                        self._used_by[class_id]
+                        if class_id
+                        else set().union(*(self._used_by[m.id] for m in self._comparer.marks))
+                    ),
                 }
                 for (name, class_id), shares in self._measures.items()
                 if (number := shares.number(draws))
@@ -836,8 +1047,14 @@ class Tally:
         return _BEYOND | (number._asdict() if number else {}) | name | {"by_chance": by_chance}
 
     def _exclusive(self, row: str) -> set[str]:
-        """Return the classes of a row that exclude each other. Empty when it has none."""
-        if _EXCLUSIVE not in self._measures or (row == _ALL and self._comparer.questions):
+        """Return the classes of a row that exclude each other, such as the stages of a night.
+
+        Empty when there are none, or when the row is about anything else as well.
+        """
+        if not len(self._crossed):
+            return set()
+        in_parts = {c for name, c in self._measures if name == "same_time"}
+        if not (self._shares.keys() - {_ALL} if row == _ALL else {row}) <= in_parts:
             return set()
         classes = {c.id: self._comparer.counted_as(c.id) for c in self._comparer.schema.markable}
         return {c for c, counted in classes.items() if row in (_ALL, counted)}

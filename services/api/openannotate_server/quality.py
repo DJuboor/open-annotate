@@ -194,6 +194,7 @@ class Compared:
 
     key: str
     size: tuple[float, ...]
+    duration_ms: float | None
     opinions: list[Opinion]
 
 
@@ -248,6 +249,7 @@ class Reader:
             Compared(
                 items[task_id].key,
                 tuple(items[task_id][2:-1]),
+                items[task_id].duration_ms,
                 [
                     Opinion(
                         str(a.user_id),
@@ -277,12 +279,12 @@ class Reader:
             q.type == "multiselect" and not q.required and q.scope != "item"
             for q in self.checker.schema.questions
         )
-        size = (Item.width, Item.height, Item.duration_ms, Item.frame_count, Item.page_count)
+        size = Item.width, Item.height, Item.duration_ms, Item.frame_count, Item.page_count
         query = (
             select(
                 Task.id,
                 Item.key,
-                *(func.coalesce(column, 0) for column in size),
+                *(func.coalesce(column, 0).label(column.key) for column in size),
                 func.coalesce(func.pg_column_size(Item.content), 0),
                 (Item.content if needs_content else null()).label("content"),
             )
@@ -298,6 +300,7 @@ def _tally_all(tally: Tally, items: Iterable[Compared]) -> None:
             {o.user_id: o.labels for o in item.opinions},
             nothing_ticked={o.user_id: o.nothing_ticked for o in item.opinions},
             size=item.size,
+            duration_ms=item.duration_ms,
             saw_suggestions=any(o.saw_suggestions for o in item.opinions),
         )
 

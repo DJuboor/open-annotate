@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from openannotate_server import geometry as g
+from openannotate_server.similarity import Shape, similarity
 
 BOX = {"x": 10, "y": 20, "w": 30, "h": 40}
 DONUT = {"rings": [[[0, 0], [10, 0], [10, 10], [0, 10]], [[3, 3], [7, 3], [7, 7], [3, 7]]]}
@@ -64,10 +65,22 @@ def test_many_boxes_at_once_match_one_by_one():
     a, b = rng.random((5, 4)) * 50, rng.random((7, 4)) * 50
     a[:, 2:] += a[:, :2] + 1
     b[:, 2:] += b[:, :2] + 1
-    matrix = g.iou_of_boxes(a, b)
     box = lambda r: {"x": r[0], "y": r[1], "w": r[2] - r[0], "h": r[3] - r[1]}  # noqa: E731
+    matrix = similarity(*([Shape("bbox", box(r)) for r in rows] for rows in (a, b)), ())
     for i, j in np.ndindex(matrix.shape):
         assert matrix[i, j] == pytest.approx(g.iou("bbox", box(a[i]), "bbox", box(b[j])))
+
+
+def test_the_runs_of_many_masks_at_once_are_those_of_each():
+    """Given random masks, one of them empty and one full, each has the pixels it was made of."""
+    rng = np.random.default_rng(4)
+    bitmaps = [rng.random((9, 7)) < share for share in (0.5, 0, 0.1, 1, 0.9)]
+    (starts, ends), mask = g.covered_by([g.encode(b) for b in bitmaps])
+    for i, bitmap in enumerate(bitmaps):
+        found = np.zeros(bitmap.size, bool)
+        for start, end in zip(starts[mask == i], ends[mask == i], strict=True):
+            found[start:end] = True
+        assert (found == bitmap.ravel(order="F")).all()
 
 
 def test_polygons_split_into_parts_with_their_holes():

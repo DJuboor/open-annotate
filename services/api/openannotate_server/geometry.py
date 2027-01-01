@@ -49,6 +49,35 @@ def runs_of(counts: str) -> NDArray[np.int64]:
     return runs
 
 
+def covered_by(masks: Sequence[Data]) -> tuple[Runs, NDArray[np.int64]]:
+    """Return where the runs inside many masks start and end, and which mask each belongs to.
+
+    One pass over all of them, as the slices of a scan have thousands.
+    """
+    counts = [m["counts"] for m in masks]
+    raw = np.frombuffer("".join(counts).encode("ascii"), np.uint8).astype(np.int64) - 48
+    ends = np.flatnonzero((raw & 0x20) == 0)
+    starts = np.concatenate([[0], ends[:-1] + 1])
+    place = np.arange(raw.size) - np.repeat(starts, ends - starts + 1)
+    values = np.add.reduceat((raw & 0x1F) << (5 * place), starts)
+    negative = (raw[ends] & 0x10) != 0
+    values[negative] -= np.int64(1) << (5 * (ends - starts + 1)[negative])
+    lengths = np.array([len(c) for c in counts])
+    first = np.searchsorted(ends, np.cumsum(lengths) - lengths)
+    size = np.diff(np.append(first, ends.size))
+    mask = np.repeat(np.arange(len(masks)), size)
+    number = np.arange(ends.size) - np.repeat(first, size)
+    # As in runs_of: from the third on, a run is stored as the difference to the one two before it.
+    is_inside = number % 2 == 1
+    sums = [np.cumsum(values * these) for these in (is_inside, ~is_inside & (number > 0))]
+    inside, outside = (each - np.repeat(each[first], size) for each in sums)
+    runs = np.where(is_inside, inside, np.where(number > 0, outside, values))
+    edges = np.cumsum(runs)
+    edges -= np.repeat(edges[first] - runs[first], size)
+    is_run = is_inside & (runs > 0)
+    return (edges[is_run] - runs[is_run], edges[is_run]), mask[is_run]
+
+
 def text_of(runs: Sequence[int] | NDArray[np.int64]) -> str:
     """Encode run lengths as the text of a COCO mask."""
     out = bytearray()
@@ -442,19 +471,6 @@ def iou(kind_a: str, a: Data, kind_b: str, b: Data) -> float:
     shared = left.intersection(right).area
     union = left.area + right.area - shared
     return float(shared / union) if union > 0 else 0.0
-
-
-def iou_of_boxes(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
-    """Return the overlap of every box in a with every box in b, given as rows of x0 y0 x1 y1."""
-    top_left = np.maximum(a[:, None, :2], b[None, :, :2])
-    size = np.clip(np.minimum(a[:, None, 2:], b[None, :, 2:]) - top_left, 0, None)
-    shared = size[..., 0] * size[..., 1]
-    area_a, area_b = (
-        (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1]),
-        (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1]),
-    )
-    union = area_a[:, None] + area_b[None] - shared
-    return np.divide(shared, union, out=np.zeros_like(shared), where=union > 0)
 
 
 # --- Video -------------------------------------------------------------------------------

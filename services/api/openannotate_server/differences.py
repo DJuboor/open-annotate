@@ -18,7 +18,7 @@ import numpy as np
 from sqlalchemy import ColumnElement, Row, exists, func, select
 from sqlalchemy.orm import aliased
 
-from openannotate_server.agreement import AnyLabel, Asked, Comparer, LabelSet
+from openannotate_server.agreement import SAME_THING, AnyLabel, Asked, Comparer, LabelSet
 from openannotate_server.checks import is_empty
 from openannotate_server.db import session
 from openannotate_server.evaluation import NONE, answer_id
@@ -39,6 +39,7 @@ from openannotate_server.similarity import (
     frames_of,
     heading_between,
     match,
+    shared_by_time,
     similarity,
     similarity_of_attributes,
     similarity_of_texts,
@@ -50,8 +51,6 @@ Against = Literal["people", "final", "gold"]
 _FRONT = "//front"
 # From here on two sets of objects count as the same: nobody draws a box twice to the pixel.
 ALIKE = 0.9
-# Objects of different classes that overlap this much are the same thing under two names.
-_SAME_THING = 0.5
 # Somebody waits for the answer, so a large project is judged by a random part of its tasks.
 _TASKS = 1_000
 _LABELS = 40_000
@@ -112,13 +111,14 @@ class Difference:
     turned: int = 0  # matched cuboids whose fronts point away from each other
     values: list[OtherValue] = field(default_factory=list)  # the first of those that differ
     value_count: int = 0
+    is_by_time: bool = False  # only when it goes on counts, and not where somebody cut it
 
     @property
     def is_alike(self) -> bool:
         """Return whether there is nothing to talk about."""
         if self.is_answer:
             return self.score == 1
-        is_same = self.a_count == self.b_count == self.matched
+        is_same = self.is_by_time or self.a_count == self.b_count == self.matched
         return self.score >= ALIKE and is_same and not self.turned and not self.value_count
 
 
@@ -195,8 +195,16 @@ class Differ:
                 if relation in rows:
                     setattr(rows[relation], name, n)
                     rows[relation].matched = round(found.objects[relation][0] / 2)
+        # Where somebody cut a turn in two, each half has other words than the whole.
+        wording = {
+            c: same / n for (name, c), (same, n) in found.measures.items() if name == "words"
+        }
         for family in {f for _, f in (*a.objects, *b.objects)}:
-            self._mark(a, b, family, frames, rows, mixups)
+            self._mark(a, b, family, frames, rows, mixups, wording)
+        for class_id, row in rows.items():
+            if row.is_by_time:
+                same, either = found.measures["same_time", class_id]
+                row.overlap = same / either
         notes = _notes(first), _notes(second)
         answers = [
             self._answer(a, b, asked, s, notes, mixups)
@@ -222,34 +230,93 @@ class Differ:
         frames: Sequence[int],
         rows: dict[str, Difference],
         mixups: Counter[Mixup],
+        wording: dict[str | None, float],
     ) -> None:
         """Pair the objects of one family, first within their class and then with any other."""
         left_over: tuple[list[Marked], list[Marked]] = ([], [])
+        timed: tuple[list[Marked], list[Marked]] = ([], [])
+        in_parts = self._comparer.schema.part_ms is not None
         for class_id in {c for c, f in (*a.objects, *b.objects) if f == family}:
             left, right = (s.objects.get((class_id, family), []) for s in (a, b))
             pairs = match(similarity([m.shape for m in left], [m.shape for m in right], frames))
-            if row := rows.get(self._comparer.counted_as(class_id)):
+            row = rows.get(self._comparer.counted_as(class_id))
+            is_by_time = self._comparer.is_by_time([*left, *right])
+            if row and not (is_by_time and in_parts):
                 before = (row.overlap or 0) * row.matched
                 row.a_count += len(left)
                 row.b_count += len(right)
                 row.matched += len(pairs)
                 if row.matched:
                     row.overlap = (before + sum(o for _, _, o in pairs)) / row.matched
+            counted = self._comparer.counted_as(class_id)
+            has_other_words = not is_by_time or wording.get(counted, 1) < ALIKE
             for i, j, _ in pairs:
-                self._attributes(class_id, left[i], right[j], row, mixups)
+                self._attributes(class_id, left[i], right[j], row, mixups, has_other_words)
+            if is_by_time:
+                timed[0].extend(left)
+                timed[1].extend(right)
+                if row:
+                    row.is_by_time = not in_parts
+                continue
             if row and family.endswith("cuboid"):
                 self._headings(row, [(left[i], right[j]) for i, j, _ in pairs], frames, mixups)
             left_over[0].extend(m for i, m in enumerate(left) if i not in {p[0] for p in pairs})
             left_over[1].extend(m for j, m in enumerate(right) if j not in {p[1] for p in pairs})
+        if in_parts:
+            self._parts(timed, rows, mixups)
+        elif timed[0] or timed[1]:
+            mixups.update(self._mixed_up_times(*timed))
         left, right = left_over
         overlaps = similarity([m.shape for m in left], [m.shape for m in right], frames)
-        pairs = match(np.where(overlaps >= _SAME_THING, overlaps, 0))
+        pairs = match(np.where(overlaps >= SAME_THING, overlaps, 0))
         first = [self._comparer.counted_as(m.class_id) for m in left]
         second = [self._comparer.counted_as(m.class_id) for m in right]
         mixups.update(Mixup(None, first[i], second[j]) for i, j, _ in pairs)
         taken_a, taken_b = {p[0] for p in pairs}, {p[1] for p in pairs}
         mixups.update(Mixup(None, c, NONE) for i, c in enumerate(first) if i not in taken_a)
         mixups.update(Mixup(None, NONE, c) for j, c in enumerate(second) if j not in taken_b)
+
+    def _parts(
+        self,
+        timed: tuple[list[Marked], list[Marked]],
+        rows: dict[str, Difference],
+        mixups: Counter[Mixup],
+    ) -> None:
+        """Count equal parts of a recording, and not the stretches that somebody marked at once."""
+        for said, parts in self._comparer.times(*timed).items():
+            x, y = (NONE if c is None else self._comparer.counted_as(c) for c in said)
+            n = round(parts)
+            if said[0] != said[1]:
+                mixups[Mixup(None, x, y)] += n
+            if x in rows:
+                rows[x].a_count += n
+                rows[x].matched += n * (said[0] == said[1])
+            if y in rows:
+                rows[y].b_count += n
+
+    def _mixed_up_times(self, left: list[Marked], right: list[Marked]) -> Iterator[Mixup]:
+        """Name each stretch that is something else, or nothing, for most of its time."""
+        shared = shared_by_time([m.shape for m in left], [m.shape for m in right])  # type: ignore[arg-type]
+        named: set[int] = set()  # those of the second that a mix-up is about already
+        for marks, others, times, is_first in (
+            (left, right, shared, True),
+            (right, left, shared.T, False),
+        ):
+            classes = np.array([m.class_id for m in others], object)
+            for i, one in enumerate(marks):
+                start, end = one.shape.range  # type: ignore[union-attr]
+                least = (end - start) * SAME_THING
+                if times[i][classes == one.class_id].sum() >= least or (
+                    not is_first and i in named
+                ):
+                    continue
+                longest = int(times[i].argmax()) if len(others) else 0
+                is_called = len(others) > 0 and times[i][longest] >= least
+                if is_first and is_called:
+                    named.add(longest)
+                other = self._comparer.counted_as(classes[longest]) if is_called else NONE
+                said = self._comparer.counted_as(one.class_id), other
+                yield Mixup(None, *(said if is_first else said[::-1]))
 
     @staticmethod
     def _headings(
@@ -273,6 +340,7 @@ class Differ:
         b: Marked,
         row: Difference | None,
         mixups: Counter[Mixup],
+        has_other_words: bool,
     ) -> None:
         fields = self._comparer.attributes.get(class_id, [])
         found: list[OtherValue] = []
@@ -289,7 +357,7 @@ class Differ:
                 asked = f"{self._comparer.counted_as(class_id)}/{one.id}"
                 mixups[Mixup(asked, *sides)] += 1
         # No two people write down speech in the same way, so a word more or less is no difference.
-        if similarity_of_texts(a.transcript, b.transcript) < ALIKE:
+        if has_other_words and similarity_of_texts(a.transcript, b.transcript) < ALIKE:
             found.append(OtherValue(None, *(_short(m.transcript) for m in (a, b))))
         if row:
             row.values += found[: _VALUES - len(row.values)]

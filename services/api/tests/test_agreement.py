@@ -125,13 +125,17 @@ def test_it_does_not_matter_which_speaker_somebody_called_the_first():
     ben = said(("s3", 0, 10), ("s1", 10, 12), ("s3", 12, 20), ("s2", 20, 30), ("noise", 5, 6))
     assert compare(ANNA, ben, SPEAKERS) == compare(ben, ANNA, SPEAKERS) == 1
     other = [*ben[:-1], *said(("s4", 5, 6))]
-    assert compare(ANNA, other, SPEAKERS) == pytest.approx(2 * 4 / 10)
+    # The speakers share 30 of 30 and 31 seconds in 9 turns, and nobody shares the noise.
+    assert compare(ANNA, other, SPEAKERS) == pytest.approx(9 * 60 / 61 / 10)
 
 
-def test_a_turn_of_the_wrong_speaker_costs_as_much_as_two_that_nobody_shares():
-    """Given one short turn that goes to somebody else, the long ones decide who is who."""
+def test_a_turn_of_the_wrong_speaker_costs_the_time_it_takes():
+    """Given a turn of 2 s of 30 that goes to somebody else, 28 s are the same in 8 turns.
+
+    The noise that both marked is the same, and counts as two marks.
+    """
     ben = said(("s2", 0, 10), ("s2", 10, 12), ("s2", 12, 20), ("s1", 20, 30), ("noise", 5, 6))
-    assert compare(ANNA, ben, SPEAKERS) == pytest.approx(2 * 4 / 10)
+    assert compare(ANNA, ben, SPEAKERS) == pytest.approx((8 * 28 / 30 + 2) / 10)
 
 
 def test_every_two_people_are_compared_with_their_own_numbers():
@@ -139,7 +143,8 @@ def test_every_two_people_are_compared_with_their_own_numbers():
     ben = said(("s2", 0, 10), ("s3", 10, 12), ("s2", 12, 20), ("s1", 20, 30), ("noise", 5, 6))
     cleo = said(("s4", 0, 10), ("s4", 10, 12), ("s4", 12, 20), ("s2", 20, 30), ("noise", 5, 6))
     found = among([ANNA, ben, cleo], Comparer(SPEAKERS))
-    assert found.mean == pytest.approx((1 + 0.8 + 0.8) / 3) and found.central in (0, 1)
+    wrong = (8 * 28 / 30 + 2) / 10
+    assert found.mean == pytest.approx((1 + wrong + wrong) / 3) and found.central in (0, 1)
 
 
 def test_speakers_are_counted_together_under_their_heading():
@@ -148,7 +153,8 @@ def test_speakers_are_counted_together_under_their_heading():
     tally.add({"anna": ANNA, "ben": said(("s2", 0, 10), ("s1", 10, 12), ("s2", 12, 20))})
     rows = {r["class_id"]: r for r in tally.result()["classes"]}
     assert list(rows) == ["who", "noise"]
-    assert rows["who"]["agreement"] == pytest.approx(2 * 3 / 7) and rows["who"]["item_count"] == 1
+    assert rows["who"]["agreement"] == pytest.approx(2 * 20 / (30 + 20))
+    assert rows["who"]["item_count"] == 1
 
 
 def test_who_is_who_is_found_like_by_trying_everything():
@@ -217,12 +223,15 @@ def test_a_shape_that_leaves_the_image_is_compared_with_a_mask_inside_it():
 
 def test_keypoints_score_oks_over_the_points_either_side_placed():
     """The skeletons span 100 x 100 and 100 x 86, so s^2 = 9,300, and k = 0.14. A foot 14 px off
-    scores exp(-14^2 / (2 * s^2 * k^2)). A point one side left out scores 0."""
+    scores exp(-14^2 / (2 * s^2 * k^2)). A point one side left out scores 0. Whether a joint is
+    hidden counts for half: of two joints, one says the same."""
     points = {"head": [0, 0, 2], "foot": [100, 100, 2]}
     whole = thing("keypoints", {"points": points}, "body")
-    moved = thing("keypoints", {"points": points | {"foot": [100, 86, 1]}}, "body")
+    moved = thing("keypoints", {"points": points | {"foot": [100, 86, 2]}}, "body")
     expected = math.exp(-(14**2) / (2 * 9300 * 0.14**2))
     assert of(whole, moved) == pytest.approx((1 + expected) / 2)
+    hidden = thing("keypoints", {"points": points | {"foot": [100, 100, 1]}}, "body")
+    assert of(whole, hidden) == pytest.approx((1 + 0.5) / 2) and of(hidden, hidden) == 1
     head = thing("keypoints", {"points": {"head": [0, 0, 2]}}, "body")
     assert of(whole, head) == pytest.approx(0.5)
 
@@ -247,14 +256,14 @@ def test_spans_and_segments_score_the_overlap_of_their_ranges():
 
 
 def test_moments_match_when_they_are_near_and_on_one_channel():
-    """Given heartbeats, 150 ms apart is half, as in the standards, and other leads never match."""
+    """Given heartbeats, up to 150 ms apart is the same, as in EC57. Other leads never match."""
 
     def beat(at: float, *channels: str) -> dict:
         about = {"channels": list(channels)} if channels else {}
         return thing("segment", {"start_ms": at, "end_ms": at} | about, "thing", f"{at}")
 
     first = beat(1000)
-    apart = {1000: 1, 1030: 0.9, 850: 0.5, 1300: 0}
+    apart = {1000: 1, 1030: 1, 850: 1, 1151: 0}
     assert [of(first, beat(at)) for at in apart] == pytest.approx(list(apart.values()))
     assert of(beat(1000, "V1", "V2"), beat(1000, "V2")) == 1
     assert of(beat(1000, "V1"), beat(1000, "V2")) == 0
@@ -774,39 +783,43 @@ def test_two_people_have_a_number_for_each_question():
     assert rare["kappa"] == pytest.approx(-0.0101, abs=1e-4) and rare["low"] < 0 < rare["high"]
 
 
-def test_classes_that_exclude_each_other_have_an_alpha_from_their_table(monkeypatch):
-    """Given stages of 20 nights of an hour, in which two people differ about a tenth of the time.
+def _nights(*said, count=20):
+    """Return the agreement about nights of 100 half minutes, labeled by Ann and Ben.
 
-    The comparison says which of them called what which stage, and the measures of the field.
+    Each of them says (class, first part, part after the last), and the same every night.
     """
-    stages = {
-        "classes": [
-            {"id": i, "name": i, "color": "#000000", "kinds": ["segment"]} for i in ("rem", "deep")
-        ]
-    }
-    first = {"start_ms": 0, "end_ms": 50}, {"start_ms": 50, "end_ms": 100}
-    compare_two = Comparer.compare
+    classes = [
+        {"id": i, "name": i, "color": "#000000", "kinds": ["segment"]} for i in ("rem", "deep")
+    ]
+    tally = Tally(LabelSchema.model_validate({"classes": classes, "part_ms": 30_000}))
+    ann, ben = (
+        [thing("segment", {"start_ms": a * 30_000, "end_ms": b * 30_000}, c) for c, a, b in one]
+        for one in said
+    )
+    for _ in range(count):
+        tally.add({"ann": ann, "ben": ben}, duration_ms=3_000_000)
+    return tally.result()
 
-    def with_table(self, a, b, frames=None):
-        found = compare_two(self, a, b, frames)
-        found.measures["same_time", None] = (90, 100)
-        found.table.update({("rem", "rem"): 50, ("deep", "deep"): 40, ("deep", "rem"): 10})
-        return found
 
-    monkeypatch.setattr(Comparer, "compare", with_table)
-    tally = Tally(LabelSchema.model_validate(stages))
-    for _ in range(20):
-        rem, deep = (thing("segment", d, c) for d, c in zip(first, ("rem", "deep"), strict=True))
-        tally.add({"ann": [rem, deep], "ben": [rem, deep]})
-    found = tally.result()
+def test_the_stages_of_a_night_have_an_alpha_from_who_called_which_part_what():
+    """Given nights in which two people differ about one half minute of ten."""
+    found = _nights([("rem", 0, 50), ("deep", 50, 100)], [("rem", 0, 60), ("deep", 60, 100)])
     # 90 of 100 are the same, and of all that was said 55% is rem.
     expected = pytest.approx(1 - 0.1 / (2 * 0.55 * 0.45))
     assert found["beyond_chance"]["value"] == expected
     assert found["beyond_chance"]["coefficient"] == "krippendorff_alpha"
     assert [row["alpha"] for row in found["classes"]] == [expected] * 2
-    (measure,) = found["measures"]
-    assert (measure["measure"], measure["class_id"], measure["value"]) == ("same_time", None, 0.9)
+    whole = {m["measure"]: m["value"] for m in found["measures"] if m["class_id"] is None}
+    assert whole["same_time"] == 0.9
     assert found["pairs"][0]["kappa"] == pytest.approx(1 - 0.1 / (1 - 0.6 * 0.5 - 0.4 * 0.5))
+
+
+def test_parts_in_which_nobody_saw_anything_count_beyond_chance():
+    """Given nights with rem in 10 of 100 half minutes, and Ben starts it one later."""
+    found = _nights([("rem", 0, 10)], [("rem", 1, 10)])
+    # 99 of 100 are the same: nine are rem, and in 90 both saw nothing.
+    rem = 19 / 200
+    assert found["beyond_chance"]["value"] == pytest.approx(1 - 0.01 / (2 * rem * (1 - rem)))
 
 
 def _guess(kind, random):

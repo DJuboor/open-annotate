@@ -388,6 +388,7 @@ class MeasureOut(Ranged):
     class_id: str | None = Field(description="null for everything that people marked")
     class_name: str | None
     item_count: int
+    people: int = 0
 
 
 class RubricAgreement(Out):
