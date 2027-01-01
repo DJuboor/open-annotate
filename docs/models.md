@@ -224,6 +224,38 @@ sure of.
 Labels that you made elsewhere can come in as suggestions too, see [Import
 labels](data.md#import-labels).
 
+## Try which words a model understands
+
+A detector finds things by their name, and another word for the same thing can find more of them. In
+a project with pictures, open **Models** and click **Words and limits**. You need a detector, such
+as the one of the [model server](#run-the-model-server), or the built-in finder.
+
+1. Type what to look for and press <kbd>Enter</kbd>. The boxes appear on 50 pictures, one picture
+   after the other. Pictures that people finished come first.
+2. Type another wording below a class. Each has its own color. Point at one to see only what it
+   finds. A class can have five.
+3. Move the slider of a class to say how sure the model has to be. The pictures change at once.
+4. Click **Run it on … pictures**. The run uses exactly these words and limits, and so do the
+   editor and every later run of this model. **Only keep** stores them without a run.
+
+**Which wording is better** you see from 10 finished pictures on: how many things it found, how many
+finds are wrong, and the work that is left for people. Drawing every box by hand is 100. A missing
+box counts 1, one to correct half, and one to remove a fifth. Half of the finished pictures propose
+the limits. The other half says how good the choice is, with the range it likely lies in. With no
+finished pictures you see what each wording finds, but not which is better.
+
+Each further wording asks the model once more about every picture, so a run with two takes twice as
+long. Where two wordings find the same thing, the surer one is kept. More wordings are not always
+better: they also bring more wrong finds.
+
+**Runs so far** shows the words, the limits and the model of each run, and marks what was not the
+same in the run before. The wordings are part of the label schema. You can also edit them there,
+under **Words for models**, and they travel with its exports. The description of a class is for
+people and language models. A detector does not get it.
+
+In the API, `class_prompts` gives other words for one run, one or a list for each class, and
+`limits` how sure the model has to be for each class. What you leave out is taken from the project.
+
 ## Select with a click
 
 **Smart select** in the image editor outlines what you click on. The model (EdgeTAM, Apache-2.0)
