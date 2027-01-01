@@ -167,6 +167,18 @@ class ExportOptions(In):
         False, description="Mark every record with a unique string, to detect it in training data"
     )
 
+    leave_out_if: str | None = Field(
+        None,
+        description="Id of a yes or no question about the whole item, such as whether both "
+        "responses are too bad to use. Where the answer is yes, trl_preference has no pair",
+    )
+    min_votes: int = Field(
+        0,
+        ge=0,
+        description="How many people at least must have preferred the better response of a pair in "
+        "trl_preference",
+    )
+
     @model_validator(mode="after")
     def _splits_add_up(self) -> Self:
         names = [s.name.lower() for s in self.splits]
@@ -947,6 +959,8 @@ async def _info(
         has_tags=await db.scalar(tagged.limit(1)) is not None,
         talk=_talk(project),
         asked_since=await asked_since(db, version.id),
+        leave_out_if=options.leave_out_if,
+        min_votes=options.min_votes,
     )
 
 

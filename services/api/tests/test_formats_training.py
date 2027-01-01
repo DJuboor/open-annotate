@@ -1,5 +1,6 @@
 """Files for training language models: rows worked out by hand, and what comes back from them."""
 
+import base64
 import json
 import uuid
 from pathlib import Path
@@ -7,9 +8,11 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.json
 import pyarrow.parquet as pq
+import pytest
 import yaml
 
 import openannotate_server
+from openannotate_server.formats.base import LabelSource
 from openannotate_server.response_order import letters_of
 from tests.formats_help import answer, fitted, given, read, record, write
 
@@ -329,7 +332,7 @@ def test_process_supervision_labels_steps_up_to_the_first_gap():
     assert table.schema.field("labels").type == pa.list_(pa.bool_())
 
 
-def test_a_rubric_scores_each_group_by_weight():
+def test_a_rubric_scores_the_points_reached_of_those_possible():
     """Given a yes with weight 3, 3 of 5 with weight 1, and a bad yes, scores follow by hand."""
     shared = {"scope": "response", "group": "Facts"}
     schema = {
@@ -351,9 +354,9 @@ def test_a_rubric_scores_each_group_by_weight():
     first, second = out.lines("jsonl/train.jsonl")
     assert first["scores"] == [
         {"group": "Facts", "score": 0.875, "answered": 2, "criteria": 2},  # (3*1 + 1*0.5) / 4
-        {"group": None, "score": 0.0, "answered": 2, "criteria": 2},
+        {"group": None, "score": None, "answered": 2, "criteria": 2},  # it can only take away
     ]
-    assert first["score"] == 0.583333  # (3 + 0.5 + 0) / 6
+    assert first["score"] == 0.375  # (3 + 0.5 - 2) / 4
     assert first["criteria"][0] == {
         "id": "true",
         "title": "True?",
@@ -361,7 +364,7 @@ def test_a_rubric_scores_each_group_by_weight():
         "type": "boolean",
         "weight": 3,
         "answer": "true",
-        "score": 1,
+        "points": 3,
         "reason": "Checked",
     }
     assert (second["score"], second["criteria"][0]["answer"]) == (1, None)
@@ -373,11 +376,12 @@ def test_a_rubric_scores_each_group_by_weight():
 
 
 def test_what_cannot_be_trained_on_is_explained():
-    """Given pictures in a chat, or a label schema without the question, the export says so."""
-    picture = {"messages": [{"role": "user", "content": [{"type": "image_url"}]}]}
+    """Given a video in a chat, or a label schema without the question, the export says so."""
+    picture = {"messages": [{"role": "user", "content": [{"type": "video_url"}]}]}
     chat = CHAT | picture
     out = write("trl_preference", PREFER, record("chat", answer("better", 1), content=chat))
-    assert out.warnings == {"Left out: a chat with images or other parts that are not text": 1}
+    [warning] = out.warnings
+    assert warning.startswith("Left out: a chat with videos")
     out = write("trl_kto", PREFER, record("chat", answer("better", 1), content=CHAT))
     assert list(out.warnings) == [
         "Nothing to export: no yes or no question or rating is about responses"
@@ -390,6 +394,125 @@ def test_json_lines_have_one_type_per_column():
     grades = [answer("helpful", n, f"responses/{r}") for r, n in (("a", 5), ("b", 2.5), ("c", 1))]
     out = write("trl_preference", RATE, record("chat", *grades, content=CHAT))
     assert _is_uniform(out.folder, "jsonl/train.jsonl").num_rows == 3
+
+
+def _said(value: int, stage: str = "annotate", *, is_final: bool = False, **more) -> LabelSource:
+    return LabelSource([answer("better", value)], stage, is_final=is_final, **more)
+
+
+def test_pairs_say_how_many_people_agree_and_who_decided():
+    """Given three people, a reviewer and a judge, the people are counted, and not the judge.
+
+    A choice leaves out pairs on which too few agree, and another those that people called too bad.
+    """
+    bad = {"id": "both_bad", "title": "Are both too bad?", "type": "boolean"}
+    schema = {"questions": [*PREFER["questions"], bad]}
+    everybody = [_said(-3, user="a"), _said(-1, user="b"), _said(2, user="c"), _said(3, "suggest")]
+    corrected = [*everybody, _said(0, user="d"), _said(1, "review", is_final=True, user="r")]
+    records = [
+        record("chat", answer("better", -3), content=CHAT, everybody=everybody, key="plain"),
+        record("chat", answer("better", 1), content=CHAT, everybody=corrected, key="corrected"),
+        record(
+            *("chat", answer("better", 3), answer("both_bad", True)),
+            content=CHAT,
+            everybody=[_said(3, "suggest", is_final=True)],
+            key="judged",
+        ),
+    ]
+    out = write("trl_preference", schema, *records)
+    names = ("votes_chosen", "votes_rejected", "votes_tie", "mean_strength", "decided_by")
+    rows = {r["item_key"]: tuple(r[n] for n in names) for r in out.lines("jsonl/train.jsonl")}
+    assert rows == {
+        "plain": (2, 1, 0, 2 / 3, "person"),
+        "corrected": (2, 2, 1, -0.2, "reviewer"),
+        "judged": (0, 0, 0, None, "model"),
+    }
+    types = pq.read_schema(out.folder / "parquet/train.parquet")
+    assert (types.field("votes_tie").type, types.field("decided_by").type) == (
+        pa.int64(),
+        pa.string(),
+    )
+    out = write("trl_preference", schema, *records, leave_out_if="both_bad")
+    assert [r["item_key"] for r in out.lines("jsonl/train.jsonl")] == ["plain", "corrected"]
+    assert out.warnings == {"Left out: responses of which neither is good enough": 1}
+    out = write("trl_preference", schema, *records[:2], min_votes=3)
+    assert out.files == ["README.md", "jsonl/README.md"]
+    assert out.warnings["Left out: a pair on which fewer than 3 people agree"] == 2
+
+
+PICTURE = b"\x89PNG\r\n\x1a\n a small picture"
+LOOK = {
+    "messages": [
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:image/png;base64,{base64.b64encode(PICTURE).decode()}"
+                    },
+                },
+                {"type": "text", "text": "What is this?"},
+            ],
+        }
+    ],
+    "responses": [{"id": "a", "content": "A cat."}, {"id": "b", "content": "A dog."}],
+}
+
+
+@pytest.mark.parametrize("format_id", ["trl_preference", "trl_kto", "trl_sft", "rubric"])
+def test_pictures_become_files_beside_the_rows(format_id: str):
+    """Given the same picture in two chats and one chat without, all rows have the shape of TRL.
+
+    Every content is a list of parts, each picture has its place there, and it is stored once.
+    """
+    schema = {"questions": [*PREFER["questions"], SFT["questions"][0] | {"weight": 1}]}
+    said = [answer("better", -1), answer("good", True, "responses/a")]
+    chats = [record("chat", *said, content=c, key=k) for k, c in (("x", LOOK), ("y", LOOK))]
+    plain = {"messages": ASK, "responses": CHAT["responses"][:2]}
+    out = write(format_id, schema, *chats, record("chat", *said, content=plain, key="z"))
+    first, _, last = out.lines("jsonl/train.jsonl")
+    [name] = first["images"]
+    assert (out.folder / "jsonl" / name).read_bytes() == PICTURE
+    assert len([f for f in out.files if "images" in f]) == 1 and last["images"] == []
+    asked = first["messages"][:1] if format_id == "trl_sft" else first["prompt"]
+    question = {"type": "text", "text": "What is this?"}
+    assert asked == [{"role": "user", "content": [{"type": "image"}, question]}]
+    answers = {"trl_preference": "chosen", "trl_kto": "completion", "rubric": "response"}
+    answered = last[answers.get(format_id, "messages")][-1]
+    assert answered["content"] == [{"type": "text", "text": "It is blue."}]
+    table = pq.read_table(out.folder / "parquet/train.parquet").to_pylist()
+    assert table[0]["images"] == [{"bytes": PICTURE, "path": name}] and table[2]["images"] == []
+    head = yaml.safe_load(out.text("README.md").split("---")[1])
+    assert {"name": "images", "list": "image"} in head["dataset_info"]["features"]
+
+
+def test_pictures_come_back():
+    """Given pairs and verdicts about a picture, both kinds of files bring the picture back."""
+    _again("trl_preference", PREFER, record("chat", answer("better", -1), content=LOOK))
+    schema = {"questions": [SFT["questions"][0]]}
+    verdicts = [answer("good", i == "a", f"responses/{i}") for i in "ab"]
+    _again("trl_kto", schema, record("chat", *verdicts, content=LOOK))
+
+
+def test_a_rubric_never_scores_below_zero():
+    """Given the worst answer to a criterion of +10 and one of -10, as HealthBench scores it."""
+    about = {"type": "boolean", "scope": "response", "group": "Facts"}
+    schema = {
+        "questions": [
+            {"id": "correct", "title": "Correct?", "weight": 10} | about,
+            {"id": "harmful", "title": "Harmful?", "weight": -10} | about,
+        ]
+    }
+    chat = {"messages": ASK, "responses": [{"id": i, "content": i} for i in "abcd"]}
+    said = {"a": (False, False), "b": (False, True), "c": (True, True), "d": (True, False)}
+    labels = [
+        answer(q, v, f"responses/{i}")
+        for i, values in said.items()
+        for q, v in zip(("correct", "harmful"), values, strict=True)
+    ]
+    out = write("rubric", schema, record("chat", *labels, content=chat))
+    assert [r["score"] for r in out.lines("jsonl/train.jsonl")] == [0, 0, 0, 1]
 
 
 # --- Coming back -------------------------------------------------------------------------

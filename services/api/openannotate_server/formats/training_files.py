@@ -5,18 +5,22 @@ back as they were. In other files each row is an item of its own, with the key t
 gets when it is imported as data.
 """
 
+import base64
 import json
+import re
 from collections.abc import Iterator
 from itertools import groupby
+from pathlib import PurePosixPath
 from typing import Any, BinaryIO, cast
 
 from openannotate_server.formats.base import ImportItem, ImportLabel, Source
 from openannotate_server.formats.language import json_objects, plain_text
 from openannotate_server.labels import Kind
-from openannotate_server.messages import messages_of
-from openannotate_server.rows import BadFile, Columns, Report, content_key, read_parquet
+from openannotate_server.messages import image_part, messages_of
+from openannotate_server.rows import BadFile, Columns, Report, content_key, read_parquet, sniff
 
 Row = dict[str, Any]
+_ADDRESS = re.compile(r"[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 _CLEAR = 2  # what counts as the strength of a choice that comes without one
 
 
@@ -32,7 +36,30 @@ def _rows(source: Source, *needed: str) -> Iterator[Row]:
         for row in rows_of(source, name):
             if missing := [c for c in needed if row.get(c) is None]:
                 raise ValueError(f"{name} has rows without {missing[0]!r}")
+            if row.get("images"):
+                _put_back(row, source, PurePosixPath(name).parent)
             yield row
+
+
+def _put_back(row: Row, source: Source, folder: PurePosixPath) -> None:
+    """Put the pictures of a row back where its messages have a place for them."""
+    images = iter(row.pop("images"))
+    for message in row["prompt"] if isinstance(row.get("prompt"), list) else ():
+        for part in message["content"] if isinstance(message.get("content"), list) else ():
+            if part.get("type") != "image" or (image := next(images, None)) is None:
+                continue
+            stored = image if isinstance(image, dict) else {"path": image}
+            url, data = str(stored["path"]), stored.get("bytes")
+            if not data and not _ADDRESS.match(url):
+                if (name := str(folder / url)) not in source.all_files():
+                    source.warn("Left out {n pictures} that are not in the file")
+                    continue
+                with source.open(name) as file:
+                    data = file.read()
+            if data:
+                media_type = sniff(data) or "image/png"
+                url = f"data:{media_type};base64,{base64.b64encode(data).decode()}"
+            part |= image_part(url)
 
 
 def rows_of(source: Source, name: str, starts: str = "{") -> Iterator[Any]:

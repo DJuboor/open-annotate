@@ -63,8 +63,8 @@ class Written:
         return [json.loads(line) for line in self.text(name).splitlines()]
 
 
-def write(format_id: str, schema: dict[str, Any], *records: Record) -> Written:
-    """Export records and return what is in the archive."""
+def write(format_id: str, schema: dict[str, Any], *records: Record, **options: Any) -> Written:
+    """Export records and return what is in the archive. options go into ExportInfo."""
     folder = _folder()
     archive = Archive(folder / "export.zip", LabelSchema.model_validate(schema))
     info = ExportInfo(
@@ -73,6 +73,7 @@ def write(format_id: str, schema: dict[str, Any], *records: Record) -> Written:
         created_at="2026-01-01T00:00:00Z",
         schema=LabelSchema.model_validate(schema),
         schema_version=1,
+        **options,
     )
     writer = FORMATS[format_id].writer(archive, info)
     for each in records:

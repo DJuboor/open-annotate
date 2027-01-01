@@ -181,6 +181,10 @@ class ExportInfo:
     talk: dict[str, Any] | None = None  # how people talked with models, without their ids
     # When questions were added to the label schema, apart from those of its first version.
     asked_since: dict[str, datetime] = field(default_factory=dict)
+    # Which pairs of responses to leave out: where the answer to this question is yes, and those of
+    # which fewer people preferred the better one.
+    leave_out_if: str | None = None
+    min_votes: int = 0
 
 
 # --- Writing -----------------------------------------------------------------------------

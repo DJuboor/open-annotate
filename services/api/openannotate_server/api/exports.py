@@ -226,6 +226,14 @@ async def _check(db: AsyncSession, project: Project, body: ExportIn | ExportTry)
         if unknown := [c for c in options.classes if c not in known]:
             message = f"This project has no class {unknown[0]}. Choose from {', '.join(known)}"
             raise Problem(422, "invalid", message)
+    if options.leave_out_if:
+        version = await db.get_one(OntologyVersion, project.ontology_version_id)
+        asked = LabelSchema.model_validate(version.label_schema).questions
+        fitting = [q.id for q in asked if q.type == "boolean" and q.scope == "item"]
+        if options.leave_out_if not in fitting:
+            message = f"{options.leave_out_if} is no yes or no question about the whole item. "
+            message += f"Choose from {', '.join(fitting)}" if fitting else "This project has none"
+            raise Problem(422, "invalid", message)
     return chosen
 
 

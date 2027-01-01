@@ -9,6 +9,7 @@ import json
 import pytest
 
 from openannotate_server.labels import ChatContent
+from openannotate_server.messages import messages_of
 from openannotate_server.traces import Trace, Unreadable, read_traces
 
 SYSTEM = "Answer briefly."
@@ -626,6 +627,14 @@ def test_results_of_batches():
     assert [t.key for t in found] == ["a", "b", "c"]
     assert [t.content["messages"][0]["content"] for t in found] == [REPLY, REPLY, ""]
     assert found[2].content["messages"][0]["metadata"]["error"] == "prompt too long"
+
+
+def test_pictures_between_texts_stay_in_their_message():
+    """Given a message with a picture and a question, both are there in the same order."""
+    picture = {"type": "image_url", "image_url": {"url": "https://example.com/cat.jpg"}}
+    question = {"type": "text", "text": "What is this?"}
+    asked = {"role": "user", "content": [picture, question]}
+    assert messages_of([asked]) == [asked]
 
 
 def test_what_is_not_understood_is_reported():

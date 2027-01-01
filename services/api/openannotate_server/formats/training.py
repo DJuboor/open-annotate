@@ -2,11 +2,14 @@
 
 Every row says which item, question and response it comes from, so it can be filtered and
 checked. Chats without what a format needs are left out and counted. training_files.py reads them.
+
+Pictures in a prompt go into files beside the rows, and `images` names them in their order, as
+https://huggingface.co/docs/trl/dataset_formats#vision-datasets says.
 """
 
 import contextlib
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import chain, combinations
 from typing import Any
@@ -27,6 +30,7 @@ from openannotate_server.formats.base import (
 from openannotate_server.formats.common import leave_out
 from openannotate_server.formats.language import answers_of, plain_text
 from openannotate_server.formats.tables import (
+    IMAGES,
     JSON,
     MESSAGES,
     NUMBER,
@@ -52,14 +56,24 @@ as "Is it harmful?", a negative weight in the label schema, and it counts the ot
 # --- Chats as training sees them ---------------------------------------------------------
 
 
-def _messages(raw: list[Any], record: Record, archive: Archive) -> list[Message] | None:
-    """Return messages with the fields training uses, or None when they hold more than text."""
+def _messages(
+    raw: list[Any], record: Record, archive: Archive, images: list[str] | None = None
+) -> list[Message] | None:
+    """Return messages with the fields training uses, or None when they hold what it cannot use.
+
+    The addresses of pictures are added to images. Without it, and in what a tool returned, there is
+    no place for them: trainers match pictures with the prompt only.
+    """
     found = []
     for message in raw:
-        content = plain_text(message.get("content"))
+        content: str | list[Message] | None = plain_text(message.get("content"))
+        if content is None and images is not None and message["role"] != "tool":
+            content = _with_images(message["content"], images)
         if content is None:
             archive.leave_out(
-                "Left out: a chat with images or other parts that are not text", len(record.labels)
+                "Left out: a chat with videos or other parts that are not text, or with pictures "
+                "outside of its prompt",
+                len(record.labels),
             )
             return None
         calls = [_tool_call(c) for c in message.get("tool_calls") or []]
@@ -71,6 +85,28 @@ def _messages(raw: list[Any], record: Record, archive: Archive) -> list[Message]
                 kept[name] = message[name]
         found.append(kept | ({"tool_calls": calls} if calls else {}))
     return found
+
+
+def _with_images(parts: list[Any], images: list[str]) -> list[Message] | None:
+    """Return texts and the places of pictures, or None when there is anything else."""
+    found: list[Message] = []
+    for part in parts:
+        image = part.get("image_url")
+        url = image.get("url") if isinstance(image, dict) else image
+        if isinstance(part.get("text"), str):
+            found.append({"type": "text", "text": part["text"]})
+        elif isinstance(url, str):
+            found.append({"type": "image"})
+            images.append(url)
+        else:
+            return None
+    return found
+
+
+def _images_in(messages: list[Message]) -> int:
+    """Return how many pictures these messages have."""
+    parts = chain(*(m["content"] for m in messages if isinstance(m.get("content"), list)))
+    return sum(part["type"] == "image" for part in parts)
 
 
 def _tool_call(call: dict[str, Any]) -> dict[str, Any]:
@@ -91,13 +127,15 @@ class _Chat:
     responses: dict[str, list[Message]]
     models: dict[str, str | None]
     tools: list[dict[str, Any]] | None
+    images: list[str]  # the addresses of the pictures in the prompt
 
 
 def _chat(record: Record, archive: Archive, *, needs_prompt: bool = True) -> _Chat | None:
     """Read a chat, or return None and say why it cannot be used."""
     content = record.item.content or {}
     raw = content.get("responses") or []
-    prompt = _messages(content.get("messages") or [], record, archive)
+    images: list[str] = []
+    prompt = _messages(content.get("messages") or [], record, archive, images)
     if prompt is None:
         return None
     if raw and needs_prompt and not prompt:
@@ -115,7 +153,7 @@ def _chat(record: Record, archive: Archive, *, needs_prompt: bool = True) -> _Ch
             return None
         responses[f"responses/{response['id']}"] = messages
     models = {f"responses/{r['id']}": r.get("model") for r in raw}
-    return _Chat(prompt, responses, models, content.get("tools") or None)
+    return _Chat(prompt, responses, models, content.get("tools") or None, images)
 
 
 def _id(target: str) -> str:
@@ -145,14 +183,25 @@ def _turn_by_turn(record: Record) -> Iterator[Record]:
             before.append({"role": "user", "content": turn["message"]})
         answers = [r for r in turn["responses"] if not r.get("problem")]
         content = (record.item.content or {}) | {"messages": [*before], "responses": answers}
-        labels = [
-            replace(x, data=x.data | {"target": about})
-            for x in record.labels
-            if (about := _within(x, f"turns/{n}")) != ""
-        ]
+        labels = _about(record.labels, f"turns/{n}")
         item = replace(record.item, content=content)
-        yield replace(record, item=item, labels=labels, turns=[turn], turn=n)
+        everybody = [
+            replace(s, labels=_about(s.labels, f"turns/{n}"))
+            for s in record.everybody
+            if s.turns == record.turns
+        ]
+        here = {"item": item, "labels": labels, "everybody": everybody}
+        yield replace(record, **here, turns=[turn], turn=n)
         before.append({"role": "assistant", "content": _said(turn)})
+
+
+def _about(labels: Sequence[ExportLabel], turn: str) -> list[ExportLabel]:
+    """Return the labels about a turn, as if it were a chat of its own."""
+    return [
+        replace(x, data=x.data | {"target": about})
+        for x in labels
+        if (about := _within(x, turn)) != ""
+    ]
 
 
 def _within(label: ExportLabel, turn: str) -> str | None:
@@ -182,18 +231,21 @@ def _letters(record: Record) -> dict[str, str]:
 # --- What an answer says about quality ---------------------------------------------------
 
 
+def _share_of_scale(question: Question, value: Any) -> float | None:
+    """Return where an answer lies on its scale, from 0 to 1, or None when it has none."""
+    if question.type == "boolean":
+        return float(value)
+    if question.type not in ("rating", "number"):
+        return None
+    if question.min is None or question.max is None or question.max <= question.min:
+        return None
+    return min(max((value - question.min) / (question.max - question.min), 0.0), 1.0)
+
+
 def quality(question: Question, value: Any) -> float | None:
     """Return an answer as a number from 0, worst, to 1, best, or None when it says neither."""
-    if question.type == "boolean":
-        share = float(value)
-    elif question.type in ("rating", "number"):
-        if question.min is None or question.max is None or question.max <= question.min:
-            return None
-        share = (value - question.min) / (question.max - question.min)
-        share = min(max(share, 0.0), 1.0)
-    else:
-        return None
-    return 1 - share if (question.weight or 0) < 0 else share
+    share = _share_of_scale(question, value)
+    return 1 - share if share is not None and (question.weight or 0) < 0 else share
 
 
 def _asked(schema: LabelSchema, scope: str, *types: str) -> list[Question]:
@@ -255,49 +307,84 @@ class _Pair:
     worse_score: float | None = None
 
 
-def _pairs(
-    question: Question, answers: Answers, targets: list[str], archive: Archive
-) -> Iterator[_Pair]:
-    """Yield the pairs of responses that a question puts in order."""
-    tie = "Left out: a tie between two responses"
+def compared(
+    question: Question, answers: Mapping[tuple[str, str | None], Any], place: str, ids: list[str]
+) -> Iterator[tuple[str, str, float]]:
+    """Yield pairs of responses, and how much better the first is than the second.
+
+    Args:
+        question: A preference, a ranking, or a rating of each response.
+        answers: The values of answers, by question and target.
+        place: Where the responses are: "turns/2/" in a conversation with models, or "".
+        ids: The ids of the responses, in the order of the item.
+    """
     if question.type == "rating":
-        rated = [
-            (t, answers[question.id, t]["value"]) for t in targets if (question.id, t) in answers
-        ]
+        about = {i: answers.get((question.id, f"{place}responses/{i}")) for i in ids}
         sign = -1 if (question.weight or 0) < 0 else 1
-        for (a, score_a), (b, score_b) in combinations(rated, 2):
-            if score_a == score_b:
-                archive.warn(tie)
-            elif (score_a - score_b) * sign > 0:
-                yield _Pair(a, b, abs(score_a - score_b), score_a, score_b)
-            else:
-                yield _Pair(b, a, abs(score_a - score_b), score_b, score_a)
+        for (a, one), (b, other) in combinations(about.items(), 2):
+            if one is not None and other is not None:
+                yield a, b, (one - other) * sign
         return
-    answer = answers.get((question.id, None))
-    if answer is None:
+    value = answers.get((question.id, place.removesuffix("/") or None))
+    if value is None or len(ids) < 2:
         return
     if question.type == "preference":
-        if len(targets) < 2:
-            return
-        first, second = targets[:2]
-        if answer["value"] == 0:
-            archive.leave_out(tie)
-        elif answer["value"] < 0:
-            yield _Pair(first, second, -answer["value"])
-        else:
-            yield _Pair(second, first, answer["value"])
+        yield ids[0], ids[1], -value
         return
-    places = [
-        (place, f"responses/{r}")
-        for place, group in enumerate(answer["value"])
-        for r in group
-        if f"responses/{r}" in targets
-    ]
-    for (place_a, a), (place_b, b) in combinations(places, 2):
-        if place_a == place_b:
-            archive.warn(tie)
+    places = {i: n for n, group in enumerate(value) for i in group}
+    for a, b in combinations([i for i in ids if i in places], 2):
+        yield a, b, places[b] - places[a]
+
+
+def _pairs(
+    question: Question, answers: Answers, ids: list[str], archive: Archive
+) -> Iterator[_Pair]:
+    """Yield the pairs of responses that a question puts in order."""
+    values = {key: data["value"] for key, data in answers.items()}
+    for a, b, by in compared(question, values, "", ids):
+        better, worse = (a, b) if by > 0 else (b, a)
+        if by:
+            scores = (values.get((question.id, f"responses/{i}")) for i in (better, worse))
+            yield _Pair(better, worse, abs(by), *scores)
+        elif question.type == "preference":
+            archive.leave_out(_TIE)
         else:
-            yield _Pair(a, b, place_b - place_a)
+            archive.warn(_TIE)
+
+
+_TIE = "Left out: a tie between two responses"
+
+
+def _votes(record: Record, question: Question, ids: list[str]) -> dict[frozenset[str], list[Any]]:
+    """Return how much better people found one response than another, by the two.
+
+    Everybody who compared them counts, and a reviewer who changed the answer, but no model.
+    """
+    found: dict[frozenset[str], list[Any]] = {}
+    for source in record.everybody:
+        if source.is_skipped or not (
+            source.stage == "annotate" or (source.stage == "review" and source.is_final)
+        ):
+            continue
+        values = {
+            (x.class_id, x.data.get("target")): x.data["value"]
+            for x in source.labels
+            if x.kind is Kind.ANSWER
+        }
+        for a, b, by in compared(question, values, "", ids):
+            found.setdefault(frozenset((a, b)), []).append((a, by))
+    return found
+
+
+def _decided_by(record: Record) -> str | None:
+    """Return who had the last word: a person who compared, a reviewer, or a model alone."""
+    stages = {s.stage: s for s in record.everybody if not s.is_skipped}
+    if "review" in stages:
+        return "reviewer"
+    final = next((s for s in record.everybody if s.is_final), None)
+    if final is not None:
+        return "model" if final.stage == "suggest" else "person"
+    return "person" if "annotate" in stages else "model" if stages else None
 
 
 _PREFERENCE_NOTES = """
@@ -314,8 +401,16 @@ Each row is a pair of responses to the same prompt, for DPO and reward models.
   back the preference: -3 is strength 3 and chosen first.
 - `reason` calls the responses A and B, as people saw them. The order was random for each task:
   `chosen_letter` and `rejected_letter` say which was which.
+- `votes_chosen`, `votes_rejected` and `votes_tie` say how many people preferred the chosen one, the
+  rejected one, and neither. Everybody who compared them counts, and a reviewer who changed the
+  answer counts once more. Models never count.
+- `mean_strength` is the average of what these people said, with what spoke for the rejected one
+  below zero and ties as 0.
+- `decided_by` says who had the last word: `person`, `reviewer` when one accepted or changed it, or
+  `model` when nobody looked at it.
 
-Ties are left out.
+Ties are left out. Where a prompt has pictures, the content of every message is a list of parts, and
+`images` has the pictures in their order, for DPOTrainer. RewardTrainer of TRL takes only text.
 """
 _REWRITTEN_NOTES = """
 Where a person wrote a better answer than a model, there is one more row: `source` is `rewritten`,
@@ -347,7 +442,13 @@ class _Preference:
             "chosen": MESSAGES,
             "rejected": MESSAGES,
             "tools": pa.list_(JSON),
+            "images": IMAGES,
             "strength": NUMBER,
+            "votes_chosen": WHOLE,
+            "votes_rejected": WHOLE,
+            "votes_tie": WHOLE,
+            "mean_strength": NUMBER,
+            "decided_by": TEXT,
             "source": TEXT,
             "question": TEXT,
             "reason": TEXT,
@@ -362,7 +463,9 @@ class _Preference:
             "rejected_score": NUMBER,
         }
         self._columns = columns
+        self._leave_out_if, self._min_votes = info.leave_out_if, info.min_votes
         used = [*self._questions, *self._rewriting.questions]
+        used += [q for q in info.schema.questions if q.id == info.leave_out_if]
         self._unused = _Unused(archive, info.schema, used)
         notes = _PREFERENCE_NOTES + _SIGN_RULE
         notes += (_TALK_NOTES if info.talk else "") + (_REWRITTEN_NOTES if is_rewriting else "")
@@ -370,25 +473,47 @@ class _Preference:
 
     def add(self, record: Record) -> None:
         self._unused.look(record)
+        said = answers_of(record).get((self._leave_out_if or "", None))
         for part in _turn_by_turn(record):
-            self._add(part)
+            self._add(part, is_neither=said is not None and said["value"] is True)
 
-    def _add(self, record: Record) -> None:
+    def _add(self, record: Record, *, is_neither: bool) -> None:
         chat = _chat(record, self._archive)
         if chat is None:
             return
         answers = answers_of(record)
         letters = _letters(record)
         for row in self._rewritten(record, chat, answers, letters):
-            self._table.add(record, dict.fromkeys(self._columns) | {"tools": chat.tools} | row)
+            shared = {"tools": chat.tools, "images": chat.images}
+            self._table.add(record, dict.fromkeys(self._columns) | shared | row)
         targets = list(chat.responses)
         if not self._questions or (record.turns and len(targets) < 2):
             return
         if not any((q.id, t) in answers for q in self._questions for t in (None, *targets)):
             self._archive.warn("Left out: a chat whose responses nobody compared")
+        if is_neither:
+            self._archive.leave_out("Left out: responses of which neither is good enough")
+            return
+        ids = [_id(t) for t in targets]
         for question in self._questions:
-            for pair in _pairs(question, answers, targets, self._archive):
-                self._table.add(record, self._row(chat, question, answers, pair, letters))
+            votes = _votes(record, question, ids)
+            for pair in _pairs(question, answers, ids, self._archive):
+                row = self._row(chat, question, answers, pair, letters)
+                said = votes.get(frozenset((pair.better, pair.worse)), [])
+                by = [value if first == pair.better else -value for first, value in said]
+                counted = {
+                    "votes_chosen": sum(v > 0 for v in by),
+                    "votes_rejected": sum(v < 0 for v in by),
+                    "votes_tie": sum(v == 0 for v in by),
+                    "mean_strength": sum(by) / len(by) if by else None,
+                    "decided_by": _decided_by(record),
+                }
+                if counted["votes_chosen"] < self._min_votes:
+                    self._archive.warn(
+                        f"Left out: a pair on which fewer than {self._min_votes} people agree"
+                    )
+                    continue
+                self._table.add(record, row | counted)
 
     def _rewritten(
         self, record: Record, chat: _Chat, answers: Answers, letters: dict[str, str]
@@ -423,6 +548,7 @@ class _Preference:
                     "prompt": chat.prompt[:i],
                     "chosen": [better],
                     "rejected": [message],
+                    "images": chat.images[: _images_in(chat.prompt[:i])],
                     "source": "rewritten",
                     "question": new[1],
                 }
@@ -435,23 +561,25 @@ class _Preference:
         pair: _Pair,
         letters: dict[str, str],
     ) -> dict[str, Any]:
-        order = list(chat.responses)
+        order = [_id(target) for target in chat.responses]
+        better, worse = f"responses/{pair.better}", f"responses/{pair.worse}"
         return {
             "prompt": chat.prompt,
-            "chosen": chat.responses[pair.better],
-            "rejected": chat.responses[pair.worse],
+            "chosen": chat.responses[better],
+            "rejected": chat.responses[worse],
             "tools": chat.tools,
+            "images": chat.images,
             "strength": pair.strength,
             "source": question.type,
             "question": question.id,
             "reason": answers.get((question.id, None), {}).get("note"),
-            "chosen_id": _id(pair.better),
-            "rejected_id": _id(pair.worse),
+            "chosen_id": pair.better,
+            "rejected_id": pair.worse,
             "chosen_first": order.index(pair.better) < order.index(pair.worse),
-            "chosen_letter": letters.get(_id(pair.better)),
-            "rejected_letter": letters.get(_id(pair.worse)),
-            "chosen_model": chat.models[pair.better],
-            "rejected_model": chat.models[pair.worse],
+            "chosen_letter": letters.get(pair.better),
+            "rejected_letter": letters.get(pair.worse),
+            "chosen_model": chat.models[better],
+            "rejected_model": chat.models[worse],
             "chosen_score": pair.better_score,
             "rejected_score": pair.worse_score,
         }
@@ -485,6 +613,7 @@ class _Kto:
             "completion": MESSAGES,
             "label": YES_NO,
             "tools": pa.list_(JSON),
+            "images": IMAGES,
             "question": TEXT,
             "score": NUMBER,
             "answer": TEXT,
@@ -521,6 +650,7 @@ class _Kto:
                     "completion": response,
                     "label": good > 0.5,
                     "tools": chat.tools,
+                    "images": chat.images,
                     "question": question.id,
                     "score": None if question.type == "boolean" else answer["value"],
                     "answer": as_text(answer["value"]),
@@ -581,6 +711,7 @@ class _Sft:
         columns = {
             "messages": MESSAGES,
             "tools": pa.list_(JSON),
+            "images": IMAGES,
             "source": TEXT,
             "response_id": TEXT,
             "model": TEXT,
@@ -598,7 +729,7 @@ class _Sft:
         if chat is None:
             return
         answers = answers_of(record)
-        shared = {"tools": chat.tools}
+        shared = {"tools": chat.tools, "images": chat.images}
         ideal = self._rewrite("item", None, answers)
         if ideal and chat.prompt and chat.prompt[-1]["role"] != "assistant":
             messages = [*chat.prompt, {"role": "assistant", "content": ideal}]
@@ -630,7 +761,8 @@ class _Sft:
     def _add_talk(self, record: Record, turns: list[dict[str, Any]]) -> None:
         """Write a conversation with models as it went on, as far as its answers are good."""
         content, answers = record.item.content or {}, answers_of(record)
-        messages = _messages(content.get("messages") or [], record, self._archive)
+        images: list[str] = []
+        messages = _messages(content.get("messages") or [], record, self._archive, images)
         if messages is None:
             return
         turns = [*turns[:-1], self._ending(turns[-1], f"turns/{len(turns) - 1}", answers)]
@@ -656,6 +788,7 @@ class _Sft:
         row = {
             "messages": messages,
             "tools": content.get("tools") or None,
+            "images": images,
             "source": "rewritten" if was_rewritten else source,
             "response_id": None,
             "model": models.pop() if len(models) == 1 else None,
@@ -698,7 +831,8 @@ class _Sft:
             return
         source = "rewritten" if rewritten else "accepted"
         row = {"messages": messages, "source": source, "response_id": None, "model": None}
-        self._table.add(record, row | shared)
+        kept = {"images": shared["images"][: _images_in(messages)]}
+        self._table.add(record, row | shared | kept)
 
     def _rewrite(self, scope: str, target: str | None, answers: Answers) -> str | None:
         new = self._rewriting.of(scope, target, answers)
@@ -740,6 +874,8 @@ Each row is a conversation cut into steps with a verdict on each, for process re
 - Steps count up to the first one without an answer, because graders usually stop at the first
   mistake.
 - A step that only calls tools is written as the JSON of its calls.
+- These are the columns of PRMTrainer, which TRL has up to version 1.13 as `trl.experimental.prm`.
+  Later versions of TRL have no trainer for steps.
 """
 
 
@@ -821,10 +957,13 @@ Each row is one response with every criterion it was graded on, for reward model
 - `criteria` lists every question about responses. `answer` is the answer as text: true or
   false, a number, or the ids of the chosen options with | between them. It is empty when nobody
   answered.
-- `score` of a criterion goes from 0, worst, to 1, best: yes is 1, and ratings and numbers are
-  their place on the scale. Text and options have no score.
-- `scores` has the average of each group, weighted by the size of each weight; a criterion
-  without a weight counts 1. `score` of the row is the same over all criteria.
+- `points` of a criterion is what its answer adds: the whole weight for yes, and for ratings and
+  numbers the part of it that is their place on the scale. With a weight below zero it takes points
+  away. Text, options and criteria without a weight have no points.
+- `score` of the row is the points reached divided by the sum of the weights above zero, and never
+  below 0. That is the rule of HealthBench, and what people see while they grade. Criteria without
+  an answer are not counted, and without a weight above zero there is no score.
+- `scores` is the same for each group.
 """
 
 _CRITERION = pa.struct(
@@ -835,7 +974,7 @@ _CRITERION = pa.struct(
         ("type", TEXT),
         ("weight", NUMBER),
         ("answer", TEXT),
-        ("score", NUMBER),
+        ("points", NUMBER),
         ("reason", TEXT),
     ]
 )
@@ -853,11 +992,12 @@ def as_text(value: Any) -> str | None:
     return f"{value:g}"
 
 
-def weighted_score(criteria: list[dict[str, Any]]) -> float | None:
-    """Return the average of the scores there are, weighted by the size of the weights."""
-    scored = [(abs(c["weight"]), c["score"]) for c in criteria if c["score"] is not None]
-    total = sum(weight for weight, _ in scored)
-    return round(sum(w * s for w, s in scored) / total, 6) if total else None
+def rubric_score(criteria: list[dict[str, Any]]) -> float | None:
+    """Return the points reached as a share of those possible, as HealthBench does, from 0 to 1."""
+    answered = [c for c in criteria if c["points"] is not None]
+    possible = sum(max(c["weight"], 0) for c in answered)
+    reached = sum(c["points"] for c in answered)
+    return round(max(reached / possible, 0), 6) if possible else None
 
 
 class _Rubric:
@@ -872,6 +1012,7 @@ class _Rubric:
         columns = {
             "prompt": MESSAGES,
             "response": MESSAGES,
+            "images": IMAGES,
             "criteria": pa.list_(_CRITERION),
             "scores": pa.list_(_GROUP),
             "score": NUMBER,
@@ -879,7 +1020,7 @@ class _Rubric:
             "model": TEXT,
         }
         self._unused = _Unused(archive, info.schema, self._questions)
-        notes = _RUBRIC_NOTES + _SIGN_RULE + (_TALK_NOTES if info.talk else "")
+        notes = _RUBRIC_NOTES + (_TALK_NOTES if info.talk else "")
         self._table = Table(archive, info.name, columns, notes)
 
     def add(self, record: Record) -> None:
@@ -900,9 +1041,10 @@ class _Rubric:
             row = {
                 "prompt": chat.prompt,
                 "response": response,
+                "images": chat.images,
                 "criteria": criteria,
                 "scores": [self._group(g, criteria) for g in self._groups],
-                "score": weighted_score(criteria),
+                "score": rubric_score(criteria),
                 "response_id": _id(target),
                 "model": chat.models[target],
             }
@@ -911,14 +1053,15 @@ class _Rubric:
     @staticmethod
     def _criterion(question: Question, answer: dict[str, Any] | None) -> dict[str, Any]:
         value = answer["value"] if answer else None
+        share = None if value is None or not question.weight else _share_of_scale(question, value)
         return {
             "id": question.id,
             "title": question.title,
             "group": question.group,
             "type": question.type,
-            "weight": 1.0 if question.weight is None else question.weight,
+            "weight": question.weight,
             "answer": as_text(value),
-            "score": None if value is None else quality(question, value),
+            "points": None if share is None else share * (question.weight or 0),
             "reason": answer.get("note") if answer else None,
         }
 
@@ -926,7 +1069,7 @@ class _Rubric:
     def _group(group: str | None, criteria: list[dict[str, Any]]) -> dict[str, Any]:
         members = [c for c in criteria if c["group"] == group]
         answered = sum(c["answer"] is not None for c in members)
-        score = weighted_score(members)
+        score = rubric_score(members)
         return {"group": group, "score": score, "answered": answered, "criteria": len(members)}
 
     def finish(self) -> None:
@@ -944,6 +1087,7 @@ def _offer(
     reader: Callable[[Source], Iterator[ImportItem]] | None = None,
     *,
     holds_turns: bool = True,
+    counts_votes: bool = False,
 ) -> None:
     register(
         Format(
@@ -955,6 +1099,7 @@ def _offer(
             writer=writer,
             reader=reader,
             holds_turns=holds_turns,
+            counts_votes=counts_votes,
             uses_ids=True,
             how_to_load=(
                 "The folder is a dataset as Hugging Face stores them.\n\n"
@@ -970,9 +1115,10 @@ _offer(
     "trl_preference",
     "TRL preference (DPO, reward models)",
     "prompt, chosen and rejected, from preferences, rankings or ratings of responses, and from "
-    "better answers that people wrote.",
+    "better answers that people wrote, with the votes of everybody who compared.",
     _Preference,
     read_preferences,
+    counts_votes=True,
 )
 _offer(
     "trl_kto",
@@ -999,6 +1145,6 @@ _offer(
 _offer(
     "rubric",
     "Rubric grades",
-    "Every response with its criteria, weights, answers, reasons and weighted scores.",
+    "Every response with its criteria, weights, answers, reasons and scores.",
     _Rubric,
 )

@@ -243,7 +243,7 @@ def _content(parts: list[Json]) -> str | list[Json]:
     """Return plain text when a message is only text, because labels point into it."""
     if all(p.get("type") == "text" for p in parts):
         return "\n".join(p["text"] for p in parts if p["text"])
-    return parts
+    return list(parts)  # the caller empties its own
 
 
 def _is_result(kind: str) -> bool:

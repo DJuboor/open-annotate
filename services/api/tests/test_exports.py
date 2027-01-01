@@ -604,6 +604,45 @@ def test_every_format_takes_answers_about_criteria(format_id: str):
         assert "Response A, criterion “Greets back”" in said
 
 
+async def test_pairs_that_few_agree_on_stay_out(world: World):
+    """Given two people who agree about one pair and not about another, the votes go into the file.
+
+    With a choice, only the pair on which both agree is there, and a question that cannot say that
+    neither is good enough is refused.
+    """
+    owner, ann = await world.person(), await world.person("annotator")
+    chat = {
+        "messages": [{"role": "user", "content": "Hi"}],
+        "responses": [{"id": "a", "content": "Hello"}, {"id": "b", "content": "No"}],
+    }
+    better = {"id": "better", "title": "Better?", "type": "preference", "required": True}
+    rules = {"labels_per_item": 2, "review_percent": 0}
+    project = await world.project(
+        ann, contents=(chat, chat), schema={"questions": [better]}, **rules
+    )
+
+    def prefers(value: int) -> dict[str, Any]:
+        about = {"class_id": "better", "kind": "answer", "data": {"value": value}}
+        return {"id": str(new_id())} | about
+
+    for person, values in ((owner, (-1, -2)), (ann, (-3, 1))):
+        for value in values:
+            await do_task(person, project, prefers(value))
+
+    async def votes(**options: Any) -> list[tuple[int, int]]:
+        made = await make(world, owner, project, "trl_preference", **options)
+        with zipfile.ZipFile(io.BytesIO(await download(owner, made))) as archive:
+            lines = archive.read("jsonl/train.jsonl").splitlines()
+        rows = [json.loads(line) for line in lines]
+        return sorted((r["votes_chosen"], r["votes_rejected"]) for r in rows)
+
+    assert await votes() == [(1, 1), (2, 0)]
+    assert await votes(min_votes=2) == [(2, 0)]
+    body = {"name": "x", "format": "trl_preference", "options": {"leave_out_if": "better"}}
+    refused = await owner.post(f"/projects/{project.id}/exports", body, expect=422)
+    assert "no yes or no question" in refused["message"]
+
+
 @pytest.mark.parametrize("format_id", [f.id for f in FORMATS.values() if f.writer])
 def test_every_format_takes_items_without_labels(format_id: str):
     """Given items on which nobody found anything to label, no format fails."""
