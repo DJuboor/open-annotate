@@ -159,6 +159,9 @@ function Times({ label }: { label: Label }) {
   );
 }
 
+/** To the microsecond, without the rest that a division leaves, such as 3.4948449999999999. */
+const inSeconds = (ms: number): number => Number((ms / 1000).toFixed(6));
+
 function BoxFields({ label }: { label: SegmentLabel }) {
   const tape = useTape();
   const readOnly = useEditor((s) => s.readOnly);
@@ -176,8 +179,8 @@ function BoxFields({ label }: { label: SegmentLabel }) {
   );
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-      {field("Starts, s", start / 1000, (s) => ({ start: s * 1000 }))}
-      {field("Ends, s", end / 1000, (s) => ({ end: s * 1000 }))}
+      {field("Starts, s", inSeconds(start), (s) => ({ start: s * 1000 }))}
+      {field("Ends, s", inSeconds(end), (s) => ({ end: s * 1000 }))}
       {field("Lowest, Hz", band.low, (low) => ({ band: { ...band, low } }))}
       {field("Highest, Hz", band.high, (high) => ({ band: { ...band, high } }))}
     </div>
