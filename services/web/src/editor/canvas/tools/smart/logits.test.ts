@@ -83,12 +83,15 @@ describe("masks from the model", () => {
   it("prefers the whole over a part that is hardly better, and what agrees with the points", () => {
     const [part, whole] = [disk(100, 100, 12), disk(100, 100, 40)];
     const both = new Float32Array([...part, ...whole]);
+    // A cell that only the whole has tells them apart. Comparing all cells takes seconds.
+    const names = (found: Float32Array[]) =>
+      found.map((cells) => (cells[100 * SIDE + 130]! > 0 ? "whole" : "part"));
     const at = (x: number, y: number) => [x * 4, y * 2, true] as const;
     const one: Prompt = { points: [at(100, 100)], box: null };
-    expect(rank(both, [0.9, 0.8], one, WHOLE)).toEqual([whole, part]);
-    expect(rank(both, [0.9, 0.6], one, WHOLE)).toEqual([part, whole]);
+    expect(names(rank(both, [0.9, 0.8], one, WHOLE))).toEqual(["whole", "part"]);
+    expect(names(rank(both, [0.9, 0.6], one, WHOLE))).toEqual(["part", "whole"]);
     const two: Prompt = { points: [at(100, 100), at(125, 100)], box: null };
-    expect(rank(both, [0.9, 0.6], two, WHOLE)[0]).toEqual(whole);
+    expect(names(rank(both, [0.9, 0.6], two, WHOLE))[0]).toBe("whole");
     const reach = reachOf([part, whole]);
     expect(isIn(reach, [130 * 4, 100 * 2], WHOLE)).toBe(true);
     expect(isIn(reach, [180 * 4, 100 * 2], WHOLE)).toBe(false);
