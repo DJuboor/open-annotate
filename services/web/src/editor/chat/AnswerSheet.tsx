@@ -875,6 +875,7 @@ function NoToRest({ rows }: { rows: Row[] }) {
   useShortcuts(
     [{ keys: "shift+enter", label: "No to all marks that are left", group: "Questions", run }],
     left > 0 && !readOnly,
+    true, // the same keys take all names that a model suggested, once no mark is left
   );
   if (!left || readOnly) return null;
   return (

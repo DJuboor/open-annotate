@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
+import { useShortcuts } from "@/lib/shortcuts";
 import { TooltipProvider } from "@/ui";
 import { type EditorActions, EditorActionsProvider } from "../actions";
 import { SessionProvider } from "../context";
@@ -335,6 +336,27 @@ it("has a mark for each response at every criterion of the item", () => {
   expect([...flow.answers.keys()]).toHaveLength(4);
   act(() => session.undo());
   expect(pressed(), "a row is one step").toEqual(["false", "true", "mixed", "mixed"]);
+});
+
+/** Given marks that are left, Shift and Enter is for them, and then for what else wants it. */
+it("says no to the marks that are left before others get the same keys", () => {
+  const met = { id: "met", title: "Met?", type: "boolean", scope: "criterion", required: true };
+  const criteria = ["1", "2"].map((id) => ({ id, criterion: id, points: 1, tags: [] }));
+  const flow = open([met as Question], [], [], criteria);
+  const other = vi.fn();
+  const Other = () => {
+    useShortcuts([{ keys: "shift+enter", run: other }]);
+    return null;
+  };
+  const both = () => fireEvent.keyDown(document.body, { key: "Enter", shiftKey: true });
+  press("b");
+  render(<Other />);
+  both();
+  const said = [...flow.answers.values()].map((a) => a.value);
+  expect(said).toEqual([true, false, false, false]);
+  expect(other).not.toHaveBeenCalled();
+  both();
+  expect(other).toHaveBeenCalledOnce();
 });
 
 const RUBRIC = { id: "rubric", title: "The rubric", type: "rubric", required: true } as Question;
