@@ -103,11 +103,7 @@ test("one click makes a model from finished labels, and another has it label the
     origin: "Ada",
   });
   await api.done(brought.id);
-  const unread = () =>
-    api.call<{ count: number }>("POST", `/datasets/${dataset}/items/count`, {
-      state: "processing",
-    });
-  await expect.poll(async () => (await unread()).count).toBe(0);
+  await api.read(world.orgId);
   const index = await api.call<{ id: string }>("POST", `/datasets/${dataset}/index`);
   await api.done(index.id);
 

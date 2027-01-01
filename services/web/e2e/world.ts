@@ -45,6 +45,18 @@ export class Api {
       await new Promise((wait) => setTimeout(wait, 200));
     }
   }
+
+  /** Waits until all files of an organization are read. Those of examples come after other work. */
+  async read(orgId: string): Promise<void> {
+    const datasets = await this.call<Schemas["DatasetOut"][]>("GET", `/orgs/${orgId}/datasets`);
+    for (const { id } of datasets) {
+      const unread = () =>
+        this.call<Schemas["Affected"]>("POST", `/datasets/${id}/items/count`, {
+          state: "processing",
+        });
+      while ((await unread()).count) await new Promise((wait) => setTimeout(wait, 200));
+    }
+  }
 }
 
 export interface Person {
@@ -201,6 +213,7 @@ export class World {
       workflow: { ...workflow, gold_percent: 0, ...rules },
     });
     await this.settled(); // a new number of people for each item reaches the tasks in a job
+    await api.read(this.orgId);
     return project;
   }
 

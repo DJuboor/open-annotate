@@ -13,6 +13,7 @@ test("a text is labeled as it was written while the browser translates the page"
   const { item } = await api.call<Workspace>("GET", `/tasks/${task!.id}`);
   const [word] = (item.content as { text: string }).text.split(" ");
   await take(page, task!);
+  await page.getByRole("button", { name: "Remove all" }).click(); // what a model suggested
   const nothing = page.locator("font", { hasText: "Nothing is labeled yet." }).first();
   await expect(nothing).toBeVisible();
   await expect(page.locator("[data-text] font")).toHaveCount(0);

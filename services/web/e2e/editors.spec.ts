@@ -263,26 +263,27 @@ test("a rubric is graded with the keyboard, and shows the points that its answer
   const task = (await world.open(project)).find((t) => t.item_key === "contract-notice")!;
   await take(page, task);
 
-  // Every criterion has a suggested answer. Here the first two are wrong and the others right.
+  // Every criterion has a suggested answer. Here the first and the third are wrong.
   const reason = "The four weeks do not apply to this contract.";
   await page.keyboard.press("2");
   await page.getByLabel(/^Reason for/).fill(reason);
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
   await page.keyboard.press("1");
-  for (let i = 0; i < 5; i++) await page.keyboard.press("Enter");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
 
   const labels = await stored(owner, task);
   expect(labels.filter((l) => l.source === "model" && !l.edited)).toEqual([]);
   const criteria = project.label_schema.questions!;
   const answers = criteria.map((q) => answersIn(labels)[`${q.id}@responses/a`]);
-  expect(answers).toEqual([false, true, false, true, true, false, false]);
+  expect(answers).toEqual([false, false, true, true, true, false, false]);
   expect(labels.find((l) => l.class_id === criteria[0]!.id)!.data).toMatchObject({
     note: reason,
   });
   const sum = (weights: number[]) => weights.reduce((a, b) => a + b, 0);
   const reached = sum(criteria.map((q, i) => (answers[i] ? q.weight! : 0)));
   const possible = sum(criteria.map((q) => Math.max(q.weight!, 0)));
-  const points = `Points${reached} of ${possible}`.replace("-", "−");
+  const points = `Points${reached} of ${possible}`;
   await expect(page.getByText(points, { exact: true })).toBeVisible();
 });
 
