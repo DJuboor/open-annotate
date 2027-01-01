@@ -1,5 +1,6 @@
 """The example projects are right and free to share, can be added, and fill a demo."""
 
+import random
 import re
 import runpy
 from collections import Counter
@@ -13,6 +14,7 @@ from sqlalchemy import func, select
 from openannotate_server import db, demo, demo_talks, queue, samples
 from openannotate_server.alike import sound, speech, voice
 from openannotate_server.checks import SchemaChecker
+from openannotate_server.mistakes import Hand
 from openannotate_server.models import Annotation, Assignment, Item, Project, Stage, Task
 from openannotate_server.storage import own
 from openannotate_server.tasklist import is_disputed, is_settled
@@ -67,7 +69,7 @@ def test_an_open_conversation_can_be_held_without_a_model():
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
-    assert size < 42_000_000
+    assert size < 43_500_000
 
 
 async def test_the_public_site_shows_samples_as_the_server_sends_them():
@@ -77,6 +79,19 @@ async def test_the_public_site_shows_samples_as_the_server_sends_them():
     work = await site["_workspace"]("news", news, news.items[0])
     assert work.item.content == news.items[0].content
     assert site["_project"]("news", news, 3).progress.total == 3
+
+
+def test_invented_people_hand_in_no_caption_alone():
+    """Given pages where a caption needs its table or picture, somebody who misses that, or the
+    link, hands in no caption either, because the server would not take it.
+    """
+    chosen = samples.sample("papers")
+    checker = SchemaChecker(chosen.label_schema)
+    for seed in range(50):
+        hand = Hand(checker, 0.3, random.Random(seed))
+        for item in chosen.items:
+            attempt = hand.label(item.labels, item.suggestions, None)
+            assert checker.missing(attempt.labels, None) == [], (seed, item.key)
 
 
 async def _counts(project_id: str) -> tuple[int, int, int]:

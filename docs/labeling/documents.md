@@ -4,6 +4,9 @@ A model can read the pages first: it finds the headings, paragraphs, lists, tabl
 pictures, the order in which they are read, and what is written in them. People correct it, and the
 document comes out as Markdown, HTML or JSON. Without a model, everything here is done by hand.
 
+To see all of this on finished pages first, add the sample project **Pages of papers** on the start
+page. It needs no model.
+
 ## From pages to text
 
 1. **Start the models**: `just up --models`, or [connect a model server](../models.md). Finding

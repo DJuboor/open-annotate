@@ -60,6 +60,7 @@ IDS = (
     "agent-traces",
     "news",
     "invoices",
+    "papers",
     "criteria",
     "write-rubrics",
     "crossing",

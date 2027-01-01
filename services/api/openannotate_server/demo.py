@@ -132,6 +132,7 @@ _PLANS = {
     "agent-traces": _Plan(11, 19, 2, 540, due_in=12),
     "news": _Plan(1, 20, 2, 210),
     "invoices": _Plan(8, 17, 2, 330, due_in=-2, skipped="It is in French, which I do not read"),
+    "papers": _Plan(11, 18, 2, 900, due_in=13),
     "crossing": _Plan(13, 13, 3, 1100),
     "voices": _Plan(10, 10, 3, 480, due_in=3),
     "heartbeats": _Plan(9, 16, 2, 600, due_in=6),
