@@ -4,12 +4,13 @@ import { FAMILY, shortened, widthOf } from "../names";
 import type { ObjectClass } from "../types";
 import type { Parts } from "./parts";
 import type { Peaks } from "./peaks";
-import type { Samples } from "./samples";
+import type { Sound } from "./samples";
 import { type Range, type Segment, stack } from "./segments";
 import type { TapeView } from "./tape";
 
 export const RULER = 20;
-export const SPECTRUM = 128;
+export const SPECTRUM = 128; // where stretches are marked below it, and where boxes are on it:
+export const TALL_SPECTRUM = 220;
 export const ROW = 22;
 export const TALL_ROW = 32; // for fingers
 const FONT = `11px ${FAMILY}`;
@@ -153,7 +154,7 @@ export class Outline {
 
   read(
     peaks: Peaks | null,
-    samples: Samples | null,
+    sound: Sound | null,
     view: TapeView,
     width: number,
     ratio: number,
@@ -165,12 +166,12 @@ export class Outline {
     }
     const perColumn = 1 / view.scale / ratio;
     // Each has a factor of its own: the server has stretched the stored waveform already.
-    if (samples && perColumn < 20) samples.columns(view.from, perColumn, this.low, this.high);
-    else if (peaks) peaks.columns(view.from, perColumn, this.low, this.high);
+    if (peaks) peaks.columns(view.from, perColumn, this.low, this.high);
     else {
       this.low.fill(0);
       this.high.fill(0);
     }
+    if (perColumn < 20) sound?.columns(view.from, perColumn, this.low, this.high);
   }
 
   /** Fills the part between two places on screen. */

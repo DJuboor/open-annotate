@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectClass } from "../types";
+import { Field } from "./boxes";
 import { isFromRight, lanesOf, Outline } from "./draw";
+import { Axis } from "./look";
+import { resampled } from "./own";
 import { Peaks } from "./peaks";
-import { Samples } from "./samples";
+import { Samples, type Sound } from "./samples";
 import {
   joinTexts,
   nextWord,
@@ -15,7 +18,7 @@ import {
   withUnknown,
   wordAt,
 } from "./segments";
-import { frequencyAt, heightOf, SIZE, spectrum } from "./spectrum.worker";
+import { LEVEL, spectrum } from "./spectrum.worker";
 
 const range = (start: number, end: number) => ({ start, end });
 
@@ -153,7 +156,7 @@ describe("peaks", () => {
     const values = new Samples(
       Float32Array.from({ length: 64_000 }, (_, i) => (i % 2 ? 0.01 : -0.01)),
     );
-    const height = (samples: Samples | null) => {
+    const height = (samples: Sound | null) => {
       const [outline, points] = [new Outline(), [] as number[]];
       outline.read(stored, samples, { from: 0, scale: 0.1 }, 100, 1);
       const ctx = { beginPath() {}, moveTo() {}, fill() {}, lineTo: (_: number, y: number) => points.push(y) }; // biome-ignore format: a stand-in
@@ -174,16 +177,43 @@ describe("peaks", () => {
 
 describe("spectrum", () => {
   const rate = 32_000;
-  it("shows a tone at its frequency", () => {
-    const pieces = Float32Array.from(
-      { length: SIZE },
-      (_, i) => 0.5 * Math.sin((2 * Math.PI * 2000 * i) / rate),
+  const tone = (size: number, hz: number) =>
+    Array.from({ length: size }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
+  it.each(["linear", "mel", "log"] as const)(
+    "shows tones at their frequency and as loud as they are, one piece after the other: %s",
+    (scale) => {
+      const [size, rows] = [960, 100];
+      const pieces = Float32Array.from([...tone(size, 2000), ...tone(size, 9000)]);
+      const job = { id: 1, pieces, size, perColumn: 1, rows, rate, scale, low: 100, high: 12_000 };
+      const { levels } = spectrum(job);
+      const axis = new Axis(scale, 100, 12_000, rate / 2);
+      [2000, 9000].forEach((hz, column) => {
+        const own = Array.from({ length: rows }, (_, row) => levels[row * 2 + column]!);
+        const loudest = Math.max(...own);
+        const height = 1 - (own.indexOf(loudest) + 0.5) / rows;
+        expect(Math.abs(height - axis.heightOf(hz))).toBeLessThan(0.02);
+        expect(axis.frequencyAt(axis.heightOf(hz))).toBeCloseTo(hz);
+        expect(loudest * LEVEL - 130).toBeGreaterThan(-8); // half of the full volume is -6
+        expect(loudest * LEVEL - 130).toBeLessThan(-5);
+      });
+      const both = spectrum({ ...job, perColumn: 2 }).levels;
+      const loudest = Array.from(both, (_, r) => Math.max(levels[2 * r]!, levels[2 * r + 1]!));
+      const apart = both.map((level, row) => Math.abs(level - loudest[row]!));
+      expect(Math.max(...apart)).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it("names round frequencies that do not run into each other", () => {
+    expect(new Axis("linear", 0, 12_000, 16_000).marks(240)).toEqual(
+      Array.from({ length: 7 }, (_, i) => i * 2000),
     );
-    const rows = 100;
-    const levels = spectrum({ id: 1, pieces, perColumn: 1, rows, rate, loudest: 0.5 });
-    const loudest = levels.indexOf(Math.max(...levels));
-    expect(Math.abs(1 - (loudest + 0.5) / rows - heightOf(2000, rate / 2))).toBeLessThan(0.02);
-    expect(frequencyAt(heightOf(2000, rate / 2), rate / 2)).toBeCloseTo(2000);
+    expect(new Axis("log", 10, 1000, 2000).marks(100)).toEqual([10, 50, 200, 1000]);
+  });
+
+  it("plays ten times slower as a tone ten times lower", () => {
+    const slow = resampled(Float32Array.from(tone(4000, 4000)), 100, 0.1, 30_000);
+    const ups = slow.filter((v, i) => v >= 0 && (slow[i - 1] ?? 0) < 0).length;
+    expect(Math.abs(ups - (30_000 / rate) * 400)).toBeLessThanOrEqual(1);
   });
 
   it("draws decoded sound at its time", () => {
@@ -193,5 +223,34 @@ describe("spectrum", () => {
     new Samples(values).columns(0, 10, low, high);
     expect(high.findIndex((v) => v > 0.5)).toBe(49);
     expect(high[51]).toBe(0);
+  });
+});
+
+describe("boxes", () => {
+  // A second is 100 pixels wide, and 10 kHz are 200 high, from 50 on.
+  const field = new Field({ from: 0, scale: 0.1 }, new Axis("linear", 0, 10_000, 16_000), 50, 200);
+  const box = { start: 1000, end: 2000, band: { low: 2000, high: 6000 } };
+  const segment = (id: string, area: object) => ({ id, ...area }) as unknown as Segment;
+
+  it("are found by their edges, also where one lies over another", () => {
+    expect(field.sidesAt(box, 101, 131, 5)).toEqual({ x: "start", y: "high" });
+    expect(field.sidesAt(box, 150, 209, 5)).toEqual({ y: "low" });
+    expect(field.sidesAt(box, 150, 170, 5)).toEqual({});
+    expect(field.sidesAt(box, 150, 220, 5)).toBeNull();
+    const inner = { start: 1300, end: 1600, band: { low: 3000, high: 4000 } };
+    const both = [segment("outer", box), segment("inner", inner)];
+    expect(field.closest(both, 135, 175, 5)?.id).toBe("inner");
+    expect(field.closest(both, 105, 175, 5)?.id).toBe("outer");
+  });
+
+  it("are moved and sized, stay in the recording, and turn over when an edge passes the other", () => {
+    const right = field.dragged(box, { x: "end", y: "high" }, { ms: 500, y: -20 }, 5000);
+    expect(right).toEqual({ start: 1000, end: 2500, band: { low: 2000, high: 7000 } });
+    const moved = field.dragged(box, {}, { ms: -3000, y: 100 }, 5000);
+    expect(moved).toMatchObject({ start: 0, end: 1000, band: { low: 0 } });
+    expect(moved.band!.high).toBeCloseTo(4000);
+    const turned = field.dragged(box, { y: "low" }, { ms: 0, y: -120 }, 5000);
+    expect(turned.band!.low).toBeCloseTo(6000);
+    expect(turned.band!.high).toBeCloseTo(8000);
   });
 });

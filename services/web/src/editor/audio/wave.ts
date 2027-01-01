@@ -2,6 +2,7 @@
 
 import { cssColor } from "@/lib/theme";
 import { isSuggestion } from "../types";
+import { cursorFor, drawBox, drawBoxes, Field, type Sides } from "./boxes";
 import {
   type Colors,
   drawBlock,
@@ -16,16 +17,19 @@ import {
   RULER,
   SPECTRUM,
   TALL_ROW,
+  TALL_SPECTRUM,
 } from "./draw";
-import { Samples } from "./samples";
-import type { Range, Segment } from "./segments";
-import { Spectrum } from "./spectrum";
-import type { Tape } from "./tape";
+import type { Sound } from "./samples";
+import type { Area, Range, Segment } from "./segments";
+import { drawFrequencies, Spectrum } from "./spectrum";
+import { SHORTEST, type Tape } from "./tape";
 import { drawWords, edgeNear, hasRoom } from "./wordMarks";
 import { type Edge, moved, type Word } from "./words";
 
 const SOUND = 112; // least height of the waveform, and on a phone:
 const LOW_SOUND = 92;
+const FLAT_SOUND = 48; // of the waveform above a spectrogram with boxes
+const SIDE = 64; // at the left for frequencies, when there are no names
 /** Room at the left on a phone, when there is a button for each channel. */
 export const THUMB = 44;
 /** The least height of each waveform when there is one for every channel. */
@@ -45,6 +49,8 @@ interface Hit {
   ms: number;
   segment?: Segment;
   part?: Part;
+  /** The edges of a box on the spectrogram, or none of them for all of it. */
+  sides?: Sides;
   classId?: string;
   channel?: number;
   /** Where a word of the selected segment begins or ends. */
@@ -54,17 +60,22 @@ interface Drag {
   part: Part | "new";
   from: number;
   x: number;
+  y: number;
+  /** Set when it is a box in time and frequency, as it was before. */
+  box?: { before: Area; sides: Sides };
   segment?: Segment;
+  /** What a click chooses, while a drag over it makes something new. */
+  over?: Segment;
   classId?: string;
   /** On whose waveform, when there is one for each channel. */
   channel?: number;
-  range: Range;
+  range: Area;
   /** The edge of a word that is moved, and the words with it. */
   edge?: Edge;
   words?: Word[];
   moved: boolean;
   /** The last position of the pointer, to go on while it is held outside. */
-  at: { x: number; alt: boolean };
+  at: { x: number; y: number; alt: boolean };
 }
 
 const inside = ({ start, end }: Range, ms: number): boolean => ms >= start && ms <= end;
@@ -78,6 +89,9 @@ export class Wave {
   private spectrum: Spectrum | null = null;
   private colors!: Colors;
   private lanes: Lane[] = [];
+  /** What is on the spectrogram instead of in a lane. */
+  private boxed: Lane[] = [];
+  private tall = SPECTRUM;
   private lanesFor: unknown[] = [];
   private drawnFor: unknown[] = [];
   private height = 0;
@@ -136,7 +150,11 @@ export class Wave {
       () => events.abort(),
       () => this.spectrum?.destroy(),
       tape.store.subscribe(tape.wake),
-      tape.store.subscribe((now, before) => now.channels !== before.channels && measure()),
+      tape.store.subscribe((now, before) => {
+        if (now.channels !== before.channels) measure();
+        const shown = (s: typeof now) => s.spectrum && s.samples !== "failed";
+        if (tape.hasBoxes && shown(now) !== shown(before)) measure();
+      }),
       tape.session.store.subscribe(tape.wake),
       tape.onFrame(this.draw),
     );
@@ -177,6 +195,7 @@ export class Wave {
   private get gutter(): number {
     const hasChannels = this.tape.state.channels.length > 0;
     if (this.small) return hasChannels ? THUMB : 0;
+    if (this.tape.onlyBoxes && this.tape.showsSpectrum && !hasChannels) return SIDE;
     this.names[Number(hasChannels)] ??= gutterFor(this.tape.classes, hasChannels);
     return this.names[Number(hasChannels)]!;
   }
@@ -185,6 +204,7 @@ export class Wave {
   private get low(): number {
     const { length } = this.tape.state.channels;
     if (length) return length * channelHeight(length);
+    if (this.tape.hasBoxes && this.tape.showsSpectrum) return FLAT_SOUND;
     return this.small ? LOW_SOUND : SOUND;
   }
 
@@ -192,27 +212,39 @@ export class Wave {
     return (ms - this.tape.view.from) * this.tape.view.scale;
   }
 
+  /** The spectrogram on which boxes can be drawn. */
+  private get field(): Field | null {
+    const { tape } = this;
+    if (!tape.showsSpectrum) return null;
+    return new Field(tape.view, tape.axis, RULER + this.sound, this.tall);
+  }
+
   private layOut(): void {
     const { tape } = this;
     const { hidden, comparing } = tape.session.state;
     const { segments, activeClass } = tape;
     const spectrum = tape.showsSpectrum;
-    const { channels } = tape.state;
-    const wanted = [segments, hidden, comparing, spectrum, activeClass, channels, this.room];
+    const { channels, tall } = tape.state;
+    const wanted = [segments, hidden, comparing, spectrum, activeClass, channels, tall, this.room];
     if (wanted.every((w, i) => w === this.lanesFor[i])) return;
     this.lanesFor = wanted;
     const few = tape.classes.length <= FEW;
     this.sound = this.low;
+    this.tall = tall ?? (tape.hasBoxes ? TALL_SPECTRUM : SPECTRUM);
     const least = this.place(few);
-    // What the lanes leave free makes the sound higher.
+    // What the lanes leave free makes the sound higher, or the spectrogram where the boxes are.
     const free = Math.floor(this.room - least);
     if (free > 0) {
       const rows = channels.length || 1;
-      this.sound += free - (free % rows);
+      if (spectrum && tape.hasBoxes && tall === null) this.tall += free;
+      else this.sound += free - (free % rows);
       this.place(few);
     }
+    tape.tellTall(this.tall);
     this.host.parentElement!.style.setProperty("--sound", `${this.sound}px`);
-    this.box.style.flexBasis = `min(${least}px, 58%)`;
+    // Whoever made the spectrogram higher sees less of the list, but always some of it.
+    const most = tall === null ? "58%" : `100% - ${this.small ? 15 : 20}rem`;
+    this.box.style.flexBasis = `min(${least}px, ${most})`;
     this.host.style.height = `${this.height}px`;
     this.head.style.height = `${this.height}px`;
   }
@@ -223,10 +255,15 @@ export class Wave {
     const { hidden } = tape.session.state;
     const { segments, activeClass } = tape;
     const spectrum = tape.showsSpectrum;
-    const top = RULER + this.sound + (spectrum ? SPECTRUM : 0) + 4;
+    const top = RULER + this.sound + (spectrum ? this.tall : 0) + 4;
+    const isShown = (id: string, used: boolean) => used && !hidden.has(id);
+    const [boxes, others] = spectrum
+      ? [tape.lanes.filter((c) => c.bands), tape.lanes.filter((c) => !c.bands)]
+      : [[], tape.lanes];
+    this.boxed = boxes.length ? lanesOf(segments, boxes, isShown, top) : [];
     const lanes = lanesOf(
       segments,
-      tape.lanes,
+      others,
       (id, used) => !hidden.has(id) && (few || used || id === activeClass),
       top,
       { together: this.small },
@@ -236,13 +273,12 @@ export class Wave {
     if (theirs) {
       const title = { classId: null, color: "", segments: [], rows: [], theirs: true };
       lanes.push({ ...title, name: theirs.name, top: end, height: ROW + 4 });
-      const other = lanesOf(
-        theirs.segments,
-        tape.lanes,
-        (id, used) => used && !hidden.has(id),
-        end + ROW + 4,
-        { theirs: true, together: this.small },
-      );
+      if (boxes.length)
+        this.boxed.push(...lanesOf(theirs.segments, boxes, isShown, top, { theirs: true }));
+      const other = lanesOf(theirs.segments, others, isShown, end + ROW + 4, {
+        theirs: true,
+        together: this.small,
+      });
       end += ROW + 4 + this.heightOf(other);
       lanes.push(...other);
     }
@@ -265,7 +301,7 @@ export class Wave {
     const visible = x >= -1 && x <= tape.width + 1;
     this.head.style.transform = `translateX(${this.gutter + x - 0.75}px)`;
     this.head.style.visibility = visible ? "visible" : "hidden";
-    const { samples, peaks, draft, channel } = tape.state;
+    const { samples, peaks, draft, channel, look } = tape.state;
     const { selected, hovered, hidden } = tape.session.state;
     const { view, width, segments } = tape;
     const ratio = window.devicePixelRatio || 1;
@@ -276,6 +312,7 @@ export class Wave {
       this.lanes,
       segments,
       samples,
+      look,
       peaks,
       channel,
       selected,
@@ -319,25 +356,34 @@ export class Wave {
     ctx.save();
     ctx.translate(this.gutter, 0);
     ctx.beginPath();
-    ctx.rect(tape.showsSpectrum ? -this.gutter : 0, 0, width + this.gutter, height);
+    ctx.rect(0, 0, width, height);
     ctx.clip();
     const lanesTop = this.lanes[0]?.top ?? height;
     drawRuler(ctx, view, width, height, colors);
 
-    const samples = state.samples instanceof Samples ? state.samples : null;
+    const samples = typeof state.samples === "string" ? null : state.samples;
     if (!samples && (state.spectrum || view.scale > 0.1)) tape.needSamples();
-    if (state.spectrum && samples) {
-      this.spectrum ??= new Spectrum(() => {
-        this.drawnFor = [];
-        tape.wake();
-      });
-      const heard = samples.channels[state.channel ?? -1] ?? samples;
-      const top = RULER + this.sound;
-      this.spectrum.draw(ctx, heard, view, width, top, SPECTRUM, 1 / heard.gain, colors);
+    const { field } = this;
+    if (field && samples) {
+      this.spectrum ??= new Spectrum(this.again);
+      this.spectrum.draw(
+        ctx,
+        tape.heardFrom(samples),
+        view,
+        width,
+        field.top,
+        field.height,
+        state.look,
+        field.axis,
+        colors.ink,
+        ratio,
+      );
+      tape.tellTooFar(this.spectrum.isTooFar);
     }
     if (state.channels.length) this.paintChannels(samples, lanesTop - 4, ratio);
     else {
-      this.outline.read(tape.peaks, samples, view, width, ratio);
+      const heard = samples && tape.heardFrom(samples);
+      this.outline.read(tape.peaks, heard, view, width, ratio);
       const half = this.sound / 2 - 6;
       this.paintSound(this.outline, RULER + this.sound / 2, half, lanesTop - 4, ratio);
     }
@@ -357,18 +403,51 @@ export class Wave {
       const edges = drag.part === "start" ? [drag.range.start] : [drag.range.end];
       if (drag.edge) edges.pop();
       if (drag.part === "new" || drag.part === "body") edges.push(drag.range.start);
-      for (const edge of edges) ctx.fillRect(this.x(edge) - 0.5, RULER, 1, height);
+      const until = drag.box ? this.sound : height;
+      for (const edge of edges) ctx.fillRect(this.x(edge) - 0.5, RULER, 1, until);
     }
+    if (field) this.paintBoxes(field, now);
     ctx.restore();
+    if (!field) return;
+    ctx.save();
+    ctx.translate(this.gutter, 0);
+    drawFrequencies(ctx, field.axis, field.top, field.height, this.gutter < SIDE, colors);
+    ctx.restore();
+  }
+
+  /** Draws once more, with what has arrived since. */
+  private readonly again = (): void => {
+    this.drawnFor = [];
+    this.tape.wake();
+  };
+
+  private paintBoxes(field: Field, now: number): void {
+    const { tape, ctx, colors, drag } = this;
+    if (this.boxed.length)
+      drawBoxes(ctx, field, tape.width, this.boxed, tape.session.state, this.areaOf, colors);
+    const classId = drag?.classId ?? tape.activeClass;
+    const active = tape.classes.find((c) => c.id === classId);
+    if (!active?.bands) return;
+    const { draft } = tape.state;
+    const fresh: Area | null =
+      drag?.part === "new" && drag.moved
+        ? drag.range
+        : draft === null
+          ? null
+          : { start: Math.min(draft, now), end: Math.max(draft, now) };
+    const look = { selected: true, hovered: false, open: false, theirs: false };
+    if (fresh) drawBox(ctx, field, tape.width, fresh, "", active.color, look, colors);
   }
 
   /** Where a segment is now, also while it is dragged. */
   private rangeOf(segment: Segment): Range {
-    return !this.tape.parts && this.drag?.segment?.id === segment.id ? this.drag.range : segment;
+    return this.areaOf(segment);
   }
+  private readonly areaOf = (segment: Segment): Area =>
+    !this.tape.parts && this.drag?.segment?.id === segment.id ? this.drag.range : segment;
 
   /** A waveform for each channel, with the labels of who speaks on it. */
-  private paintChannels(samples: Samples | null, bottom: number, ratio: number): void {
+  private paintChannels(samples: Sound | null, bottom: number, ratio: number): void {
     const { tape, ctx, colors } = this;
     const { channels, channel } = tape.state;
     const height = this.sound / channels.length;
@@ -401,15 +480,16 @@ export class Wave {
     ctx.fillStyle = colors.ink3;
     outline.fill(ctx, 0, tape.width, middle, half, ratio);
     const chosen: [number, number, string][] = [];
-    for (const lane of this.lanes) {
+    for (const lane of [...this.lanes, ...this.boxed]) {
       if (lane.theirs) continue;
+      const isBoxed = this.boxed.includes(lane);
       for (const segment of lane.segments) {
         if (channel !== undefined && (tape.channelOfSegment(segment) ?? channel) !== channel)
           continue;
         const { start, end } = this.rangeOf(segment);
         const [from, to] = [Math.max(0, this.x(start)), Math.min(tape.width, this.x(end))];
         if (to < 0 || from > tape.width) continue;
-        if (selected.has(segment.id)) chosen.push([from, to, lane.color]);
+        if (selected.has(segment.id) && !isBoxed) chosen.push([from, to, lane.color]);
         else {
           ctx.fillStyle = lane.color;
           outline.fill(ctx, from, to, middle, half, ratio);
@@ -511,6 +591,12 @@ export class Wave {
       return a > 0 && b < 0 ? "body" : undefined;
     };
     const { parts } = this.tape;
+    const { field } = this;
+    if (field?.has(y) && !parts) {
+      const found = this.boxAt(field, x, y, finger);
+      if (found) return { ms, ...found };
+      if (this.tape.isBox(this.tape.activeClass)) return { ms, classId: this.tape.activeClass };
+    }
     const lanes = this.lanes.filter((l) => y >= l.top && y < l.top + l.height);
     if (!lanes.length) {
       if (y < RULER || parts) return { ms };
@@ -545,6 +631,22 @@ export class Wave {
     return { ms, classId, segment, part: segment && (parts ? "body" : edge(segment)) };
   }
 
+  /** The box under the pointer. Only the selected one is moved and sized. */
+  private boxAt(field: Field, x: number, y: number, finger: boolean): Omit<Hit, "ms"> | null {
+    const grip = finger ? FINGER : GRIP;
+    const mine = this.boxed.flatMap((l) => (l.theirs ? [] : l.segments));
+    const { selected } = this.tape.session.state;
+    const closest = field.closest(mine, x, y, GRIP);
+    for (const segment of this.tape.selected) {
+      const sides = mine.includes(segment) && field.sidesAt(segment, x, y, grip);
+      if (!sides) continue;
+      const isEdge = sides.x || sides.y;
+      // In the middle of a large one, a smaller one can be meant.
+      if (isEdge || !closest || selected.has(closest.id)) return { segment, sides };
+    }
+    return closest ? { segment: closest } : null;
+  }
+
   private readonly down = (event: PointerEvent): void => {
     if (event.button !== 0) return;
     const { tape, host } = this;
@@ -560,42 +662,58 @@ export class Wave {
       this.fingers.set(event.pointerId, event.clientX);
       if (this.fingers.size === 2) return this.startPinch();
     }
-    const { ms, segment, part, classId, channel, edge } = this.hit(event, finger);
-    if (
-      finger &&
-      !edge &&
-      !(segment && part !== "body" && tape.session.state.selected.has(segment.id))
-    ) {
+    const { ms, segment, part, sides, classId, channel, edge } = this.hit(event, finger);
+    const { clientX: x, clientY: y } = event;
+    const from = Math.max(0, ms);
+    const canEdit = !tape.session.state.readOnly;
+    const isHeld = sides ?? edge ?? (part !== "body" && segment && tape.session.state.selected.has(segment.id)); // biome-ignore format: one thought
+    if (finger && !(segment && isHeld)) {
       const holding = window.setTimeout(() => {
         if (this.pan?.moved || tape.session.state.readOnly) return;
         this.pan = null;
         navigator.vibrate?.(8);
-        const from = this.snap(Math.max(0, ms), channel);
-        const range = { start: from, end: from };
-        const at = { x: event.clientX, alt: false };
-        const x = event.clientX;
-        this.drag = { part: "new", from, x, classId, channel, range, moved: false, at };
+        const wanted = classId ?? tape.activeClass;
+        const box = this.newBox(event, from, wanted);
+        const start = box ? from : this.snap(from, channel);
+        const range = { start, end: start };
+        const at = { x, y, alt: false };
+        const fresh = { part: "new" as const, from: start, x, y, box, classId: wanted, channel };
+        this.drag = { ...fresh, range, moved: false, at };
         tape.session.select([]);
       }, HOLD);
       this.pan = { x: event.clientX, from: tape.view.from, holding, moved: false };
       return;
     }
-    const range = segment
-      ? { start: segment.start, end: segment.end }
-      : { start: Math.max(0, ms), end: Math.max(0, ms) };
+    const range: Area = segment ?? { start: from, end: from };
+    const wanted = classId ?? tape.activeClass;
+    // What is not selected is chosen with a click. A drag over it draws another one.
+    const isOther = canEdit && segment && !sides && !part;
     this.drag = {
-      part: part ?? "new",
-      from: Math.max(0, ms),
-      x: event.clientX,
-      segment,
-      classId: classId ?? tape.activeClass,
+      part: part ?? (sides ? "body" : "new"),
+      from,
+      x,
+      y,
+      box: segment && sides ? { before: segment, sides } : this.newBox(event, from, wanted),
+      segment: isOther ? undefined : segment,
+      over: isOther ? segment : undefined,
+      classId: wanted,
       channel: segment ? tape.channelOfSegment(segment) : channel,
       range,
       edge,
       moved: false,
-      at: { x: event.clientX, alt: event.altKey },
+      at: { x, y, alt: event.altKey },
     };
   };
+
+  /** Where a new box begins, when the pointer is on the spectrogram and the class has boxes. */
+  private newBox(event: MouseEvent, from: number, classId?: string): Drag["box"] {
+    const { field, tape } = this;
+    const y = event.clientY - this.host.getBoundingClientRect().top;
+    if (!field?.has(y) || !tape.isBox(classId)) return undefined;
+    const hz = field.frequencyAt(y);
+    const before = { start: from, end: from, band: { low: hz, high: hz } };
+    return { before, sides: {} };
+  }
 
   /** Two fingers bring the sound closer, and move it along. */
   private startPinch(): void {
@@ -647,16 +765,18 @@ export class Wave {
     const { tape, drag, host } = this;
     if (this.slide(event)) return;
     if (!drag) {
-      const { segment, part, edge } = this.hit(event);
+      const { segment, part, sides, edge } = this.hit(event);
       tape.session.hover(segment?.id ?? null);
       const can = !tape.session.state.readOnly;
       const moves = edge || (can && (part === "start" || part === "end"));
       host.style.cursor = moves ? "ew-resize" : segment || !can ? "pointer" : "crosshair";
+      if (can && sides) host.style.cursor = cursorFor(sides);
       return;
     }
-    drag.at = { x: event.clientX, alt: event.altKey };
+    drag.at = { x: event.clientX, y: event.clientY, alt: event.altKey };
     if (tape.session.state.readOnly) return;
-    if (Math.abs(event.clientX - drag.x) > STILL) drag.moved = true;
+    const far = Math.abs(event.clientX - drag.x);
+    if (Math.max(far, drag.box ? Math.abs(event.clientY - drag.y) : 0) > STILL) drag.moved = true;
     tape.wake();
   };
 
@@ -671,7 +791,11 @@ export class Wave {
       0,
       Math.min(tape.duration, tape.view.from + Math.max(0, Math.min(width, x)) / view.scale),
     );
-    const snap = (at: number) => (drag.at.alt ? at : this.snap(at, drag.channel, drag.segment?.id));
+    const { field } = this;
+    if (drag.box && field) return this.followBox(drag, field, ms);
+    // Calls begin where people see them, and not where something else gets louder.
+    const exact = drag.at.alt || tape.isBox(drag.classId);
+    const snap = (at: number) => (exact ? at : this.snap(at, drag.channel, drag.segment?.id));
     const { segment, from } = drag;
     if (drag.edge && segment) {
       drag.words = moved(segment.label.data.words ?? [], drag.edge, ms, segment);
@@ -683,9 +807,9 @@ export class Wave {
       const [a, b] = [snap(from), snap(ms)];
       range = { start: Math.min(a, b), end: Math.max(a, b) };
     } else if (drag.part === "start") {
-      range = { start: Math.min(snap(ms), segment.end - 20), end: segment.end };
+      range = { start: Math.min(snap(ms), segment.end - SHORTEST), end: segment.end };
     } else if (drag.part === "end") {
-      range = { start: segment.start, end: Math.max(snap(ms), segment.start + 20) };
+      range = { start: segment.start, end: Math.max(snap(ms), segment.start + SHORTEST) };
     } else {
       const length = segment.end - segment.start;
       const start = Math.max(0, Math.min(tape.duration - length, segment.start + ms - from));
@@ -695,6 +819,20 @@ export class Wave {
       range = { start: start + by, end: start + by + length };
     }
     if (range.start !== drag.range.start || range.end !== drag.range.end) drag.range = range;
+  }
+
+  private followBox(drag: Drag, field: Field, ms: number): void {
+    const { before, sides } = drag.box!;
+    const y = drag.at.y - drag.y;
+    if (drag.segment) {
+      const by = { ms: ms - drag.from, y };
+      drag.range = field.dragged(before, sides, by, this.tape.duration);
+      return;
+    }
+    const hz = field.frequencyAt(drag.at.y - this.host.getBoundingClientRect().top);
+    const first = before.band!.low;
+    const band = { low: Math.min(first, hz), high: Math.max(first, hz) };
+    drag.range = { start: Math.min(drag.from, ms), end: Math.max(drag.from, ms), band };
   }
 
   /** The closest edge, start or end of a sound, or pause, when it is near enough. */
@@ -724,7 +862,8 @@ export class Wave {
     this.drag = null;
     this.drawnFor = [];
     tape.wake();
-    const { segment, range } = drag;
+    const { range } = drag;
+    const segment = drag.segment ?? (drag.moved ? undefined : drag.over);
     const { parts } = tape;
     if (drag.moved && segment && drag.words) return tape.setWords(segment, drag.words);
     if (parts && (drag.moved || !segment)) {
@@ -742,6 +881,8 @@ export class Wave {
       return parts ? undefined : tape.seek(drag.from);
     }
     if (!segment) {
+      const thin = Math.min(Math.abs(drag.at.x - drag.x), Math.abs(drag.at.y - drag.y));
+      if (drag.box && thin <= STILL) return; // a line is not a box
       const made = tape.add(range, drag.classId);
       if (!made || !tape.hasText(made)) return;
       // With a finger this would open the keyboard, which covers half of the screen.

@@ -8,6 +8,7 @@ import {
   AudioLines,
   AudioWaveform,
   Captions,
+  Ear,
   Ellipsis,
   Forward,
   Magnet,
@@ -17,6 +18,7 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Split,
   Trash2,
 } from "lucide-react";
@@ -24,8 +26,8 @@ import { useState } from "react";
 import { Button, Dialog, IconButton, Menu } from "@/ui";
 import { useEditor } from "../context";
 import { ClassChips } from "../panels/ClassChips";
+import { LookFields } from "./LookFields";
 import { PlayButton, Written } from "./Transport";
-import { RATES } from "./tape";
 import { useTape, useTapeState } from "./useTape";
 
 export function ThumbPlayer() {
@@ -56,7 +58,7 @@ export function ThumbPlayer() {
               {rate}×
             </Button>
           }
-          items={RATES.map((r) => ({
+          items={tape.rates.map((r) => ({
             label: `${r}×`,
             checked: r === rate,
             onSelect: () => tape.setRate(r),
@@ -106,9 +108,15 @@ function More() {
   const recording = useTapeState((s) => s.draft !== null);
   const spectrum = useTapeState((s) => s.spectrum);
   const snap = useTapeState((s) => s.snap);
+  const bandOnly = useTapeState((s) => s.bandOnly);
   const [writing, setWriting] = useState(false);
+  const [looking, setLooking] = useState(false);
   const marks = [
-    { label: "Label the sound here", icon: AudioLines, onSelect: () => tape.labelHere() },
+    !tape.onlyBoxes && {
+      label: "Label the sound here",
+      icon: AudioLines,
+      onSelect: () => tape.labelHere(),
+    },
     recording && {
       label: "End it here and start the next",
       icon: Forward,
@@ -161,23 +169,39 @@ function More() {
             label: "Spectrogram",
             icon: AudioWaveform,
             checked: spectrum,
-            onSelect: () => tape.set({ spectrum: !spectrum }),
+            onSelect: () => tape.toggleSpectrum(),
+          },
+          spectrum && {
+            label: "How the spectrogram looks",
+            icon: SlidersHorizontal,
+            onSelect: () => setLooking(true),
+          },
+          tape.hasBoxes && {
+            label: "Hear only the frequencies of the box",
+            icon: Ear,
+            checked: bandOnly,
+            onSelect: () => tape.toggleBandOnly(),
           },
           !readOnly &&
-            !tape.parts && {
+            !tape.parts &&
+            !tape.onlyBoxes && {
               label: "Snap to sounds and other edges",
               icon: Magnet,
               checked: snap,
               onSelect: () => tape.set({ snap: !snap }),
             },
           !readOnly &&
-            !tape.parts && {
+            !tape.parts &&
+            !tape.onlyBoxes && {
               label: "Transcripts",
               icon: Captions,
               onSelect: () => setWriting(true),
             },
         ]}
       />
+      <Dialog open={looking} onOpenChange={setLooking} title="How the spectrogram looks">
+        <LookFields />
+      </Dialog>
       <Dialog open={writing} onOpenChange={setWriting} title="Transcripts">
         <div className="space-y-3">
           <Written />

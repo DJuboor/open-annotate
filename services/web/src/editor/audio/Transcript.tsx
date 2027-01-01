@@ -182,13 +182,21 @@ export function Transcript() {
 /** What to do first. */
 function Start({ readOnly }: { readOnly: boolean }) {
   const small = useSmall();
-  const { parts } = useTape();
+  const { parts, onlyBoxes } = useTape();
   if (readOnly) return <p className="px-6 py-5 text-ink-3">Nothing is labeled.</p>;
   if (parts)
     return (
       <p className="text-pretty px-6 py-5 text-ink-2 max-md:px-4 max-md:py-3">
         {small ? "Tap a class" : "Press the number of a class"}. It is for the marked part, and the
         next part follows. When you listen, the next one plays at once.
+      </p>
+    );
+  if (onlyBoxes)
+    return (
+      <p className="text-pretty px-6 py-5 text-ink-2 max-md:px-4 max-md:py-3">
+        {small
+          ? "Rest a finger on the spectrogram and move it to draw a box around a call."
+          : "Drag over a call on the spectrogram to draw a box around it. Press ? for all keys."}
       </p>
     );
   if (small)

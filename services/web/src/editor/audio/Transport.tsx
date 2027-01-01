@@ -5,6 +5,7 @@ import {
   AudioLines,
   AudioWaveform,
   Captions,
+  Ear,
   Magnet,
   Maximize,
   Merge,
@@ -14,6 +15,7 @@ import {
   Plus,
   Repeat,
   RotateCcw,
+  SlidersHorizontal,
   Split,
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
@@ -22,8 +24,8 @@ import { clock, plural } from "@/lib/format";
 import { Checkbox, IconButton, Popover, Select, Swatch, TextButton, Tooltip } from "@/ui";
 import { useEditor } from "../context";
 import { Divider } from "../Frame";
+import { LookFields } from "./LookFields";
 import { PartHint } from "./PartHint";
-import { RATES } from "./tape";
 import { useTape, useTapeState } from "./useTape";
 
 export function Transport() {
@@ -34,6 +36,7 @@ export function Transport() {
   const recording = useTapeState((s) => s.draft !== null);
   const one = useEditor((s) => s.selected.size === 1);
   const some = useEditor((s) => s.selected.size > 0);
+  const bandOnly = useTapeState((s) => s.bandOnly);
   return (
     <div className="flex h-14 shrink-0 items-center gap-1 overflow-hidden px-3">
       <PlayButton size="size-10" />
@@ -53,13 +56,22 @@ export function Transport() {
           onClick={() => tape.toggleLoop()}
         />
       )}
+      {tape.hasBoxes && (
+        <IconButton
+          icon={Ear}
+          label="Hear only the frequencies of the selected box"
+          keys="i"
+          pressed={bandOnly}
+          onClick={() => tape.toggleBandOnly()}
+        />
+      )}
       <Select
         aria-label="Speed"
         size="sm"
         className="num w-21 shrink-0"
         value={String(rate)}
         onChange={(value) => tape.setRate(Number(value))}
-        options={RATES.map((r) => ({ value: String(r), label: `${r}×` }))}
+        options={tape.rates.map((r) => ({ value: String(r), label: `${r}×` }))}
       />
       {!readOnly && tape.parts && (
         <>
@@ -92,12 +104,14 @@ export function Transport() {
             disabled={!some}
             onClick={() => tape.join()}
           />
-          <IconButton
-            icon={AudioLines}
-            label="Label the sound here"
-            keys="h"
-            onClick={() => tape.labelHere()}
-          />
+          {!tape.onlyBoxes && (
+            <IconButton
+              icon={AudioLines}
+              label="Label the sound here"
+              keys="h"
+              onClick={() => tape.labelHere()}
+            />
+          )}
         </>
       )}
       {tape.isMarked && <Unlabeled />}
@@ -219,9 +233,18 @@ export function ViewBar() {
         label="Spectrogram"
         keys="t"
         pressed={spectrum}
-        onClick={() => tape.set({ spectrum: !spectrum })}
+        onClick={() => tape.toggleSpectrum()}
       />
-      {!readOnly && tape.isMarked && !tape.parts && (
+      {spectrum && (
+        <Popover
+          align="center"
+          className="w-72"
+          trigger={<IconButton icon={SlidersHorizontal} label="How the spectrogram looks" />}
+        >
+          <LookFields />
+        </Popover>
+      )}
+      {!readOnly && tape.isMarked && !tape.parts && !tape.onlyBoxes && (
         <>
           <IconButton
             icon={Magnet}

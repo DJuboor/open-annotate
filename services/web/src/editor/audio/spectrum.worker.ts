@@ -1,39 +1,70 @@
 /** Turns pieces of sound into columns of a spectrogram. */
+import { Axis, type Scale } from "./look";
+
 export interface Job {
   id: number;
-  /** Pieces of SIZE samples, each a column or, with several per column, the loudest counts. */
+  /** Pieces of the same size, each a column or, with several per column, the loudest counts. */
   pieces: Float32Array<ArrayBuffer>;
+  size: number;
   perColumn: number;
   rows: number;
   rate: number;
-  /** The loudest amplitude of the recording, which becomes the darkest. */
-  loudest: number;
+  scale: Scale;
+  low: number;
+  high: number;
 }
 export interface Done {
   id: number;
-  /** 0 to 255, row by row from the top, which is the highest frequency. */
+  /** How loud, in the steps of LEVEL, row by row from the top, which is the highest frequency. */
   levels: Uint8Array<ArrayBuffer>;
+  /** What only few of the levels are above, and what half of them are above. 0 in silence. */
+  loud: number;
+  quiet: number;
 }
 
-export const SIZE = 1024;
-const RANGE = 62; // decibels between the darkest and nothing
+const QUIETEST = -130; // decibels below a tone at full volume, which is level 0
+export const LEVEL = -QUIETEST / 255; // decibels from one level to the next
+const LARGEST = 32_768;
+const SMALLEST = 1024; // shorter pieces are filled up, so that frequencies blend into each other
+const FEW = 0.003;
 
-const hann = Float32Array.from(
-  { length: SIZE },
-  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE),
-);
-const cos = Float32Array.from({ length: SIZE / 2 }, (_, i) => Math.cos((2 * Math.PI * i) / SIZE));
-const sin = Float32Array.from({ length: SIZE / 2 }, (_, i) => Math.sin((2 * Math.PI * i) / SIZE));
-const reversed = Uint16Array.from({ length: SIZE }, (_, i) => {
-  let r = 0;
-  for (let bit = 1; bit < SIZE; bit <<= 1) r = (r << 1) | (i & bit ? 1 : 0);
-  return r;
-});
+/** The length of the transform, a power of two that the piece fits into. */
+const lengthFor = (size: number): number =>
+  Math.min(LARGEST, Math.max(SMALLEST, 2 ** Math.ceil(Math.log2(size))));
 
-function transform(re: Float32Array, im: Float32Array): void {
-  for (let half = 1; half < SIZE; half <<= 1) {
-    const step = SIZE / (2 * half);
-    for (let start = 0; start < SIZE; start += 2 * half) {
+/** Pieces longer than this cannot be measured at once. */
+export const LONGEST_PIECE = LARGEST;
+
+interface Tables {
+  cos: Float32Array;
+  sin: Float32Array;
+  reversed: Uint16Array;
+}
+const known = new Map<number, Tables>();
+function tablesOf(length: number): Tables {
+  let found = known.get(length);
+  if (!found) {
+    const half = length / 2;
+    const angle = (2 * Math.PI) / length;
+    found = {
+      cos: Float32Array.from({ length: half }, (_, i) => Math.cos(angle * i)),
+      sin: Float32Array.from({ length: half }, (_, i) => Math.sin(angle * i)),
+      reversed: Uint16Array.from({ length }, (_, i) => {
+        let r = 0;
+        for (let bit = 1; bit < length; bit <<= 1) r = (r << 1) | (i & bit ? 1 : 0);
+        return r;
+      }),
+    };
+    known.set(length, found);
+  }
+  return found;
+}
+
+function transform(re: Float32Array, im: Float32Array, { cos, sin }: Tables): void {
+  const length = re.length;
+  for (let half = 1; half < length; half <<= 1) {
+    const step = length / (2 * half);
+    for (let start = 0; start < length; start += 2 * half) {
       for (let k = 0; k < half; k++) {
         const a = start + k;
         const b = a + half;
@@ -50,39 +81,48 @@ function transform(re: Float32Array, im: Float32Array): void {
   }
 }
 
-/** The frequency at a height, from 0 at the bottom to 1. Low ones get more room, as we hear. */
-export function frequencyAt(height: number, highest: number): number {
-  const mel = (f: number) => Math.log1p(f / 700);
-  return 700 * Math.expm1(height * mel(highest));
-}
-export function heightOf(frequency: number, highest: number): number {
-  return Math.log1p(frequency / 700) / Math.log1p(highest / 700);
-}
-
-export function spectrum({ pieces, perColumn, rows, rate, loudest }: Job): Uint8Array<ArrayBuffer> {
-  const columns = pieces.length / SIZE / perColumn;
+export function spectrum(job: Job): Done {
+  const { pieces, size, perColumn, rows, rate } = job;
+  const axis = new Axis(job.scale, job.low, job.high, rate / 2);
+  const count = pieces.length / size;
+  const columns = count / perColumn;
   const levels = new Uint8Array(rows * columns);
-  const re = new Float32Array(SIZE);
-  const im = new Float32Array(SIZE);
-  const power = new Float32Array(SIZE / 2 + 1);
-  const bins = Array.from({ length: rows + 1 }, (_, row) =>
-    Math.min(SIZE / 2 - 1, (frequencyAt(1 - row / rows, rate / 2) / rate) * SIZE),
+  const length = lengthFor(size);
+  const tables = tablesOf(length);
+  const window = Float32Array.from(
+    { length: size },
+    (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size),
   );
-  // A tone of this amplitude has this power in its bin. Speech spreads over many, so the
-  // darkest is a little lower.
-  const darkest = 20 * Math.log10((loudest * SIZE) / 4) - 8;
+  const re = new Float32Array(length);
+  const im = new Float32Array(length);
+  const half = length / 2;
+  const power = new Float32Array(half + 1);
+  const bins = Float32Array.from({ length: rows + 1 }, (_, row) =>
+    Math.min(half - 1, (axis.frequencyAt(1 - row / rows) / rate) * length),
+  );
+  // A tone at full volume has this power in its bin, and two pieces are measured at once.
+  const full = (size / 4) ** 2 * 4;
+  const quietest = 10 ** (QUIETEST / 10);
+  const seen = new Uint32Array(256);
   for (let column = 0; column < columns; column++) {
     power.fill(0);
-    for (let p = 0; p < perColumn; p++) {
-      const at = (column * perColumn + p) * SIZE;
-      for (let i = 0; i < SIZE; i++) {
-        re[reversed[i]!] = pieces[at + i]! * hann[i]!;
-        im[i] = 0;
+    for (let p = 0; p < perColumn; p += 2) {
+      // One piece as the real and the next as the imaginary part: both for the price of one.
+      const first = (column * perColumn + p) * size;
+      const second = p + 1 < perColumn ? first + size : -1;
+      re.fill(0);
+      im.fill(0);
+      for (let i = 0; i < size; i++) {
+        const at = tables.reversed[i]!;
+        re[at] = pieces[first + i]! * window[i]!;
+        if (second >= 0) im[at] = pieces[second + i]! * window[i]!;
       }
-      transform(re, im);
-      for (let k = 0; k <= SIZE / 2; k++) {
-        const value = re[k]! ** 2 + im[k]! ** 2;
-        if (value > power[k]!) power[k] = value;
+      transform(re, im, tables);
+      for (let k = 0; k <= half; k++) {
+        const other = (length - k) % length;
+        const a = (re[k]! + re[other]!) ** 2 + (im[k]! - im[other]!) ** 2;
+        const b = second < 0 ? 0 : (im[k]! + im[other]!) ** 2 + (re[k]! - re[other]!) ** 2;
+        power[k] = Math.max(power[k]!, a, b);
       }
     }
     for (let row = 0; row < rows; row++) {
@@ -94,16 +134,22 @@ export function spectrum({ pieces, perColumn, rows, rate, loudest }: Job): Uint8
         const share = (high + low) / 2 - k;
         value = power[k]! * (1 - share) + power[k + 1]! * share;
       } else for (let k = Math.floor(low); k <= high; k++) value = Math.max(value, power[k]!);
-      const level = 1 + (10 * Math.log10(value + 1e-12) - darkest) / RANGE;
-      levels[row * columns + column] = Math.max(0, Math.min(1, level)) * 255;
+      const decibels = 10 * Math.log10(value / full + quietest);
+      const level = Math.max(0, Math.min(255, Math.round((decibels - QUIETEST) / LEVEL)));
+      levels[row * columns + column] = level;
+      seen[level]!++;
     }
   }
-  return levels;
+  let loud = 255;
+  for (let above = seen[255]!; loud > 0 && above < FEW * levels.length; ) above += seen[--loud]!;
+  let quiet = 0;
+  for (let below = seen[0]!; below < levels.length / 2; ) below += seen[++quiet]!;
+  return { id: job.id, levels, loud, quiet };
 }
 
 if (typeof window === "undefined") {
   self.onmessage = ({ data }: MessageEvent<Job>) => {
-    const levels = spectrum(data);
-    self.postMessage({ id: data.id, levels } satisfies Done, { transfer: [levels.buffer] });
+    const done = spectrum(data);
+    self.postMessage(done, { transfer: [done.levels.buffer] });
   };
 }

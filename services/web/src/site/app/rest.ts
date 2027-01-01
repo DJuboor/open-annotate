@@ -23,6 +23,9 @@ on("post", "/datasets/{dataset_id}/items/example", async ({ ids: [dataset], quer
 /** Smart select and following run in the browser, with the models of the editors on the site. */
 on("get", "/browser-models", models);
 
+/** Recordings here are short enough for the browser to read them itself. */
+on("get", "/tasks/{task_id}/sound", () => new Response(null, { status: 404 }));
+
 on("post", "/auth/logout", () => {
   window.location.assign("./");
   return undefined;

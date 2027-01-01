@@ -11,11 +11,13 @@ import { needsSpeaker } from "../required";
 import type { Label } from "../types";
 import { Channels } from "./Channels";
 import { Keys } from "./Keys";
+import { TallHandle } from "./LookFields";
 import { mountOverview } from "./overview";
-import { LONGEST } from "./samples";
+import { type Area, type SegmentLabel, segmentsIn } from "./segments";
 import { ThumbPlayer } from "./ThumbPlayer";
 import { Transcript } from "./Transcript";
 import { Now, Transport, ViewBar } from "./Transport";
+import { Typed } from "./Typed";
 import { TapeContext, useNewTape, useTape, useTapeState } from "./useTape";
 import { Wave } from "./wave";
 
@@ -83,6 +85,7 @@ function Work() {
           <Channels />
         </div>
       </div>
+      <TallHandle />
       {small && tape.isMarked ? <Now /> : <Transport />}
       {tape.isMarked && <Transcript />}
       <Keys wave={wave} />
@@ -95,6 +98,7 @@ function Problems() {
   const failed = useTapeState((s) => s.sound === "failed");
   const noPeaks = useTapeState((s) => s.peaks === null);
   const samples = useTapeState((s) => s.samples);
+  const tooFar = useTapeState((s) => s.tooFar);
   const spectrum = useTapeState((s) => s.spectrum);
   const processing = useEditor((s) => s.workspace.item.state !== "ready");
   const shape = "rounded-none border-x-0 border-t-0";
@@ -111,28 +115,28 @@ function Problems() {
           You can still listen and label. Edges do not snap to sounds.
         </Notice>
       )}
-      {spectrum && samples === "too long" && (
-        <Notice className={shape} title="This recording is too long for the spectrogram">
-          Browsers can only decode a file as a whole, so it works for up to {LONGEST / 60_000}{" "}
-          minutes.
+      {spectrum && tooFar && (
+        <Notice className={shape} title="Zoom in to see the spectrogram">
+          More of this recording is in sight than can be measured at once.
         </Notice>
       )}
       {spectrum && samples === "failed" && (
         <Notice tone="warn" className={shape} title="The spectrogram could not be made">
-          This browser could not decode the file.
+          Check your connection, or whether the file still exists, and open the task again.
         </Notice>
       )}
     </>
   );
 }
 
-/** Exact times of a segment, and moving its edges by hand. */
+/** Exact times of a segment. Those of a box and its frequencies can be typed. */
 function Times({ label }: { label: Label }) {
   const session = useSession();
   const tape = useContext(TapeContext);
   const small = useSmall();
   if (label.kind !== "segment") return null;
   const { start_ms, end_ms } = label.data;
+  if (label.data.low_hz != null) return <BoxFields label={label} />;
   const { duration_ms } = session.state.workspace.item;
   const segment =
     !session.state.readOnly && needsSpeaker(label)
@@ -152,5 +156,30 @@ function Times({ label }: { label: Label }) {
         </p>
       )}
     </>
+  );
+}
+
+function BoxFields({ label }: { label: SegmentLabel }) {
+  const tape = useTape();
+  const readOnly = useEditor((s) => s.readOnly);
+  const [segment] = segmentsIn([label]);
+  if (!segment?.band) return null;
+  const { start, end, band } = segment;
+  const edit = (part: Partial<Area>) => tape.setTimes(segment, { start, end, band, ...part });
+  const field = (name: string, value: number, change: (value: number) => Partial<Area>) => (
+    <Typed
+      label={name}
+      value={value}
+      disabled={readOnly}
+      onChange={(typed) => typed !== null && edit(change(typed))}
+    />
+  );
+  return (
+    <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+      {field("Starts, s", start / 1000, (s) => ({ start: s * 1000 }))}
+      {field("Ends, s", end / 1000, (s) => ({ end: s * 1000 }))}
+      {field("Lowest, Hz", band.low, (low) => ({ band: { ...band, low } }))}
+      {field("Highest, Hz", band.high, (high) => ({ band: { ...band, high } }))}
+    </div>
   );
 }

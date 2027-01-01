@@ -41,6 +41,10 @@ export function Keys({ wave }: { wave: Wave | null }) {
       toast("Everybody has been used. Whoever manages the project can allow more in the schema.");
   };
 
+  // Boxes go by what is seen, as a call can be 3 ms or a minute long.
+  const step = () => (tape.onlyBoxes ? (tape.shown.end - tape.shown.start) / 20 : 1000);
+  const turn = (pages: number) => tape.scroll(pages * 0.95 * tape.width);
+  const [little, much] = tape.onlyBoxes ? ["a pixel", "ten"] : ["10 ms", "100 ms"];
   const edge = (keys: string, label: string, which: "start" | "end", by: number): Shortcut[] => [
     ...both(keys, label, marking, () => tape.nudge(which, by), true),
     ...both(`shift+${keys}`, "", marking, () => tape.nudge(which, by * 10), true).map((s) => ({
@@ -78,20 +82,22 @@ export function Keys({ wave }: { wave: Wave | null }) {
     ...both("p", "Faster", playing, () => tape.faster(1)),
     {
       keys: "arrowleft",
-      label: "Back one second",
+      label: tape.onlyBoxes ? "Back a little" : "Back one second",
       group: playing,
       repeat: true,
-      run: () => tape.step(-1000),
+      run: () => tape.step(-step()),
     },
     {
       keys: "arrowright",
-      label: "Forward one second",
+      label: tape.onlyBoxes ? "Forward a little" : "Forward one second",
       group: playing,
       repeat: true,
-      run: () => tape.step(1000),
+      run: () => tape.step(step()),
     },
-    { keys: "shift+arrowleft", repeat: true, run: () => tape.step(-100) },
-    { keys: "shift+arrowright", repeat: true, run: () => tape.step(100) },
+    { keys: "shift+arrowleft", repeat: true, run: () => tape.step(-step() / 10) },
+    { keys: "shift+arrowright", repeat: true, run: () => tape.step(step() / 10) },
+    { keys: "pagedown", label: "Next page", group: "View", repeat: true, run: () => turn(1) },
+    { keys: "pageup", label: "Previous page", group: "View", repeat: true, run: () => turn(-1) },
     { keys: "f", label: "Show the whole recording", group: "View", run: () => tape.showAll() },
     {
       keys: ["+", "="],
@@ -105,7 +111,7 @@ export function Keys({ wave }: { wave: Wave | null }) {
       keys: "t",
       label: "Spectrogram",
       group: "View",
-      run: () => tape.set({ spectrum: !tape.state.spectrum }),
+      run: () => tape.toggleSpectrum(),
     },
     {
       keys: "escape",
@@ -124,6 +130,11 @@ export function Keys({ wave }: { wave: Wave | null }) {
     [
       ...both("k", "Play the selected segment", playing, () => tape.playSelected()),
       ...both("l", "Repeat the selected segment", playing, () => tape.toggleLoop()),
+      ...(tape.hasBoxes
+        ? both("i", "Hear only the frequencies of the selected box", playing, () =>
+            tape.toggleBandOnly(),
+          )
+        : []),
       {
         keys: "arrowdown",
         label: "Next segment (while typing, with Alt)",
@@ -180,10 +191,30 @@ export function Keys({ wave }: { wave: Wave | null }) {
       ...both("j", "Join with the next segment of its class", marking, () => tape.join()),
       ...both("shift+a", "Move the start to the playhead", marking, () => tape.moveEdge("start")),
       ...both("shift+d", "Move the end to the playhead", marking, () => tape.moveEdge("end")),
-      ...edge("z", "Start 10 ms earlier, with Shift 100 ms", "start", -10),
-      ...edge("x", "Start 10 ms later, with Shift 100 ms", "start", 10),
-      ...edge("v", "End 10 ms earlier, with Shift 100 ms", "end", -10),
-      ...edge("b", "End 10 ms later, with Shift 100 ms", "end", 10),
+      ...edge("z", `Start ${little} earlier, with Shift ${much}`, "start", -10),
+      ...edge("x", `Start ${little} later, with Shift ${much}`, "start", 10),
+      ...edge("v", `End ${little} earlier, with Shift ${much}`, "end", -10),
+      ...edge("b", `End ${little} later, with Shift ${much}`, "end", 10),
+      ...(tape.hasBoxes
+        ? [
+            ...both("u", "Highest frequency up", marking, () => tape.nudgeBand("high", 2), true),
+            ...both("y", "Highest frequency down", marking, () => tape.nudgeBand("high", -2), true),
+            ...both(
+              "shift+u",
+              "Lowest frequency up",
+              marking,
+              () => tape.nudgeBand("low", 2),
+              true,
+            ),
+            ...both(
+              "shift+y",
+              "Lowest frequency down",
+              marking,
+              () => tape.nudgeBand("low", -2),
+              true,
+            ),
+          ]
+        : []),
       {
         keys: "m",
         label: "Snap to sounds and other edges",

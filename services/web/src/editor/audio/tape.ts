@@ -7,11 +7,22 @@ import { numberedClasses } from "@/lib/labels";
 import { toast } from "@/ui";
 import type { EditorSession } from "../session";
 import { isSuggestion, newId, type ObjectClass } from "../types";
+import {
+  Axis,
+  type Look,
+  likelyPreset,
+  PRESETS,
+  type Preset,
+  type PresetId,
+  presetOf,
+} from "./look";
 import { Parts } from "./parts";
 import { Peaks } from "./peaks";
-import { Player } from "./player";
-import { LONGEST, Samples } from "./samples";
+import { Player, shiftsPitch } from "./player";
+import { openSound, type Sound, Stream } from "./samples";
 import {
+  type Area,
+  type Band,
   joinTexts,
   nextWord,
   type Range,
@@ -29,10 +40,15 @@ import {
 } from "./segments";
 import { gapAt, isUnsure, type Placed, placedIn, type Word, within, wordsFor } from "./words";
 
-export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-export const SHORTEST = 20; // ms, of a segment
+const OPENING = 30_000; // ms of a long recording that are in sight at first
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+// Bats are heard ten times slower, and whales ten times faster.
+const ALL_RATES = [0.05, 0.1, 0.25, ...RATES, 5, 10, 20];
+export const SHORTEST = 1; // ms, of a segment
 const REACH = 200; // edges set while listening move this far to where sound begins or ends
-const CLOSEST = 20; // pixels per ms
+const CLOSEST = 20; // pixels per ms, and for sounds that browsers cannot play:
+const CLOSEST_HIGH = 100;
+const LIKELY_RATE = 48_000; // until it is known
 const PIECE = 200; // shorter sounds without a label are not worth going to
 const REACTION = 400; // ms between a word and the moment in which somebody knows it is wrong
 const BEFORE = 400; // ms that are heard again after a correction
@@ -51,6 +67,15 @@ export interface TapeState {
   loop: boolean;
   snap: boolean;
   spectrum: boolean;
+  look: Look;
+  /** How high somebody made the spectrogram, in pixels. */
+  tall: number | null;
+  /** So much is in sight that the spectrogram of it would take too long. */
+  tooFar: boolean;
+  /** Height of the spectrogram on screen. */
+  tallNow: number;
+  /** Only the frequencies of the selected box are heard. */
+  bandOnly: boolean;
   sound: "loading" | "ready" | "failed";
   /** null when the server has no waveform. */
   peaks: Peaks | null | "loading";
@@ -58,7 +83,7 @@ export interface TapeState {
   channels: readonly Peaks[];
   /** The one channel that is heard; null for all together. */
   channel: number | null;
-  samples: Samples | "none" | "loading" | "too long" | "failed";
+  samples: Sound | "none" | "loading" | "failed";
   /** Where the segment begins that somebody started while listening. */
   draft: number | null;
   /** The segment under the playhead; the one that began last when there are several. */
@@ -83,6 +108,11 @@ export class Tape {
     loop: false,
     snap: true,
     spectrum: false,
+    look: PRESETS.all.look,
+    tall: null,
+    tooFar: false,
+    tallNow: 0,
+    bandOnly: false,
     sound: "loading",
     peaks: "loading",
     channels: [],
@@ -145,8 +175,17 @@ export class Tape {
         this.wake();
       },
       failed: () => this.set({ sound: "failed" }),
+      sound: async () => this.heardFrom(await this.getSound()),
     });
-    this.setRate(Number(localStorage.getItem(RATE)) || 1);
+    this.keeps = `oa-audio-spectrum-${project.id}`;
+    const chosen = JSON.parse(localStorage.getItem(this.keeps) ?? "{}") as Chosen;
+    this.chosen = chosen;
+    this.set({
+      spectrum: chosen.spectrum ?? this.hasBoxes,
+      look: chosen.look ?? PRESETS[likelyPreset(LIKELY_RATE, this.hasBoxes)].look,
+      tall: chosen.tall ?? null,
+    });
+    this.setRate(chosen.rate ?? (Number(localStorage.getItem(RATE)) || 1));
     if (label_schema.part_ms && this.isMarked) this.parts = new Parts(label_schema.part_ms, this);
     // Dragging always makes the next segment, so what was just made is done.
     session.setDrawing(true);
@@ -191,7 +230,106 @@ export class Tape {
   /** There is room for a spectrogram: it is on, and can be made. */
   get showsSpectrum(): boolean {
     const { spectrum, samples } = this.state;
-    return spectrum && samples !== "too long" && samples !== "failed";
+    return spectrum && samples !== "failed";
+  }
+
+  // --- Time and frequency --------------------------------------------------------------------
+
+  /** Whether labels of a class are boxes on the spectrogram. */
+  isBox(classId: string | undefined): boolean {
+    return !this.parts && !!this.classes.find((c) => c.id === classId)?.bands;
+  }
+  get hasBoxes(): boolean {
+    return this.classes.some((c) => c.bands);
+  }
+  /** What is on the spectrogram, and not in a lane below it. */
+  get onlyBoxes(): boolean {
+    return this.hasBoxes && this.classes.every((c) => c.bands);
+  }
+
+  /** Where each frequency is at the moment. */
+  get axis(): Axis {
+    const { look, samples } = this.state;
+    const rate = typeof samples === "string" ? LIKELY_RATE : samples.rate;
+    const { at } = this;
+    if (at?.look !== look || at.rate !== rate)
+      this.at = { look, rate, axis: new Axis(look.scale, look.low, look.high, rate / 2) };
+    return this.at!.axis;
+  }
+  private at: { look: Look; rate: number; axis: Axis } | null = null;
+
+  /** Chosen for this project, on this computer. */
+  private chosen: Chosen = {};
+  private readonly keeps: string;
+  private choose(part: Chosen): void {
+    this.chosen = { ...this.chosen, ...part };
+    localStorage.setItem(this.keeps, JSON.stringify(this.chosen));
+  }
+
+  tellTooFar(tooFar: boolean): void {
+    if (tooFar !== this.state.tooFar) this.set({ tooFar });
+  }
+
+  toggleSpectrum(): void {
+    const spectrum = !this.state.spectrum;
+    this.set({ spectrum });
+    this.choose({ spectrum });
+  }
+
+  setLook(part: Partial<Look>): void {
+    const look = { ...this.state.look, ...part };
+    this.set({ look });
+    this.choose({ look });
+  }
+
+  /** What suits some sounds, with the speed at which they are heard. */
+  choosePreset(id: PresetId): void {
+    const { look, speed } = { speed: undefined, ...PRESETS[id] };
+    this.setLook(look);
+    if (speed || shiftsPitch(this.state.rate)) this.setRate(speed ?? 1);
+  }
+
+  setTall(tall: number): void {
+    this.set({ tall });
+    this.choose({ tall });
+  }
+
+  /** The frequencies of a new box for which nobody showed any: those of the last one like it. */
+  private likelyBand(classId: string): Band {
+    const before = this.segments.filter((s) => s.band && s.label.class_id === classId);
+    const { now } = this.player;
+    const last = before.findLast((s) => s.start <= now) ?? before[0];
+    return last?.band ?? this.axis.band;
+  }
+
+  toggleBandOnly(): void {
+    const bandOnly = !this.state.bandOnly;
+    this.set({ bandOnly });
+    this.hearBand();
+    const [segment] = this.selected;
+    if (bandOnly && segment?.band && !this.player.playing) this.playSelected();
+  }
+
+  private hearBand(): void {
+    const [segment] = this.selected;
+    this.player.band = (this.state.bandOnly && segment?.band) || null;
+  }
+
+  /** Moves the lower or upper edge of the selected box by pixels. */
+  nudgeBand(edge: "low" | "high", by: number): void {
+    const [segment, more] = this.selected;
+    if (!segment?.band || more || !this.tallNow) return;
+    const { axis } = this;
+    const at = axis.frequencyAt(axis.heightOf(segment.band[edge]) + by / this.tallNow);
+    const band = { ...segment.band, [edge]: at };
+    if (band.high <= band.low) return;
+    this.setTimes(segment, { ...rangeOf(segment), band }, `nudge:${segment.id}:${edge}`);
+  }
+  get tallNow(): number {
+    return this.state.tallNow;
+  }
+  tellTall(tallNow: number): void {
+    if (tallNow !== this.state.tallNow) this.set({ tallNow });
   }
 
   // --- Loading -------------------------------------------------------------------------------
@@ -212,17 +350,48 @@ export class Tape {
     this.wake();
   }
 
-  /** Gets the decoded sound when something needs it for the first time. */
+  /** Gets the sound itself when something needs it for the first time. */
   needSamples(): void {
-    const { url } = this.session.state.workspace.item;
-    if (this.state.samples !== "none" || !this.duration || !url) return;
-    if (this.duration > LONGEST) return this.set({ samples: "too long" });
-    this.set({ samples: "loading" });
-    Samples.load(url, this.stop.signal, this.state.channels.length > 0).then(
-      (samples) => this.set({ samples }),
-      () => !this.stop.signal.aborted && this.set({ samples: "failed" }),
-    );
+    if (this.state.samples !== "none" || !this.duration) return;
+    this.getSound().catch(() => {});
   }
+
+  private opening: Promise<Sound> | null = null;
+  private getSound(): Promise<Sound> {
+    if (this.opening) return this.opening;
+    const { item, task } = this.session.state.workspace;
+    const { signal } = this.stop;
+    this.set({ samples: "loading" });
+    const apart = this.state.channels.length > 0;
+    this.opening = openSound(task.id, item.url ?? "", this.duration, apart, signal, this.wake);
+    this.opening.then(
+      (samples) => {
+        const { rate } = samples;
+        this.set({ samples });
+        const suits = likelyPreset(rate, this.hasBoxes);
+        const preset: Preset = PRESETS[(this.chosen.look && presetOf(this.chosen.look)) || suits];
+        const { look, speed, opening } = preset;
+        const { from, scale } = this.view;
+        const isUntouched = from === 0 && Math.abs(this.width / scale - OPENING) < 1;
+        if (opening && isUntouched) this.show(0, this.width / Math.min(opening, this.duration));
+        if (this.chosen.look) return;
+        this.set({ look });
+        if (speed && this.chosen.rate === undefined) this.setRate(speed, false);
+      },
+      () => !signal.aborted && this.set({ samples: "failed" }),
+    );
+    return this.opening;
+  }
+
+  /** The sound of the channel that is heard, or of all together. */
+  heardFrom(sound: Sound): Sound {
+    const { channel } = this.state;
+    if (channel === null) return sound;
+    if (!(sound instanceof Stream)) return sound.channels[channel] ?? sound;
+    if (this.alone?.channel !== channel) this.alone = { channel, sound: sound.only(channel) };
+    return this.alone.sound;
+  }
+  private alone: { channel: number; sound: Sound } | null = null;
 
   /** The label schema does not say what gets a transcript, so this looks at names and labels. */
   private likelyWritten(): string[] {
@@ -411,11 +580,14 @@ export class Tape {
     const { parts, width } = this;
     // The last part may end after the recording.
     const all = Math.max(this.duration, parts ? parts.count * parts.length : 0);
-    const next = Math.max(width / all, Math.min(CLOSEST, scale));
+    const next = Math.max(width / all, Math.min(this.closest, scale));
     const latest = all - width / next;
     this.wanted = { from: Math.max(0, Math.min(latest, from)), scale: next };
     this.view = parts ? parts.whole(this.wanted.from, next, width) : this.wanted;
     this.wake();
+  }
+  private get closest(): number {
+    return this.state.samples instanceof Stream ? CLOSEST_HIGH : CLOSEST;
   }
   get shown(): Range {
     return { start: this.view.from, end: this.view.from + this.width / this.view.scale };
@@ -433,7 +605,7 @@ export class Tape {
     this.width = width;
     if (!first) return this.show(this.view.from, this.view.scale);
     const { parts } = this;
-    this.show(0, width / (parts?.opening ?? (this.duration <= 60_000 ? this.duration : 30_000)));
+    this.show(0, width / (parts?.opening ?? (this.duration <= 60_000 ? this.duration : OPENING)));
     const at = resumeAt(this.session);
     if (parts) parts.mark(parts.at(at));
     else this.seek(at);
@@ -445,7 +617,7 @@ export class Tape {
     const span = this.width / scale;
     const { now } = this.player;
     const fixed = around ?? (now >= from && now <= from + span ? now : from + span / 2);
-    const next = Math.max(this.width / this.duration, Math.min(CLOSEST, scale * by));
+    const next = Math.max(this.width / this.duration, Math.min(this.closest, scale * by));
     this.show(fixed - ((fixed - from) * scale) / next, next);
   }
 
@@ -507,15 +679,23 @@ export class Tape {
     this.player.play(part ?? null, part && !this.isIn(part) ? part.start : undefined);
   }
 
-  setRate(rate: number): void {
+  /** Speeds for what is too high or too low to be heard stay with the project. */
+  setRate(rate: number, keep = true): void {
     this.player.rate = rate;
-    localStorage.setItem(RATE, String(rate));
     this.set({ rate });
+    if (!keep) return;
+    if (!shiftsPitch(rate)) localStorage.setItem(RATE, String(rate));
+    if (shiftsPitch(rate) || this.chosen.rate) this.choose({ rate });
+  }
+
+  get rates(): readonly number[] {
+    return this.hasBoxes ? ALL_RATES : RATES;
   }
 
   faster(steps: number): void {
-    const at = RATES.findIndex((r) => r >= this.state.rate) + steps;
-    this.setRate(RATES[Math.max(0, Math.min(RATES.length - 1, at))]!);
+    const { rates } = this;
+    const at = rates.findIndex((r) => r >= this.state.rate) + steps;
+    this.setRate(rates[Math.max(0, Math.min(rates.length - 1, at))]!);
   }
 
   private isIn({ start, end }: Range): boolean {
@@ -542,6 +722,7 @@ export class Tape {
   }
 
   private selectionChanged(): void {
+    this.hearBand();
     const [segment, more] = this.selected;
     if (!segment || more) return this.wake();
     if (this.parts) {
@@ -667,6 +848,7 @@ export class Tape {
    * person, only their own segments count, so somebody who speaks over others is found as well.
    */
   get unlabeled(): Piece[] {
+    if (this.onlyBoxes) return []; // a forest is never silent
     const { segments, peaks, left } = this;
     if (this.parts) return this.duration ? this.parts.unlabeled : [];
     const { channels, written } = this.state;
@@ -693,7 +875,7 @@ export class Tape {
 
   /** Two people at once are one sound here, so nothing can say that all of them have a label. */
   get mayOverlap(): boolean {
-    if (this.parts) return false;
+    if (this.parts || this.onlyBoxes) return false;
     const voices = this.classes.filter((c) => this.isVoice(c.id));
     return !this.state.channels.length && !!this.segments.length && voices.length > 1;
   }
@@ -729,32 +911,37 @@ export class Tape {
     return (this.classes.find((c) => c.id === activeClass) ?? this.classes[0])?.id;
   }
 
-  add(range: Range, classId = this.activeClass): Segment | null {
-    const start = Math.max(0, Math.round(range.start));
-    const end = Math.round(this.duration ? Math.min(this.duration, range.end) : range.end);
-    if (!classId || end - start < SHORTEST || this.session.state.readOnly) return null;
-    const id = this.session.add({
-      class_id: classId,
-      kind: "segment",
-      data: { start_ms: start, end_ms: end },
-    });
+  add(area: Area, classId = this.activeClass): Segment | null {
+    if (!classId || this.session.state.readOnly) return null;
+    const band = area.band ?? (this.isBox(classId) ? this.likelyBand(classId) : undefined);
+    const data = this.dataOf({ ...area, band });
+    if (data.end_ms - data.start_ms < SHORTEST) return null;
+    const id = this.session.add({ class_id: classId, kind: "segment", data });
     this.session.select([id]);
     return this.segments.find((s) => s.id === id)!;
   }
 
-  setTimes(segment: Segment, range: Range, merge?: string): void {
-    const start_ms = Math.max(0, Math.round(range.start));
-    const end_ms = Math.round(Math.min(this.duration || range.end, range.end));
-    if (end_ms - start_ms < SHORTEST) return;
-    if (start_ms === segment.start && end_ms === segment.end) return;
-    const { words } = segment.label.data;
+  /** An area as a label has it. Boxes are exact to a thousandth, others to a millisecond. */
+  private dataOf({ start, end, band }: Area) {
+    const exact = (ms: number) => (band ? Math.round(ms * 1000) / 1000 : Math.round(ms));
     const data = {
-      ...segment.label.data,
-      start_ms,
-      end_ms,
-      ...(words && { words: within(words, { start: start_ms, end: end_ms }) }),
+      start_ms: Math.max(0, exact(start)),
+      end_ms: exact(Math.min(this.duration || end, end)),
     };
+    if (!band) return data;
+    const round = (hz: number) => Math.max(0, Math.round(hz * 10) / 10);
+    return { ...data, low_hz: round(band.low), high_hz: round(band.high) };
+  }
+
+  setTimes(segment: Segment, area: Area, merge?: string): void {
+    const data = { ...segment.label.data, ...this.dataOf({ band: segment.band, ...area }) };
+    const { start_ms, end_ms, low_hz, high_hz, words } = data;
+    if (end_ms - start_ms < SHORTEST || (low_hz ?? 0) >= (high_hz ?? 1)) return;
+    if (start_ms === segment.start && end_ms === segment.end)
+      if (low_hz === segment.band?.low && high_hz === segment.band?.high) return;
+    if (words) data.words = within(words, { start: start_ms, end: end_ms });
     this.session.update(segment.id, { data }, merge);
+    this.hearBand();
   }
 
   setWords(segment: Segment, words: Word[]): void {
@@ -801,9 +988,11 @@ export class Tape {
       });
   }
 
-  nudge(edge: "start" | "end", by: number): void {
+  /** By milliseconds, or boxes by as many pixels as these are tens. */
+  nudge(edge: "start" | "end", ms: number): void {
     const [segment, more] = this.selected;
     if (!segment || more) return;
+    const by = segment.band ? ms / 10 / this.view.scale : ms;
     const range = { ...rangeOf(segment), [edge]: segment[edge] + by };
     this.setTimes(segment, range, `nudge:${segment.id}:${edge}`);
   }
@@ -911,11 +1100,17 @@ export class Tape {
     const spoken = all.filter((s) => s.text.trim());
     const isTimed = spoken.every((s) => s.label.data.words?.length);
     const words = isTimed ? spoken.flatMap((s) => s.label.data.words!) : null;
+    const bands = all.flatMap((s) => s.band ?? []);
+    const band = bands.length && {
+      low_hz: Math.min(...bands.map((b) => b.low)),
+      high_hz: Math.max(...bands.map((b) => b.high)),
+    };
     const data = {
       ...first.label.data,
       start_ms: start,
       end_ms: end,
       ...(text && { text }),
+      ...(band || {}),
       ...(words?.length ? { words } : { words: undefined }),
     };
     const attributes = Object.assign(
@@ -1065,6 +1260,14 @@ export class Tape {
       return class_id === s.label.class_id ? s : { ...s, label: { ...s.label, class_id } };
     });
   }
+}
+
+/** What somebody chose for the spectrograms of a project. */
+interface Chosen {
+  spectrum?: boolean;
+  look?: Look;
+  tall?: number;
+  rate?: number;
 }
 
 const rangeOf = ({ start, end }: Range): Range => ({ start, end });

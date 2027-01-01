@@ -12,7 +12,17 @@ export interface Range {
 export const lengthOf = ({ start, end }: Range): string =>
   end - start < 60_000 ? `${((end - start) / 1000).toFixed(1)} s` : clock(end - start, 0);
 
-export interface Segment extends Range {
+/** The frequencies of a sound, in Hz. */
+export interface Band {
+  readonly low: number;
+  readonly high: number;
+}
+/** A stretch of time, or with frequencies a box on the spectrogram. */
+export interface Area extends Range {
+  readonly band?: Band;
+}
+
+export interface Segment extends Area {
   readonly id: string;
   readonly text: string;
   readonly label: SegmentLabel;
@@ -28,8 +38,9 @@ export function segmentsIn(labels: Iterable<Label>): Segment[] {
     if (label.kind !== "segment") continue;
     let segment = known.get(label);
     if (!segment) {
-      const { start_ms: start, end_ms: end, text } = label.data;
+      const { start_ms: start, end_ms: end, text, low_hz: low, high_hz: high } = label.data;
       segment = { id: label.id, start, end, text: text ?? "", label };
+      if (low != null && high != null) segment = { ...segment, band: { low, high } };
       known.set(label, segment);
     }
     found.push(segment);

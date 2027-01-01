@@ -509,6 +509,23 @@ function Kinds({
           {length}
         </>
       );
+    if (modality === "audio")
+      return (
+        <>
+          <FormPart title="Marked as">
+            <div className="space-y-2 pointer-coarse:space-y-3">
+              <Checkbox checked={!!all((c) => c.bands)} onChange={(bands) => edit({ bands })}>
+                <span className="text-small">
+                  Boxes on the spectrogram, such as the call of a bird, with a lowest and a highest
+                  frequency
+                </span>
+              </Checkbox>
+              {heading}
+            </div>
+          </FormPart>
+          {length}
+        </>
+      );
     return (
       <>
         {heading && <FormPart title="Marked as">{heading}</FormPart>}

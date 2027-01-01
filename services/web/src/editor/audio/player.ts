@@ -1,8 +1,18 @@
 /** Plays the recording: all of it, or one part, once or again and again. */
-import type { Range } from "./segments";
+import { OwnPlayer } from "./own";
+import type { Sound } from "./samples";
+import type { Band, Range } from "./segments";
+
+const [SLOWEST, FASTEST] = [0.5, 4]; // that browsers play well
+/** Beyond these speeds the pitch changes with them, so that bats and whales can be heard. */
+export const shiftsPitch = (rate: number): boolean => rate < SLOWEST || rate > FASTEST;
 
 export class Player {
   private readonly audio = new Audio();
+  private speed = 1;
+  private only: Band | null = null;
+  /** For what the audio element cannot play. */
+  private own: OwnPlayer | null = null;
   /** The part that plays. Playing stops at its end. */
   private part: Range | null = null;
   /** The part starts again when it ends. */
@@ -12,9 +22,14 @@ export class Player {
 
   constructor(
     url: string,
-    on: { change: () => void; ready: () => void; failed: (error: unknown) => void },
+    private readonly on: {
+      change: () => void;
+      ready: () => void;
+      failed: (error: unknown) => void;
+      /** The samples, when they are needed to play. */
+      sound: () => Promise<Sound>;
+    },
   ) {
-    this.failed = on.failed;
     const { audio } = this;
     audio.preload = "auto";
     audio.preservesPitch = true;
@@ -26,21 +41,21 @@ export class Player {
     // Hidden tabs draw no frames but go on playing.
     audio.addEventListener("timeupdate", this.stopAtEnd);
   }
-  private readonly failed: (error: unknown) => void;
 
   destroy(): void {
     this.audio.pause();
+    this.own?.destroy();
     void this.mixer?.context.close();
     this.audio.removeAttribute("src");
     this.audio.load();
   }
 
   get playing(): boolean {
-    return !this.audio.paused && !this.audio.ended;
+    return !!this.own?.playing || (!this.audio.paused && !this.audio.ended);
   }
   /** Where it is, in ms. */
   get now(): number {
-    return this.audio.currentTime * 1000;
+    return this.own?.playing ? this.own.now : this.audio.currentTime * 1000;
   }
   /** Length in ms, once known. */
   get duration(): number {
@@ -48,8 +63,34 @@ export class Player {
   }
 
   set rate(rate: number) {
-    this.audio.defaultPlaybackRate = rate;
-    this.audio.playbackRate = rate;
+    const possible = Math.max(SLOWEST, Math.min(FASTEST, rate));
+    this.audio.defaultPlaybackRate = possible;
+    this.audio.playbackRate = possible;
+    this.change(() => {
+      this.speed = rate;
+    });
+  }
+
+  /** The only frequencies that are heard, or null for all. */
+  set band(band: Band | null) {
+    if (band?.low === this.only?.low && band?.high === this.only?.high) return;
+    this.change(() => {
+      this.only = band;
+    });
+  }
+
+  /** Changes how it sounds. What plays goes on with it. */
+  private change(make: () => void): void {
+    const before = this.playsItself;
+    const { playing, now, part } = this;
+    make();
+    if (!playing || !(before || this.playsItself)) return;
+    this.pause();
+    this.play(part, now);
+  }
+
+  private get playsItself(): boolean {
+    return shiftsPitch(this.speed) || this.only !== null;
   }
 
   /** Lets one channel be heard on both ears, or with null all of them as they are. */
@@ -90,26 +131,50 @@ export class Player {
 
   seek(ms: number): void {
     if (this.part && (ms < this.part.start || ms >= this.part.end)) this.part = null;
+    if (this.own?.playing) return this.play(this.part, ms);
     this.audio.currentTime = ms / 1000;
   }
 
   /** Plays from where it is, or a part from its beginning. */
   play(part: Range | null = null, from = part?.start): void {
     this.part = part;
+    if (this.playsItself) {
+      const start = from ?? this.now;
+      const end = part?.end ?? this.duration;
+      this.audio.pause();
+      this.own ??= new OwnPlayer(this.on.change, this.on.failed);
+      const { own, speed: rate, only: band } = this;
+      const range = { start: start >= end ? (part?.start ?? 0) : start, end };
+      void this.on.sound().then((sound) => own.play(range, { sound, rate, band }), this.on.failed);
+      return;
+    }
     if (from !== undefined) this.audio.currentTime = from / 1000;
     void this.mixer?.context.resume();
     this.audio.play().catch((error: DOMException) => {
-      if (error.name !== "AbortError") this.failed(error);
+      if (error.name !== "AbortError") this.on.failed(error);
     });
   }
 
   pause(): void {
+    if (this.own?.playing) {
+      this.audio.currentTime = this.own.now / 1000;
+      this.own.stop();
+    }
     this.audio.pause();
   }
 
   /** Called in every frame while it plays. */
   readonly stopAtEnd = (): void => {
     const { part, audio } = this;
+    if (this.own?.playing) {
+      const end = part?.end ?? this.duration;
+      if (this.own.now < end) return;
+      if (part && this.loop) return this.play(part, part.start);
+      this.own.stop();
+      audio.currentTime = end / 1000;
+      this.part = null;
+      return;
+    }
     if (!part || audio.paused || this.now < part.end) return;
     if (this.loop) audio.currentTime = part.start / 1000;
     else {

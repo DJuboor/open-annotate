@@ -52,6 +52,38 @@ has a line of its own below the first. [Projects](../projects.md) have that when
 Before you label, **Explore** shows all recordings on [maps](../data.md#explore-a-dataset): by who
 speaks, by what is said, and by what they sound like.
 
+## Calls of animals and sounds of machines
+
+Calls lie over each other, so they are boxes: from when to when, and from which frequency to which.
+Start a project with **Animal calls**, or check **Boxes on the spectrogram** for a class of your own.
+
+1. Drag over a call on the spectrogram. Drag an edge or a corner to size the box.
+2. Press the digit of its class. The species and the kind of call are beside it.
+3. Type exact times and frequencies there if you know them.
+
+The same with keys: <kbd>A</kbd> and <kbd>D</kbd> begin and end a box at the playhead, with the
+frequencies of the last one. <kbd>U</kbd>, <kbd>Y</kbd>, <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>V</kbd> and
+<kbd>B</kbd> move its edges. Classes that are no boxes stay stretches below the spectrogram.
+
+**How the spectrogram looks** is beside its button. Choose what you listen to, or your own window,
+frequencies and contrast. Your browser remembers it for the project. Drag the lower edge to make it
+higher.
+
+| For | Window | Frequencies | Plays at first |
+|---|---|---|---|
+| Speech | 5 ms | 0 to 5 kHz | As recorded |
+| Birds | 10 ms | 0 to 12 kHz | As recorded |
+| Bats | 3 ms | 10 to 120 kHz | 10 times slower |
+| Whales | 2 s | 10 to 1,000 Hz, in octaves | 10 times faster |
+| Machines | 50 ms | From 20 Hz, in octaves | As recorded |
+
+Nobody hears a bat at 50 kHz. Played 10 times slower it is at 5 kHz. Below 0.5× and above 3× the
+pitch changes with the speed; in between it stays. Quiet recordings are made louder then. To hear one
+call alone, select its box and press <kbd>I</kbd>.
+
+Recordings can be hours long, and have up to 384,000 samples a second. Only the part in sight is
+loaded, from the original file.
+
 ## Keys
 
 | Keys | What they do |
@@ -81,7 +113,10 @@ speaks, by what is said, and by what they sound like.
 | <kbd>M</kbd> | Snap to sounds and other edges, on or off |
 | <kbd>F</kbd>, <kbd>Shift</kbd>+<kbd>F</kbd> | Show the whole recording, zoom to the selection |
 | <kbd>+</kbd> or <kbd>=</kbd>, <kbd>-</kbd> | Zoom in, out |
-| <kbd>T</kbd> | Spectrogram, for recordings of up to 30 minutes |
+| <kbd>Page Down</kbd>, <kbd>Page Up</kbd> | Next, previous page of a long recording |
+| <kbd>T</kbd> | Spectrogram |
+| <kbd>I</kbd> | Hear only the frequencies of the selected box |
+| <kbd>U</kbd>, <kbd>Y</kbd> | The highest frequency of a box up, down. With <kbd>Shift</kbd> the lowest |
 
 While you type, letters are text. Hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) to use the keys
 for playing and marking, for example <kbd>Alt</kbd>+<kbd>S</kbd> to split. For the next and previous
