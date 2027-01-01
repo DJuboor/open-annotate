@@ -1,6 +1,7 @@
 /** Whether models understand words that somebody typed for them as a sentence, in one line. */
 import type { Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
+import { useCan } from "./me";
 
 const LEAST = 3; // words, as SENTENCE_WORDS on the server
 
@@ -26,6 +27,18 @@ export function sentenceModelOf(models: readonly Schemas["ModelOut"][]): Sentenc
 
 const show = (line: HTMLElement | null): void => line?.scrollIntoView({ block: "nearest" });
 
+/** For those who can do it. People who only label cannot start anything. */
+function HowToAdd() {
+  return (
+    useCan("integrations.manage") && (
+      <>
+        <code className="whitespace-nowrap font-mono">just up --models --phrases</code> adds a model
+        that reads sentences.
+      </>
+    )
+  );
+}
+
 export function ReadAs({
   words,
   by,
@@ -48,9 +61,7 @@ export function ReadAs({
         `Read as a sentence by ${titled(by)}`
       ) : (
         <>
-          This detector looks for the words and not for the sentence.{" "}
-          <code className="whitespace-nowrap font-mono">just up --models --phrases</code> adds a
-          model that does.
+          This detector looks for the words and not for the sentence. <HowToAdd />
         </>
       )}
     </p>
