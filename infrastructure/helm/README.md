@@ -82,6 +82,7 @@ the app.
 - **The model server:** `models.enabled=true` runs it on a node with an NVIDIA GPU and driver 580 or
   later, and the app connects it by itself. In a Secret of your own, `OA_ML_KEY` is the key between
   the two: make one with `openssl rand -hex 24`. Without it, every pod of the cluster that reaches
-  the model server may use it.
+  the model server may use it. `models.env.OA_ML_PHRASES=falcon-perception` adds
+  [a model that reads sentences](../../docs/models.md#sentences).
 
 [values.yaml](openannotate/values.yaml) explains every value. `just test-infra` checks the chart.

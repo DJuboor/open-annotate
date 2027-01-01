@@ -28,7 +28,7 @@ case "$*" in
   *"config --images models") echo models-image ;;
   *"config --images organs") echo organs-image ;;
   *printenv*) echo http://annotate.local:8080 ;;
-  *) echo "docker $* | files=${COMPOSE_FILE:-} profiles=${COMPOSE_PROFILES-unset} share=${OA_LANGUAGE_SHARE:-} hosts=${OA_ML_ALLOWED_HOSTS:-}" ;;
+  *) echo "docker $* | files=${COMPOSE_FILE:-} profiles=${COMPOSE_PROFILES-unset} share=${OA_LANGUAGE_SHARE:-} hosts=${OA_ML_ALLOWED_HOSTS:-} phrases=${OA_ML_PHRASES:-}" ;;
 esac
 case "$*" in "image inspect "*-image | "compose pull "*) [ -z "${NO_IMAGE:-}" ] ;; esac
 END
@@ -37,10 +37,11 @@ if [ "$DRIVER" = broken ]; then echo "NVIDIA-SMI has failed"; exit 9; fi
 if [ "$DRIVER" = no-card ]; then echo "No devices were found"; exit 6; fi
 case "$*" in *driver_version*) echo "$DRIVER"; echo "$DRIVER" ;; *) echo "$MEMORY"; echo "$MEMORY" ;; esac
 END
+stand_in sysctl <<< 'echo $((MEMORY * 1048576))'
 stand_in uv << 'END'
 echo "uv $*"
 mkdir -p .venv/bin
-printf '#!/usr/bin/env bash\necho "serve $* device=${OA_ML_DEVICE:-} hosts=$OA_ML_ALLOWED_HOSTS key=${OA_ML_KEY:+set}" >> "$LOG"\nexec sleep 60\n' > .venv/bin/openannotate-ml
+printf '#!/usr/bin/env bash\necho "serve $* device=${OA_ML_DEVICE:-} hosts=$OA_ML_ALLOWED_HOSTS key=${OA_ML_KEY:+set} phrases=${OA_ML_PHRASES:-}" >> "$LOG"\nexec sleep 60\n' > .venv/bin/openannotate-ml
 chmod +x .venv/bin/openannotate-ml
 cp .venv/bin/openannotate-ml .venv/bin/uvicorn
 END
@@ -64,11 +65,13 @@ on() {
   case $1 in
     nvidia) ;;
     nvidia-16) MEMORY=16376 ;;
+    nvidia-4) MEMORY=4096 ;;
     nvidia-old) DRIVER=575.64.03 ;;
     nvidia-broken) DRIVER=broken ;;
     nvidia-no-toolkit) TOOLKIT='' ;;
     spark) ARCH=aarch64 MEMORY='[N/A]' ;;
     mac) SYSTEM=Darwin ARCH=arm64 ;;
+    mac-8) SYSTEM=Darwin ARCH=arm64 MEMORY=8192 ;;
     mac-no-docker) SYSTEM=Darwin ARCH=arm64 DOCKER='' ;;
     nvidia-no-docker) DOCKER='' TOOLKIT='' ;;
     processor) DRIVER=no-card ;;
@@ -105,7 +108,7 @@ gives() {
 wrong() { echo "FAILED $machine, just ${arguments[*]}: $1"; echo "$2"; failed=1; }
 
 here='infrastructure/models/here.yaml' organs='infrastructure/models/organs.yaml' language='infrastructure/models/language.yaml' started='compose up --detach --wait'
-unset COMPOSE_PROFILES COMPOSE_FILE OA_ML_KEY OA_ML_ALLOWED_HOSTS OA_LANGUAGE_SHARE OA_MODELS_PORT OA_PUBLIC_URL
+unset COMPOSE_PROFILES COMPOSE_FILE OA_ML_KEY OA_ML_ALLOWED_HOSTS OA_LANGUAGE_SHARE OA_MODELS_PORT OA_ML_PHRASES OA_PUBLIC_URL
 
 on nvidia
 gives 0 up -- "$started \| files= profiles=unset" '!nvidia' '!models'
@@ -127,6 +130,14 @@ gives 0 models --for http://192.168.1.20:8080 -- 'up --detach --wait models \| f
 REACHED=yes gives 0 models --for http://192.168.1.20:8080/ -- '!OA_BIND' '^OA_INTERNAL_URL=http://192.168.1.20:8080$'
 gives 1 models --for 192.168.1.20 -- 'Write the address' '!docker compose'
 
+on nvidia
+gives 0 up --phrases -- "files=compose.yaml:compose.gpu.yaml:$here .*phrases=falcon-perception"
+gives 0 up -- "$here .*phrases=falcon-perception"
+gives 0 up --no-models -- '!phrases=falcon'
+on nvidia-4
+gives 1 up --models --phrases -- 'a card with 8 GB or more, and this one has 4 GB' "!$started"
+gives 0 up --models -- "$here " '!phrases=falcon'
+
 on nvidia-old
 gives 1 up --models -- 'driver here is 575.64.03' '580 or later' "!$started"
 gives 0 up -- "$started \| files= "
@@ -139,6 +150,9 @@ gives 1 up --models --language -- 'this one has 16 GB' "!$started"
 gives 0 up -- "$started \| files= "
 on spark
 gives 0 up --models --language -- "$language:$here .*share=0.2"
+gives 0 up --phrases -- "$here .*phrases=falcon-perception"
+on processor
+gives 0 up --phrases -- 'takes minutes for each picture' "$here .*phrases=falcon-perception"
 on processor
 gives 0 up --models -- "files=compose.yaml:$here " 'on the processor, which is slow'
 gives 1 up --language -- 'start Ollama' "!$started"
@@ -147,7 +161,7 @@ NO_IMAGE=yes gives 0 up --organs -- 'build .*DEVICE=cpu --tag organs-image --fil
 
 on mac
 gives 0 up --models -- 'files=compose.yaml:infrastructure/models/beside.yaml ' 'uv sync .*--extra cpu' \
-  'serve serve --host 127.0.0.1 --port 8090 device= hosts=localhost,annotate.local, key=$' 'graphics card of this Mac'
+  'serve serve --host 127.0.0.1 --port 8090 device= hosts=localhost,annotate.local, key= phrases=$' 'graphics card of this Mac'
 gives 0 up -- 'beside.yaml' '!uv sync' '!serve serve'
 OA_MODELS_PORT=8123 gives 0 up -- 'serve serve .*--port 8123'
 gives 1 up --language -- 'start Ollama'
@@ -156,6 +170,13 @@ gives 0 up --organs -- 'models/beside.yaml:infrastructure/models/organs-beside.y
 gives 0 down -- 'compose --profile \* down'
 if pgrep -f "$work/here" > /dev/null; then echo "FAILED mac: just down leaves the models running"; failed=1; fi
 gives 0 models --for http://192.168.1.20:8080 -- 'serve serve --host 0.0.0.0 --port 8090 device= hosts=192.168.1.20, key=set' '!docker compose'
+
+on mac-8
+gives 1 up --models --phrases -- 'a Mac with 16 GB or more, and this one has 8 GB' '!uv sync'
+on mac
+gives 0 up --models -- 'serve serve .*phrases=$'
+gives 0 up --phrases -- 'serve serve .*phrases=falcon-perception' # the one that runs is started again
+gives 0 up -- '!serve serve'
 
 on mac-no-docker
 gives 0 up -- '^embedded server= organs=$' '!uv sync'

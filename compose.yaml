@@ -117,6 +117,7 @@ services:
       # when it has one too.
       OA_ML_ALLOWED_HOSTS: app,${OA_ML_ALLOWED_HOSTS:-}
       OA_ML_READER_URL: ${OA_ML_READER_URL:-}
+      OA_ML_PHRASES: ${OA_ML_PHRASES:-}
     volumes:
       - models:/models
     cap_drop: [ALL]

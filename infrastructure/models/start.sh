@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the product with its models, or only the models, on whatever this machine has. The justfile
 # calls it:
-#   start.sh up MODELS LANGUAGE ORGANS WITHOUT    each is "yes" or empty
+#   start.sh up MODELS LANGUAGE ORGANS PHRASES WITHOUT    each is "yes" or empty
 #   start.sh models ADDRESS                only the models, for an app at this address
 #   start.sh down
 set -euo pipefail
@@ -64,10 +64,26 @@ need_room_for_language() {
   fi
 }
 
-up() { # MODELS LANGUAGE ORGANS WITHOUT
-  local models=$1 language=$2 organs=$3 card image
+# Beside the other models it needs 8 GB on a card, or a Mac with 16 GB, which shares its memory.
+need_room_for_phrases() {
+  local memory least=7500 what=card
+  case $card in
+    nvidia) memory=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits) ;;
+    mac) memory=$(($(sysctl -n hw.memsize) / 1048576)) least=16000 what=Mac ;;
+    none) say "Without a graphics card, reading sentences takes minutes for each picture."; return ;;
+  esac
+  memory=${memory%%$'\n'*}
+  # The card of a DGX Spark has no memory of its own.
+  if [[ $memory =~ ^[0-9]+$ ]] && [ "$memory" -lt "$least" ]; then
+    stop "--phrases needs a $what with $(((least + 999) / 1000)) GB or more, and this one has $((memory / 1000)) GB." \
+      "just up --models works without it."
+  fi
+}
+
+up() { # MODELS LANGUAGE ORGANS PHRASES WITHOUT
+  local models=$1 language=$2 organs=$3 phrases=$4 card image
   local chosen=$state/chosen
-  if [ -n "$4" ]; then
+  if [ -n "$5" ]; then
     rm -f "$chosen"
     stop_all_beside
     if has_docker; then docker compose --profile models --profile language --profile organs rm --stop --force models language organs; fi
@@ -75,15 +91,21 @@ up() { # MODELS LANGUAGE ORGANS WITHOUT
     if grep -q models "$chosen"; then models=yes; fi
     if grep -q language "$chosen"; then language=yes; fi
     if grep -q organs "$chosen"; then organs=yes; fi
+    if grep -q phrases "$chosen"; then phrases=yes; fi
   fi
+  if [ -n "$phrases" ]; then models=yes; fi # it is one of them
   if [ -z "$models$language$organs" ]; then
     if has_docker; then exec just _up-docker; else exec just _up-embedded; fi
   fi
 
   find_card
   if [ -n "$language" ]; then need_room_for_language; fi
+  if [ -n "$phrases" ]; then
+    need_room_for_phrases
+    export OA_ML_PHRASES=${OA_ML_PHRASES:-falcon-perception}
+  fi
   mkdir -p "$state"
-  echo "${models:+models }${language:+language }${organs:+organs}" > "$chosen"
+  echo "${models:+models }${language:+language }${organs:+organs }${phrases:+phrases}" > "$chosen"
   unset OA_ML_KEY # only this machine reaches the model server; one from .env still counts
 
   if ! has_docker; then
@@ -171,7 +193,7 @@ beside() { # models|organs LISTEN-ON HOSTS
   else
     command -v ffmpeg > /dev/null || say "Without ffmpeg, models cannot read video and sound: https://ffmpeg.org"
   fi
-  want="$2 $3 $port ${OA_ML_KEY:-} $(grep '^version' services/ml/pyproject.toml)"
+  want="$2 $3 $port ${OA_ML_KEY:-} ${OA_ML_PHRASES:-} $(grep '^version' services/ml/pyproject.toml)"
   if is_beside "$1" && [ "$(cat "$run/with")" = "$want" ]; then return; fi
   stop_beside "$1"
   if [ "$card" = nvidia ]; then

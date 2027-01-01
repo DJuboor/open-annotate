@@ -27,9 +27,10 @@ dev:
 [arg("models", long, value="yes", help="Also models that label first, on the graphics card if there is one")]
 [arg("language", long, value="yes", help="Also a language model that sees pictures. Needs an NVIDIA card with 24 GB")]
 [arg("organs", long, value="yes", help="Also a model that outlines organs in CT and MR")]
+[arg("phrases", long, value="yes", help="With the models one that reads sentences, such as: the person holding an umbrella")]
 [arg("without", long="no-models", value="yes", help="Without the models that were chosen before")]
-up models="" language="" organs="" without="":
-    @infrastructure/models/start.sh up "{{models}}" "{{language}}" "{{organs}}" "{{without}}"
+up models="" language="" organs="" phrases="" without="":
+    @infrastructure/models/start.sh up "{{models}}" "{{language}}" "{{organs}}" "{{phrases}}" "{{without}}"
 
 # Start only the models here, for OpenAnnotate on another machine: just models --for http://192.168.1.20:8080
 [arg("address", long="for", help="Where this machine reaches OpenAnnotate")]

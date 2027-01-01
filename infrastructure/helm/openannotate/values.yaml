@@ -103,7 +103,8 @@ models:
   enabled: false
   image: "" # that of the app with -models added, for the hardware chosen here
   gpu: 1 # how many; 0 runs on processors, which is slow
-  # OA_ML_* settings, see services/ml/README.md.
+  # OA_ML_* settings, see services/ml/README.md. OA_ML_PHRASES: falcon-perception adds a model that
+  # reads sentences, such as "the person holding an umbrella".
   env: {}
   volumeSize: 20Gi # for the models it downloads
   storageClass: ""

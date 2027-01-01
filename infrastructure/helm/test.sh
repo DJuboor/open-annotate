@@ -55,6 +55,8 @@ passes models 'open-annotate-models:[0-9.]+-cuda$' 'nvidia.com/gpu: 1' 'containe
   --set models.enabled=true
 passes models-with-own-storage 'value: "release-openannotate.labels.svc,minio"' 'name: OA_ML_OFFLINE' -- \
   --set models.enabled=true,models.env.OA_ML_ALLOWED_HOSTS=minio,models.env.OA_ML_OFFLINE=true
+passes models-with-sentences 'name: OA_ML_PHRASES' 'value: "falcon-perception"' -- \
+  --set models.enabled=true,models.env.OA_ML_PHRASES=falcon-perception
 passes models-without-gpu 'open-annotate-models:[0-9.]+$' '!nvidia.com/gpu: ' '!value: cuda' -- --set models.enabled=true,models.gpu=0,models.tolerations=null
 passes models-with-own-secret 'name: mine, key: OA_ML_KEY, optional: true' -- "${production[@]}" --set models.enabled=true
 
