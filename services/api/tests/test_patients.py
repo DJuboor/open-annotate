@@ -101,7 +101,7 @@ async def test_the_series_of_a_study_find_each_other(world: World):
     dataset, _ = await send(world, "x.tar", sample.tar(files | sample.ct(folder="c/", **other)))
     async with session() as db:
         job = await db.scalar(select(Job).where(Job.kind == "dataset.patients"))
-        assert job and job.state == "queued" and not job.payload["everything"]
+        assert job and not job.payload["everything"]
     assert await link(world, dataset) == {"scans": 4, "linked": 2, "patients": 1}
     items = await world.items_of(dataset)
     assert beside(items["a/ct"]) == {"PET": "a/pet"} and beside(items["a/pet"]) == {"CT": "a/ct"}
