@@ -155,8 +155,8 @@ test("a table that a model read is corrected from the document", async ({ world 
   await expect(whole.getByRole("columnheader", { name: "Price" })).toHaveAttribute("colspan", "2");
   const at = await pictureOn(page);
   const room = (await page.getByRole("application", { name: /^Picture/ }).boundingBox())!;
-  expect(at([0, 0])[0]).toBeGreaterThanOrEqual(room.x); // the whole page beside its text
-  expect(at([612, 0])[0]).toBeLessThanOrEqual(room.x + room.width);
+  expect(at([0, 0])[0]).toBeGreaterThanOrEqual(room.x); // all of an A4 page beside its text
+  expect(at([595, 0])[0]).toBeLessThanOrEqual(room.x + room.width);
 
   await whole.getByRole("cell", { name: "$7.90" }).click();
   const dock = page.getByRole("region", { name: "Table with 2 rows and 3 columns" });

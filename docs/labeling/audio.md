@@ -54,6 +54,8 @@ speaks, by what is said, and by what they sound like.
 
 ## Calls of animals and sounds of machines
 
+![A recording of a forest: the spectrogram with a box around each call in the color of its bird, and the calls in a list below.](../images/label-calls.webp)
+
 Calls lie over each other, so they are boxes: from when to when, and from which frequency to which.
 Add the sample **Birds in a forest** to try it with six recordings that ornithologists boxed.
 Start a project with **Animal calls**, or check **Boxes on the spectrogram** for a class of your own.

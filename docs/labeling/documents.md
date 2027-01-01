@@ -30,9 +30,9 @@ page. It needs no model.
    and in the [table below](#tables), where you correct it.
 6. **Export** it as Markdown, HTML or [JSON](../data.md#export-labels).
 
-![A page of a paper with the blocks a model found, and its text beside it](../images/document-text.webp)
+![A page of a paper with a box around each block, and beside it the text of the document with its formulas.](../images/document-text.webp)
 
-*[Criminal networks analysis in missing data scenarios through graph distances](https://doi.org/10.1371/journal.pone.0255067), CC BY 4.0*
+*[Direct Preference Optimization](https://arxiv.org/abs/2305.18290), Rafael Rafailov and others, CC BY 4.0*
 
 - **Wrong order:** press <kbd>N</kbd>, then click the blocks one after the other. What has no place
   in the order stands at the end of the text, under a heading that says so. When you remove a block,
@@ -76,6 +76,10 @@ attribute for text, it is filled in with these words. With several, it is the on
   another page, its name stands next to the selected label. Click it to go there.
 
 ## Tables
+
+![A page of a paper with its table marked, and below it the same table with its rows, columns and merged cells.](../images/label-table.webp)
+
+*[Perceived Indoor Environment and Occupants’ Comfort](https://doi.org/10.3390/ijerph13050444), Ioannis A. Sakellaris and others, CC BY 4.0*
 
 With **Table** <kbd>T</kbd>, draw a box around a table. Its rows, columns, merged titles and headers
 are proposed from the words and the drawn lines of the page, and below the page is the table as it

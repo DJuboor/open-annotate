@@ -99,7 +99,7 @@ const PICTURES = [
   {
     name: "document-text",
     page: "/tasks/{Pages of papers}/direct-preference-optimization.pdf",
-    size: windowOf(1240, 760),
+    size: windowOf(1120, 700),
     async steps({ page }) {
       await page.keyboard.press("Shift+D"); // the text beside the page
     },
