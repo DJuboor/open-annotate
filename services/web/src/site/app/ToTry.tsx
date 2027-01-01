@@ -8,11 +8,13 @@ import { Button, Cover, Section } from "@/ui";
 const TO_TRY: [title: string, project: string, page: string][] = [
   ["See which photos are alike", "Aerial photos", "tasks?view=map"],
   ["Answer for 24 photos at once", "Aerial photos", "grid"],
-  ["Label a street photo", "Street and harbor", "label"],
+  ["Check what a model found", "Wildlife cameras", "objects"],
   ["Follow traffic through a video", "Traffic and ships", "label"],
   ["Outline organs in a CT scan", "Organs in CT scans", "label"],
   ["Fit boxes in a 3D scan", "Street in 3D", "label"],
+  ["Cut a robot’s work into steps", "A robot picks up a brick", "label"],
   ["Compare two answers", "Assistant answers", "label"],
+  ["Write a rubric for a question", "Write rubrics", "label"],
   ["Talk with two models", "Talk with the new assistant", "label"],
   ["Judge the steps of an agent", "Agent runs", "label"],
 ];
