@@ -249,8 +249,12 @@ export function Bar({
   onMove: (by: number) => void;
   onClose: () => void;
 }) {
+  // Whoever scrolled down the list would begin in the middle of it, or below.
+  const bar = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again for the next one
+  useEffect(() => void bar.current?.scrollIntoView({ block: "nearest" }), [at]);
   return (
-    <figcaption className="mb-2.5 flex items-center gap-1 text-small">
+    <figcaption ref={bar} className="mb-2.5 flex scroll-my-28 items-center gap-1 text-small">
       <IconButton
         icon={ChevronLeft}
         label={`Previous ${thing}`}

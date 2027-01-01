@@ -40,6 +40,8 @@ export function textOf(text: Schemas["TextToTry"]): Text {
   };
 }
 
+const MOST_PARTS = 5; // of a chat, in the list
+
 type Look = "open" | "right" | "wrong" | "missed";
 interface Marked extends Range {
   color: string;
@@ -84,8 +86,10 @@ function Words({
 }) {
   return pieces(part, marks).map(({ start, end, marks: here }) => {
     const words = text.slice(start, end);
-    const inner = here.at(-1);
-    if (!inner) return words;
+    if (!here.length) return words;
+    // What was found as another class than it is, is both: a wrong find and a missed name.
+    const found = here.filter((m) => m.look !== "missed");
+    const inner = found.at(-1);
     const ending = isNamed ? here.filter((m) => m.end === end) : [];
     return (
       <span key={start}>
@@ -98,19 +102,16 @@ function Words({
             .join("; ")}
           className={cn(
             "rounded-[3px] box-decoration-clone px-px text-inherit",
-            inner.look === "wrong" && "line-through decoration-2 decoration-ink/60",
-            here.every((m) => m.look === "missed") &&
-              "outline-[1.5px] outline-ink-2 outline-dashed",
+            inner?.look === "wrong" && "line-through decoration-2 decoration-ink/60",
+            found.length < here.length && "outline-[1.5px] outline-ink-2 outline-dashed",
           )}
           style={{
-            background:
-              inner.look === "missed"
-                ? "transparent"
-                : `color-mix(in srgb, ${inner.color} 20%, transparent)`,
-            boxShadow: here
-              .filter((m) => m.look !== "missed")
+            background: inner
+              ? `color-mix(in srgb, ${inner.color} 20%, transparent)`
+              : "transparent",
+            boxShadow: found
               .toReversed()
-              .map((m, depth) => `0 ${2 + depth * 3}px 0 ${depth ? m.color : inner.color}`)
+              .map((m, depth) => `0 ${2 + depth * 3}px 0 ${m.color}`)
               .join(", "),
           }}
         >
@@ -180,8 +181,8 @@ export function Texts({
 function Short({ text, what }: { text: Text; what: Drawn }) {
   const all = text.parts.map((part) => ({ part, marks: markedIn(part, what, text.is_finished) }));
   const some = all.filter((p) => p.marks.length);
-  const shown = (some.length ? some : all).slice(0, 3);
-  let left = some.slice(3).reduce((sum, p) => sum + p.marks.length, 0);
+  const shown = (some.length ? some : all).slice(0, MOST_PARTS);
+  let left = some.slice(MOST_PARTS).reduce((sum, p) => sum + p.marks.length, 0);
   return (
     <>
       {shown.map(({ part, marks }) => {
