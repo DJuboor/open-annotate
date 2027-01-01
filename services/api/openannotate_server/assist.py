@@ -35,7 +35,7 @@ from openannotate_server.checks import SchemaChecker, is_empty
 from openannotate_server.config import cfg_get
 from openannotate_server.errors import Problem
 from openannotate_server.finding import finder
-from openannotate_server.items import view_url
+from openannotate_server.items import media_type_of, view_url
 from openannotate_server.labels import Kind, LabelSchema, Modality, ObjectClass, Option, Question
 from openannotate_server.media.files import Unreachable, Unreadable
 from openannotate_server.models import (
@@ -559,6 +559,10 @@ async def _chat(
 
 # --- Items, as models get them -----------------------------------------------------------
 
+# Of these, models get copies in layouts of our own, see media/__init__.py. openannotate.files in
+# the Python SDK makes arrays of them.
+_OWN_LAYOUT = {Modality.SERIES, Modality.POINTCLOUD, Modality.VOLUME}
+
 
 def _without_models(content: dict[str, Any] | None) -> dict[str, Any] | None:
     """Remove the names of the models that wrote responses, which would bias a judge."""
@@ -579,13 +583,18 @@ def openable(link: str, model_url: str) -> str:
 
 
 async def item_ref(item: Item, connection: StorageConnection | None, model_url: str) -> ItemRef:
-    """Describe an item to a model."""
+    """Describe an item to a model, with the file that editors open."""
     url = await view_url(item, connection)
     same_file = item.checksum or hashlib.sha256(f"{item.id} {item.uri}".encode()).hexdigest()
+    media_type = item.media_type
+    if item.view_key and item.modality in _OWN_LAYOUT:
+        media_type = f"application/vnd.openannotate.{item.modality}"
+    elif item.view_key:
+        media_type = media_type_of(item.view_key) or media_type
     return ItemRef(
         id=same_file,
         modality=item.modality,
-        media_type=item.media_type,
+        media_type=media_type,
         url=openable(url, model_url) if url else None,
         content=_without_models(item.content),
         width=item.width,

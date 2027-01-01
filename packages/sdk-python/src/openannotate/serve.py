@@ -24,6 +24,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
+from openannotate import files
 from openannotate.data import plain
 from openannotate.labels import Label, as_labels
 from openannotate.protocol import (
@@ -98,8 +99,10 @@ def serve(
 
     The function gets one item and returns its labels: made with oa.box, oa.span and so on, or
     answers as {"topic": "delivery"}. Classes, questions and options go by id or name. A picture
-    comes as an image of Pillow, a text as str, a chat as dict, and everything else as the Path of
-    a file. With a second parameter it also gets the request: classes, prompt, min_confidence.
+    comes as an image of Pillow, a text as str, a chat as dict, and a sound, video or document as
+    the Path of a file. Recordings over time, point clouds and medical images come as arrays: see
+    Series, Points, Drive and Volume in openannotate.files. With a second parameter it also gets
+    the request: classes, prompt, min_confidence.
 
     >>> def topic(text):
     ...     return oa.answer("Topic", "Delivery" if "parcel" in text else "Quality", confidence=0.9)
@@ -137,7 +140,7 @@ def serve(
 
     Args:
         model: The function. Several threads may call it at once.
-        takes: image, text, chat, audio, video, document or pointcloud.
+        takes: image, text, chat, audio, video, document, series, pointcloud or volume.
         makes: What it returns: answer, or the kinds of marks, such as bbox, mask, span. Or reply,
             for the next message of a chat.
         name: How the model is called. By default as the function.
@@ -297,6 +300,8 @@ class _Served:
 
             # Labels count pixels of the image as people see it.
             return ImageOps.exif_transpose(Image.open(io.BytesIO(content))).convert("RGB")
+        if (arrays := files.read(content)) is not None:
+            return arrays
         name = Path(item.url.partition("?")[0]).name or "file"
         path = folder / name
         path.write_bytes(content)

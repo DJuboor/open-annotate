@@ -366,8 +366,9 @@ Connect it under **A model of your own** with the address `http://localhost:8009
 client.models.connect("keywords", "http://127.0.0.1:8009")
 ```
 
-- `takes` is `text`, `image`, `chat`, `audio`, `video`, `document` or `pointcloud`. A picture comes
-  as an image of Pillow, a chat as a dict, and other files as a path.
+- `takes` is `text`, `image`, `chat`, `audio`, `video`, `document`, `series`, `pointcloud` or
+  `volume`. A picture comes as an image of Pillow, a chat as a dict, and a sound, a video or a PDF
+  as a path. The last three come as [arrays](#recordings-over-time-point-clouds-and-medical-images).
 - `makes` is what comes back: `answer`, or marks such as `bbox`, `mask` or `span`. The functions
   `oa.box`, `oa.span` and so on make them.
 - When OpenAnnotate runs on another machine or in Docker, pass `host="0.0.0.0"` and an `api_key`,
@@ -378,6 +379,35 @@ Return `True` or `False` for yes or no, a number for a rating, and a list where 
 be right. Such a model answers questions about the whole item, not about a single message or
 response. It cannot offer clicks to outline, tracking, or make embeddings for search by meaning. For
 those, copy the example in the [model server](../services/ml/README.md).
+
+### Recordings over time, point clouds and medical images
+
+A function gets what people see, as arrays of numpy, so the numbers in its labels fit without any
+conversion. This one marks every moment at which the force is above 20:
+
+```python
+import numpy as np
+import openannotate as oa
+
+
+def too_strong(recording):
+    force = recording.channels["force"]
+    above = np.flatnonzero(np.diff((force.values > 20).astype(int)) == 1) + 1
+    return [oa.segment("Too strong", t, t, channels=["force"]) for t in force.times[above]]
+
+
+oa.serve(too_strong, takes="series", makes="segment", port=8009)
+```
+
+| `takes` | The function gets | With |
+|---|---|---|
+| `series` | `Series` | `channels` by name, each with `values`, `times` in milliseconds, `rate` and `unit` |
+| `pointcloud` | `Points`, or `Drive` for scans that follow each other | `xyz` in meters, `intensity`, `color`. A drive has `scans` with their points, poses and pictures |
+| `volume` | `Volume` | `values` as slices x height x width, such as Hounsfield units, and the `matrix` from there to millimeters in the patient |
+
+They are in `openannotate.files`, and need `pip install "openannotate-sdk[images]"`. A model server
+that is not written with `oa.serve` gets the same files, with a type such as
+`application/vnd.openannotate.series`. `openannotate.files.read(content)` opens them.
 
 ### Let people talk with your function
 

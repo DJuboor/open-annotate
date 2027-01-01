@@ -1,10 +1,12 @@
 """What examples cannot show: interrupted uploads, own models as the server sees them, masks."""
 
 import gzip
+import io
 import json
 import math
 import os
 import socket
+import struct
 import subprocess
 import tarfile
 import threading
@@ -314,6 +316,92 @@ def test_a_served_function_answers_or_says_what_went_wrong():
         [label] = ask("A car").json()["labels"]
     assert label["class_id"] == "car" and label["confidence"] == 0.5
     assert [label["data"][k] for k in "xywh"] == [1, 2, 3, 4]
+
+
+def _nifti(voxels, millimeters):
+    """Return voxels [x, y, z] as a NIfTI file: x to the right, y to the front, z to the head."""
+    head = bytearray(352)
+    struct.pack_into("<i", head, 0, 348)
+    struct.pack_into("<8h", head, 40, 3, *voxels.shape, 1, 1, 1, 1)
+    struct.pack_into("<2h", head, 70, 4, 16)
+    struct.pack_into("<8f", head, 76, 1, *millimeters, 0, 0, 0, 0)
+    struct.pack_into("<3f", head, 108, 352, 1, 0)
+    struct.pack_into("<h", head, 254, 1)
+    for row, size in enumerate(millimeters):
+        struct.pack_into("<f", head, 280 + 20 * row, size)
+    head[344:348] = b"n+1\0"
+    return bytes(head) + voxels.astype("<i2").tobytes(order="F")
+
+
+def test_a_served_function_gets_arrays_of_recordings_drives_and_scans(client, name, tmp_path):
+    """Given files with known values, a function gets each value at the place that labels name."""
+    rows = "".join(f"{n**2 / 1000},{n}\n" for n in range(100))
+    (tmp_path / "uneven.csv").write_text("seconds,force\n" + rows)
+    rows = "".join(f"{n / 50},{-n}\n" for n in range(100))
+    (tmp_path / "even.csv").write_text("seconds,y\n" + rows)
+
+    points = np.array([(-10, -5, 0, 0), (10, -5, 1, 1), (10, 5, 2, 1), (-10, 5, 3, 0)], "<f4")
+    still, moved = np.eye(4)[:3].tolist(), [[1, 0, 0, 2], [0, 1, 0, 0], [0, 0, 1, 0]]
+    drive = {"fps": 5, "cameras": {"front": [[100, -700, 0, 0], [50, 0, -700, 0], [1, 0, 0, 0]]}}
+    drive["scans"] = [
+        {"file": f"{n}.bin", "pose": pose, "images": {"front": "a.jpg"}}
+        for n, pose in enumerate([still, moved])
+    ]
+    picture = io.BytesIO()
+    Image.new("RGB", (200, 100), "red").save(picture, "JPEG")
+    with zipfile.ZipFile(tmp_path / "trip.zip", "w") as archive:
+        archive.writestr("drive.json", json.dumps(drive))
+        archive.writestr("a.jpg", picture.getvalue())
+        for n in range(2):
+            archive.writestr(f"{n}.bin", points.tobytes())
+
+    voxels = np.random.default_rng(1).integers(0, 200, (24, 20, 6))
+    voxels[5, 7, 2] = 900
+    (tmp_path / "scan.nii").write_bytes(_nifti(voxels, (2, 2, 5)))
+
+    def first_look(takes, makes, pattern, **about):
+        """Return what a function gets of each file, by its type, and how many it labeled."""
+        data = client.datasets.create(f"{name} {takes}")
+        data.add(sorted(tmp_path.glob(pattern)), **about)
+        classes = [oa.Class(name="Here", kinds=[makes])]
+        project = client.projects.create(
+            f"{name} {takes}", dataset=data, schema=oa.Schema(classes=classes)
+        )
+        got = {}
+
+        def model(item, request):
+            got[len(got)] = (request.item.media_type, item)
+
+        with oa.serve(model, takes=takes, makes=makes, port=0, background=True) as server:
+            connected = client.models.connect(f"{name} {takes}", server.url)
+            project.suggest(connected)
+            connected.disconnect()
+        return list(got.values())
+
+    found = first_look("series", "segment", "*.csv", modality="series")
+    assert {kind for kind, _ in found} == {"application/vnd.openannotate.series"}
+    [even] = [x for _, x in found if "y" in x.channels]
+    [uneven] = [x for _, x in found if "force" in x.channels]
+    assert even.channels["y"].rate == 50 and even.duration_ms == 2000
+    assert (even.channels["y"].times[50], even.channels["y"].values[50]) == (1000, -50)
+    force = uneven.channels["force"]
+    assert force.rate is None and np.allclose(force.times, np.arange(100) ** 2)
+    assert np.allclose(force.values, np.arange(100))
+
+    [(kind, trip)] = first_look("pointcloud", "cuboid", "*.zip")
+    assert kind == "application/vnd.openannotate.pointcloud" and trip.fps == 5
+    assert np.allclose(trip.scans[1].points.xyz, points[:, :3])
+    assert trip.scans[1].points.intensity.tolist() == [0, 255, 255, 0]
+    assert np.allclose(trip.scans[1].pose[:3], moved)
+    assert trip.scans[0].pictures["front"][:2] == b"\xff\xd8"
+    assert np.allclose(trip.cameras["front"].matrix, drive["cameras"]["front"])
+
+    [(kind, scan)] = first_look("volume", "bbox", "*.nii")
+    assert kind == "application/vnd.openannotate.volume"
+    at, row, column = np.unravel_index(scan.values.argmax(), scan.values.shape)
+    assert scan.values.max() == 900 and scan.values.size == voxels.size
+    place = scan.matrix @ (column, row, at, 1)
+    assert np.allclose(place, (-10, -14, 10, 1)), "DICOM's x and y go the other way"
 
 
 def test_a_served_function_says_that_it_cannot_reach_the_file():
