@@ -22,6 +22,7 @@ import {
   Segmented,
   Spark,
 } from "@/ui";
+import { useCombined } from "./Combined";
 import { PersonSheet } from "./PersonSheet";
 import { SpeedAndResult } from "./SpeedAndResult";
 import {
@@ -60,11 +61,19 @@ export function useStats(since: string, until: string) {
 }
 
 /** A share, and next to a small one how little it is based on. */
-export function Share({ value, of }: { value: number | null; of: number }) {
+export function Share({
+  value,
+  of,
+  unit = "task",
+}: {
+  value: number | null;
+  of: number;
+  unit?: string;
+}) {
   if (value == null || !of) return <span className="text-ink-3">–</span>;
   if (of >= ENOUGH) return <span>{percent(value)}</span>;
   return (
-    <span className="text-ink-3" title={`${plural(of, "task")}, too few to say`}>
+    <span className="text-ink-3" title={`${plural(of, unit)}, too few to say`}>
       {percent(value)} of {count(of)}
     </span>
   );
@@ -73,8 +82,10 @@ export function Share({ value, of }: { value: number | null; of: number }) {
 const Amount = ({ value }: { value: number }) =>
   value ? count(value) : <span className="text-ink-3">–</span>;
 
+type Together = Map<string, Schemas["CombinedPerson"]>;
+
 /** The columns, and on a phone the chosen measure at the end of the first line. */
-function columnsFor(by: Measure | null): Column<PersonStats>[] {
+function columnsFor(by: Measure | null, together: Together): Column<PersonStats>[] {
   const share = (id: Measure): Column<PersonStats> => ({
     id,
     header: MEASURES[id].name,
@@ -126,6 +137,25 @@ function columnsFor(by: Measure | null): Column<PersonStats>[] {
     share("accepted"),
     share("agreement"),
     share("gold"),
+    ...(together.size
+      ? [
+          {
+            id: "together",
+            header: "As all say",
+            width: "minmax(5.5rem,0.7fr)",
+            align: "right",
+            sortable: true,
+            phone: "hidden",
+            cell: ({ user }) => (
+              <Share
+                value={together.get(user.id)?.share ?? null}
+                of={together.get(user.id)?.count ?? 0}
+                unit="answer"
+              />
+            ),
+          } satisfies Column<PersonStats>,
+        ]
+      : []),
     {
       id: "activity",
       header: "Tasks each day",
@@ -149,6 +179,11 @@ export default function People() {
   const period = usePeriod();
   const { one, set, openPanel, closePanel } = useAddress();
   const { data, error, refetch } = useStats(period.since, period.until);
+  const combined = useCombined().data?.people;
+  const together: Together = useMemo(
+    () => new Map(combined?.map((c) => [c.user.id, c])),
+    [combined],
+  );
   const query = one("q") ?? "";
   const found = useMemo(() => {
     const wanted = query.toLowerCase();
@@ -166,6 +201,7 @@ export default function People() {
       accepted: (p) => p.accepted_first_time,
       agreement: (p) => p.agreement,
       gold: (p) => p.gold_score,
+      together: (p) => together.get(p.user.id)?.share,
     },
     { column: "labeled", descending: true },
   );
@@ -183,7 +219,7 @@ export default function People() {
   const { people } = data;
   const { usable, best } = measuresFor(people);
   const by = usable.find((m) => m === one("by")) ?? best;
-  const columns = columnsFor(by);
+  const columns = columnsFor(by, together);
   const days = data.days.map((d) => d.day);
   const isTeam = by && measured(people, by).filter((p) => p.median_task_ms !== null).length >= 3;
   const picker = <PeriodPicker value={period} onChange={period.set} />;
@@ -286,6 +322,8 @@ export default function People() {
         <p className="mt-4 max-w-[80ch] text-caption text-ink-3">
           Work that was sent back and done again counts again. Usual time is the median of the last
           200 tasks. Agreement is with everybody who labeled the same tasks, over the whole project;
+          {together.size > 0 &&
+            " as all say is how often their answer is the one that everybody together gives, over the whole project;"}{" "}
           the other numbers are about these days. Gray numbers come from fewer than {ENOUGH} tasks
           and say little.
         </p>

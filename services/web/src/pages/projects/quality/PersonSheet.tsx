@@ -19,6 +19,7 @@ import {
   Sheet,
 } from "@/ui";
 import { tasksAt } from "../parts";
+import { useCombined } from "./Combined";
 import { DifferenceList, Part } from "./Differences";
 import type { Sides } from "./Mixed";
 import { type PersonStats, Share } from "./People";
@@ -109,7 +110,9 @@ export function PersonSheet({
 
 function Details({ p, days, period }: { p: PersonStats; days: string[]; period: Period }) {
   const { one, set } = useAddress();
-  const { id } = useProject();
+  const { id, label_schema: schema } = useProject();
+  const together = useCombined().data?.people.find((c) => c.user.id === p.user.id);
+  const several = (schema.questions?.length ?? 0) > 1;
   const labels = p.submitted > 0;
   const part =
     (["gold", "final", "people"] as const).find((x) => x === one("part")) ??
@@ -157,9 +160,25 @@ function Details({ p, days, period }: { p: PersonStats; days: string[]; period: 
                 <Share value={p.gold_score} of={p.gold_count} />
               </Fact>
             )}
+            {together && (
+              <Fact name="Answers as everybody together says">
+                <Share value={together.share} of={together.count} unit="answer" />
+              </Fact>
+            )}
           </>
         )}
       </dl>
+      {!!together?.mixups.length && (
+        <ul className="mt-3 space-y-1 text-pretty text-body text-ink-2">
+          {together.mixups.map((m) => (
+            <li key={`${m.title}${m.text}${m.said}`}>
+              Where everybody together says “{m.text}”, {first} said “{m.said}” {count(m.count)} of{" "}
+              {plural(m.of, "time")}
+              {several && ` in “${m.title}”`}.
+            </li>
+          ))}
+        </ul>
+      )}
       <ButtonLink
         size="sm"
         className="mt-5"
