@@ -5,6 +5,10 @@
  *     just pictures label-video map     # some
  *
  * PICTURES says what each one shows. A picture that cannot be taken stops the script.
+ *
+ * docs/images/models-words.webp is taken by hand, because it needs the model server: start
+ * `just up --models --phrases`, add the example "Wildlife cameras", type the words on the picture
+ * under Models, "Words and limits", and take the window at 1240 by 820 in double size.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

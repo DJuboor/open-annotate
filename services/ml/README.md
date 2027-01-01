@@ -49,6 +49,8 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | `OA_ML_DETECT` | **llmdet-tiny** | Apache-2.0 | 692 MB | `detect`: boxes from class names, masks and polygons with the model above |
 | | llmdet-large | Apache-2.0 | 1.4 GB | |
 | | mm-grounding-dino-tiny | Apache-2.0 | 692 MB | |
+| `OA_ML_PHRASES` | **off** | | | |
+| | falcon-perception | Apache-2.0 | 2.5 GB | `detect` for names of three words or more, see [Sentences](#sentences) |
 | `OA_ML_EMBED` | **siglip2-base-patch16-224** | Apache-2.0 | 1.5 GB | `embed`: 768 numbers for an image or a text |
 | `OA_ML_TRANSCRIBE` | **whisper-small** | Apache-2.0 | 972 MB | `transcribe`: speech of any length, with the time of each word. Says which language it is |
 | | whisper-large-v3-turbo | MIT | 1.6 GB | |
@@ -76,7 +78,7 @@ pictures with 602 objects of COCO and LVIS, asked for 4 to 10 names each, at con
 | LLMDet large | 72% | 67% | **41** | **55** | 4.2 |
 | **LLMDet tiny** | 70% | 65% | 44 | 63 | 1.1 |
 | MM Grounding DINO tiny | 63% | 68% | 48 | 74 | 1.4 |
-| Falcon Perception, at confidence 0.5 | 63% | 65% | 52 | 70 | |
+| Falcon Perception | 66% | 74% | 45 | 62 | 3.0 |
 
 Work left is what is to draw, to correct and to remove, where 100 is drawing everything by hand.
 Correcting a box counts as half of drawing one, removing one as a fifth. With other pictures, LLMDet
@@ -87,7 +89,49 @@ and as much as LLMDet tiny. The large one took up to 14 GB of memory on that Mac
 [Find the rest](../../docs/models.md#find-the-rest) was as good with both tiny models: with the name of
 the class, 67% and 66% of 218 others were found and 65% were right.
 
-An earlier comparison on 60 random COCO val2017 images, with all 80 class names:
+### Sentences
+
+With `OA_ML_PHRASES=falcon-perception`, `detect` gives every name of three words or more to
+[Falcon Perception](https://huggingface.co/tiiuae/Falcon-Perception), and the others to the detector.
+Both can answer one request, and each label says in `model` who found it. `sentences` in
+`/capabilities` names the model. Without the setting nothing changes. The network is in
+[`falcon.py`](openannotate_ml/falcon.py), written for this server, so no code comes with the weights.
+
+Three words, because the detector is better at shorter names. Work left on the 100 pictures above, at
+confidence 0.3:
+
+| | LLMDet tiny | Falcon Perception | Difference, with other pictures |
+|---|---|---|---|
+| Names of one word, 461 objects | 43 | 42 | 8 less to 6 more |
+| Names of two words, 141 objects | 47 | 56 | 1 to 15 more |
+
+And on 265 phrases about 232 pictures, 132 from [PBench](https://huggingface.co/datasets/tiiuae/PBench),
+66 from [RefCOCO](https://github.com/lichengunc/refer), and 67 about something that is not there, which
+we put together and checked by eye. In brackets the range with other pictures, in 95 of 100 cases:
+
+| | Limit | All right | Found | Wrong boxes for each phrase | Right that it is not there |
+|---|---|---|---|---|---|
+| Falcon Perception | 0.3 | 66% (60-72) | 84% (79-89) | 0.5 (0.3-0.7) | 75% (63-85) |
+| LLMDet tiny | 0.3 | 11% (7-15) | 36% (28-46) | 1.3 (1.2-1.4) | 3% (0-8) |
+| LLMDet tiny, its best limit | 0.6 | 31% (26-36) | 7% (5-11) | 0.1 (0.1-0.1) | 87% (78-94) |
+
+- PBench comes from the makers of Falcon Perception. There it got 64% all right, and 61% in RefCOCO.
+- LLMDet large was not measured with phrases.
+- The confidence is how sure the model is that there is any such thing. It claims too much: it was
+  right most often when it had to be at least 0.7 to 0.8 sure. So the server raises its number to the
+  power of 3.4, which makes 0.7 the usual 0.3. The limit was chosen on the same phrases.
+- Asking the detector first whether the main noun is there made 1.5 more of 100 phrases right (0.4 to
+  3.1), at the best of five limits, and takes another look at the picture. So it is not done.
+
+On an Apple M1 Max that was busy with other work, half of the pictures took less than 3.8 seconds with
+one or two phrases. Looking at the picture is most of it. After that, each further object takes 0.1
+seconds with 1 and with 5 sentences at once, and 0.2 with 20. The model took 3.3 GB of memory by itself, and the
+server 9.5 GB with the detector and the outlines loaded. The same picture with other sentences is not
+looked at again. We have not tried it on an NVIDIA card.
+
+### Earlier measurements
+
+A comparison on 60 random COCO val2017 images, with all 80 class names:
 
 | | mAP | AP50 | Recall at confidence 0.3 |
 |---|---|---|---|

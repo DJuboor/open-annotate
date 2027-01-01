@@ -25,6 +25,7 @@ stops everything, and `just up --no-models` goes back.
 | You want | Type |
 |---|---|
 | A model as well that answers questions about texts and pictures, and talks | `just up --models --language`. It needs Docker and an NVIDIA card with 24 GB or more, and downloads another 9 GB |
+| A model as well that understands [sentences about pictures](#sentences), such as "the person holding an umbrella" | `just up --models --phrases`. It downloads another 2.5 GB, and needs an NVIDIA card with 8 GB or more, or a Mac with 16 GB |
 | Organs outlined in [CT and MR](#medical-images-organs-and-outlines-from-clicks) | `just up --organs`, alone or with `--models` |
 | The models on another machine, such as one with a better card | There, `just models --for http://192.168.1.20:8080`, with the address of OpenAnnotate. It prints three lines for the file `.env` of the machine with OpenAnnotate |
 
@@ -59,6 +60,8 @@ in [Terraform](../infrastructure/terraform/README.md).
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
 | [Speech as text, with who speaks](#speech-as-text) | The [model server](#run-the-model-server) | A machine with 6 GB of memory to spare, faster with a graphics card |
 | Boxes by any class name, [sounds and animals by name](#find-sounds-by-name), text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| What a sentence describes, such as "the cup on the left" | The model server with [`--phrases`](#sentences) | A graphics card or a Mac |
+| [Pages as text](labeling/documents.md#from-pages-to-text), with headings, tables and the order of reading | The model server, for tables and scans with [a model that reads](../services/ml/README.md#reading-pages) | For the model that reads, a graphics card or a Mac |
 | Organs, bones and vessels in CT and MR, before anybody opens them | [TotalSegmentator](#organs-before-anybody-opens-the-scan) | A graphics card or a Mac. On a processor it takes minutes for each scan |
 | A lesion outlined on all slices from a few clicks | [nnInteractive or SAM-Med3D](#a-lesion-from-a-few-clicks) | You start it yourself, for nnInteractive with an NVIDIA card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
@@ -381,6 +384,42 @@ texts](#mark-names-in-texts-before-anybody-reads-them). A detector for pictures 
 
 In the API, `class_prompts` gives other words for one run, one or a list for each class, and
 `limits` how sure the model has to be for each class. What you leave out is taken from the project.
+
+### Sentences
+
+A detector looks for words. Asked for "the person holding an umbrella", it marks people and
+umbrellas. `just up --models --phrases` adds a model that reads the sentence, Falcon Perception
+(Apache-2.0). Type the sentence where you type other words: under **Words and limits**, as the words
+of a class, or where the editor asks a model.
+
+![Words and limits in a project with pictures of animals. Below the classes stands "the animal closest to the camera", read as a sentence by Falcon Perception, with 42 finds. On five of six pictures a box is around the nearest animal, and on one with elephants there is none.](images/models-words.webp)
+
+**Three words or more are a sentence.** Shorter names still go to the detector, which is quicker, and
+better at names of two words. The line below the words says who reads them. Click a picture to see
+which model found what.
+
+What to expect, measured on 265 phrases about 232 pictures. People had marked what 198 of them
+describe, and 67 describe something that is not in the picture:
+
+| Of 100 | Falcon Perception | The detector (LLMDet tiny) | The same at its best limit, 60% |
+|---|---|---|---|
+| Phrases with all of it found and nothing else | 66 (60 to 72) | 11 (7 to 15) | 31 (26 to 36) |
+| Things found | 84 (79 to 89) | 36 (28 to 46) | 7 (5 to 11) |
+| Phrases that it rightly said are not there | 75 (63 to 85) | 3 (0 to 8) | 87 (78 to 94) |
+
+At 60% the detector is mostly silent, which is right only when there is nothing.
+
+- **It says too often that something is there.** Of four sentences about something that is missing, one
+  still gets a box, and the model can be very sure of it. Look at the finds under [Check
+  objects](#check-what-was-found-object-by-object).
+- **Where a sentence describes several things,** it got all of them and nothing else in 36 of 100.
+- **Its limit belongs to the sentence**, not to each object: it says how sure the model is that there is
+  any such thing. So all finds of one sentence in a picture are equally sure.
+- **It takes longer.** On a busy Apple M1 Max, a picture took about 4 seconds with one sentence, the
+  detector about 1. Most of that is looking at the picture, so more sentences cost little.
+
+Half of the phrases come from a collection of the institute that made the model, which may flatter it.
+[The page of the model server](../services/ml/README.md#sentences) has all numbers.
 
 ## Select with a click
 
@@ -1054,6 +1093,7 @@ It comes with OpenAnnotate and has open models for pictures, video, texts, sound
 |---|---|
 | Outlines from a click or box, one object of any kind followed through a video | SAM 2.1 |
 | Boxes from any names of classes, also those that the built-in finder does not know, and the same followed through videos | LLMDet |
+| [What a sentence describes](#sentences), when you start it with `--phrases` | Falcon Perception |
 | [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
 | [Speech as text, when each word is said, and who speaks](#speech-as-text) | Cohere Transcribe 2.0, Whisper, and for voices pyannote segmentation 3.0 and ReDimNet2 |
 | [Names in texts and chats](#mark-names-in-texts-before-anybody-reads-them) | GLiNER2.5 |

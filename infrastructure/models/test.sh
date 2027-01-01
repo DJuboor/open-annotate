@@ -152,7 +152,7 @@ on spark
 gives 0 up --models --language -- "$language:$here .*share=0.2"
 gives 0 up --phrases -- "$here .*phrases=falcon-perception"
 on processor
-gives 0 up --phrases -- 'takes minutes for each picture' "$here .*phrases=falcon-perception"
+gives 0 up --phrases -- 'reading sentences is very slow' "$here .*phrases=falcon-perception"
 on processor
 gives 0 up --models -- "files=compose.yaml:$here " 'on the processor, which is slow'
 gives 1 up --language -- 'start Ollama' "!$started"

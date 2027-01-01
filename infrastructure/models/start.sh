@@ -64,13 +64,14 @@ need_room_for_language() {
   fi
 }
 
-# Beside the other models it needs 8 GB on a card, or a Mac with 16 GB, which shares its memory.
+# On a Mac it took 3.3 GB by itself, and 9.5 GB with the detector and the outlines. A model that is
+# idle makes room, so a card with 8 GB can do. We have not tried one.
 need_room_for_phrases() {
   local memory least=7500 what=card
   case $card in
     nvidia) memory=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits) ;;
     mac) memory=$(($(sysctl -n hw.memsize) / 1048576)) least=16000 what=Mac ;;
-    none) say "Without a graphics card, reading sentences takes minutes for each picture."; return ;;
+    none) say "Without a graphics card, reading sentences is very slow."; return ;;
   esac
   memory=${memory%%$'\n'*}
   # The card of a DGX Spark has no memory of its own.
