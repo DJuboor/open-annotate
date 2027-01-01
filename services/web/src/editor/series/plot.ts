@@ -673,7 +673,10 @@ export class Plot {
     if (this.parts && segment && !more && this.isInParts(segment.label.class_id)) {
       this.parts.markOver(segment);
       this.session.setDrawing(true); // a class is for the parts of it that are marked
-    } else if (segment && !more && this.view.scale) this.reveal(segment);
+    } else if (segment && !more && this.view.scale)
+      if (!this.parts || !this.isInView({ range: segment }))
+        // The part that is marked stays in view when an event begins before it.
+        this.reveal(segment);
     this.wake();
   }
 

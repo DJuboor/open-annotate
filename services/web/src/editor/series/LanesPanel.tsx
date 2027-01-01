@@ -214,7 +214,7 @@ function Sets({
   const sets = [
     {
       name: "A night of sleep",
-      note: "As the American Academy of Sleep Medicine asks for",
+      note: "By the rules of the AASM",
       of: sleep,
     },
     {
@@ -495,7 +495,7 @@ function LaneForm({
                   onChange={(next) =>
                     choose(nameOf(0)!, [minus[0]!, ...(next === "none" ? [] : [next.slice(1)])])
                   }
-                  options={[{ value: "none", label: "and nothing else" }, ...options]}
+                  options={[{ value: "none", label: "no other" }, ...options]}
                 />
               )}
             </div>

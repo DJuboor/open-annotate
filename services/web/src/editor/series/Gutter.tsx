@@ -32,7 +32,7 @@ export function Gutter({ tops, small }: { tops: number[]; small: boolean }) {
             channel={c}
             trace={lane.channels.length > 1 ? n : null}
             above={n ? copy.channels[lane.channels[0]!]!.name : undefined}
-            isRoomy={bottom - top > 40 * lane.channels.length}
+            isRoomy={!small && bottom - top > 40 * lane.channels.length}
           />
         ));
         return small ? (
@@ -85,8 +85,16 @@ function Line({
   above?: string;
   isRoomy: boolean;
 }) {
-  const { name, unit, found, filters } = copy.channels[channel]!;
+  const { name, unit, found, filters, picture } = copy.channels[channel]!;
   const short = above && name.startsWith(`${above} `) ? name.slice(above.length + 1) : name;
+  const value = !picture && (
+    <span
+      data-value={channel}
+      translate="no"
+      className="num ml-auto shrink-0 text-ink-2 text-micro"
+    />
+  );
+  const hasTwo = !!found && isRoomy;
   const line = (
     <span className="flex min-w-0 items-baseline gap-1.5 text-caption leading-[1.05rem]">
       {trace !== null && (
@@ -103,18 +111,17 @@ function Line({
         {short}
       </span>
       {unit && <span className="shrink-0 text-ink-3 text-micro">{unit}</span>}
-      <span
-        data-value={channel}
-        translate="no"
-        className="num ml-auto shrink-0 text-ink-2 text-micro"
-      />
+      {!hasTwo && value}
     </span>
   );
-  if (!found || !isRoomy) return line;
+  if (!hasTwo) return line;
   return (
     <>
       {line}
-      <span className="block truncate text-ink-3 text-micro leading-3.5">{found}</span>
+      <span className="flex min-w-0 items-baseline gap-1.5 text-micro leading-3.5">
+        <span className="truncate text-ink-3">{found}</span>
+        {value}
+      </span>
     </>
   );
 }

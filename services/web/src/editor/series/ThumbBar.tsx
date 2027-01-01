@@ -27,7 +27,7 @@ import { perMillivolt } from "./paper";
 import { ChannelList, FoundBar, RuleForm } from "./Tools";
 import { usePlot, usePlotState } from "./usePlot";
 
-export function ThumbBar() {
+export function ThumbBar({ raise }: { raise: () => void }) {
   const plot = usePlot();
   const readOnly = useEditor((s) => s.readOnly);
   const some = useEditor((s) => s.selected.size > 0);
@@ -87,13 +87,13 @@ export function ThumbBar() {
           size="md"
           onClick={() => (parts ? parts.step(1) : plot.go(1))}
         />
-        <More />
+        <More raise={raise} />
       </div>
     </div>
   );
 }
 
-function More() {
+function More({ raise }: { raise: () => void }) {
   const plot = usePlot();
   const readOnly = useEditor((s) => s.readOnly);
   const some = useEditor((s) => s.selected.size > 0);
@@ -205,7 +205,12 @@ function More() {
         {open === "rule" ? (
           <RuleForm onDone={() => setOpen(null)} />
         ) : (
-          <ChannelList onDone={() => setOpen(null)} />
+          <ChannelList
+            onDone={() => {
+              setOpen(null);
+              raise(); // what opens stands in the sheet
+            }}
+          />
         )}
       </Dialog>
     </>

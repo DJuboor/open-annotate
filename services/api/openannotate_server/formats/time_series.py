@@ -663,7 +663,7 @@ register(
             "    import pandas\n"
             "    import yasa\n\n"
             '    stages = pandas.read_csv("stages/night.csv")\n'
-            "    print(yasa.sleep_statistics(yasa.hypno_str_to_int(stages.stage), sf_hyp=1 / 30))"
+            '    print(yasa.Hypnogram(stages.stage, freq="30s").sleep_statistics())'
         ),
     )
 )

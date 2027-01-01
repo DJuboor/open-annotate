@@ -37,7 +37,7 @@ export default function SeriesEditor() {
     <PlotContext value={plot}>
       <EditorFrame
         peek={isMarked ? 66 : undefined}
-        thumb={isMarked ? () => <ThumbBar /> : undefined}
+        thumb={isMarked ? (raise) => <ThumbBar raise={raise} /> : undefined}
         bar={plot && <ViewBar />}
         panel={
           isArranging ? (
@@ -211,9 +211,9 @@ function Missing() {
     <p
       title={said}
       data-missing
-      className="flex h-7 shrink-0 items-center border-line border-t px-4 text-caption text-ink-2 max-sm:px-3"
+      className="flex min-h-7 shrink-0 items-center border-line border-t px-4 text-caption text-ink-2 max-sm:px-3 max-sm:py-1"
     >
-      <span className="truncate">{said}</span>
+      <span className="sm:truncate">{said}</span>
     </p>
   );
 }

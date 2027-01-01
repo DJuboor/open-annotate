@@ -404,7 +404,7 @@ export class Canvas {
     ctx.clip();
     const millivolt = perMillivolt(channel);
     if (millivolt)
-      drawSquares(ctx, view, width, { top, height, zero, mv: by * millivolt }, colors.accent);
+      drawSquares(ctx, view, width, { top, height, zero, mv: by * millivolt }, colors.ink3);
     else if (channel.apart) {
       ctx.fillStyle = colors.ink4;
       ctx.globalAlpha = 0.5;
@@ -429,9 +429,10 @@ export class Canvas {
     const bottom = top + height;
     ctx.fillStyle = colors.accent;
     if (b - a >= CLOSE) {
-      ctx.globalAlpha = 0.35;
-      for (let x = a - (b - a); x >= 0; x -= b - a) ctx.fillRect(x - 0.5, top, 1, height);
-      for (let x = b + (b - a); x <= plot.width; x += b - a) ctx.fillRect(x - 0.5, top, 1, height);
+      ctx.globalAlpha = 0.6;
+      const first = a % (b - a);
+      for (let x = first; x <= plot.width; x += b - a)
+        for (let y = Math.max(0, top); y < bottom; y += 8) ctx.fillRect(x - 0.5, y, 1, 5);
       ctx.globalAlpha = 1;
     }
     for (const x of [a, b]) ctx.fillRect(x - 0.75, 0, 1.5, Math.max(bottom, 0));
@@ -497,10 +498,11 @@ export class Canvas {
       const millivolt = paper && perMillivolt(channel);
       const middle = inView ? (inView.start + inView.end) / 2 + offset : 0;
       if (millivolt) {
-        // 10 mm for each, with the line of rest a third from below, or what is in view in the middle.
+        // 10 mm for each, with zero a third from below, or what is in view in the middle.
         const all = (height / (10 * MM)) * millivolt;
         [low, high] = [-all / 3, (2 * all) / 3];
-        if (middle < low || middle > high) [low, high] = [middle - all / 2, middle + all / 2];
+        const [start, end] = inView ? [inView.start + offset, inView.end + offset] : [0, 0];
+        if (start < low || end > high) [low, high] = [middle - all / 2, middle + all / 2];
       } else if (Array.isArray(lane.extent)) [low, high] = lane.extent as [number, number];
       else if (lane.extent === "view") {
         if (inView) [low, high] = [inView.start + offset, inView.end + offset];

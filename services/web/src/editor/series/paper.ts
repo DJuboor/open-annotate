@@ -3,7 +3,7 @@ import { type Channel, sourcesOf } from "./copy";
 import { plain, volts } from "./lanes";
 
 const SMALL = { ms: 40, mv: 0.1 };
-const LEAST = 4.5; // pixels of a small square from where it is drawn
+const LEAST = 3.5; // pixels of a small square from where it is drawn
 const LARGE = 9; // pixels of a large one
 const LEAD = /^(ECG\d*|I|II|III|AV[RLF]|V\d|MLI*|MV\d)$/;
 

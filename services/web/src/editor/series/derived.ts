@@ -343,6 +343,12 @@ export class Lanes extends Copy {
     if (!channel.picture) {
       channel.typical = made.typical;
       [channel.low, channel.high] = made.ends;
+      const span = made.typical[1] - made.typical[0];
+      // Some files say µV and hold volts. A scale for µV would show a flat line.
+      if (channel.apart && span > 0 && span < channel.apart / 5000) {
+        channel.fixed = undefined;
+        channel.apart = undefined;
+      }
     }
     this.onLoad();
   }
