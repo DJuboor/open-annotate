@@ -36,7 +36,7 @@ from openannotate_server.formats.base import (
     register,
 )
 from openannotate_server.formats.common import leave_out
-from openannotate_server.formats.language import split_of, texts_in, write_line
+from openannotate_server.formats.language import criteria_text, split_of, texts_in, write_line
 from openannotate_server.formats.names import AttributeNames, unique_names
 from openannotate_server.geometry import bounds_of
 from openannotate_server.labels import Attribute, Kind, Modality, ObjectClass, Question
@@ -440,6 +440,8 @@ def _for_people(question: Question, value: Any) -> Any:
         return "Yes" if value else "No"
     if question.type == "preference":
         return question.comparisons()[round(value)]
+    if question.type == "rubric":
+        return criteria_text(value)
     if question.type in ("select", "multiselect"):
         names = {o.id: o.name for o in question.options}
         if isinstance(value, str) and all(_NUMBER.fullmatch(name) for name in names.values()):
@@ -605,6 +607,8 @@ def _cell(value: Any) -> Any:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, list):
+        if any(isinstance(one, dict) for one in value):
+            return criteria_text(value)
         if any(isinstance(group, list) for group in value):
             return " > ".join(" = ".join(group) for group in value)
         return "|".join(map(str, value))

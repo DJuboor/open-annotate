@@ -63,7 +63,8 @@ class Readings:
                 row["items"].add(key)
                 row["pairs"] += len(pairs)
                 row["differ"] += differ
-                if differ and len(row["examples"]) < _EXAMPLES:
+                is_new = all(e["key"] != key for e in row["examples"])
+                if differ and is_new and len(row["examples"]) < _EXAMPLES:
                     response = target.removeprefix("responses/").partition("/")[0]
                     row["examples"].append(
                         {

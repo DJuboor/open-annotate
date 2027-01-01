@@ -38,6 +38,7 @@ from openannotate_server.formats.base import (
 )
 from openannotate_server.formats.common import MOST_PIXELS, leave_out
 from openannotate_server.formats.language import (
+    criteria_text,
     from_utf16,
     json_objects,
     plain_text,
@@ -45,7 +46,7 @@ from openannotate_server.formats.language import (
     to_utf16,
 )
 from openannotate_server.formats.names import slug, unique_names
-from openannotate_server.labels import Attribute, Kind, LabelSchema, Modality, Question
+from openannotate_server.labels import OWN_WORDS, Attribute, Kind, LabelSchema, Modality, Question
 from openannotate_server.series import own_time
 
 Data = dict[str, Any]
@@ -689,7 +690,7 @@ class _LabelStudio:
             names = unique_names(question.options).values() if question.options else ("Yes", "No")
             for value in names:
                 ET.SubElement(choices, "Choice", value=value)
-        elif question.type == "text":
+        elif question.type in OWN_WORDS:
             ET.SubElement(root, "TextArea", **common)
         elif question.type == "preference":
             ET.SubElement(root, "Pairwise", **common | {"toName": "response_1,response_2"})
@@ -717,6 +718,8 @@ def _control_value(question: Question | Attribute, value: Any) -> Data:
         return {"type": "choices", "value": {"choices": ["Yes" if value else "No"]}}
     if question.type == "text":
         return {"type": "textarea", "value": {"text": [value]}}
+    if question.type == "rubric":
+        return {"type": "textarea", "value": {"text": [criteria_text(value)]}}
     if question.type == "rating" and isinstance(question, Question) and question.min == 1:
         return {"type": "rating", "value": {"rating": value}}
     return {"type": "number", "value": {"number": value}}

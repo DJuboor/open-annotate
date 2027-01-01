@@ -480,7 +480,7 @@ async def combine(project: Project, progress: Progress) -> Combined:
     found = Combined(checker, counted)
     if not counted or project.workflow.get("talk"):
         return found  # everybody judges the answers in their own conversation
-    others = [q.type for q in checker.schema.questions if q.type in ("number", "ranking")]
+    others = [q.type for q in checker.schema.questions if q.type in ("number", "ranking", "rubric")]
     has_more = bool(checker.schema.classes or checker.schema.relations or others)
     limit = work.dispute_limit(work.workflow_of(project))
     done = 0

@@ -677,7 +677,8 @@ class Matcher:
         query = select(Task.id, Item.content).join(Item, Item.id == Task.item_id)
         query = query.where(Task.project_id == self._project_id, Item.content.is_not(None))
         async for task_id, content in await db.stream(query.execution_options(yield_per=500)):
-            for key in {_content_key(content), _letters_key(content), *_response_keys(content)}:
+            keys = {_content_key(content), _letters_key(content), *_response_keys(content)}
+            for key in keys - {None}:
                 self._by_content.setdefault(key, []).append(task_id)
 
     @staticmethod

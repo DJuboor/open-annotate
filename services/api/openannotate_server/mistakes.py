@@ -145,6 +145,8 @@ class Hand:
         question, value = self._checker.questions[label.class_id], label.data["value"]
         if question.type == "text":
             return {"value": self._rng.choice(_TEXTS)}
+        if question.type == "rubric":  # the last thing that matters was forgotten
+            return {"value": value[:-1] or value}
         if question.type in ("rating", "number", "preference"):
             step = self._rng.choice([-1, 1])
             new: Any = value + step

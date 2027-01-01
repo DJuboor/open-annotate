@@ -250,3 +250,8 @@ def answers_of(record: Record) -> dict[tuple[str, str | None], dict[str, Any]]:
         for label in record.labels
         if label.kind is Kind.ANSWER
     }
+
+
+def criteria_text(criteria: list[dict[str, Any]]) -> str:
+    """Return criteria that somebody wrote as text, a line for each: "-5: Names the freezer"."""
+    return "\n".join(f"{c.get('points', 1):g}: {c['criterion']}" for c in criteria)

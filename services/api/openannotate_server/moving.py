@@ -314,6 +314,9 @@ class _NewQuestion:
         if isinstance(value, list) and value and isinstance(value[0], list):
             self.kinds.add("groups")
             return
+        if isinstance(value, list) and value and isinstance(value[0], dict):
+            self.kinds.add("criteria")
+            return
         given = value if isinstance(value, list) else [value]
         self.is_several |= len(given) > 1
         for each in given:
@@ -335,6 +338,8 @@ class _NewQuestion:
         }
         if self.kinds == {"groups"}:
             return found | {"type": "ranking"}
+        if self.kinds == {"criteria"}:
+            return found | {"type": "rubric"}
         if self.kinds == {"bool"} or (self.kinds == {"number"} and self.values.keys() == {0, 1}):
             return found | {"type": "boolean"}
         if self.kinds == {"number"}:

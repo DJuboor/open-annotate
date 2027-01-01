@@ -273,6 +273,20 @@ class Unused:
                 self._archive.leave_out(f"Left out {{n answers}} to “{title}”")
 
 
+def with_written(record: Record, schema: LabelSchema) -> Record:
+    """Return an item that has the criteria which somebody wrote for it as their answer."""
+    asked = {q.id for q in schema.questions if q.type == "rubric"}
+    written = next((label for label in record.labels if label.class_id in asked), None)
+    if written is None:
+        return record
+    rubric = [
+        {k: v for k, v in c.items() if k not in ("met_by", "suggested")} | {"id": f"c{n}"}
+        for n, c in enumerate(written.data["value"], 1)
+    ]
+    item = replace(record.item, content=(record.item.content or {}) | {"rubric": rubric})
+    return replace(record, item=item, labels=[x for x in record.labels if x is not written])
+
+
 class _Rewriting:
     """Finds the better answers that people wrote. The label schema says which questions ask."""
 
@@ -1150,6 +1164,7 @@ class _Verl:
         self._archive, self._name = archive, info.name
         self._question = next(iter(_asked(info.schema, "criterion", "boolean")), None)
         self._unused = Unused(archive, info.schema, [self._question] if self._question else [])
+        self._schema = info.schema
         self._rows: dict[str, int] = {}
         columns = {
             "data_source": TEXT,
@@ -1171,6 +1186,7 @@ class _Verl:
         self._table = Table(archive, info.name, columns, _VERL_NOTES)
 
     def add(self, record: Record) -> None:
+        record = with_written(record, self._schema)
         self._unused.look(record)
         content = record.item.content or {}
         chat = _chat(record, self._archive)

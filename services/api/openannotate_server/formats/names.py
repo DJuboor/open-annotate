@@ -276,7 +276,7 @@ class NameIndex:
 
     def _value(self, field: Question | Attribute, value: Any) -> Any:
         """Return a value in the form its question or attribute wants."""
-        if value in (None, ""):
+        if value in (None, "") or field.type == "rubric":
             return value
         if field.type == "ranking":  # which people read as "a > b = c"
             groups = value.split(">") if isinstance(value, str) else None

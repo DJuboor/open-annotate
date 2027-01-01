@@ -20,7 +20,7 @@ from openannotate_server.formats.base import (
     register,
 )
 from openannotate_server.formats.language import answers_of, plain_text, split_of, write_line
-from openannotate_server.formats.training import Unused
+from openannotate_server.formats.training import Unused, with_written
 from openannotate_server.formats.training_files import answer_of, item_of, rows_of
 from openannotate_server.labels import Kind, Modality
 from openannotate_server.rows import FIELDS, verdict_in
@@ -100,16 +100,17 @@ class _HealthBench:
     """Writes the prompts with their criteria, and a row for each response that was graded."""
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
-        self._archive = archive
+        self._archive, self._schema = archive, info.schema
         self._question = next(
             (q for q in info.schema.questions if q.scope == "criterion" and q.type == "boolean"),
             None,
         )
         self._unused = Unused(archive, info.schema, [self._question] if self._question else [])
-        if self._question is None:
+        if self._question is None and not any(q.type == "rubric" for q in info.schema.questions):
             archive.warn("Wrote only the prompts: no yes or no question is about the criteria")
 
     def add(self, record: Record) -> None:
+        record = with_written(record, self._schema)
         self._unused.look(record)
         content, split = record.item.content or {}, split_of(record)
         if not content.get("rubric"):
@@ -211,9 +212,10 @@ class _Rewards:
     """Writes a question, a reference answer and a rubric for each item."""
 
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
-        self._archive = archive
+        self._archive, self._schema = archive, info.schema
 
     def add(self, record: Record) -> None:
+        record = with_written(record, self._schema)
         content = record.item.content or {}
         if record.labels:
             self._archive.leave_out(

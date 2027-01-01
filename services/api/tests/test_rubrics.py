@@ -263,6 +263,29 @@ def test_rubric_grades_hold_the_criteria_of_the_item():
     assert given(record("chat", *_said({"a": "y"})), GRADE)[0][1]["value"] is True
 
 
+def test_written_rubrics_go_out_as_if_the_items_had_come_with_them():
+    """Given a rubric that somebody wrote, the files for training have it with its prompt."""
+    one = {"id": "x", "criterion": "Names the fridge", "points": 5, "tags": ["storage"]}
+    written = answer("rubric", [one | {"met_by": ["a"]}])
+    bare = {k: v for k, v in CHAT.items() if k != "rubric"}
+
+    def out(format_id: str):
+        made = write(format_id, WRITE, record("chat", written, content=bare))
+        assert not made.warnings, made.warnings
+        return made
+
+    plain = {k: v for k, v in one.items() if k != "id"}
+    [row] = out("healthbench").lines("train/prompts.jsonl")
+    assert row["rubrics"] == [plain]
+    [row] = out("verl").lines("jsonl/train.jsonl")
+    assert row["extra_info"]["rubrics"] == [plain | {"description": None}]
+    [row] = out("rubrics_as_rewards").lines("train.jsonl")
+    assert row["rubric_list"] == ["Names the fridge"]
+    assert "5: Names the fridge" in out("classification").text("rubric/train.csv")
+    kept = given(record("chat", written, content=bare), WRITE)
+    assert kept[0][1]["value"] == [one | {"met_by": ["a"]}]
+
+
 # --- Through the API ---------------------------------------------------------------------
 
 
@@ -352,10 +375,11 @@ async def test_a_model_says_which_responses_meet_a_criterion(world: World):
 
 
 async def test_verdicts_of_a_file_find_the_criteria_by_their_words(world: World):
-    """Given graded rows for two responses, and one criterion that the item does not have."""
+    """Given graded rows for two responses of one item, and one criterion that it does not have."""
     owner = await world.person()
     shuffled = CHAT | {"rubric": [c | {"id": f"own-{c['id']}"} for c in reversed(RUBRIC)]}
-    project = await world.project(owner, contents=(shuffled,), schema=GRADE, review_percent=0)
+    other = {"messages": [{"role": "user", "content": "And eye drops?"}], "rubric": RUBRIC}
+    project = await world.project(owner, contents=(shuffled, other), schema=GRADE, review_percent=0)
 
     def row(response: str, *met: bool) -> dict:
         graded = [

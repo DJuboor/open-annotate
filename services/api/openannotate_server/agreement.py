@@ -659,6 +659,8 @@ def judgments(question: Question, value: Any) -> dict[Any, Any]:
         return dict(order_of_pairs(value))
     if question.type == "multiselect":
         return {None: tuple(int(o.id in value) for o in question.options)}
+    if question.type == "rubric":
+        return {None: tuple((c["criterion"], c.get("points", 1)) for c in value)}
     return {None: " ".join(value.split()) if question.type == "text" else value}
 
 
