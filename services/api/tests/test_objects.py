@@ -1,5 +1,6 @@
 """Found objects are looked at one by one, and what people say about them counts."""
 
+import asyncio
 import io
 import uuid
 from collections import Counter
@@ -81,6 +82,16 @@ async def test_the_least_sure_come_first_and_some_by_chance(world: World):
     others = await page(tom, project, limit=8)
     seen = [o["id"] for o in first + second + others]
     assert len(set(seen)) == 24
+
+
+async def test_asking_twice_at_once_gives_the_same_objects(world: World):
+    """Given requests of one person at the same moment, none of them says that nothing is left."""
+    rosa = await world.person("reviewer", "Rosa")
+    project = await world.project(rosa, images=1)
+    await suggest(project, [found(0, 0.3), found(100, 0.5)])
+    await counts(rosa, project)
+    pages = await asyncio.gather(*(page(rosa, project) for _ in range(6)))
+    assert [len(p) for p in pages] == [2] * 6
 
 
 async def test_pictures_that_people_label_are_left_out(world: World):

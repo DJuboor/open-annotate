@@ -372,6 +372,7 @@ async def next_page(
         side: The longer side of a tile in pixels of the screen.
         besides: Those that are on the screen already.
     """
+    await work.one_at_a_time(db, project, user_id)
     query = (
         select(FoundObject.id)
         .join(Task, Task.id == FoundObject.task_id)

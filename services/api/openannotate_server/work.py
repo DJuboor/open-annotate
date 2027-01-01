@@ -436,7 +436,7 @@ async def _take_from_queue(
     return await _start(db, project, tasks, user_id, stage) if tasks else []
 
 
-async def _one_at_a_time(db: AsyncSession, project: Project, user_id: uuid.UUID) -> None:
+async def one_at_a_time(db: AsyncSession, project: Project, user_id: uuid.UUID) -> None:
     """Make requests for work wait for each other when one person sends several.
 
     So the second sees what the first took and gets the same task. Otherwise they would hold tasks
@@ -460,7 +460,7 @@ async def take_next(
     What they gave back a moment ago comes last. With skip, somebody takes a task ahead while they
     still work on that one. Then the last open tasks are left for others.
     """
-    await _one_at_a_time(db, project, user_id)
+    await one_at_a_time(db, project, user_id)
     is_kept_free = skip is not None and not await _is_enough_for_all(db, project, stage)
     if started := await _go_on(db, project, user_id, stage, 1, skip=skip, held_only=is_kept_free):
         return started[0]
@@ -494,7 +494,7 @@ async def take_page(
     db: AsyncSession, project: Project, user_id: uuid.UUID, limit: int
 ) -> list[Assignment]:
     """Give a person several tasks at once, for answering questions about a page of items."""
-    await _one_at_a_time(db, project, user_id)
+    await one_at_a_time(db, project, user_id)
     stage = Stage.ANNOTATE
     page = await _go_on(db, project, user_id, stage, limit)
     for _ in range(limit - len(page)):
@@ -568,7 +568,7 @@ async def claim(
     Raises:
         Problem: 409 when the task is not open, or everybody it needs already has it.
     """
-    await _one_at_a_time(db, project, user_id)
+    await one_at_a_time(db, project, user_id)
     assignment = await own_assignment(db, task_id, user_id, stage)
     if assignment and assignment.state in (*OPEN, AssignmentState.RELEASED):
         if resumed := await _resume(db, project, assignment):
