@@ -1,6 +1,6 @@
 /** What the numbers of quality mean, in words. */
 import type { Schemas } from "@/api/client";
-import { count } from "@/lib/format";
+import { count, percent, plural } from "@/lib/format";
 
 type Schema = Schemas["LabelSchema"];
 type Kind = Schemas["Kind"];
@@ -40,6 +40,66 @@ export function howCounted(schema: Schema): string {
   if (classes.length && schema.questions?.length)
     said.push("Labels and answers count half each in the result of a task.");
   return said.join(" ");
+}
+
+type Ranged = { low?: number | null; high?: number | null };
+type Chance = { by_chance?: number | null; level?: string | null };
+
+/** A number beyond chance. It is a dash where everybody always said the same. */
+export const beyondChance = (value: number | null | undefined): string =>
+  value == null ? "–" : value.toFixed(2).replace("-", "−");
+
+/** Whether a number may be so much higher or lower that it says little yet. */
+export const isRough = ({ low, high }: Ranged): boolean =>
+  low != null && high != null && high - low > 0.3;
+
+/** What people get who guess. */
+export function byChance({ by_chance: share, level }: Chance): string {
+  if (share == null) return "";
+  return level === "nominal"
+    ? `Two people who guess would agree ${percent(share)} of the time.`
+    : `Two people who guess would come to ${percent(share)}.`;
+}
+
+/** How often a rare answer is given, and how often by both. Nearly everybody says the other one. */
+export function rareSays({
+  rare,
+  item_count,
+}: Pick<Schemas["ClassAgreement"], "rare" | "item_count">): string {
+  if (!rare) return "";
+  const { item_count: tasks, other, usual, agreement } = rare;
+  const have = `Only ${count(tasks)} of ${plural(item_count, "task")} ${tasks === 1 ? "has" : "have"}`;
+  const often = percent(agreement);
+  if (other)
+    return `${have} “${other}”. When one person says so, another does too ${often} of the time.`;
+  if (usual === null)
+    return `${have} anything ticked. When one person ticks something, another does too ${often} of the time.`;
+  return `${have} another answer than “${usual}”. When one person gives one, another does too ${often} of the time.`;
+}
+
+const LEVELS: Record<string, string> = {
+  nominal: "nominal level",
+  ordinal: "ordinal level",
+  interval: "interval level",
+};
+
+/** The name of a coefficient with all that somebody needs to compute it again. */
+export function howComputed(
+  c: Pick<
+    Schemas["ClassAgreement"],
+    "coefficient" | "level" | "distance" | "item_count" | "people"
+  >,
+): string {
+  const on = `, on ${plural(c.item_count, "task")} by ${plural(c.people ?? 0, "person", "people")}`;
+  if (c.coefficient === "distance_alpha")
+    return `1 − how much two people differ about the same task / how much labels of different tasks differ (Braylan, Alonso and Lease, 2022)${on}`;
+  return `Krippendorff's alpha, ${LEVELS[c.level ?? ""]}. Distance: ${c.distance}${on}`;
+}
+
+/** The scale that several ranges share: up to 1, and down to 0 or as far as they go. */
+export function commonScale(lows: (number | null | undefined)[]): [number, number] {
+  const lowest = Math.min(0, ...lows.filter((v) => v != null));
+  return [Math.max(-1, Math.floor(lowest * 4) / 4), 1];
 }
 
 /** How the objects of one class compare, after their numbers: ", 3 the same, 81% alike". */

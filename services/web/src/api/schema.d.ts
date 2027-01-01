@@ -3716,6 +3716,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/quality/paper.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Agreement
+         * @description Download the agreement between people for a paper, with every answer it was computed from.
+         *
+         *     It has every number with its range (agreement.csv), what each person answered, with a number in
+         *     place of their name (ratings.csv), and how each number is computed (README.md).
+         */
+        get: operations["download_agreement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/preferred-models": {
         parameters: {
             query?: never;
@@ -5699,6 +5722,63 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /**
+         * Beyond
+         * @description How much of the agreement is more than luck: 1 is perfect, 0 is what guessing gives.
+         *
+         *     It is null when everybody always gave the same answer, because then guessing would be right
+         *     as well.
+         */
+        Beyond: {
+            /** Value */
+            value: number | null;
+            /**
+             * Low
+             * @description It lies between low and high, with 95 %
+             */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /**
+             * Coefficient
+             * @description krippendorff_alpha for answers and for classes that exclude each other. distance_alpha for everything else that people mark: 1 - how much two people differ about the same item / how much labels of different items of about the same size differ (Braylan, Alonso, Lease 2022)
+             */
+            coefficient: ("krippendorff_alpha" | "distance_alpha") | null;
+            /**
+             * Level
+             * @description nominal, ordinal or interval, for krippendorff_alpha
+             */
+            level: string | null;
+            /**
+             * Distance
+             * @description What counts as how different
+             */
+            distance: string | null;
+            /**
+             * By Chance
+             * @description How much people agree who guess, in the same measure as agreement
+             */
+            by_chance: number | null;
+            /**
+             * Agreement
+             * @description In the items where somebody said something
+             */
+            agreement: number | null;
+            /** Agreement Low */
+            agreement_low: number | null;
+            /** Agreement High */
+            agreement_high: number | null;
+            /**
+             * Item Count
+             * @description Items in which somebody said something
+             */
+            item_count: number;
+            /**
+             * More Items
+             * @description How many more items it takes to know it to within 0.1. null when it is known
+             */
+            more_items: number | null;
+        };
         /** Body_finish_saml */
         Body_finish_saml: {
             /** Samlresponse */
@@ -5957,13 +6037,13 @@ export interface components {
          * ClassAgreement
          * @description How well people agree about one class or question.
          *
-         *     metric says how to read it. For a question ("alpha"), agreement is how close answers are
-         *     and alpha judges it. For a class ("iou"), agreement is the mean overlap of its objects, where
-         *     one that only one person marked counts 0. For a relation ("f1"), it is the share both drew.
+         *     metric says how to read agreement. For a question ("alpha") it is how close answers are. For a
+         *     class ("iou") it is the mean overlap of its objects, where one that only one person marked
+         *     counts 0. For a relation ("f1"), it is the share both drew.
          *
-         *     alpha is Krippendorff's: 1 is perfect, 0 is what guessing would give. For classes and
-         *     relations it is about whether an item has one at all. It is null when everybody always gave
-         *     the same answer, because then guessing would be right as well.
+         *     alpha is how much of that is more than luck, see coefficient: 1 is perfect, 0 is what guessing
+         *     would give. It is null when everybody always gave the same answer, because then guessing would
+         *     be right as well.
          */
         ClassAgreement: {
             /** Class Id */
@@ -5977,10 +6057,58 @@ export interface components {
             metric: "alpha" | "iou" | "f1";
             /** Agreement */
             agreement: number | null;
+            /**
+             * Agreement Low
+             * @description It lies between low and high, with 95 %
+             */
+            agreement_low?: number | null;
+            /** Agreement High */
+            agreement_high?: number | null;
             /** Alpha */
             alpha: number | null;
+            /**
+             * Low
+             * @description alpha lies between low and high, with 95 %
+             */
+            low?: number | null;
+            /** High */
+            high?: number | null;
+            /**
+             * Coefficient
+             * @description krippendorff_alpha for answers and for classes that exclude each other. distance_alpha for everything else that people mark: 1 - how much two people differ about the same item / how much labels of different items of about the same size differ (Braylan, Alonso, Lease 2022)
+             */
+            coefficient?: ("krippendorff_alpha" | "distance_alpha") | null;
+            /**
+             * Level
+             * @description nominal, ordinal or interval, for krippendorff_alpha
+             */
+            level?: string | null;
+            /**
+             * Distance
+             * @description What counts as how different
+             */
+            distance?: string | null;
+            /**
+             * By Chance
+             * @description How much people agree who guess, in the same measure as agreement
+             */
+            by_chance?: number | null;
             /** Item Count */
             item_count: number;
+            /**
+             * People
+             * @description Who is compared with somebody about it
+             * @default 0
+             */
+            people?: number;
+            /** @description Krippendorff's alpha of whether an item has one at all, for classes */
+            presence?: components["schemas"]["Ranged"] | null;
+            /** @description For questions with a few possible answers */
+            gwet?: components["schemas"]["Gwet"] | null;
+            /** @description For questions for a number */
+            icc?: components["schemas"]["Icc"] | null;
+            /** @description Where nearly all answers are the same one */
+            rare?: components["schemas"]["Rare"] | null;
             /**
              * Group
              * @description The rubric or heading a question belongs to
@@ -8149,6 +8277,24 @@ export interface components {
             ] | null;
         };
         /**
+         * Gwet
+         * @description Gwet's coefficient. It stays high where nearly all answers are the same one.
+         */
+        Gwet: {
+            /** Value */
+            value: number;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /**
+             * Name
+             * @description AC2 is for answers with an order
+             * @enum {string}
+             */
+            name: "AC1" | "AC2";
+        };
+        /**
          * HeldTask
          * @description A task that somebody started or got back.
          */
@@ -8291,6 +8437,25 @@ export interface components {
              * @default 10000
              */
             limit?: number;
+        };
+        /**
+         * Icc
+         * @description ICC(A,1): how well a single number from one person stands for what everybody would say.
+         */
+        Icc: {
+            /** Value */
+            value: number;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /**
+             * Item Count
+             * @description Items that the same people all answered
+             */
+            item_count: number;
+            /** People */
+            people: number;
         };
         /**
          * ImportExample
@@ -10078,6 +10243,29 @@ export interface components {
             name?: string | null;
         };
         /**
+         * MeasureOut
+         * @description What papers about this kind of data report, as a share of 1 where more is better.
+         */
+        MeasureOut: {
+            /** Value */
+            value: number;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /** Measure */
+            measure: string;
+            /**
+             * Class Id
+             * @description null for everything that people marked
+             */
+            class_id: string | null;
+            /** Class Name */
+            class_name: string | null;
+            /** Item Count */
+            item_count: number;
+        };
+        /**
          * MemberDay
          * @description What somebody finished on one day.
          */
@@ -11628,20 +11816,61 @@ export interface components {
         };
         /**
          * PairAgreement
-         * @description How often two people agree on the items both labeled.
+         * @description How often two people agree on the items both labeled. kappa is about all they said.
          */
         PairAgreement: {
-            a: components["schemas"]["UserRef"];
-            b: components["schemas"]["UserRef"];
             /** Agreement */
             agreement: number;
             /**
              * Kappa
-             * @description Mean of Cohen's kappa over questions and the presence of classes
+             * @description null when both always gave the same answer
              */
             kappa: number | null;
+            /**
+             * Low
+             * @description kappa lies between low and high, with 95 %
+             */
+            low?: number | null;
+            /** High */
+            high?: number | null;
             /** Item Count */
             item_count: number;
+            a: components["schemas"]["UserRef"];
+            b: components["schemas"]["UserRef"];
+            /**
+             * By Class
+             * @default []
+             */
+            by_class?: components["schemas"]["PairClass"][];
+        };
+        /**
+         * PairClass
+         * @description How often two people agree about one class or question.
+         */
+        PairClass: {
+            /** Agreement */
+            agreement: number;
+            /**
+             * Kappa
+             * @description null when both always gave the same answer
+             */
+            kappa: number | null;
+            /**
+             * Low
+             * @description kappa lies between low and high, with 95 %
+             */
+            low?: number | null;
+            /** High */
+            high?: number | null;
+            /** Item Count */
+            item_count: number;
+            /** Class Id */
+            class_id: string;
+            /**
+             * Coefficient
+             * @enum {string}
+             */
+            coefficient: "cohen_kappa" | "distance_alpha";
         };
         /**
          * Part
@@ -12820,10 +13049,30 @@ export interface components {
              * @description From a random sample, because the project is very large
              */
             sampled: boolean;
-            /** Agreement */
+            /**
+             * Agreement
+             * @description The mean over items, which all weigh the same
+             */
             agreement: number | null;
+            /**
+             * Agreement Low
+             * @description It lies between low and high, with 95 %
+             */
+            agreement_low: number | null;
+            /** Agreement High */
+            agreement_high: number | null;
+            beyond_chance: components["schemas"]["Beyond"] | null;
+            /** @description Set when somebody started from suggestions, which makes people agree more */
+            suggestions: components["schemas"]["Unaided"] | null;
+            /**
+             * Suggested Items
+             * @description Compared items in which somebody did that
+             */
+            suggested_items: number;
             /** Compared Items */
             compared_items: number;
+            /** Measures */
+            measures: components["schemas"]["MeasureOut"][];
             /** Classes */
             classes: components["schemas"]["ClassAgreement"][];
             /** Rubrics */
@@ -12989,6 +13238,46 @@ export interface components {
              * @description How many of those are right
              */
             hits_from?: number[] | null;
+        };
+        /**
+         * Ranged
+         * @description A number about a sample of items, and where it lies for all such items with 95 %.
+         *
+         *     low and high are null when it comes from a single item.
+         */
+        Ranged: {
+            /** Value */
+            value: number;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+        };
+        /**
+         * Rare
+         * @description The answers to a question where at least 9 of 10 are the same one.
+         */
+        Rare: {
+            /**
+             * Usual
+             * @description The usual answer, in words; null for no option at all
+             */
+            usual: string | null;
+            /**
+             * Other
+             * @description The rare one, in words; null when there are several
+             */
+            other: string | null;
+            /**
+             * Item Count
+             * @description Items in which somebody gave a rare answer
+             */
+            item_count: number;
+            /**
+             * Agreement
+             * @description When one person gives one, how often another does too
+             */
+            agreement: number;
         };
         /**
          * ReadCode
@@ -13372,8 +13661,22 @@ export interface components {
              * @description 1 minus the mean difference between two scores
              */
             agreement: number | null;
+            /**
+             * Agreement Low
+             * @description It lies between low and high, with 95 %
+             */
+            agreement_low?: number | null;
+            /** Agreement High */
+            agreement_high?: number | null;
             /** Alpha */
             alpha: number | null;
+            /**
+             * Low
+             * @description alpha lies between low and high, with 95 %
+             */
+            low?: number | null;
+            /** High */
+            high?: number | null;
             /** Item Count */
             item_count: number;
         };
@@ -15695,6 +15998,21 @@ export interface components {
              * @description From the question to the last word
              */
             ms?: number | null;
+        };
+        /**
+         * Unaided
+         * @description The agreement about items for which nobody started from suggestions of a model.
+         */
+        Unaided: {
+            /** Item Count */
+            item_count: number;
+            /** Agreement */
+            agreement: number | null;
+            /** Agreement Low */
+            agreement_low: number | null;
+            /** Agreement High */
+            agreement_high: number | null;
+            beyond_chance: components["schemas"]["Beyond"];
         };
         /**
          * UndoIn
@@ -25686,6 +26004,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Quality"];
                 };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    download_agreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Something in the request is not valid */
             422: {

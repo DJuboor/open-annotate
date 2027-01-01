@@ -7,6 +7,7 @@ import {
   DailyLines,
   DownloadLink,
   Histogram,
+  Interval,
   Matrix,
   PeriodPicker,
   RankedBars,
@@ -106,6 +107,10 @@ export function Charts() {
           format={(v) => percent(v)}
           onSelect={() => {}}
         />
+        <div className="mt-6 flex items-center gap-4 text-small">
+          Where a number surely lies
+          <Interval value={0.66} low={0.37} high={0.81} domain={[-0.5, 1]} />
+        </div>
       </div>
       <Matrix
         label="What the model said against what people said"

@@ -9,6 +9,7 @@ import {
   ButtonLink,
   type Column,
   DataTable,
+  DownloadLink,
   LoadError,
   Meter,
   Popover,
@@ -23,6 +24,7 @@ import {
 } from "@/ui";
 import { tasksAt } from "../parts";
 import { Alone } from "./Alone";
+import { AboutClass, BeyondChance, BeyondSaid, PairClasses, Ranged, Reported } from "./Beyond";
 import { DifferenceList, Part, useDifferences, Where } from "./Differences";
 import { ExampleTile } from "./Examples";
 import { MixedUp, MixupTile, Said, type Sides, TWO_PEOPLE } from "./Mixed";
@@ -44,9 +46,8 @@ import {
   useQuality,
   useSorted,
 } from "./shared";
-import { ENOUGH, howCounted } from "./words";
+import { beyondChance, commonScale, ENOUGH, howCounted } from "./words";
 
-type PairAgreement = Schemas["PairAgreement"];
 type ClassAgreement = Schemas["ClassAgreement"];
 type Quality = NonNullable<ReturnType<typeof useQuality>["data"]>;
 
@@ -83,11 +84,12 @@ export default function Agreement() {
           onUse={(answer) => openPanel({ ...CLOSED, all: one("all"), answer })}
         />
       )}
-      {data.classes.length > 1 && <Classes classes={data.classes} />}
+      <Classes classes={data.classes} />
+      <Reported measures={data.measures} />
       {data.rubrics.length > 0 && <Rubrics rubrics={data.rubrics} classes={data.classes} />}
       {found && <Hardest examples={found.examples} />}
       {data.pairs.length > 0 && <Pairs pairs={data.pairs} />}
-      <Details classes={data.classes} pairs={data.pairs} />
+      <Details of={data} />
       {found && !isSheet && (
         <>
           <MixupSheet of={found.mixups.find((m) => keyOf(m) === one("mix"))} uses={found.uses} />
@@ -107,6 +109,7 @@ function Head({
 }) {
   const { id, label_schema: schema, progress } = useProject();
   const canReview = useCanInProject("task.review");
+  const canExport = useCanInProject("labels.export");
   const { openPanel } = useAddress();
   const worst = differences?.mixups[0];
   const several = (schema.questions?.length ?? 0) > 1;
@@ -116,12 +119,18 @@ function Head({
     <Answer
       value={percent(data.agreement)}
       actions={
-        canReview &&
-        waiting > 0 && (
-          <ButtonLink variant="need" to={`/projects/${id}/label?stage=review`}>
-            Review {plural(waiting, "task")}
-          </ButtonLink>
-        )
+        <>
+          {canReview && waiting > 0 && (
+            <ButtonLink variant="need" to={`/projects/${id}/label?stage=review`}>
+              Review {plural(waiting, "task")}
+            </ButtonLink>
+          )}
+          {canExport && data.beyond_chance && data.agreement !== null && (
+            <DownloadLink path={`/projects/${id}/quality/paper.zip`} query={{}} size="md">
+              Download for a paper
+            </DownloadLink>
+          )}
+        </>
       }
       below={
         <>
@@ -156,6 +165,7 @@ function Head({
             : " Nothing was mixed up.")
         )}
       </p>
+      <BeyondChance data={data} />
     </Answer>
   );
 }
@@ -248,15 +258,22 @@ function HowCounted() {
       <p className="mt-3 text-pretty">
         <strong className="font-semibold">Beyond chance</strong> says how much of the agreement is
         more than luck: 1 is perfect, 0 is what guessing would give, and below 0 is worse than that.
-        For questions it is Krippendorff's alpha of the answers. For classes it is about whether a
-        task has one at all. It is a dash where everybody always said the same, because then there
-        is nothing to measure.
+        For questions it is Krippendorff's alpha of the answers. For what people mark, guessing is
+        how much labels of different tasks are alike. It is a dash where everybody always said the
+        same, because then there is nothing to measure.
+      </p>
+      <p className="mt-3 text-pretty">
+        <strong className="font-semibold">Surely</strong> means with a certainty of 95%, if these
+        tasks are a fair sample of all. Each task weighs the same. Who was asked because the first
+        people disagreed does not count, as they see the hardest tasks only.
       </p>
     </Popover>
   );
 }
 
-const beyondChance = (value: number | null): string => (value == null ? "–" : value.toFixed(2));
+/** What the drawing of a range says. */
+const BAND =
+  "The band shows where the number beyond chance surely lies: the thin line is guessing, and the right end is perfect.";
 
 function Classes({ classes }: { classes: ClassAgreement[] }) {
   const { one, openPanel } = useAddress();
@@ -272,6 +289,7 @@ function Classes({ classes }: { classes: ClassAgreement[] }) {
     { column: "agreement", descending: false },
   );
   const { few, more } = useFew(rows);
+  const scale = commonScale(classes.map((c) => c.low ?? c.alpha));
   const columns: Column<ClassAgreement>[] = [
     {
       id: "name",
@@ -306,10 +324,20 @@ function Classes({ classes }: { classes: ClassAgreement[] }) {
     {
       id: "alpha",
       header: "Beyond chance",
-      width: "minmax(7rem,0.6fr)",
+      width: "minmax(12rem,1.2fr)",
       align: "right",
       sortable: true,
-      cell: (c) => beyondChance(c.alpha),
+      cell: (c) =>
+        c.coefficient && (
+          <Ranged
+            {...c}
+            value={c.alpha}
+            low={c.low}
+            high={c.high}
+            domain={scale}
+            text={beyondChance(c.alpha)}
+          />
+        ),
     },
     {
       id: "items",
@@ -322,8 +350,12 @@ function Classes({ classes }: { classes: ClassAgreement[] }) {
   ];
   return (
     <Section
-      title="Classes and questions"
-      description="Those that people agree least about may need a better definition."
+      title={classes.length > 1 ? "Classes and questions" : "In numbers"}
+      description={
+        classes.length > 1
+          ? `Those that people agree least about may need a better definition. ${BAND}`
+          : BAND
+      }
     >
       <SortBy
         sort={sort}
@@ -558,7 +590,7 @@ function AnswerSheet({ of }: { of: Schemas["Differences"] }) {
 }
 
 /** What is behind the class or the pair of people in the address. */
-function Details({ classes, pairs }: { classes: ClassAgreement[]; pairs: PairAgreement[] }) {
+function Details({ of: { classes, pairs, measures } }: { of: Quality }) {
   const { one, closePanel } = useAddress();
   const chosen = classes.find((c) => c.class_id === one("class"));
   const [a, b] = [one("a"), one("b")];
@@ -578,6 +610,10 @@ function Details({ classes, pairs }: { classes: ClassAgreement[]; pairs: PairAgr
             They agree <strong className="num font-[620]">{percent(pair.agreement)}</strong> on the{" "}
             {plural(pair.item_count, "task")} both labeled.
           </p>
+          <p className="text-body text-ink-2">
+            <BeyondSaid of={{ ...pair, value: pair.kappa }} />
+          </p>
+          <PairClasses rows={pair.by_class ?? []} classes={classes} />
           <DifferenceList of={{ user_id: a!, other_id: b! }} sides={against(names[1])} />
         </>
       ) : (
@@ -587,6 +623,7 @@ function Details({ classes, pairs }: { classes: ClassAgreement[]; pairs: PairAgr
               People agree <strong className="num font-[620]">{percent(chosen.agreement)}</strong>{" "}
               about this on {plural(chosen.item_count, "task")}.
             </p>
+            <AboutClass of={chosen} measures={measures} />
             <DifferenceList of={{ class_id: chosen.class_id }} sides={TWO_PEOPLE} />
           </>
         )

@@ -1,4 +1,5 @@
 export * from "./Histogram";
+export * from "./Interval";
 export * from "./Plot";
 export * from "./ranked";
 export * from "./Strip";

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  beyondChance,
+  byChance,
+  commonScale,
   fastAndWrong,
+  howComputed,
   inObjects,
   inParts,
   measuresFor,
   median,
   quantile,
+  rareSays,
   sureRange,
   timeOf,
   tooAlike,
@@ -15,6 +20,46 @@ import {
 type Person = Parameters<typeof fastAndWrong>[0][number];
 const person = (minutes: number | null, gold: number | null, tasks = 20) =>
   ({ median_task_ms: minutes && minutes * 60_000, gold_score: gold, gold_count: tasks }) as Person;
+
+describe("beyond chance", () => {
+  it("is a dash where there is nothing to measure, and may be below 0", () => {
+    expect([beyondChance(0.941), beyondChance(-0.05), beyondChance(null)]).toEqual([
+      "0.94",
+      "−0.05",
+      "–",
+    ]);
+  });
+  it("says what guessing gives", () => {
+    expect(byChance({ by_chance: 0.06, level: "nominal" })).toBe(
+      "Two people who guess would agree 6% of the time.",
+    );
+    expect(byChance({ by_chance: 0.67, level: "interval" })).toBe(
+      "Two people who guess would come to 67%.",
+    );
+  });
+  it("says how often a rare answer is shared", () => {
+    const rare = { usual: "No", other: "Yes", item_count: 9, agreement: 0.5 };
+    expect(rareSays({ rare, item_count: 200 })).toBe(
+      "Only 9 of 200 tasks have “Yes”. When one person says so, another does too 50% of the time.",
+    );
+    expect(rareSays({ rare: { ...rare, other: null }, item_count: 200 })).toMatch(
+      /another answer than “No”/,
+    );
+    expect(rareSays({ rare: null, item_count: 200 })).toBe("");
+  });
+  it("names the coefficient with its level and distance", () => {
+    const tasks = { item_count: 200, people: 2, level: "nominal", distance: "the same or another" };
+    expect(howComputed({ ...tasks, coefficient: "krippendorff_alpha" })).toBe(
+      "Krippendorff's alpha, nominal level. Distance: the same or another, on 200 tasks by 2 people",
+    );
+    expect(howComputed({ ...tasks, coefficient: "distance_alpha" })).toMatch(/Braylan/);
+  });
+  it("puts all ranges on one scale that holds 0 and 1", () => {
+    expect(commonScale([0.4, null, 0.9])).toEqual([0, 1]);
+    expect(commonScale([0.4, -0.3])).toEqual([-0.5, 1]);
+    expect(commonScale([-7])).toEqual([-1, 1]);
+  });
+});
 
 describe("tooAlike", () => {
   type Pair = Parameters<typeof tooAlike>[0][number];

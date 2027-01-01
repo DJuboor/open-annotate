@@ -60,6 +60,9 @@ test("events read as sentences", () => {
   expect(say("export.downloaded", file)).toBe(
     "downloaded the export *COCO* of *Animals* with 1,200 tasks",
   );
+  expect(say("agreement.downloaded", {}, "Signs")).toBe(
+    "downloaded the agreement between people in *Signs*",
+  );
   const period = { since: "2026-12-01", until: "2026-12-07" };
   expect(say("report.downloaded", { ...period, user_id: "1", project: "Animals" })).toMatch(
     /^downloaded the report about \*Lena\* in \*Animals\*, Dec 1.* to Dec 7/,

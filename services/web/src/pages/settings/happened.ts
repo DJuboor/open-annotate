@@ -471,6 +471,10 @@ export const ACTIONS: { group: string; actions: Record<string, { name: string; s
         name: "Deleted an export",
         say: (d) => ["deleted the export ", d.name(), ...ofProject(d)],
       },
+      "agreement.downloaded": {
+        name: "Downloaded agreement for a paper",
+        say: named("downloaded the agreement between people in"),
+      },
       "report.downloaded": {
         name: "Downloaded the report about people",
         say: (d, n) => [

@@ -7,14 +7,17 @@ import { cn } from "@/lib/cn";
 import { percent, plural } from "@/lib/format";
 import { useCanInProject, useProject } from "@/shell/project";
 import { Matrix, Person, SearchInput, Section } from "@/ui";
+import { Ranged } from "./Beyond";
 import { useFew } from "./shared";
-import { ENOUGH } from "./words";
+import { beyondChance, commonScale, ENOUGH } from "./words";
 
 type PairAgreement = Schemas["PairAgreement"];
 /** More people than this do not fit a matrix that somebody can read. */
 const MOST_PEOPLE = 16;
 /** Of a list longer than this, nobody reads every line. */
 const SEARCHED = 8;
+/** Two people and their numbers. On a phone the numbers stand below the names. */
+const LINE = "flex w-full items-center gap-x-4 gap-y-1 px-2 text-left max-sm:flex-wrap";
 
 export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
   const { openPanel } = useAddress();
@@ -46,6 +49,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
     return wanted.every((word) => names.includes(word));
   });
   const { few, more } = useFew(found, 6);
+  const scale = commonScale(sorted.map((p) => p.low ?? p.kappa));
   const fits = people.length > 2 && people.length <= MOST_PEOPLE;
   return (
     <Section
@@ -87,22 +91,36 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
           />
         )}
         <div className="min-w-0">
+          <p className={cn(LINE, "border-b pb-1.5 text-caption text-ink-3")}>
+            <span className="flex-1 max-sm:hidden" />
+            <span className="w-20 text-right max-sm:flex-1 max-sm:text-left">In common</span>
+            <span className="w-12 text-right">Same</span>
+            <span className="w-40 text-right">Beyond chance</span>
+          </p>
           <ul className="divide-y divide-line">
             {few.map((p) => (
               <li key={p.a.id + p.b.id}>
                 <button
                   type="button"
                   onClick={() => open(p.a.id, p.b.id)}
-                  className="flex min-h-12 w-full items-center gap-4 rounded-sm px-2 text-left text-small hover:bg-hover"
+                  className={cn(LINE, "min-h-12 rounded-sm text-small hover:bg-hover max-sm:py-2")}
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-2 font-[540]">
+                  <span className="flex min-w-0 flex-1 items-center gap-2 font-[540] max-sm:basis-full">
                     <Person user={p.a} /> <span className="font-normal text-ink-3">and</span>{" "}
                     <Person user={p.b} />
                   </span>
-                  <span className="num text-ink-3 max-sm:hidden">
+                  <span className="num w-20 text-right text-ink-3 max-sm:flex-1 max-sm:text-left">
                     {plural(p.item_count, "task")}
                   </span>
-                  <span className="num w-10 text-right">{percent(p.agreement)}</span>
+                  <span className="num w-12 text-right">{percent(p.agreement)}</span>
+                  <Ranged
+                    value={p.kappa}
+                    low={p.low}
+                    high={p.high}
+                    domain={scale}
+                    text={beyondChance(p.kappa)}
+                    className="w-40 flex-none"
+                  />
                 </button>
               </li>
             ))}
