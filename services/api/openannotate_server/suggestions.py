@@ -23,6 +23,7 @@ import asyncio
 import re
 import time
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -37,6 +38,7 @@ from sqlalchemy.orm import aliased
 from openannotate_server import learned, net, reports, tasklist
 from openannotate_server.alike import running
 from openannotate_server.assist import (
+    LeftOut,
     ModelBusy,
     ModelError,
     ModelRefused,
@@ -274,6 +276,7 @@ class _Run:
     labels: int = 0
     failed: int = 0
     taken: int = 0
+    left_out: Counter[str] = field(default_factory=Counter)  # by what the model cannot see
     failures_in_a_row: int = 0
     errors: list[dict[str, str]] = field(default_factory=list)
     is_waiting: bool = False  # the model said that it is busy, and has not answered since then
@@ -282,7 +285,7 @@ class _Run:
     @property
     def finished(self) -> int:
         """Return how many tasks need no more work."""
-        return self.labeled + self.failed + self.taken
+        return self.labeled + self.failed + self.taken + self.left_out.total()
 
     def result(self) -> dict[str, Any]:
         """Return the numbers that people see when the run ends."""
@@ -292,6 +295,8 @@ class _Run:
             "labels": self.labels,
             "failed": self.failed,
             "taken": self.taken,
+            "left_out": dict(self.left_out),
+            "orders": self.plan.orders,
             "tokens": self.plan.tokens or None,
             "errors": self.errors,
         }
@@ -514,6 +519,8 @@ async def _collect(
         error = request.exception()
         if error is None:
             answers.append(request.result())
+        elif isinstance(error, LeftOut):
+            run.left_out[error.what] += 1
         elif isinstance(error, ModelBusy | ModelRefused):
             stop = error
         elif not isinstance(error, ModelError):
@@ -524,7 +531,8 @@ async def _collect(
     if stop:
         raise Permanent(f"{run.plan.model.name} stopped answering. {stop}") from stop
     for request in done:
-        if error := request.exception():
+        error = request.exception()
+        if error and not isinstance(error, LeftOut):
             assert isinstance(error, ModelError)
             run.note_failure(names[request].task_id, error)
 

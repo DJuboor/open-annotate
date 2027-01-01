@@ -36,6 +36,7 @@ from openannotate_server import llm
 from openannotate_server.checks import targets_of
 from openannotate_server.labels import Kind, Modality, Option, Question
 from openannotate_server.protocol import PredictedLabel
+from openannotate_server.similarity import preferred
 
 NONE = "none_of_these"
 # Options that already say that nothing else fits, by id or name.
@@ -68,6 +69,7 @@ class Round:
     """What is sent together: something to read, and what to decide about it."""
 
     evidence: str
+    pictures: list[str]  # addresses of those inside a chat
     decisions: list[Decision]
 
 
@@ -102,21 +104,23 @@ def build(
     ]
     evidence = _evidence(modality, content, instructions)
     plain = [d for d in asked if not d.is_swapped]
-    rounds = [Round(evidence, list(some)) for some in batched(plain, _TOGETHER)]
+    rounds = [Round(*evidence, list(some)) for some in batched(plain, _TOGETHER)]
     if swapped := [d for d in asked if d.is_swapped]:
         first, second, *others = content["responses"]
         turned = content | {"responses": [second, first, *others]}
-        rounds.append(Round(_evidence(modality, turned, instructions), swapped))
+        rounds.append(Round(*_evidence(modality, turned, instructions), swapped))
     return rounds
 
 
-def _evidence(modality: Modality, content: dict[str, Any], instructions: str) -> str:
-    item = "Look at the picture."
+def _evidence(
+    modality: Modality, content: dict[str, Any], instructions: str
+) -> tuple[str, list[str]]:
+    item, pictures = "Look at the picture.", []
     if modality != Modality.IMAGE:
-        item = llm.describe_item(modality, content)
-    if not instructions.strip():
-        return item
-    return f"<guidelines>\n{instructions.strip()}\n</guidelines>\n\n{item}"
+        item, pictures = llm.describe_item(modality, content)
+    if instructions.strip():
+        item = f"<guidelines>\n{instructions.strip()}\n</guidelines>\n\n{item}"
+    return item, pictures
 
 
 def _decisions(q: Question, target: str | None, names: dict[str, str]) -> Iterator[Decision]:
@@ -194,20 +198,20 @@ def picture_styles(style: dict[str, Any]) -> list[dict[str, Any]]:
     return [style | {"pictures": "parts"}, style | {"pictures": "assets"}]
 
 
-def headers(style: dict[str, Any], key: str | None, picture: str | None) -> dict[str, str]:
+def headers(style: dict[str, Any], key: str | None, pictures: Sequence[str]) -> dict[str, str]:
     """Return the headers of a request, with the key where each company looks for it."""
     found = {}
     if key and style["dialect"] == "gemini":
         found["x-goog-api-key"] = key
     elif key:
         found |= {"Authorization": f"Bearer {key}", "X-API-Key": key}
-    if picture and style.get("pictures") == "assets":
+    if pictures and style.get("pictures") == "assets":
         found["TypeSafe-Danger-Zone-Images"] = "true"
     return found
 
 
 def body(
-    style: dict[str, Any], model: str, asked: Round, picture: str | None = None
+    style: dict[str, Any], model: str, asked: Round, pictures: Sequence[str] = ()
 ) -> dict[str, Any]:
     """Return the body of a request.
 
@@ -215,30 +219,32 @@ def body(
         style: How this model wants to be asked, one of styles().
         model: Its name.
         asked: What to ask.
-        picture: The image the questions are about, as a data URL.
+        pictures: The image the questions are about, or those of a chat, as data URLs.
     """
     dialect, evidence = style["dialect"], asked.evidence
     questions = {f"q{i}": _question(dialect, d) for i, d in enumerate(asked.decisions)}
     shared = {"model": model, **style["extra"]}
     if dialect == "openai":
         parts = [{"type": "input_text", "text": evidence}]
-        if picture:
-            parts.append({"type": "input_image", "image_url": picture})
+        parts += [{"type": "input_image", "image_url": picture} for picture in pictures]
         named = [{"name": name, **q} for name, q in questions.items()]
         return shared | {"input": [{"role": "user", "content": parts}], "questions": named}
     shared["questions"] = questions
-    media_type, _, data = (picture or "").removeprefix("data:").partition(";base64,")
+    if not pictures:
+        return shared | {"input" if dialect == "gemini" else "state": evidence}
+    text = {"type": "text", "text": evidence}
+    split = [p.removeprefix("data:").partition(";base64,") for p in pictures]
     if dialect == "gemini":
-        image = {"type": "image", "data": data, "mime_type": media_type}
-        text = {"type": "text", "text": evidence}
-        return shared | {"input": [text, image] if picture else evidence}
-    if picture and style.get("pictures") == "assets":
-        image = {"type": "image", "format": media_type.split("/")[1], "data_base64": data}
-        return shared | {"state": f"{evidence}\n\n{_PICTURE}", "assets": {_PICTURE: image}}
-    if picture:
-        image = {"type": "image_url", "image_url": {"url": picture}}
-        return shared | {"state": [{"type": "text", "text": evidence}, image]}
-    return shared | {"state": evidence}
+        images = [{"type": "image", "data": d, "mime_type": kind} for kind, _, d in split]
+        return shared | {"input": [text, *images]}
+    if style.get("pictures") == "assets":
+        assets = {
+            f"{_PICTURE}-{n}": {"type": "image", "format": kind.split("/")[1], "data_base64": d}
+            for n, (kind, _, d) in enumerate(split, 1)
+        }
+        return shared | {"state": "\n\n".join([evidence, *assets]), "assets": assets}
+    images = [{"type": "image_url", "image_url": {"url": picture}} for picture in pictures]
+    return shared | {"state": [text, *images]}
 
 
 def _question(dialect: str, d: Decision) -> dict[str, Any]:
@@ -346,6 +352,18 @@ def _decide(q: Question, parts: Sequence[tuple[Decision, Probabilities]]) -> tup
     if best == NONE:
         return None, weights[best]
     return int(best) if q.type == "rating" else best, weights[best]
+
+
+def orders(
+    rounds: Sequence[Round], answers: Sequence[Sequence[Probabilities | None]]
+) -> dict[str, bool]:
+    """Return for each comparison whether the same response was better in both orders."""
+    sides: dict[str, list[int]] = defaultdict(list)
+    for asked, found in zip(rounds, answers, strict=True):
+        for d, weights in zip(asked.decisions, found, strict=True):
+            if d.question.type == "preference" and weights:
+                sides[d.question.id].append(preferred(_prefer([(d, weights)])[0]))
+    return {q: both[0] == both[1] for q, both in sides.items() if len(both) == 2}
 
 
 def _prefer(parts: Sequence[tuple[Decision, Probabilities]]) -> tuple[int, float]:

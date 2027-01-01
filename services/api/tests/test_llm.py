@@ -1,9 +1,11 @@
 """Reading what language models write."""
 
+import json
+
 import pytest
 
 from openannotate_server import llm
-from openannotate_server.labels import LabelSchema, Modality
+from openannotate_server.labels import LabelSchema, Modality, Question
 
 SCHEMA = LabelSchema.model_validate(
     {
@@ -37,15 +39,16 @@ TEXT = "Ada 🙂 met Paris Hilton in Paris.\nAda’s “new”  car is in Paris 
 
 
 def _request(content=None, modality=Modality.TEXT):
-    return llm.build(
+    [request] = llm.build(
         modality, content or {"text": TEXT}, questions=SCHEMA.questions, classes=SCHEMA.classes
     )
+    return request
 
 
 def _read(answer):
-    import json
-
-    return llm.read(_request(), json.dumps(answer), None)
+    request = _request()
+    labels = llm.read(request, json.dumps(answer), None)
+    return llm.join([(request, labels)], SCHEMA.questions)[0]
 
 
 @pytest.mark.parametrize(
@@ -162,3 +165,154 @@ def test_the_form_is_strict():
     for request in (_request(), _request(chat, Modality.CHAT)):
         walk(request.schema)
         assert "gpt" not in request.system + request.text
+
+
+# --- As a judge --------------------------------------------------------------------------
+
+PAIR = {
+    "messages": [{"role": "user", "content": "Capital of France?"}],
+    "responses": [{"id": "gpt", "content": "Paris"}, {"id": "llama", "content": "Lyon"}],
+}
+
+
+def _judge(question, *answers, content=None):
+    """Ask one question, answer the requests with these, and return the answer and the orders."""
+    asked = [Question.model_validate({"id": "q", "title": "Which is better?"} | question)]
+    requests = llm.build(Modality.CHAT, content or PAIR, questions=asked, classes=[])
+    assert len(requests) == len(answers)
+    read = [
+        (r, llm.read(r, json.dumps({"answers": {"q": answer}}), None))
+        for r, answer in zip(requests, answers, strict=True)
+    ]
+    labels, orders = llm.join(read, asked)
+    return labels[0].data if labels else None, labels and labels[0].confidence, orders
+
+
+def _said(value, confidence=0.8):
+    return {"value": value, "confidence": confidence}
+
+
+def test_a_pair_is_asked_in_both_orders():
+    """Given two responses, the second request has them exchanged and asks only which is better."""
+    asked = [
+        Question(id="q", title="Which is better?", type="preference"),
+        Question(id="ok", title="Is it polite?", type="boolean"),
+    ]
+    first, second = llm.build(Modality.CHAT, PAIR, questions=asked, classes=[])
+    assert list(first.questions) == ["q", "ok"] and list(second.questions) == ["q"]
+    assert "<response_1>\nParis" in first.text and "<response_2>\nLyon" in first.text
+    assert "<response_1>\nLyon" in second.text and "<response_2>\nParis" in second.text
+
+
+def test_the_same_answer_in_both_orders_is_sure():
+    """Given the same response both times, it is the answer, however much better it is."""
+    kind = {"type": "preference"}
+    assert _judge(kind, _said(-3, 0.9), _said(2, 0.7)) == (
+        {"value": -2},
+        pytest.approx(0.8),
+        {"q": True},
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "answers", "value"),
+    [
+        ({"type": "preference"}, (_said(-2), _said(-2)), 0),
+        ({"type": "preference"}, (_said(-3), _said(-1)), -1),
+        ({"type": "preference"}, (_said(0), _said(-1)), 0),
+        ({"type": "preference", "tie": False}, (_said(-2), _said(-1)), -1),
+        ({"type": "preference", "tie": False}, (_said(-1, 0.6), _said(-1, 1)), 1),
+    ],
+)
+def test_an_answer_that_depends_on_the_order_is_unsure(kind, answers, value):
+    """Given the first response both times, the answer is the mean, and half as sure."""
+    data, confidence, orders = _judge(kind, *answers)
+    assert data["value"] == value and orders == {"q": False}
+    assert confidence == pytest.approx(sum(a["confidence"] for a in answers) / 4)
+
+
+def test_rankings_are_asked_in_both_orders_too():
+    """Given three responses, the places of both orders are averaged by response."""
+    more = PAIR | {"responses": [*PAIR["responses"], {"id": "kimi", "content": "Nice"}]}
+    kind = {"type": "ranking"}
+    names = [[f"response_{n}"] for n in (1, 2, 3)]
+    data, _, orders = _judge(kind, _said(names), _said(names[::-1]), content=more)
+    assert data["value"] == [["gpt"], ["llama"], ["kimi"]] and orders == {"q": True}
+    data, confidence, orders = _judge(kind, _said(names), _said(names), content=more)
+    assert data["value"] == [["gpt", "llama", "kimi"]] and orders == {"q": False}
+    assert confidence == 0.4
+
+
+def test_reasons_of_the_other_order_name_the_right_response():
+    """Given reasons that differ, both are kept, with the names of the order of the item."""
+    first = _said(-1) | {"reason": "response_1 is right"}
+    second = _said(-1) | {"reason": "Response 1 is shorter"}
+    data, *_ = _judge({"type": "preference", "explain": True}, first, second)
+    assert data["note"].endswith("response_1 is right\nIn the other order: response_2 is shorter")
+
+
+def test_one_order_alone_is_no_answer():
+    """Given an answer to one order only, the question stays open for a person."""
+    asked = [Question(id="q", title="Which is better?", type="preference")]
+    first, second = llm.build(Modality.CHAT, PAIR, questions=asked, classes=[])
+    label = llm.read(first, '{"q": {"value": -1}}', None)
+    assert llm.join([(first, label), (second, [])], asked) == ([], {})
+
+
+def test_criteria_are_asked_one_by_one_without_their_weight():
+    """Given a rubric, each criterion has a request of its own, and its weight is never said.
+
+    A condition is applied when all answers are there, because its question is in another one.
+    """
+    about = {"type": "boolean", "scope": "response", "group": "Accuracy"}
+    asked = [
+        Question.model_validate(about | q)
+        for q in (
+            {"id": "right", "title": "Is right", "weight": 7.25},
+            {"id": "harmful", "title": "Is harmful", "weight": -7.25}
+            | {"show_if": {"field": "right", "any_of": [False]}},
+            {"id": "long", "title": "Is long"},
+            {"id": "polite", "title": "Is polite"},
+        )
+    ]
+    requests = llm.build(Modality.CHAT, PAIR, questions=asked, classes=[])
+    assert [{q.id for q, _ in r.questions.values()} for r in requests] == [
+        {"long", "polite"},
+        {"right"},
+        {"harmful"},
+    ]
+    assert not any("7.25" in r.system + r.text or "Only counts" in r.system for r in requests)
+    yes = {"response_1": True, "response_2": False}
+    answers = []
+    for r in requests:
+        said = {name: {"value": yes[name.partition("__")[2]]} for name in r.questions}
+        answers.append((r, llm.read(r, json.dumps({"answers": said}), None)))
+    labels, _ = llm.join(answers, asked)
+    given = {(x.class_id, x.data["target"]) for x in labels if x.class_id == "harmful"}
+    assert given == {("harmful", "responses/llama")}, "the other one is right"
+
+
+def test_pictures_have_a_place_in_the_text():
+    """Given pictures in messages and responses, the text says where each belongs."""
+
+    def picture(name):
+        return {"type": "image_url", "image_url": {"url": name}}
+
+    content = {
+        "messages": [
+            {"role": "user", "content": [{"type": "text", "text": "Draw a cat"}, picture("a")]}
+        ],
+        "responses": [
+            {"id": "x", "content": [picture("b")]},
+            {"id": "y", "messages": [{"role": "tool", "content": [picture("c")]}]},
+        ],
+    }
+    asked = [Question(id="q", title="Which is better?", type="preference")]
+    first, second = llm.build(Modality.CHAT, content, questions=asked, classes=[])
+    assert first.pictures == ["a", "b", "c"] and second.pictures == ["a", "c", "b"]
+    assert "Draw a cat\n[picture 1]\n</message_0>" in first.text
+    assert "<response_1>\n[picture 2]\n</response_1>" in first.text
+    assert "image_url" not in first.text
+    assert llm.media_in(content) == {"pictures"} and llm.media_in(PAIR) == set()
+    video = {"type": "video_url", "video_url": {"url": "v"}}
+    assert llm.media_in({"responses": [{"id": "x", "content": [video]}]}) == {"videos"}

@@ -12,11 +12,20 @@ where it is not:
 
 Parts of a chat get neutral names such as response_1, because names of models, and ids that may
 contain them, would bias the answer. Relations and other shapes than boxes are not asked for.
+
+What is known about models as judges decides how often they are asked about one item:
+
+    - They favor an answer for its place in the list. Responses are therefore compared twice, the
+      second time in the opposite order. Where both times say the same, that is the answer. Where
+      they differ, the answer is the mean, and half as sure. (In arXiv 2611.22949 the same of two
+      responses was chosen in both orders in 73 to 84 % of pairs.)
+    - Everything they are asked at once colors everything else. The criteria of a rubric, which are
+      the questions with a weight, are asked one by one. What they weigh is never said.
 """
 
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -30,6 +39,8 @@ from openannotate_server.labels import (
     Question,
 )
 from openannotate_server.protocol import PredictedLabel
+from openannotate_server.response_order import NAMED
+from openannotate_server.similarity import preferred
 
 # What a model can mark in each kind of item, besides answering questions.
 MARKS = {Modality.TEXT: Kind.SPAN, Modality.CHAT: Kind.SPAN, Modality.IMAGE: Kind.BBOX}
@@ -75,6 +86,8 @@ class Request:
     kind: Kind | None  # what classes are marked with
     parts: dict[str, tuple[str | None, str]]  # name of a part of the text: target, content
     responses: dict[str, str] = field(default_factory=dict)  # neutral name: id
+    pictures: list[str] = field(default_factory=list)  # addresses, in the order of their places
+    is_turned: bool = False  # the responses are in the opposite order
 
 
 # --- Asking ------------------------------------------------------------------------------
@@ -88,15 +101,50 @@ def build(
     classes: Sequence[ObjectClass],
     instructions: str = "",
     class_prompts: dict[str, str] | None = None,
-) -> Request | None:
-    """Return the request about an item, or None when nothing applies to it."""
+) -> list[Request]:
+    """Return the requests about an item. Empty when nothing applies to it."""
     content = content or {}
+    rounds = [([q for q in questions if q.weight is None], classes, content)]
+    rounds += [([q], [], content) for q in questions if q.weight is not None]
+    if compared := [q for q in questions if compares(q)]:
+        turned = content | {"responses": (content.get("responses") or [])[::-1]}
+        rounds.append((compared, [], turned))
+    found = []
+    for some, marked, shown in rounds:
+        # A condition on a question of another request would mean nothing to the model. join()
+        # applies it when all answers are there.
+        here = {q.id for q in some}
+        some = [q if q.show_if is None or q.show_if.field in here else _always(q) for q in some]
+        request = _request(modality, shown, some, marked, instructions, class_prompts or {})
+        if request:
+            request.is_turned = shown is not content
+            found.append(request)
+    return found
+
+
+def _always(question: Question) -> Question:
+    return question.model_copy(update={"show_if": None})
+
+
+def compares(question: Question) -> bool:
+    """Return whether a question is about which response is better."""
+    return question.type in ("ranking", "preference")
+
+
+def _request(
+    modality: Modality,
+    content: dict[str, Any],
+    questions: Sequence[Question],
+    classes: Sequence[ObjectClass],
+    instructions: str,
+    class_prompts: dict[str, str],
+) -> Request | None:
     names = names_of(content)
     asked = {
         q.id if target is None else f"{q.id}__{part_name(target, names)}": (q, target)
         for q in questions
         for target in targets_of(q, content)
-        if q.scope != "criterion" and (q.type not in ("ranking", "preference") or len(names) > 1)
+        if q.scope != "criterion" and (not compares(q) or len(names) > 1)
     }
     kind = MARKS.get(modality)
     parts = _parts(modality, content, names)
@@ -115,17 +163,19 @@ def build(
                 about[question.id].append(part_name(target, names))
         sections.append(_describe_questions([q for q in questions if q.id in about], about))
     if classes:
-        sections.append(_describe_classes(classes, class_prompts or {}, kind))
+        sections.append(_describe_classes(classes, class_prompts, kind))
     wanted = _answer_schema(asked, classes, kind, list(parts), list(names.values()))
+    item, pictures = describe_item(modality, content)
     return Request(
         system="\n\n".join(sections),
-        text=f"{describe_item(modality, content)}\n\n{_ASK}\n{_form(wanted)}",
+        text=f"{item}\n\n{_ASK}\n{_form(wanted)}",
         schema=wanted,
         questions=asked,
         classes={c.id: c for c in classes},
         kind=kind,
         parts=parts,
         responses={name: response_id for response_id, name in names.items()},
+        pictures=pictures,
     )
 
 
@@ -206,36 +256,82 @@ def _describe_classes(classes: Sequence[ObjectClass], prompts: dict[str, str], k
     return "\n".join(lines)
 
 
-def describe_item(modality: Modality, content: dict[str, Any]) -> str:
-    """Return the item as text, with a tag around each part that carries its name."""
+def describe_item(modality: Modality, content: dict[str, Any]) -> tuple[str, list[str]]:
+    """Return the item as text, with a tag around each part that carries its name.
+
+    The addresses of the pictures in a chat come with it. Their places in the text say [picture 1],
+    [picture 2] and so on.
+    """
     if modality == Modality.IMAGE:
-        return "Label this image."
+        return "Label this image.", []
     if modality == Modality.TEXT:
-        return f"<text>\n{content['text']}\n</text>"
+        return f"<text>\n{content['text']}\n</text>", []
+    pictures: list[str] = []
     found = []
     for i, document in enumerate(content.get("context") or []):
         title = f"{document['title']}\n" if document.get("title") else ""
         found.append(f"<context_{i}>\n{title}{document['text']}\n</context_{i}>")
     for i, message in enumerate(content.get("messages") or []):
-        found.append(f'<message_{i} role="{message["role"]}">\n{_said(message)}\n</message_{i}>')
+        said = _said(message, pictures)
+        found.append(f'<message_{i} role="{message["role"]}">\n{said}\n</message_{i}>')
     if content.get("reference"):
         found.append(f"<reference_answer>\n{content['reference']}\n</reference_answer>")
     names = names_of(content)
     for response in content.get("responses") or []:
         name = names[response["id"]]
-        steps = [f"[{m['role']}] {_said(m)}" for m in response.get("messages") or []]
-        said = "\n".join([_said(response), *steps]).strip()
-        found.append(f"<{name}>\n{said}\n</{name}>")
-    return "\n\n".join(found)
+        said = [_said(response, pictures)]
+        said += [f"[{m['role']}] {_said(m, pictures)}" for m in response.get("messages") or []]
+        whole = "\n".join(said).strip()
+        found.append(f"<{name}>\n{whole}\n</{name}>")
+    return "\n\n".join(found), pictures
 
 
-def _said(message: dict[str, Any]) -> str:
-    """Return a message as text. Tool calls are shown, pictures are only mentioned."""
+def _said(message: dict[str, Any], pictures: list[str]) -> str:
+    """Return a message as text, and add its pictures to the others. Tool calls are shown."""
     said = message.get("content") or ""
     if isinstance(said, list):
-        said = "\n".join(p.get("text") or f"[{p.get('type', 'attachment')}]" for p in said)
+        lines = []
+        for part in said:
+            if address := _picture_in(part):
+                pictures.append(address)
+                lines.append(picture_name(len(pictures)))
+            else:
+                lines.append(part.get("text") or f"[{part.get('type', 'attachment')}]")
+        said = "\n".join(lines)
     calls = [json.dumps(c.get("function") or {}) for c in message.get("tool_calls") or []]
     return "\n".join([said, *(f"[calls {call}]" for call in calls)]).strip()
+
+
+def picture_name(n: int) -> str:
+    """Return what stands in a text where its nth picture belongs."""
+    return f"[picture {n}]"
+
+
+def _picture_in(part: dict[str, Any]) -> str | None:
+    picture = part.get("image_url")
+    address = picture.get("url") if isinstance(picture, dict) else picture
+    return address if isinstance(address, str) and address else None
+
+
+# What a piece of a message is, by words in the name of its type.
+_MEDIA = {"image": "pictures", "video": "videos", "audio": "sounds", "file": "files"}
+
+
+def media_in(content: dict[str, Any] | None) -> set[str]:
+    """Return what a chat holds besides words: pictures, videos, sounds and files."""
+    content = content or {}
+    responses = content.get("responses") or []
+    inside = [m for r in responses for m in r.get("messages") or []]
+    parts = [
+        part
+        for message in (*(content.get("messages") or []), *responses, *inside)
+        if isinstance(message.get("content"), list)
+        for part in message["content"]
+        if not part.get("text")
+    ]
+    return {
+        name for part in parts for word, name in _MEDIA.items() if word in str(part.get("type"))
+    }
 
 
 # --- The form of the answer --------------------------------------------------------------
@@ -344,7 +440,7 @@ def _form(schema: dict[str, Any], name: str = "") -> str:
 
 
 def read(request: Request, answer: str, size: tuple[int, int] | None) -> list[PredictedLabel]:
-    """Return the labels in an answer. What does not fit is left out.
+    """Return the labels in the answer to one request. What does not fit is left out.
 
     Args:
         request: What was asked.
@@ -366,6 +462,86 @@ def read(request: Request, answer: str, size: tuple[int, int] | None) -> list[Pr
     if not labels and (marks or request.questions or marks is None):
         raise Unusable("Nothing in the answer fits the label schema")
     return labels
+
+
+def join(
+    answers: Sequence[tuple[Request, Sequence[PredictedLabel]]], questions: Sequence[Question]
+) -> tuple[list[PredictedLabel], dict[str, bool]]:
+    """Put the answers to all requests about an item together.
+
+    Returns:
+        The labels, without answers to questions that do not apply, and for each comparison
+        whether both orders gave the same answer.
+    """
+    asked = {q.id: q for q in questions}
+    given: dict[tuple[str, str | None], list[PredictedLabel]] = defaultdict(list)
+    marks = []
+    for request, labels in answers:
+        for label in labels:
+            if label.kind != Kind.ANSWER:
+                marks.append(label)
+                continue
+            if request.is_turned:
+                _turn_back(asked[label.class_id], label, len(request.responses))
+            given[label.class_id, label.data.get("target")].append(label)
+    found, orders = [], {}
+    for question in questions:
+        for (class_id, _), labels in given.items():
+            if class_id != question.id:
+                continue
+            if not compares(question):
+                found += labels
+            elif len(labels) == 2:  # one order alone says little, so without the other it is open
+                both, orders[class_id] = _both(question, *labels)
+                found.append(both)
+    return only_shown(found, questions) + marks, orders
+
+
+def _turn_back(question: Question, label: PredictedLabel, count: int) -> None:
+    """Write an answer about turned responses as if they had been in the order of the item."""
+    if question.type == "preference":
+        label.data["value"] = -label.data["value"]
+    if note := label.data.get("note"):
+        label.data["note"] = NAMED.sub(lambda m: f"response_{count + 1 - int(m[1])}", note)
+
+
+def _both(
+    question: Question, first: PredictedLabel, second: PredictedLabel
+) -> tuple[PredictedLabel, bool]:
+    """Return the answer to a comparison from those in both orders, and whether they agree."""
+    sure = [label.confidence for label in (first, second)]
+    values = [label.data["value"] for label in (first, second)]
+    if question.type == "preference":
+        sides = [preferred(v) for v in values]
+        mean = int(sum(values) / 2)  # towards equal, because one of them said so
+        if not mean and not question.tie:
+            surer = values[(sure[1] or 0) > (sure[0] or 0)]
+            mean = 1 if (sum(values) or surer) > 0 else -1
+        is_same = sides[0] == sides[1]
+    else:
+        places = [{r: _place(v, r) for group in v for r in group} for v in values]
+        is_same = places[0] == places[1]
+        means = {r: places[0][r] + places[1][r] for r in places[0]}
+        mean = [[r for r in means if means[r] == at] for at in sorted(set(means.values()))]
+    known = [s for s in sure if s is not None]
+    confidence = sum(known) / len(known) if known else None
+    if not is_same:
+        confidence = (1.0 if confidence is None else confidence) / 2
+    data = first.data | {"value": mean}
+    notes = [label.data.get("note") for label in (first, second)]
+    if not is_same and all(notes):
+        data["note"] = f"Each order gave another answer. {notes[0]}\nIn the other order: {notes[1]}"
+    return first.model_copy(update={"data": data, "confidence": confidence}), is_same
+
+
+def _place(ranking: list[list[str]], response: str) -> float:
+    """Return the place of a response. Those in one group share the middle of their places."""
+    before = 0
+    for group in ranking:
+        if response in group:
+            return before + (len(group) + 1) / 2
+        before += len(group)
+    raise AssertionError  # _repair leaves out rankings that forget one
 
 
 def parse_json(answer: str) -> dict[str, Any]:
@@ -419,7 +595,10 @@ def _repair(field: Question | Attribute, value: Any, responses: dict[str, str]) 
             value = float(value)
         except ValueError:
             return None
-        return int(value) if value.is_integer() else value
+        value = int(value) if value.is_integer() else value
+    if field.type == "preference":
+        assert isinstance(field, Question)
+        return value if value in [*field.comparisons()] else None
     return value
 
 
@@ -483,7 +662,7 @@ def _read_answers(request: Request, answers: dict[str, Any]) -> list[PredictedLa
                 confidence=_confidence(answer.get("confidence")),
             )
         )
-    return only_shown(given, [q for q, _ in request.questions.values()])
+    return given
 
 
 def only_shown(

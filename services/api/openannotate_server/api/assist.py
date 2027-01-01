@@ -10,8 +10,10 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import FileResponse
 from pydantic import Field, HttpUrl, model_validator
-from sqlalchemy import exists, func, select
+from sqlalchemy import ColumnElement, cast, exists, func, or_, select
+from sqlalchemy.dialects.postgresql import JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from openannotate_server import (
     assist,
@@ -201,6 +203,13 @@ class ProjectModel(Out):
         description="About how many tokens it reads for each item; null when nobody can tell"
     )
     measured: bool = Field(description="Whether that number comes from an earlier run")
+    requests_per_item: float | None = Field(
+        description="How often it is asked about each item: comparisons in both orders, and each "
+        "criterion of a rubric by itself. null for model servers"
+    )
+    sees_pictures: bool = Field(
+        description="It takes the pictures in chats. Otherwise chats with pictures are left out"
+    )
     learns: bool = Field(description="It can learn from what people finish here")
 
 
@@ -218,11 +227,20 @@ class ProjectModels(Out):
     )
 
 
+class Media(Out):
+    """Chats that not every model can take. What a model cannot take is not sent to it."""
+
+    pictures: int = Field(description="Chats with pictures and nothing else of this kind")
+    others: int = Field(description="Chats with videos, sounds or files, which no model takes")
+
+
 class ItemsForModels(Out):
     """How many items a model could label, or be tried on."""
 
     open: int = Field(description="Items to label that nobody has started")
     finished: int = Field(description="Items people finished without seeing suggestions")
+    open_media: Media = Field(description="What the open ones hold besides words, in chats")
+    finished_media: Media = Field(description="The same for the finished ones")
 
 
 class AcceptIn(In):
@@ -534,12 +552,36 @@ async def count_items_for_models(
 ) -> ItemsForModels:
     """Count the items a model could label or be tried on. With a million it takes seconds."""
 
-    async def count(which: Any) -> int:
+    async def count(which: Any) -> tuple[int, Media]:
         tasks = select(func.count()).select_from(Task)
-        return await db.scalar(tasks.where(*which(grant.row.id, TaskFilter()))) or 0
+        if grant.row.modality == Modality.CHAT:
+            chat = aliased(Item)  # the conditions look into items of their own
+            others, pictures = (_holds(chat, kinds) for kinds in ("video|audio|file", "image"))
+            tasks = tasks.join(chat, chat.id == Task.item_id).add_columns(
+                func.count().filter(pictures, ~others), func.count().filter(others)
+            )
+        row = (await db.execute(tasks.where(*which(grant.row.id, TaskFilter())))).one()
+        total, pictures, others = [*row, 0, 0][:3]
+        return total, Media(pictures=pictures, others=others)
 
+    open_, open_media = await count(suggestions.open_tasks)
+    finished, finished_media = await count(suggestions.finished_tasks)
     return ItemsForModels(
-        open=await count(suggestions.open_tasks), finished=await count(suggestions.finished_tasks)
+        open=open_, finished=finished, open_media=open_media, finished_media=finished_media
+    )
+
+
+def _holds(chat: type[Item], kinds: str) -> ColumnElement[bool]:
+    """Match chats with a piece of one of these types, as llm.media_in finds them."""
+    places = "$.messages[*].content[*]", "$.responses[*].content[*]"
+    places += ("$.responses[*].messages[*].content[*]",)
+    return or_(
+        *(
+            func.jsonb_path_exists(
+                chat.content, cast(f'{place} ? (@.type like_regex "{kinds}")', JSONPATH)
+            )
+            for place in places
+        )
     )
 
 
@@ -552,7 +594,7 @@ def _in_project(
 ) -> ProjectModel:
     """Say what a model can do in a project. earlier is a run that tells how much it reads."""
     schema = checker.schema
-    does, problem, tokens = set[str](), None, None
+    does, problem, tokens, requests = set[str](), None, None, None
     if "capabilities" not in model.config:
         problem = model.config.get("problem") or "It has not been checked yet"
     else:
@@ -563,6 +605,7 @@ def _in_project(
         else:
             does = {x.id for x in (*plan.questions, *plan.classes)}
             tokens = assist.tokens_per_item(plan, contents)
+            requests = assist.requests_per_item(plan, contents)
     if earlier and earlier.result:
         tokens = earlier.result["tokens"] / earlier.result["labeled"]
     named = {x.id: x.title for x in schema.questions} | {x.id: x.name for x in schema.classes}
@@ -578,6 +621,8 @@ def _in_project(
         needs_people=_why_people(model, schema, does),
         tokens_per_item=tokens,
         measured=earlier is not None,
+        requests_per_item=requests,
+        sees_pictures=assist.sees_pictures(model),
         learns=bool(model.config.get("learns")) and bool(does),
     )
 
@@ -620,7 +665,8 @@ async def suggest_labels(
 
     Tasks that somebody works on or finished are left alone, and earlier suggestions of the same
     model are replaced. The result of the job says how many tasks were labeled, failed, or were
-    taken by somebody in the meantime, and how many tokens the model read.
+    taken by somebody in the meantime, and how many tokens the model read. left_out counts chats
+    with something that the model cannot take, such as pictures. They are not sent.
     """
     project = grant.row
     conversations.refuse_in_talk(project)

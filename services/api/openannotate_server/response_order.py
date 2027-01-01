@@ -12,7 +12,8 @@ import re
 import uuid
 from typing import Any
 
-_NAMED = re.compile(r"\bresponse[_ ](\d+)\b", re.IGNORECASE)
+# What models call the responses in what they write.
+NAMED = re.compile(r"\bresponse[_ ](\d+)\b", re.IGNORECASE)
 
 
 def order_of(task_id: uuid.UUID, content: dict[str, Any] | None) -> list[str]:
@@ -35,4 +36,4 @@ def in_letters(text: str, task_id: uuid.UUID, content: dict[str, Any] | None) ->
     names = {
         str(n): letters[r["id"]] for n, r in enumerate((content or {}).get("responses") or [], 1)
     }
-    return _NAMED.sub(lambda found: names.get(found[1], found[0]), text)
+    return NAMED.sub(lambda found: names.get(found[1], found[0]), text)

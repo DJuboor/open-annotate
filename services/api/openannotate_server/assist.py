@@ -57,7 +57,7 @@ from openannotate_server.protocol import (
     Prompt,
 )
 from openannotate_server.security import decrypt
-from openannotate_server.storage import locate, own
+from openannotate_server.storage import UPLOADS, Place, is_upload_of, locate, own
 
 WAIT_FOR_PERSON = 60.0  # seconds that somebody in front of a screen waits for a model
 
@@ -98,6 +98,17 @@ class ModelRefused(ModelError):
 
 class ModelMissing(ModelRefused):
     """Nothing answers at this address, or no model has this name."""
+
+
+class LeftOut(ModelError):
+    """The item holds something that this model cannot see or hear, so it was not asked.
+
+    what is pictures, videos, sounds or files.
+    """
+
+    def __init__(self, model: ModelConnection, what: str) -> None:
+        super().__init__(f"This chat has {what}, and {model.name} takes none")
+        self.what = what
 
 
 async def model_of(db: AsyncSession, model_id: uuid.UUID) -> ModelConnection | None:
@@ -506,7 +517,7 @@ async def _check_decision(http: httpx.AsyncClient, model: ModelConnection) -> di
     for candidate in decisions.picture_styles(style):
         [asked] = decisions.build(Modality.IMAGE, None, questions=halves)
         try:
-            found = await _weigh(http, model, candidate, asked, _two_colors())
+            found = await _weigh(http, model, candidate, asked, [_two_colors()])
         except ModelError:
             continue
         seen = [label.data["value"] for label in decisions.read([asked], [found])]
@@ -552,7 +563,7 @@ async def _weigh(
     model: ModelConnection,
     style: dict[str, Any],
     asked: decisions.Round,
-    picture: str | None = None,
+    pictures: Sequence[str] = (),
     plan: "Plan | None" = None,
 ) -> list[decisions.Probabilities | None]:
     """Ask a decision model, and return how likely each option of each decision is."""
@@ -560,8 +571,8 @@ async def _weigh(
         http,
         model,
         style["address"],
-        decisions.body(style, str(model.config["model"]), asked, picture),
-        decisions.headers(style, _key(model), picture),
+        decisions.body(style, str(model.config["model"]), asked, pictures),
+        decisions.headers(style, _key(model), pictures),
     )
     if plan:
         plan.tokens += decisions.tokens(answer)
@@ -580,14 +591,24 @@ async def _chat(
     system: str | None = None,
     schema: dict[str, Any] | None = None,
     picture: str | None = None,
+    inside: Sequence[str] = (),
+    plan: "Plan | None" = None,
 ) -> str:
-    """Ask an OpenAI-compatible endpoint, and return what the model wrote."""
+    """Ask an OpenAI-compatible endpoint, and return what the model wrote.
+
+    picture is what all of it is about. inside are those in a chat, which go where the text has
+    their names.
+    """
     asked: Any = text
     if picture:
-        asked = [
-            {"type": "image_url", "image_url": {"url": picture}},
-            {"type": "text", "text": text},
-        ]
+        asked = [_image_part(picture), {"type": "text", "text": text}]
+    elif inside:
+        asked, left = [], text
+        for n, address in enumerate(inside, 1):
+            name = llm.picture_name(n)
+            before, _, left = left.partition(name)
+            asked += [{"type": "text", "text": before + name}, _image_part(address)]
+        asked.append({"type": "text", "text": left})
     messages = [{"role": "system", "content": system}] if system else []
     body: dict[str, Any] = {
         "model": model.config["model"],
@@ -601,6 +622,8 @@ async def _chat(
     elif schema and style.get("json") == "object":
         body["response_format"] = {"type": "json_object"}
     answer = await call(http, model, "/chat/completions", body)
+    if plan:
+        plan.tokens += _tokens_read(answer)
     try:
         choice = answer["choices"][0]
         said = choice["message"].get("content")
@@ -611,6 +634,16 @@ async def _chat(
     if not said:
         raise ModelError(choice["message"].get("refusal") or "The model answered with nothing")
     return str(said)
+
+
+def _image_part(address: str) -> dict[str, Any]:
+    return {"type": "image_url", "image_url": {"url": address}}
+
+
+def _tokens_read(answer: Any) -> int:
+    usage = answer.get("usage") if isinstance(answer, dict) else None
+    count = usage.get("prompt_tokens") if isinstance(usage, dict) else None
+    return count if isinstance(count, int) else 0
 
 
 # --- Items, as models get them -----------------------------------------------------------
@@ -681,7 +714,13 @@ def _shrink(content: bytes) -> str:
 
 
 async def _read_file(item: Item, connection: StorageConnection | None) -> bytes:
-    found = (own(), item.view_key) if item.view_key else locate(item.uri or "", connection)
+    if item.view_key:
+        return await _read((own(), item.view_key), "")
+    return await _read(locate(item.uri or "", connection), item.uri or "")
+
+
+async def _read(found: tuple[Place, str] | None, uri: str) -> bytes:
+    """Return a file from where it is stored, or from a public address when it is not."""
     if found:
         place, key = found
         result = await obstore.get_async(place.store, key)
@@ -689,7 +728,7 @@ async def _read_file(item: Item, connection: StorageConnection | None) -> bytes:
             raise ValueError("it is larger than 100 MB")
         return bytes(await result.bytes_async())
     content = b""
-    async with net.client(seconds=30) as web, web.stream("GET", item.uri or "") as answer:
+    async with net.client(seconds=30) as web, web.stream("GET", uri) as answer:
         answer.raise_for_status()
         async for chunk in answer.aiter_bytes():
             content += chunk
@@ -711,6 +750,47 @@ async def _picture(model: ModelConnection, item: Item, connection: StorageConnec
         raise ModelError(f"The image cannot be read: {net.explain(exc)}") from exc
 
 
+async def _pictures_inside(
+    model: ModelConnection, item: Item, connection: StorageConnection | None, uris: Sequence[str]
+) -> list[str]:
+    """Return the addresses of the pictures in a chat for a model, like _picture."""
+    found = []
+    for uri in uris:
+        is_link = uri.startswith("https://") and model.kind != "decision"
+        if is_link and await net.is_public(uri) and await net.is_public(model.url):
+            found.append(uri)
+            continue
+        try:
+            if uri.startswith("data:"):
+                content = base64.b64decode(uri.partition(",")[2])
+            elif uri.startswith(UPLOADS) and not is_upload_of(item.org_id, uri):
+                raise ValueError("it belongs to another organization")
+            else:
+                content = await _read(locate(uri, connection), uri)
+            found.append(await asyncio.to_thread(_shrink, content))
+        except Exception as exc:  # storage, network and image libraries each raise their own
+            raise ModelError(f"A picture in this chat cannot be read: {net.explain(exc)}") from exc
+    return found
+
+
+def sees_pictures(model: ModelConnection) -> bool:
+    """Return whether a model said that it can look at pictures."""
+    return any(Modality.IMAGE in c.modalities for c in capabilities_of(model))
+
+
+def _refuse_unseen(model: ModelConnection, item: Item) -> None:
+    """Leave out a chat with something that a model would have to judge without seeing it.
+
+    Raises:
+        LeftOut: If there is any.
+    """
+    if item.modality != Modality.CHAT:
+        return
+    unseen = llm.media_in(item.content) - ({"pictures"} if sees_pictures(model) else set())
+    if unseen:
+        raise LeftOut(model, max(unseen))  # videos before pictures: no model takes those
+
+
 # --- What to ask -------------------------------------------------------------------------
 
 
@@ -728,7 +808,15 @@ class Plan:
     calls: list[tuple[str, list[ClassHint]]] = field(default_factory=list)  # http: task, classes
     min_confidence: float = 0.3
     tokens: int = 0  # read by the model so far, when it says so
+    # For each comparison, how often it was asked in both orders, and how often both said the same.
+    orders: dict[str, list[int]] = field(default_factory=dict)
     soon: bool = False  # somebody in front of a screen waits for it
+
+    def note_order(self, question_id: str, is_same: bool) -> None:
+        """Count a comparison that was asked in both orders."""
+        count = self.orders.setdefault(question_id, [0, 0])
+        count[0] += 1
+        count[1] += is_same
 
 
 def capabilities_of(model: ModelConnection) -> list[Capability]:
@@ -866,22 +954,45 @@ _LETTERS_PER_TOKEN = 4
 
 
 def tokens_per_item(plan: Plan, contents: Sequence[dict[str, Any] | None]) -> float | None:
-    """Return about how much a decision model reads for each of these items.
+    """Return about how much a model reads for each of these items, in all that it is asked.
 
-    None where only the model can tell: for pictures, and for models that also charge for what
-    they write.
+    None where only the model can tell: for pictures, and for model servers.
     """
-    if plan.model.kind != "decision" or plan.modality == Modality.IMAGE or not contents:
+    asks = plan.model.kind in ("decision", "openai")
+    seen = {what for content in contents for what in llm.media_in(content)}
+    if not asks or plan.modality == Modality.IMAGE or "pictures" in seen or not contents:
         return None
-    style = plan.model.config["style"]
-    letters = sum(
-        len(json.dumps(decisions.body(style, "", asked), ensure_ascii=False))
-        for content in contents
-        for asked in decisions.build(
-            plan.modality, content, questions=plan.questions, instructions=plan.instructions
-        )
-    )
+    letters = sum(len(text) for content in contents for text in _asked_about(plan, content))
     return letters / _LETTERS_PER_TOKEN / len(contents)
+
+
+def requests_per_item(plan: Plan, contents: Sequence[dict[str, Any] | None]) -> float | None:
+    """Return how often a model is asked about each of these items. None for model servers."""
+    if plan.model.kind not in ("decision", "openai") or not contents:
+        return None
+    return sum(len(_asked_about(plan, content)) for content in contents) / len(contents)
+
+
+def _asked_about(plan: Plan, content: dict[str, Any] | None) -> list[str]:
+    """Return what a model has to read in each request about an item."""
+    if plan.model.kind == "openai":
+        return [r.system + r.text for r in _requests(plan, content)]
+    rounds = decisions.build(
+        plan.modality, content, questions=plan.questions, instructions=plan.instructions
+    )
+    style = plan.model.config["style"]
+    return [json.dumps(decisions.body(style, "", r), ensure_ascii=False) for r in rounds]
+
+
+def _requests(plan: Plan, content: dict[str, Any] | None, hint: str = "") -> list[llm.Request]:
+    return llm.build(
+        plan.modality,
+        content,
+        questions=plan.questions,
+        classes=plan.classes,
+        instructions=plan.instructions + hint,
+        class_prompts=plan.class_prompts,
+    )
 
 
 def plan_question(
@@ -1032,47 +1143,60 @@ async def _ask_openai(
     prompt: Prompt,
 ) -> tuple[list[PredictedLabel], str | None]:
     model, style = plan.model, plan.model.config.get("style") or {}
+    _refuse_unseen(model, item)
     hint = f"\n\n{prompt.text}" if prompt.text else ""
-    is_free = plan.calls[0][0] == "chat"
-    request = None
-    if not is_free:
-        request = llm.build(
-            plan.modality,
-            item.content,
-            questions=plan.questions,
-            classes=plan.classes,
-            instructions=plan.instructions + hint,
-            class_prompts=plan.class_prompts,
-        )
-        if request is None:
-            return [], None  # such as a question about responses, for a chat without any
     picture = None
     if plan.modality == Modality.IMAGE:
         picture = await _picture(model, item, connection)
-    if request is None:
+    if plan.calls[0][0] == "chat":
+        text, inside = llm.describe_item(plan.modality, item.content or {})
         said = await _chat(
             http,
             model,
             style,
-            f"{llm.describe_item(plan.modality, item.content or {})}{hint}",
+            f"{text}{hint}",
             system=f"You help somebody who labels this item.\n\n{plan.instructions}",
             picture=picture,
+            inside=await _pictures_inside(model, item, connection, inside),
         )
         return [], said
-    said = await _chat(
-        http,
-        model,
-        style,
-        request.text,
-        system=request.system,
-        schema=request.schema,
-        picture=picture,
-    )
+    requests = _requests(plan, item.content, hint)
+    if not requests:
+        return [], None  # such as a question about responses, for a chat without any
     size = (item.width, item.height) if item.width and item.height else None
-    try:
-        return fit(plan.checker, llm.read(request, said, size), []), None
-    except (llm.Unusable, ModelError) as exc:
-        raise ModelError(f"{exc}. The model wrote: {llm.beginning(said)}") from exc
+    # Every request shows the same pictures, if in another order.
+    shown = requests[0].pictures
+    ready = await _pictures_inside(model, item, connection, shown)
+    by_uri = dict(zip(shown, ready, strict=True))
+
+    async def about(request: llm.Request) -> tuple[llm.Request, list[PredictedLabel], str]:
+        said = await _chat(
+            http,
+            model,
+            style,
+            request.text,
+            system=request.system,
+            schema=request.schema,
+            picture=picture,
+            inside=[by_uri[uri] for uri in request.pictures],
+            plan=plan,
+        )
+        try:
+            return request, llm.read(request, said, size), ""
+        except llm.Unusable as exc:
+            return request, [], f"{exc}. The model wrote: {llm.beginning(said)}"
+
+    if plan.soon:
+        found = await asyncio.gather(*(about(request) for request in requests))
+    else:
+        found = [await about(request) for request in requests]
+    problem = next((why for *_, why in found if why), "")
+    if all(why for *_, why in found):
+        raise ModelError(problem)
+    labels, orders = llm.join([(request, some) for request, some, _ in found], plan.questions)
+    for question_id, is_same in orders.items():
+        plan.note_order(question_id, is_same)
+    return fit(plan.checker, labels, []), None
 
 
 async def _ask_decision(
@@ -1083,6 +1207,7 @@ async def _ask_decision(
     prompt: Prompt,
 ) -> list[PredictedLabel]:
     model = plan.model
+    _refuse_unseen(model, item)
     rounds = decisions.build(
         plan.modality,
         item.content,
@@ -1095,7 +1220,13 @@ async def _ask_decision(
     if plan.modality == Modality.IMAGE:
         picture = await _picture(model, item, connection)
     style = model.config["style"]
-    found = [await _weigh(http, model, style, asked, picture, plan) for asked in rounds]
+    found = []
+    for asked in rounds:
+        inside = await _pictures_inside(model, item, connection, asked.pictures)
+        pictures = [picture] if picture else inside
+        found.append(await _weigh(http, model, style, asked, pictures, plan))
+    for question_id, is_same in decisions.orders(rounds, found).items():
+        plan.note_order(question_id, is_same)
     return fit(plan.checker, decisions.read(rounds, found), [])
 
 

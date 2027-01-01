@@ -671,9 +671,11 @@ async def test_a_judge_answers_for_each_part_without_knowing_the_models(world: W
         requests.append(json.dumps(body).lower())
         reason = "The atlas supports response_1, and Response 2 is a guess"
         yes = {"reason": reason, "value": True, "confidence": 0.9}
+        paris = 1 if "<response_1>\nParis" in body["messages"][-1]["content"] else 2
+        order = [[f"response_{paris}"], [f"response_{3 - paris}"]]
         return {
             "answers": {
-                "best": {"value": [["response_1"], ["response_2"]], "confidence": 0.8},
+                "best": {"value": order, "confidence": 0.8},
                 "true__response_1": yes,
                 "true__response_2": yes | {"value": False},
                 "polite__message_1": {"value": "4", "confidence": 0.6},
@@ -866,3 +868,63 @@ async def test_asking_a_language_model_in_words(world: World):
     said = asked[0]["messages"][-1]["content"]
     assert "Il pleut." in said and said.endswith("Translate this")
     assert "response_format" not in asked[0]
+
+
+# One grey dot.
+PIXEL = (
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNo"
+    "AAAAggCBd81ytgAAAABJRU5ErkJggg=="
+)
+
+
+def _with(kind):
+    """A question to which two responses are given, one of which shows something."""
+    part = {"type": f"{kind}_url", f"{kind}_url": {"url": PIXEL}}
+    return {
+        "messages": [{"role": "user", "content": "Draw a dot"}],
+        "responses": [
+            {"id": "a", "content": [{"type": "text", "text": "Here"}, part]},
+            {"id": "b", "content": "I cannot"},
+        ],
+    }
+
+
+async def test_pictures_in_chats_are_seen_or_left_out(world: World):
+    """Given chats with a picture, a video and words, each model gets only what it can take.
+
+    What is left out is counted, said before a run, and stays with people.
+    """
+    owner, asked = await world.person(), []
+    words = _with("image") | {
+        "responses": [{"id": "a", "content": "."}, {"id": "b", "content": "-"}]
+    }
+    schema = {"questions": [{"id": "better", "title": "Which is better?", "type": "preference"}]}
+    contents = (_with("image"), _with("video"), words)
+    project = await world.project(owner, contents=contents, schema=schema)
+    there = await owner.get(f"/projects/{project.id}/models/items")
+    assert (there["open"], there["open_media"]) == (3, {"pictures": 1, "others": 1})
+
+    def reply(body):
+        asked.append(body["messages"][-1]["content"])
+        return {"answers": {"better": {"value": -1, "confidence": 0.8}}}
+
+    async with chat_model(reply, sees=False) as url:
+        blind = await _connect_chat(owner, world, url, name="Blind")
+        await owner.post(f"/models/{blind['id']}/check")
+        result = (await _suggest(owner, world, project, blind))["result"]
+        assert (result["labeled"], result["failed"]) == (1, 0)
+        assert result["left_out"] == {"pictures": 1, "videos": 1}
+        assert result["orders"] == {"better": [1, 0]}, "it always takes the first"
+        assert len(asked) == 2 and all(isinstance(content, str) for content in asked)
+        [here] = (await owner.get(f"/projects/{project.id}/models"))["models"][-1:]
+        assert here["name"] == "Blind" and not here["sees_pictures"]
+        assert here["requests_per_item"] == 2
+    asked.clear()
+    async with chat_model(reply) as url:
+        seeing = await _connect_chat(owner, world, url, name="Seeing")
+        await owner.post(f"/models/{seeing['id']}/check")
+        result = (await _suggest(owner, world, project, seeing))["result"]
+    assert result["labeled"] == 2 and result["left_out"] == {"videos": 1}
+    parts = [[p["type"] for p in content] for content in asked if isinstance(content, list)]
+    assert parts == [["text", "image_url", "text"]] * 2, "in its place, in both orders"
+    assert not any("image_url" in str(c) for c in asked if isinstance(c, str))
