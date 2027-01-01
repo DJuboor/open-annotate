@@ -19,10 +19,28 @@ Bitmap = NDArray[np.bool_]
 Ring = NDArray[np.float64]  # one point per row, x and y
 
 
+def _extent(bitmap: Bitmap) -> tuple[int, int, int, int]:
+    """Return the first row and column of an object, and the ones after its last."""
+    rows, columns = np.flatnonzero(bitmap.any(1)), np.flatnonzero(bitmap.any(0))
+    if not len(rows):
+        return 0, 0, 0, 0
+    return int(rows[0]), int(columns[0]), int(rows[-1]) + 1, int(columns[-1]) + 1
+
+
 def clean(bitmap: Bitmap, share: float = 0.005) -> Bitmap:
     """Remove specks and fill pinholes smaller than a share of the object."""
     smallest = max(share * np.count_nonzero(bitmap), 4)
-    result = bitmap.astype(np.uint8)
+    top, left, bottom, right = _extent(bitmap)
+    if top == bottom:
+        return bitmap.copy()
+    # Only the part around the object is looked at. It has so much room on each side that what is
+    # outside of the object is never mistaken for a pinhole because it was cut off.
+    above, beside = int(smallest / (right - left)) + 1, int(smallest / (bottom - top)) + 1
+    part = (
+        slice(max(top - above, 0), bottom + above),
+        slice(max(left - beside, 0), right + beside),
+    )
+    result = bitmap[part].astype(np.uint8)
     for inside in (0, 1):
         _, parts, stats, _ = cv2.connectedComponentsWithStats(
             (result == inside).astype(np.uint8), connectivity=4 if inside else 8
@@ -31,7 +49,9 @@ def clean(bitmap: Bitmap, share: float = 0.005) -> Bitmap:
         small[0] = False  # everything else, not a part
         if small.any():
             result[small[parts]] = 1 - inside
-    return result.astype(np.bool_)
+    whole = np.zeros_like(bitmap, np.bool_)
+    whole[part] = result
+    return whole
 
 
 def to_mask(bitmap: Bitmap) -> Data:
@@ -75,9 +95,8 @@ def from_mask(data: Data) -> NDArray[np.uint8]:
 
 def to_box(bitmap: Bitmap) -> Data:
     """Return the smallest box around a bitmap that is not empty."""
-    rows, columns = np.flatnonzero(bitmap.any(1)), np.flatnonzero(bitmap.any(0))
-    x, y = float(columns[0]), float(rows[0])
-    return {"x": x, "y": y, "w": float(columns[-1]) + 1 - x, "h": float(rows[-1]) + 1 - y}
+    top, left, bottom, right = map(float, _extent(bitmap))
+    return {"x": left, "y": top, "w": right - left, "h": bottom - top}
 
 
 def to_turned_box(bitmap: Bitmap, like: Data) -> Data:
@@ -135,7 +154,8 @@ def outlines(bitmap: Bitmap) -> list[Ring]:
 
     Filling them with the even-odd rule gives back exactly the same pixels.
     """
-    padded = np.pad(np.asarray(bitmap, np.int8), 1)
+    top, left, bottom, right = _extent(bitmap)
+    padded = np.pad(np.asarray(bitmap[top:bottom, left:right], np.int8), 1)
     across = np.diff(padded, axis=0)[:, 1:-1]  # edges above each pixel
     down = np.diff(padded, axis=1)[1:-1, :]  # edges to the left of each pixel
     # Walk every edge with the inside on the right, so outlines run clockwise and holes do not.
@@ -169,7 +189,7 @@ def outlines(bitmap: Bitmap) -> list[Ring]:
             at, heading = to, step
             if at == first:
                 break
-        rings.append(np.array(ring, np.float64))
+        rings.append(np.add(ring, (left, top), dtype=np.float64))
     return sorted(rings, key=len, reverse=True)
 
 

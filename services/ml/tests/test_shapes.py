@@ -28,6 +28,18 @@ def overlap(a, b):
     return np.count_nonzero(a & b) / np.count_nonzero(a | b)
 
 
+def test_only_the_object_is_looked_at():
+    """Given an object in the middle or in a corner of a large picture, its outline is the same."""
+    corner, middle = np.zeros((2, 3000, 4000), bool)
+    corner[:240, :320] = middle[1000:1240, 2000:2320] = blob()
+    shifted = [
+        [[x + 2000, y + 1000] for x, y in ring] for ring in shapes.to_polygon(corner)["rings"]
+    ]
+    assert shapes.to_polygon(middle)["rings"] == shifted
+    box = shapes.to_box(corner)
+    assert shapes.to_box(middle) == box | {"x": box["x"] + 2000, "y": box["y"] + 1000}
+
+
 @pytest.mark.parametrize(
     "bitmap", [blob(), ~blob(), np.ones(SIZE, bool), drawn([[0, 0], [9, 0], [0, 9]])]
 )
