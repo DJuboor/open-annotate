@@ -23,6 +23,7 @@ import { useState } from "react";
 import { Button, Dialog, IconButton, Menu } from "@/ui";
 import { useEditor } from "../context";
 import { ClassChips } from "../panels/ClassChips";
+import { useInAll } from "./InAll";
 import { perMillivolt } from "./paper";
 import { ChannelList, FoundBar, RuleForm } from "./Tools";
 import { usePlot, usePlotState } from "./usePlot";
@@ -106,8 +107,19 @@ function More({ raise }: { raise: () => void }) {
   const paper = usePlotState((s) => s.paper);
   const bare = usePlotState((s) => s.bare);
   const [open, setOpen] = useState<"channels" | "rule" | null>(null);
+  const inAll = useInAll();
   const isFitted = lanes.length > 0 && plot.isFitted;
   const marks = [
+    ...(inAll
+      ? [
+          {
+            label: "Find it in all recordings",
+            icon: ScanSearch,
+            disabled: !one,
+            onSelect: inAll.run,
+          },
+        ]
+      : []),
     { label: "Split here", icon: Split, onSelect: () => plot.split() },
     {
       label: "Join with the next of its class",

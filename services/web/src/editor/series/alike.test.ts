@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { findAlike } from "./alike";
+import known from "./alike.fixture.json";
 
 /** A signal with noise, and 40 beats in it of different height. Every tenth has another shape. */
 function heart() {
@@ -46,4 +47,17 @@ it("is not misled by a channel on which there is only noise", () => {
     to: beats[0]! + 40,
   });
   expect(likely).toBe(beats.length);
+});
+
+it("finds the same as the search in all recordings, which the server does", () => {
+  // tests/test_shapes.py holds finding/shapes.py to the same file.
+  const channels = known.channels.map((c) => Float32Array.from(c, (v) => v ?? Number.NaN));
+  for (const { from, to, likely, at, scores } of known.searches) {
+    const found = findAlike({ channels, from, to });
+    expect([...found.at]).toEqual(at);
+    expect(found.likely).toBe(likely);
+    scores.forEach((score, i) => {
+      expect(found.scores[i]).toBeCloseTo(score, 3);
+    });
+  }
 });

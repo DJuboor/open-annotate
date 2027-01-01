@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { count, plural } from "@/lib/format";
+import { countAt, shareOf } from "@/pages/projects/rest/share";
 import {
   Button,
   Field,
@@ -37,6 +38,7 @@ import { PartHint } from "../audio/PartHint";
 import { useEditor } from "../context";
 import { Divider } from "../Frame";
 import { NextButton } from "./Cameras";
+import { useInAll } from "./InAll";
 import { useMayArrange } from "./LanesPanel";
 import { perMillivolt } from "./paper";
 import { usePlot, usePlotState } from "./usePlot";
@@ -241,11 +243,39 @@ export function MarkBar() {
               Find the rest
             </Button>
           </Tooltip>
+          <InAllButton />
           <RuleButton />
         </>
       )}
       <Unlabeled />
     </div>
+  );
+}
+
+/** After "Find the rest", for those who may fill the other recordings with suggestions. */
+function InAllButton() {
+  const inAll = useInAll();
+  return (
+    inAll && (
+      <Tooltip
+        content={
+          inAll.isReady
+            ? "Looks in the other recordings for what looks like the selected label. You see it before anything is suggested"
+            : "Select a label first. Then the other recordings are searched for its like"
+        }
+        keys="shift+k"
+      >
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={!inAll.isReady}
+          loading={inAll.isPending}
+          onClick={inAll.run}
+        >
+          In all recordings
+        </Button>
+      </Tooltip>
+    )
   );
 }
 
@@ -420,6 +450,7 @@ export function FoundBar({ small = false }: { small?: boolean }) {
   );
   const buttons = (
     <>
+      {found.isSorted && !small && <InAllButton />}
       {all > 0 && (
         <Button size="sm" variant="ghost" onClick={() => plot.goToProposal(1)}>
           Next
@@ -463,13 +494,6 @@ export function FoundBar({ small = false }: { small?: boolean }) {
     </div>
   );
 }
-
-/**
- * The slider goes by the square root of the number, so that among thousands of places somebody can
- * still choose the first ten.
- */
-const shareOf = (taken: number, all: number): number => Math.round(1000 * Math.sqrt(taken / all));
-const countAt = (value: number, all: number): number => Math.round((value / 1000) ** 2 * all);
 
 /** Zoom, and how channels are shown, for the top bar. */
 export function ViewBar() {

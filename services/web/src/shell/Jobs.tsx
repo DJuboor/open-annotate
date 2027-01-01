@@ -72,6 +72,8 @@ const NAMES: Record<string, string> = {
   "pictures.cut": "Cutting pictures into pieces",
   "project.answer": "Answering what is left",
   "project.learn": "Learning from answers",
+  "project.rest": "Looking through the recordings",
+  "project.rest.keep": "Adding suggestions",
   "project.suggest": "Asking the model",
   "project.train": "Training a model",
   "projects.move": "Moving projects to a version",

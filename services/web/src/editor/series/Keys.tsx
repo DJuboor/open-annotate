@@ -3,6 +3,7 @@ import { type Shortcut, useShortcuts } from "@/lib/shortcuts";
 import { usePartKeys } from "../audio/usePartKeys";
 import { useEditor, useSession } from "../context";
 import type { Canvas } from "./canvas";
+import { useInAll } from "./InAll";
 import type { Change } from "./layout";
 import { usePlot, usePlotState } from "./usePlot";
 
@@ -141,6 +142,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
   );
 
   const isMarked = plot.classes.length > 0;
+  const inAll = useInAll();
   useShortcuts(
     [
       {
@@ -198,6 +200,16 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
         group: "Marking",
         run: () => void plot.findRest(),
       },
+      ...(inAll
+        ? [
+            {
+              keys: "shift+k",
+              label: "Find what looks like the selected label in all recordings",
+              group: "Marking",
+              run: inAll.run,
+            },
+          ]
+        : []),
       {
         keys: "u",
         label: "Find where a channel is above or below a value",

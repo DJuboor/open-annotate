@@ -19,6 +19,7 @@ import {
 import type { Label } from "../types";
 import { CameraBand } from "./Cameras";
 import type { Canvas } from "./canvas";
+import { useAskedTime } from "./InAll";
 import { Keys } from "./Keys";
 import { LanesPanel, WHY } from "./LanesPanel";
 import { NameBar, NameKey, NameLine } from "./Naming";
@@ -228,6 +229,7 @@ function Work() {
   const isNaming = usePlotState((s) => s.naming !== null);
   const item = useEditor((s) => s.workspace.item);
   const isMarked = plot.classes.length > 0;
+  useAskedTime();
   return (
     <div className="flex h-full flex-col bg-surface">
       {trouble && (
