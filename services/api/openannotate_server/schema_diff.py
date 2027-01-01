@@ -450,6 +450,7 @@ def _question_changes(old: Question | None, new: Question, path: str) -> Iterato
     words = {"help": "help text", "group": "group", "weight": "weight"}
     words |= {"show_if": "condition for showing it", "stop_after": "answers it ends after"}
     words |= {"rewrites": "use for training models"}
+    words |= {"show_points": "choice whether people see the points"}
     yield from _described("question", old, new, path, words, new.id)
 
 

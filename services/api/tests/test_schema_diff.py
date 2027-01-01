@@ -319,6 +319,12 @@ CASES: list[tuple[Edit, str, bool, int]] = [
     (_set(*QUALITY, type="text"), "question.type_changed questions/quality", True, 3),
     (_set(*QUALITY, scope="message"), "question.scope_changed questions/quality", True, 3),
     (_set(*QUALITY, scope="message", stop_after=[1]), "question.changed questions/quality", 0, 3),
+    (
+        _set(*QUALITY, scope="criterion", show_points=True),
+        "question.changed questions/quality",
+        False,
+        3,
+    ),
     (_set(*BETTER, tie=False), "question.tie_changed questions/better", True, 1),
     (_set(*BETTER, max=1), "question.scale_narrowed questions/better", True, 1),
     (_set(*COUNT, max=2), "question.scale_narrowed questions/count", True, 1),
@@ -408,6 +414,7 @@ def test_every_field_is_compared():
         Question: {
             *("id", "title", "type", "scope", "options", "min", "max", "required", "help"),
             *("group", "weight", "explain", "show_if", "tie", "stop_after", "rewrites"),
+            "show_points",
         },
         RelationType: {"id", "name", "color", "source", "target", "means", "required"},
         LabelSchema: {"classes", "questions", "relations", "part_ms"},
