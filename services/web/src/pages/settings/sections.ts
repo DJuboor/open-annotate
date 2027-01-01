@@ -14,7 +14,7 @@ import { api, type Permission, type Schemas } from "@/api/client";
 import { ago, listed, plural } from "@/lib/format";
 import { useOrg } from "@/shell/me";
 import { isEnding, isOver } from "./keys/life";
-import { isBuiltIn } from "./models/words";
+import { isBuiltIn, isStarting } from "./models/words";
 import { arrived } from "./webhooks/words";
 
 type SectionId =
@@ -110,8 +110,13 @@ export function keysState(keys: Pick<Schemas["ApiKeyOut"], "expires_at">[]): Sta
   return all;
 }
 
-export function modelsState(models: Pick<Schemas["ModelOut"], "name" | "problem">[]): State {
-  const broken = models.filter((m) => m.problem).map((m) => m.name);
+type Model = Pick<
+  Schemas["ModelOut"],
+  "name" | "problem" | "included" | "downloading" | "capabilities"
+>;
+
+export function modelsState(models: Model[]): State {
+  const broken = models.filter((m) => m.problem && !isStarting(m)).map((m) => m.name);
   const all = counted(models.length, "model");
   if (!broken.length) return all;
   const what = broken.length === 1 ? "does" : "do";

@@ -26,7 +26,7 @@ import httpx
 import obstore
 from cryptography.fernet import InvalidToken
 from PIL import Image, ImageOps
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -278,8 +278,40 @@ _STYLES: list[dict[str, Any]] = [
 ]
 
 
+class Card(BaseModel):
+    """The graphics card that a model server has."""
+
+    name: str
+    memory_gb: int | None = Field(None, description="null when it shares that of the machine")
+
+
+class Downloading(BaseModel):
+    """What a model server still fetches before it can answer."""
+
+    done_mb: int
+    total_mb: int
+    problem: str | None = Field(None, description="Why it does not get on. It tries again")
+
+
+class Health(BaseModel):
+    """What services/ml says on GET /healthz. Servers of other people may leave out everything."""
+
+    device: str | None = None
+    card: Card | None = None
+    downloading: Downloading | None = None
+
+
+async def _health(http: httpx.AsyncClient, model: ModelConnection) -> Health:
+    try:
+        return Health.model_validate(await call(http, model, "/healthz"))
+    except (ModelError, ValidationError):
+        return Health()
+
+
 async def check(model: ModelConnection) -> dict[str, Any]:
     """Ask a model what it can do. Returns what to remember in its config.
+
+    A server that still downloads its models can do nothing yet, which comes back as its problem.
 
     Raises:
         ModelError: If it does not answer, or not in the way its kind should.
@@ -298,10 +330,16 @@ async def check(model: ModelConnection) -> dict[str, Any]:
             ) from exc
         # What a server trained is connected by itself, as the model it is.
         trained = model.config.get("trained")
+        health = Health() if trained else await _health(http, model)
+        about = health.model_dump(mode="json")
+        if left := health.downloading:
+            done, total = left.done_mb / 1000, left.total_mb / 1000
+            what = f"It is downloading its models, {done:.1f} of {total:.1f} GB"
+            return about | {"problem": f"{what}. {left.problem}" if left.problem else what}
         mine = [c for c in said.capabilities if c.id == trained]
         if trained and not mine:
             raise ModelMissing("The model server does not have this model any more. Train it again")
-        return {
+        return about | {
             "capabilities": [c.model_dump(mode="json") for c in mine],
             "learns": said.learns and not trained,
             "trains": said.trains and not trained,
@@ -318,13 +356,21 @@ async def know(db: AsyncSession, model: ModelConnection) -> None:
     if "capabilities" in model.config:
         return
     await db.close()  # a slow model must not hold a database connection
-    await remember(db, model, await check(model))
+    found = await check(model)
+    await remember(db, model, found)
+    if found.get("problem"):
+        raise ModelBusy(found["problem"])
+
+
+def as_checked(found: dict[str, Any]) -> dict[str, Any]:
+    """Return what a check found out, in place of what went wrong before."""
+    now = datetime.now(UTC).isoformat()
+    return {"problem": None, "downloading": None} | found | {"checked_at": now}
 
 
 async def remember(db: AsyncSession, model: ModelConnection, found: dict[str, Any]) -> None:
     """Keep what a check found out, unless the connection was changed in the meantime."""
-    checked = {"checked_at": datetime.now(UTC).isoformat(), "problem": found.get("problem")}
-    model.config = model.config | found | checked
+    model.config = model.config | as_checked(found)
     await db.execute(
         update(ModelConnection)
         .where(ModelConnection.id == model.id, ModelConnection.updated_at == model.updated_at)
@@ -335,7 +381,8 @@ async def remember(db: AsyncSession, model: ModelConnection, found: dict[str, An
 
 
 async def _check_openai(http: httpx.AsyncClient, model: ModelConnection) -> dict[str, Any]:
-    name = str(model.config["model"])
+    name = model.config.get("model") or await _only_model(http, model)
+    model.config = model.config | {"model": name}
 
     def can(task: Any, modalities: list[str], *kinds: Kind) -> dict[str, Any]:
         found = Capability(
@@ -346,7 +393,7 @@ async def _check_openai(http: httpx.AsyncClient, model: ModelConnection) -> dict
     try:
         style = await _find_style(http, model)
     except llm.Unusable:  # it answers, but not in a form that could become a label
-        return {"capabilities": [can("reply", ["chat"])], "style": {}}
+        return {"model": name, "capabilities": [can("reply", ["chat"])], "style": {}}
     everything = ["text", "chat"]
     boxes = []
     if await _sees_pictures(http, model, style):
@@ -359,7 +406,16 @@ async def _check_openai(http: httpx.AsyncClient, model: ModelConnection) -> dict
         can("chat", everything),
         can("reply", ["chat"]),
     ]
-    return {"capabilities": capabilities, "style": style}
+    return {"model": name, "capabilities": capabilities, "style": style}
+
+
+async def _only_model(http: httpx.AsyncClient, model: ModelConnection) -> str:
+    """Return the name of the model that a server has. The settings give only its address."""
+    said = await call(http, model, "/models")
+    try:
+        return str(said["data"][0]["id"])
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ModelError("It does not say which model it has") from exc
 
 
 async def _find_style(http: httpx.AsyncClient, model: ModelConnection) -> dict[str, Any]:

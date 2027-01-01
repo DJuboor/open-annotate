@@ -15,7 +15,7 @@ from concurrent.futures import Future
 from functools import cache
 from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import SplitResult, urlsplit
 
 import httpcore
 import httpx
@@ -49,11 +49,22 @@ async def _look_up(host: str, port: int) -> list[IPv4Address | IPv6Address]:
     return [ip_address(info[4][0]) for info in found]
 
 
+def _port_of(url: SplitResult) -> int:
+    return url.port or (443 if url.scheme == "https" else 80)
+
+
+def _is_in_settings(host: str, port: int) -> bool:
+    """Return whether whoever runs the installation named this as the place of its models."""
+    named = (urlsplit(cfg_get("models", which) or "") for which in ("server", "language"))
+    return any(url.hostname == host and _port_of(url) == port for url in named)
+
+
 async def _resolve(host: str, port: int) -> list[str]:
     """Return the addresses of a host, after checking that it may be connected to."""
     addresses = await _look_up(host, port)
     # One forbidden address is enough to refuse: a mixed answer is how rebinding attacks look.
-    if not addresses or not all(map(_is_allowed, addresses)):
+    is_allowed = all(map(_is_allowed, addresses)) or _is_in_settings(host, port)
+    if not addresses or not is_allowed:
         raise Blocked(f"{host} is an address this installation does not connect to")
     return list(dict.fromkeys(map(str, addresses)))
 
@@ -129,7 +140,7 @@ async def check_url(url: str) -> None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise httpx.ConnectError(f"{url} is not an http address")
-    await _resolve(parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
+    await _resolve(parts.hostname, _port_of(parts))
 
 
 # --- For libraries that make their own connections ---------------------------------------

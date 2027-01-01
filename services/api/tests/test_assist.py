@@ -437,7 +437,7 @@ async def test_keys_are_encrypted_and_never_returned(world: World):
         model = await _connect(owner, world, url, api_key="sk-secret")
         assert model["has_api_key"] and model["capabilities"] == []
         checked = await owner.post(f"/models/{model['id']}/check")
-        assert checked["ok"] and seen == ["Bearer sk-secret"]
+        assert checked["ok"] and set(seen) == {"Bearer sk-secret"}
         assert "sk-secret" not in json.dumps([model, checked, await member.get(path)])
         async with session() as db:
             stored = await db.get_one(ModelConnection, uid(model["id"]))

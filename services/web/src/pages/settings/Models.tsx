@@ -4,32 +4,55 @@ import { api, type Schemas } from "@/api/client";
 import { useAddress } from "@/lib/address";
 import { listed, plural } from "@/lib/format";
 import { useOrg } from "@/shell/me";
-import { Ago, Badge, Button, Empty, LoadError, Section, Skeleton, Waiting } from "@/ui";
+import { Ago, Badge, Button, Empty, LoadError, Meter, Section, Skeleton, Waiting } from "@/ui";
 import { ModelSheet } from "./models/ModelSheet";
 import { hostOf, PRESETS } from "./models/presets";
-import { abilities, isBuiltIn, isNearby, sentence } from "./models/words";
+import {
+  abilities,
+  downloads,
+  isBuiltIn,
+  isNearby,
+  isStarting,
+  runsOn,
+  sentence,
+  starting,
+} from "./models/words";
 import { Row, Rows, SettingsPage } from "./parts";
 
 type Model = Schemas["ModelOut"];
 
 function stateOf(models: Model[]): string {
-  const broken = models.filter((m) => m.problem).map((m) => m.name);
+  const getReady = models.filter(isStarting).map((m) => m.name);
+  const broken = models.filter((m) => m.problem && !isStarting(m)).map((m) => m.name);
   const away = [...new Set(models.filter((m) => !isNearby(m.url)).map((m) => hostOf(m.url)))];
   const count = `${plural(models.length, "model")} can suggest labels, and people decide.`;
   if (broken.length) {
-    return `${listed(broken)} ${broken.length === 1 ? "does" : "do"} not answer. Open it to see why.`;
+    return `${listed(broken)} ${broken.length === 1 ? "does" : "do"} not work. Open it to see why.`;
+  }
+  if (getReady.length) {
+    return `${listed(getReady)} ${getReady.length === 1 ? "is" : "are"} getting ready. This page shows when.`;
   }
   return away.length
     ? `${count} Items they work on leave your network for ${listed(away)}.`
     : `${count} All of them run inside your network.`;
 }
 
+/** What a model can do, or what it does before it can. */
+function whatOf(m: Model): string {
+  if (isStarting(m)) return starting(m);
+  if (m.downloading) return downloads(m.downloading);
+  return m.capabilities.length ? `${sentence(abilities(m))}.` : "What it can do is not known yet.";
+}
+
 export default function Models() {
   const org = useOrg();
   const { one, set, openPanel, closePanel } = useAddress();
-  const all = api.useQuery("get", "/orgs/{org_id}/models", {
-    params: { path: { org_id: org.id } },
-  });
+  const all = api.useQuery(
+    "get",
+    "/orgs/{org_id}/models",
+    { params: { path: { org_id: org.id } } },
+    { refetchInterval: (q) => (q.state.data?.some(isStarting) ? 3000 : 15_000) },
+  );
   const { error, refetch } = all;
   const data = all.data?.filter((m) => !isBuiltIn(m));
   const builtIn = all.data?.find(isBuiltIn);
@@ -67,9 +90,14 @@ export default function Models() {
               title={m.name}
               note={
                 <>
-                  {m.capabilities.length
-                    ? `${sentence(abilities(m))}.`
-                    : "What it can do is not known yet."}
+                  <span className="num">{whatOf(m)}</span>
+                  {m.downloading && (
+                    <Meter
+                      value={m.downloading.done_mb / m.downloading.total_mb}
+                      className="my-1.5 block w-full max-w-72"
+                    />
+                  )}
+                  {runsOn(m) && <span className="block">Runs on {runsOn(m)}</span>}
                   <span className="block" title={m.url}>
                     At {hostOf(m.url)}
                     {isNearby(m.url) && ", inside your network"}
@@ -77,13 +105,15 @@ export default function Models() {
                 </>
               }
               aside={
-                m.checked_at ? (
+                isStarting(m) ? (
+                  <Badge tone="accent">Getting ready</Badge>
+                ) : m.checked_at ? (
                   <>
                     <span className="text-ink-3">
                       <Ago value={m.checked_at} />
                     </span>
                     <Badge tone={m.problem ? "bad" : "good"}>
-                      {m.problem ? "Does not answer" : "Works"}
+                      {m.downloading ? "Cannot download" : m.problem ? "Does not answer" : "Works"}
                     </Badge>
                   </>
                 ) : (
@@ -96,7 +126,8 @@ export default function Models() {
       ) : (
         <Empty icon={Boxes} title="No model is connected" action={add}>
           A model labels first, so that people only correct what it got wrong. Use a service with a
-          key, or a model on your own machine.
+          key, or a model on your own machine. Where OpenAnnotate was started with just,{" "}
+          <code className="font-mono">just up --models</code> starts models and connects them.
         </Empty>
       )}
       {builtIn && <OnServer name={builtIn.name} license={builtIn.capabilities[0]?.license} />}

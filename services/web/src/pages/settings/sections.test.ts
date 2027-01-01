@@ -54,12 +54,22 @@ describe("the state of a section", () => {
   });
 
   it("says which connection does not work", () => {
-    const model = { name: "Jev", problem: null };
+    const model = {
+      name: "Jev",
+      problem: null,
+      included: false,
+      downloading: null,
+      capabilities: [],
+    };
     expect(modelsState([model]).text).toBe("1 model");
-    expect(modelsState([model, { name: "vLLM", problem: "Nothing answers" }])).toMatchObject({
+    expect(
+      modelsState([model, { ...model, name: "vLLM", problem: "Nothing answers" }]),
+    ).toMatchObject({
       text: "vLLM does not answer",
       tone: "bad",
     });
+    const own = { ...model, problem: "Nothing answers", included: true };
+    expect(modelsState([own]).tone, "its first start is no fault").toBeUndefined();
     const bucket = { name: "Photos", problem: null };
     expect(storageState([bucket]).tone).toBeUndefined();
     expect(storageState([bucket, { name: "Old", problem: "The key is wrong" }])).toMatchObject({

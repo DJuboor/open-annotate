@@ -78,6 +78,44 @@ export function sentence(phrases: string[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+type Model = Schemas["ModelOut"];
+
+/** Whether a model gets ready by itself, so that nobody has to do anything but wait. */
+export const isStarting = (m: Pick<Model, "downloading" | "included" | "capabilities">): boolean =>
+  m.downloading ? !m.downloading.problem : m.included && !m.capabilities.length;
+
+/** What a model that is starting does at the moment. */
+export function starting({ downloading, kind }: Model): string {
+  if (downloading) return downloads(downloading);
+  return kind === "openai"
+    ? "It does not answer yet. The first start downloads several gigabytes, which can take a while. OpenAnnotate asks again every minute."
+    : "It does not answer yet. OpenAnnotate asks again every minute.";
+}
+
+/** How far a model server is, and what keeps it. */
+export function downloads({ done_mb, total_mb, problem }: Schemas["Downloading"]): string {
+  const gigabytes = (mb: number) => (mb / 1000).toFixed(1);
+  const far = `${gigabytes(done_mb)} of ${gigabytes(total_mb)} GB.`;
+  return problem
+    ? `It has ${far} ${problem}. It tries again every minute.`
+    : `Downloading its models, ${far}`;
+}
+
+/** What a model server computes on, such as "NVIDIA GeForce RTX 4090, 24 GB". */
+export function runsOn({ device, card }: Pick<Model, "device" | "card">): string | null {
+  switch (device) {
+    case "cuda":
+      if (!card) return "an NVIDIA card";
+      return card.memory_gb ? `${card.name}, ${card.memory_gb} GB` : card.name;
+    case "mps":
+      return card ? `the graphics card of an ${card.name}` : "the graphics card of a Mac";
+    case "cpu":
+      return "the processor, which is slow";
+    default:
+      return null;
+  }
+}
+
 const PRIVATE =
   /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1|\[?f[cd]|host\.docker\.internal$)|\.(local|internal|lan)$/i;
 

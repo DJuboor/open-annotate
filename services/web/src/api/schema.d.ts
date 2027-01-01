@@ -5839,6 +5839,19 @@ export interface components {
             classes?: components["schemas"]["ClassHint"][];
         };
         /**
+         * Card
+         * @description The graphics card that a model server has.
+         */
+        Card: {
+            /** Name */
+            name: string;
+            /**
+             * Memory Gb
+             * @description null when it shares that of the machine
+             */
+            memory_gb?: number | null;
+        };
+        /**
          * CardOut
          * @description An item to ask about.
          */
@@ -6805,6 +6818,21 @@ export interface components {
             settled: number;
             /** Doubts */
             doubts: components["schemas"]["Doubt"][];
+        };
+        /**
+         * Downloading
+         * @description What a model server still fetches before it can answer.
+         */
+        Downloading: {
+            /** Done Mb */
+            done_mb: number;
+            /** Total Mb */
+            total_mb: number;
+            /**
+             * Problem
+             * @description Why it does not get on. It tries again
+             */
+            problem?: string | null;
         };
         /**
          * DuplicateGroup
@@ -10456,6 +10484,19 @@ export interface components {
              * @description The model server that trained it. Deleting the model deletes its files there. null when that server is not connected: then they stay
              */
             server_id: string | null;
+            /**
+             * Included
+             * @description The installation named it in its settings and connected it by itself. It is checked every hour, and every minute while it does not answer
+             */
+            included: boolean;
+            /**
+             * Device
+             * @description What a model server runs on: cuda, mps (the graphics card of a Mac) or cpu
+             */
+            device: string | null;
+            card: components["schemas"]["Card"] | null;
+            /** @description What a model server still fetches. Until then it can do nothing */
+            downloading: components["schemas"]["Downloading"] | null;
             /**
              * Checked At
              * @description null until somebody checked it

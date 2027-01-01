@@ -62,6 +62,17 @@ huggingface:
   # from the internet. An image has them already.
   fetch_models: ${OA_FETCH_MODELS:-true}
 
+models:
+  # Models that belong to this installation. Every organization gets them by itself, also one that is
+  # made later, and an administrator can disconnect them. `just up --models` and the Helm chart set
+  # these; for a model server on another machine, `just models` prints them.
+  # Any server that speaks the OpenAnnotate model protocol, such as http://models:8090.
+  server: ${OA_MODEL_SERVER:-}
+  # The OA_ML_KEY of that server.
+  server_key: ${OA_MODEL_SERVER_KEY:-}
+  # A server with the OpenAI chat API that has one model, such as http://language:8000/v1.
+  language: ${OA_LANGUAGE_MODEL:-}
+
 network:
   # Webhooks, model servers, buckets, sign-in providers and files may be at private addresses.
   # Turn off when tenants are strangers.

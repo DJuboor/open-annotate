@@ -22,7 +22,7 @@ import {
 import { Guide } from "../parts";
 import { GROUPS, hostOf, type Preset, presetOf, READ_ON, rate } from "./presets";
 import { TryIt, tookFor } from "./TryIt";
-import { abilities, destination, sentence } from "./words";
+import { abilities, destination, downloads, isStarting, runsOn, sentence, starting } from "./words";
 
 type Model = Schemas["ModelOut"];
 
@@ -160,7 +160,9 @@ function Connected({
           }
         : {
             title: `Disconnect ${model.name}?`,
-            body: "Labels it suggested stay. To use it again, you need its key again.",
+            body: model.included
+              ? `Labels it suggested stay. It is not connected by itself again. To have it back, connect ${model.url} yourself${model.has_api_key ? ", with its key" : ""}.`
+              : "Labels it suggested stay. To use it again, you need its key again.",
             action: "Disconnect",
             danger: true,
           },
@@ -191,9 +193,14 @@ function Connected({
             This shows whether it answers and what it can do. When a server has to load the model
             first, it can take a minute.
           </Notice>
+        ) : isStarting(model) ? (
+          <Notice title="It is getting ready">{starting(model)}</Notice>
         ) : model.problem ? (
-          <Notice tone="bad" title="It does not answer">
-            {ended(model.problem)}
+          <Notice
+            tone="bad"
+            title={model.downloading ? "It cannot download its models" : "It does not answer"}
+          >
+            {model.downloading ? downloads(model.downloading) : ended(model.problem)}
             {/key was refused/.test(model.problem) && (
               <p className="mt-1">
                 Enter the key again below
@@ -226,6 +233,12 @@ function Connected({
               )}
           </div>
         )}
+        {runsOn(model) && (
+          <p className="mt-3 text-ink-2 text-small">
+            It runs on {runsOn(model)}.
+            {model.device === "cpu" && " A graphics card would be several times faster."}
+          </p>
+        )}
         {!never && !check.isPending && (
           <p className="mt-3 flex items-center gap-1.5 text-ink-3 text-small">
             <span>
@@ -254,7 +267,8 @@ function Connected({
           {model.trained_here ? "Delete model…" : "Disconnect…"}
         </Button>
         <p className="mt-2 text-ink-3 text-small">
-          Labels it suggested stay. {destination(model.url)}
+          Labels it suggested stay. {destination(model.url)}{" "}
+          {model.included && "The settings of this server connected it."}
         </p>
       </div>
     </>

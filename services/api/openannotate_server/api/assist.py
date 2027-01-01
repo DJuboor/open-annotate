@@ -18,6 +18,7 @@ from openannotate_server import (
     conversations,
     cutout,
     firstpass,
+    included,
     learning,
     model_files,
     net,
@@ -110,6 +111,17 @@ class ModelOut(Out):
     server_id: uuid.UUID | None = Field(
         description="The model server that trained it. Deleting the model deletes its files there. "
         "null when that server is not connected: then they stay"
+    )
+    included: bool = Field(
+        description="The installation named it in its settings and connected it by itself. It is "
+        "checked every hour, and every minute while it does not answer"
+    )
+    device: str | None = Field(
+        description="What a model server runs on: cuda, mps (the graphics card of a Mac) or cpu"
+    )
+    card: assist.Card | None
+    downloading: assist.Downloading | None = Field(
+        description="What a model server still fetches. Until then it can do nothing"
     )
     checked_at: datetime | None = Field(description="null until somebody checked it")
     problem: str | None = Field(description="Why it did not answer the last check")
@@ -284,6 +296,10 @@ def _out(model: ModelConnection, trained: Mapping[uuid.UUID, uuid.UUID | None]) 
         trains=bool(model.config.get("trains")),
         trained_here=model.id in trained,
         server_id=trained.get(model.id),
+        included=included.is_included(model),
+        device=model.config.get("device"),
+        card=model.config.get("card"),
+        downloading=model.config.get("downloading"),
         checked_at=model.config.get("checked_at"),
         problem=model.config.get("problem"),
         created_at=model.created_at,
@@ -332,8 +348,8 @@ async def list_models(
     found = [_out(m, trained) for m in ([built_in] if built_in else []) + list(models)]
     if grant.can(P.INTEGRATIONS_MANAGE) or grant.can(P.PROJECT_MANAGE):
         return found
-    hidden = {"url": "", "model": None, "prompt": None, "problem": None}
-    return [m.model_copy(update=hidden) for m in found]
+    hidden = dict.fromkeys(("model", "prompt", "problem", "device", "card", "downloading"))
+    return [m.model_copy(update=hidden | {"url": ""}) for m in found]
 
 
 @router.post("/orgs/{org_id}/models", status_code=201)
@@ -452,6 +468,8 @@ async def check_model(
         return ModelCheck(ok=False, latency_ms=None, capabilities=[], error=str(exc))
     latency = int((time.perf_counter() - started) * 1000)
     await assist.remember(db, model, found)
+    if problem := found.get("problem"):
+        return ModelCheck(ok=False, latency_ms=None, capabilities=[], error=problem)
     await training.tie(db, model)
     return ModelCheck(
         ok=True, latency_ms=latency, capabilities=assist.capabilities_of(model), error=None
