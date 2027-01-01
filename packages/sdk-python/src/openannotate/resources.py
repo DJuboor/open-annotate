@@ -160,6 +160,7 @@ class Dataset(Resource):
         replace: bool = False,
         workers: int = 16,
         progress: bool | None = None,
+        limit: int | None = None,
     ) -> Added:
         """Add data: texts, chats, files, addresses, or rows with any of these.
 
@@ -173,6 +174,10 @@ class Dataset(Resource):
 
         In a folder with medical images, the DICOM files of a series become one item together.
         Names, numbers, dates and hospitals are taken out of them before anything is stored.
+
+        The folder of a dataset of LeRobot becomes an item for each episode, with the videos of its
+        cameras beside it. The same works for recordings of your own, with a file that has a row for
+        each moment: {"file": "walk.csv", "beside": [{"name": "Front", "uri": "front.mp4"}]}.
 
         Every item has a key: "id" or "key" of its row, the path of its file, or else a number made
         from its content. So adding the same again adds nothing twice, and an upload that was
@@ -199,6 +204,7 @@ class Dataset(Resource):
             replace: Upload files again that are there under the same name with the same size.
             workers: How many files to send at once.
             progress: Show a line with the progress. By default in terminals and notebooks.
+            limit: Of a dataset of LeRobot, take only the first episodes.
 
         Raises:
             OpenAnnotateError: If nothing could be added. When only some could not, there is a
@@ -214,6 +220,7 @@ class Dataset(Resource):
             replace=replace,
             workers=workers,
             progress=progress,
+            limit=limit,
         )
         self.refresh()
         return found
@@ -227,7 +234,10 @@ class Dataset(Resource):
         limit: int = 10_000,
         columns: Mapping[str, str] | None = None,
     ) -> Job:
-        """Add rows of a public dataset on the Hugging Face Hub, in the background."""
+        """Add rows of a public dataset on the Hugging Face Hub, in the background.
+
+        One of LeRobot needs only its name, and limit counts its episodes.
+        """
         body = {"source": "huggingface", "repo": repo, "split": split, "config": config}
         return self.start_import(body | {"limit": limit, "columns": dict(columns or {})})
 

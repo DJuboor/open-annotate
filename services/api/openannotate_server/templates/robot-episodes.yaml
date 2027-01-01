@@ -1,0 +1,57 @@
+id: robot-episodes
+name: Robot episodes
+description: >-
+  Cut what a robot did into subtasks in words, mark mistakes and contact, and say whether the
+  episode is a good example. For datasets of LeRobot, and any recording with cameras beside it.
+modality: series
+label_schema:
+  classes:
+    - id: subtask
+      name: Subtask
+      color: "#0072B2"
+      kinds: [segment]
+      description: >-
+        One step in a few words, as you would tell it to somebody who stands next to you: reach for
+        the brick, close the gripper, lift the brick. It lasts until the next one begins.
+    - id: mistake
+      name: Mistake
+      color: "#D55E00"
+      kinds: [segment]
+      description: >-
+        From where it goes wrong until the robot is back on track: a grasp that slips, a collision,
+        a detour.
+    - id: contact
+      name: Contact
+      color: "#009E73"
+      kinds: [segment]
+      moments: true
+      description: The moment in which something is touched, taken or let go.
+  questions:
+    - id: success
+      title: Did the robot do its task?
+      type: boolean
+      required: true
+      help: Only what is done at the end counts. Help by a person is no success.
+    - id: problem
+      title: What went wrong?
+      type: multiselect
+      show_if: {field: success, any_of: [false]}
+      options:
+        - {id: missed, name: Missed or dropped it}
+        - {id: wrong_place, name: Put it in the wrong place}
+        - {id: wrong_object, name: Took the wrong thing}
+        - {id: collision, name: Hit something}
+        - {id: unfinished, name: The recording ended too early}
+        - {id: other, name: Something else}
+    - id: keep
+      title: Should a robot learn from it?
+      type: boolean
+      required: true
+      help: >-
+        No, if the movement is hesitant, takes detours, or a camera does not show what happens.
+        When you export to LeRobot, these episodes can be left out.
+instructions: |
+  1. Press **Space** and watch. When the next subtask begins, press **N**.
+  2. Give it a name: a number takes one that was used before, **Enter** lets you write another one.
+  3. Mark mistakes, and the moments of contact if your project needs them.
+  4. Answer the questions and submit.

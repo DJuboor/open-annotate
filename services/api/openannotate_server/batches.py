@@ -5,6 +5,7 @@ meanwhile wait only a moment. Which tasks or items to change is decided once, at
 what stops matching a filter halfway was still asked for, and what starts matching was not.
 """
 
+import contextlib
 import uuid
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 from heapq import nsmallest
 from typing import Any, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, ValidationError, model_validator
 from sqlalchemy import (
     ColumnElement,
     Select,
@@ -26,12 +27,14 @@ from sqlalchemy import (
     text,
     update,
 )
+from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import reports, tasklist, work
+from openannotate_server import lerobot, reports, tasklist, work
 from openannotate_server.access import P, who_can
 from openannotate_server.db import session
 from openannotate_server.items import ToLabel, count_tasks_in, selected
+from openannotate_server.labels import Kind, Modality, Segment
 from openannotate_server.models import (
     Assignment,
     AssignmentState,
@@ -42,6 +45,7 @@ from openannotate_server.models import (
     Job,
     JobState,
     Project,
+    Source,
     Stage,
     Task,
     TaskState,
@@ -63,6 +67,8 @@ WORKFLOW = "project.workflow"
 
 # Who suggested the answers that come from the tags of the items.
 TAGS = "Tags"
+# And who suggested what the files of the items say themselves.
+FILES = "Dataset"
 
 NEEDED_FOR = {Stage.ANNOTATE: P.TASK_ANNOTATE, Stage.REVIEW: P.TASK_REVIEW}
 
@@ -159,7 +165,44 @@ async def _add_tasks(
         task_ids = added.all()
         await count_tasks_in(db, row.Project.id, dataset_id, len(task_ids))
         await _suggest_from_tags(db, row.Project, task_ids)
+        if row.Project.modality == Modality.SERIES and task_ids:
+            await _suggest_from_files(db, row.Project, task_ids)
         await db.commit()
+
+
+async def _suggest_from_files(
+    db: AsyncSession, project: Project, task_ids: Sequence[uuid.UUID]
+) -> None:
+    """Suggest the subtasks and the success that came with episodes of robots. See lerobot.py."""
+    # It needs suggestions, which need this module.
+    from openannotate_server.label_imports import Importer, NewLabel, Problems
+
+    schema = (await work.checker_for(db, project)).schema
+    subtasks = lerobot.subtask_classes(schema)
+    class_id = next((c.id for c in schema.classes if c.id in subtasks), None)
+    asks_success = any(q.id == "success" and q.type == "boolean" for q in schema.questions)
+    rows = await db.execute(
+        select(Task.id, Item.meta["subtasks"], Item.meta["success"])
+        .join(Item)
+        .where(Task.id.in_(task_ids), Item.meta.has_any(array(["subtasks", "success"])))
+    )
+    found: dict[uuid.UUID, list[NewLabel]] = {}
+    for task_id, stretches, success in rows:
+        said: list[tuple[str, Kind, dict[str, Any]]] = []
+        if class_id and isinstance(stretches, list):
+            for one in stretches:
+                with contextlib.suppress(ValidationError, TypeError):  # it has another meaning
+                    data = Segment.model_validate(one).model_dump(exclude_none=True)
+                    said.append((class_id, Kind.SEGMENT, data))
+        if asks_success and isinstance(success, bool):
+            said.append(("success", Kind.ANSWER, {"value": success}))
+        if said:
+            found[task_id] = [
+                NewLabel(new_id(), *one, {}, Source.MODEL, confidence=None, edited=False)
+                for one in said
+            ]
+    if found:
+        await Importer(project.id, FILES, None, Problems()).suggest(db, found, {})
 
 
 async def _suggest_from_tags(

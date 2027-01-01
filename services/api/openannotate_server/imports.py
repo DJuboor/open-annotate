@@ -36,7 +36,7 @@ from obstore.exceptions import PermissionDeniedError, UnauthenticatedError
 from pydantic import Field, ValidationError
 from sqlalchemy import select
 
-from openannotate_server import net, scans
+from openannotate_server import lerobot, net, scans
 from openannotate_server.buckets import LIST, READ, check_again, explain
 from openannotate_server.config import cfg_get
 from openannotate_server.datasets import change_each
@@ -165,6 +165,7 @@ class _Source:
     is_private: bool = False  # the file that was uploaded is deleted at the end
     rows: _Rows | None = None  # of a table, which can also say something about items
     together: Together | None = None  # where these rows are from
+    episodes: int | None = None  # of a dataset of LeRobot, all that it has
 
 
 def check(wanted: dict[str, Any], org_id: uuid.UUID, connection: StorageConnection | None) -> None:
@@ -183,7 +184,8 @@ def check(wanted: dict[str, Any], org_id: uuid.UUID, connection: StorageConnecti
             )
         if ".." in wanted["path"].split("/"):
             raise Problem(422, "bad_path", "path: must stay below the prefix of the connection")
-    for uri in [*filter(None, [wanted.get("uri")]), *wanted.get("uris", [])]:
+    uris = [*wanted.get("uris", []), *wanted.get("files", {}).values()]
+    for uri in [*filter(None, [wanted.get("uri")]), *uris]:
         _place_of(uri, org_id, connection)
 
 
@@ -312,6 +314,9 @@ def _bucket(
     matches = path_pattern(wanted["pattern"]).fullmatch
     address = f"{_SCHEME_OF[connection.provider]}://{connection.bucket}/"
     limit = wanted.get("limit")
+    robots = _RobotsInBucket(store, folder, address, connection.prefix)
+    if lerobot.INFO in robots.below("meta") and (source := _robots(robots, report, limit)):
+        return source
     tables: list[_Table] = []
 
     def key_of(path: str) -> str:
@@ -480,8 +485,14 @@ def _stored_file(
     kind = format_of(file, name) if wanted["format"] == "auto" else wanted["format"]
     if kind == "zip":
         with contextlib.suppress(zipfile.BadZipFile, NotImplementedError):
-            if scans.holds_scans(zipfile.ZipFile(file)):
+            archive = zipfile.ZipFile(file)
+            if scans.holds_scans(archive):
                 return _archive_of_scans(file, name, report)
+            if (folder := lerobot.is_dataset(archive.namelist())) is not None:
+                check_archive(archive.infolist(), file.seek(0, io.SEEK_END))
+                robots = _RobotsInArchive(archive, folder, PurePosixPath(name).stem)
+                if source := _robots(robots, report, wanted.get("limit")):
+                    return source
         return _archive(file, name, report, read)
     if kind == "excel":
         return read(tables_in(file))
@@ -906,6 +917,171 @@ async def _huggingface(
     return _Source(found, fraction)
 
 
+# --- Datasets of LeRobot -----------------------------------------------------------------
+
+
+@dataclass
+class _RobotsInArchive:
+    """A dataset of LeRobot in a ZIP."""
+
+    archive: zipfile.ZipFile
+    folder: str
+    name: str
+
+    def below(self, folder: str) -> list[str]:
+        inside = f"{self.folder}{folder}/"
+        names = [n for n in self.archive.namelist() if n.startswith(inside) and n[-1] != "/"]
+        return sorted(n.removeprefix(self.folder) for n in names)
+
+    def open(self, path: str) -> BinaryIO:
+        try:
+            member = self.archive.getinfo(self.folder + path)
+        except KeyError as exc:
+            raise FileNotFoundError(path) from exc
+        if member.file_size <= _IN_MEMORY:
+            return io.BytesIO(self.archive.read(member))
+        file = tempfile.TemporaryFile()  # noqa: SIM115  Whoever reads it closes it
+        with self.archive.open(member) as packed:
+            shutil.copyfileobj(packed, file, 1024 * 1024)
+        file.seek(0)
+        return file
+
+    def video(self, path: str) -> NewFile:
+        try:
+            member = self.archive.getinfo(self.folder + path)
+        except KeyError as exc:
+            raise BadFile(f"{path} is not in this ZIP, and the dataset says that it is") from exc
+        said = f"{member.filename}\n{member.CRC}\n{member.file_size}"
+        digest = hashlib.sha256(said.encode()).hexdigest()
+        return NewFile(path, digest, member.file_size, lambda: self.archive.open(member))
+
+
+@dataclass
+class _RobotsInBucket:
+    """A dataset of LeRobot in a folder of a bucket, where its videos stay."""
+
+    store: Any
+    folder: str
+    address: str
+    prefix: str
+
+    @property
+    def name(self) -> str:
+        return self.folder.removeprefix(self.prefix).strip("/") or self.folder or "robots"
+
+    def _path(self, path: str) -> str:
+        return f"{self.folder}/{path}".lstrip("/")
+
+    def below(self, folder: str) -> list[str]:
+        pages = obstore.list(self.store, self._path(folder))
+        start = len(self._path(""))
+        return sorted(file["path"][start:] for page in pages for file in page)
+
+    def open(self, path: str) -> BinaryIO:
+        return _open_stored(self.store, self._path(path))[0]
+
+    def video(self, path: str) -> str:
+        return self.address + self._path(path)
+
+
+@dataclass
+class _RobotsUploaded:
+    """A dataset of LeRobot whose files were uploaded one by one."""
+
+    name: str
+    uris: dict[str, str]
+    org_id: uuid.UUID
+
+    def below(self, folder: str) -> list[str]:
+        return sorted(path for path in self.uris if path.startswith(folder + "/"))
+
+    def open(self, path: str) -> BinaryIO:
+        if path not in self.uris:
+            raise FileNotFoundError(path)
+        return _open_stored(*_place_of(self.uris[path], self.org_id, None))[0]
+
+    def video(self, path: str) -> str:
+        if path not in self.uris:
+            raise BadFile(f"{path} was not uploaded, and the dataset says that it is there")
+        return self.uris[path]
+
+
+@dataclass
+class _RobotsOnHub:
+    """A dataset of LeRobot on the Hub, where its videos stay. It is used in a worker thread."""
+
+    web: httpx.AsyncClient
+    loop: asyncio.AbstractEventLoop
+    name: str
+    version: str = "main"  # the commit that was read first, so that later ones change nothing
+
+    def _ask(self, url: str, **headers: str) -> httpx.Response:
+        waiting = asyncio.run_coroutine_threadsafe(_get(self.web, url, **headers), self.loop)
+        return waiting.result(timeout=300)
+
+    def below(self, folder: str) -> list[str]:
+        url = f"{_hub()}/api/datasets/{self.name}/tree/{self.version}/{folder}?recursive=true"
+        found: list[str] = []
+        while url:
+            answer = self._ask(url)
+            if not answer.is_success:
+                raise BadFile(f"{urlsplit(url).hostname} answered {answer.status_code} for {url}")
+            found += [file["path"] for file in answer.json() if file["type"] == "file"]
+            url = answer.links.get("next", {}).get("url", "")
+        return sorted(found)
+
+    def video(self, path: str) -> str:
+        return f"{_hub()}/datasets/{self.name}/resolve/{self.version}/{path}"
+
+    def open(self, path: str) -> BinaryIO:
+        url = self.video(path)
+
+        def read(start: int, end: int) -> httpx.Response:
+            answer = self._ask(url, Range=f"bytes={start}-{end - 1}")
+            if answer.status_code in (401, 403, 404):
+                raise FileNotFoundError(path)
+            if not answer.is_success:
+                raise BadFile(f"{urlsplit(url).hostname} answered {answer.status_code} for {url}")
+            return answer
+
+        first = read(0, _IN_MEMORY)
+        if path == lerobot.INFO:
+            self.version = first.headers.get("x-repo-commit", self.version)
+        size = int(first.headers.get("content-range", "").rpartition("/")[2] or len(first.content))
+        if size <= len(first.content):
+            return io.BytesIO(first.content)
+        return io.BufferedReader(RangeReader(size, lambda a, b: read(a, b).content), 1024 * 1024)
+
+
+def _robots(files: lerobot.Files, report: Report, most: int | None) -> _Source | None:
+    """Read a dataset of LeRobot, or return None if it is none."""
+    try:
+        dataset = lerobot.Dataset(files)
+    except FileNotFoundError:
+        return None
+    episodes = int(dataset.info["total_episodes"])
+    total = min(episodes, most or episodes)
+    found = lerobot.candidates(dataset, report, most)
+    return _Source(found, lambda n: n / max(total, 1), episodes=episodes)
+
+
+async def _named_robots(
+    web: httpx.AsyncClient, wanted: dict[str, Any], org_id: uuid.UUID, report: Report
+) -> _Source | None:
+    """Read a dataset of LeRobot on the Hub or from a folder that was uploaded."""
+    if wanted["source"] not in ("huggingface", "lerobot"):
+        return None  # a bucket or a ZIP shows what it is when it is opened
+    files: lerobot.Files
+    if wanted["source"] == "huggingface":
+        files = _RobotsOnHub(web, asyncio.get_running_loop(), wanted["repo"])
+    else:
+        files = _RobotsUploaded(wanted["name"], wanted["files"], org_id)
+    source = await asyncio.to_thread(_robots, files, report, wanted["limit"])
+    if source is None and wanted["source"] == "lerobot":
+        raise BadFile(f"{lerobot.INFO} is missing, so this is no dataset of LeRobot")
+    return source
+
+
 # --- Looking before importing -------------------------------------------------------------
 
 _LOOK_SECONDS = 8
@@ -953,6 +1129,7 @@ class ImportPreview(Out):
     errors: list[dict[str, Any]]
     notes: list[str]
     problem: str | None = Field(description="Why nothing can be imported this way")
+    episodes: int | None = Field(None, description="How many a dataset of LeRobot has")
     configs: dict[str, list[str]] = Field({}, description="Splits by config on the Hub")
     config: str | None = None
     split: str | None = None
@@ -1174,6 +1351,9 @@ async def preview(
                     if len(found["items"]) < _EXAMPLES * 2:
                         found["items"].append(shown)
                 enough = is_table and rows + report.repeated + report.failed >= _LOOK_AT
+                if source.episodes is not None and rows >= _EXAMPLES:
+                    kinds[Modality.SERIES] = source.episodes
+                    break
                 if enough or time.monotonic() > until:
                     found["more"] = True
                     break
@@ -1182,7 +1362,10 @@ async def preview(
 
     try:
         async with net.client(seconds=30, follow_redirects=True) as web:
-            if wanted["source"] == "huggingface":
+            source = await _named_robots(web, wanted, org_id, report)
+            if source:
+                pass
+            elif wanted["source"] == "huggingface":
                 configs = await hub_configs(web, wanted["repo"])
                 found["configs"] = {name: list(splits) for name, splits in configs.items()}
                 config = wanted["config"] if wanted["config"] in configs else next(iter(configs))
@@ -1193,7 +1376,9 @@ async def preview(
                 source = await _huggingface(web, chosen, report, columns_of)
             elif wanted["source"] == "bucket":
                 assert connection is not None  # check() has made sure
-                source = _bucket(wanted, connection, report, only_names=True)
+                source = await asyncio.to_thread(
+                    _bucket, wanted, connection, report, only_names=True
+                )
             else:
                 source = await asyncio.to_thread(
                     _stored_file, wanted, org_id, connection, report, columns_of
@@ -1202,6 +1387,7 @@ async def preview(
                     about = await _description_in(dataset, source.rows, wanted)
                     if about:
                         return await _preview_of(about, source.rows, report)
+            found["episodes"] = source.episodes
             await asyncio.to_thread(look, source)
             if source.tables:
                 names = ", ".join(t.name for t in source.tables[:3])
@@ -1305,12 +1491,16 @@ async def store_files(
 async def _store_pieces(
     org_id: uuid.UUID, dataset_id: uuid.UUID, chunk: list[Candidate], report: Report
 ) -> None:
-    """Store the videos and pictures inside chats, and put their addresses there."""
+    """Store the files inside chats and beside recordings, and put their addresses there."""
     limit = asyncio.Semaphore(_TOGETHER)
+    begun: set[str] = set()  # several episodes of a robot can be in one video
 
     async def store(candidate: Candidate, piece: dict[str, Any], file: NewFile) -> None:
         key = _stored_key(org_id, dataset_id, file)
-        piece["url"] = UPLOADS + key
+        piece["uri" if "uri" in piece else "url"] = UPLOADS + key
+        if key in begun:
+            return
+        begun.add(key)
         async with limit:
             try:
                 await asyncio.to_thread(_put, key, file)
@@ -1456,12 +1646,14 @@ async def _open(
     connection: StorageConnection | None,
     report: Report,
 ) -> _Source:
+    if source := await _named_robots(web, wanted, org_id, report):
+        return source
     if wanted["source"] == "huggingface":
         return await _huggingface(web, wanted, report)
     if wanted["source"] == "bucket":
         if connection is None:
             raise BadFile("The bucket of this dataset was disconnected")
-        return _bucket(wanted, connection, report)
+        return await asyncio.to_thread(_bucket, wanted, connection, report)
     if wanted["source"] == "scans":
         return await asyncio.to_thread(_stored_parcels, wanted, org_id, report)
     return await asyncio.to_thread(_stored_file, wanted, org_id, connection, report)

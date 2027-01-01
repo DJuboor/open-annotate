@@ -152,6 +152,48 @@ def test_items_like_another(client, name, tmp_path):
     assert closest.key == "fast-2.csv" and score > next_score + 0.1
 
 
+def test_a_folder_of_robot_episodes(client, name, tmp_path):
+    """Given a dataset of LeRobot in a folder, its first episodes are recordings with a camera."""
+    write_robots = """
+import sys, pathlib
+from tests.sample_files import numbered_video
+from tests.test_lerobot import CAMERA, robots
+files = robots("v2.1", cameras=(CAMERA,))
+video = numbered_video(pathlib.Path(sys.argv[1]).parent)
+files |= {f"videos/chunk-000/{CAMERA}/episode_00000{n}.mp4": video for n in range(4)}
+for name, data in files.items():
+    path = pathlib.Path(sys.argv[1]) / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+"""
+    python = os.environ.get("OPENANNOTATE_TEST_PYTHON")
+    command = [python] if python else ["uv", "run", "--project", str(API), "python"]
+    subprocess.run([*command, "-c", write_robots, tmp_path / "bricks"], cwd=API, check=True)
+    data = client.datasets.create(name)
+    assert data.add(tmp_path / "bricks", limit=2, progress=False).created == 2
+    items = sorted(data.wait().items(), key=lambda i: i.key)
+    assert [i.key for i in items] == ["bricks/episode_000000", "bricks/episode_000001"]
+    assert (items[0].modality, items[0].metadata["robot"]) == ("series", "so101")
+
+
+def test_a_recording_with_a_video_beside_it(client, name, tmp_path):
+    """Given a sheet and a video on this computer, they are one item, and both are opened."""
+    write_video = "import sys, pathlib; from tests.sample_files import numbered_video; "
+    write_video += "numbered_video(pathlib.Path(sys.argv[1]), 'front.mp4')"
+    python = os.environ.get("OPENANNOTATE_TEST_PYTHON")
+    command = [python] if python else ["uv", "run", "--project", str(API), "python"]
+    subprocess.run([*command, "-c", write_video, tmp_path], cwd=API, check=True)
+    sheet = tmp_path / "walk.csv"
+    sheet.write_text("time,x\n" + "".join(f"{i / 50},{i}\n" for i in range(200)))
+    data = client.datasets.create(name)
+    camera = {"name": "Front", "uri": str(tmp_path / "front.mp4")}
+    row = {"id": "walk", "file": str(sheet), "beside": [camera]}
+    assert data.add([row], progress=False).created == 1
+    [item] = data.wait().items()
+    assert (item.key, item.modality, item.state) == ("walk.csv", "series", "ready")
+    assert "beside" not in item.metadata
+
+
 def test_a_folder_with_scans(client, name, tmp_path):
     """Given files without endings that are slices of one scan, they become one item."""
     write_slices = """

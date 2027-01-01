@@ -349,12 +349,17 @@ class FileImport(In):
         " and its class a tag. What the rows say decides when this is omitted",
     )
     tags: list[str] = Field([], description="For every item that is made")
+    limit: int | None = Field(None, ge=1, description="Episodes to take of a dataset of LeRobot")
 
     _tags = field_validator("tags")(clean_tags)
 
 
 class HuggingFaceImport(In):
-    """Rows of a public dataset on the Hugging Face Hub."""
+    """Rows of a public dataset on the Hugging Face Hub.
+
+    One of LeRobot needs its name and nothing else. Every episode becomes an item with the videos of
+    its cameras beside it, which stay on the Hub, and limit counts episodes.
+    """
 
     source: Literal["huggingface"] = "huggingface"
     repo: str = Field(pattern=r"^[\w.-]+/[\w.-]+$|^[\w.-]+$")
@@ -362,6 +367,22 @@ class HuggingFaceImport(In):
     split: str = "train"
     columns: dict[str, str] = {}
     limit: int = Field(10_000, ge=1, le=1_000_000)
+
+
+class LeRobotImport(In):
+    """A dataset of LeRobot, in version 2.1 or 3, whose files were uploaded one by one.
+
+    One on the Hub, in a bucket or in a ZIP is recognized by the other sources.
+    """
+
+    source: Literal["lerobot"] = "lerobot"
+    name: str = Field(min_length=1, max_length=200, description="What its items begin with")
+    files: dict[str, str] = Field(
+        description='The uri of every upload by its path in the dataset, such as "meta/info.json".'
+        " Videos and tables of episodes that are not imported can be missing",
+        max_length=200_000,
+    )
+    limit: int | None = Field(None, ge=1, description="Only the first episodes")
 
 
 class TraceImport(In):
@@ -395,7 +416,7 @@ class ScansReceived(Out):
 
 
 ImportIn = Annotated[
-    BucketImport | FileImport | HuggingFaceImport | TraceImport | ScanImport,
+    BucketImport | FileImport | HuggingFaceImport | LeRobotImport | TraceImport | ScanImport,
     Field(discriminator="source"),
 ]
 

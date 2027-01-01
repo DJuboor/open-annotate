@@ -172,6 +172,11 @@ class ExportOptions(In):
         description="Id of a yes or no question about the whole item, such as whether both "
         "responses are too bad to use. Where the answer is yes, trl_preference has no pair",
     )
+    keep_if: str | None = Field(
+        None,
+        description="Id of a yes or no question about the whole item, such as whether an episode "
+        "is a good example. Where the answer is no, lerobot leaves the episode out",
+    )
     min_votes: int = Field(
         0,
         ge=0,
@@ -490,6 +495,7 @@ class _Build:
             labels = {holder: self._of_known_classes(made) for holder, made in labels.items()}
         talks = await turns_of_all(db, {a.id for a in wanted}) if self.info.talk else {}
         said = {a: content_with(None, turns)["turns"] for a, turns in talks.items()}
+        files = await _files_of(tasks) if self.format.needs_file else {}
         records = []
         for task in tasks:
             final = finals[task.id]
@@ -527,6 +533,8 @@ class _Build:
             origin = await origin_in(task.origin_key) if task.origin_key else None
             kept = self._of_known_classes(own_labels)
             record = self._record(task, kept, everybody, poses, times, origin)
+            if task.item_id in files:
+                record = replace(record, item=replace(record.item, file=files[task.item_id]))
             if final and final.stage == Stage.SUGGEST and task.final_assignment_id:
                 record = replace(record, finished_by=final.origin)
             turns = said.get(final.id) if final else None
@@ -627,6 +635,23 @@ class _Build:
         self.writer.finish()
         self.archive.write("README.txt", _readme(self))
         self.archive.close()
+
+
+async def _files_of(tasks: Sequence[Row[Any]]) -> dict[uuid.UUID, bytes]:
+    """Return the uploaded files of items, for formats that write them again."""
+    limit = asyncio.Semaphore(_DOWNLOADS)
+
+    async def read(uri: str) -> bytes | None:
+        async with limit:
+            try:
+                found = await obstore.get_async(own().store, uri.removeprefix(UPLOADS))
+                return bytes(await found.bytes_async())
+            except FileNotFoundError:
+                return None
+
+    uploaded = [t for t in tasks if t.uri and t.uri.startswith(UPLOADS)]
+    found = await asyncio.gather(*(read(t.uri) for t in uploaded))
+    return {t.item_id: data for t, data in zip(uploaded, found, strict=True) if data}
 
 
 _IN_PICTURES = (
@@ -963,6 +988,7 @@ async def _info(
         asked_since=await asked_since(db, version.id),
         leave_out_if=options.leave_out_if,
         min_votes=options.min_votes,
+        keep_if=options.keep_if,
     )
 
 

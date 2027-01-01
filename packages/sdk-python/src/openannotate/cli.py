@@ -67,6 +67,7 @@ def _parser() -> argparse.ArgumentParser:
     upload.add_argument("paths", nargs="+", metavar="path", help="folders, files or tables")
     upload.add_argument("--to", required=True, metavar="DATASET", help="created when it is new")
     upload.add_argument("--workers", type=int, default=16, help="files at once (default: 16)")
+    upload.add_argument("--limit", type=int, help="episodes to take of a dataset of LeRobot")
 
     command("datasets", _datasets, "List datasets")
     projects = command("projects", _projects, "List projects, or show how one is going")
@@ -219,7 +220,7 @@ def _upload(args: argparse.Namespace) -> None:
         for path in args.paths:
             if not Path(path).exists():
                 raise FileNotFoundError(f"There is no file {path}")
-            added = data.add(Path(path), workers=args.workers)
+            added = data.add(Path(path), workers=args.workers, limit=args.limit)
             total = {k: n + getattr(added, k) for k, n in total.items()}
             errors |= added.errors
             lines.append(f"{path}: {added}")

@@ -1044,6 +1044,7 @@ class Columns:
             raise ValueError("this row is not a JSON object")
         columns = list(record)
         record = dict(record)
+        beside = self._beside(record)
         found, used = self._pick(record)
         item: Record = {}
         file = None
@@ -1075,7 +1076,19 @@ class Columns:
             item["key"] = key
             record |= {} if item_id is None else {"id": item_id}
         item["tags"], item["metadata"] = self._rest(record, found, used)
+        if beside:  # only recordings over time have videos beside them
+            item |= {"beside": beside, "modality": Modality.SERIES}
         return Candidate(row, item, file, self._pieces, key is None and item_id is None)
+
+    def _beside(self, record: Record) -> list[Record]:
+        """Take the cameras of a recording out of a row: [{"name": "Front", "uri": "front.mp4"}]."""
+        given = parsed(record.get("beside"))
+        if not isinstance(given, list) or not all(
+            isinstance(g, dict) and "uri" in g for g in given
+        ):
+            return []
+        del record["beside"]
+        return [one | {"uri": self._address_of_file(str(one["uri"]))} for one in given]
 
     def about(self, record: Record) -> tuple[list[str], Record]:
         """Return the tags and the metadata in a row that says something about an item."""

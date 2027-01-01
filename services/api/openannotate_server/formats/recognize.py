@@ -12,6 +12,7 @@ from openannotate_server.labels import Modality
 _ORDER = (
     "nifti",
     "dicom_seg",
+    "lerobot",
     "openannotate",
     "geojson",
     "label_studio",

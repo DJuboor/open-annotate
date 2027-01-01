@@ -55,6 +55,7 @@ EXPECTED = {
     "activities",
     "heartbeats",
     "sleep-stages",
+    "robot-episodes",
     "talk-compare",
     "talk-improve",
     "talk-red-team",

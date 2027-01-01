@@ -49,6 +49,7 @@ _MORE_MEDIA = {
     ".m2ts", ".3gp", ".md", ".pdf", ".svs", ".ndpi", ".btf", ".tf8",
     ".docx", ".odt", ".html", ".htm", ".eml",
 }  # fmt: skip
+_ROBOTS = "meta/info.json"  # which every dataset of LeRobot has
 # What is about the files beside it, as the server knows it.
 _NOTE = re.compile(r"(read.?me|licen[cs]e|guidelines?|instructions?).*|.+\.md", re.IGNORECASE)
 _MOST_NOTES = 3  # more texts than these are a collection
@@ -128,6 +129,7 @@ class _File:
     content: Path | bytes
     metadata: dict[str, Any] = field(default_factory=dict)
     modality: str | None = None
+    beside: list[dict[str, Any]] = field(default_factory=list)  # the cameras of a recording
 
     @property
     def size(self) -> int:
@@ -181,6 +183,7 @@ def add(
     replace: bool,
     workers: int,
     progress: bool | None,
+    limit: int | None = None,
 ) -> Added:
     """See Dataset.add."""
     from openannotate import lance_table  # which needs this module
@@ -196,8 +199,11 @@ def add(
     elif isinstance(things, str | Path) and _is_here(things):
         path = Path(things)
         is_table = _is_table(path) and not is_drive(path)
-        if path.is_file() and is_table and modality != "series":
-            _import_file(dataset, path, dict(columns or {}), added, progress)
+        if (path / _ROBOTS).is_file():
+            _add_robots(dataset, path, limit, added, workers, progress)
+        elif path.is_file() and is_table and modality != "series":
+            more = {"limit": limit} if limit else {}
+            _import_file(dataset, path, dict(columns or {}), added, progress, **more)
         else:
             with tempfile.TemporaryDirectory() as place:
                 if path.is_file() and path.name.lower().endswith(_FOLDERS):
@@ -461,6 +467,49 @@ def _file(key: str, path: Path, about: dict[str, Any], modality: str | None) -> 
     return _File(key, content, dict(about), modality if modality != "series" or is_sheet else None)
 
 
+def _add_robots(
+    dataset: "Dataset",
+    folder: Path,
+    limit: int | None,
+    added: Added,
+    workers: int,
+    progress: bool | None,
+) -> None:
+    """Send the files of a dataset of LeRobot, and let the server make items of its episodes."""
+    about = json.loads((folder / _ROBOTS).read_text("utf-8"))
+    files = {
+        path.relative_to(folder).as_posix(): path
+        for part in ("meta", "data", "videos")
+        for path in sorted((folder / part).rglob("*"))
+        if path.is_file() and not path.name.startswith(".")
+    }
+    if limit and str(about.get("codebase_version")).startswith("v2"):  # a file for each episode
+        numbers = ((re.search(r"episode_(\d+)\.\w+$", name), name) for name in list(files))
+        for number, name in numbers:
+            if number and int(number[1]) >= limit:
+                del files[name]
+    uris: dict[str, str] = {}
+    with (
+        ThreadPoolExecutor(workers) as pool,
+        Progress("Uploading", len(files), show=progress) as bar,
+    ):
+        names = iter(files)
+        while some := list(islice(names, _FILES_AT_ONCE)):
+            wanted = [{"name": name, "size": files[name].stat().st_size} for name in some]
+            where = f"/datasets/{dataset.id}/uploads"
+            targets = dataset.connection.call("POST", where, {"files": wanted}, again=True)
+
+            def send(target: dict[str, Any]) -> None:
+                name = target["name"]
+                dataset.connection.put_file(target["url"], files[name], target["headers"])
+                bar.add()
+
+            list(pool.map(send, targets))
+            uris |= {target["name"]: target["uri"] for target in targets}
+    body = {"source": "lerobot", "name": folder.resolve().name, "files": uris, "limit": limit}
+    _take(added, dataset.start_import(body), progress)
+
+
 def _key_of(path: Path) -> str:
     """Return the path from here, or the whole path when the file is somewhere else."""
     full = path.absolute()
@@ -514,7 +563,8 @@ def _upload(
                 else:
                     file = by_key[key]
                     row = {"key": key, "uri": target["uri"], "metadata": file.metadata}
-                    rows.append(row | ({"modality": file.modality} if file.modality else {}))
+                    row |= {"modality": file.modality} if file.modality else {}
+                    rows.append(row | ({"beside": file.beside} if file.beside else {}))
             if rows:
                 _add_items(dataset, rows, added)
             elif problems and not added.created:
@@ -547,6 +597,7 @@ def _add_rows(
     """Upload the rows that are files, and let the server import all the others as a table."""
     held: list[_File] = []
     held_bytes = 0
+    sent: dict[Path, str] = {}  # videos, which several recordings can share
     with tempfile.TemporaryDirectory() as folder:
         table = Path(folder) / "rows.jsonl"
         while True:
@@ -554,10 +605,15 @@ def _add_rows(
             with table.open("w", encoding="utf-8") as lines:
                 for given in rows:
                     row = dict(given) if isinstance(given, Mapping) else given
-                    file = _file_in(row, columns)
+                    beside = _send_beside(dataset, row, sent)
+                    file = _file_in(
+                        {k: v for k, v in row.items() if k != "beside"} if beside else row, columns
+                    )
                     if file:
                         if isinstance(file.content, Path):
-                            file = _file(file.key, file.content, file.metadata, modality)
+                            kind = "series" if beside else modality
+                            file = _file(file.key, file.content, file.metadata, kind)
+                        file.beside = beside
                         file.metadata |= about
                         held.append(file)
                         held_bytes += len(file.content) if isinstance(file.content, bytes) else 0
@@ -582,6 +638,23 @@ def _add_rows(
                 held = []
             else:
                 return
+
+
+def _send_beside(dataset: "Dataset", row: Any, sent: dict[Path, str]) -> list[dict[str, Any]]:
+    """Send the videos on this computer that lie beside a recording, and put their uris in its row.
+
+    Returns:
+        What lies beside it, or nothing for rows of another kind.
+    """
+    given = row.get("beside") if isinstance(row, dict) else None
+    if not isinstance(given, list) or not all(isinstance(g, dict) and "uri" in g for g in given):
+        return []
+    row["beside"] = [dict(one) for one in given]
+    for one in row["beside"]:
+        path = _content(one["uri"], must_exist=True)
+        if isinstance(path, Path):
+            sent[path] = one["uri"] = sent.get(path) or upload_one(dataset, path)
+    return row["beside"]
 
 
 def _is_address(row: Any) -> bool:

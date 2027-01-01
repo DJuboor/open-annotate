@@ -95,6 +95,8 @@ class ExportItem:
     # each row in milliseconds, unless they are evenly spaced.
     series: dict[str, Any] | None = None
     times: NDArray[np.float64] | None = None
+    # The file itself, for formats that need_file and when it is one that was uploaded.
+    file: bytes | None = None
     # Where the sensor of a drive was at each scan, scans x 4 x 4, when that is known.
     poses: NDArray[np.float64] | None = None
     # Where the slices of a medical image came from.
@@ -186,6 +188,8 @@ class ExportInfo:
     # which fewer people preferred the better one.
     leave_out_if: str | None = None
     min_votes: int = 0
+    # Leave out items where the answer to this question is no.
+    keep_if: str | None = None
 
 
 # --- Writing -----------------------------------------------------------------------------
@@ -557,6 +561,7 @@ class Format:
     reader yields the items of a file, and raises ValueError when it is not in this format.
     holds_everybody is for a format with a place for what each person said about an item.
     needs_times is for a format that writes something for each row of a time series.
+    needs_file is for a format that writes the file of an item again, with labels in it.
     counts_votes is for a format that needs the labels of everybody next to the final ones.
     uses_ids is for a format that calls questions and options by their ids. Then README.txt says
     what these mean, because people never see them.
@@ -578,6 +583,7 @@ class Format:
     counts_votes: bool = False
     holds_turns: bool = False  # and what is about them, in conversations with models
     needs_times: bool = False  # of each row of a time series
+    needs_file: bool = False
     uses_ids: bool = False
     media_path: Callable[[Record], str] = _in_media_folder
     how_to_load: str = ""

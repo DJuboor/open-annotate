@@ -47,6 +47,8 @@ from openannotate_server.tasklist import wrote_and_worked
 
 router = APIRouter(tags=["tasks"])
 Db = Annotated[AsyncSession, Depends(get_db)]
+_MOST_NAMES = 200
+_MOST_OF_NAME = 80  # characters. Longer ones are sentences, as in transcripts
 _FINISHED = (AssignmentState.SUBMITTED, AssignmentState.SKIPPED)
 
 
@@ -971,6 +973,38 @@ async def list_likely(grant: Annotated[Grant[Task], allow(Task, P.MEMBER)], db: 
     schema = (await work.checker_for(db, project)).schema
     found = await likely.likely_in(db, grant.org_id, task, schema)
     return Likely(classes=found.pop("", []), options=found)
+
+
+class WrittenName(Out):
+    """What people called a stretch of time, and in how many items."""
+
+    class_id: str
+    text: str
+    count: int
+
+
+@router.get("/tasks/{task_id}/names")
+async def list_written_names(
+    grant: Annotated[Grant[Task], allow(Task, P.MEMBER)], db: Db
+) -> list[WrittenName]:
+    """List what stretches of time are called in this project, those used in most items first.
+
+    Editors offer them, so that the same step has the same name in every recording.
+    """
+    words = func.btrim(Annotation.data["text"].astext)
+    count = func.count(Annotation.task_id.distinct())
+    found = await db.execute(
+        select(Annotation.class_id, words, count)
+        .where(
+            Annotation.project_id == grant.row.project_id,
+            Annotation.kind == Kind.SEGMENT,
+            func.length(words).between(1, _MOST_OF_NAME),
+        )
+        .group_by(Annotation.class_id, words)
+        .order_by(count.desc(), words)
+        .limit(_MOST_NAMES)
+    )
+    return [WrittenName(class_id=c, text=said, count=n) for c, said, n in found]
 
 
 @router.post("/tasks/{task_id}/claim")
