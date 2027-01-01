@@ -105,7 +105,7 @@ export function wordsOf(message: Message): string {
   return content.map((p) => (typeof p.text === "string" ? p.text : "")).join("\n");
 }
 
-const ROLES: Record<Message["role"], string> = {
+export const ROLES: Record<string, string> = {
   system: "System prompt",
   developer: "Developer instructions",
   user: "User",
@@ -113,7 +113,7 @@ const ROLES: Record<Message["role"], string> = {
   tool: "Tool result",
 };
 /** Who speaks: the name of an agent, a person or a tool, or else the role. */
-export const speakerOf = (message: Message): string => message.name || ROLES[message.role];
+export const speakerOf = (message: Message): string => message.name || ROLES[message.role]!;
 
 /** Everybody with a name, in the order they first speak. Empty when nobody has one. */
 export function namesIn(messages: Message[]): string[] {

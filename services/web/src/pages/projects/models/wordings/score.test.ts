@@ -10,6 +10,7 @@ import {
   sum,
   work,
 } from "./score";
+import { boxOf, FOR_NAMES } from "./spans";
 
 const find = (confidence: number, ...box: Box): Find => ({ confidence, box });
 const marked = (is_crowd: boolean, ...box: Box): Marked => ({ class_id: "car", is_crowd, box });
@@ -60,4 +61,21 @@ it("says how far the number could be off", () => {
   expect(work(sum([good, bad]))).toBe(50);
   expect(low).toBeLessThan(30);
   expect(high).toBeGreaterThan(70);
+});
+
+it("counts names in texts by their words, each message for itself", () => {
+  const name = (confidence: number, start: number, end: number, target?: string) => ({
+    confidence,
+    box: boxOf({ start, end, target }),
+  });
+  const labels = [name(1, 0, 10), name(1, 20, 30), name(1, 0, 10, "messages/1")].map((n) => ({
+    ...{ class_id: "person", is_crowd: false, box: n.box },
+  }));
+  const finds = [name(0.9, 0, 10), name(0.8, 20, 28), name(0.7, 0, 10, "messages/0")];
+  const count = compare(finds, labels, false, FOR_NAMES);
+  // One is right, one has a word too few, and one is in another message.
+  expect(count).toMatchObject({ labels: 3, found: 2, close: 1, wrong: 1, astray: [finds[2]] });
+  expect(count.missed).toEqual([labels[2]!.box]);
+  // Under two wordings, what shares a word is one name.
+  expect(each([name(0.9, 0, 10), name(0.8, 8, 16), name(0.7, 16, 20)], FOR_NAMES)).toHaveLength(2);
 });

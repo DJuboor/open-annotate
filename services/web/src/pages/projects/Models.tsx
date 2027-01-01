@@ -263,7 +263,7 @@ function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTak
         {canTakeWords && (
           <Setting
             title="Words that a model looks for"
-            description="Type names, see what it finds in 50 pictures, and let it run with those that work."
+            description="Type names, see what it finds in 50 items, and let it run with those that work."
           >
             <ButtonLink icon={Type} to={`/projects/${project.id}/models/words`}>
               Try words

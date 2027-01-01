@@ -2,9 +2,10 @@
 import { Link } from "react-router";
 import { api, type Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
-import { count, dateTime, listed, percent } from "@/lib/format";
+import { count, dateTime, listed, percent, plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
 import { Section, Swatch } from "@/ui";
+import { thingOf } from "./results";
 
 type Run = Schemas["RunOut"];
 
@@ -78,7 +79,7 @@ export function Runs({ runs }: { runs: Run[] }) {
                 {state && <p className="text-ink-2">{state}</p>}
                 {run.labels !== null && run.labeled !== null && (
                   <p>
-                    {count(run.labels)} labels in {count(run.labeled)} pictures
+                    {count(run.labels)} labels in {plural(run.labeled, thingOf(project.modality))}
                   </p>
                 )}
                 {run.origin && (

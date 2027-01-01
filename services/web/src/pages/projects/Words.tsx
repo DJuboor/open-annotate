@@ -1,6 +1,6 @@
 /**
- * Trying words for a model that finds things by name: type, see what it finds in some pictures, type
- * again, choose how sure it has to be, and let it run with exactly that.
+ * Trying words for a model that finds things by name: type, see what it finds in some pictures or
+ * texts, type again, choose how sure it has to be, and let it run with exactly that.
  */
 import { ChevronLeft, Play, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -36,7 +36,17 @@ import { type Alone, Classes, COLUMNS, fieldOf, NewClass } from "./models/wordin
 import { changed, useWordings } from "./models/wordings/draft";
 import { Large, Pictures } from "./models/wordings/Pictures";
 import { Runs, useRuns } from "./models/wordings/Runs";
-import { ENOUGH_FINISHED, type Picture, type Results, useResults } from "./models/wordings/results";
+import {
+  ENOUGH_FINISHED,
+  type Picture,
+  type Results,
+  type ToTry,
+  thingOf,
+  useResults,
+} from "./models/wordings/results";
+import { FOR_BOXES } from "./models/wordings/score";
+import { FOR_NAMES } from "./models/wordings/spans";
+import { LargeText, type Text, Texts, textOf } from "./models/wordings/Texts";
 
 type Model = ProjectModels["models"][number];
 
@@ -44,41 +54,49 @@ export default function Words() {
   const project = useProject();
   const allowed = useCanInProject("project.manage");
   const isImage = project.modality === "image";
+  const isText = project.modality === "text" || project.modality === "chat";
+  const thing = thingOf(project.modality);
   const params = { params: { path: { project_id: project.id } } };
-  const enabled = allowed && isImage;
+  const enabled = allowed && (isImage || isText);
   const models = api.useQuery("get", "/projects/{project_id}/models", params, { enabled });
   const pictures = api.useQuery("get", "/projects/{project_id}/words/pictures", params, {
-    enabled,
+    enabled: enabled && isImage,
     staleTime: Number.POSITIVE_INFINITY, // the numbers would jump while somebody tries words
   });
+  const texts = api.useQuery("get", "/projects/{project_id}/words/texts", params, {
+    enabled: enabled && isText,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const shown = useMemo(() => texts.data?.texts.map(textOf) ?? null, [texts.data]);
+  const source = isText ? texts : pictures;
   const { one } = useAddress();
   const able = models.data?.models.filter((m) => m.takes_words) ?? [];
   const model =
     able.find((m) => m.id === one("model")) ?? able.find((m) => m.kind === "http") ?? able[0];
-  const error = models.error ?? pictures.error;
+  const error = models.error ?? source.error;
 
-  if (!allowed || !isImage) {
+  if (!enabled) {
     return (
       <Page title="Words for models">
-        <Empty title={isImage ? "You cannot use models here" : "Words are tried on pictures"}>
-          {isImage
-            ? "Somebody who manages this project decides what models look for."
-            : "This works in projects with pictures."}
+        <Empty title={allowed ? "Words cannot be tried here" : "You cannot use models here"}>
+          {allowed
+            ? "This works in projects with pictures, texts or chats."
+            : "Somebody who manages this project decides what models look for."}
         </Empty>
       </Page>
     );
   }
-  if (error && !(models.data && pictures.data)) {
+  if (error && !(models.data && source.data)) {
     return (
       <Page title="Words for models">
         <LoadError
           error={error}
-          retry={() => void Promise.all([models.refetch(), pictures.refetch()])}
+          retry={() => void Promise.all([models.refetch(), source.refetch()])}
         />
       </Page>
     );
   }
-  if (!models.data || !pictures.data) {
+  if (!models.data || !source.data) {
     return (
       <Page title="Words for models" width="fluid">
         <Waiting>
@@ -90,17 +108,20 @@ export default function Words() {
       </Page>
     );
   }
-  if (!model || !pictures.data.pictures.length) {
+  const items = shown ?? pictures.data?.pictures ?? [];
+  if (!model || !items.length) {
     return (
       <Page title="Words for models">
         {model ? (
           <Empty
-            title="There is no picture yet"
+            title={`There is no ${thing} yet`}
             action={
-              <ButtonLink to={`/projects/${project.id}/settings/general`}>Add pictures</ButtonLink>
+              <ButtonLink to={`/projects/${project.id}/settings/general`}>
+                {`Add ${thing}s`}
+              </ButtonLink>
             }
           >
-            Words are tried on 50 pictures of this project.
+            Words are tried on 50 {thing}s of this project.
           </Empty>
         ) : (
           <Empty
@@ -111,18 +132,40 @@ export default function Words() {
               </ButtonLink>
             }
           >
-            A detector such as the one in the model server of OpenAnnotate looks for whatever you
-            type.
+            The model server of OpenAnnotate has one that looks for whatever you type.
           </Empty>
         )}
       </Page>
     );
   }
-  return <Trying key={model.id} model={model} able={able} pictures={pictures.data.pictures} />;
+  return (
+    <Trying
+      key={model.id}
+      model={model}
+      able={able}
+      items={items}
+      pictures={pictures.data?.pictures ?? null}
+      texts={shown}
+    />
+  );
 }
 
-function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictures: Picture[] }) {
+function Trying({
+  model,
+  able,
+  items,
+  pictures,
+  texts,
+}: {
+  model: Model;
+  able: Model[];
+  /** The pictures or the texts. */
+  items: ToTry[];
+  pictures: Picture[] | null;
+  texts: Text[] | null;
+}) {
   const project = useProject();
+  const thing = thingOf(project.modality);
   const isPhone = useMedia(PHONE);
   const { set } = useAddress();
   const wordings = useWordings(project);
@@ -131,10 +174,18 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
   const mine = wordings.limits[model.id];
   const limits = useMemo(() => ({ ...stored, ...mine }), [stored, mine]);
   const asking = askingOf(project.id, model.id);
-  const ids = useMemo(() => pictures.map((p) => p.task_id), [pictures]);
-  useEffect(() => asking.want(roundsOf(classes), ids), [asking, classes, ids]);
-  useEffect(() => () => asking.want([], []), [asking]);
-  const results = useResults(asking, pictures, classes, limits);
+  const ids = useMemo(() => items.map((p) => p.task_id), [items]);
+  useEffect(
+    () =>
+      asking.want(
+        roundsOf(classes),
+        ids,
+        classes.map((c) => c.id),
+      ),
+    [asking, classes, ids],
+  );
+  useEffect(() => () => asking.want([], [], []), [asking]);
+  const results = useResults(asking, items, classes, limits, texts ? FOR_NAMES : FOR_BOXES);
 
   const [pinned, setPinned] = useState<Alone | null>(null);
   const [pointed, setPointed] = useState<Alone | null>(null);
@@ -148,7 +199,7 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
   ].find(isThere);
   const now = classes.findIndex((c) => c.id === pinned?.id);
 
-  const move = (by: number) => setAt((n) => Math.min(pictures.length - 1, Math.max(0, n + by)));
+  const move = (by: number) => setAt((n) => Math.min(items.length - 1, Math.max(0, n + by)));
   const choose = (n: number) => {
     const next = classes[n];
     if (!next) return;
@@ -168,17 +219,17 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
   const run = useRun(model, wordings, results);
   const group = "Words for models";
   useShortcuts([
-    { keys: ["arrowright", "l"], label: "Next picture", group, repeat: true, run: () => move(1) },
+    { keys: ["arrowright", "l"], label: `Next ${thing}`, group, repeat: true, run: () => move(1) },
     {
       keys: ["arrowleft", "h"],
-      label: "Previous picture",
+      label: `Previous ${thing}`,
       group,
       repeat: true,
       run: () => move(-1),
     },
     {
       keys: "space",
-      label: isLarge ? "All pictures" : "Larger picture",
+      label: isLarge ? `All ${thing}s` : texts ? `The whole ${thing}` : "Larger picture",
       group,
       when: () => document.activeElement?.tagName !== "BUTTON" || isLarge,
       run: () => setLarge(!isLarge),
@@ -226,15 +277,20 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
     { keys: "mod+enter", label: "Run it", group, inFields: true, run: () => run.start() },
     {
       keys: "escape",
-      label: isLarge ? "All pictures" : "Show all classes",
+      label: isLarge ? `All ${thing}s` : "Show all classes",
       group,
       run: () => (isLarge ? setLarge(false) : setPinned(null)),
     },
   ]);
 
-  const shared = { pictures, classes, results, alone: alone ?? null, at };
+  const shared = { classes, results, alone: alone ?? null, at };
+  const large = { onMove: move, onClose: () => setLarge(false) };
+  const open = (n: number) => {
+    setAt(n);
+    setLarge(true);
+  };
   const isFirst = !classes.length;
-  const finished = pictures.filter((p) => p.is_finished).length;
+  const finished = items.filter((p) => p.is_finished).length;
   return (
     <Page title="Words for models" width="fluid">
       <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[25.5rem_minmax(0,1fr)]">
@@ -269,10 +325,15 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
                 <h2 className="mb-3 text-balance font-[660] text-title">
                   What should it look for?
                 </h2>
-                <NewClass wordings={wordings} isFirst field={first} />
+                <NewClass
+                  wordings={wordings}
+                  isFirst
+                  example={texts ? "Person" : "Car"}
+                  field={first}
+                />
                 <p className="mt-3 text-pretty text-body text-ink-2">
                   Type a name and press Enter. You see what the model finds in{" "}
-                  {plural(pictures.length, "picture")}, and can type again.
+                  {plural(items.length, thing)}, and can type again.
                 </p>
               </div>
             ) : (
@@ -280,7 +341,7 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
                 <Standing
                   results={results}
                   finished={finished}
-                  pictures={pictures.length}
+                  items={items.length}
                   hasFailed={asking.failures > 0}
                 />
                 {isPhone && classes.length > 1 && (
@@ -306,33 +367,26 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
                   results={results}
                   wordings={wordings}
                   modelId={model.id}
-                  pictures={pictures.length}
+                  items={items.length}
                   pinned={isPhone ? (alone ?? null) : pinned}
                   onPin={setPinned}
                   onPoint={setPointed}
                   isPhone={isPhone}
                 />
                 <div className="mt-3 pb-3">
-                  <NewClass wordings={wordings} isFirst={false} field={first} />
+                  <NewClass wordings={wordings} isFirst={false} example="" field={first} />
                 </div>
               </>
             )}
           </div>
-          <Progress asking={asking} results={results} pictures={pictures.length} />
+          <Progress asking={asking} results={results} items={items.length} />
           {!isFirst && <Start run={run} />}
         </div>
         <div className="min-w-0">
-          {isLarge ? (
-            <Large {...shared} onMove={move} onClose={() => setLarge(false)} />
-          ) : (
-            <Pictures
-              {...shared}
-              onOpen={(n) => {
-                setAt(n);
-                setLarge(true);
-              }}
-            />
-          )}
+          {texts && isLarge && <LargeText {...shared} {...large} thing={thing} texts={texts} />}
+          {texts && !isLarge && <Texts {...shared} texts={texts} onOpen={open} />}
+          {pictures && isLarge && <Large {...shared} {...large} pictures={pictures} />}
+          {pictures && !isLarge && <Pictures {...shared} pictures={pictures} onOpen={open} />}
           <Runs runs={run.runs} />
         </div>
       </div>
@@ -344,22 +398,24 @@ function Trying({ model, able, pictures }: { model: Model; able: Model[]; pictur
 function Standing({
   results: { canCompare, choosing, reporting, total },
   finished,
-  pictures,
+  items,
   hasFailed,
 }: {
   results: Results;
   finished: number;
-  pictures: number;
+  items: number;
   hasFailed: boolean;
 }) {
+  const thing = thingOf(useProject().modality);
+  const isPicture = thing === "picture";
   if (!canCompare) {
     return (
       <p className="mt-3 text-pretty text-ink-2 text-small">
         {finished
-          ? `People finished only ${finished} of these ${pictures} pictures.`
-          : "Nobody has finished one of these pictures."}{" "}
+          ? `People finished only ${finished} of these ${items} ${thing}s.`
+          : `Nobody has finished one of these ${thing}s.`}{" "}
         So you see what each wording finds, but not which one is better. From {ENOUGH_FINISHED}{" "}
-        finished pictures on, you see that too.
+        finished {thing}s on, you see that too.
       </p>
     );
   }
@@ -377,14 +433,17 @@ function Standing({
       ) : (
         <p className="text-body text-ink-2 leading-8">
           {hasFailed
-            ? "No number yet, because some pictures have no answer"
-            : "Asking the model about the pictures…"}
+            ? `No number yet, because some ${thing}s have no answer`
+            : `Asking the model about the ${thing}s…`}
         </p>
       )}
       <p className="mt-1 text-pretty text-ink-3 text-small">
-        100 is drawing every box. Correcting one counts half, removing one a fifth. People finished{" "}
-        {finished} of these pictures: {choosing} to choose by, and the other {reporting} say how
-        good the choice is. Dashed boxes were missed.
+        100 is {isPicture ? "drawing every box" : "marking every name"}. Correcting one counts half,
+        removing one a fifth. People finished {finished} of these {thing}s: {choosing} to choose by,
+        and the other {reporting} say how good the choice is.{" "}
+        {isPicture
+          ? "Dashed boxes were missed."
+          : "Dashed words were missed, and what is crossed out nobody marked."}
       </p>
     </div>
   );
@@ -403,18 +462,19 @@ const Heads = ({ canCompare }: { canCompare: boolean }) => (
 function Progress({
   asking,
   results,
-  pictures,
+  items,
 }: {
   asking: ReturnType<typeof askingOf>;
   results: Results;
-  pictures: number;
+  items: number;
 }) {
+  const thing = thingOf(useProject().modality);
   if (asking.failures > 0) {
     return (
       <Notice
         tone="bad"
         className="mt-3"
-        title={`${plural(asking.failures, "picture")} got no answer`}
+        title={`${plural(asking.failures, thing)} got no answer`}
         action={
           <Button size="sm" onClick={() => asking.again()}>
             Ask again
@@ -425,18 +485,18 @@ function Progress({
       </Notice>
     );
   }
-  const isDone = results.asked === pictures;
+  const isDone = results.asked === items;
   return (
     <div
       role="progressbar"
-      aria-label="Pictures asked"
+      aria-label={`How many ${thing}s were asked`}
       aria-valuenow={results.asked}
-      aria-valuemax={pictures}
+      aria-valuemax={items}
       className={cn("mt-2 h-1 rounded-full bg-pressed transition-opacity", isDone && "opacity-0")}
     >
       <div
         className="h-full rounded-full bg-accent transition-[width] duration-300"
-        style={{ width: `${(results.asked / pictures) * 100}%` }}
+        style={{ width: `${(results.asked / items) * 100}%` }}
       />
     </div>
   );
@@ -513,6 +573,7 @@ function useRun(model: Model, wordings: ReturnType<typeof useWordings>, results:
 /** One button for the run, and one for those who only want the editor to use the words. */
 function Start({ run }: { run: ReturnType<typeof useRun> }) {
   const project = useProject();
+  const thing = thingOf(project.modality);
   const cancel = api.useMutation("post", "/jobs/{job_id}/cancel", { onError: toastError });
   const { job, last, open } = run;
   return (
@@ -532,8 +593,8 @@ function Start({ run }: { run: ReturnType<typeof useRun> }) {
       )}
       {!job && last?.state === "succeeded" && last.origin && (
         <p className="num text-small">
-          The last run marked {count(last.labels ?? 0)} things in {count(last.labeled ?? 0)}{" "}
-          pictures.{" "}
+          The last run marked {count(last.labels ?? 0)}{" "}
+          {project.modality === "image" ? "things" : "names"} in {plural(last.labeled ?? 0, thing)}.{" "}
           <Link
             to={`/projects/${project.id}/models?${new URLSearchParams({ origin: last.origin, look: "all" })}`}
             className="text-accent-ink hover:underline"
@@ -563,8 +624,8 @@ function Start({ run }: { run: ReturnType<typeof useRun> }) {
           onClick={run.start}
         >
           {open === 0
-            ? "No open picture is left"
-            : `Run it on ${open === undefined ? "all open pictures" : plural(open, "picture")}`}
+            ? `No open ${thing} is left`
+            : `Run it on ${open === undefined ? `all open ${thing}s` : plural(open, thing)}`}
         </Button>
         <Button
           disabled={run.isKept || !!run.what}

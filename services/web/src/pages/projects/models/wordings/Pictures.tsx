@@ -6,42 +6,53 @@ import { count, percent, plural } from "@/lib/format";
 import { IconButton, ItemName } from "@/ui";
 import type { Alone } from "./Classes";
 import type { Wanted } from "./draft";
-import { type Hit, type Picture, type Results, sureEnough } from "./results";
-import { type Box, compare } from "./score";
+import { type Hit, type Picture, type Results, sureEnough, type ToTry } from "./results";
+import { type Box, compare, FOR_BOXES } from "./score";
 
-interface Mark {
+export interface Mark {
   box: Box;
   color: string;
   name: string;
   confidence: number;
+  /** People finished the item and did not mark this. */
+  isWrong: boolean;
 }
-interface Drawn {
+export interface Drawn {
   marks: Mark[];
   /** What people marked and no wording finds. */
-  missed: Box[];
+  missed: Pick<Mark, "box" | "color" | "name">[];
   isAsked: boolean;
 }
 
-/** What to draw in a picture: everything, or what one class or wording finds alone. */
-function drawn(picture: Picture, classes: Wanted[], results: Results, alone: Alone | null): Drawn {
+/** What to draw in an item: everything, or what one class or wording finds alone. */
+export function drawn(
+  item: ToTry,
+  classes: Wanted[],
+  results: Results,
+  alone: Alone | null,
+  rules = FOR_BOXES,
+): Drawn {
   const marks: Mark[] = [];
-  const missed: Box[] = [];
+  const missed: Drawn["missed"] = [];
   let isAsked = true;
   for (const [n, c] of classes.entries()) {
     if (alone && alone.id !== c.id) continue;
-    const seen = results.seen.get(picture.task_id)![n]!;
+    const seen = results.seen.get(item.task_id)![n]!;
     const word = alone?.word ?? null;
     const finds: Hit[] = word === null ? seen.all : (seen.words[word] ?? []);
     const sure = sureEnough(finds, results.classes[n]!.limit);
     isAsked &&= word === null ? seen.isFresh.every(Boolean) : !!seen.isFresh[word];
+    const marked = item.marked.filter((m) => m.class_id === c.id);
+    const judged =
+      item.is_finished && isAsked
+        ? compare(sure, marked, item.unsure.includes(c.id), rules)
+        : { missed: [], astray: [] as Hit[] };
     for (const f of sure) {
       const { text, color } = c.words[f.word]!;
-      marks.push({ box: f.box, color, name: text, confidence: f.confidence });
+      const isWrong = judged.astray.includes(f);
+      marks.push({ box: f.box, color, name: text, confidence: f.confidence, isWrong });
     }
-    if (picture.is_finished && isAsked) {
-      const marked = picture.marked.filter((m) => m.class_id === c.id);
-      missed.push(...compare(sure, marked, false).missed);
-    }
+    missed.push(...judged.missed.map((box) => ({ box, color: c.color, name: c.name })));
   }
   return { marks, missed, isAsked };
 }
@@ -55,7 +66,7 @@ function Marks({ picture, drawn: { marks, missed } }: { picture: Picture; drawn:
       className="absolute inset-0 size-full [&_rect]:[vector-effect:non-scaling-stroke]"
       fill="none"
     >
-      {missed.map(([x, y, width, height]) => (
+      {missed.map(({ box: [x, y, width, height] }) => (
         <g key={`missed ${x} ${y} ${width}`}>
           <rect {...{ x, y, width, height }} stroke="#000" strokeOpacity={0.55} strokeWidth={3.5} />
           <rect
@@ -76,8 +87,8 @@ function Marks({ picture, drawn: { marks, missed } }: { picture: Picture; drawn:
   );
 }
 
-const said = (picture: Picture, { marks, isAsked }: Drawn): string =>
-  `${picture.item_key}: ${isAsked || marks.length ? `${plural(marks.length, "find")}` : "not asked yet"}`;
+export const said = (item: { item_key: string }, { marks, isAsked }: Drawn): string =>
+  `${item.item_key}: ${isAsked || marks.length ? `${plural(marks.length, "find")}` : "not asked yet"}`;
 
 interface Props {
   pictures: Picture[];
@@ -186,33 +197,15 @@ export function Large({
   };
   return (
     <figure>
-      <figcaption className="mb-2.5 flex items-center gap-1 text-small">
-        <IconButton
-          icon={ChevronLeft}
-          label="Previous picture"
-          keys="arrowleft"
-          disabled={at === 0}
-          onClick={() => onMove(-1)}
-        />
-        <IconButton
-          icon={ChevronRight}
-          label="Next picture"
-          keys="arrowright"
-          disabled={at === pictures.length - 1}
-          onClick={() => onMove(1)}
-        />
-        <span className="num ml-1 shrink-0 text-ink-3">
-          {at + 1} of {pictures.length}
-        </span>
-        <span className="ml-3 min-w-0 flex-1 truncate">
-          <ItemName name={picture.item_key} />
-        </span>
-        <span className="num mx-3 shrink-0 text-ink-3 max-sm:hidden">
-          {plural(what.marks.length, "find")}
-          {picture.is_finished && `, ${count(what.missed.length)} missed`}
-        </span>
-        <IconButton icon={Minimize2} label="All pictures" keys="escape" onClick={onClose} />
-      </figcaption>
+      <Bar
+        thing="picture"
+        name={picture.item_key}
+        at={at}
+        of={pictures.length}
+        said={`${plural(what.marks.length, "find")}${picture.is_finished ? `, ${count(what.missed.length)} missed` : ""}`}
+        onMove={onMove}
+        onClose={onClose}
+      />
       <div className="relative mx-auto w-full overflow-hidden rounded-sm" style={fits}>
         <img
           src={picture.url ?? picture.thumb_url ?? undefined}
@@ -235,5 +228,51 @@ export function Large({
         ))}
       </div>
     </figure>
+  );
+}
+
+/** Above one item in the place of the others: which one it is, and the way to the next. */
+export function Bar({
+  thing,
+  name,
+  at,
+  of,
+  said,
+  onMove,
+  onClose,
+}: {
+  thing: string;
+  name: string;
+  at: number;
+  of: number;
+  said: string;
+  onMove: (by: number) => void;
+  onClose: () => void;
+}) {
+  return (
+    <figcaption className="mb-2.5 flex items-center gap-1 text-small">
+      <IconButton
+        icon={ChevronLeft}
+        label={`Previous ${thing}`}
+        keys="arrowleft"
+        disabled={at === 0}
+        onClick={() => onMove(-1)}
+      />
+      <IconButton
+        icon={ChevronRight}
+        label={`Next ${thing}`}
+        keys="arrowright"
+        disabled={at === of - 1}
+        onClick={() => onMove(1)}
+      />
+      <span className="num ml-1 shrink-0 text-ink-3">
+        {at + 1} of {of}
+      </span>
+      <span className="ml-3 min-w-0 flex-1 truncate">
+        <ItemName name={name} />
+      </span>
+      <span className="num mx-3 shrink-0 text-ink-3 max-sm:hidden">{said}</span>
+      <IconButton icon={Minimize2} label={`All ${thing}s`} keys="escape" onClick={onClose} />
+    </figcaption>
   );
 }

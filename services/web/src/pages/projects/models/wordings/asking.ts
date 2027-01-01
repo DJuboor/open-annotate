@@ -1,11 +1,12 @@
 /**
- * Asks a model about one picture after another, and keeps what it found. One wording of each class
+ * Asks a model about one picture or text after another, and keeps what it found. One wording of each class
  * is asked at a time, next to the first ones of the others, as a run does it: what else a model is
  * asked for changes how sure it is.
  */
 import { http } from "@/api/client";
 import { messageOf } from "@/ui";
 import type { Find } from "./score";
+import { boxOf } from "./spans";
 
 /** More would only wait in front of the model. */
 const AT_ONCE = 3;
@@ -30,6 +31,7 @@ export class Asking {
   private inARow = 0;
   private rounds: string[][] = [];
   private pictures: string[] = [];
+  private classIds: string[] = [];
   private listeners = new Set<() => void>();
   /** Counts up with every change, for React. */
   version = 0;
@@ -42,9 +44,13 @@ export class Asking {
     return () => this.listeners.delete(listener);
   };
 
-  /** Asks for what is not known yet of these rounds, and forgets about others. */
-  want(rounds: string[][], pictures: string[]): void {
+  /**
+   * Asks for what is not known yet of these rounds, and forgets about others.
+   * @param classIds The classes that the names of a round stand for.
+   */
+  want(rounds: string[][], pictures: string[], classIds: string[]): void {
     this.rounds = rounds;
+    this.classIds = classIds;
     this.pictures = pictures;
     this.pump();
   }
@@ -104,10 +110,11 @@ export class Asking {
     try {
       const { data } = await http.POST("/tasks/{task_id}/words", {
         params: { path: { task_id: picture } },
-        body: { model_connection_id: this.modelId, words: round },
+        body: { model_connection_id: this.modelId, words: round, class_ids: this.classIds },
       });
       const finds: Find[][] = round.map(() => []);
-      for (const { n, box, confidence } of data!.found) finds[n]?.push({ box, confidence });
+      for (const { n, box, span, confidence } of data!.found)
+        finds[n]?.push({ box: span ? boxOf(span) : box!, confidence });
       const key = keyOf(round);
       const known = this.answers.get(key) ?? new Map<string, Answer>();
       this.answers.set(key, known.set(picture, { finds, unknown: data!.unknown }));

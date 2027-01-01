@@ -8,7 +8,7 @@ import { type Change, MOST, type Wanted } from "./draft";
 import type { ClassNumbers, Results, WordNumbers } from "./results";
 import { work } from "./score";
 
-/** What the pictures show alone: a class, or one wording of it. */
+/** What the items show alone: a class, or one wording of it. */
 export interface Alone {
   id: string;
   word: number | null;
@@ -19,7 +19,7 @@ interface Props {
   results: Results;
   wordings: Change;
   modelId: string;
-  pictures: number;
+  items: number;
   pinned: Alone | null;
   onPin: (alone: Alone | null) => void;
   onPoint: (alone: Alone | null) => void;
@@ -60,7 +60,7 @@ function OneClass({
   neighbors,
   wordings,
   modelId,
-  pictures,
+  items,
   pinned,
   onPin,
   onPoint,
@@ -150,7 +150,7 @@ function OneClass({
                 />
               )}
             </span>
-            <Numbers numbers={numbers.words[n]!} canCompare={canCompare} pictures={pictures} />
+            <Numbers numbers={numbers.words[n]!} canCompare={canCompare} items={items} />
           </li>
         ))}
       </ul>
@@ -175,11 +175,11 @@ function OneClass({
 function Numbers({
   numbers: { count: judged, finds, only, asked, isUnknown, hasFailed },
   canCompare,
-  pictures,
+  items,
 }: {
   numbers: WordNumbers;
   canCompare: boolean;
-  pictures: number;
+  items: number;
 }) {
   if (isUnknown)
     return <span className="col-span-3 text-right text-warn">The model does not know it</span>;
@@ -189,14 +189,14 @@ function Numbers({
         {hasFailed ? "No answer" : "Asking…"}
       </span>
     );
-  const isPart = asked < pictures;
+  const isPart = asked < items;
   const look = cn("num text-right transition-colors", isPart && "text-ink-3");
   if (!canCompare) {
     return (
       <>
         <span className={look}>{count(finds)}</span>
         <span className={look}>{only === null ? "" : count(only)}</span>
-        <span className="num text-right text-ink-3">{isPart && `${asked}/${pictures}`}</span>
+        <span className="num text-right text-ink-3">{isPart && `${asked}/${items}`}</span>
       </>
     );
   }
@@ -213,9 +213,9 @@ function Numbers({
   );
 }
 
-/** How good all wordings of a class are together, in pictures that nobody chose by. */
+/** How good all wordings of a class are together, in items that nobody chose by. */
 function Verdict({
-  numbers: { count: judged, range, pictures },
+  numbers: { count: judged, range, items },
   reporting,
 }: {
   numbers: ClassNumbers;
@@ -225,13 +225,13 @@ function Verdict({
   return (
     <p className={cn(COLUMNS, "num min-h-7 text-ink-3 text-small")}>
       <span className="text-pretty pl-2">
-        {judged && pictures === reporting ? (
+        {judged && items === reporting ? (
           <>
             In the other {reporting}
             {range && `: ${Math.round(range[0])} to ${Math.round(range[1])}`}
           </>
         ) : (
-          pictures > 0 && `In ${pictures} of the other ${reporting}`
+          items > 0 && `In ${items} of the other ${reporting}`
         )}
       </span>
       {judged && (
@@ -307,10 +307,12 @@ function Another({
 export function NewClass({
   wordings,
   isFirst,
+  example,
   field,
 }: {
   wordings: Change;
   isFirst: boolean;
+  example: string;
   field: RefObject<HTMLInputElement | null>;
 }) {
   const [typed, setTyped] = useState("");
@@ -331,7 +333,7 @@ export function NewClass({
           autoFocus={isFirst}
           aria-label="Something else to look for"
           aria-invalid={!!problem || undefined}
-          placeholder={isFirst ? "Car" : "Something else to look for"}
+          placeholder={isFirst ? example : "Something else to look for"}
           maxLength={100}
           autoComplete="off"
           enterKeyHint="search"

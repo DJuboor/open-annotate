@@ -1,6 +1,7 @@
 /**
- * How good wordings are, counted in pictures that people finished: what was found, what is wrong, and
- * the work that is left for people. Everything is counted with boxes.
+ * How good wordings are, counted in items that people finished: what was found, what is wrong, and
+ * the work that is left for people. Everything is counted with boxes, also names in texts: see
+ * spans.ts.
  */
 export type Box = [x: number, y: number, width: number, height: number];
 export interface Find {
@@ -13,11 +14,15 @@ export interface Marked {
   is_crowd: boolean;
 }
 
-/** From this overlap on a find is the thing that somebody marked, and from the second on it stays as it is. */
+/** From this overlap on a find is the thing that somebody marked. */
 const FOUND = 0.5;
-const CLOSE = 0.75;
-/** Of one class, what overlaps more than this is one thing under two wordings, as on the server. */
-const SAME = 0.6;
+export interface Rules {
+  /** From this overlap on it stays as it is. */
+  close: number;
+  /** Of one class, what overlaps more than this is one thing under two wordings, as on the server. */
+  same: number;
+}
+export const FOR_BOXES: Rules = { close: 0.75, same: 0.6 };
 /** Work by the piece: to draw a box is the unit, and the others were measured against it. */
 const CORRECT = 0.5;
 const REMOVE = 0.2;
@@ -34,16 +39,16 @@ export function overlap(a: Box, b: Box, ofFirst = false): number {
 const surestFirst = (a: Find, b: Find): number => b.confidence - a.confidence;
 
 /** The finds of one class in a picture, each thing once: under the wording that was surest. */
-export function each<T extends Find>(finds: T[]): T[] {
+export function each<T extends Find>(finds: T[], { same } = FOR_BOXES): T[] {
   const kept: T[] = [];
   for (const find of finds.toSorted(surestFirst))
-    if (!kept.some((k) => overlap(k.box, find.box) > SAME)) kept.push(find);
+    if (!kept.some((k) => overlap(k.box, find.box) > same)) kept.push(find);
   return kept;
 }
 
 /** Whether none of these finds is the same thing. */
-export const isNew = (find: Find, others: Find[]): boolean =>
-  !others.some((o) => overlap(o.box, find.box) > SAME);
+export const isNew = (find: Find, others: Find[], { same } = FOR_BOXES): boolean =>
+  !others.some((o) => overlap(o.box, find.box) > same);
 
 export interface Count {
   /** What people marked. */
@@ -67,28 +72,34 @@ export const sum = (counts: Count[]): Count =>
   );
 
 /**
- * Compares the finds of one class with what people marked of it in a picture. The surest find
+ * Compares the finds of one class with what people marked of it in an item. The surest find
  * chooses first, and each label is found once. In a crowd that nobody separated nothing is wrong, and
  * neither where people may not have marked everything.
  */
-export function compare(
-  finds: Find[],
+export function compare<T extends Find>(
+  finds: T[],
   marked: Marked[],
   isUnsure: boolean,
-): Count & { missed: Box[] } {
+  { close } = FOR_BOXES,
+): Count & { missed: Box[]; astray: T[] } {
   const free = marked.filter((m) => !m.is_crowd).map((m) => m.box);
   const crowds = marked.filter((m) => m.is_crowd).map((m) => m.box);
   const count = { ...NOTHING, labels: free.length };
-  for (const { box } of finds.toSorted(surestFirst)) {
+  const astray: T[] = [];
+  for (const find of finds.toSorted(surestFirst)) {
+    const { box } = find;
     const overlaps = free.map((f) => overlap(f, box));
     const most = Math.max(0, ...overlaps);
     if (most >= FOUND) {
       free.splice(overlaps.indexOf(most), 1);
       count.found++;
-      if (most >= CLOSE) count.close++;
-    } else if (!isUnsure && !crowds.some((c) => overlap(box, c, true) >= FOUND)) count.wrong++;
+      if (most >= close) count.close++;
+    } else if (!isUnsure && !crowds.some((c) => overlap(box, c, true) >= FOUND)) {
+      count.wrong++;
+      astray.push(find);
+    }
   }
-  return { ...count, missed: free };
+  return { ...count, missed: free, astray };
 }
 
 /** The work that is left, when drawing everything oneself is 100. Null where there is nothing to draw. */
@@ -107,7 +118,7 @@ function dice(): () => number {
   };
 }
 
-/** Between what the work left would be in 95 of 100 other choices of as many pictures. */
+/** Between what the work left would be in 95 of 100 other choices of as many items. */
 export function range(counts: Count[]): [low: number, high: number] | null {
   const roll = dice();
   const draws: number[] = [];
@@ -125,19 +136,21 @@ export const USUAL = 0.3;
 const ENOUGH = 5;
 const LIMITS = Array.from({ length: 17 }, (_, n) => (n + 2) / 20); // 0.1, 0.15 … 0.9
 
-/** The limit with the least work left, given the finds of a class in some pictures and their labels. */
+/** The limit with the least work left, given the finds of a class in some items and their labels. */
 export function propose(
-  pictures: { finds: Find[]; marked: Marked[]; isUnsure: boolean }[],
+  items: { finds: Find[]; marked: Marked[]; isUnsure: boolean }[],
+  rules = FOR_BOXES,
 ): number | null {
   let best: number | null = null;
   let least = Number.POSITIVE_INFINITY;
   for (const limit of LIMITS.toSorted((a, b) => Math.abs(a - USUAL) - Math.abs(b - USUAL))) {
     const count = sum(
-      pictures.map((p) =>
+      items.map((p) =>
         compare(
           p.finds.filter((f) => f.confidence >= limit),
           p.marked,
           p.isUnsure,
+          rules,
         ),
       ),
     );

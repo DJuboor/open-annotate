@@ -1,6 +1,8 @@
-/** What the wordings found, put together for the pictures and for the numbers beside them. */
+/** What the wordings found, put together for the items and for the numbers beside them. */
 import { useMemo, useSyncExternalStore } from "react";
 import type { Schemas } from "@/api/client";
+import type { Modality } from "@/ui";
+import { nounOf } from "../../workflow";
 import { type Asking, roundsOf } from "./asking";
 import type { Wanted } from "./draft";
 import {
@@ -9,7 +11,9 @@ import {
   each,
   type Find,
   isNew,
+  type Marked,
   propose,
+  type Rules,
   range,
   sum,
   USUAL,
@@ -17,10 +21,16 @@ import {
 } from "./score";
 
 export type Picture = Schemas["PictureToTry"];
+/** What an item is called here: picture, text or chat. */
+export const thingOf = (modality: Modality): string =>
+  modality === "image" ? "picture" : nounOf(modality);
+
+/** What words are tried on, and what people marked in it. */
+export type ToTry = Pick<Picture, "task_id" | "is_finished" | "unsure"> & { marked: Marked[] };
 /** A find, and which wording of its class it is from. */
 export type Hit = Find & { word: number };
 
-/** From how many finished pictures on they say which wording is better. */
+/** From how many finished items on they say which wording is better. */
 export const ENOUGH_FINISHED = 10;
 
 interface Seen {
@@ -36,7 +46,7 @@ export interface WordNumbers {
   asked: number;
   isUnknown: boolean;
   hasFailed: boolean;
-  /** In the pictures to choose by, when enough are finished. */
+  /** In the items to choose by, when enough are finished. */
   count: Count | null;
   finds: number;
   /** What no other wording of the class finds. Null when there is no other. */
@@ -46,14 +56,14 @@ export interface ClassNumbers {
   limit: number;
   proposal: number | null;
   words: WordNumbers[];
-  /** In the pictures that nobody chose by. */
+  /** In the items that nobody chose by. */
   count: Count | null;
   range: [number, number] | null;
-  pictures: number;
+  items: number;
 }
 
 export interface Results {
-  seen: Map<string, Seen[]>; // by picture, for each class
+  seen: Map<string, Seen[]>; // by task, for each class
   classes: ClassNumbers[];
   canCompare: boolean;
   choosing: number;
@@ -71,16 +81,17 @@ export function useAsked(asking: Asking): number {
 
 export function useResults(
   asking: Asking,
-  pictures: Picture[],
+  items: ToTry[],
   classes: Wanted[],
   limits: Record<string, number>,
+  rules: Rules,
 ): Results {
   const version = useAsked(asking);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the version stands for the answers
   const seen = useMemo(() => {
     const rounds = roundsOf(classes);
     return new Map(
-      pictures.map((p) => [
+      items.map((p) => [
         p.task_id,
         classes.map((c, n): Seen => {
           const answers = c.words.map((_, w) => asking.found(rounds[w]!, n, p.task_id));
@@ -90,21 +101,21 @@ export function useResults(
           return {
             words,
             isFresh: answers.map((a) => a !== null),
-            all: words.length > 1 ? each(words.flat()) : words.flat(),
+            all: words.length > 1 ? each(words.flat(), rules) : words.flat(),
           };
         }),
       ]),
     );
-  }, [asking, version, pictures, classes]);
+  }, [asking, version, items, classes, rules]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the version also stands for failures
   return useMemo(() => {
-    const finished = pictures.filter((p) => p.is_finished);
+    const finished = items.filter((p) => p.is_finished);
     const canCompare = finished.length >= ENOUGH_FINISHED;
     const [choosing, reporting] = [0, 1].map((half) => finished.filter((_, n) => n % 2 === half));
-    const at = (p: Picture, n: number): Seen => seen.get(p.task_id)![n]!;
-    const isAsked = (p: Picture, n: number): boolean => at(p, n).isFresh.every(Boolean);
-    const of = (p: Picture, c: Wanted) => ({
+    const at = (p: ToTry, n: number): Seen => seen.get(p.task_id)![n]!;
+    const isAsked = (p: ToTry, n: number): boolean => at(p, n).isFresh.every(Boolean);
+    const of = (p: ToTry, c: Wanted) => ({
       marked: p.marked.filter((m) => m.class_id === c.id),
       isUnsure: p.unsure.includes(c.id),
     });
@@ -112,23 +123,27 @@ export function useResults(
     const numbers = classes.map((c, n): ClassNumbers & { counts: Map<string, Count> } => {
       // A wording that somebody just typed moves the limit once it is known everywhere.
       const isKnown = c.words.map((_, w) => choosing!.every((p) => at(p, n).isFresh[w]));
-      const known = (p: Picture) =>
+      const known = (p: ToTry) =>
         each(
           at(p, n)
             .words.flat()
             .filter((f) => isKnown[f.word]),
+          rules,
         );
       const proposal =
         canCompare && isKnown.some(Boolean)
-          ? propose(choosing!.map((p) => ({ ...of(p, c), finds: known(p) })))
+          ? propose(
+              choosing!.map((p) => ({ ...of(p, c), finds: known(p) })),
+              rules,
+            )
           : null;
       const limit = limits[c.id] ?? proposal ?? USUAL;
-      const count = (p: Picture, finds: Hit[]): Count => {
+      const count = (p: ToTry, finds: Hit[]): Count => {
         const { marked, isUnsure } = of(p, c);
-        return compare(sureEnough(finds, limit), marked, isUnsure);
+        return compare(sureEnough(finds, limit), marked, isUnsure, rules);
       };
       const words = c.words.map((_, w): WordNumbers => {
-        const asked = pictures.filter((p) => at(p, n).isFresh[w]);
+        const asked = items.filter((p) => at(p, n).isFresh[w]);
         const judged = choosing!.filter((p) => at(p, n).isFresh[w]);
         const mine = asked.map((p) => sureEnough(at(p, n).words[w]!, limit));
         const others = asked.map((p) =>
@@ -150,7 +165,10 @@ export function useResults(
           finds: mine.reduce((all, finds) => all + finds.length, 0),
           only:
             c.words.length > 1
-              ? mine.reduce((all, f, i) => all + f.filter((x) => isNew(x, others[i]!)).length, 0)
+              ? mine.reduce(
+                  (all, f, i) => all + f.filter((x) => isNew(x, others[i]!, rules)).length,
+                  0,
+                )
               : null,
         };
       });
@@ -158,7 +176,7 @@ export function useResults(
       const counts = new Map(reported.map((p) => [p.task_id, count(p, at(p, n).all)]));
       const list = [...counts.values()];
       return {
-        ...{ limit, proposal, words, counts, pictures: reported.length },
+        ...{ limit, proposal, words, counts, items: reported.length },
         count: canCompare && list.length ? sum(list) : null,
         range: canCompare && list.length ? range(list) : null,
       };
@@ -172,8 +190,8 @@ export function useResults(
       ...{ seen, canCompare, classes: numbers },
       choosing: choosing!.length,
       reporting: reporting!.length,
-      asked: pictures.filter((p) => classes.every((_, n) => isAsked(p, n))).length,
+      asked: items.filter((p) => classes.every((_, n) => isAsked(p, n))).length,
       total: left === null ? null : { work: left, range: range(together) },
     };
-  }, [asking, version, seen, pictures, classes, limits]);
+  }, [asking, version, seen, items, classes, limits, rules]);
 }

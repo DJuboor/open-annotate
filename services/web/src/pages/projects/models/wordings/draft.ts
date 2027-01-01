@@ -29,13 +29,15 @@ interface Draft {
 
 const KEY = "oa-words-";
 const AREAS = ["bbox", "polygon", "mask"];
+const NAMES = ["span"];
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** The classes of a label schema that are found in pictures, with their wordings in colors. */
+/** The classes of a label schema that models find, with their wordings in colors. */
 function fromSchema(project: Project): Wanted[] {
+  const kinds = project.modality === "image" ? AREAS : NAMES;
   const classes = (project.label_schema.classes ?? []).filter((c) =>
-    c.kinds.some((kind) => AREAS.includes(kind)),
+    c.kinds.some((kind) => kinds.includes(kind)),
   );
   const used = classes.map((c) => c.color ?? "");
   return classes.map((c) => {
