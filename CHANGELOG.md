@@ -219,6 +219,21 @@ Versioning](https://semver.org).
   in a new last column.
 - Calipers (<kbd>K</kbd>) measure intervals and heights, and <kbd>Y</kbd> shows an ECG as large as on
   paper. Rhythms and the waves of an ECG have the codes of WFDB, as beats had.
+- **The heartbeats of an ECG are found without a model server**: press <kbd>Shift</kbd>+<kbd>G</kbd> in a
+  recording, or start the **Heartbeat finder** for the whole project. It found 99.9% of the 109,494
+  beats of the MIT-BIH Arrhythmia Database, and 99.8% of its marks are right. Which kind a beat is, you
+  say, and those least like the others come first.
+- **Find one fault in all recordings.** Mark it once and press <kbd>Shift</kbd>+<kbd>K</kbd>: the server
+  looks for the same shape in the other recordings of the project. You see the places, choose how
+  alike they must be, and suggest them, which can be taken back.
+- EDF files lose the name of the patient, the birth date, the hospital and the day when they are
+  uploaded. A dataset can keep the days. Files in a bucket are not changed, and exports with files take
+  the same out.
+- WFDB records in several segments and with several rates are read. Annotations count frames, as the
+  format says, in and out. Choose **Prepare again** for records with several rates that you added
+  before.
+- The documentation shows how to connect YASA for the stages of sleep, and says how often it agreed
+  with a person. The 100,000 beats of a day can be saved and submitted.
 - **Robot episodes come in with their cameras.** Datasets of LeRobot (versions 2.1 and 3) come from the
   Hugging Face Hub by name, as a folder, as a ZIP or from a bucket, with named joints, and go back to
   LeRobot with the subtask of every moment. Episodes that somebody called no good example can stay
@@ -229,6 +244,17 @@ Versioning](https://semver.org).
   and names that were used before are offered under the digits. What is selected can be split at the
   cursor and joined with the next one, in recordings and in videos.
 - New projects take over the instructions of the template that they begin with.
+- **Drives in the layout of nuScenes come in and go out.** A folder, a ZIP or a bucket becomes a drive
+  for each scene, with its sweeps, cameras, calibration, tracks, attributes and visibility. T4 of TIER
+  IV can be read too. Exports open with `nuscenes-devkit`, also for its evaluation, and drives come out
+  as ASAM OpenLABEL as well.
+- **A whole drive at once** (<kbd>Shift</kbd>+<kbd>V</kbd>): all scans added up, so that curbs, poles and
+  lanes become visible. A parked car gets one box that holds for every scan that sees it. Choose
+  **Prepare again** for drives that you added before.
+- Boxes lie on the objects in pictures at speed. A `drive.json` can say when each picture was taken,
+  where the scanner was then, and how the lens bends lines, also for fisheye cameras.
+- In the template for driving, activity and visibility can change along a track. Functions behind
+  `oa.serve` get the time of each scan and the lens of each camera.
 - **Recordings come with who says what, word by word.** The model server writes down 14 languages with
   Cohere Transcribe 2.0, with "uh" and half words, and all others with Whisper. It tells voices apart,
   and hears each channel by itself when people have microphones of their own.
