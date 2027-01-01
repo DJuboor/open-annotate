@@ -53,6 +53,7 @@ next to `compose.yaml`. [`.env.example`](../.env.example) explains them:
 | Send mail | `OA_SMTP_URL` and `OA_MAIL_SENDER` |
 | Use a database of your own | `DATABASE_URL`. Postgres 16 or later with pgvector. An administrator runs `CREATE EXTENSION vector` in that database once. In the password, write `@` as `%40`, `/` as `%2F` and `%` as `%25`. The one in `compose.yaml` then runs unused |
 | Suggest labels with models | `COMPOSE_PROFILES=models` and `OA_MODEL_SERVER=http://models:8090`. For an NVIDIA card, also download `compose.gpu.yaml` from the same place, and set `COMPOSE_FILE=compose.yaml:compose.gpu.yaml`. In a checkout, and on a Mac, [`just up --models`](../docs/models.md#start-the-models) does all of it |
+| Outline organs in CT and MR with a model | `COMPOSE_PROFILES=organs` and `OA_ORGAN_SERVER=http://organs:8090`, and for an NVIDIA card the same as above. In a checkout, and on a Mac, [`just up --organs`](../docs/models.md#organs-before-anybody-opens-the-scan) does all of it |
 
 With files in S3, the key or role needs `s3:ListBucket` on the bucket, and `s3:GetObject`,
 `s3:PutObject`, `s3:DeleteObject` and `s3:AbortMultipartUpload` on what is in it. Browsers send files

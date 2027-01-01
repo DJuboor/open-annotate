@@ -228,6 +228,7 @@ one that is made later, and nobody types an address:
 |---|---|
 | `OA_MODEL_SERVER` | The [model server](models.md#run-the-model-server), such as `http://models:8090` |
 | `OA_MODEL_SERVER_KEY` | Its key, the same as `OA_ML_KEY` there |
+| `OA_ORGAN_SERVER` | The server that [outlines organs](models.md#organs-before-anybody-opens-the-scan), with the same key |
 | `OA_LANGUAGE_MODEL` | A server with the OpenAI chat API that needs no key and has one model, such as `http://language:8000/v1` |
 
 `just up --models`, the Helm chart and Terraform [set them](models.md#start-the-models). The server asks

@@ -25,6 +25,7 @@ stops everything, and `just up --no-models` goes back.
 | You want | Type |
 |---|---|
 | A model as well that answers questions about texts and pictures, and talks | `just up --models --language`. It needs Docker and an NVIDIA card with 24 GB or more, and downloads another 9 GB |
+| Organs outlined in [CT and MR](#medical-images-organs-and-outlines-from-clicks) | `just up --organs`, alone or with `--models` |
 | The models on another machine, such as one with a better card | There, `just models --for http://192.168.1.20:8080`, with the address of OpenAnnotate. It prints three lines for the file `.env` of the machine with OpenAnnotate |
 
 An NVIDIA card needs driver 580 or later, and with Docker the
@@ -54,6 +55,8 @@ in [Terraform](../infrastructure/terraform/README.md).
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
 | Boxes by any class name, speech as text, text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| Organs, bones and vessels in CT and MR, before anybody opens them | [TotalSegmentator](#organs-before-anybody-opens-the-scan) | A graphics card or a Mac. On a processor it takes minutes for each scan |
+| A lesion outlined on all slices from a few clicks | [nnInteractive or SAM-Med3D](#a-lesion-from-a-few-clicks) | You start it yourself, for nnInteractive with an NVIDIA card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
 | Somebody to talk with, to compare models or make examples for training | [Conversations with models](projects.md#conversations-with-models) | A model with the OpenAI chat API, or a function of your own |
 
@@ -657,6 +660,78 @@ more than the last time, it is asked about up to 1,000 open items again.
 An example has the `item` in the same form as the first function gets it, its `labels`, and its
 `answers` by question. Your server keeps what it learned. If it was started anew, switch **learns
 along** off and on, and it gets everything again.
+
+## Medical images: organs, and outlines from clicks
+
+| You want | Use | May you use it for work? | Start it |
+|---|---|---|---|
+| Organs, bones and vessels in every CT or MR | TotalSegmentator | Yes, Apache-2.0. Tasks of it that need another license are left out | `just up --organs` |
+| One lesion on all slices, from clicks | nnInteractive 2.0 | Not for commercial work: its weights are CC BY-NC-SA 4.0 | [By hand](../services/ml/README.md#outlines-in-3d-from-clicks) |
+| The same under an open license | SAM-Med3D turbo | Yes, Apache-2.0. It is weaker, and not for small things | [By hand](../services/ml/README.md#outlines-in-3d-from-clicks) |
+| One slice at a time | [Smart select](#select-with-a-click) | Yes | Nothing, it runs in the browser |
+
+None of them is a medical device. What they make are labels for people to correct.
+
+### Organs before anybody opens the scan
+
+`just up --organs` starts a server around
+[TotalSegmentator](https://github.com/wasserthal/TotalSegmentator) in a container of its own, or on
+a Mac beside Docker, and connects it. It knows 345 names, from the liver and both kidneys to single
+vertebrae, ribs, muscles and teeth.
+
+1. Open **Models** in the project. The model shows what it calls each of your classes: **Left
+   kidney** is *kidney left*, and **Kidneys** is the left and the right one. Correct what is wrong.
+   Classes that it does not know, such as a lesion, stay for people.
+2. Press the button that labels all scans. The run goes on in the background, one scan at a time,
+   and leaves out what somebody works on or has finished.
+3. People open a scan with the outlines already in it and go through the slices. <kbd>Enter</kbd> or
+   the button **All are right** takes them, and a correction on one slice changes that slice only.
+   Slices that the model made are hollow in the bar beside the picture.
+
+The first scan waits for the download of the model, 135 MB, or 1.2 GB for the finer one.
+
+On an Apple M1 Max that was busy with other work, for CTs of the abdomen with 82 and 88 slices of
+512 x 512:
+
+| | Everything it knows | Liver, spleen, kidneys, gallbladder, stomach and pancreas | Memory |
+|---|---|---|---|
+| In steps of 3 mm, the default without an NVIDIA card | 51 and 52 seconds | the same | 7 GB |
+| In steps of 1.5 mm, the default with one | 3.7 and 3.8 minutes | 55 seconds | 7 and 8 GB |
+| 3 mm on the processor only | 2.3 minutes | the same | 20 GB |
+
+`OA_ORGANS_MM=1.5` or `3` in `.env` chooses. We have not measured it on an NVIDIA card. This is how
+much its outlines overlap with those of the people who made the public data set
+[AMOS](https://doi.org/10.5281/zenodo.7262581) (CC BY 4.0), as Dice, where 1 is the same:
+
+| Scan amos_0202 | 3 mm | 1.5 mm |
+|---|---|---|
+| Liver | 0.97 | 0.98 |
+| Spleen | 0.96 | 0.96 |
+| Right, left kidney | 0.94, 0.96 | 0.95, 0.96 |
+| Stomach | 0.94 | 0.95 |
+| Pancreas | 0.92 | 0.92 |
+| Aorta | 0.94 | 0.95 |
+| Esophagus | 0.84 | 0.87 |
+| Gallbladder | 0.75 | 0.90 |
+| Duodenum | 0.77 | 0.77 |
+| Right, left adrenal gland | 0.61, 0.78 | 0.79, 0.82 |
+
+One scan says little about yours: in amos_0013 the esophagus came to 0.28 and 0.44. Let people finish
+a few scans, and **Models** shows how often they agree. Small organs need the finer steps.
+
+### A lesion from a few clicks
+
+With such a model connected, <kbd>W</kbd> in the editor outlines in three dimensions: click into the
+lesion, and its outline appears on all slices. Click where it is wrong, and take it with
+<kbd>Enter</kbd>. [Medical images](labeling/medical-images.md#outline-a-lesion-with-a-few-clicks)
+shows the keys. Without one, <kbd>W</kbd> outlines the slice that you see.
+
+The model keeps the scan open while somebody works on it, so only the first click waits for it to
+look at the scan. On an Apple M1 Max, SAM-Med3D answered the first click after 2 seconds and the next
+ones after half a second. Three clicks into a cyst of 92 ml on a kidney, in a
+[public CT](https://doi.org/10.5281/zenodo.10047263) (CC BY 4.0), overlapped to 0.90 with the label
+that came with it. It sees 9 cm in each direction from the first click. We have not tried it on
+lesions of a few millimeters.
 
 ## Train a model on your labels
 

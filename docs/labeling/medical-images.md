@@ -96,6 +96,30 @@ brighter than what you chose. **Similar values**, <kbd>T</kbd>, takes everything
 hangs together around a click. Pull from the middle of the thing to its edge to keep it from
 running into its neighbor.
 
+## Correct what a model outlined
+
+A [model](../models.md#organs-before-anybody-opens-the-scan) can outline organs before you open the
+scan. Its outlines are dashed, and the slices that it made are hollow in the bar beside the picture.
+Go through them, and choose the brush or the eraser where one is wrong: your correction changes this
+slice and leaves the others. Take one organ, or press **All are right** for all.
+
+Exports say which slices a model made: `computed` is `model` in OpenAnnotate JSON Lines. In DICOM SEG
+an organ is `AUTOMATIC` when nobody touched it, `SEMIAUTOMATIC` when somebody took or corrected it,
+and `MANUAL` when people drew every slice.
+
+## Outline a lesion with a few clicks
+
+Somebody has to connect a [model for it](../models.md#a-lesion-from-a-few-clicks) once. Then:
+
+1. Choose the class, press <kbd>W</kbd> and click into the lesion. Its outline appears on all slices.
+2. Go through the slices. Click on what is missing. Right-click, or hold <kbd>Alt</kbd>, on what does
+   not belong to it. This works in the other two planes as well.
+3. Press <kbd>Enter</kbd> to take it, or <kbd>Esc</kbd> to give it up. <kbd>Backspace</kbd> takes back
+   the last click.
+
+Where a click is not enough, drag a box around the lesion, or hold <kbd>Shift</kbd> and draw along it
+or around it. On a phone, tap, and choose at the bottom whether taps add or take away.
+
 ## Measure
 
 Use a class for lines. Press <kbd>L</kbd> and pull from one end to the other: the length is in
@@ -141,7 +165,7 @@ slice.
 | <kbd>T</kbd> | Similar values |
 | <kbd>U</kbd> | Paint only some values, or all |
 | <kbd>L</kbd> | Line, to measure |
-| <kbd>W</kbd> | Smart select on this slice |
+| <kbd>W</kbd> | Smart select: on all slices with a [model for it](../models.md#a-lesion-from-a-few-clicks), otherwise on this one |
 | <kbd>Enter</kbd> | Start the next label |
 | <kbd>A</kbd> | Follow it through the slices. Again to stop |
 | <kbd>Y</kbd> | Copy it from the nearest slice |

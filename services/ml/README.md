@@ -194,8 +194,50 @@ Then connect `http://localhost:8092` as a model. The example is tested with a sm
 same architecture and random weights, not with the weights of Meta, so we cannot say how good or
 how fast it is.
 
+## Organs in CT and MR
+
+[`organs`](organs) is a server of its own around
+[TotalSegmentator](https://github.com/wasserthal/TotalSegmentator) (Apache-2.0), because it needs
+other packages and several GB of memory for each scan. `just up --organs` starts and connects it. By
+hand, for CUDA with `--extra cuda`:
+
+```bash
+cd services/ml
+uv sync --project organs --no-dev --extra cpu
+OA_ML_ALLOWED_HOSTS=localhost uv run --project organs --no-sync uvicorn organs.server:app --port 8093
+```
+
+It offers the 29 tasks that need no license of their own, by the names of what they find; where two
+find the same, the better one answers. [`organs/tasks.py`](organs/tasks.py) lists them. A scan takes
+one look at the usual organs and one for each special task that the classes need. TotalSegmentator
+tells its makers about each use by default. This server turns that off.
+
+The settings above count here as well, and `OA_ORGANS_MM`: `1.5` looks closer and is the default on an
+NVIDIA card, `3` is the default elsewhere. Models are downloaded at their first use, into
+`totalsegmentator` in the models folder. [Minutes, memory and
+accuracy](../../docs/models.md#organs-before-anybody-opens-the-scan).
+
+## Outlines in 3D from clicks
+
+A model that says `sessions` in `capabilities()` outlines a lesion on all slices while people click. A
+session keeps one scan open: `POST /sessions`, then `/sessions/{id}/marks` with a point, a box, a
+stroke or a lasso, which answers with the slices that changed, `/undo`, `/clear`, and `DELETE`.
+[`openannotate_ml/sessions.py`](openannotate_ml/sessions.py) does all of that around a class with four
+methods. Two examples use it:
+
+| | License of the weights | Needs | Example |
+|---|---|---|---|
+| **nnInteractive 2.0** | CC BY-NC-SA 4.0: not for commercial work | An NVIDIA card with 10 GB | [`examples/nninteractive.py`](examples/nninteractive.py) |
+| **SAM-Med3D turbo** | Apache-2.0 | 402 MB of weights. Runs on a Mac too | [`examples/sam_med3d.py`](examples/sam_med3d.py) |
+
+The first lines of each say what to install and how to start it. Nothing here downloads the weights of
+nnInteractive: read its license, start its own server, and the example passes the clicks on. It was
+written from the published interface of nnInteractive 2.9 and tried with a stand-in for its server,
+not with nnInteractive itself, so we cannot say how good or how fast it is.
+
 ## Work on it
 
 ```bash
+just test-organs    # the server for organs, in its own environment
 just test-ml        # from the top of the repository; needs no models and no internet
 ```
