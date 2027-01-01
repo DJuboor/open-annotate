@@ -928,7 +928,7 @@ def test_who_speaks_has_to_be_said_before_submitting():
     """Given words of somebody unknown, they can be saved, and a task cannot be submitted."""
     checker = _people("agent", "customer")
     [label] = assist.fit(checker, _heard(1), [])
-    asked = SimpleNamespace(id=uuid.uuid4(), **label.model_dump())
+    asked = SimpleNamespace(**label.model_dump() | {"id": uuid.uuid4()})
     assert [p.message for p in checker.missing([asked], None)] == ["Say who speaks here"]
     with pytest.raises(ValueError, match="no class ''"):
         SchemaChecker(LabelSchema.model_validate(CARS)).check(asked)

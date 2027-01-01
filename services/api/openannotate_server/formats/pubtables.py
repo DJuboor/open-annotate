@@ -10,7 +10,7 @@ a picture for each table, and as JSON about the PDFs of the articles, which has 
 """
 
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from itertools import pairwise
 from pathlib import PurePosixPath
 from typing import Any
@@ -64,8 +64,14 @@ class _Writer(CocoWriter):
             for n, name in enumerate(_CLASSES, 1)
         ]
 
-    def add_labels(self, file: CocoFile, item: ExportItem, labels: Sequence[ExportLabel]) -> None:
-        """Write the parts of the tables of the picture that was added last."""
+    def add_labels(
+        self,
+        file: CocoFile,
+        item: ExportItem,
+        labels: Sequence[ExportLabel],
+        order: Mapping[str, int] | None = None,
+    ) -> None:
+        """Write the parts of the tables of the picture that was added last, without an order."""
         for label in labels:
             if label.kind is not Kind.TABLE:
                 leave_out(self._archive, label.kind)
