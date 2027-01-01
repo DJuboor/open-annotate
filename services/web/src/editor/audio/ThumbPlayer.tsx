@@ -3,14 +3,17 @@
  * somebody listens. What is used less is in a menu.
  */
 import {
+  ArrowDownFromLine,
   ArrowLeftToLine,
   ArrowRightToLine,
+  ArrowUpFromLine,
   AudioLines,
   AudioWaveform,
   Captions,
   Ear,
   Ellipsis,
   Forward,
+  Languages,
   Magnet,
   Maximize,
   Merge,
@@ -20,6 +23,7 @@ import {
   SkipForward,
   SlidersHorizontal,
   Split,
+  TextCursorInput,
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
@@ -109,6 +113,7 @@ function More() {
   const spectrum = useTapeState((s) => s.spectrum);
   const snap = useTapeState((s) => s.snap);
   const bandOnly = useTapeState((s) => s.bandOnly);
+  const signs = useTapeState((s) => s.signs > 0);
   const [writing, setWriting] = useState(false);
   const [looking, setLooking] = useState(false);
   const marks = [
@@ -141,6 +146,35 @@ function More() {
       disabled: !one,
       onSelect: () => tape.moveEdge("end"),
     },
+    ...(tape.layers.areUsed
+      ? [
+          "line" as const,
+          {
+            label: "Make its words, or its sounds, from the text",
+            icon: TextCursorInput,
+            disabled: !one,
+            onSelect: () => tape.makeLower(),
+          },
+          {
+            label: "One layer up",
+            icon: ArrowUpFromLine,
+            disabled: !one,
+            onSelect: () => tape.goToLayer(-1),
+          },
+          {
+            label: "One layer down",
+            icon: ArrowDownFromLine,
+            disabled: !one,
+            onSelect: () => tape.goToLayer(1),
+          },
+          {
+            label: "Signs of the IPA",
+            icon: Languages,
+            checked: signs,
+            onSelect: () => tape.set({ signs: signs ? 0 : 1 }),
+          },
+        ]
+      : []),
     "line" as const,
   ];
   return (

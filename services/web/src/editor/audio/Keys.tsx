@@ -3,8 +3,10 @@ import { isMac, type Shortcut, useShortcuts } from "@/lib/shortcuts";
 import { toast } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { digitsOf, useClassRows, useClassTree } from "../panels/classList";
+import { LINES } from "./curves";
 import { usePartKeys } from "./usePartKeys";
 import { useTape, useTapeState } from "./useTape";
+import { LINE } from "./VoiceLines";
 import type { Wave } from "./wave";
 
 const SAME_VOICE = "Say who speaks, for everything of the same voice";
@@ -44,13 +46,17 @@ export function Keys({ wave }: { wave: Wave | null }) {
   // Boxes go by what is seen, as a call can be 3 ms or a minute long.
   const step = () => (tape.onlyBoxes ? (tape.shown.end - tape.shown.start) / 20 : 1000);
   const turn = (pages: number) => tape.scroll(pages * 0.95 * tape.width);
-  const [little, much] = tape.onlyBoxes ? ["a pixel", "ten"] : ["10 ms", "100 ms"];
+  // Between two sounds, 10 ms are much.
+  const isFine = tape.layers.areUsed;
+  const [little, much] = tape.onlyBoxes ? ["a pixel", "ten"] : isFine ? ["1 ms", "10 ms"] : ["10 ms", "100 ms"]; // biome-ignore format: one thought
   const edge = (keys: string, label: string, which: "start" | "end", by: number): Shortcut[] => [
-    ...both(keys, label, marking, () => tape.nudge(which, by), true),
-    ...both(`shift+${keys}`, "", marking, () => tape.nudge(which, by * 10), true).map((s) => ({
-      ...s,
-      label: undefined,
-    })),
+    ...both(keys, label, marking, () => tape.nudge(which, isFine ? by / 10 : by), true),
+    ...both(`shift+${keys}`, "", marking, () => tape.nudge(which, isFine ? by : by * 10), true).map(
+      (s) => ({
+        ...s,
+        label: undefined,
+      }),
+    ),
   ];
 
   useShortcuts([
@@ -113,6 +119,12 @@ export function Keys({ wave }: { wave: Wave | null }) {
       group: "View",
       run: () => tape.toggleSpectrum(),
     },
+    ...LINES.map((line) => ({
+      keys: LINE[line].keys,
+      label: LINE[line].name,
+      group: "View",
+      run: () => tape.toggleLine(line),
+    })),
     {
       keys: "escape",
       run: () => {
@@ -157,6 +169,22 @@ export function Keys({ wave }: { wave: Wave | null }) {
         group: "Finding the way",
         run: () => tape.enter(),
       },
+      ...(tape.layers.areUsed
+        ? ([1, -1] as const).flatMap((step) => {
+            const keys = step > 0 ? "arrowdown" : "arrowup";
+            const run = () => tape.goToLayer(step);
+            return [
+              {
+                keys: `shift+${keys}`,
+                label: `One layer ${step > 0 ? "down" : "up"} (while typing, with Alt and Shift)`,
+                group: "Finding the way",
+                repeat: true,
+                run,
+              },
+              { keys: `alt+shift+${keys}`, inFields: true, repeat: true, run },
+            ];
+          })
+        : []),
       {
         keys: "shift+f",
         label: "Zoom to the selection",
@@ -189,6 +217,16 @@ export function Keys({ wave }: { wave: Wave | null }) {
         run: () => tape.splitAtCursor(),
       },
       ...both("j", "Join with the next segment of its class", marking, () => tape.join()),
+      ...(tape.layers.areUsed
+        ? [
+            ...both("r", "Make its words, or its sounds, from the text", marking, () =>
+              tape.makeLower(),
+            ),
+            ...both("q", "Signs of the IPA", marking, () =>
+              tape.set({ signs: tape.state.signs + 1 }),
+            ),
+          ]
+        : []),
       ...both("shift+a", "Move the start to the playhead", marking, () => tape.moveEdge("start")),
       ...both("shift+d", "Move the end to the playhead", marking, () => tape.moveEdge("end")),
       ...edge("z", `Start ${little} earlier, with Shift ${much}`, "start", -10),

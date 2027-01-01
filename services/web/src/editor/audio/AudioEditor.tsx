@@ -1,5 +1,6 @@
 /** Labels in a recording: who speaks when, what they say, and which sounds there are. */
 import { useContext, useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
 import { clock, plural } from "@/lib/format";
 import { markable } from "@/lib/labels";
 import { Notice } from "@/ui";
@@ -13,12 +14,15 @@ import { Channels } from "./Channels";
 import { Keys } from "./Keys";
 import { TallHandle } from "./LookFields";
 import { mountOverview } from "./overview";
-import { type Area, type SegmentLabel, segmentsIn } from "./segments";
+import { Signs } from "./Signs";
+import { StretchValues } from "./StretchValues";
+import { type Area, type Segment, type SegmentLabel, segmentsIn } from "./segments";
 import { ThumbPlayer } from "./ThumbPlayer";
 import { Transcript } from "./Transcript";
 import { Now, Transport, ViewBar } from "./Transport";
 import { Typed } from "./Typed";
 import { TapeContext, useNewTape, useTape, useTapeState } from "./useTape";
+import { VoiceLines } from "./VoiceLines";
 import { Wave } from "./wave";
 
 export default function AudioEditor() {
@@ -37,7 +41,11 @@ export default function AudioEditor() {
             <Compare />
             <ItemQuestions />
             {!small && <Classes />}
-            <Inspector details={(label) => <Times label={label} />} />
+            <Inspector
+              details={(label) => <Times label={label} />}
+              // With a sentence go its words. Labels that are not segments are not on the tape.
+              onDelete={tape?.layers.areUsed ? () => tape.remove() : undefined}
+            />
             <Relations />
             {small && <Classes />}
           </div>
@@ -52,6 +60,7 @@ export default function AudioEditor() {
 function Work() {
   const tape = useTape();
   const small = useSmall();
+  const hasSigns = useTapeState((s) => s.signs > 0);
   const box = useRef<HTMLDivElement>(null);
   const waveHost = useRef<HTMLDivElement>(null);
   const overviewHost = useRef<HTMLDivElement>(null);
@@ -83,11 +92,23 @@ function Work() {
             className="relative touch-none select-none outline-none"
           />
           <Channels />
+          <VoiceLines />
         </div>
       </div>
       <TallHandle />
       {small && tape.isMarked ? <Now /> : <Transport />}
-      {tape.isMarked && <Transcript />}
+      {/* Always as high: with every new row, the wave would move away under the pointer. */}
+      {tape.isMarked && (
+        <div
+          className={cn(
+            "flex h-2/5 min-h-54 flex-col max-md:min-h-38",
+            hasSigns && "h-[45%] max-md:h-3/5",
+          )}
+        >
+          <Transcript />
+          {tape.layers.areUsed && <Signs />}
+        </div>
+      )}
       <Keys wave={wave} />
     </div>
   );
@@ -138,6 +159,14 @@ function Times({ label }: { label: Label }) {
   const { start_ms, end_ms } = label.data;
   if (label.data.low_hz != null) return <BoxFields label={label} />;
   const { duration_ms } = session.state.workspace.item;
+  const own = tape?.segments.find((s) => s.id === label.id);
+  if (own && !tape!.parts && (tape!.layers.has(label.class_id) || tape!.isMoment(label.class_id)))
+    return (
+      <>
+        <EdgeFields segment={own} />
+        <StretchValues segment={own} />
+      </>
+    );
   const segment =
     !session.state.readOnly && needsSpeaker(label)
       ? tape?.segments.find((s) => s.id === label.id)
@@ -155,12 +184,43 @@ function Times({ label }: { label: Label }) {
           for {plural(tape.ofSameVoice(segment).length, "segment")} of {tape.nameOf(segment)}.
         </p>
       )}
+      {tape && own && !tape.parts && <StretchValues segment={own} />}
     </>
   );
 }
 
 /** To the microsecond, without the rest that a division leaves, such as 3.4948449999999999. */
 const inSeconds = (ms: number): number => Number((ms / 1000).toFixed(6));
+
+/** When a stretch begins and ends, or when a moment is. Only this one changes. */
+function EdgeFields({ segment }: { segment: Segment }) {
+  const tape = useTape();
+  const readOnly = useEditor((s) => s.readOnly);
+  const { start, end } = segment;
+  const field = (name: string, value: number, change: (ms: number) => Partial<Area>) => (
+    <Typed
+      label={name}
+      value={inSeconds(value)}
+      disabled={readOnly}
+      onChange={(typed) =>
+        typed !== null &&
+        tape.setTimes(segment, { start, end, ...change(typed * 1000) }, undefined, true)
+      }
+    />
+  );
+  if (tape.isMoment(segment.label.class_id))
+    return field("At, s", start, (ms) => ({ start: ms, end: ms }));
+  return (
+    <div className="grid grid-cols-3 gap-x-3">
+      {field("Starts, s", start, (ms) => ({ start: ms }))}
+      {field("Ends, s", end, (ms) => ({ end: ms }))}
+      <div className="space-y-1.5">
+        <p className="font-[560] text-small">Length</p>
+        <p className="num text-small leading-8">{Math.round(end - start).toLocaleString()} ms</p>
+      </div>
+    </div>
+  );
+}
 
 function BoxFields({ label }: { label: SegmentLabel }) {
   const tape = useTape();

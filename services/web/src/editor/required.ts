@@ -223,11 +223,14 @@ export function stillAsked(
         .map((target) => key(q.id, target)),
     ),
   );
-  const kept = new Map(
-    [...labels].filter(([, l]) => l.kind !== "answer" || asked.has(key(l.class_id, l.data.target))),
+  const gone = [...labels.values()].filter(
+    (l) => l.kind === "answer" && !asked.has(key(l.class_id, l.data.target)),
   );
+  if (!gone.length) return labels;
+  const kept = new Map(labels);
+  for (const { id } of gone) kept.delete(id);
   // Without one answer, a question that depended on it does not apply either.
-  return kept.size === labels.size ? labels : stillAsked(schema, content, kept);
+  return stillAsked(schema, content, kept);
 }
 
 export function missing(

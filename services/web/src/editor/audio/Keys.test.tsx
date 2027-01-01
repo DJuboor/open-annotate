@@ -11,6 +11,7 @@ import { Relations } from "../panels/Relations";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
 import { Keys } from "./Keys";
+import { Layers } from "./layers";
 import type { Tape } from "./tape";
 import { TapeContext } from "./useTape";
 
@@ -41,7 +42,8 @@ function show(recording: object) {
   );
   const session = new EditorSession(task.workspace());
   const store = createStore(() => ({ channels: ["left", "right"] }));
-  const some = { isMarked: true, numbered: new Map(), classes: [], store };
+  const layers = new Layers([]);
+  const some = { isMarked: true, numbered: new Map(), classes: [], store, layers };
   const tape = { ...some, ...recording } as unknown as Tape;
   const shown: { help: string[] } = { help: [] };
   const Help = () => {

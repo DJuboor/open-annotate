@@ -36,7 +36,22 @@ export function Transcript() {
   }, [tape]);
   const scroller = useRef<HTMLDivElement>(null);
   const scrolled = useRef(0);
-  const segments = segmentsOf(labels);
+  const all = segmentsOf(labels);
+  const { layers } = tape;
+  const places = layers.areUsed ? layers.places(all) : undefined;
+  // Words stand in the row of their sentence. What lies in no sentence has a row of its own.
+  const segments = useMemo(() => {
+    if (!places) return all;
+    const lost = new Set(places.outside);
+    return all.filter((s) => !layers.depthOf(s.label.class_id) || lost.has(s));
+  }, [layers, all, places]);
+  const lost = useMemo(() => new Set(places?.outside), [places]);
+  /** The row in which a segment stands. */
+  const rowOf = (id: string | null | undefined) => {
+    let found = places && id ? all.find((s) => s.id === id) : undefined;
+    for (let s = found; s; s = places!.above(s)) found = s;
+    return found?.id ?? id;
+  };
 
   const lines = useMemo(() => {
     const pieces = peaks === "loading" ? [] : tape.unlabeled;
@@ -68,11 +83,16 @@ export function Transcript() {
     id ? lines.findIndex((l) => "segment" in l && l.segment.id === id) : -1;
   const last = [...selected].at(-1);
   const kept = useRef(-1);
-  kept.current = indexOf(last);
+  const lastRow = rowOf(last);
+  kept.current = indexOf(lastRow);
   const virtual = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scroller.current,
-    estimateSize: (i) => (small ? ("gap" in lines[i]! ? 48 : 92) : "gap" in lines[i]! ? 32 : 40),
+    estimateSize: (i) => {
+      if ("gap" in lines[i]!) return small ? 48 : 32;
+      if (places) return small ? 260 : 170; // with its words, and what is below them
+      return small ? 92 : 40;
+    },
     overscan: 6,
     getItemKey: (i) => {
       const line = lines[i]!;
@@ -92,25 +112,37 @@ export function Transcript() {
     // The keyboard of a phone covers the lower half, so what is written stands at the top.
     const align = small && focus ? "start" : "auto";
     if (kept.current >= 0) virtual.scrollToIndex(kept.current, { align });
-  }, [last, focus]);
+  }, [lastRow, focus]);
+  const hasSigns = useTapeState((s) => s.signs > 0);
+  // A word can be below the edge although the row of its sentence is in sight.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the signs take room from the rows
+  useEffect(() => {
+    if (!places || !last) return;
+    const frame = requestAnimationFrame(() =>
+      scroller.current
+        ?.querySelector(`[data-cell="${last}"]`)
+        ?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [places, last, hasSigns]);
+  const soundingRow = rowOf(sounding);
   // Follow the playhead, but never away from where somebody types or reads.
   // biome-ignore lint/correctness/useExhaustiveDependencies: only another segment scrolls
   useEffect(() => {
-    const at = indexOf(sounding);
+    const at = indexOf(soundingRow);
     const busy =
       scroller.current?.contains(document.activeElement) &&
       document.activeElement instanceof HTMLTextAreaElement;
     if (at < 0 || busy || !tape.player.playing) return;
     if (performance.now() - scrolled.current < HANDS_OFF) return;
     virtual.scrollToIndex(at, { align: "auto" });
-  }, [sounding]);
+  }, [soundingRow]);
 
   return (
     <div
       ref={scroller}
       style={{ "--names": `${names}px` } as CSSProperties}
-      // Always as high: with every new row, the wave would move away under the pointer.
-      className="h-2/5 min-h-54 overflow-y-auto pt-1 pb-6 max-md:min-h-38"
+      className="min-h-0 flex-1 overflow-y-auto pt-1 pb-6"
       onWheel={() => {
         scrolled.current = performance.now();
       }}
@@ -158,7 +190,7 @@ export function Transcript() {
                 <Row
                   segment={line.segment}
                   selected={selected.has(line.segment.id)}
-                  sounding={sounding === line.segment.id}
+                  sounding={soundingRow === line.segment.id}
                   wrong={wrong.has(line.segment.id)}
                   off={hidden.has(line.segment.label.class_id)}
                   written={
@@ -169,6 +201,8 @@ export function Transcript() {
                   caret={focus?.id === line.segment.id ? focus : null}
                   readOnly={readOnly}
                   theirs={theirs}
+                  places={places}
+                  isLost={lost.has(line.segment)}
                 />
               )}
             </li>

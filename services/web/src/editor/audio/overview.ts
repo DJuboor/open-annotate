@@ -44,7 +44,7 @@ export function mountOverview(host: HTMLElement, tape: Tape): () => void {
     outline.fill(ctx, 0, width, height / 2, height / 2 - 3, ratio);
     const colors = new Map(tape.classes.map((c) => [c.id, c.color]));
     for (const { start, end, label } of segments) {
-      if (hidden.has(label.class_id)) continue;
+      if (hidden.has(label.class_id) || tape.layers.depthOf(label.class_id)) continue;
       ctx.fillStyle = colors.get(label.class_id) ?? cssColor("ink-4");
       outline.fill(ctx, start * scale, end * scale, height / 2, height / 2 - 3, ratio);
     }

@@ -52,7 +52,7 @@ export function spokenAt(placed: readonly Placed[], now: number): Placed | undef
 }
 
 /** A text in the pieces that get a time: between spaces, or words where there are none. */
-function pieces(text: string): string[] {
+export function pieces(text: string): string[] {
   return (text.match(/\S+/g) ?? []).flatMap((part) => {
     if (!NO_SPACES.test(part)) return part;
     const found: string[] = [];
@@ -116,8 +116,47 @@ export function wordsFor(
   return words.length ? words : null;
 }
 
+/** What stands around a word and is not written in it, but a tag such as [laughter] is one. */
+const AROUND = /^[\p{Ps}\p{Pi}\p{Pf}"¡¿]+|[.,!?;:…。、！？\p{Pe}\p{Pi}\p{Pf}"]+$/gu;
+/** The words of a sentence, as each of them gets a stretch of its own. */
+export const wordsIn = (text: string): string[] =>
+  pieces(text)
+    .map((word) => (/^\[.*\]$/.test(word) ? word : word.replace(AROUND, "")))
+    .filter(Boolean);
+
+/** Signs of the IPA that say more about the sound before them, and those about the next one. */
+const AFTER = /^[\p{Lm}\p{Sk}\p{M}]+$/u;
+const BEFORE = /^[ˈˌ]$/;
+const TIE = /[\u0361\u035c]$/;
+/** The sounds of a word: letters with all that belongs to them, such as tʰ, aː and t͡ʃ. */
+export function soundsIn(text: string): string[] {
+  const found: string[] = [];
+  let next = "";
+  for (const { segment: letter } of new Intl.Segmenter(undefined, {
+    granularity: "grapheme",
+  }).segment(text.normalize("NFC"))) {
+    if (BEFORE.test(letter)) next += letter;
+    else if (found.length && (AFTER.test(letter) || TIE.test(found.at(-1)!)))
+      found[found.length - 1] += letter;
+    else if (/[\p{L}\p{N}\p{S}ʔ|ǃ]/u.test(letter)) {
+      found.push(next + letter);
+      next = "";
+    }
+  }
+  return found;
+}
+
+/** The parts of a word as linguists write them: wui-ri=la is wui, -ri and =la. */
+export const partsIn = (text: string): string[] =>
+  wordsIn(text).flatMap((word) => word.split(/(?<=[^-=~])(?=[-=~][^-=~])/));
+
 /** Times for pieces of text in place of some words. What both have keeps its time. */
-function match(old: readonly Word[], now: readonly string[], from: number, to: number): Word[] {
+export function match(
+  old: readonly Word[],
+  now: readonly string[],
+  from: number,
+  to: number,
+): Word[] {
   const pairs = common(
     old.map((w) => w.text),
     now,
@@ -139,6 +178,25 @@ function match(old: readonly Word[], now: readonly string[], from: number, to: n
     }
     if (old[a]) found.push(old[a]);
     [i, k] = [a + 1, b + 1];
+  }
+  return found;
+}
+
+/** Gives words that came between two others, where there was no time left, a part of one beside them. */
+export function withRoom(words: readonly Word[], least: number): Word[] {
+  const isShort = (w: Word | undefined) => !!w && w.end_ms - w.start_ms < least;
+  const found = [...words];
+  for (let i = 0; i < found.length; i++) {
+    if (!isShort(found[i])) continue;
+    let end = i + 1;
+    while (isShort(found[end])) end++;
+    const from = i ? i - 1 : i;
+    if (!i && end < found.length) end++;
+    const { start_ms } = found[from]!;
+    const shared = spread(found.slice(from, end).map((w) => w.text), start_ms, found[end - 1]!.end_ms); // biome-ignore format: one thought
+    for (const [k, { start_ms, end_ms }] of shared.entries())
+      found[from + k] = { ...found[from + k]!, start_ms, end_ms };
+    i = end - 1;
   }
   return found;
 }

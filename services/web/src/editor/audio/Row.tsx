@@ -1,21 +1,19 @@
 import { Play, Plus, Sparkles, TriangleAlert } from "lucide-react";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { clock, percent } from "@/lib/format";
 import { secondText } from "@/lib/labels";
-import { isMac } from "@/lib/shortcuts";
-import { IconButton, Kbd, Menu, Swatch, TextButton, Tooltip } from "@/ui";
+import { IconButton, Menu, Swatch, TextButton, Tooltip } from "@/ui";
 import { useClasses, useSession } from "../context";
 import { useSmall } from "../Frame";
 import { useClassRows } from "../panels/classList";
 import { isSuggestion } from "../types";
-import { isFromRight } from "./draw";
-import { lengthOf, piecesOf, type Segment } from "./segments";
+import { Interlinear } from "./Interlinear";
+import type { Places } from "./layers";
+import { lengthOf, type Segment } from "./segments";
+import { Area, type Caret } from "./TextArea";
 import { useTape } from "./useTape";
-import { isUnsure, type Placed, placedIn, spokenAt } from "./words";
-
-/** Where in a text the focus goes; until is set when a word is chosen, to type over it. */
-type Caret = { caret: number; until?: number };
+import { placedIn } from "./words";
 
 /** Where a name is too long it loses its middle, because names in a list differ at the end. */
 export function Name({ className, children }: { className?: string; children: string }) {
@@ -38,6 +36,8 @@ export const Row = memo(function Row({
   caret,
   readOnly,
   theirs,
+  places,
+  isLost,
 }: {
   segment: Segment;
   selected: boolean;
@@ -51,6 +51,10 @@ export const Row = memo(function Row({
   readOnly: boolean;
   /** The segments of the person somebody compares with. */
   theirs?: Segment[];
+  /** What lies in it, when classes lie in each other. */
+  places?: Places;
+  /** It lies in nothing, although it should. */
+  isLost?: boolean;
 }) {
   const tape = useTape();
   const session = useSession();
@@ -94,7 +98,7 @@ export const Row = memo(function Row({
       data-row={id}
       onPointerEnter={() => session.hover(id)}
       className={cn(
-        "group mx-2 flex items-start gap-3 rounded-md px-2 py-1 transition-colors duration-150",
+        "group group/row mx-2 flex items-start gap-3 rounded-md px-2 py-1 transition-colors duration-150",
         small && "flex-wrap gap-x-1 gap-y-0 pb-2",
         selected && "bg-accent-soft",
       )}
@@ -104,7 +108,7 @@ export const Row = memo(function Row({
           type="button"
           onClick={(event) => {
             pick(event);
-            tape.player.play(segment);
+            tape.hear(segment);
           }}
           aria-label={`Play from ${clock(start)}`}
           className={cn(
@@ -143,6 +147,13 @@ export const Row = memo(function Row({
               className="block h-8 w-full"
             />
           )
+        )}
+        {places && <Interlinear upper={segment} places={places} readOnly={readOnly} />}
+        {isLost && (
+          <p className="px-1.5 pb-1 text-bad text-caption">
+            It lies in no {tape.layers.above(label.class_id)?.name}. Move its edges, or those of the{" "}
+            {tape.layers.above(label.class_id)?.name}
+          </p>
         )}
         {theirs && <Theirs segment={segment} theirs={theirs} readOnly={readOnly} />}
       </div>
@@ -219,29 +230,39 @@ function Texts({
   const tape = useTape();
   const session = useSession();
   const classes = useClasses();
-  const second = useRef<HTMLTextAreaElement>(null);
+  const all = useRef<HTMLDivElement>(null);
   const correcting = useRef(false);
   useLayoutEffect(() => {
     if (caret?.until !== undefined) correcting.current = true;
   }, [caret]);
   const { id, label } = segment;
-  const printed = secondText(classes.get(label.class_id)?.attributes);
+  const attributes = classes.get(label.class_id)?.attributes;
+  const printed = secondText(attributes);
+  const isLayered = tape.layers.has(label.class_id);
+  // A sentence can have a translation into several languages.
+  const more = isLayered
+    ? (attributes ?? []).filter((a) => a.type === "text")
+    : printed
+      ? [printed]
+      : [];
 
   const enter = (area: HTMLTextAreaElement) => {
     if (correcting.current) tape.resume(segment, area.selectionEnd);
-    else if (printed && area !== second.current) {
-      second.current?.focus();
-    } else tape.finish();
+    else {
+      const fields = [...all.current!.querySelectorAll<HTMLTextAreaElement>("textarea")];
+      const next = fields[fields.indexOf(area) + 1];
+      if (next) next.focus();
+      else tape.finish();
+    }
   };
-  const write = (text: string) =>
+  const write = (field: string, text: string) =>
     session.update(
       id,
-      { attributes: { ...label.attributes, [printed!.id]: text } },
-      `written:${id}`,
+      { attributes: { ...label.attributes, [field]: text } },
+      `written:${id}:${field}`,
     );
-  const said = label.attributes[printed?.id ?? ""];
   return (
-    <>
+    <div ref={all}>
       <Area
         segment={segment}
         value={segment.text}
@@ -258,247 +279,29 @@ function Texts({
         }}
         onEnter={enter}
       />
-      {printed && (said || !readOnly) && (
-        <Area
-          ref={second}
-          segment={segment}
-          value={typeof said === "string" ? said : ""}
-          readOnly={readOnly}
-          faint
-          small
-          label={`${printed.name}, at ${clock(segment.start)}`}
-          placeholder={printed.name}
-          onChange={write}
-          // Most of it is the same, so only what differs has to be typed.
-          onFocus={() => !readOnly && !said && segment.text && write(segment.text)}
-          onEnter={enter}
-        />
-      )}
-    </>
-  );
-}
-
-const TEXT =
-  "whitespace-pre-wrap break-words px-1.5 py-1 text-reading leading-6 [overflow-wrap:anywhere] pointer-coarse:py-1.5";
-
-const NO_WORDS: readonly Placed[] = [];
-
-/** A text that is always open to be typed in, as high as its lines. */
-function Area({
-  ref,
-  segment,
-  value,
-  words = NO_WORDS,
-  sounding = false,
-  caret,
-  readOnly,
-  faint,
-  small,
-  label,
-  placeholder,
-  onChange,
-  onFocus,
-  onBlur,
-  onEnter,
-}: {
-  ref?: React.RefObject<HTMLTextAreaElement | null>;
-  segment: Segment;
-  value: string;
-  /** When its words are said, to show which one is heard and which a model was unsure of. */
-  words?: readonly Placed[];
-  sounding?: boolean;
-  caret?: Caret | null;
-  readOnly: boolean;
-  faint: boolean;
-  small?: boolean;
-  label: string;
-  placeholder: string;
-  onChange: (text: string) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
-  onEnter: (area: HTMLTextAreaElement) => void;
-}) {
-  const tape = useTape();
-  const session = useSession();
-  const own = useRef<HTMLTextAreaElement>(null);
-  const field = ref ?? own;
-  const [typed, setTyped] = useState<{ tag: string; at: number } | null>(null);
-  const [mark, setMark] = useState(0);
-  const offered = typed
-    ? tape.tags.filter(
-        (t) => typed.tag === "[" || t.toLowerCase().startsWith(typed.tag.toLowerCase()),
-      )
-    : [];
-  useLayoutEffect(() => {
-    if (!caret || !field.current) return;
-    field.current.focus({ preventScroll: true });
-    field.current.setSelectionRange(caret.caret, caret.until ?? caret.caret);
-  }, [caret, field]);
-
-  const copy = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!sounding || !words.length) return;
-    let shown: Element | null = null;
-    const show = (next: Element | null) => {
-      if (next === shown) return;
-      shown?.removeAttribute("data-heard");
-      next?.setAttribute("data-heard", "");
-      shown = next;
-    };
-    const forget = tape.onFrame((now) => {
-      const heard = tape.player.playing ? spokenAt(words, now) : undefined;
-      show(heard ? (copy.current?.querySelector(`[data-word="${heard.index}"]`) ?? null) : null);
-    });
-    return () => {
-      forget();
-      show(null);
-    };
-  }, [tape, sounding, words]);
-
-  /** What is typed after "[" or "(", when the project has tags that begin like that. */
-  const look = (area: HTMLTextAreaElement) => {
-    const at = area.selectionEnd;
-    const tag = /[[(][^\])]*$/.exec(area.value.slice(0, at))?.[0];
-    setTyped(tag && !readOnly ? { tag, at: at - tag.length } : null);
-    setMark(0);
-  };
-  const insert = (tag: string) => {
-    const area = field.current!;
-    const { at, tag: begun } = typed!;
-    area.focus();
-    area.setSelectionRange(at, at + begun.length);
-    // Typed by the browser, so that its own way to take things back knows it.
-    document.execCommand("insertText", false, tag);
-    setTyped(null);
-  };
-
-  const keys = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const area = event.currentTarget;
-    const { selectionStart: start, selectionEnd: end } = area;
-    const plain = !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey;
-    const undo = (isMac ? event.metaKey : event.ctrlKey) && event.key.toLowerCase() === "z";
-    const across = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (plain && offered.length && (event.key === "Enter" || event.key === "Tab"))
-      insert(offered[mark]!);
-    else if (plain && offered.length && event.key === "Escape") setTyped(null);
-    else if (plain && offered.length > 1 && across)
-      setMark((mark + across + offered.length) % offered.length);
-    else if (plain && event.key === "Enter") onEnter(area);
-    else if (plain && event.key === "Escape") {
-      area.blur();
-      session.select([]);
-    } else if (plain && across && caret?.until && start === caret.caret && end === caret.until)
-      // The word that was heard is chosen, and it was the one before or after.
-      tape.otherWord(
-        segment,
-        { start, end },
-        area.matches(":dir(rtl)") ? (-across as 1 | -1) : (across as 1 | -1),
-      );
-    else if (plain && event.key === "ArrowUp" && start === end && !start) tape.go(-1);
-    else if (plain && event.key === "ArrowDown" && start === end && end === area.value.length)
-      tape.go(1);
-    else if (undo && event.shiftKey) session.redo();
-    else if (undo) session.undo();
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-
-  return (
-    // The invisible copy gives the field the height of its text, and marks words in it.
-    <div className="relative rounded-sm hover:bg-hover has-[textarea:focus]:bg-surface has-[textarea:focus]:ring-[1.5px] has-[textarea:focus]:ring-accent">
-      <div
-        ref={copy}
-        aria-hidden
-        dir={isFromRight(value) ? "rtl" : "auto"}
-        className={cn(TEXT, "min-h-8 text-transparent", small && "text-body leading-5.5")}
-      >
-        {piecesOf(value, tape.tags, words).map(({ text, at, isUnknown, word }) =>
-          isUnknown || word ? (
-            <span
-              key={at}
-              data-unknown-tag={isUnknown ? text : undefined}
-              data-word={word?.index}
-              data-unsure={(word && isUnsure(word.word)) || undefined}
-              className={cn(
-                "rounded-xs data-heard:bg-accent-soft data-heard:shadow-[0_0_0_2px_var(--accent-soft)]",
-                "data-unsure:underline data-unsure:decoration-[1.5px] data-unsure:decoration-dotted data-unsure:decoration-warn data-unsure:underline-offset-4",
-                isUnknown &&
-                  "underline decoration-[1.5px] decoration-need decoration-wavy underline-offset-3",
-              )}
-            >
-              {text}
-            </span>
-          ) : (
-            text
-          ),
-        )}{" "}
-      </div>
-      <textarea
-        ref={field}
-        rows={1}
-        dir={isFromRight(value) ? "rtl" : "auto"}
-        data-segment={segment.id}
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        readOnly={readOnly}
-        onClick={(event) => {
-          const { selectionStart: start, selectionEnd: end } = event.currentTarget;
-          // A click on a word goes there. One that selects text, or comes while it plays, does not.
-          if (start === end && !tape.player.playing) tape.goToWord(words, start);
-        }}
-        onChange={(event) => {
-          onChange(event.target.value);
-          if (tape.tags.length) look(event.target);
-        }}
-        onFocus={() => {
-          onFocus?.();
-          if (session.state.selected.size !== 1 || !session.state.selected.has(segment.id))
-            session.select([segment.id]);
-          const { now, playing } = tape.player;
-          if (!playing && (now < segment.start || now >= segment.end)) tape.seek(segment.start);
-        }}
-        onBlur={() => {
-          setTyped(null);
-          onBlur?.();
-        }}
-        onKeyDown={keys}
-        className={cn(
-          TEXT,
-          "absolute inset-0 size-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-ink-4",
-          faint && "text-ink-2",
-          small && "text-body leading-5.5",
-        )}
-      />
-      {offered.length > 0 && (
-        <div
-          role="listbox"
-          aria-label="Tags of this project"
-          className="absolute top-full left-0 z-20 mt-1 flex max-w-full flex-wrap gap-1 rounded-md bg-raised p-1 shadow-pop"
-        >
-          {offered.map((tag, i) => (
-            <button
-              key={tag}
-              type="button"
-              role="option"
-              aria-selected={i === mark}
-              tabIndex={-1}
-              // The text keeps the focus.
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => insert(tag)}
-              className="flex h-8 items-center gap-1.5 rounded-sm px-2.5 font-[540] text-small hover:bg-hover aria-selected:bg-accent-soft aria-selected:text-accent-ink pointer-coarse:h-11"
-            >
-              {tag}
-              {i === mark && (
-                <span className="pointer-coarse:hidden">
-                  <Kbd keys="enter" />
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      {more.map((attribute) => {
+        const said = label.attributes[attribute.id];
+        if (!said && readOnly) return null;
+        return (
+          <Area
+            key={attribute.id}
+            segment={segment}
+            field={attribute.id}
+            value={typeof said === "string" ? said : ""}
+            readOnly={readOnly}
+            faint
+            small
+            label={`${attribute.name}, at ${clock(segment.start)}`}
+            placeholder={attribute.name}
+            onChange={(text) => write(attribute.id, text)}
+            // Most of it is the same, so only what differs has to be typed.
+            onFocus={() =>
+              !readOnly && !isLayered && !said && segment.text && write(attribute.id, segment.text)
+            }
+            onEnter={enter}
+          />
+        );
+      })}
     </div>
   );
 }

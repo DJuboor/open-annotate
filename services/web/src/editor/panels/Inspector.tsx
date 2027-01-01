@@ -139,6 +139,7 @@ export function Inspector({
   actions,
   keys,
   onRight,
+  onDelete,
   rightKeys = "enter",
   belowList = false,
 }: {
@@ -160,6 +161,8 @@ export function Inspector({
   keys?: "alt";
   /** Says that the selected suggestions are right, where nothing beside the label does. */
   onRight?: () => void;
+  /** Deletes them, where something else goes with them. */
+  onDelete?: () => void;
   /** Its key, or null where that does something else. */
   rightKeys?: string | null;
 }) {
@@ -199,12 +202,12 @@ export function Inspector({
             label="Delete"
             keys="delete"
             size="xs"
-            onClick={() => session.remove(chosen.map((l) => l.id))}
+            onClick={onDelete ?? (() => session.remove(chosen.map((l) => l.id)))}
           />
         )
       }
     >
-      <div className="max-h-[36vh] space-y-3 overflow-y-auto px-4 pb-4 max-md:max-h-none">
+      <div className="max-h-[46vh] space-y-3 overflow-y-auto px-4 pb-4 max-md:max-h-none">
         {isOld && (
           <p className="flex gap-2 text-bad">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />

@@ -1,11 +1,15 @@
 /** The buttons between the waveform and the transcript, and those in the top bar. */
 import {
+  ArrowDownFromLine,
   ArrowLeftToLine,
   ArrowRightToLine,
+  ArrowUpFromLine,
   AudioLines,
   AudioWaveform,
   Captions,
+  CirclePlay,
   Ear,
+  Languages,
   Magnet,
   Maximize,
   Merge,
@@ -17,6 +21,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Split,
+  TextCursorInput,
 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
@@ -112,10 +117,57 @@ export function Transport() {
               onClick={() => tape.labelHere()}
             />
           )}
+          {tape.layers.areUsed && <LayerButtons some={some} />}
         </>
       )}
       {tape.isMarked && <Unlabeled />}
     </div>
+  );
+}
+
+/** For classes that lie in each other: from a sentence to its words and to their sounds. */
+function LayerButtons({ some }: { some: boolean }) {
+  const tape = useTape();
+  const signs = useTapeState((s) => s.signs > 0);
+  return (
+    <>
+      <Divider vertical />
+      <IconButton
+        icon={CirclePlay}
+        label="Play this one"
+        keys="k"
+        disabled={!some}
+        onClick={() => tape.playSelected()}
+      />
+      <IconButton
+        icon={ArrowUpFromLine}
+        label="One layer up"
+        keys="shift+arrowup"
+        disabled={!some}
+        onClick={() => tape.goToLayer(-1)}
+      />
+      <IconButton
+        icon={ArrowDownFromLine}
+        label="One layer down"
+        keys="shift+arrowdown"
+        disabled={!some}
+        onClick={() => tape.goToLayer(1)}
+      />
+      <IconButton
+        icon={TextCursorInput}
+        label="Make its words, or its sounds, from the text"
+        keys="r"
+        disabled={!some}
+        onClick={() => tape.makeLower()}
+      />
+      <IconButton
+        icon={Languages}
+        label="Signs of the IPA"
+        keys="q"
+        pressed={signs}
+        onClick={() => tape.set({ signs: signs ? 0 : 1 })}
+      />
+    </>
   );
 }
 

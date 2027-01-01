@@ -9,6 +9,8 @@ export interface Sound {
   readonly rate: number;
   /** Each channel by itself, when somebody needs them and they are at hand. */
   readonly channels: readonly Sound[];
+  /** The highest value there is, where all of the sound is at hand. */
+  readonly loudest?: number;
   /**
    * Pieces of the sound, one after the other, silent before its beginning and after its end.
    *
@@ -93,6 +95,12 @@ export class Samples implements Sound {
   async read(start: number, length: number, count = 1, every = 0) {
     return piecesOf(start, length, count, every, (from, to) => this.values.subarray(from, to));
   }
+
+  get loudest(): number {
+    this.most ??= this.values.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+    return this.most;
+  }
+  private most?: number;
 
   /** Lets the loud parts fill the height, by 256 times at most, as the stored waveform does. */
   private get gain(): number {

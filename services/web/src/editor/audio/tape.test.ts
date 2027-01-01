@@ -190,3 +190,114 @@ it("keeps the time of words while somebody types, divides them, and joins them a
   tape.join();
   expect(timed()).toEqual([["a 1000", "red 1300", "car 2100"]]);
 });
+
+/** Sentences, their words, the sounds that fill a word, and tones that are moments. */
+const LANGUAGE = {
+  classes: [
+    { id: "sentence", name: "Sentence", color: "#0072B2", kinds: ["segment"] },
+    { id: "word", name: "Word", color: "#E69F00", kinds: ["segment"], within: "sentence" },
+    {
+      id: "sound",
+      name: "Sound",
+      color: "#009E73",
+      kinds: ["segment"],
+      within: "word",
+      fills: true,
+    },
+    {
+      id: "tone",
+      name: "Tone",
+      color: "#D55E00",
+      kinds: ["segment"],
+      within: "word",
+      moments: true,
+    },
+  ],
+};
+const sentence = (data: object) =>
+  ({
+    ...{ id: "s", class_id: "sentence", kind: "segment", attributes: {}, source: "human" },
+    data: { start_ms: 1000, end_ms: 3000, ...data },
+  }) as unknown as Label;
+const timesOf = (tape: Tape, classId: string) =>
+  tape.segments
+    .filter((s) => s.label.class_id === classId)
+    .map((s) => `${s.text} ${s.start}-${s.end}`);
+
+it("makes words from a sentence at the times of a model, and sounds from a word, each as long", async () => {
+  const words = [
+    { start_ms: 1000, end_ms: 1400, text: "red" },
+    { start_ms: 1600, end_ms: 2900, text: "car" },
+  ];
+  const { session, tape } = await open([sentence({ text: "Red car.", words })], LANGUAGE);
+  session.select(["s"]);
+  tape.makeLower();
+  expect(timesOf(tape, "word")).toEqual(["Red 1000-1400", "car 1600-2900"]);
+  expect(tape.selected[0]!.text).toBe("Red");
+  tape.makeLower();
+  expect(timesOf(tape, "sound")).toEqual(["R 1000-1133", "e 1133-1267", "d 1267-1400"]);
+  // A word more in the sentence leaves the others where they are.
+  tape.setText(tape.segments.find((s) => s.id === "s")!, "Red old car.");
+  session.select(["s"]);
+  tape.makeLower();
+  expect(timesOf(tape, "word")).toHaveLength(3);
+  expect(timesOf(tape, "word")[0]).toBe("Red 1000-1400");
+  expect(timesOf(tape, "sound")).toHaveLength(3);
+  // Where there is no time between two words, a new one shares that of the one before it.
+  tape.setText(tape.segments.find((s) => s.id === "s")!, "Red old big car.");
+  session.select(["s"]);
+  tape.makeLower();
+  expect(timesOf(tape, "word")).toEqual([
+    ...["Red 1000-1400", "old 1400-1500", "big 1500-1600", "car 1600-2900"],
+  ]);
+});
+
+it("moves the edges of a word with those of its sounds, divides and deletes them together", async () => {
+  const { session, tape } = await open([sentence({ text: "no go" })], LANGUAGE);
+  session.select(["s"]);
+  tape.makeLower();
+  expect(timesOf(tape, "word")).toEqual(["no 1000-2000", "go 2000-3000"]);
+  tape.makeLower();
+  tape.goToLayer(-1); // from the first sound to its word
+  tape.nudge("end", 1);
+  expect(timesOf(tape, "word")).toEqual(["no 1000-2001", "go 2001-3000"]);
+  expect(timesOf(tape, "sound")).toEqual(["n 1000-1500", "o 1500-2001"]);
+  session.select(["s"]);
+  tape.player.seek(2100);
+  tape.split(); // where a word ends, and not in one
+  expect(timesOf(tape, "sentence")).toEqual(["no 1000-2001", "go 2001-3000"]);
+  session.select(["s"]);
+  tape.remove();
+  expect(tape.segments.map((s) => s.text)).toEqual(["go", "go"]);
+});
+
+it("marks a moment where the playhead is", async () => {
+  const { session, tape } = await open([], LANGUAGE);
+  session.pickClass("tone");
+  tape.player.seek(1234);
+  tape.labelHere();
+  tape.labelHere(); // once more is the same one
+  expect(timesOf(tape, "tone")).toEqual([" 1234-1234"]);
+  expect(tape.state.focus?.id).toBe(tape.segments[0]!.id);
+});
+
+it("goes on to give words equal shares where all have them, and takes along what lies in them", async () => {
+  const at = (id: string, class_id: string, start_ms: number, end_ms: number) =>
+    ({
+      ...{ id, class_id, kind: "segment", attributes: {}, source: "model" },
+      data: { start_ms, end_ms, text: id },
+    }) as unknown as Label;
+  const given = [
+    sentence({ text: "anja me" }),
+    ...[at("anja", "word", 1000, 2000), at("me", "word", 2000, 3000)],
+    ...[at("m", "sound", 2000, 2500), at("e", "sound", 2500, 3000)],
+  ];
+  const { session, tape } = await open(given, LANGUAGE);
+  tape.setText(tape.segments.find((s) => s.id === "s")!, "anja bo ho me");
+  session.select(["s"]);
+  tape.makeLower();
+  expect(timesOf(tape, "word")).toEqual([
+    ...["anja 1000-1500", "bo 1500-2000", "ho 2000-2500", "me 2500-3000"],
+  ]);
+  expect(timesOf(tape, "sound")).toEqual(["m 2500-2750", "e 2750-3000"]);
+});
