@@ -3,6 +3,7 @@
 - [Round trips](#round-trips): do labels come out as they went in?
 - [Load test](#load-test): what happens when hundreds of people label at the same time?
 - [Maps](#maps): how long does it take to arrange a million items?
+- [Models](#models): how much does a model server do in an hour, and how long does a click wait meanwhile?
 
 ## Round trips
 
@@ -105,3 +106,42 @@ are still close to it on the map. It needs no database. In `services/api`:
 ```bash
 uv run python ../../bench/map.py 10000 100000 1000000
 ```
+
+## Models
+
+`models.py` asks the [model server](../services/ml/README.md) as a run over a project does. Every three
+seconds it also clicks on an object in a picture that the server has not seen, as somebody who labels
+meanwhile. It needs `ffmpeg`, and no database. Start the model server, and then, in this folder:
+
+```bash
+uv run --project ../services/api python models.py --pictures 1000 --speech 60 --pages 200 --json result.json
+```
+
+- It uses the pictures, voices and invoices that come with the product, again and again. `--folder`
+  takes your own pictures.
+- `--server` and `--key` are for a model server elsewhere. It fetches the files from this machine, so
+  give `--host` the address at which it reaches it, and name that in `OA_ML_ALLOWED_HOSTS` there.
+- `--no-clicks` shows what the machine does when nobody labels.
+
+### Results
+
+On a laptop (Apple M1 Max, 32 GB) with LLMDet tiny, SAM 2.1 tiny, Whisper small and PP-OCR, in January
+2027:
+
+| | In an hour | Half of the clicks wait | The longest | Memory |
+|---|---:|---:|---:|---:|
+| Pictures, boxes of 8 classes | 7,011 | 1.0 s | 1.7 s | 8.5 GB |
+| Pictures, outlines of 8 classes | 3,169 | 0.4 s | 1.1 s | 9.8 GB |
+| Minutes of speech | 633 | 1.2 s | 5.4 s | 5.2 GB |
+| Pages of a PDF | 793 | 0.5 s | 3.2 s | 5.2 GB |
+
+200 pictures each, a recording of an hour, and a document of 200 pages. The last two were measured while
+the laptop was very busy with other work, so it does more when it is not. Pictures had 10 objects on
+average. The memory is what the GPU held at the end.
+
+A click in a picture that the server has not seen takes two computations. When it runs boxes, each waits
+for one picture of the run, which takes half a second there.
+
+We have no numbers of NVIDIA cards yet. If you have one, send us your `result.json` and the name of the
+card in an [issue](https://github.com/DJuboor/open-annotate/issues). It has the numbers, the names of the
+models and the version of your system, and nothing about your files.
