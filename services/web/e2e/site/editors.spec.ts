@@ -19,7 +19,7 @@ async function openItem(page: Page): Promise<string> {
 }
 
 /** What the list of the project says about an item, in the panel beside it. */
-async function detailsOf(page: Page, item: string): Promise<Locator> {
+async function detailsOf(page: Page, item: string | RegExp): Promise<Locator> {
   await page.getByRole("link", { name: "Explore" }).first().click();
   await page.getByRole("radio", { name: "List" }).click();
   await page.getByText(item).first().click();
@@ -126,12 +126,8 @@ test("somebody chooses the channels of ECGs for everybody, and finds them in the
 
   await page.getByRole("button", { name: "Submit" }).click();
   await page.getByRole("link", { name: /tasks? of Heartbeats/ }).click();
-  await page
-    .locator("main")
-    .getByRole("link", { name: /^ecg-/ })
-    .filter({ hasNotText: item })
-    .first()
-    .click();
+  const other = await detailsOf(page, new RegExp(`^ecg-(?!${item.match(/\d+/)})`));
+  await other.getByRole("link", { name: /^(Review|Look at the labels)$/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: item })).toBeHidden();
   await expect(channels.getByText("MLII")).toBeVisible();
   await expect(channels.getByText("V1")).toBeHidden();

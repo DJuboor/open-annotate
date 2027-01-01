@@ -52,10 +52,8 @@ test("somebody sees what a model finds for each class, and that other words need
 }) => {
   await openProject(page, "Street and harbor", "Models");
   await page.getByRole("link", { name: "Words and limits" }).click();
-  await expect(page.getByRole("progressbar", { name: "Pictures asked" })).toHaveAttribute(
-    "aria-valuenow",
-    "10",
-  );
+  const asked = page.getByRole("progressbar", { name: "How many pictures were asked" });
+  await expect(asked).toHaveAttribute("aria-valuenow", "10");
   await page.getByRole("textbox", { name: "Another wording for “Car”" }).fill("taxi");
   await page.keyboard.press("Enter");
   await expect(refusal(page)).toBeVisible();
