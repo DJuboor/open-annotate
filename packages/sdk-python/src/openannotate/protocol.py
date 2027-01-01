@@ -25,6 +25,10 @@ capability, with an id and its own classes.
 When the connection has a key, it is sent as "Authorization: Bearer <key>". Errors are any
 status of 400 and above with {"detail": "..."}, which is shown to the person who asked.
 
+In a run over a project nobody clicks, so it asks only for what needs no prompt: detect, classify,
+transcribe and ocr. In a video it asks detect about one frame after the other (prompt.frame), and
+OpenAnnotate links what was found into tracks.
+
 This file needs only pydantic, so model servers copy it. services/ml/tests checks that its copy
 is the same.
 """
@@ -51,6 +55,13 @@ class Capability(BaseModel):
     license: str | None = None
     id: str | None = Field(None, description="Of a model that was trained here, to ask for it")
     classes: list["ClassHint"] = Field([], description="All it knows; empty when it knows any")
+    at_once: int | None = Field(
+        None,
+        ge=1,
+        le=64,
+        description="How many requests of a run it wants at the same time. null leaves it open: "
+        "then it gets 8, and 2 when they are about recordings or documents",
+    )
 
 
 class Capabilities(BaseModel):
@@ -129,6 +140,9 @@ class PredictRequest(BaseModel):
     classes: list[ClassHint] = []
     min_confidence: float = Field(0.3, ge=0, le=1)
     model: str | None = Field(None, description="The id of a capability, when it has one")
+    is_run: bool = Field(
+        False, description="Part of a run over many items, so whoever clicks meanwhile goes first"
+    )
 
 
 class PredictedLabel(BaseModel):
