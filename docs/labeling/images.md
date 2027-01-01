@@ -28,6 +28,12 @@ Shapes can go beyond the edge of the picture if the class allows it. A right cli
 more, such as turning a mask into an outline, or choosing among labels that lie on top of each
 other.
 
+## Let it find everything first
+
+**Find everything** (<kbd>Shift</kbd>+<kbd>G</kbd>) puts boxes around the everyday things that your
+classes name. <kbd>Enter</kbd> says that one is right, <kbd>Backspace</kbd> removes it, and both go to
+the next. See [what it is good at](../models.md#find-everything-with-the-built-in-finder).
+
 ## Mark one, get the others
 
 When a picture is full of the same thing, mark one and press <kbd>Shift</kbd>+<kbd>J</kbd>, or click
@@ -88,8 +94,8 @@ same browser, the picture is where you left it.
   of more than 100 megapixels when you submit, you are asked once.
 - **Sizes**: on a picture that says where it is, labels are measured in meters and hectares, and the
   corner below shows the degrees at the pointer. On a slide they are millimeters and micrometers.
-- **Models**: Smart select works at every zoom. **Ask a model** sends only what is on the screen, and
-  says so.
+- **Models**: Smart select works at every zoom. **Find everything** and **Ask another model** look
+  only at what is on the screen.
 
 ## Keys
 

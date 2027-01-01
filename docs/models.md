@@ -16,12 +16,76 @@ or remove it. A suggestion never counts as a finished label by itself. The one e
 | Boxes and outlines like those your people drew | [A model trained on your labels](#train-a-model-on-your-labels) | 20 finished pictures, better a few hundred, and the [model server](#run-the-model-server) |
 | Answers to questions, and how sure they are | A decision model | A key of a provider, or your own machine |
 | Answers, marked words, boxes in pictures | A model with the OpenAI chat API | A key, or Ollama or vLLM on your own machine |
+| Everyday things in a picture, or followed through a video | [The built-in finder](#find-everything-with-the-built-in-finder) | Nothing, it runs on the server |
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
-| Search by meaning | The built-in model | Nothing, it runs on the server |
-| Boxes by class name, speech as text, text in pictures, tracks, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
+| Boxes by any class name, speech as text, text in pictures, an object of any kind followed, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
 | Somebody to talk with, to compare models or make examples for training | [Conversations with models](projects.md#conversations-with-models) | A model with the OpenAI chat API, or a function of your own |
+
+## What is built in
+
+These models come with OpenAnnotate and need no key, no graphics card and no other server. What runs
+on the server sends nothing anywhere.
+
+| It does | With | Size | Runs |
+|---|---|---|---|
+| [Finds and follows everyday things](#find-everything-with-the-built-in-finder) | D-FINE small (Apache-2.0) | 11 MB | On the server |
+| [Outlines what you click on](#select-with-a-click) | EdgeTAM (Apache-2.0) | 15 MB | In the browser |
+| [Finds the rest](#find-the-rest) of what you marked | Grounding DINO tiny (Apache-2.0) | 151 MB | In the browser, with a graphics card |
+| Says which pictures are similar, and finds them by words | CLIP (MIT) | 153 MB | On the server |
+| The same for texts | MiniLM (Apache-2.0) | 23 MB | On the server |
+| Says which recordings sound similar | CLAP (Apache-2.0) | 162 MB | On the server |
+| Says which voices are similar | ReDimNet2 (MIT) | 19 MB | On the server |
+| Reads what is said, to put recordings about the same thing together | Whisper base (Apache-2.0) | 78 MB | On the server |
+
+The last three make the [maps](data.md#explore-a-dataset) of recordings. Whisper takes about 5.5
+seconds of a processor for a minute of speech. In short recordings it got 5 of 100 words wrong in
+English, 12 in Spanish and 22 in German. That is enough to sort recordings. For text that people
+correct, connect the [model server](#run-the-model-server). Maps of time series come from a
+calculation and need no model.
+
+They are 610 MB together. The container image has them. `pip install` downloads them at the first
+start, and a server that runs from a checkout gets them with:
+
+```console
+openannotate-server fetch-models
+```
+
+## Find everything with the built-in finder
+
+In a picture or a video, click **Find everything** or **Find and follow everything**
+(<kbd>Shift</kbd> <kbd>G</kbd>). A picture is answered at once. A video of ten seconds took 6 to 9
+seconds on a laptop, and a minute in Full HD 42. You can label meanwhile.
+
+Then check what it found. <kbd>Enter</kbd> says that the selected one is right,
+<kbd>Backspace</kbd> removes it, and both go to the next one. **All are right** keeps the others
+together. What you labeled before is not suggested again.
+
+It knows 365 everyday things, such as people, cars, buses, boats, dogs, chairs, cups and traffic
+signs. It understands the names of your classes in about 15 languages, also wide ones such as
+"Vehicle". Below the button you see which of your classes it looks for and which it does not know. It
+makes boxes, and is missing where no class takes them.
+
+What to expect, measured on eight videos that were kept apart for it. Of 100 objects:
+
+| | |
+|---|---|
+| Followed well from beginning to end | 29 |
+| Followed, but in several pieces | 8 |
+| Followed for a part of the time | 27 |
+| Left for you to draw | 35 |
+
+With them came 27 suggestions to remove. It is good at people and vehicles in plain view. It is weak
+at things smaller than 6% of the height of the picture, in crowds, and with dancers, whom it mixes
+up. For things of your own trade, [train a model](#train-a-model-on-your-labels).
+
+**For all videos or pictures of a project**, open **Models**, choose **Built-in finder** and click
+**Try it on …**. It is tried on a few first, like [any other model](#get-suggestions).
+
+It leaves about half of the processors of the server to others. While it looked through a video on a
+machine with 10 processors, the server took about 800 MB more memory, however long the video was.
 
 ## Let the project learn while people label
 
@@ -99,8 +163,9 @@ What each kind cannot do:
 ## Get suggestions
 
 **For one item:** in the editor, click **Ask a model** (<kbd>Shift</kbd> <kbd>G</kbd>), choose the
-model, and click **Ask**. Only models that can make a label of this project are there: one that only
-finds boxes is missing where every class takes outlines.
+model, and click **Ask**. Where the [built-in finder](#find-everything-with-the-built-in-finder) has
+that key, the button beside it is **Ask another model**. Only models that can make a label of this
+project are there: one that only finds boxes is missing where every class takes outlines.
 
 **For many items:** in the project, open **Models** and follow [First
 pass](#first-pass-let-a-model-finish-what-it-is-sure-of), or use code:
@@ -138,13 +203,8 @@ Before the first click the model looks at the picture. On an Apple M1 Max that t
 use the graphics card. While you label one picture, it looks at the next. A click takes up to 0.2
 seconds on both.
 
-If the tool is missing, the model is not installed, as in a server that runs from a checkout. Run
-this on the server; it downloads 340 MB: 15 for this tool, 150 for **Find the rest**, and the others
-for finding items by meaning:
-
-```console
-openannotate-server fetch-models
-```
+If the tool is missing, the model is not installed, as in a server that runs from a checkout. Get it
+[with one command](#what-is-built-in).
 
 ## Find the rest
 
@@ -462,10 +522,10 @@ It comes with OpenAnnotate and has open models for pictures, video, sound and do
 
 | It does | With |
 |---|---|
-| Outlines from a click or box, objects followed through a video | SAM 2.1 |
-| Boxes from the names of your classes | MM Grounding DINO |
+| Outlines from a click or box, one object of any kind followed through a video | SAM 2.1 |
+| Boxes from any names of classes, also those that the built-in finder does not know | MM Grounding DINO |
 | [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
-| Speech as text | Whisper |
+| Speech as text, for people to correct | Whisper |
 | Text in pictures and PDF pages | PP-OCR |
 | Search by meaning | SigLIP 2 |
 

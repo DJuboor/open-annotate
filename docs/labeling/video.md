@@ -5,6 +5,11 @@ keyframes the position is calculated.
 
 ![A street crossing in the video editor. One person is selected, and the timeline below has a row with keyframes for every person and vehicle.](../images/label-video.webp)
 
+**Begin with Find and follow everything** (<kbd>Shift</kbd>+<kbd>G</kbd>). It makes tracks of the
+everyday things that your classes name. <kbd>Enter</kbd> says that a track is right,
+<kbd>Backspace</kbd> removes it, and both go to the next. See [what it is good
+at](../models.md#find-everything-with-the-built-in-finder). What it missed you label yourself:
+
 1. Press a digit and draw the object in the first frame where you see it.
 2. Press <kbd>Shift</kbd>+<kbd>→</kbd> a few times, and drag the label to where the object is now.
 3. Press <kbd>X</kbd> where something hides the object, and again where it comes back.
@@ -59,6 +64,7 @@ Whoever imports the tracks can have most of these keyframes left out, see
 | <kbd>Z</kbd> | Move the frames around it too |
 | <kbd>Shift</kbd>+<kbd>D</kbd> | Clear the keyframes that nobody needs |
 | <kbd>T</kbd>, <kbd>U</kbd> | Split the track here, join selected tracks into one |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Find and follow everything |
 | <kbd>A</kbd> | Follow the selected objects from here with a model |
 | <kbd>Shift</kbd>+<kbd>J</kbd> | Find everything in this frame that is like the selected label |
 | <kbd>I</kbd>, <kbd>O</kbd> | A moment starts here, ends here |

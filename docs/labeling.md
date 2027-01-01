@@ -49,7 +49,7 @@ What is the same everywhere is on this page: [keys](#keys-in-every-editor),
 | <kbd>/</kbd> | Find an answer in a long list, or type its name |
 | <kbd>R</kbd> | Link the selected label to another one, or pair after pair |
 | <kbd>Shift</kbd>+<kbd>R</kbd> | These labels are the same thing, if the project asks for it |
-| <kbd>Shift</kbd>+<kbd>G</kbd> | Ask a model. Needs a connected model that fits the data |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Find everything in a picture or video. Elsewhere, ask a connected model that fits the data |
 | <kbd>Shift</kbd>+<kbd>M</kbd> | In a review: take what most people said |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> or <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Redo |
