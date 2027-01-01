@@ -41,7 +41,6 @@ label_schema:
       type: select
       required: true
       group: Outcome
-      explain: true
       options:
         - {id: success, name: "Yes"}
         - {id: partial, name: Partly}

@@ -41,7 +41,7 @@ label_schema:
       rewrites: true
       group: Each answer
       show_if: {field: turn_ok, any_of: [false]}
-      help: Optional. Written corrections can be used to train a model.
+      help: Written corrections can be used to train a model.
     - id: goal_reached
       title: Did the person get what they came for?
       type: select
