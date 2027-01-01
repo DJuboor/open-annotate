@@ -5297,6 +5297,16 @@ export interface components {
             answered_at: string;
         };
         /**
+         * AnsweredByModel
+         * @description Comparisons that a model answered and no person. They count nowhere else.
+         */
+        AnsweredByModel: {
+            /** Name */
+            name: string;
+            /** Compared */
+            compared: number;
+        };
+        /**
          * AnswersIn
          * @description Labels for many tasks, each saved and submitted by itself.
          */
@@ -7530,7 +7540,8 @@ export interface components {
              *       "all_labels": false,
              *       "suggestions": false,
              *       "gold": false,
-             *       "canary": false
+             *       "canary": false,
+             *       "min_votes": 0
              *     }
              */
             options?: components["schemas"]["ExportOptions"];
@@ -7617,6 +7628,17 @@ export interface components {
              * @default false
              */
             canary?: boolean;
+            /**
+             * Leave Out If
+             * @description Id of a yes or no question about the whole item, such as whether both responses are too bad to use. Where the answer is yes, trl_preference has no pair
+             */
+            leave_out_if?: string | null;
+            /**
+             * Min Votes
+             * @description How many people at least must have preferred the better response of a pair in trl_preference
+             * @default 0
+             */
+            min_votes?: number;
         };
         /**
          * ExportOut
@@ -7760,7 +7782,8 @@ export interface components {
              *       "all_labels": false,
              *       "suggestions": false,
              *       "gold": false,
-             *       "canary": false
+             *       "canary": false,
+             *       "min_votes": 0
              *     }
              */
             options?: components["schemas"]["ExportOptions"];
@@ -10231,6 +10254,23 @@ export interface components {
             mfa_required: boolean;
         };
         /**
+         * LongerPreferred
+         * @description How often the longer answer was preferred, where one was longer and one was better.
+         */
+        LongerPreferred: {
+            /** Compared */
+            compared: number;
+            /** Preferred */
+            preferred: number;
+            /**
+             * Low
+             * @description The share of preferred lies between low and high, with 95 %
+             */
+            low: number;
+            /** High */
+            high: number;
+        };
+        /**
          * Look
          * @description What an item looks like where there is no room for more.
          */
@@ -11057,6 +11097,24 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * ModelStrength
+         * @description How often a model would be preferred to an average one of those it was compared with.
+         *
+         *     It follows from all comparisons together, so it does not depend on whom a model met. An equal
+         *     counts as half, so an average model has 0.5.
+         */
+        ModelStrength: {
+            /** Share */
+            share: number;
+            /**
+             * Low
+             * @description The true share lies between low and high, with 95 %
+             */
+            low: number;
+            /** High */
+            high: number;
         };
         /**
          * MoveChange
@@ -12529,32 +12587,6 @@ export interface components {
             latency_ms: number;
         };
         /**
-         * Preference
-         * @description How often people preferred a model.
-         */
-        Preference: {
-            /** Model */
-            model: string;
-            /** Compared */
-            compared: number;
-            /** Preferred */
-            preferred: number;
-            /** Equal */
-            equal: number;
-            /**
-             * Low
-             * @description The share of preferred lies between low and high, with 95 %
-             */
-            low: number;
-            /** High */
-            high: number;
-            /**
-             * Is Better
-             * @description Whether it is better than what it was compared with. null when these comparisons do not say so yet
-             */
-            is_better: boolean | null;
-        };
-        /**
          * PreferenceOver
          * @description How often people preferred a model to the one that is named here.
          */
@@ -12599,8 +12631,24 @@ export interface components {
             id: string;
             /** Title */
             title: string;
-            /** Compared */
+            /**
+             * Compared
+             * @description Every person who compared two answers counts, and a reviewer who changed the answer counts once beside them
+             */
             compared: number;
+            /**
+             * People
+             * @description How many people these comparisons are from
+             */
+            people: number;
+            /**
+             * Brought In
+             * @description How many of them came in a file that does not say who made them
+             */
+            brought_in: number;
+            /** By Models */
+            by_models: components["schemas"]["AnsweredByModel"][];
+            longer: components["schemas"]["LongerPreferred"] | null;
             /**
              * Models
              * @description The most preferred first
@@ -12622,7 +12670,7 @@ export interface components {
             /** Compared */
             compared: number;
             /** Models */
-            models: components["schemas"]["Preference"][];
+            models: components["schemas"]["RankedModel"][];
         };
         /**
          * PreferredModel
@@ -12649,6 +12697,14 @@ export interface components {
              * @description Whether it is better than what it was compared with. null when these comparisons do not say so yet
              */
             is_better: boolean | null;
+            strength: components["schemas"]["ModelStrength"];
+            /**
+             * Compared In
+             * @description Models with another number were never compared with this one, not even through others, so nothing says which is better
+             */
+            compared_in: number;
+            /** @description Its strength if all answers were equally long. Empty when there are too few comparisons to tell */
+            at_equal_length: components["schemas"]["ModelStrength"] | null;
             /** Against */
             against: components["schemas"]["PreferenceOver"][];
         };
@@ -13683,6 +13739,38 @@ export interface components {
             low: number | null;
             /** High */
             high: number | null;
+        };
+        /**
+         * RankedModel
+         * @description How often people preferred a model, and its place among all.
+         */
+        RankedModel: {
+            /** Model */
+            model: string;
+            /** Compared */
+            compared: number;
+            /** Preferred */
+            preferred: number;
+            /** Equal */
+            equal: number;
+            /**
+             * Low
+             * @description The share of preferred lies between low and high, with 95 %
+             */
+            low: number;
+            /** High */
+            high: number;
+            /**
+             * Is Better
+             * @description Whether it is better than what it was compared with. null when these comparisons do not say so yet
+             */
+            is_better: boolean | null;
+            strength: components["schemas"]["ModelStrength"];
+            /**
+             * Compared In
+             * @description Models with another number were never compared with this one, not even through others, so nothing says which is better
+             */
+            compared_in: number;
         };
         /**
          * Rare

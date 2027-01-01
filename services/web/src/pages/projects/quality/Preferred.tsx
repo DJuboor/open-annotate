@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { api, type Schemas } from "@/api/client";
 import { useAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
-import { count, percent, plural } from "@/lib/format";
+import { count, listed, percent, plural } from "@/lib/format";
 import { comparedInWords, comparisons } from "@/lib/labels";
 import { useCanInProject, useProject } from "@/shell/project";
 import {
@@ -23,6 +23,7 @@ type Model = Schemas["PreferredModel"];
 type Over = Schemas["PreferenceOver"];
 type Asked = Schemas["PreferredBy"];
 type Group = Schemas["PreferredIn"];
+type Strength = Schemas["ModelStrength"];
 
 /** Who still judges the answers must not know the models. */
 const useMaySee = () => {
@@ -44,25 +45,39 @@ export function usePreferred(by?: string, isAsked = true) {
   );
 }
 
+/** Those of which nobody can say yet that the first one is better: their ranges overlap. */
+const alikeWith = ([best, ...others]: Model[]): Model[] =>
+  others.filter((m) => m.compared_in === best!.compared_in && m.strength.high > best!.strength.low);
+
+const between = ({ low, high }: Pick<Strength, "low" | "high">) =>
+  `between ${percent(low)} and ${percent(high)}`;
+
 /** The result in a few words and one picture, for the overview. */
 export function PreferredInBrief() {
   const { id } = useProject();
   const { data } = usePreferred();
-  const asked = data?.questions[0];
-  const best = asked?.models[0];
-  if (!asked || !best) return null;
+  const compared = data?.questions.filter((q) => q.models.length) ?? [];
+  const asked = compared[0];
+  if (!asked) return null;
+  const [best, other] = asked.models as [Model, Model];
+  const alike = alikeWith(asked.models);
+  const isPair = asked.models.length === 2;
   return (
     <section className="mt-12">
       <h2 className="text-balance font-[640] text-title leading-8 tracking-[-0.018em]">
         <Link to={`/projects/${id}/quality/preferred`} className="hover:underline">
-          {best.is_better ? `People prefer ${best.model}` : "No model is clearly preferred yet"}
+          {!alike.length
+            ? `People prefer ${best.model}`
+            : isPair
+              ? `${best.model} and ${other.model} cannot be told apart yet`
+              : `${best.model} comes first, but cannot be told apart from ${namesOf(alike)} yet`}
         </Link>
       </h2>
       <p className="mt-1.5 mb-6 text-body text-ink-2">
-        {best.is_better ? "In" : `${best.model} was better in`} {count(best.preferred)} of{" "}
-        {plural(best.compared, "comparison")}, {giveOrTake(best)}.
-        {!best.is_better && " That could still be chance."}
-        {data.questions.length > 1 && (
+        {isPair
+          ? `${best.model} was better in ${count(best.preferred)} of ${plural(best.compared, "comparison")}, ${giveOrTake(best)}.`
+          : `${best.model} would be preferred to an average one of the others ${percent(best.strength.share)} of the time, ${between(best.strength)}.`}
+        {compared.length > 1 && (
           <>
             {" "}
             This is about “{asked.title}”.{" "}
@@ -70,19 +85,23 @@ export function PreferredInBrief() {
               to={`/projects/${id}/quality/preferred`}
               className="text-accent-ink hover:underline"
             >
-              See the other {count(data.questions.length - 1)}
+              See the other {count(compared.length - 1)}
             </Link>
           </>
         )}
       </p>
-      {asked.models.length === 2 ? (
+      {isPair ? (
         <HowMuch question={asked} model={best.model} over={best.against[0]!} isLarge />
       ) : (
-        <Shares models={asked.models} />
+        <Order models={asked.models} />
       )}
     </section>
   );
 }
+
+const MOST_NAMES = 3;
+const namesOf = (models: Model[]) =>
+  models.length > MOST_NAMES ? `${count(models.length)} others` : namesIn(models);
 
 export default function Preferred() {
   const { one, set } = useAddress();
@@ -96,23 +115,24 @@ export default function Preferred() {
   if (error && !data) return <LoadError error={error} retry={refetch} />;
   if (!data) return <Rows />;
   if (!data.computed_at) return <NotCounted of={data} />;
-  const asked = data.questions.find((q) => q.id === one("question")) ?? data.questions[0];
+  const compared = data.questions.filter((q) => q.models.length);
+  const asked = compared.find((q) => q.id === one("question")) ?? compared[0];
   if (!asked)
     return (
       <>
-        <Nothing />
+        <Nothing by={data.questions[0]?.by_models ?? []} />
         <NotYet of={data} />
       </>
     );
   return (
     <>
-      {data.questions.length > 1 && (
+      {compared.length > 1 && (
         <Select
           aria-label="Question"
           className="mb-8 w-full max-w-sm"
           value={asked.id}
           onChange={(question) => set({ question })}
-          options={data.questions.map((q) => ({ value: q.id, label: q.title }))}
+          options={compared.map((q) => ({ value: q.id, label: q.title }))}
         />
       )}
       <Head asked={asked} counted={<Counted of={data} />} waiting={<NotYet of={data} />} />
@@ -124,7 +144,7 @@ export default function Preferred() {
 }
 
 /** What there is before anything was compared, and what leads there. */
-function Nothing() {
+function Nothing({ by }: { by: Asked["by_models"] }) {
   const { id, workflow } = useProject();
   const { talk } = workflow;
   if (talk?.answers === 1)
@@ -132,6 +152,13 @@ function Nothing() {
       <Empty title="One model answers here, so there is nothing to compare">
         How people rated it is on the overview. A project in which two models answer shows which of
         them people prefer.
+      </Empty>
+    );
+  if (by.length)
+    return (
+      <Empty title="No person has compared these models yet">
+        {answeredByModels(by)} A model that judges has preferences of its own, so this page counts
+        only what people said.
       </Empty>
     );
   return (
@@ -152,6 +179,23 @@ const giveOrTake = (m: Pick<Model, "preferred" | "compared" | "low" | "high">) =
   const points = Math.max(1, Math.round(Math.max(m.high - share, share - m.low) * 100));
   return `give or take ${plural(points, "percentage point")}`;
 };
+
+/** "900 comparisons that Judge answered are not counted here." */
+const answeredByModels = (by: Asked["by_models"], more = "") =>
+  `${listed(by.map((m) => `${count(m.compared)}${more}${more ? "" : m.compared === 1 ? " comparison" : " comparisons"} that ${m.name} answered`))} ${by.length === 1 && by[0]!.compared === 1 ? "is" : "are"} not counted here.`;
+
+/** Whose answers these are, and whose are not among them. */
+function Whose({ asked }: { asked: Asked }) {
+  const { compared, people, brought_in: brought, by_models: by } = asked;
+  return (
+    <>
+      {plural(compared, "comparison")}
+      {people > 0 && ` by ${plural(people, "person", "people")}`}.
+      {brought > 0 && ` ${brought === compared ? "All" : count(brought)} came in a file.`}
+      {by.length > 0 && ` ${answeredByModels(by, " more")}`}
+    </>
+  );
+}
 
 /** What people judged and is in no number here, because it is not final. */
 function NotYet({ of }: { of: Schemas["PreferredModels"] }) {
@@ -188,78 +232,147 @@ function Head({
   counted: React.ReactNode;
   waiting: React.ReactNode;
 }) {
-  const [best, ...others] = asked.models as [Model, ...Model[]];
-  const other = others.length === 1 ? others[0]!.model : "the others";
+  const [best, other] = asked.models as [Model, Model];
+  const isPair = asked.models.length === 2;
+  const alike = alikeWith(asked.models);
+  const areApart = asked.models.some((m) => m.compared_in !== best.compared_in);
   return (
     <Answer
-      value={percent(best.preferred / best.compared)}
+      value={percent(isPair ? best.preferred / best.compared : best.strength.share)}
       below={counted}
       chart={
-        others.length === 1 ? (
+        isPair ? (
           <HowMuch question={asked} model={best.model} over={best.against[0]!} isLarge />
         ) : (
-          <Shares models={asked.models} />
+          <Order models={asked.models} />
         )
       }
     >
-      <p>
-        <strong className="font-[620]">{best.model}</strong> is preferred in {count(best.preferred)}{" "}
-        of {plural(best.compared, "comparison")} with {other}, {giveOrTake(best)}.
-      </p>
+      {isPair ? (
+        <p>
+          <strong className="font-[620]">{best.model}</strong> is preferred in{" "}
+          {count(best.preferred)} of {plural(best.compared, "comparison")} with {other.model},{" "}
+          {giveOrTake(best)}.
+        </p>
+      ) : (
+        <p>
+          <strong className="font-[620]">{best.model}</strong> comes first
+          {areApart && " in the group of models with the most comparisons"}. It would be preferred
+          to an average one of the models it was compared with {percent(best.strength.share)} of the
+          time, {between(best.strength)}.
+        </p>
+      )}
       <p className="mt-2 text-body text-ink-2">
-        {best.is_better
-          ? "That is more than chance."
-          : "It could still be chance: these comparisons do not say yet which one is better."}
-        {best.equal > 0 &&
-          ` ${best.equal === 1 ? "Once" : `${count(best.equal)} times`} both were equally good.`}
+        {alike.length
+          ? `It cannot be told apart from ${namesOf(alike)} yet: the difference could still be chance.`
+          : "That is more than chance."}
+        {isPair &&
+          best.equal > 0 &&
+          ` ${best.equal === 1 ? "Once" : `${count(best.equal)} times`} both were equally good.`}{" "}
+        <Whose asked={asked} />
       </p>
+      <Longer asked={asked} />
       {waiting}
     </Answer>
   );
 }
 
-/** How often each model is preferred, with the range in which the true share lies. */
-function Shares({ models }: { models: Model[] }) {
+/** With fewer, the share says nothing. */
+const LONGER_FROM = 10;
+
+/** Whether people only like what is longer. */
+function Longer({ asked: { longer, models } }: { asked: Asked }) {
+  if (!longer || longer.compared < LONGER_FROM) return null;
+  const [best] = models as [Model];
+  const alike = models.length === 2 ? best.at_equal_length : null;
+  return (
+    <p className="mt-2 text-body text-ink-2">
+      The longer answer was preferred {percent(longer.preferred / longer.compared)} of the time,{" "}
+      {between(longer)}.
+      {alike &&
+        ` Among answers of equal length, ${best.model} would be preferred ${percent(alike.share)} of the time, ${between(alike)}, instead of ${percent(best.strength.share)}. Here equally good counts as half.`}
+    </p>
+  );
+}
+
+const namesIn = (models: Model[]) => listed(models.map((m) => m.model));
+
+/** The models in order, with how strong each is and the range in which that lies. */
+function Order({ models }: { models: Model[] }) {
+  const sets = [...new Set(models.map((m) => m.compared_in))].map((n) =>
+    models.filter((m) => m.compared_in === n),
+  );
+  const hasLength = models.some((m) => m.at_equal_length);
+  const number = "num w-14 shrink-0 text-right";
   return (
     <figure>
-      <figcaption className="mb-3 font-[600] text-body">How often each one is preferred</figcaption>
-      <ul className="space-y-3.5">
-        {models.map((m) => {
-          const share = m.preferred / m.compared;
-          return (
-            <li key={m.model}>
-              <p className="mb-1.5 flex items-baseline gap-3 text-body">
-                <span className="min-w-0 flex-1 truncate font-[560]">{m.model}</span>
-                <span className="num text-ink-3 text-small">
-                  {plural(m.compared, "comparison")}
-                </span>
-                <span className="num">{percent(share)}</span>
-              </p>
-              <Tooltip
-                content={`Between ${percent(m.low)} and ${percent(m.high)}, with a certainty of 95%`}
-              >
-                <div className="relative h-4 rounded-[4px] bg-sunken">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-[4px] bg-accent"
-                    style={{ width: percent(share) }}
-                  />
-                  <div
-                    className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-ink ring-2 ring-canvas"
-                    style={{
-                      left: `${m.low * 100}%`,
-                      width: `${(m.high - m.low) * 100}%`,
-                    }}
-                  />
-                </div>
-              </Tooltip>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-3 text-caption text-ink-3">
-        The line shows where the true share lies, with a certainty of 95%.
+      <figcaption className="mb-3 flex items-end gap-3 text-body">
+        <span className="min-w-0 flex-1 text-balance font-[600]">
+          How often each would be preferred to an average one of the others
+        </span>
+        {hasLength && (
+          <>
+            <span className="w-14 shrink-0 text-right text-ink-3 text-small">All answers</span>
+            <span className="w-14 shrink-0 text-right text-ink-3 text-small">Equally long</span>
+          </>
+        )}
+      </figcaption>
+      {sets.length > 1 && (
+        <p className="mb-4 text-pretty text-body text-ink-2">
+          {namesIn(sets[0]!)} {sets[0]!.length === 1 ? "was" : "were"} never compared with{" "}
+          {sets.slice(1).map(namesIn).join(" or with ")}, not even through others. So each group has
+          an order of its own.
+        </p>
+      )}
+      <div className="space-y-7">
+        {sets.map((set) => (
+          <ol key={set[0]!.model} className="space-y-3.5">
+            {set.map((m) => (
+              <li key={m.model}>
+                <p className="mb-1.5 flex items-baseline gap-3 text-body">
+                  <span title={m.model} className="min-w-0 flex-1 truncate font-[560]">
+                    {m.model}
+                  </span>
+                  <span className={number}>{percent(m.strength.share)}</span>
+                  {hasLength && (
+                    <span className={cn(number, "text-ink-2")}>
+                      {m.at_equal_length ? percent(m.at_equal_length.share) : "–"}
+                    </span>
+                  )}
+                </p>
+                <Range of={m.strength} compared={m.compared} />
+              </li>
+            ))}
+          </ol>
+        ))}
+      </div>
+      <p className="mt-3 text-pretty text-caption text-ink-3">
+        From all comparisons together, so it does not matter whom a model met. An average model is
+        at 50%, and equally good counts as half. The line shows where the true share lies, with a
+        certainty of 95%.
+        {hasLength && " “Equally long” is how it would be if all answers had the same length."}
       </p>
     </figure>
+  );
+}
+
+function Range({ of: { share, low, high }, compared }: { of: Strength; compared: number }) {
+  return (
+    <Tooltip
+      content={`${between({ low, high }).replace("b", "B")}, with a certainty of 95%. From ${plural(compared, "comparison")}`}
+    >
+      <div className="relative h-4 rounded-[4px] bg-sunken">
+        <div
+          className="absolute inset-y-0 left-0 rounded-[4px] bg-accent"
+          style={{ width: percent(share) }}
+        />
+        <div
+          className="absolute top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-ink ring-2 ring-canvas"
+          style={{ left: `${low * 100}%`, width: `${(high - low) * 100}%` }}
+        />
+        <div aria-hidden className="absolute -inset-y-1 left-1/2 w-px bg-ink-3" />
+      </div>
+    </Tooltip>
   );
 }
 
@@ -322,7 +435,7 @@ function InGroups({ asked, splits }: { asked: Asked; splits: Schemas["SplitChoic
   return (
     <Section
       title="Where each one is preferred"
-      description="A share in bold is more than chance."
+      description="How often each would be preferred to an average one of the others. In bold where it is better by more than chance."
       actions={
         splits.length > 1 && (
           <Select
@@ -355,13 +468,12 @@ function InGroups({ asked, splits }: { asked: Asked; splits: Schemas["SplitChoic
 
 function Won({ of }: { of: Group["models"][number] | undefined }) {
   if (!of?.compared) return <span className="text-ink-3">–</span>;
+  const { share, low, high } = of.strength;
   return (
     <Tooltip
-      content={`Preferred in ${count(of.preferred)} of ${plural(of.compared, "comparison")}, ${giveOrTake(of)}`}
+      content={`${between({ low, high }).replace("b", "B")}, from ${plural(of.compared, "comparison")}`}
     >
-      <span className={cn("num", of.is_better ? "font-[700]" : "text-ink-2")}>
-        {percent(of.preferred / of.compared)}
-      </span>
+      <span className={cn("num", low > 0.5 ? "font-[700]" : "text-ink-2")}>{percent(share)}</span>
     </Tooltip>
   );
 }

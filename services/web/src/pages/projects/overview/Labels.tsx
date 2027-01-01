@@ -52,7 +52,7 @@ export function Labels({ stats }: { stats: Stats | undefined }) {
   // Which answer stands first is random, so where they name their models, that is what counts.
   const isCounting = isLoading || (preferred && !preferred.computed_at && preferred.refreshing);
   const isNamed = (id: string) =>
-    !!talk || isCounting || preferred?.questions.some((q) => q.id === id);
+    !!talk || isCounting || preferred?.questions.some((q) => q.id === id && q.models.length);
   const counted = {
     ...project.label_schema,
     questions: questions.filter((q) => q.type !== "preference" || !isNamed(q.id)),

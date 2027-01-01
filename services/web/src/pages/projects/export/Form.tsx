@@ -135,6 +135,10 @@ export interface Wanted {
   media: boolean | null;
   gold: boolean;
   canary: boolean;
+  /** Of pairs of responses: how many people at least have to prefer the better one. */
+  votes: number;
+  /** And the question whose yes leaves a pair out. */
+  unless: string | null;
 }
 export const USUAL: Wanted = {
   which: "done",
@@ -149,7 +153,14 @@ export const USUAL: Wanted = {
   media: null,
   gold: false,
   canary: false,
+  votes: 0,
+  unless: null,
 };
+
+/** Not the id of a question: those have no spaces. */
+const KEEP_ALL = "keep all";
+
+const hasPairs = (format: Format): boolean => format.id === "trl_preference";
 
 /** YOLO trainers refuse to start without a part to validate on. */
 const splitOf = (wanted: Wanted, format: string): Split =>
@@ -201,6 +212,8 @@ export function optionsOf(wanted: Wanted, format: Format, files: Files | null): 
     suggestions: wanted.labels === "suggestions",
     gold: wanted.gold,
     canary: wanted.canary,
+    min_votes: hasPairs(format) ? wanted.votes : 0,
+    leave_out_if: hasPairs(format) ? wanted.unless : null,
   };
 }
 
@@ -271,7 +284,11 @@ export function Contents({
   const by = wanted.together;
   const { parts, isOff } = partsOf(shares, modality, splits.data?.parts, by);
   const classes = project.label_schema.classes?.filter((c) => c.kinds?.length) ?? [];
-  const several = (project.workflow.labels_per_item ?? 1) > 1;
+  const people = project.workflow.labels_per_item ?? 1;
+  const several = people > 1;
+  const neither = (project.label_schema.questions ?? []).filter(
+    (q) => q.type === "boolean" && (q.scope ?? "item") === "item",
+  );
   return (
     <div className="space-y-12">
       <section>
@@ -373,6 +390,36 @@ export function Contents({
               ]}
             />
           </Field>
+          {hasPairs(format) && several && (
+            <Field label="Pairs that people disagree about">
+              <Select
+                value={String(wanted.votes)}
+                onChange={(votes) => onChange({ votes: Number(votes) })}
+                options={[
+                  { value: "0", label: "Keep all" },
+                  ...Array.from({ length: people - 1 }, (_, i) => i + 2).map((n) => ({
+                    value: String(n),
+                    label: `Only if at least ${n} of ${people} people agree`,
+                  })),
+                ]}
+              />
+            </Field>
+          )}
+          {hasPairs(format) && neither.length > 0 && (
+            <Field label="Pairs of which neither is good enough">
+              <Select
+                value={wanted.unless ?? KEEP_ALL}
+                onChange={(id) => onChange({ unless: id === KEEP_ALL ? null : id })}
+                options={[
+                  { value: KEEP_ALL, label: "Keep all" },
+                  ...neither.map((q) => ({
+                    value: q.id,
+                    label: `Leave out if “${q.title}” is yes`,
+                  })),
+                ]}
+              />
+            </Field>
+          )}
         </div>
         {hasFiles(project) && !needsFiles(format) && (
           <div className="mt-5">
@@ -544,6 +591,11 @@ export function describe(options: Options, schema: Schemas["LabelSchema"]): stri
   if (options.splits?.length) {
     parts.push(options.splits.map((s) => `${s.name} ${Math.round(s.share * 100)}%`).join(", "));
     if (options.keep_together) parts.push(`${eachOf(options.keep_together)} in one part`);
+  }
+  if (options.min_votes) parts.push(`pairs on which at least ${options.min_votes} people agree`);
+  if (options.leave_out_if) {
+    const asked = schema.questions?.find((q) => q.id === options.leave_out_if);
+    parts.push(`without those where “${asked?.title ?? options.leave_out_if}” is yes`);
   }
   if (options.include_media) parts.push("with files");
   if (options.gold) parts.push("with gold tasks");

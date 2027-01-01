@@ -55,7 +55,8 @@ const READERS: Record<string, string> = {
   trl_kto: "KTOTrainer of TRL: prompt, completion, and whether it is good.",
   trl_sft:
     "SFTTrainer of TRL: responses that people accepted or rewrote, and conversations as they went on.",
-  trl_process: "PRMTrainer of TRL 0.24: the steps of an answer, and which are right.",
+  trl_process:
+    "PRMTrainer, which TRL has up to version 1.13: the steps of an answer, and which are right.",
   rubric: "Your own graders: each response with its criteria, weights, answers and scores.",
 };
 export const readBy = (format: Format): string => READERS[format.id] ?? format.description;

@@ -50,3 +50,15 @@ test("takes skipped tasks along only with what everybody said", () => {
   const others = optionsOf(wanted, { holds_everybody: false } as Format, null);
   expect([others.all_labels, others.states]).toEqual([false, ["done", "review", "todo"]]);
 });
+
+test("pairs are left out only in the format that has pairs, and the list of exports says so", () => {
+  const wanted = { ...USUAL, votes: 2, unless: "bad" };
+  const options = optionsOf(wanted, { id: "trl_preference" } as Format, null);
+  expect([options.min_votes, options.leave_out_if]).toEqual([2, "bad"]);
+  const questions = [{ id: "bad", title: "Are both too bad?" }];
+  const said = describe(options, { questions } as Schemas["LabelSchema"]);
+  expect(said).toContain("pairs on which at least 2 people agree");
+  expect(said).toContain("without those where “Are both too bad?” is yes");
+  const others = optionsOf(wanted, { id: "answers_table" } as Format, null);
+  expect([others.min_votes, others.leave_out_if]).toEqual([0, null]);
+});
