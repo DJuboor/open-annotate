@@ -41,6 +41,8 @@ interface OnMap {
   now: Placed;
   /** On its way from the place of its point to the one it has here. */
   place: Point;
+  /** Where it was on the map before this one, until it has come from there. */
+  from?: Point;
   alpha: number;
   light: number;
   /** From 0 to 1 as it comes forward. */
@@ -72,6 +74,25 @@ export class Pictures {
     this.onMap.clear();
     this.loaded.clear();
     this.asked.clear();
+  }
+
+  /** Another map takes the place of this one. The pictures of what is on both go along. */
+  cross(origins: Int32Array): void {
+    const now = new Map<number, number>();
+    origins.forEach((old, n) => {
+      if (old >= 0) now.set(old, n);
+    });
+    const [there, loaded] = [[...this.onMap], [...this.loaded]];
+    this.forget();
+    // What is not on the new map fades where it is, under a number that no point has.
+    const numberOf = (old: number) => now.get(old) ?? -1 - old;
+    for (const [old, image] of loaded) this.loaded.set(numberOf(old), image);
+    for (const [old, picture] of there) {
+      if (old < 0) continue;
+      const n = numberOf(old);
+      const gone = { going: picture.going || n < 0, from: picture.place };
+      this.onMap.set(n, { ...picture, ...gone, now: { ...picture.now, n } });
+    }
   }
 
   /**
@@ -139,14 +160,24 @@ export class Pictures {
         if (this.open) this.redraw();
       },
       () => {
-        this.loaded.set(n, null);
+        // It may have another number by now, on another map.
+        for (const [now, image] of this.loaded) if (image === cutOut) this.loaded.set(now, null);
         if (this.open) this.redraw();
       },
     );
   }
 
-  /** Moves them on by some ms. Returns whether some are still on their way. */
-  step(passed: number, still: boolean, hovered: number | null): boolean {
+  /**
+   * Moves them on by some ms. Returns whether some are still on their way.
+   *
+   * @param along While they come from another map: how far each is.
+   */
+  step(
+    passed: number,
+    still: boolean,
+    hovered: number | null,
+    along: ((n: number) => number) | null,
+  ): boolean {
     let changing = false;
     const change = still ? 1 : passed / FADE;
     const share = still ? 1 : 1 - Math.exp(-passed / MOVE);
@@ -166,6 +197,13 @@ export class Pictures {
       if (going || there.alpha < 1) changing = true;
       there.light = near(there.light, now.faded ? DIM : 1, 0.01);
       there.front = near(there.front, n === hovered && !going ? 1 : 0, 0.01);
+      if (there.from && along && !going) {
+        const [[x, y], t] = [there.from, along(n)];
+        there.place = [x + (now.place[0] - x) * t, y + (now.place[1] - y) * t];
+        changing = true;
+        continue;
+      }
+      there.from = undefined;
       const enough = 1e-6;
       there.place = [near(place[0], now.place[0], enough), near(place[1], now.place[1], enough)];
     }

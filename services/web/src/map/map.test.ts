@@ -132,6 +132,15 @@ describe("places for names, marks and pictures", () => {
     expect(isThere).toEqual([false, true, true, true]);
   });
 
+  it("names groups all over the map when there is no room for all of 200", () => {
+    const names = Array.from({ length: 200 }, (_, i) =>
+      name(30 + (i % 20) * 50, 40 + Math.floor(i / 20) * 75, 10),
+    );
+    const isThere = placeNames(names, [], window, false).map((side) => side !== null);
+    const rows = Array.from({ length: 10 }, (_, row) => isThere.slice(row * 20, row * 20 + 20));
+    expect(rows.filter((row) => row.some(Boolean)).length).toBeGreaterThan(4);
+  });
+
   it("leaves a name on its side, and while moving also in its place", () => {
     expect(placeNames([name(500, 400, 10, 1)], [], window, false)).toEqual([1]);
     const crowded = Array.from({ length: 9 }, () => name(500, 400, 90));
@@ -420,6 +429,28 @@ describe("pictures and cards", () => {
     show(0, 560);
     show(0, 560);
     expect(written).toHaveLength(560);
+  });
+
+  it("takes the cards of what is on both maps along to the next one", () => {
+    const nothing = () => {};
+    const write = () => ({ width: 1 }) as HTMLCanvasElement;
+    const cards = new Pictures((n) => ({ words: `Card ${n}` }), nothing, nothing);
+    const look = { marked: false, selected: false, faded: false, color: null };
+    const show = (places: Record<number, Point>) =>
+      cards.place(
+        Object.entries(places).map(([n, place]) => ({ n: +n, place, ...look })),
+        (n) => places[n]!,
+        write,
+        true,
+      );
+    for (let i = 0; i < 2; i++) show({ 0: [0, 0], 1: [0.4, 0] }); // written, then shown
+    cards.step(1000, false, null, null);
+    // The old point 1 is the new point 0, and nothing of the old point 0 is on the new map.
+    cards.cross(Int32Array.from([1, -1]));
+    show({ 0: [0.8, 0] });
+    cards.step(10, false, null, () => 0.5);
+    expect(cards.onMap.get(0)!.place[0]).toBeCloseTo(0.6);
+    expect([...cards.onMap].filter(([, card]) => card.going)).toHaveLength(1);
   });
 
   it("breaks the words of a card between words, and cuts what does not fit", () => {

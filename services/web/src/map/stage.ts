@@ -14,7 +14,7 @@ import { around, cardsIn, Gallery, picturesIn } from "./gallery";
 import { Gestures, type GestureTarget, type How, type Tool } from "./gestures";
 import { type LookOf, Pictures, type Placed, writeCard } from "./pictures";
 import { chooseMarks, offsetOf, placeNames, pushApart } from "./places";
-import { Renderer, type Sets } from "./renderer";
+import { along, Renderer, type Sets } from "./renderer";
 
 export interface MapName {
   /** From 0 to 1 over the whole width and the whole height, y downwards. */
@@ -55,6 +55,8 @@ export interface StageEvents {
 /** Without a change for this many ms, the view is at rest. */
 const REST = 110;
 const BLEND = 700;
+/** The names of another map appear after this share of the way. */
+const NAMED = 0.8;
 const NAME_FADE = 140;
 const OUTLINE_FADE = 260;
 /**
@@ -110,6 +112,12 @@ export class Stage implements GestureTarget {
   private movedAt = 0;
   private resting = false;
   private blendFrom: number | null = null;
+  /** The share of the time that has passed since then. */
+  private share = 1;
+  /** The points come from another map. */
+  private crosses = false;
+  /** The names of that map, which fade where they are. */
+  private parting: { text: string; at: Point; alpha: number }[] = [];
   /** The points that can be pictures: all, and those that have not stepped back. */
   private all!: Gallery;
   private bright: Gallery | null = null;
@@ -192,22 +200,45 @@ export class Stage implements GestureTarget {
   // --- What is shown ---------------------------------------------------------------------------
 
   setPoints(given: MapPoints): void {
+    const { crossed } = given;
+    const origins = crossed?.from === this.given ? crossed.origins : null;
     const other = given.count !== this.given.count || given.aspect !== this.given.aspect;
+    if (origins) this.leave(origins);
+    else if (other) this.pictures.forget();
     this.given = given;
-    if (other) this.pictures.forget();
-    this.layOut(other);
+    this.layOut(other || !!origins, origins);
+  }
+
+  /** The map that is there now makes room for another one with some of the same items. */
+  private leave(origins: Int32Array): void {
+    this.pictures.cross(origins);
+    this.parting = this.names.flatMap(({ name, offset, alpha }) => {
+      const [x, y] = this.toScreen(this.onMap(name));
+      const at = this.camera.toMap([x + offset[0], y + offset[1]]);
+      return alpha > 0 ? [{ text: name.text, at, alpha }] : [];
+    });
+    this.names = [];
+    this.sets = { shown: null, bright: null, marked: null, selected: null };
+    this.few = null;
+    this.bright = null;
+    if (this.hovered !== null) this.events.onHover(null, { x: 0, y: 0, reach: 0 });
+    this.hovered = null;
   }
 
   /** Puts the points where they belong in a window of this shape. */
-  private layOut(other: boolean): void {
+  private layOut(other: boolean, origins: Int32Array | null = null): void {
     const { given } = this;
+    const { view } = this.camera;
     this.points = this.isPortrait ? turned(given) : given;
-    this.renderer.setPoints(this.points);
+    this.renderer.setPoints(this.points, origins, this.share);
     if (other) {
-      this.camera = new Camera(this.points.aspect, given.count);
+      const start = origins ? { view, ms: BLEND } : undefined;
+      this.camera = new Camera(this.points.aspect, given.count, start);
       this.camera.still = this.still;
     }
-    this.blendFrom = this.renderer.canBlend && !this.still ? performance.now() : null;
+    this.blendFrom = this.renderer.canBlend && !this.still ? Number.POSITIVE_INFINITY : null;
+    this.share = this.blendFrom === null ? 1 : 0;
+    this.crosses = origins !== null && !this.still;
     this.finder = new Finder(this.points, this.sets.shown);
     this.gather();
   }
@@ -532,19 +563,22 @@ export class Stage implements GestureTarget {
       this.movedAt = now;
       this.resting = false;
     }
-    const moving = now - this.movedAt < REST;
-    let blend = 1;
     if (this.blendFrom !== null) {
-      const share = Math.min(1, Math.max(0, now - this.blendFrom) / BLEND);
-      blend = share * share * (3 - 2 * share);
-      if (share === 1) this.blendFrom = null;
+      // The page may still be busy with the change, and the way begins where people see it.
+      this.blendFrom = Math.min(this.blendFrom, now);
+      this.share = Math.min(1, Math.max(0, now - this.blendFrom) / BLEND);
+      if (this.share === 1) {
+        this.blendFrom = null;
+        this.crosses = false;
+      }
     }
+    const moving = now - this.movedAt < REST || this.crosses;
     const ratio = window.devicePixelRatio || 1;
     const calm = this.showing && this.showing === this.all ? 1 : 0;
     const share = this.still ? 1 : 1 - Math.exp(-passed / 150);
     this.renderer.calm += (calm - this.renderer.calm) * share;
     const calming = Math.abs(calm - this.renderer.calm) > 0.01;
-    this.renderer.draw(camera.view, this.size, ratio, moving, blend);
+    this.renderer.draw(camera.view, this.size, ratio, moving, this.share);
     const busy = this.drawOver(now, passed, moving, ratio);
     this.tellHover(moving);
     if (!moving && !this.resting) {
@@ -577,7 +611,8 @@ export class Stage implements GestureTarget {
     ctx.clearRect(0, 0, size.width, size.height);
     const marks = this.placeMarks();
     const missing = this.placePictures(now, passed, moving);
-    const moves = this.pictures.step(passed, this.still, this.hovered);
+    const way = this.crosses ? (n: number) => along(n, this.share) : null;
+    const moves = this.pictures.step(passed, this.still, this.hovered, way);
     const names = this.placeNames(marks, moving, passed);
     this.pictures.draw(ctx, this.toScreen, this.colors, false);
     this.drawNames();
@@ -634,9 +669,10 @@ export class Stage implements GestureTarget {
     });
     // Cards say it themselves, and better than a name.
     const hasCards = this.cards && this.showing !== null;
-    const sides = hasCards
-      ? asked.map(() => null)
-      : placeNames(asked, [...panels, ...marks], size, moving, pictures);
+    const sides =
+      hasCards || (this.crosses && this.share < NAMED)
+        ? asked.map(() => null)
+        : placeNames(asked, [...panels, ...marks], size, moving, pictures);
     const change = this.still ? 1 : passed / NAME_FADE;
     let busy = false;
     this.names.forEach((now, i) => {
@@ -655,7 +691,9 @@ export class Stage implements GestureTarget {
       }
       if (now.alpha > 0 && now.alpha < 1) busy = true;
     });
-    return busy;
+    for (const name of this.parting) name.alpha -= change;
+    this.parting = this.parting.filter(({ alpha }) => alpha > 0);
+    return busy || this.parting.length > 0;
   }
 
   private drawNames(): void {
@@ -668,6 +706,13 @@ export class Stage implements GestureTarget {
     ctx.lineWidth = 4;
     ctx.strokeStyle = colors.map;
     ctx.fillStyle = colors.ink;
+    for (const { text, at, alpha } of this.parting) {
+      const [x, y] = this.toScreen(at);
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeText(text, x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillText(text, x, y + 0.5);
+    }
     for (const { name, offset, alpha } of this.names) {
       if (alpha <= 0) continue;
       const at = this.toScreen(this.onMap(name));
@@ -722,6 +767,7 @@ export class Stage implements GestureTarget {
     const [x, y] = [size.width / scale, size.height / scale];
     const chosen: Placed[] = [];
     for (const [n, place] of this.showing.placesAt(scale, sight)) {
+      if (this.crosses && !pictures.onMap.has(n)) continue; // its point is not there yet
       if (place[0] < sight.x0 - x || place[0] > sight.x1 + x) continue;
       if (place[1] < sight.y0 - y || place[1] > sight.y1 + y) continue;
       chosen.push({

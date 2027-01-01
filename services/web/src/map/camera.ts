@@ -70,7 +70,7 @@ const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 type Motion =
   | { kind: "roll"; vx: number; vy: number }
   | { kind: "chase"; to: View }
-  | { kind: "fly"; path: (share: number) => View; ms: number; from: number | null };
+  | { kind: "fly"; to: View; path: (share: number) => View; ms: number; from: number | null };
 
 export class Camera {
   view: View = { x: 0.5, y: 0.5, scale: 1 };
@@ -88,12 +88,17 @@ export class Camera {
   private aim: Box | "all" | null = "all";
   private last: number | null = null;
 
-  /** @param count How many points there are: the more, the closer people can go. */
+  /**
+   * @param count How many points there are: the more, the closer people can go.
+   * @param start Where people look at the map before this one. From there it flies to all of this.
+   */
   constructor(
     readonly aspect: number,
     private readonly count: number,
+    private readonly start?: { readonly view: View; readonly ms: number },
   ) {
     this.content = everywhere(aspect);
+    if (start) this.view = start.view;
   }
 
   /**
@@ -110,8 +115,8 @@ export class Camera {
     this.content = content;
     this.room = room;
     this.wholeScale = scale;
-    if (first && this.aim === "all") this.view = this.whole;
-    else if (this.aim === "all") this.flyTo(this.whole);
+    if (first && !this.start && this.aim === "all") this.view = this.whole;
+    else if (this.aim === "all") this.flyTo(this.whole, first ? this.start?.ms : undefined);
     else if (this.aim && this.covers(this.aim)) this.flyToBox(this.aim);
     else if (isOther) this.view = this.limited(this.view);
   }
@@ -254,15 +259,20 @@ export class Camera {
     else this.begin({ kind: "chase", to });
   }
 
-  private flyTo(to: View): void {
+  private flyTo(to: View, ms?: number): void {
     if (this.still) {
       this.motion = null;
       this.view = to;
       return;
     }
+    const { motion } = this;
+    if (motion?.kind === "fly" && isSame(motion.to, to)) return; // it is on its way there
+    // It has not left yet, and only where it goes has changed.
+    if (motion?.kind === "fly" && motion.from === null) ms ??= motion.ms;
     const { path, length } = flight(this.view, to, this.size.width);
     if (length < 1e-4) this.motion = null;
-    else this.begin({ kind: "fly", path, ms: clamp(length * 420, 280, 1100), from: null });
+    else
+      this.begin({ kind: "fly", to, path, ms: ms ?? clamp(length * 420, 280, 1100), from: null });
   }
 
   private begin(motion: Motion): void {
@@ -357,6 +367,8 @@ export class Camera {
     };
   }
 }
+
+const isSame = (a: View, b: View) => a.x === b.x && a.y === b.y && a.scale === b.scale;
 
 const shifted = (view: View, dx: number, dy: number): View => ({
   ...view,

@@ -61,13 +61,17 @@ export function placeNames(
   const order = names
     .map((_, i) => i)
     .sort((a, b) => first(b) - first(a) || names[b]!.size - names[a]!.size || a - b);
-  for (const i of order) {
+  // Of more names than there is room for, the first ones stand all over the map.
+  const apart = Math.sqrt(ROOM_FOR_NAME) * 0.8;
+  const rounds = names.length > left ? [apart, 0] : [0];
+  for (const [i, least] of rounds.flatMap((least) => order.map((i) => [i, least] as const))) {
     if (!left) break;
+    if (sides[i] !== null) continue;
     const { text, at, width: wide, side: last } = names[i]!;
     // A place outside of the window has its name outside as well.
     if (at[0] < 0 || at[1] < 0 || at[0] > width || at[1] > height) continue;
-    const isNear = (b: NameToPlace) => Math.hypot(b.at[0] - at[0], b.at[1] - at[1]) < AGAIN;
-    if (placed.some((name) => name.text === text && isNear(name))) continue;
+    const far = (b: NameToPlace) => Math.hypot(b.at[0] - at[0], b.at[1] - at[1]);
+    if (placed.some((b) => far(b) < (b.text === text ? AGAIN : least))) continue;
     const tries = SIDES.map((_, side) => side).slice(0, width < NARROW ? 4 : undefined);
     if (last !== null) tries.unshift(last);
     let best: { side: number; rect: Rect; hides: number } | null = null;

@@ -14,9 +14,18 @@ export interface MapPoints {
   readonly places: Uint16Array<ArrayBuffer>;
   /** How many times wider than high the map is. */
   readonly aspect: number;
+  /** When it takes the place of another map with some of the same items: where each was there. */
+  readonly crossed?: Crossed;
 }
 
-const FULL = 65535;
+/** What two maps have in common. */
+export interface Crossed {
+  readonly from: MapPoints;
+  /** For each point of the new map the number that it had on the old one, or -1. */
+  readonly origins: Int32Array;
+}
+
+export const FULL = 65535;
 
 export class Finder {
   /** Cells are 2 ** shift steps wide and high, and there are `side` of them each way. */

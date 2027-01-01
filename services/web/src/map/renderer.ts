@@ -10,9 +10,9 @@
  * marked or selected last. The first is left out while the picture it made still fits.
  */
 import { type Bits, has } from "./bits";
-import type { Size, View } from "./camera";
+import type { Point, Size, View } from "./camera";
 import { type Colors, toBytes } from "./colors";
-import type { MapPoints } from "./find";
+import { FULL, type MapPoints } from "./find";
 
 const HIDDEN = 1;
 const FADED = 2;
@@ -20,6 +20,13 @@ const MARKED = 4;
 const SELECTED = 8;
 /** Is drawn as a picture instead, but counts for the ground. */
 const PICTURED = 16;
+/** Was not on the map before this one, or is not on it any more. */
+const ARRIVING = 32;
+const LEAVING = 64;
+
+/** The last points leave after this share of the time, so that a crowd is a swarm and no block. */
+const LATE = 0.22;
+const TURNS = 16;
 
 /** From this many points on, the ground is moved along while the view moves, and drawn anew later. */
 const MANY = 150_000;
@@ -45,8 +52,18 @@ uniform float aspect, blend;
 bool is(uint flag) { return (flags & flag) != 0u; }
 /** Pixels from the middle of the window, y upwards. */
 vec2 where() {
-  vec2 at = mix(before, place, blend) * vec2(1., 1. / aspect);
+  // The same as in along().
+  float late = float(gl_VertexID % ${TURNS}) / ${TURNS}. * ${LATE};
+  float t = clamp((blend - late) / (1. - ${LATE}), 0., 1.);
+  t = t < .5 ? 4. * t * t * t : 1. - pow(2. - 2. * t, 3.) / 2.;
+  vec2 to = place * vec2(1., 1. / aspect);
+  vec2 at = is(${LEAVING}u) ? before : is(${ARRIVING}u) ? to : mix(before, to, t);
   return (at - view.xy) * view.z * vec2(1., -1.);
+}
+/** From 0 to 1, how much of a point is there that is on one of two maps only. */
+float presence() {
+  if (is(${LEAVING}u)) return 1. - smoothstep(0., .45, blend);
+  return is(${ARRIVING}u) ? smoothstep(.55, 1., blend) : 1.;
 }
 void nowhere() { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; }
 `;
@@ -58,7 +75,7 @@ flat out vec2 part;
 flat out vec3 weight;
 void main() {
   part = vec2(0.);
-  weight = vec3(is(${FADED}u) ? .1 : 1., is(${MARKED}u) ? 1. : 0., is(${SELECTED}u) ? 1. : 0.);
+  weight = vec3(is(${FADED}u) ? .1 : 1., is(${MARKED}u) ? 1. : 0., is(${SELECTED}u) ? 1. : 0.) * presence();
   if (is(${HIDDEN}u)) { nowhere(); return; }
   vec2 at = where() / ${COARSER}. + texels * .5 - .5;
   part = fract(at);
@@ -129,6 +146,7 @@ void main() {
 }`;
 
 const POINTS = `${PLACE}
+layout(location = 4) in uint codeBefore;
 uniform sampler2D palette;
 uniform vec2 size;
 uniform float dot, glow, sheer, top;
@@ -140,13 +158,19 @@ void main() {
   color = vec4(0.);
   radius = reach = ring = lit = 0.;
   if (is(${HIDDEN | PICTURED}u) || special != (top > .5)) { nowhere(); return; }
-  color = vec4(is(${MARKED}u) ? need : texelFetch(palette, ivec2(int(code), 0), 0).rgb, .8 * sheer);
+  // Where the other map has other colors, they change when most of the points are there.
+  float turned = is(${LEAVING}u) ? 0. : smoothstep(.5, 1., blend);
+  vec3 was = texelFetch(palette, ivec2(int(codeBefore), 1), 0).rgb;
+  vec3 own = mix(was, texelFetch(palette, ivec2(int(code), 0), 0).rgb, turned);
+  color = vec4(is(${MARKED}u) ? need : own, .8 * sheer);
   if (special) color.a = .96 * pow(sheer, .6);
   // In a crowd, rings would cover everything, so there the points themselves turn.
   bool ringed = is(${SELECTED}u) && sheer > .6;
   if (is(${SELECTED}u) && !ringed) color.rgb = mix(color.rgb, accent, .55);
   if (is(${FADED}u)) color.a *= .2;
   lit = is(${FADED}u) ? 0. : is(${MARKED}u) ? 1. : .4;
+  color.a *= presence();
+  lit *= presence();
   radius = dot * .5 * (special ? mix(.72, is(${MARKED}u) ? 1. : .82, sheer) : .72);
   // Smaller than a pixel, a point gets fainter instead.
   if (radius < .75) { color.a *= radius * radius / .5625; radius = .75; }
@@ -177,6 +201,30 @@ void main() {
   result = vec4(mix(c, accent, edge), mix(a, 1., edge));
 }`;
 
+/** What every point has, in the order of the places in the shaders. */
+const NUMBERS = ["place", "before", "code", "flags", "codeBefore"] as const;
+type Numbers = (typeof NUMBERS)[number];
+/** Only there while there is a map before this one. */
+const OF_BEFORE: ReadonlySet<Numbers> = new Set(["before", "codeBefore"]);
+
+/** The way from the map before this one. Those that leave come after the points of this map. */
+interface Crossing {
+  /** x and y with the width of the map as 1, for the points of this map and those that leave. */
+  readonly places: Float32Array<ArrayBuffer>;
+  readonly codes: Uint8Array<ArrayBuffer>;
+  readonly origins: Int32Array;
+  readonly leaving: Uint8Array<ArrayBuffer>;
+  /** How many points there were, as `crowd` has it. */
+  readonly crowd: number;
+}
+
+/** How far a point is when a share of the time has passed. */
+export function along(n: number, share: number): number {
+  const late = ((n % TURNS) / TURNS) * LATE;
+  const t = Math.min(1, Math.max(0, (share - late) / (1 - LATE)));
+  return t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+}
+
 interface Program {
   readonly program: WebGLProgram;
   /** Where the value of a uniform goes. */
@@ -188,7 +236,7 @@ interface Resources {
   readonly blur: Program;
   readonly ground: Program;
   readonly points: Program;
-  readonly buffers: Record<"place" | "before" | "code" | "flags" | "top", WebGLBuffer>;
+  readonly buffers: Record<Numbers | "top", WebGLBuffer>;
   readonly layout: WebGLVertexArrayObject;
   readonly nothing: WebGLVertexArrayObject;
   readonly palette: WebGLTexture;
@@ -231,11 +279,12 @@ export class Renderer {
   private deep = false;
 
   private points: MapPoints = { count: 0, places: new Uint16Array(), aspect: 1 };
-  private before: Uint16Array<ArrayBuffer> | null = null;
+  private crossing: Crossing | null = null;
   private codes: Uint8Array<ArrayBuffer> = new Uint8Array();
   private flags: Uint8Array<ArrayBuffer> = new Uint8Array();
   private top: Uint32Array<ArrayBuffer> = new Uint32Array();
-  private palette: Uint8Array<ArrayBuffer> = new Uint8Array(1024);
+  /** The colors of now, and below them those of before. */
+  private palette: Uint8Array<ArrayBuffer> = new Uint8Array(2048);
   private colors: Record<string, readonly number[]> = {};
   private dark = false;
   private shown = 0;
@@ -274,34 +323,83 @@ export class Renderer {
 
   // --- What is drawn ---------------------------------------------------------------------------
 
-  /** Places other than before can blend from the old ones when the points are the same. */
-  setPoints(points: MapPoints): void {
-    const same = points.count === this.points.count && points.aspect === this.points.aspect;
-    this.before = same && points.places !== this.points.places ? this.points.places : null;
-    if (points.count !== this.points.count) {
+  /**
+   * @param origins Where each point was among those before, or -1. Without it, points that are as
+   *   many as before are the same ones.
+   * @param share How far the points were on their way until now.
+   */
+  setPoints(points: MapPoints, origins: Int32Array | null, share: number): void {
+    const { count, aspect, places } = this.points;
+    const same = points.count === count && points.aspect === aspect && points.places !== places;
+    this.crossing =
+      origins || same
+        ? this.cross(points, origins ?? Int32Array.from({ length: count }, (_, n) => n), share)
+        : null;
+    this.palette.copyWithin(1024, 0, 1024);
+    this.uploadPalette();
+    if (points.count !== count || origins) {
       this.codes = new Uint8Array(points.count);
       this.flags = new Uint8Array(points.count);
       this.top = new Uint32Array();
       this.pictured = new Set();
       this.shown = points.count;
-      this.upload("code", this.codes);
-      this.upload("flags", this.flags);
-      this.uploadTop();
     }
     this.points = points;
-    this.upload("place", points.places);
-    this.upload("before", this.before ?? points.places);
+    this.uploadPoints();
     this.drawn = null;
+  }
+
+  private cross({ count }: MapPoints, origins: Int32Array, share: number): Crossing {
+    const stays = new Uint8Array(this.points.count);
+    for (const old of origins) if (old >= 0) stays[old] = 1;
+    const left: number[] = [];
+    stays.forEach((is, old) => {
+      if (!is && !(this.flags[old]! & HIDDEN)) left.push(old);
+    });
+    const places = new Float32Array(2 * (count + left.length));
+    const codes = new Uint8Array(count + left.length);
+    const put = (old: number, n: number) => {
+      if (old < 0) return;
+      places.set(this.placeAt(old, share), 2 * n);
+      codes[n] = this.codes[old]!;
+    };
+    origins.forEach(put);
+    left.forEach((old, i) => {
+      put(old, count + i);
+    });
+    const leaving = Uint8Array.from(left, (old) => (this.flags[old]! & FADED) | LEAVING);
+    return { places, codes, origins, leaving, crowd: this.shown * this.points.aspect };
+  }
+
+  /** Where a point is after a share of the time, with the width of the map as 1. */
+  placeAt(n: number, share: number): Point {
+    const { points, crossing } = this;
+    const x = points.places[2 * n]! / FULL;
+    const y = points.places[2 * n + 1]! / FULL / points.aspect;
+    if (!crossing || share === 1 || crossing.origins[n]! < 0) return [x, y];
+    const [fromX, fromY] = [crossing.places[2 * n]!, crossing.places[2 * n + 1]!];
+    const t = along(n, share);
+    return [fromX + (x - fromX) * t, fromY + (y - fromY) * t];
   }
 
   /** Whether the points can move from where they were to where they are. */
   get canBlend(): boolean {
-    return this.before !== null;
+    return this.crossing !== null;
   }
 
   setCodes(codes: Uint8Array<ArrayBuffer>): void {
     this.codes = codes;
-    this.upload("code", codes);
+    this.upload("code", this.withLeaving(codes));
+  }
+
+  /** A byte for each point of this map, and then for each that leaves. */
+  private withLeaving(own: Uint8Array<ArrayBuffer>, theirs?: Uint8Array): Uint8Array<ArrayBuffer> {
+    const more = this.crossing?.leaving.length;
+    if (!more) return own;
+    const all = new Uint8Array(own.length + more);
+    all.set(own);
+    if (theirs) all.set(theirs, own.length);
+    return all;
   }
 
   setSets({ shown, bright, marked, selected }: Sets): void {
@@ -324,9 +422,12 @@ export class Renderer {
       if (isMarked || isSelected) top[isMarked ? 1 : 0]!.push(n);
     }
     for (const n of this.pictured) flags[n]! |= PICTURED;
+    this.crossing?.origins.forEach((old, n) => {
+      if (old < 0) flags[n]! |= ARRIVING;
+    });
     this.flags = flags;
     this.top = Uint32Array.from(top.flat());
-    this.upload("flags", flags);
+    this.upload("flags", this.withLeaving(flags, this.crossing?.leaving));
     this.uploadTop();
     this.drawn = null;
   }
@@ -355,7 +456,7 @@ export class Renderer {
       ]),
     );
     this.dark = colors.dark;
-    this.palette = toBytes(Array.from({ length: 256 }, (_, i) => palette[i] ?? point));
+    this.palette.set(toBytes(Array.from({ length: 256 }, (_, i) => palette[i] ?? point)));
     this.uploadPalette();
   }
 
@@ -363,7 +464,7 @@ export class Renderer {
 
   /**
    * @param ratio Pixels of the screen for one of the window.
-   * @param blend How far the points are on their way from where they were before, 0 to 1.
+   * @param blend The share of the time that points have to come from where they were before.
    */
   draw(view: View, size: Size, ratio: number, moving: boolean, blend: number): void {
     const { gl, canvas, made } = this;
@@ -374,7 +475,7 @@ export class Renderer {
       canvas.height = height;
     }
     this.frames += 1;
-    const look = this.lookAt(view);
+    const look = this.lookAt(view, blend);
     if (this.deep && !this.fits(view, size, moving, blend))
       this.count(view, size, look.spread, blend);
 
@@ -400,18 +501,25 @@ export class Renderer {
     this.color(points, "need");
     this.color(points, "accent");
     gl.uniform1f(points.at("top"), 0);
-    gl.drawArrays(gl.POINTS, 0, this.points.count);
+    gl.drawArrays(gl.POINTS, 0, this.drawnNow(blend));
     if (this.top.length) {
       gl.uniform1f(points.at("top"), 1);
       gl.drawElements(gl.POINTS, this.top.length, gl.UNSIGNED_INT, 0);
     }
   }
 
+  /** How many points there are to draw: those that leave as well, until they are gone. */
+  private drawnNow(blend: number): number {
+    return this.points.count + (blend < 1 ? (this.crossing?.leaving.length ?? 0) : 0);
+  }
+
   /** How things look at this distance. The numbers were found by looking at maps of all sizes. */
-  private lookAt({ scale }: View) {
+  private lookAt({ scale }: View, blend: number) {
     const close = scale / 900;
+    const now = this.shown * this.points.aspect;
+    const before = this.crossing?.crowd ?? now;
     // 1 when points lie as close to each other as 2,100 of them on a map that fills a laptop.
-    const crowd = Math.max((this.shown * this.points.aspect) / scale ** 2 / 0.004, 1e-6);
+    const crowd = Math.max((before + (now - before) * blend) / scale ** 2 / 0.004, 1e-6);
     const reach = Math.min(118, 26 + 36 * close);
     const below = (crowd * reach ** 2) / 62 ** 2;
     const sparse = Math.max(1, crowd ** -0.25); // few points may be larger
@@ -465,7 +573,7 @@ export class Renderer {
     gl.blendFunc(gl.ONE, gl.ONE);
     this.bindPoints(count, view, blend);
     gl.uniform2f(count.at("texels"), width, height);
-    gl.drawArrays(gl.POINTS, 0, this.points.count);
+    gl.drawArrays(gl.POINTS, 0, this.drawnNow(blend));
 
     gl.disable(gl.BLEND);
     gl.useProgram(blur.program);
@@ -535,20 +643,20 @@ export class Renderer {
       before: gl.createBuffer(),
       code: gl.createBuffer(),
       flags: gl.createBuffer(),
+      codeBefore: gl.createBuffer(),
       top: gl.createBuffer(),
     };
     const layout = gl.createVertexArray();
     gl.bindVertexArray(layout);
-    for (const [at, name] of (["place", "before"] as const).entries()) {
+    for (const [at, name] of NUMBERS.entries()) {
       gl.bindBuffer(gl.ARRAY_BUFFER, buffers[name]);
-      gl.enableVertexAttribArray(at);
-      gl.vertexAttribPointer(at, 2, gl.UNSIGNED_SHORT, true, 0, 0);
+      if (name === "place") gl.vertexAttribPointer(at, 2, gl.UNSIGNED_SHORT, true, 0, 0);
+      else if (name === "before") gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+      else gl.vertexAttribIPointer(at, 1, gl.UNSIGNED_BYTE, 0, 0);
+      if (!OF_BEFORE.has(name)) gl.enableVertexAttribArray(at);
     }
-    for (const [i, name] of (["code", "flags"] as const).entries()) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers[name]);
-      gl.enableVertexAttribArray(2 + i);
-      gl.vertexAttribIPointer(2 + i, 1, gl.UNSIGNED_BYTE, 0, 0);
-    }
+    // Every point has this until there is a map before this one.
+    gl.vertexAttribI4ui(NUMBERS.indexOf("codeBefore"), 0, 0, 0, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.top);
     const texture = (filter: number) => {
       const made = gl.createTexture();
@@ -578,12 +686,29 @@ export class Renderer {
       fields: [field(), field()],
     };
     this.drawn = null;
-    this.upload("place", this.points.places);
-    this.upload("before", this.before ?? this.points.places);
-    this.upload("code", this.codes);
-    this.upload("flags", this.flags);
-    this.uploadTop();
+    this.uploadPoints();
     this.uploadPalette();
+  }
+
+  private uploadPoints(): void {
+    const { gl, made, points, crossing } = this;
+    if (!made) return;
+    const places = new Uint16Array(2 * (points.count + (crossing?.leaving.length ?? 0)));
+    places.set(points.places);
+    this.upload("place", places);
+    gl.bindVertexArray(made.layout);
+    for (const name of OF_BEFORE) {
+      const at = NUMBERS.indexOf(name);
+      if (crossing) gl.enableVertexAttribArray(at);
+      else gl.disableVertexAttribArray(at);
+    }
+    if (crossing) {
+      this.upload("before", crossing.places);
+      this.upload("codeBefore", crossing.codes);
+    }
+    this.upload("code", this.withLeaving(this.codes));
+    this.upload("flags", this.withLeaving(this.flags, crossing?.leaving));
+    this.uploadTop();
   }
 
   private compile(vertex: string, fragment: string): Program {
@@ -611,7 +736,7 @@ export class Renderer {
     return { program, at };
   }
 
-  private upload(name: "place" | "before" | "code" | "flags", data: ArrayBufferView): void {
+  private upload(name: Numbers, data: ArrayBufferView): void {
     if (!this.made) return;
     const { gl } = this;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.made.buffers[name]);
@@ -630,6 +755,6 @@ export class Renderer {
     if (!this.made) return;
     const { gl } = this;
     gl.bindTexture(gl.TEXTURE_2D, this.made.palette);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.palette);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.palette);
   }
 }
