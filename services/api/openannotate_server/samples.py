@@ -62,7 +62,12 @@ IDS = (
     "heartbeats",
     "lidar",
     "organs",
-    "aerial",  # takes longest to add, and the others need not wait for it
+    "questions",
+    "rhythms",
+    # These have the most files and take longest to add, and the others need not wait for them.
+    "sentences",
+    "sounds",
+    "aerial",
 )
 
 
@@ -82,6 +87,7 @@ class SampleItem(In):
     file: str | None = None
     content: dict[str, Any] | None = None
     metadata: dict[str, Any] = {}
+    said: str | None = Field(None, description="What our model writes down for it. Saves minutes")
     source: FileSource | None = None
     gold: bool = Field(False, description="Used to measure people against the right labels")
     labels: list[AnnotationIn] = Field([], description="Empty when it is left to be labeled")
@@ -234,6 +240,19 @@ async def _create(
         added = await add_items(db, dataset, again)
         if added.errors:
             raise Permanent(f"{added.errors[0].key}: {added.errors[0].message}")
+    said = [(r.uri, item.said) for r, item in zip(rows, chosen.items, strict=True) if item.said]
+    await db.execute(
+        text("""
+            UPDATE items SET file_text = new.words
+            FROM unnest(CAST(:files AS text[]), CAST(:words AS text[])) AS new (uri, words)
+            WHERE items.dataset_id = :dataset_id AND items.uri = new.uri
+        """),
+        {
+            "dataset_id": dataset.id,
+            "files": [uri for uri, _ in said],
+            "words": [words for _, words in said],
+        },
+    )
     body = ProjectIn(
         name=chosen.name,
         description=chosen.summary,

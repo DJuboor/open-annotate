@@ -124,6 +124,10 @@ _PLANS = {
     "heartbeats": _Plan(9, 16, 2, 600, due_in=6),
     "lidar": _Plan(12, 17, 2, 900, due_in=7),
     "organs": _Plan(14, 18, 2, 1500, due_in=11),
+    "questions": _Plan(2, 19, 3, 4, left=96, due_in=3, on_pages=True, last_review=11),
+    "rhythms": _Plan(12, 20, 3, 12, left=24, due_in=10, on_pages=True, last_review=16),
+    "sentences": _Plan(8, 20, 3, 7, left=32, due_in=5, on_pages=True, last_review=14),
+    "sounds": _Plan(5, 20, 3, 5, left=40, due_in=8, on_pages=True, last_review=12),
     "aerial": _Plan(3, 20, 3, 3, left=102, due_in=4, on_pages=True, last_review=10),
 }
 # What people take for something else, by sample. Elsewhere they choose any other answer.
@@ -134,17 +138,52 @@ _MIX_UPS = {
         "overpass": "freeway",
         "golf_course": "river",
         "harbor": "parking_lot",
-    }
+    },
+    "questions": {
+        "card_arrival": "card_delivery_estimate",
+        "card_delivery_estimate": "card_arrival",
+        "card_not_working": "declined_card_payment",
+        "compromised_card": "lost_or_stolen_card",
+        "refund_missing": "request_refund",
+    },
+    "rhythms": {"normal": "slow", "slow": "normal", "fibrillation": "normal"},
+    "sentences": {"cut_off": "clean", "noise": "clean", "distorted": "noise"},
+    "sounds": {
+        "rain": "tap",
+        "applause": "rain",
+        "frying": "rain",
+        "thunder": "fireworks",
+        "fireworks": "thunder",
+        "vacuum_cleaner": "hair_dryer",
+        "hair_dryer": "vacuum_cleaner",
+    },
 }
-# Items that everybody gets wrong in the same way, with the answer they give. Nobody differs about
-# these, so only what similar items are called shows the mistake.
+# Items that everybody gets wrong in the same way, by sample, with the answer they give. Nobody
+# differs about these, so only what similar items are called shows the mistake.
 _ALL_WRONG = {
-    "photo-0031.webp": "freeway",
-    "photo-0042.webp": "freeway",
-    "photo-0050.webp": "runway",
-    "photo-0057.webp": "river",
-    "photo-0104.webp": "baseball",
-    "photo-0076.webp": "golf_course",
+    "aerial": {
+        "photo-0031.webp": "freeway",
+        "photo-0042.webp": "freeway",
+        "photo-0050.webp": "runway",
+        "photo-0057.webp": "river",
+        "photo-0104.webp": "baseball",
+        "photo-0076.webp": "golf_course",
+    },
+    "questions": {
+        "question-104": "card_delivery_estimate",
+        "question-169": "declined_card_payment",
+        "question-202": "lost_or_stolen_card",
+        "question-312": "card_arrival",
+        "question-331": "request_refund",
+    },
+    "rhythms": {"ecg-020.hea": "slow", "ecg-023.hea": "normal", "ecg-097.hea": "normal"},
+    "sentences": {"sentence-051.mp3": "noise", "sentence-104.mp3": "noise"},
+    "sounds": {
+        "sound-013.m4a": "rain",
+        "sound-022.m4a": "fireworks",
+        "sound-111.m4a": "typing",
+        "sound-128.m4a": "vacuum_cleaner",
+    },
 }
 # What people ask each other, by sample: about an item, a question and its answer.
 _TALK = {
@@ -473,7 +512,7 @@ async def _label_pages(p: _Running, tasks: list[_Work]) -> None:
 
 
 def _answer(p: _Running, person: _Person, task: _Work) -> Attempt:
-    if answer := _ALL_WRONG.get(task.item.key):
+    if answer := _ALL_WRONG.get(p.sample_id, {}).get(task.item.key):
         [right] = task.item.labels
         return Attempt([right.model_copy(update={"data": {"value": answer}})])
     return _hand(p, person).label(task.item.labels, task.item.suggestions, task.item.content)

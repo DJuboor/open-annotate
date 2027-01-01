@@ -1,0 +1,1906 @@
+# How the ECGs were chosen: from PTB-XL 1.0.3, those whose statements a person validated and that have
+# no note about noise, drift or electrodes. The rhythm is the only one in scp_codes: SR together with
+# NORM and nothing else, SBRAD, STACH, AFIB or PACE. Of each, 48 by chance, and of no person two.
+# Nothing was left out because of its place on a map. The license was read on
+# https://physionet.org/content/ptb-xl/1.0.3/ and in its LICENSE.txt, on 2026-12-31.
+name: Heart rhythms
+summary: ECGs of ten seconds with one question about the rhythm. To try the app, not for medical use or training.
+modality: series
+instructions: |
+  Say which rhythm the heart has. Each ECG is ten seconds long and shows leads II and V1.
+
+  - **Count the tall spikes** and multiply by six. That is the number of beats a minute: below 60 is slow, above 100 is fast.
+  - **Compare the distances.** When they differ all the time and no small wave comes before the spikes, it is atrial fibrillation, at any speed.
+  - **Look right before a beat.** A thin spike there, and a wide beat after it, come from a pacemaker.
+  - Choose *Normal* only when speed, distances and P waves all fit.
+
+  This is a sample to try the app with. It is no medical advice, and its answers are not a diagnosis.
+label_schema:
+  questions:
+  - id: rhythm
+    title: Which rhythm is it?
+    type: select
+    required: true
+    options:
+    - id: normal
+      name: Normal
+      color: '#00A830'
+      description: Even distances, 60 to 100 beats a minute, a P wave before every beat.
+    - id: slow
+      name: Slow
+      color: '#4884FC'
+      description: Like a normal one, with fewer than 60 beats a minute.
+    - id: fast
+      name: Fast
+      color: '#FC600C'
+      description: Even distances, with more than 100 beats a minute.
+    - id: fibrillation
+      name: Atrial fibrillation
+      color: '#CC0018'
+      description: No two distances are the same, and there are no P waves.
+    - id: paced
+      name: Pacemaker
+      color: '#8400E4'
+      description: A thin spike right before wide beats, at even distances.
+workflow:
+  review_percent: 0
+  min_agreement: 1
+  gold_percent: 5
+suggested_by: Sample suggestions
+items:
+- key: ecg-001.hea
+  file: ecg-001.hea
+  metadata: {age: 40 to 59}
+  source: &ecgs
+    page: https://physionet.org/content/ptb-xl/1.0.3/
+    author: Patrick Wagner, Nils Strodthoff and others, Physikalisch-Technische Bundesanstalt
+    license: CC-BY-4.0
+    changes: Leads II and V1 of the version with 100 samples a second. Renamed, without the date and everything about the person but the age group.
+  labels:
+  - {"id": "bf657b21-36da-54c0-badb-3909d6886c73", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "bf657b21-36da-54c0-badb-3909d6886c73", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.87}
+- key: ecg-002.hea
+  file: ecg-002.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "e243b0e4-cc22-557d-b4ad-00c7ab5e9587", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "e243b0e4-cc22-557d-b4ad-00c7ab5e9587", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.86}
+- key: ecg-003.hea
+  file: ecg-003.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "6539e6f3-4e01-54ac-adb8-d895b53992cc", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "6539e6f3-4e01-54ac-adb8-d895b53992cc", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.99}
+- key: ecg-004.hea
+  file: ecg-004.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "89aabddf-499b-54c7-9b0a-0051a9a7d465", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "89aabddf-499b-54c7-9b0a-0051a9a7d465", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.73}
+- key: ecg-005.hea
+  file: ecg-005.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "e800d90e-9aca-5c7e-aa96-622f97827cb6", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "e800d90e-9aca-5c7e-aa96-622f97827cb6", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.7}
+- key: ecg-006.hea
+  file: ecg-006.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "13253636-30a0-5c95-bc5e-5b67f6fb2b6f", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-007.hea
+  file: ecg-007.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "4702f3d5-4d86-5aa7-85be-e28aa2115491", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "4702f3d5-4d86-5aa7-85be-e28aa2115491", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.63}
+- key: ecg-008.hea
+  file: ecg-008.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "cf04312a-a411-5c77-91e3-2db9023d56f1", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "cf04312a-a411-5c77-91e3-2db9023d56f1", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.85}
+- key: ecg-009.hea
+  file: ecg-009.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "0103c78f-28ff-5955-927e-ace7997e8f73", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "0103c78f-28ff-5955-927e-ace7997e8f73", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.89}
+- key: ecg-010.hea
+  file: ecg-010.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "ddcb4a17-ce6a-5798-8245-f9eeaf9dbd00", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "ddcb4a17-ce6a-5798-8245-f9eeaf9dbd00", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.8}
+- key: ecg-011.hea
+  file: ecg-011.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "2886d87d-8c55-526a-8939-81ec5d9e6cdc", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-012.hea
+  file: ecg-012.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "7bc61cd8-45d2-5d40-9109-6468d96b89b9", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "7bc61cd8-45d2-5d40-9109-6468d96b89b9", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.97}
+- key: ecg-013.hea
+  file: ecg-013.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "7ba36896-960a-5500-aef6-03bce247b544", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "7ba36896-960a-5500-aef6-03bce247b544", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.95}
+- key: ecg-014.hea
+  file: ecg-014.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "26c825a9-913b-5006-9e5f-1ba639fbb3a5", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "26c825a9-913b-5006-9e5f-1ba639fbb3a5", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.92}
+- key: ecg-015.hea
+  file: ecg-015.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "659afbef-dac1-5e09-8039-d6ebf5fe5d34", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "659afbef-dac1-5e09-8039-d6ebf5fe5d34", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.92}
+- key: ecg-016.hea
+  file: ecg-016.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "f646d774-8acd-5f96-9116-0e7ddc42ab8b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "f646d774-8acd-5f96-9116-0e7ddc42ab8b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.79}
+- key: ecg-017.hea
+  file: ecg-017.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "cb4b08af-c120-5622-9081-f4a88d9d7dd2", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "cb4b08af-c120-5622-9081-f4a88d9d7dd2", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.92}
+- key: ecg-018.hea
+  file: ecg-018.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "1985d57b-991f-5e38-8bc1-6cdb02467617", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "1985d57b-991f-5e38-8bc1-6cdb02467617", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.81}
+- key: ecg-019.hea
+  file: ecg-019.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "c94c4c04-cd86-5258-896c-36b873791b27", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "c94c4c04-cd86-5258-896c-36b873791b27", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.88}
+- key: ecg-020.hea
+  file: ecg-020.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "6804212d-c133-5a5e-8003-d90b68aeac3d", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "6804212d-c133-5a5e-8003-d90b68aeac3d", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.62}
+- key: ecg-021.hea
+  file: ecg-021.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "7423ee4b-289d-5804-82ed-844b904e325b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "7423ee4b-289d-5804-82ed-844b904e325b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.81}
+- key: ecg-022.hea
+  file: ecg-022.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "895a5531-8dd3-5ecb-9616-b90cb272d4a4", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "895a5531-8dd3-5ecb-9616-b90cb272d4a4", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.9}
+- key: ecg-023.hea
+  file: ecg-023.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "f7455ab7-783d-5434-b6b4-702f9cf6c63c", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "f7455ab7-783d-5434-b6b4-702f9cf6c63c", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.73}
+- key: ecg-024.hea
+  file: ecg-024.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "138f5f1c-5f1a-5c26-838f-4e63f0f3af96", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "138f5f1c-5f1a-5c26-838f-4e63f0f3af96", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.72}
+- key: ecg-025.hea
+  file: ecg-025.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ca09a8bf-4679-5804-8b35-343b4bda8e29", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "ca09a8bf-4679-5804-8b35-343b4bda8e29", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.99}
+- key: ecg-026.hea
+  file: ecg-026.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "bbe8074e-4eea-5fb3-9d7d-844862e611c9", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "bbe8074e-4eea-5fb3-9d7d-844862e611c9", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.94}
+- key: ecg-027.hea
+  file: ecg-027.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "3fa3b036-e6b6-5f61-b51e-97d8d92aba18", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+- key: ecg-028.hea
+  file: ecg-028.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "ed222719-df07-59c8-a04d-f4d4ad45960c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "ed222719-df07-59c8-a04d-f4d4ad45960c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.96}
+- key: ecg-029.hea
+  file: ecg-029.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "9226bb47-45fb-5de0-a6cb-37c35610543f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "9226bb47-45fb-5de0-a6cb-37c35610543f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.98}
+- key: ecg-030.hea
+  file: ecg-030.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "6d6cef23-96d8-5ccd-b576-271f01096664", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "6d6cef23-96d8-5ccd-b576-271f01096664", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.89}
+- key: ecg-031.hea
+  file: ecg-031.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "c5cc0342-9588-5614-9b26-81a127a1df27", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "c5cc0342-9588-5614-9b26-81a127a1df27", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-032.hea
+  file: ecg-032.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "2aa20860-14d2-54dd-a03c-61c0e455771f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-033.hea
+  file: ecg-033.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "dc732810-d281-552c-9453-ec7ce9ad4e0d", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "dc732810-d281-552c-9453-ec7ce9ad4e0d", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.6}
+- key: ecg-034.hea
+  file: ecg-034.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "7259ede4-ee80-5fd9-9f42-d984d0b67ed1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-035.hea
+  file: ecg-035.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "964e480a-25f0-5c24-af36-79fe34e635ca", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "964e480a-25f0-5c24-af36-79fe34e635ca", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.94}
+- key: ecg-036.hea
+  file: ecg-036.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "049e0639-3fee-5f3e-b676-2fbda5a6e9b6", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "049e0639-3fee-5f3e-b676-2fbda5a6e9b6", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.89}
+- key: ecg-037.hea
+  file: ecg-037.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "3f05d037-1d39-50f9-bd98-97794773ffae", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "3f05d037-1d39-50f9-bd98-97794773ffae", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.65}
+- key: ecg-038.hea
+  file: ecg-038.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "87092be2-5690-582d-8ee3-0534de2e5f15", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "87092be2-5690-582d-8ee3-0534de2e5f15", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.71}
+- key: ecg-039.hea
+  file: ecg-039.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "101a0fa3-0f96-5c9c-8e7b-e391bbe21602", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "101a0fa3-0f96-5c9c-8e7b-e391bbe21602", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.75}
+- key: ecg-040.hea
+  file: ecg-040.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "ade647c1-bb00-5af1-87e1-249ccd28e678", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "ade647c1-bb00-5af1-87e1-249ccd28e678", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.75}
+- key: ecg-041.hea
+  file: ecg-041.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "5d361932-fb10-526f-b29a-5b4b6351478f", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "5d361932-fb10-526f-b29a-5b4b6351478f", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.93}
+- key: ecg-042.hea
+  file: ecg-042.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "d1035eff-eceb-5a30-9f0f-ad9770b27038", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "d1035eff-eceb-5a30-9f0f-ad9770b27038", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.72}
+- key: ecg-043.hea
+  file: ecg-043.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "a1bec5a3-99fb-5782-9e6a-362091ec3210", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "a1bec5a3-99fb-5782-9e6a-362091ec3210", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.93}
+- key: ecg-044.hea
+  file: ecg-044.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "61e2f76f-2fbb-5f91-98e5-9daf03279613", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "61e2f76f-2fbb-5f91-98e5-9daf03279613", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.85}
+- key: ecg-045.hea
+  file: ecg-045.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "84fba8c8-e967-5da9-ac4a-81b02a9bdd8b", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "84fba8c8-e967-5da9-ac4a-81b02a9bdd8b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.66}
+- key: ecg-046.hea
+  file: ecg-046.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "e18f59b7-c312-57c0-8b85-af12418f0d6d", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-047.hea
+  file: ecg-047.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "026f56b7-1983-5abb-982c-860bd518bf59", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "026f56b7-1983-5abb-982c-860bd518bf59", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.98}
+- key: ecg-048.hea
+  file: ecg-048.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "bbb1d203-ae03-53d1-8f30-18755cc89139", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "bbb1d203-ae03-53d1-8f30-18755cc89139", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.91}
+- key: ecg-049.hea
+  file: ecg-049.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "2808da08-7edc-5da2-b026-0356557c6c4b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-050.hea
+  file: ecg-050.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "69ffb3ae-6ebd-50c0-ac85-2e557142aec8", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "69ffb3ae-6ebd-50c0-ac85-2e557142aec8", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.95}
+- key: ecg-051.hea
+  file: ecg-051.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "59bc54d8-0f25-50e5-8a4e-876306289df5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "59bc54d8-0f25-50e5-8a4e-876306289df5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.89}
+- key: ecg-052.hea
+  file: ecg-052.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "33cfd654-7146-562e-b9c4-5c38d4b09e27", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "33cfd654-7146-562e-b9c4-5c38d4b09e27", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.95}
+- key: ecg-053.hea
+  file: ecg-053.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ae79e3a9-073d-5acf-9b24-db7044e538f4", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "ae79e3a9-073d-5acf-9b24-db7044e538f4", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.97}
+- key: ecg-054.hea
+  file: ecg-054.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "5420e55d-9776-50d2-a087-ea88d3c93a2b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "5420e55d-9776-50d2-a087-ea88d3c93a2b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.92}
+- key: ecg-055.hea
+  file: ecg-055.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "4c735e68-760b-5c17-999a-ccade0e870ac", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+- key: ecg-056.hea
+  file: ecg-056.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "8a834933-1539-5501-8791-9410c108084b", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-057.hea
+  file: ecg-057.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c4510e28-42d0-5b0e-8e91-2479faa17e4d", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "c4510e28-42d0-5b0e-8e91-2479faa17e4d", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.87}
+- key: ecg-058.hea
+  file: ecg-058.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "79adf73a-6391-551d-8507-3a0cf5d4177a", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "79adf73a-6391-551d-8507-3a0cf5d4177a", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.75}
+- key: ecg-059.hea
+  file: ecg-059.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "18736077-1156-5b51-87ab-592b2fe22f0a", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "18736077-1156-5b51-87ab-592b2fe22f0a", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.86}
+- key: ecg-060.hea
+  file: ecg-060.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "1b1753f3-6ace-5ca1-8638-5f0259a213b0", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "1b1753f3-6ace-5ca1-8638-5f0259a213b0", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.81}
+- key: ecg-061.hea
+  file: ecg-061.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "5d8af3e7-cd05-54fe-a09a-11379c1c58b3", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "5d8af3e7-cd05-54fe-a09a-11379c1c58b3", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.93}
+- key: ecg-062.hea
+  file: ecg-062.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "e4a8a8b4-f6bb-50b5-a115-2af9864adda4", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "e4a8a8b4-f6bb-50b5-a115-2af9864adda4", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.93}
+- key: ecg-063.hea
+  file: ecg-063.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "4d67942a-4b66-5c51-815e-e68573d3fdd5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "4d67942a-4b66-5c51-815e-e68573d3fdd5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.91}
+- key: ecg-064.hea
+  file: ecg-064.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "f8b603d5-27e7-5766-84d1-7c49ef79e729", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "f8b603d5-27e7-5766-84d1-7c49ef79e729", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.64}
+- key: ecg-065.hea
+  file: ecg-065.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "ff3d79cd-d007-542c-8310-7e5aef8c5bdf", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "ff3d79cd-d007-542c-8310-7e5aef8c5bdf", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.67}
+- key: ecg-066.hea
+  file: ecg-066.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "9702f6e9-4751-5093-a3d7-578964f7b53b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "9702f6e9-4751-5093-a3d7-578964f7b53b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-067.hea
+  file: ecg-067.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "6951351c-1891-5d04-a3cc-52bc3b25d8ae", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "6951351c-1891-5d04-a3cc-52bc3b25d8ae", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.67}
+- key: ecg-068.hea
+  file: ecg-068.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "dd5ccf5e-de33-57f7-839c-2c4ee2c5fcfe", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "dd5ccf5e-de33-57f7-839c-2c4ee2c5fcfe", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.97}
+- key: ecg-069.hea
+  file: ecg-069.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "107a4917-db29-559e-a25d-c29b9b6e76ac", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "107a4917-db29-559e-a25d-c29b9b6e76ac", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-070.hea
+  file: ecg-070.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "273a5985-b7cc-595a-ad9c-0d57ec9100e6", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "273a5985-b7cc-595a-ad9c-0d57ec9100e6", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.8}
+- key: ecg-071.hea
+  file: ecg-071.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "4f32cca6-6e01-5845-a761-f3fc70c1e346", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "4f32cca6-6e01-5845-a761-f3fc70c1e346", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.87}
+- key: ecg-072.hea
+  file: ecg-072.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "f2222140-63c9-53ca-a3c6-72eaa5e6620f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "f2222140-63c9-53ca-a3c6-72eaa5e6620f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.91}
+- key: ecg-073.hea
+  file: ecg-073.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "89dcd836-12ea-5e3f-a2c7-f300bbe07d4f", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "89dcd836-12ea-5e3f-a2c7-f300bbe07d4f", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.93}
+- key: ecg-074.hea
+  file: ecg-074.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "542b2e2a-c6f7-5ce4-a859-01364260f5f7", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "542b2e2a-c6f7-5ce4-a859-01364260f5f7", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.95}
+- key: ecg-075.hea
+  file: ecg-075.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "b2f35f59-0dfe-5600-8e3a-3a2ef04bce20", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "b2f35f59-0dfe-5600-8e3a-3a2ef04bce20", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.81}
+- key: ecg-076.hea
+  file: ecg-076.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "8dcad17d-dedf-576c-bc59-543cd248ac7c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "8dcad17d-dedf-576c-bc59-543cd248ac7c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.94}
+- key: ecg-077.hea
+  file: ecg-077.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "630dbee4-4fac-5068-bffa-27f8bde0de57", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "630dbee4-4fac-5068-bffa-27f8bde0de57", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.67}
+- key: ecg-078.hea
+  file: ecg-078.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "e5421246-68e7-596b-8b8f-859132cd8ff3", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "e5421246-68e7-596b-8b8f-859132cd8ff3", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.9}
+- key: ecg-079.hea
+  file: ecg-079.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ba4c950e-fa34-5246-aadd-8325bee7e998", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "ba4c950e-fa34-5246-aadd-8325bee7e998", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.89}
+- key: ecg-080.hea
+  file: ecg-080.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "4f995203-f03c-5275-a353-b6ed8703a838", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "4f995203-f03c-5275-a353-b6ed8703a838", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.86}
+- key: ecg-081.hea
+  file: ecg-081.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "bbc1b471-50fa-5158-8b5d-0496cb0c3474", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "bbc1b471-50fa-5158-8b5d-0496cb0c3474", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-082.hea
+  file: ecg-082.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "d0a4f734-4a94-5c51-8c79-86b1a93de643", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "d0a4f734-4a94-5c51-8c79-86b1a93de643", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.85}
+- key: ecg-083.hea
+  file: ecg-083.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "d4b7af93-ba74-596f-9b95-16b11fae8857", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "d4b7af93-ba74-596f-9b95-16b11fae8857", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.82}
+- key: ecg-084.hea
+  file: ecg-084.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "6d3e4457-f3d4-514e-9f22-c55eb5867875", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "6d3e4457-f3d4-514e-9f22-c55eb5867875", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.84}
+- key: ecg-085.hea
+  file: ecg-085.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "10d743e7-c8d6-5480-9268-22ce9ed06663", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "10d743e7-c8d6-5480-9268-22ce9ed06663", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-086.hea
+  file: ecg-086.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ebabf753-fb04-526a-bdfe-04f6b3e1fd4b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "ebabf753-fb04-526a-bdfe-04f6b3e1fd4b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.9}
+- key: ecg-087.hea
+  file: ecg-087.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ca92c9cd-5ecd-58b6-93a0-68b9a60e8f21", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "ca92c9cd-5ecd-58b6-93a0-68b9a60e8f21", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.99}
+- key: ecg-088.hea
+  file: ecg-088.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "de23a4a2-7d8b-5aed-b001-09e42f9c9e89", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "de23a4a2-7d8b-5aed-b001-09e42f9c9e89", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.98}
+- key: ecg-089.hea
+  file: ecg-089.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "96533c1b-fb41-50d8-a878-870d845e4776", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "96533c1b-fb41-50d8-a878-870d845e4776", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.76}
+- key: ecg-090.hea
+  file: ecg-090.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "dfbf539c-b5ee-5ec3-9d74-74ad969987cf", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "dfbf539c-b5ee-5ec3-9d74-74ad969987cf", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.76}
+- key: ecg-091.hea
+  file: ecg-091.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "71fb1520-62cc-5477-b2cc-947c2e949895", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "71fb1520-62cc-5477-b2cc-947c2e949895", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.97}
+- key: ecg-092.hea
+  file: ecg-092.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "3a511acb-d3d6-5d65-8935-f96d529d348f", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+- key: ecg-093.hea
+  file: ecg-093.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "d0179be8-55a8-5365-82dc-a0f71ccc80a1", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "d0179be8-55a8-5365-82dc-a0f71ccc80a1", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.87}
+- key: ecg-094.hea
+  file: ecg-094.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "e601b8e1-d76a-532f-a661-55229bc4ff6f", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "e601b8e1-d76a-532f-a661-55229bc4ff6f", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.92}
+- key: ecg-095.hea
+  file: ecg-095.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "4107b716-272e-5414-aad2-eae538cf3748", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "4107b716-272e-5414-aad2-eae538cf3748", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.97}
+- key: ecg-096.hea
+  file: ecg-096.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "778dcd70-1ce6-57f7-864f-2ecbd4205994", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "778dcd70-1ce6-57f7-864f-2ecbd4205994", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.93}
+- key: ecg-097.hea
+  file: ecg-097.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "62bc5e6c-5717-5d4c-b1a9-29f26b214f61", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "62bc5e6c-5717-5d4c-b1a9-29f26b214f61", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.96}
+- key: ecg-098.hea
+  file: ecg-098.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "f8caa3ad-b555-5c09-8da7-e537f4d82bf3", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "f8caa3ad-b555-5c09-8da7-e537f4d82bf3", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.93}
+- key: ecg-099.hea
+  file: ecg-099.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "5714eec9-b1f3-5ba7-9565-4e69255d5325", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "5714eec9-b1f3-5ba7-9565-4e69255d5325", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.71}
+- key: ecg-100.hea
+  file: ecg-100.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "198e49dd-48f7-531b-8923-bffb0ed204a1", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "198e49dd-48f7-531b-8923-bffb0ed204a1", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.98}
+- key: ecg-101.hea
+  file: ecg-101.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "f15087f9-7cb9-57c5-9732-13595da7bb85", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "f15087f9-7cb9-57c5-9732-13595da7bb85", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.94}
+- key: ecg-102.hea
+  file: ecg-102.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "a9c46109-f73c-590a-8d30-0251c5ea78c0", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+- key: ecg-103.hea
+  file: ecg-103.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "fe23e85b-edc7-50ac-b75d-ed5d9dff49dc", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "fe23e85b-edc7-50ac-b75d-ed5d9dff49dc", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.92}
+- key: ecg-104.hea
+  file: ecg-104.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "8321185b-597d-5af7-88ae-b5d866edb92a", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "8321185b-597d-5af7-88ae-b5d866edb92a", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.99}
+- key: ecg-105.hea
+  file: ecg-105.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "a3c49562-5681-5ca0-bc7b-1ce1aa00dd01", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "a3c49562-5681-5ca0-bc7b-1ce1aa00dd01", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.67}
+- key: ecg-106.hea
+  file: ecg-106.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "bb47bbf3-7ace-5699-9f4e-73b68bf2e1c6", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "bb47bbf3-7ace-5699-9f4e-73b68bf2e1c6", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.8}
+- key: ecg-107.hea
+  file: ecg-107.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "b9bdc3f2-878e-5b8c-8766-92a89343adb3", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "b9bdc3f2-878e-5b8c-8766-92a89343adb3", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.97}
+- key: ecg-108.hea
+  file: ecg-108.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "b3e5f073-4840-52f9-bbc6-d15edd8f69f1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "b3e5f073-4840-52f9-bbc6-d15edd8f69f1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.96}
+- key: ecg-109.hea
+  file: ecg-109.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "5f074985-dca2-5136-9883-889d3aa13903", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "5f074985-dca2-5136-9883-889d3aa13903", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.81}
+- key: ecg-110.hea
+  file: ecg-110.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "5f56dbd4-f5cf-5839-8892-99066ac55136", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "5f56dbd4-f5cf-5839-8892-99066ac55136", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.71}
+- key: ecg-111.hea
+  file: ecg-111.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "d0bcf277-8b4f-5a8e-ab9b-541b6075fce7", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-112.hea
+  file: ecg-112.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c7b8d92a-3f28-579e-91e1-5d0b6fbdcff0", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "c7b8d92a-3f28-579e-91e1-5d0b6fbdcff0", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.99}
+- key: ecg-113.hea
+  file: ecg-113.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "6bffc0aa-37bc-5a10-af9b-c932d4c9ee03", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "6bffc0aa-37bc-5a10-af9b-c932d4c9ee03", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.99}
+- key: ecg-114.hea
+  file: ecg-114.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "219ef52b-bf5e-5584-b75c-d8cd34034854", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-115.hea
+  file: ecg-115.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "57bd3e58-19fe-5ffc-8879-2f241d658e49", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "57bd3e58-19fe-5ffc-8879-2f241d658e49", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.74}
+- key: ecg-116.hea
+  file: ecg-116.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "c66e31d5-374f-580a-85ab-92eaac5fa928", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+- key: ecg-117.hea
+  file: ecg-117.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "c49b4c70-ba22-5cdd-ae97-d3e657199605", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "c49b4c70-ba22-5cdd-ae97-d3e657199605", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.93}
+- key: ecg-118.hea
+  file: ecg-118.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "77f784c5-32f4-5e05-87ea-d7a6dc5d7a9d", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "77f784c5-32f4-5e05-87ea-d7a6dc5d7a9d", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.64}
+- key: ecg-119.hea
+  file: ecg-119.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "36e7ce2e-84ee-59bd-a65d-40d56c59ce3b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "36e7ce2e-84ee-59bd-a65d-40d56c59ce3b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.89}
+- key: ecg-120.hea
+  file: ecg-120.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "ad07f055-3dc2-514b-bb28-6179e1a6de7f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "ad07f055-3dc2-514b-bb28-6179e1a6de7f", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.85}
+- key: ecg-121.hea
+  file: ecg-121.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "dbe7386d-4f8c-57a3-b6a2-afdcf05b11cf", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "dbe7386d-4f8c-57a3-b6a2-afdcf05b11cf", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.89}
+- key: ecg-122.hea
+  file: ecg-122.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "87c3f72b-b479-5cb6-99f4-b7d38f43ac40", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "87c3f72b-b479-5cb6-99f4-b7d38f43ac40", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.86}
+- key: ecg-123.hea
+  file: ecg-123.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "2d670574-1f5c-5bc1-99c4-bae7b191a62b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+- key: ecg-124.hea
+  file: ecg-124.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "d7e51d3a-7ecd-552f-a2d6-7afba8641251", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "d7e51d3a-7ecd-552f-a2d6-7afba8641251", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.8}
+- key: ecg-125.hea
+  file: ecg-125.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "cd660af6-dbd2-5501-9dad-6584dbb44b98", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "cd660af6-dbd2-5501-9dad-6584dbb44b98", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.86}
+- key: ecg-126.hea
+  file: ecg-126.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "cf81b6cf-bb18-5fe8-bdfb-983ad8fe1eae", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "cf81b6cf-bb18-5fe8-bdfb-983ad8fe1eae", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.84}
+- key: ecg-127.hea
+  file: ecg-127.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "063209da-9176-5837-890b-689bf26386c7", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "063209da-9176-5837-890b-689bf26386c7", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.94}
+- key: ecg-128.hea
+  file: ecg-128.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "e28189cc-2782-50c2-a440-75dae5d6847f", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "e28189cc-2782-50c2-a440-75dae5d6847f", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.82}
+- key: ecg-129.hea
+  file: ecg-129.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "d7cfecf4-1eab-59d5-92c1-74d7a699f8b5", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "d7cfecf4-1eab-59d5-92c1-74d7a699f8b5", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.92}
+- key: ecg-130.hea
+  file: ecg-130.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "5dbdadcd-e043-5bf8-a74d-1450b11ea26d", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "5dbdadcd-e043-5bf8-a74d-1450b11ea26d", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.84}
+- key: ecg-131.hea
+  file: ecg-131.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "cfd59fb9-016f-5f51-8dff-c3e1d2432693", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "cfd59fb9-016f-5f51-8dff-c3e1d2432693", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.79}
+- key: ecg-132.hea
+  file: ecg-132.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "63427276-9233-5e69-9b7c-37543b94993a", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "63427276-9233-5e69-9b7c-37543b94993a", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.94}
+- key: ecg-133.hea
+  file: ecg-133.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "548a4d31-87d5-5dcb-8922-68b0cf6de30b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "548a4d31-87d5-5dcb-8922-68b0cf6de30b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.99}
+- key: ecg-134.hea
+  file: ecg-134.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "3e717b4b-4a61-5181-b93f-3ac9e00541d6", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-135.hea
+  file: ecg-135.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "eb5420fc-6127-5022-a4d4-96524cbddbf4", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "eb5420fc-6127-5022-a4d4-96524cbddbf4", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.93}
+- key: ecg-136.hea
+  file: ecg-136.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "b34e4b24-81f1-5887-9447-d201350e58c9", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "b34e4b24-81f1-5887-9447-d201350e58c9", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.93}
+- key: ecg-137.hea
+  file: ecg-137.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "b411395c-4c57-53ab-971e-fbcb0c4737c5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-138.hea
+  file: ecg-138.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "5b416a0b-b1dc-591e-ba6c-710f7e246544", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "5b416a0b-b1dc-591e-ba6c-710f7e246544", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.85}
+- key: ecg-139.hea
+  file: ecg-139.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "b13bf2e1-e750-5880-afbf-489db83d20d2", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "b13bf2e1-e750-5880-afbf-489db83d20d2", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.97}
+- key: ecg-140.hea
+  file: ecg-140.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "1ae3b05d-26ff-5034-8290-885982f651c5", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "1ae3b05d-26ff-5034-8290-885982f651c5", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.77}
+- key: ecg-141.hea
+  file: ecg-141.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c6cad368-c722-5b0f-8cbd-835c05f6b798", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+- key: ecg-142.hea
+  file: ecg-142.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "217f75d1-cae1-58b8-987c-b0a4f1db6ba9", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "217f75d1-cae1-58b8-987c-b0a4f1db6ba9", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.96}
+- key: ecg-143.hea
+  file: ecg-143.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "e35ca2d9-7c81-5048-9b4d-a077b0d045bc", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "e35ca2d9-7c81-5048-9b4d-a077b0d045bc", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.98}
+- key: ecg-144.hea
+  file: ecg-144.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "13d7c373-a833-5cfc-a025-eaee926e4c8e", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "13d7c373-a833-5cfc-a025-eaee926e4c8e", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.76}
+- key: ecg-145.hea
+  file: ecg-145.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "ff032b87-6615-5fed-9809-5fa234961105", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-146.hea
+  file: ecg-146.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "5f5a722e-a3e5-5521-a010-bd66a10a23e5", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "5f5a722e-a3e5-5521-a010-bd66a10a23e5", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.92}
+- key: ecg-147.hea
+  file: ecg-147.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "4ec169be-9db9-520f-b11f-dea12b64c04c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "4ec169be-9db9-520f-b11f-dea12b64c04c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.94}
+- key: ecg-148.hea
+  file: ecg-148.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "46742cc2-a47e-51b7-950d-8fb00b3114a9", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "46742cc2-a47e-51b7-950d-8fb00b3114a9", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.68}
+- key: ecg-149.hea
+  file: ecg-149.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "3ba98009-4536-5ad2-9684-b5c186305a16", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "3ba98009-4536-5ad2-9684-b5c186305a16", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.95}
+- key: ecg-150.hea
+  file: ecg-150.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "53a66ff4-d71f-5fe8-9584-2f23e1dabc10", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "53a66ff4-d71f-5fe8-9584-2f23e1dabc10", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.92}
+- key: ecg-151.hea
+  file: ecg-151.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "b01d4d14-0f8d-5261-af96-ff554feef824", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "b01d4d14-0f8d-5261-af96-ff554feef824", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.99}
+- key: ecg-152.hea
+  file: ecg-152.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "71a631f9-b83a-5f9f-9535-1b22f7ebf088", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-153.hea
+  file: ecg-153.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "370dc137-29c8-53db-92fa-2840d9544729", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "370dc137-29c8-53db-92fa-2840d9544729", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.89}
+- key: ecg-154.hea
+  file: ecg-154.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "6d774492-0eed-57f8-95e7-20c635f7daa0", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-155.hea
+  file: ecg-155.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "0f47e9ec-9149-571e-9573-efb098a25dde", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "0f47e9ec-9149-571e-9573-efb098a25dde", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.93}
+- key: ecg-156.hea
+  file: ecg-156.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "d89b7bdc-ef95-574f-942d-65967604a7bf", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "d89b7bdc-ef95-574f-942d-65967604a7bf", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.68}
+- key: ecg-157.hea
+  file: ecg-157.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c537de28-e087-5ed9-9ae5-cf9c5e1a1a8e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "c537de28-e087-5ed9-9ae5-cf9c5e1a1a8e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.96}
+- key: ecg-158.hea
+  file: ecg-158.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "ee23949f-e08f-53d9-9e20-5d4f7e432db3", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "ee23949f-e08f-53d9-9e20-5d4f7e432db3", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.63}
+- key: ecg-159.hea
+  file: ecg-159.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "29ffbd19-d90f-5388-aa7f-1cf40b08b55c", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "29ffbd19-d90f-5388-aa7f-1cf40b08b55c", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.95}
+- key: ecg-160.hea
+  file: ecg-160.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "f13bc7ed-f26e-5d8f-ab44-fa7f0f61a434", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "f13bc7ed-f26e-5d8f-ab44-fa7f0f61a434", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.98}
+- key: ecg-161.hea
+  file: ecg-161.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "e5ca9fc5-9754-5052-969f-a1a7c62ab4d0", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+- key: ecg-162.hea
+  file: ecg-162.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "47e02771-9627-5e58-901d-feb7de981a8b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "47e02771-9627-5e58-901d-feb7de981a8b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.95}
+- key: ecg-163.hea
+  file: ecg-163.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "401d2802-5efe-5e61-aa54-ef296fb64091", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+- key: ecg-164.hea
+  file: ecg-164.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "104fe654-0066-5392-a47f-ae7148e69154", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "104fe654-0066-5392-a47f-ae7148e69154", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.81}
+- key: ecg-165.hea
+  file: ecg-165.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c5d757d4-2852-5647-85df-709e210b43df", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "c5d757d4-2852-5647-85df-709e210b43df", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.91}
+- key: ecg-166.hea
+  file: ecg-166.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "5f2e2816-df27-51e8-a6a7-ed9e53024a4f", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-167.hea
+  file: ecg-167.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c4e6735c-d972-5401-aae2-89929435e928", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "c4e6735c-d972-5401-aae2-89929435e928", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.73}
+- key: ecg-168.hea
+  file: ecg-168.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "f31a3799-900f-51ff-b4b0-7723d64670b2", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-169.hea
+  file: ecg-169.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "ec670090-b993-5fd7-a2b9-0732bd1ff40b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "ec670090-b993-5fd7-a2b9-0732bd1ff40b", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-170.hea
+  file: ecg-170.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "b87d751d-83c0-5466-af98-054ba4b30f48", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "b87d751d-83c0-5466-af98-054ba4b30f48", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.96}
+- key: ecg-171.hea
+  file: ecg-171.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "8fda5036-6525-58a5-a7ed-2c748ebc9714", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "8fda5036-6525-58a5-a7ed-2c748ebc9714", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.85}
+- key: ecg-172.hea
+  file: ecg-172.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "b093c130-5f03-57e9-a496-a4245ef8df2c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-173.hea
+  file: ecg-173.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "bf902cc5-2984-5f77-9c10-fc5986569718", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "bf902cc5-2984-5f77-9c10-fc5986569718", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.92}
+- key: ecg-174.hea
+  file: ecg-174.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "b70073a6-b26c-5116-9ff5-75c0dc64e8fb", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+- key: ecg-175.hea
+  file: ecg-175.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "570d4cbd-bd40-5609-b096-6c11361f07fd", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "570d4cbd-bd40-5609-b096-6c11361f07fd", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.91}
+- key: ecg-176.hea
+  file: ecg-176.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "e158722d-80d2-5a80-b849-97f077b23811", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "e158722d-80d2-5a80-b849-97f077b23811", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.99}
+- key: ecg-177.hea
+  file: ecg-177.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "e4bc3e72-a299-57f4-bf2e-a2a91c55459a", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-178.hea
+  file: ecg-178.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "4bdb3c6c-8e0b-547b-afbf-14120f181a7b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "4bdb3c6c-8e0b-547b-afbf-14120f181a7b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.91}
+- key: ecg-179.hea
+  file: ecg-179.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "2c3a61a9-1bc4-5ab0-a542-ca44b706fbd6", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "2c3a61a9-1bc4-5ab0-a542-ca44b706fbd6", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.66}
+- key: ecg-180.hea
+  file: ecg-180.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "012a1037-6f01-59a6-aff4-0c04874404ed", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-181.hea
+  file: ecg-181.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "b352ef32-66d6-5dcf-afbc-e9ecba5b97d4", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "b352ef32-66d6-5dcf-afbc-e9ecba5b97d4", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.91}
+- key: ecg-182.hea
+  file: ecg-182.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "c1e2e37f-0e86-570b-82a1-6c156a555254", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "c1e2e37f-0e86-570b-82a1-6c156a555254", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.88}
+- key: ecg-183.hea
+  file: ecg-183.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "29da9756-700c-56b9-bb94-22e9e71face8", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "29da9756-700c-56b9-bb94-22e9e71face8", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.65}
+- key: ecg-184.hea
+  file: ecg-184.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "d5253f26-a60d-5ac8-8ccd-2dc26240332f", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "d5253f26-a60d-5ac8-8ccd-2dc26240332f", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.95}
+- key: ecg-185.hea
+  file: ecg-185.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "13360669-8be4-58a5-b4f6-b870bb540c68", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "13360669-8be4-58a5-b4f6-b870bb540c68", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.81}
+- key: ecg-186.hea
+  file: ecg-186.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "27043a2a-40da-5e1a-85e5-ba637d791fa1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "27043a2a-40da-5e1a-85e5-ba637d791fa1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.98}
+- key: ecg-187.hea
+  file: ecg-187.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "fbfc97a8-526e-51c5-91f4-d9efb24bad27", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "fbfc97a8-526e-51c5-91f4-d9efb24bad27", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.88}
+- key: ecg-188.hea
+  file: ecg-188.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "e072c203-6bad-5a3f-aa58-6031b7864802", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "e072c203-6bad-5a3f-aa58-6031b7864802", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.78}
+- key: ecg-189.hea
+  file: ecg-189.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "59524f8e-1a2e-5fed-ae75-f7806743e88e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "59524f8e-1a2e-5fed-ae75-f7806743e88e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.79}
+- key: ecg-190.hea
+  file: ecg-190.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "99e99a7c-588a-50a9-af41-f6f5391bb62e", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "99e99a7c-588a-50a9-af41-f6f5391bb62e", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.89}
+- key: ecg-191.hea
+  file: ecg-191.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "4c85258d-f336-5318-9322-72acbfbefc4c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "4c85258d-f336-5318-9322-72acbfbefc4c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.93}
+- key: ecg-192.hea
+  file: ecg-192.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "64228287-1c4f-5163-b407-d0c51ecae9d8", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "64228287-1c4f-5163-b407-d0c51ecae9d8", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.89}
+- key: ecg-193.hea
+  file: ecg-193.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "924d8dd9-0a3c-5d97-b330-0322dee5e792", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-194.hea
+  file: ecg-194.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "5050f12b-35c0-516b-974a-c95a4aa8ada5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "5050f12b-35c0-516b-974a-c95a4aa8ada5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.9}
+- key: ecg-195.hea
+  file: ecg-195.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "1173a6ac-ae03-51eb-89e2-59a61a374380", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "1173a6ac-ae03-51eb-89e2-59a61a374380", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.89}
+- key: ecg-196.hea
+  file: ecg-196.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "511bd143-1aac-524d-a094-97c67bfbee16", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "511bd143-1aac-524d-a094-97c67bfbee16", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-197.hea
+  file: ecg-197.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "62e8c37d-64fa-506a-9735-1d54e90532e9", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "62e8c37d-64fa-506a-9735-1d54e90532e9", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.82}
+- key: ecg-198.hea
+  file: ecg-198.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "71c77008-5b08-5be1-af58-2a8b6cf8a797", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "71c77008-5b08-5be1-af58-2a8b6cf8a797", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.74}
+- key: ecg-199.hea
+  file: ecg-199.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "987aa309-c88c-5248-93ac-b44344da739a", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-200.hea
+  file: ecg-200.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "7c7ab7a5-9b4e-5ef0-95bc-d9f91c738e83", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "7c7ab7a5-9b4e-5ef0-95bc-d9f91c738e83", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.94}
+- key: ecg-201.hea
+  file: ecg-201.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ea49c50d-c252-51b1-a135-4c597630e540", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "ea49c50d-c252-51b1-a135-4c597630e540", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.71}
+- key: ecg-202.hea
+  file: ecg-202.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "49e14ea7-6e36-5ea6-9350-785cae7dba57", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-203.hea
+  file: ecg-203.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "ee78b384-11e2-530a-bfea-6e9d888b864f", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "ee78b384-11e2-530a-bfea-6e9d888b864f", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.84}
+- key: ecg-204.hea
+  file: ecg-204.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "a91f2161-33cc-5db0-9675-5ac8362e8bc4", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "a91f2161-33cc-5db0-9675-5ac8362e8bc4", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.9}
+- key: ecg-205.hea
+  file: ecg-205.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "46676f36-9361-5545-9b76-1025b5aa6c35", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-206.hea
+  file: ecg-206.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "f25ae764-12d6-5e3e-bd44-55d7c68dd88b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "f25ae764-12d6-5e3e-bd44-55d7c68dd88b", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.66}
+- key: ecg-207.hea
+  file: ecg-207.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c4e53571-f3d4-5feb-a0ec-50907e0aa0e2", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "c4e53571-f3d4-5feb-a0ec-50907e0aa0e2", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.98}
+- key: ecg-208.hea
+  file: ecg-208.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "3e8fb188-d1a1-5c29-9c9b-8209caf4138c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "3e8fb188-d1a1-5c29-9c9b-8209caf4138c", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.93}
+- key: ecg-209.hea
+  file: ecg-209.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  labels:
+  - {"id": "a2ecdf0c-e6aa-535c-a57d-1d6988a1a550", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "a2ecdf0c-e6aa-535c-a57d-1d6988a1a550", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.92}
+- key: ecg-210.hea
+  file: ecg-210.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "1a88c053-4673-5a1b-8bac-aa5fb4cf63a5", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+- key: ecg-211.hea
+  file: ecg-211.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "d06c8205-4732-58c6-b3c7-60ec50f071b2", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-212.hea
+  file: ecg-212.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "c265250c-0e9c-580e-bdbc-93a3fdc1da99", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "c265250c-0e9c-580e-bdbc-93a3fdc1da99", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.95}
+- key: ecg-213.hea
+  file: ecg-213.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "6eae3516-786a-576a-a3d9-1323b4dc144c", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "6eae3516-786a-576a-a3d9-1323b4dc144c", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.97}
+- key: ecg-214.hea
+  file: ecg-214.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "27522fca-1aab-56a4-81d0-f4acb4605b2a", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+- key: ecg-215.hea
+  file: ecg-215.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "687ef095-a00e-578c-a83a-c457ddd518d1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "687ef095-a00e-578c-a83a-c457ddd518d1", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.94}
+- key: ecg-216.hea
+  file: ecg-216.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "282bc78a-9dc7-5c2d-bb5f-2000d3bb85d7", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "282bc78a-9dc7-5c2d-bb5f-2000d3bb85d7", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.95}
+- key: ecg-217.hea
+  file: ecg-217.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "e889df76-1e35-5b24-ba93-09bff803d074", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "e889df76-1e35-5b24-ba93-09bff803d074", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.97}
+- key: ecg-218.hea
+  file: ecg-218.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "f042ed4e-5cf9-5584-aa3f-dfe26194c2c8", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+- key: ecg-219.hea
+  file: ecg-219.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "faaf664f-e178-5e29-b872-489e8db88100", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "faaf664f-e178-5e29-b872-489e8db88100", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.92}
+- key: ecg-220.hea
+  file: ecg-220.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "a841fa2c-2ac6-52a5-b683-79d8817cc81e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "a841fa2c-2ac6-52a5-b683-79d8817cc81e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.82}
+- key: ecg-221.hea
+  file: ecg-221.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "1e0b6214-0aed-53d7-b0a5-db838b8ec04b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "1e0b6214-0aed-53d7-b0a5-db838b8ec04b", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.87}
+- key: ecg-222.hea
+  file: ecg-222.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "65e83111-6af2-53ea-9de3-cf73b3f7f735", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "65e83111-6af2-53ea-9de3-cf73b3f7f735", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.81}
+- key: ecg-223.hea
+  file: ecg-223.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "80065ba7-31f6-56e3-8db8-87a7e1b4a8a3", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "80065ba7-31f6-56e3-8db8-87a7e1b4a8a3", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.99}
+- key: ecg-224.hea
+  file: ecg-224.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "6ca8c1d3-eea4-5adf-bf77-bbe0fec10544", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+- key: ecg-225.hea
+  file: ecg-225.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "23e4e35b-ce07-50a7-a50d-f5a9a361a889", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "23e4e35b-ce07-50a7-a50d-f5a9a361a889", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.89}
+- key: ecg-226.hea
+  file: ecg-226.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "ada9c58b-0107-5ab3-a100-666c55e90bd5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "ada9c58b-0107-5ab3-a100-666c55e90bd5", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.85}
+- key: ecg-227.hea
+  file: ecg-227.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "3a695719-f14e-5997-8e37-15a3b14b63af", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "3a695719-f14e-5997-8e37-15a3b14b63af", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.72}
+- key: ecg-228.hea
+  file: ecg-228.hea
+  metadata: {age: Under 40}
+  source: *ecgs
+  gold: true
+  labels:
+  - {"id": "56f62f27-7a2f-5a0b-9432-bf57775bcd70", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+- key: ecg-229.hea
+  file: ecg-229.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "3caa949a-8d3d-56a7-b9b5-f0a91ebebd57", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "3caa949a-8d3d-56a7-b9b5-f0a91ebebd57", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.99}
+- key: ecg-230.hea
+  file: ecg-230.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "151f5152-653f-5b7f-86b0-fef4a9281b50", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "151f5152-653f-5b7f-86b0-fef4a9281b50", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.94}
+- key: ecg-231.hea
+  file: ecg-231.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "18e6133d-dec5-5c43-93f1-6e9f7fee2bd7", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "18e6133d-dec5-5c43-93f1-6e9f7fee2bd7", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.78}
+- key: ecg-232.hea
+  file: ecg-232.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "4fd04dca-c5a2-5e2f-97c2-dfb12ab0d949", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "4fd04dca-c5a2-5e2f-97c2-dfb12ab0d949", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.92}
+- key: ecg-233.hea
+  file: ecg-233.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "cf041f79-228e-5ef3-90da-4154fb821deb", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "cf041f79-228e-5ef3-90da-4154fb821deb", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.77}
+- key: ecg-234.hea
+  file: ecg-234.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "12bc6238-02a2-56ef-9c44-235bd83c6c05", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "12bc6238-02a2-56ef-9c44-235bd83c6c05", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.96}
+- key: ecg-235.hea
+  file: ecg-235.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "fc00154c-bd5b-56b4-ac7a-a92c7fb9069e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}}
+  suggestions:
+  - {"id": "fc00154c-bd5b-56b4-ac7a-a92c7fb9069e", "class_id": "rhythm", "kind": "answer", "data": {"value": "paced"}, "confidence": 0.93}
+- key: ecg-236.hea
+  file: ecg-236.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "a4014c43-6002-55b9-8ecb-4a748c4547fa", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}
+  suggestions:
+  - {"id": "a4014c43-6002-55b9-8ecb-4a748c4547fa", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}, "confidence": 0.88}
+- key: ecg-237.hea
+  file: ecg-237.hea
+  metadata: {age: 60 to 79}
+  source: *ecgs
+  labels:
+  - {"id": "11ade1ba-db2f-5008-89ec-1f03c90d087a", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}}
+  suggestions:
+  - {"id": "11ade1ba-db2f-5008-89ec-1f03c90d087a", "class_id": "rhythm", "kind": "answer", "data": {"value": "normal"}, "confidence": 0.91}
+- key: ecg-238.hea
+  file: ecg-238.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "da415212-d000-5eba-9e94-c932609c4965", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}}
+  suggestions:
+  - {"id": "da415212-d000-5eba-9e94-c932609c4965", "class_id": "rhythm", "kind": "answer", "data": {"value": "fast"}, "confidence": 0.96}
+- key: ecg-239.hea
+  file: ecg-239.hea
+  metadata: {age: 80 and over}
+  source: *ecgs
+  labels:
+  - {"id": "9c66233c-feca-54b0-9fb5-cc101a4876c7", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}}
+  suggestions:
+  - {"id": "9c66233c-feca-54b0-9fb5-cc101a4876c7", "class_id": "rhythm", "kind": "answer", "data": {"value": "fibrillation"}, "confidence": 0.89}
+- key: ecg-240.hea
+  file: ecg-240.hea
+  metadata: {age: 40 to 59}
+  source: *ecgs
+  labels:
+  - {"id": "1894ebf5-6ab9-5e57-bfa5-d76bf676ddbf", "class_id": "rhythm", "kind": "answer", "data": {"value": "slow"}}

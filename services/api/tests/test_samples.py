@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import func, select
 
 from openannotate_server import db, demo, demo_talks, samples
+from openannotate_server.alike import sound, speech, voice
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.models import Annotation, Assignment, Item, Project, Stage, Task
 from openannotate_server.storage import own
@@ -61,7 +62,7 @@ def test_an_open_conversation_can_be_held_without_a_model():
 def test_the_samples_are_small():
     """They are part of every download of the server."""
     size = sum(p.stat().st_size for p in Path(samples.FOLDER).rglob("*") if p.is_file())
-    assert size < 24_000_000
+    assert size < 37_000_000
 
 
 async def test_the_public_site_shows_samples_as_the_server_sends_them():
@@ -137,6 +138,26 @@ async def test_a_sample_with_a_zip(world: World):
     assert photo.headers["content-type"] == "image/webp"
     assert photo.content[8:12] == b"WEBP"
     await owner.get("/samples/aerial/files/files.zip", expect=404)
+
+
+@pytest.mark.parametrize(
+    ("sample_id", "kinds", "each"),
+    [("sounds", 20, 20), ("rhythms", 5, 48), ("questions", 16, 60)],
+)
+def test_samples_with_a_map_have_as_many_of_each_kind(sample_id: str, kinds: int, each: int):
+    """Given a sample that is there for its map, no kind is rare, so each can be a region."""
+    chosen = samples.sample(sample_id)
+    counts = Counter(i.labels[0].data["value"] for i in chosen.items)
+    assert len(counts) == kinds
+    assert set(counts.values()) == {each}
+
+
+def test_everybody_is_heard_often_enough_for_the_map_of_voices():
+    """Given the sentences read aloud, 40 people read eight each, and a quarter is damaged."""
+    chosen = samples.sample("sentences")
+    readers = Counter(i.metadata["reader"] for i in chosen.items)
+    assert set(readers.values()) == {8} and len(readers) == 40
+    assert sum(i.labels[0].data["value"] != "clean" for i in chosen.items) == 80
 
 
 async def test_samples_show_what_is_in_them(world: World):
@@ -218,6 +239,7 @@ def _is_full(report: dict, *, unless: tuple[str, ...] = ()) -> bool:
 
 async def _photos_need_decisions(project_id: str) -> None:
     """Check the photos: three people labeled most of them, and mixed up kinds that look alike."""
+    all_wrong = demo._ALL_WRONG["aerial"]
     said = (
         select(func.array_agg(Annotation.data["value"].astext.distinct()))
         .join(Assignment, Assignment.id == Annotation.assignment_id)
@@ -238,21 +260,27 @@ async def _photos_need_decisions(project_id: str) -> None:
         assert await count(is_disputed(1)) == 46
         found = select(said).where(Task.project_id == project_id, Task.agreement < 1)
         pairs = Counter(tuple(answers) for answers in await reader.scalars(found))
-        everybody_wrong = Task.agreement == 1, Item.key.in_(demo._ALL_WRONG)
-        assert await count(*everybody_wrong) == len(demo._ALL_WRONG)
+        everybody_wrong = Task.agreement == 1, Item.key.in_(all_wrong)
+        assert await count(*everybody_wrong) == len(all_wrong)
         final = select(Item.key, Annotation.data["value"].astext).join(
             Task, Task.item_id == Item.id
         )
         final = final.join(Annotation, Annotation.assignment_id == Task.final_assignment_id)
-        final = final.where(Task.project_id == project_id, Item.key.in_(demo._ALL_WRONG))
-        assert dict((await reader.execute(final)).all()) == demo._ALL_WRONG
+        final = final.where(Task.project_id == project_id, Item.key.in_(all_wrong))
+        assert dict((await reader.execute(final)).all()) == all_wrong
     expected = {tuple(sorted(pair)) for pair in demo._MIX_UPS["aerial"].items()}
     assert {pair for pair, _ in pairs.most_common(4)} == expected
     assert sum(pairs[pair] for pair in expected) > 0.8 * pairs.total()
 
 
-async def test_demo(empty_installation: None, app):
+async def test_demo(empty_installation: None, app, monkeypatch):
     """Given an empty installation, the demo leaves a team at work and no report empty."""
+    # Part of the work is enough to see that, and listening to recordings takes minutes.
+    for listens in (sound, speech, voice):
+        monkeypatch.setattr(listens, "is_installed", lambda: False)
+    for sample_id, most in {"questions": 240, "sentences": 120, "sounds": 120}.items():
+        chosen = samples.sample(sample_id)
+        monkeypatch.setattr(chosen, "items", chosen.items[:most])
     await demo.fill(PASSWORD)
     async with World(app).client() as client:
         owner = Visitor(client)
@@ -282,5 +310,9 @@ async def test_demo(empty_installation: None, app):
             assert export["job"]["state"] == "succeeded", project["name"]
     [photos] = [p["id"] for p in projects if p["name"] == samples.sample("aerial").name]
     await _photos_need_decisions(photos)
+    async with db.session() as reader:
+        said = select(Item.key, Item.file_text).where(Item.key.startswith("sentence-"))
+        known = {item.key: item.said for item in samples.sample("sentences").items}
+        assert dict((await reader.execute(said)).all()) == known, "no model has to write it down"
     with pytest.raises(demo.NotEmpty):
         await demo.fill(PASSWORD)
