@@ -320,6 +320,14 @@ Versioning](https://semver.org).
 - Changed: a TextGrid that you export has a tier for each attribute.
 - Fixed: in Lance tables, the times of stretches in recordings lost their parts of a millisecond, which
   matters for heartbeats and for calls of bats. They keep them now.
+- A call that a model heard gets its height when you select it and drag over it on the spectrogram.
+- A new sample, **Birds in a forest**, has six recordings from a forest in Pennsylvania, with the boxes
+  that ornithologists drew and what BirdNET+ hears in them.
+- Another, **Words and sounds**, has five sentences in English and one in Vera’a, a language of
+  Vanuatu, each with its words and sounds.
+- Fixed: a recording that was opened while it was still being read had no waveform until the page was
+  loaded again.
+- Fixed: in the list below a recording, some names had no space between their words.
 - Fixed: the spectrogram was hard to see in the dark theme.
 - Fixed: a quiet recording of a device that adds an offset was drawn as a dark bar.
 - **A model reads pages first.** It finds headings, paragraphs, lists, tables, formulas and pictures,
@@ -341,6 +349,8 @@ Versioning](https://semver.org).
   text, and search finds the document.
 - Checking texts one by one begins with those the model was least sure of. Removing a block no longer
   leaves a gap in the reading order.
+- A new sample, **Pages of papers**, has five documents with every block in the order of reading, the
+  formulas, and tables down to their merged cells. It needs no model server.
 - The model server downloads about 5.9 GB by default, up from 3.6 GB.
 
 ## 1.1.0 (2026-12-31)
