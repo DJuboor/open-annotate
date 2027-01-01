@@ -212,9 +212,35 @@ class PreferenceOver(Preference):
     lost: list[LostExample] = Field(description="Where the other one was better by the most")
 
 
-class PreferredModel(Preference):
+class ModelStrength(Out):
+    """How often a model would be preferred to an average one of those it was compared with.
+
+    It follows from all comparisons together, so it does not depend on whom a model met. An equal
+    counts as half, so an average model has 0.5.
+    """
+
+    share: float
+    low: float = Field(description="The true share lies between low and high, with 95 %")
+    high: float
+
+
+class RankedModel(Preference):
+    """How often people preferred a model, and its place among all."""
+
+    strength: ModelStrength
+    compared_in: int = Field(
+        description="Models with another number were never compared with this one, not even "
+        "through others, so nothing says which is better"
+    )
+
+
+class PreferredModel(RankedModel):
     """How often people preferred a model to all others, and to each of them."""
 
+    at_equal_length: ModelStrength | None = Field(
+        description="Its strength if all answers were equally long. Empty when there are too few "
+        "comparisons to tell"
+    )
     against: list[PreferenceOver]
 
 
@@ -223,7 +249,23 @@ class PreferredIn(Out):
 
     name: str
     compared: int
-    models: list[Preference]
+    models: list[RankedModel]
+
+
+class AnsweredByModel(Out):
+    """Comparisons that a model answered and no person. They count nowhere else."""
+
+    name: str
+    compared: int
+
+
+class LongerPreferred(Out):
+    """How often the longer answer was preferred, where one was longer and one was better."""
+
+    compared: int
+    preferred: int
+    low: float = Field(description="The share of preferred lies between low and high, with 95 %")
+    high: float
 
 
 class PreferredBy(Out):
@@ -231,7 +273,16 @@ class PreferredBy(Out):
 
     id: str
     title: str
-    compared: int
+    compared: int = Field(
+        description="Every person who compared two answers counts, and a reviewer who changed the "
+        "answer counts once beside them"
+    )
+    people: int = Field(description="How many people these comparisons are from")
+    brought_in: int = Field(
+        description="How many of them came in a file that does not say who made them"
+    )
+    by_models: list[AnsweredByModel]
+    longer: LongerPreferred | None
     models: list[PreferredModel] = Field(description="The most preferred first")
     groups: list[PreferredIn] = Field(description="Those with the most comparisons. See by")
 

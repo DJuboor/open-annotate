@@ -11,12 +11,13 @@ import pyarrow.parquet as pq
 import pytest
 from sqlalchemy import select, update
 
-from openannotate_server import conversations, firstpass, preferred
+from openannotate_server import conversations, firstpass, preferred, reports, work
 from openannotate_server.db import session
-from openannotate_server.models import Assignment, DatasetMap, Item, Project, Turn, new_id
+from openannotate_server.models import Assignment, DatasetMap, Item, Project, Task, Turn, new_id
 from tests.servers import serve, talker
 from tests.test_exports import do_task, download, make
 from tests.test_moving import move
+from tests.test_quality import suggest
 from tests.world import World
 
 ASKED = {
@@ -562,6 +563,9 @@ async def test_conversations_move_to_another_installation(world, talking_people,
 
 # --- Which model people prefer -----------------------------------------------------------
 
+TEAM = [("owner", "Olga"), ("annotator", "Ann"), ("annotator", "Ben")]
+JUDGE = "Judge · 2027-01-01 00:00:00 UTC"
+
 
 async def test_the_owner_learns_which_model_people_prefer(world, talking_people):
     """Every judged turn counts, equals too, and nobody who judges may ask."""
@@ -593,7 +597,8 @@ def test_turns_of_one_conversation_count_less_than_separate_ones():
     """Given 60 wins of 100, the range is wider when they come in ten conversations of ten."""
 
     def between(tasks: list[tuple[int, int]]) -> tuple[float, float]:
-        return firstpass.wilson(*preferred._worth(tasks))
+        answers = {(n, "Ann"): won for n, won in enumerate(tasks)}
+        return firstpass.wilson(*preferred._worth(answers))
 
     separate = between([(1, 1)] * 60 + [(0, 1)] * 40)
     alike = between([(10, 10)] * 6 + [(0, 10)] * 4)
@@ -646,6 +651,51 @@ async def test_judged_comparisons_that_are_not_final_are_counted_apart(world: Wo
     await do_task(ann, project, answer("better", 1))
     found = await owner.get(f"/projects/{project.id}/preferred-models")
     assert (found["in_review"], found["to_judge"]) == (1, 1)
+
+
+async def test_everybody_who_compared_counts_and_no_model(world: World):
+    """Given two people who disagree, a reviewer who decides, and a model that finished a task.
+
+    The three people count, each once. What the model answered is only said to be there, also when
+    a person compared the same. A reviewer who accepts what the model said is the first to say so.
+    """
+    owner, ann, ben = [await world.person(role, name) for role, name in TEAM]
+    responses = [{"id": i, "content": f"Say {i}", "model": f"m-{i}"} for i in "xy"]
+    asked = {"messages": [{"role": "user", "content": "Say it"}], "responses": responses}
+    schema = {"questions": [{"id": "better", "title": "Better?", "type": "preference"}]}
+    rules = {"labels_per_item": 2, "review_percent": 0, "min_agreement": 0.5}
+    project = await world.project(ann, ben, contents=(asked, asked), schema=schema, **rules)
+    path = f"/projects/{project.id}"
+    await do_task(ann, project, answer("better", -2))
+    await do_task(ben, project, answer("better", 1))
+    review = await owner.post(f"{path}/next", {"stage": "review"})
+    task = f"/tasks/{review['task']['id']}"
+    body = {"base_version": 0, "upserts": [answer("better", -1)]}
+    await owner.post(f"{task}/accept", body)
+    async with session() as db:
+        query = select(Task.id).where(Task.project_id == project.id, Task.state == "todo")
+        [other] = await db.scalars(query)
+    await suggest(project, other, answer("better", 2), origin=JUDGE)
+    accepted = {"origin": JUDGE, "min_confidence": 0.5}
+    await owner.post(f"{path}/suggestions/accept", accepted, expect=202)
+    await world.run_jobs()
+
+    [question] = (await owner.get(f"{path}/preferred-models"))["questions"]
+    assert (question["compared"], question["people"], question["brought_in"]) == (3, 3, 0)
+    assert question["by_models"] == [{"name": "Judge", "compared": 1}]
+    found = [(m["model"], m["preferred"], m["compared"]) for m in question["models"]]
+    assert found == [("m-x", 2, 3), ("m-y", 1, 3)]
+    first, second = (m["strength"] for m in question["models"])
+    assert first["share"] > 0.5 > second["share"] and first["low"] < second["high"]
+
+    async with session() as db:
+        await work.send_to_review(db, [await db.get_one(Task, other)], owner.id)
+        await db.commit()
+    await owner.post(f"{path}/next", {"stage": "review"})
+    await owner.post(f"/tasks/{other}/accept", {"base_version": 0})
+    await reports.outdate(project.id, preferred.KIND)
+    [question] = (await owner.get(f"{path}/preferred-models"))["questions"]
+    assert (question["compared"], question["people"], question["by_models"]) == (4, 3, [])
 
 
 async def test_what_people_prefer_is_known_for_each_group_and_on_the_map(world: World):
