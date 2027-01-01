@@ -384,11 +384,13 @@ export class Plot {
   }
 
   resize(width: number): void {
-    const first = !this.width;
+    const { width: before, view } = this;
     this.width = width;
     if (!this.copy) return;
-    if (first || !this.view.scale) this.openView();
-    else this.show(this.view.from, this.view.scale);
+    if (!before || !view.scale) return this.openView();
+    // As many parts as before, also when the instructions beside them are closed.
+    const isInParts = this.parts && !this.state.paper;
+    this.show(view.from, isInParts ? (view.scale * width) / before : view.scale);
   }
 
   get span(): number {

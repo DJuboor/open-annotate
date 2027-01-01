@@ -146,6 +146,10 @@ it("labels a night in half minutes: a digit for each, or up to the next change",
   expect(plot.parts!.opening).toBe(30_000);
   plot.show(7000, 1 / 31); // moved and zoomed to somewhere in between
   expect(plot.shown).toEqual({ start: 0, end: 30_000 });
+  for (const width of [1600, 1000]) {
+    plot.resize(width); // the instructions beside it are closed, and opened again
+    expect(plot.span).toBeCloseTo(30_000);
+  }
   session.pickClass("wake");
   session.pickClass("wake");
   expect(said()).toEqual(["wake 0-60"]);
