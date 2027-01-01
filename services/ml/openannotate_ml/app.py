@@ -69,7 +69,7 @@ TASKS: dict[str, tuple[str, list[str], list[str]]] = {
     "embed": ("embed", ["image", "text"], []),
     "transcribe": ("transcribe", ["audio", "video"], ["segment"]),
     "layout": ("layout", ["document"], ["bbox"]),
-    "read": ("read", ["document"], ["bbox"]),
+    "read": ("read", ["document"], ["bbox", "table"]),
     "ocr": ("ocr", ["image", "document"], ["bbox", "polygon"]),
 }
 
@@ -170,16 +170,15 @@ class ModelServer:
     def _other_reader(self) -> Capability | None:
         """Describe who reads blocks when it is not the model for that: another server, or OCR."""
         if self._settings.reader_url:
+            kinds = TASKS["read"][2]
             about = {"model": "PaddleOCR-VL", "interactive": True, "license": "Apache-2.0"}
         elif self._can_use("ocr") and not self._can_use("read"):
             model = self._models["ocr"]
-            quick = self._is_interactive("ocr")
+            kinds, quick = ["bbox"], self._is_interactive("ocr")
             about = {"model": model.name, "interactive": quick, "license": model.license}
         else:
             return None
-        return Capability(
-            task="read", modalities=TASKS["read"][1], kinds=TASKS["read"][2], at_once=2, **about
-        )
+        return Capability(task="read", modalities=TASKS["read"][1], kinds=kinds, at_once=2, **about)
 
     def _can_hear(self) -> list[Capability]:
         """Finding sounds is one thing, also with two models. Names of animals go to theirs."""

@@ -44,7 +44,9 @@ Pages are read in two steps. layout finds their blocks, such as headings, paragr
 and returns relations between them: which is read after which. OpenAnnotate turns the classes of
 the model, which are those of its Capability, into the ones of the project. Blocks that have no
 "text" among their attributes yet are then asked about with read, a page at a time, in
-prompt.blocks. The answer has a label for each block that holds text, with the id of the block.
+prompt.blocks. The answer has a label for each block that holds text, with the id of the block. For
+a table that is asked for as a label of the kind "table", it is such a label in the same box, with
+the lines between its rows and columns and with what is in each cell.
 
 This file needs only pydantic, so model servers copy it. services/ml/tests checks that its copy
 is the same.
@@ -147,6 +149,9 @@ class TextBlock(BaseModel):
     page: int = Field(ge=0)
     holds: Literal["text", "table", "formula"] = Field(
         "text", description="A table is returned as HTML and a formula as LaTeX"
+    )
+    kind: Literal["bbox", "table"] = Field(
+        "bbox", description="table: return its rows, columns and cells as a label of this kind"
     )
 
 

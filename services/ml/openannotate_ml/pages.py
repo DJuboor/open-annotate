@@ -2,19 +2,22 @@
 
 The first takes about a second for a page. The second is free where a PDF has its text with it. What
 is left are scans, tables and formulas, for a model that reads (reading.py), or for the text
-recognition, which reads lines and neither tables nor formulas.
+recognition, which reads lines and neither tables nor formulas. A table can be asked for with the
+lines between its rows and columns. The model does not say where those are, so tables.py finds them.
 """
 
 from collections.abc import Iterator, Sequence
 from itertools import pairwise
+from pathlib import Path
 
+import numpy as np
 from fastapi import HTTPException
 from PIL import Image
 
 from openannotate_ml import media
 from openannotate_ml.files import Files
 from openannotate_ml.layout import NAMES, PICTURES, Block
-from openannotate_ml.ocr import Line
+from openannotate_ml.ocr import Line, Word
 from openannotate_ml.protocol import (
     ClassHint,
     PredictedLabel,
@@ -26,6 +29,7 @@ from openannotate_ml.protocol import (
 from openannotate_ml.reading import Crop, PageReader
 from openannotate_ml.runtime import Runtime
 from openannotate_ml.serving import stop_if_nobody_waits
+from openannotate_ml.tables import Drawn, Grid, Placed, placed, shifted
 
 CLASSES = [ClassHint(id=id_, name=name, kinds=["bbox"]) for id_, name in NAMES.items()]
 # They repeat on every page, so they are not read between the end of one and the start of the next.
@@ -88,12 +92,56 @@ class Pages:
         blocks = request.prompt.blocks
         if not blocks:
             raise HTTPException(422, "Say which blocks to read.")
+        path = self._files.path(request.item)
         labels = []
         for page in sorted({block.page for block in blocks}):
             some = [block for block in blocks if block.page == page]
-            [(_, image, scale)] = media.pages(self._files.path(request.item), page)
-            labels += self._read_page(image, scale, some, request.min_confidence)
+            [(_, image, scale)] = media.pages(path, page)
+            read = list(self._read_page(image, scale, some, request.min_confidence))
+            labels += [said for said, _ in read]
+            if tables := [(said, grid) for said, grid in read if grid and said.kind == "table"]:
+                self._place(tables, path, page, image, scale)
         return PredictResponse(labels=labels)
+
+    def _place(
+        self,
+        tables: Sequence[tuple[PredictedLabel, Grid]],
+        path: Path,
+        page: int,
+        image: Image.Image,
+        scale: float,
+    ) -> None:
+        """Find where the lines of tables are, by the words of the page."""
+        in_file = media.words_in(path, page)
+        for label, grid in tables:
+            x, y, w, h = (label.data[side] for side in ("x", "y", "w", "h"))
+            box = (x * scale, y * scale, w * scale, h * scale)
+            crop = np.asarray(_cut(image, box, 0).convert("L"))
+            words = _inside(in_file, x, y, w, h)
+            seen = [] if words else self._words_seen(image, box, scale)
+            label.data |= placed(
+                grid,
+                words or _inside(seen, x, y, w, h),
+                (w, h),
+                Drawn(crop, scale),
+                texts=bool(words),
+            )
+
+    def _words_seen(
+        self, image: Image.Image, box: tuple[float, float, float, float], scale: float
+    ) -> list[Placed]:
+        """Return the words in a part of a scan, or none without text recognition."""
+        if not self._runtime.knows("ocr"):
+            return []
+        with self._runtime.use("ocr") as model:
+            words: list[Word] = model.words(_cut(image, box))
+        left, top = (max(0, round(start) - _MARGIN) for start in box[:2])
+        found = []
+        for word in words:
+            across, down = zip(*word.corners, strict=True)
+            edges = (min(across) + left, min(down) + top, max(across) + left, max(down) + top)
+            found.append(Placed(word.text, *(edge / scale for edge in edges)))
+        return found
 
     def _read_page(
         self,
@@ -101,10 +149,11 @@ class Pages:
         scale: float,
         blocks: Sequence[TextBlock],
         min_confidence: float,
-    ) -> Iterator[PredictedLabel]:
+    ) -> Iterator[tuple[PredictedLabel, Grid | None]]:
         boxes = [(b.x * scale, b.y * scale, b.w * scale, b.h * scale) for b in blocks]
         if not self._reads_formulas:
-            yield from self._read_lines(image, boxes, blocks, min_confidence)
+            for label in self._read_lines(image, boxes, blocks, min_confidence):
+                yield label, None
             return
         crops = [
             Crop(_cut(image, box), block.holds) for box, block in zip(boxes, blocks, strict=True)
@@ -118,8 +167,8 @@ class Pages:
                 with self._runtime.use("read", parts=len(some)) as model:
                     read = model(some)
             for block, said in zip(blocks[start:], read, strict=False):
-                if said.text:
-                    yield _said(block, said.text, said.confidence)
+                if said.grid if block.kind == "table" else said.text:
+                    yield _said(block, said.text, said.confidence), said.grid
 
     def _read_lines(
         self,
@@ -147,21 +196,32 @@ def _said(block: TextBlock, text: str, confidence: float) -> PredictedLabel:
     return PredictedLabel(
         id=block.id,
         class_id="",
-        kind="bbox",
+        kind=block.kind,
         data={"x": block.x, "y": block.y, "w": block.w, "h": block.h, "page": block.page},
-        attributes={"text": text},
+        attributes={"text": text} if block.kind == "bbox" else {},
         confidence=round(confidence, 4),
     )
 
 
-def _cut(image: Image.Image, box: tuple[float, float, float, float]) -> Image.Image:
+def _inside(words: Sequence[Placed], x: float, y: float, w: float, h: float) -> list[Placed]:
+    """Return the words whose middle is in a box, with their places from its corner."""
+    return [
+        word
+        for word in shifted(words, x, y)
+        if 0 < word.x0 + word.x1 < 2 * w and 0 < word.y0 + word.y1 < 2 * h
+    ]
+
+
+def _cut(
+    image: Image.Image, box: tuple[float, float, float, float], margin: int = _MARGIN
+) -> Image.Image:
     x, y, w, h = box
     return image.crop(
         (
-            max(0, round(x) - _MARGIN),
-            max(0, round(y) - _MARGIN),
-            min(image.width, round(x + w) + _MARGIN),
-            min(image.height, round(y + h) + _MARGIN),
+            max(0, round(x) - margin),
+            max(0, round(y) - margin),
+            min(image.width, round(x + w) + margin),
+            min(image.height, round(y + h) + margin),
         )
     )
 

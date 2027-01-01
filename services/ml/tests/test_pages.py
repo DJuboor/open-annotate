@@ -13,7 +13,7 @@ from PIL import Image
 from openannotate_ml import app, media
 from openannotate_ml.layout import Block
 from openannotate_ml.ocr import Line, Word, _words_in
-from openannotate_ml.reading import Crop, Read, RemoteReader, as_text, sureness_of, table_html
+from openannotate_ml.reading import Crop, Read, RemoteReader, as_text, read_as, sureness_of
 
 LINE = 20  # points from one line to the next
 
@@ -140,6 +140,36 @@ def test_blocks_are_read_by_the_model_for_that(server, paper):
     assert said == [("a", "text", 0.5), ("b", "table", 0.5)]
 
 
+def test_a_table_is_read_with_its_lines(server, paper, monkeypatch):
+    """Given a table to read as a label of its kind, its lines lie between the words of the file."""
+
+    class Reader:
+        def __init__(self, *_):
+            pass
+
+        def __call__(self, crops):
+            said = "<fcel>On birds<lcel><nl><fcel>Birds<fcel>fly south in autumn and<nl>"
+            return [read_as(said, crop.what, 0.5) for crop in crops]
+
+    monkeypatch.setattr(app, "LocalReader", Reader)
+    client = server(models={"read": "paddleocr-vl-1.8"})
+    blocks = [{**block("a", 0, holds="table", kind="table"), "h": 36}, block("b", 3)]
+    [table, other] = ask(client, task="read", item=paper, prompt={"blocks": blocks})["labels"]
+    assert (table["id"], table["kind"], other["kind"]) == ("a", "table", "bbox")
+    data = table["data"]
+    assert {k: data[k] for k in ("x", "y", "w", "h", "page")} == {
+        **{"x": 40, "y": 88, "w": 250, "h": 36, "page": 0}
+    }
+    assert [(c["row"], c["column"], c["text"]) for c in data["cells"]] == [
+        (0, 0, "On birds"),
+        (1, 0, "Birds"),
+        (1, 1, "fly south in autumn and"),
+    ]
+    # The second line begins 20 points below the first, and "Birds" is about 27 points wide.
+    assert data["row_lines"] == [pytest.approx(18, abs=3)]
+    assert data["column_lines"] == [pytest.approx(38, abs=3)]
+
+
 def test_without_a_reader_lines_are_read_and_tables_are_not(server, paper):
     """Given a server without one, the text recognition reads what is no table."""
     client = server()
@@ -176,7 +206,7 @@ def test_letters_of_chinese_are_words_that_follow_without_a_space():
 def test_a_table_becomes_html():
     """Given the marks of a model for cells, those that span others say so, and text is escaped."""
     said = "<fcel>Year<fcel>Birds<lcel><nl><ucel><fcel>a<b<ecel><nl>"
-    assert table_html(said) == (
+    assert read_as(said, "table", 1).text == (
         '<table>\n<tr><td rowspan="2">Year</td><td colspan="2">Birds</td></tr>\n'
         "<tr><td>a&lt;b</td><td></td></tr>\n</table>"
     )

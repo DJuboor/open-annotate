@@ -21,6 +21,8 @@ from fastapi import HTTPException
 from numpy.typing import NDArray
 from PIL import Image
 
+from openannotate_ml.tables import Placed
+
 SAMPLE_RATE = 16_000
 LOUD_MS = 20  # how long the moments of loudness are
 _ALIKE = 0.8  # how much alike the loudness of channels is that hold the same
@@ -263,6 +265,46 @@ def text_in(
             lines = said.replace("\x02", "-\n").replace("\0", "").splitlines()
             found.append("\n".join(line for line in map(str.strip, lines) if line))
         return found
+
+
+def words_in(path: Path, number: int) -> list[Placed]:
+    """Return the words that a PDF itself has on a page, with their places in points."""
+    found: list[tuple[str, list[tuple[float, float, float, float]]]] = [("", [])]
+    with _pdf(path) as document:
+        page = document[number]
+        text = page.get_textpage()
+        box = pdfium.FS_RECTF()
+        for n in range(text.count_chars()):
+            letter = chr(pdfium.FPDFText_GetUnicode(text, n))
+            if letter.isspace() or not letter.isprintable():
+                found.append(("", []))
+                continue
+            pdfium.FPDFText_GetLooseCharBox(text, n, ctypes.byref(box))
+            said, boxes = found[-1]
+            found[-1] = said + letter, [*boxes, (box.left, box.top, box.right, box.bottom)]
+        words = []
+        for said, boxes in found:
+            if said:
+                x0, x1 = min(b[0] for b in boxes), max(b[2] for b in boxes)
+                y0, y1 = min(b[3] for b in boxes), max(b[1] for b in boxes)
+                corners = [_as_shown(page, *corner) for corner in ((x0, y0), (x1, y1))]
+                (left, right), (top, bottom) = map(sorted, zip(*corners, strict=True))
+                words.append(Placed(said, left, top, right, bottom))
+        return words
+
+
+def _as_shown(page: pypdfium2.PdfPage, x: float, y: float) -> tuple[float, float]:
+    """Turn a place of the file into one on the page as it is shown, the other way around."""
+    across, down = ctypes.c_int(), ctypes.c_int()
+    width, height = page.get_size()
+    fine = 100
+    pdfium.FPDF_PageToDevice(
+        page,
+        *(0, 0, round(width * fine), round(height * fine), 0),
+        *(x, y),
+        *(ctypes.byref(across), ctypes.byref(down)),
+    )
+    return across.value / fine, down.value / fine
 
 
 def _in_the_file(page: pypdfium2.PdfPage, x: float, y: float) -> tuple[float, float]:

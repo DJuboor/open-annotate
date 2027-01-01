@@ -23,6 +23,7 @@ from PIL import Image
 from transformers import AutoModelForImageTextToText, AutoProcessor, LogitsProcessor
 
 from openannotate_ml.runtime import Runtime, Together
+from openannotate_ml.tables import Grid, grid_in
 
 # What the model was trained to be asked, by what the block holds.
 PROMPTS = {
@@ -50,6 +51,7 @@ class Read:
 
     text: str
     confidence: float
+    grid: Grid | None = None  # of a table
 
 
 class PageReader(Protocol):
@@ -120,7 +122,7 @@ class LocalReader:
         for tokens, sure in zip(written.tolist(), logs, strict=True):
             count = tokens.index(end) if end in tokens else len(tokens)
             text = self._processor.tokenizer.decode(tokens[:count])
-            found.append(Read(as_text(text, what), sureness_of(sure[:count])))
+            found.append(read_as(text, what, sureness_of(sure[:count])))
         return found
 
 
@@ -173,7 +175,7 @@ class RemoteReader:
         text = choice["message"]["content"] or ""
         tokens = (choice.get("logprobs") or {}).get("content") or []
         sure = [token["logprob"] for token in tokens if token.get("token") != "</s>"]
-        return Read(as_text(text.replace("</s>", ""), crop.what), sureness_of(sure))
+        return read_as(text.replace("</s>", ""), crop.what, sureness_of(sure))
 
 
 def sureness_of(logs: Sequence[float]) -> float:
@@ -192,11 +194,15 @@ def sureness_of(logs: Sequence[float]) -> float:
 # --- What the model writes -----------------------------------------------------------------
 
 
+def read_as(said: str, what: str, confidence: float) -> Read:
+    """Return what a model wrote: a table with its cells and as HTML, all else as text."""
+    grid = grid_in(said) if what == "table" else None
+    return Read(table_html(grid) if grid else as_text(said, what), confidence, grid)
+
+
 def as_text(said: str, what: str) -> str:
-    """Return a table as HTML, a formula without its marks, and text without spare space."""
+    """Return a formula without its marks, and text without spare space."""
     said = said.strip()
-    if what == "table":
-        return table_html(said)
     if what == "formula":
         return re.sub(r"^(\$\$|\\\[)\s*|\s*(\$\$|\\\])$", "", said).strip()
     # Formulas within a sentence, in the marks that Markdown knows.
@@ -204,41 +210,12 @@ def as_text(said: str, what: str) -> str:
     return "\n".join(line.strip() for line in said.splitlines())
 
 
-_CELLS = re.compile(r"<(fcel|[elux]cel|nl)>(.*?)(?=<(?:fcel|[elux]cel|nl)>|$)", re.DOTALL)
-
-
-def table_html(said: str) -> str:
-    """Return a table as HTML. The model writes its cells with a mark for each.
-
-    <fcel> begins a cell with text and <ecel> an empty one, <nl> ends a row. <lcel> belongs to the
-    cell on its left, <ucel> to the one above, and <xcel> to both.
-    """
-    rows: list[list[tuple[str, str]]] = [[]]
-    for mark, text in _CELLS.findall(said):
-        if mark == "nl":
-            rows.append([])
-        else:
-            rows[-1].append((mark, text.strip()))
-    rows = [row for row in rows if row]
-    if not rows:
-        return said
-
-    def mark(r: int, c: int) -> str:
-        return rows[r][c][0] if r < len(rows) and c < len(rows[r]) else ""
-
-    lines = []
-    for r, row in enumerate(rows):
-        cells = []
-        for c, (kind, text) in enumerate(row):
-            if kind not in ("fcel", "ecel"):
-                continue
-            wide = high = 1
-            while mark(r, c + wide) == "lcel":
-                wide += 1
-            while mark(r + high, c) == "ucel":
-                high += 1
-            spans = f' colspan="{wide}"' if wide > 1 else ""
-            spans += f' rowspan="{high}"' if high > 1 else ""
-            cells.append(f"<td{spans}>{html.escape(text, quote=False)}</td>")
-        lines.append(f"<tr>{''.join(cells)}</tr>")
+def table_html(grid: Grid) -> str:
+    """Return a table as HTML."""
+    rows: list[list[str]] = [[] for _ in range(grid.rows)]
+    for cell in grid.cells:
+        spans = f' colspan="{cell.column_span}"' if cell.column_span > 1 else ""
+        spans += f' rowspan="{cell.row_span}"' if cell.row_span > 1 else ""
+        rows[cell.row].append(f"<td{spans}>{html.escape(cell.text, quote=False)}</td>")
+    lines = [f"<tr>{''.join(cells)}</tr>" for cells in rows]
     return "<table>\n" + "\n".join(lines) + "\n</table>"
