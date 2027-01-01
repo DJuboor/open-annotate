@@ -58,11 +58,10 @@ in [Terraform](../infrastructure/terraform/README.md).
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
-| Pages of documents as text: blocks in their order, [tables with rows and columns](labeling/documents.md#tables), formulas | The [model server](#run-the-model-server) with a [model that reads](../services/ml/README.md#reading-pages) | A Mac or a graphics card, and 3.3 GB of memory. Without it, tables of PDFs still get rows and columns from their words |
+| [Pages of documents as text](labeling/documents.md#from-pages-to-text): blocks in the order of reading, [tables with rows and columns](labeling/documents.md#tables), formulas | The [model server](#run-the-model-server), for tables, formulas and scans with a [model that reads](../services/ml/README.md#reading-pages) | For the model that reads, a Mac or a graphics card, and 3.3 GB of memory. Without it, tables of PDFs still get rows and columns from their words |
 | [Speech as text, with who speaks](#speech-as-text) | The [model server](#run-the-model-server) | A machine with 6 GB of memory to spare, faster with a graphics card |
 | Boxes by any class name, [sounds and animals by name](#find-sounds-by-name), text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
 | What a sentence describes, such as "the cup on the left" | The model server with [`--phrases`](#sentences) | A graphics card or a Mac |
-| [Pages as text](labeling/documents.md#from-pages-to-text), with headings, tables and the order of reading | The model server, for tables and scans with [a model that reads](../services/ml/README.md#reading-pages) | For the model that reads, a graphics card or a Mac |
 | Organs, bones and vessels in CT and MR, before anybody opens them | [TotalSegmentator](#organs-before-anybody-opens-the-scan) | A graphics card or a Mac. On a processor it takes minutes for each scan |
 | A lesion outlined on all slices from a few clicks | [nnInteractive or SAM-Med3D](#a-lesion-from-a-few-clicks) | You start it yourself, for nnInteractive with an NVIDIA card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
