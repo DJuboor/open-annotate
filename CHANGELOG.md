@@ -67,6 +67,11 @@ Versioning](https://semver.org).
 - A function of your own can label recordings over time and medical images as well: `oa.serve` with
   `takes="series"` or `"volume"`. It gets them, and point clouds, as arrays of numpy. A function that
   takes point clouds got a path before, to a file that nothing could read.
+- **Every prompt can bring its own rubric**, as in HealthBench and in rubrics for training with rewards.
+  Files with a column `rubric` come in unchanged. People see one row for each criterion with a mark for
+  every response: a letter ticks the response, <kbd>Enter</kbd> says no to the others and goes on. The
+  template is called **Rubric of each prompt**.
+- Questions with yes or no about two to four responses have the same marks, and take fewer keys.
 - Suggestions are checked with one key each. <kbd>Enter</kbd> says that one is right,
   <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest.
 - Models suggest less often what is labeled already: an overlap of half is enough, where it took 80%.

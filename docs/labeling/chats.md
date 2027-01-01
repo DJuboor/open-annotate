@@ -30,6 +30,28 @@ stand beside them and the window has no room for columns, the responses are belo
   response A. The ranking is saved when every response has a place.
 - **Videos** stand side by side and play as one. The keys are [below](#responses-that-are-videos).
 
+## What an answer has to do
+
+Some prompts bring their own list of what a good answer does. Each criterion is a row with a mark for
+every response, which shows its letter until you press it.
+
+1. Press the responses that meet the criterion, or their letters on the keyboard. They get a tick.
+   Press once more if one does not: then it shows a cross.
+2. Press <kbd>Enter</kbd>. The others get a cross, and the next criterion is marked.
+
+When all of them meet a criterion, <kbd>1</kbd> says so and goes on. When none does, press
+<kbd>2</kbd>.
+
+- **Only what is true:** you can go through the list and press nothing but ticks. **No to the 12 that
+  are left** below it (<kbd>Shift</kbd>+<kbd>Enter</kbd>) then gives all others a cross.
+- **Counts against it** stands at what a good answer does not do. A tick is red there.
+- **Suggestions of a model** have a frame. <kbd>Enter</kbd> says that those in the row are right, and
+  a press on one that is wrong changes it.
+- **On a phone**, and where there is one response, each criterion has **Yes** and **No**. On a phone
+  you go through the list for A first, and then for B.
+
+Other questions with yes or no about two to four responses work the same way.
+
 ## Talk with models
 
 ![A message about a hotel booking, and two answers to it side by side. The second one is marked as much better, and the conversation goes on with it.](../images/label-conversation.webp)
@@ -100,6 +122,8 @@ place in the original text. Point at a label to see its name.
 | <kbd>1</kbd> to <kbd>9</kbd>, <kbd>0</kbd> | First answer, second answer, and so on |
 | <kbd>Tab</kbd> or <kbd>↓</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> or <kbd>↑</kbd> | Next, previous question |
 | <kbd>A</kbd> | The usual answer for all steps that have none |
+| <kbd>A</kbd> to <kbd>D</kbd> | In a row of marks: tick that response, or say no to it |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | No to all marks that are left |
 | <kbd>N</kbd> | Next question without an answer |
 | <kbd>W</kbd> | Next part where something was found |
 | <kbd>Shift</kbd>+<kbd>N</kbd> | Next question people disagree on, in a review |

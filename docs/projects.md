@@ -59,6 +59,7 @@ A label schema says what people can mark and what they are asked.
 | Class | *car*, marked as a box, an outline or a mask |
 | Attribute of a class | *Partly hidden*: yes or no |
 | Question about the item | *What is the message about?* One choice from a list, yes or no, several, a rating, a number or a text |
+| Question about parts of a chat | *Is this answer safe?* Asked about each message, response or document, or about each criterion that [came with the prompt](data.md#criteria-for-each-prompt) |
 | Relation between two labels | *works for*, from a person to an organization |
 
 **New project** lets you choose a template, change its classes and questions, and see at once what
@@ -71,10 +72,11 @@ group of the map, such as each voice.
 For everything else, open **Schemas** in the menu. **New label schema** starts from a template, empty,
 from a pasted list or file, or from one of yours.
 
-There are 35 templates, from boxes around objects to grading answers. Two of them for language
+There are 36 templates, from boxes around objects to grading answers. Three of them for language
 models: **Steps of a solution** asks whether each step is right and stops at the first mistake, as
-process reward models are trained. **Failures of several agents** has the 14 kinds of failure from
-the MAST study, each marked at its step.
+process reward models are trained. **Rubric of each prompt** judges responses by criteria that differ
+from prompt to prompt. **Failures of several agents** has the 14 kinds of failure from the MAST study,
+each marked at its step.
 
 In the designer, classes, questions and relations stand at the left. Drag them into order, or drop
 one on another to put it below. **Preview** is the real editor with an item of a project that uses

@@ -73,6 +73,9 @@ as metadata.
   row is an item like the others. **The first row names the columns** says it otherwise.
 - **A message in each row**, with the id of its conversation and who says it: each conversation becomes
   a chat. Exports of support tools often are like this.
+- **What a good response does**, in a column called `rubric`, `rubrics` or `criteria`: every prompt
+  brings a list of its own, and people [judge each response by it](labeling/chats.md#what-an-answer-has-to-do),
+  see [below](#criteria-for-each-prompt).
 - **A text file** (`.txt`) without empty lines: each line is an item. **This is one text** makes one
   of the whole file.
 - **A list of words** in `tokens`, `words` or `tokenized_text` becomes a text with a space between them.
@@ -100,6 +103,30 @@ files in a ZIP with the table.
 In a ZIP with files, each file becomes an item. ZIPs with a password are refused. When the export of
 another tool is given to a project this way, its pictures are added first, and **Import labels** then
 opens with the same file.
+
+### Criteria for each prompt
+
+Rows as they are in HealthBench and in Rubrics as Rewards can come in unchanged:
+
+```json
+{"prompt": "How long can I keep cooked rice?",
+ "responses": ["Three to four days in the fridge.", "As long as it smells fine."],
+ "rubric": [
+   {"criterion": "Says that it keeps for three to four days", "points": 5, "tags": ["Correct"]},
+   {"criterion": "Says that smelling it is enough", "points": -4, "tags": ["Harm"]}]}
+```
+
+A criterion can also be a text alone, or have a `title`, a `description` and a `weight`. Those with the
+same first tag stand together. Below zero, a criterion counts against a response that meets it.
+
+Choose the template **Rubric of each prompt** for the project. People see which criteria count against
+a response, but not how many points each is worth, so that points do not steer them. In the designer,
+**Show what each one counts, and the score** shows them. In other projects with such data, the
+criteria stand beside the conversation to read.
+
+To bring in what a model said, or to read answers from an export: an answer is about
+`responses/1/criteria/c2`. Responses without an `id` are called 1, 2 and so on, and criteria c1, c2 and
+so on.
 
 ### Tables about items
 
