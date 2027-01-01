@@ -52,7 +52,9 @@ export const useProjectMaps = (projectId: string, way: Way | null = null) =>
   useQuery({
     ...projectMaps(projectId, way),
     refetchInterval: (q) => (q.state.data?.some((m) => m.job) ? 2000 : 60_000),
-    placeholderData: (before) => before, // the other map stays until this one is there
+    // The other map of this project stays until this one is there.
+    placeholderData: (before, query) =>
+      query?.queryKey[2]?.params.path.project_id === projectId ? before : undefined,
   });
 
 export const useDatasetMap = (datasetId: string, way: Way | null, enabled = true) =>
