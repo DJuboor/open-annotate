@@ -208,7 +208,9 @@ asked. When all have submitted, the task gets an *agreement* from 0 to 100%:
 | Speakers, and other classes that only tell things apart | who belongs together. It does not matter who was called Speaker 1 |
 | Labels that are the same thing | every two that somebody joined count as one pair |
 
-When an item has both labels and answers, each counts for half of the number that you see.
+When an item has both labels and answers, each counts for half of the number that you see. Somebody
+who saw a question with several options and ticked none has answered it: two people who both tick
+nothing agree.
 
 If no reviewer looks at the task, the labels that agree most with the others become final. Between
 two people who differ there is no majority: the labels of one of them are kept. So turn on
@@ -371,12 +373,31 @@ the progress, and the results on gold tasks and of the model.
   middle are the items they disagreed about, beside them items that everybody answered the same way.
   Usually the definition is unclear, not the people. Here, dense and medium housing need a rule with
   an example. **Matrix** shows all pairs at once.
-- **Beyond chance** says how much of the agreement is more than luck. 1 is perfect and 0 is
-  guessing. Two people who always answer "no" agree 100% and have proven nothing.
+- **Beyond chance**, below the percentage and in every row, says how much of the agreement is more
+  than luck. 1 is perfect and 0 is guessing. Two people who always answer "no" agree 100% and have
+  proven nothing. For questions it is Krippendorff's alpha. For what people mark, luck is how much
+  labels of different items of about the same size are alike.
+- **Where it surely lies:** each number comes with a range that holds the true one with a certainty
+  of 95%. In the table it is a band, so you see which classes really differ. When it is too wide to
+  say anything, the page tells how many more items would settle it. Ranges say nothing about items
+  that you did not choose at random.
+- **Classes and questions:** open a row to read how its number is computed, with the coefficient,
+  the level and the distance that a paper has to name.
+- **Suggestions:** people who start from the same suggestions of a model agree more. The page says
+  how many items that is about, and how much people agree about the others.
 - **Tasks people agree least about** open with the labels of both people on top of each other.
   Where they marked the same place and wrote something else, both texts stand there with names.
 - **Pairs of people:** the stronger the pink, the less two people agree. A whole strong row is a
-  person who understands the task differently. One strong cell is two people to bring together.
+  person who understands the task differently. One strong cell is two people to bring together. Open
+  two people for their number in each question, which is Cohen's kappa.
+
+Each item weighs the same, however many people labeled it. With **Ask more people first** only those count
+who were asked first, because the others see nothing but the hardest items.
+
+**Download for a paper** gives a ZIP file with every number and its range (`agreement.csv`), what
+each person answered (`ratings.csv`, where people are numbers and not names), and a text to start
+from with how each number is computed (`README.md`). With `ratings.csv` anybody can compute them
+again in Python or R. It is there for people who may export labels.
 
 After you have changed the instructions, open the affected tasks again.
 

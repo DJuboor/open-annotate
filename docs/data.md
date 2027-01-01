@@ -855,7 +855,9 @@ transcripts and the annotations in EDF+ files, which are import only.
 **Votes.** For questions that several people answered, **Table of answers** has a second file
 `…_votes` with the number of people who gave each answer, and their share. To train on it, choose the
 state **In review** as well, or the items that people disagree about are missing. Reviewers are not
-counted.
+counted. Whoever saw a question with several options and ticked none counts as well: when one of
+three people ticks an option, its share is 1/3. In labels that you imported, only an empty answer that
+is in the file counts as none.
 
 **At the edge.** Labels that go beyond the picture are cut there in YOLO and Pascal VOC, and the
 export says how many. MOT has a visibility for each box: where nobody labeled it, it is worked out
