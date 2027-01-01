@@ -173,7 +173,11 @@ export function Try({ kinds }: { kinds: Kind[] }) {
         <p>
           A picture, PDF, text or recording. It stays in this tab: nothing is uploaded, and the
           network panel of your browser shows it.{" "}
-          <span role="status">{(kind.id === "outline" || model) && `${describe(model)}.`}</span>
+          <span role="status">
+            {kind.id === "video"
+              ? "UETrack follows the ship in your browser, on your own computer. The model and what runs it are 30 MB."
+              : (kind.id === "outline" || model) && `${describe(model)}.`}
+          </span>
         </p>
       </div>
     </section>

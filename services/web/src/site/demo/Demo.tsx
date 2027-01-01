@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { loadPicture } from "@/editor/canvas/picture";
 import type { Segmenter } from "@/editor/canvas/tools/smart/segmenter";
+import type { ModelFiles } from "@/editor/canvas/tools/smart/worker";
 import { SessionProvider } from "@/editor/context";
 import { EDITORS } from "@/editor/EditorPage";
 import { type EditorActions, EditorActionsProvider } from "@/editor/Frame";
@@ -14,6 +15,7 @@ import { plural } from "@/lib/format";
 import { Button } from "@/ui";
 import { type FromDemo, KINDS, type KindId, type ToDemo } from "../kinds";
 import { exported } from "./exports";
+import { models } from "./models";
 import known from "./outlines.json";
 import { taskFor } from "./own";
 import { DemoSegmenter } from "./segmenter";
@@ -32,13 +34,10 @@ interface Open {
 
 const outlines = new Map<string, { rings: [number, number][][] }[]>();
 
-const segmenter = new DemoSegmenter(async () => {
-  const [model] = await fetch("models/models.json").then((r) => r.json());
-  // The worker that loads them has another address than this page.
-  const whole = (address: unknown) => new URL(String(address), document.baseURI).href;
-  const files = Object.entries(model.files).map(([name, address]) => [name, whole(address)]);
-  return { ...model, files: Object.fromEntries(files) };
-}, outlines);
+const segmenter = new DemoSegmenter(
+  async () => (await models()).find((m) => m.config.task === "segment") as unknown as ModelFiles,
+  outlines,
+);
 
 const samples = new Map<KindId, Promise<string[]>>();
 

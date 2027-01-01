@@ -37,6 +37,21 @@ test("on a phone, the first page of the site shows the way to the demo at once",
   await expect(page.getByText("This is a demo. Try anything")).toBeVisible();
 });
 
+test("what a visitor draws in the video on the first page is followed", async ({ page }) => {
+  await page.goto("");
+  await page.getByRole("tab", { name: "Follow in a video" }).click();
+  const editor = page.frameLocator("iframe");
+  await expect(editor.getByRole("switch", { name: "Follow what I draw" })).toBeVisible();
+  const picture = editor.getByRole("application");
+  await picture.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await picture.boundingBox())!;
+  await page.mouse.move(x + width * 0.23, y + height * 0.44); // the large ship
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.51, y + height * 0.54, { steps: 5 });
+  await page.mouse.up();
+  await expect(editor.getByText("Following 1 object")).toBeVisible();
+});
+
 test("every page that a link leads to opens, though there is no server", async ({ browser }) => {
   const seen = new Set(["/?"]);
   const queue = ["/"];

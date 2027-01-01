@@ -69,7 +69,7 @@ export const KINDS = [
     id: "video",
     sample: "crossing",
     tab: "Follow in a video",
-    first: "Draw a box around a ship, move on a few seconds, and drag the box to where it is now.",
+    first: "Draw a box around a ship. It is followed through the video, and you only correct it.",
     format: "MOT Challenge",
     part: "a line for each frame in gt.txt",
   },

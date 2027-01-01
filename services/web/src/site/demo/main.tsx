@@ -15,11 +15,10 @@ import { SignedIn } from "@/shell/me";
 import { ConfirmHost, ToastHost, TooltipProvider } from "@/ui";
 import type { FromDemo } from "../kinds";
 import { Demo } from "./Demo";
+import { models } from "./models";
 
 const server = new MemoryServer();
-server.models = Promise.resolve([
-  { id: "edgetam", license: "Apache-2.0", files: {}, config: { task: "segment" } },
-]);
+server.models = models();
 http.use({ onRequest: ({ request }) => server.answer(request) });
 
 // Turning the wheel scrolls the page until somebody works in the editor. Pinching always zooms.

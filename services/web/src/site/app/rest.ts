@@ -1,5 +1,6 @@
 /** What the app asks for beside its data. */
 import type { Schemas } from "@/api/client";
+import { models } from "../demo/models";
 import { itemsWith } from "./filters";
 import { answerTo } from "./recording";
 import { on } from "./server";
@@ -19,16 +20,8 @@ on("post", "/datasets/{dataset_id}/items/example", async ({ ids: [dataset], quer
   return item ? ((await answerTo(`/items/${item.id}`)) as Schemas["ItemView"]) : null;
 });
 
-/** Smart select runs in the browser, with the model that the editors on the site use. */
-on("get", "/browser-models", async () => {
-  const models: Schemas["BrowserModel"][] = await fetch("models/models.json").then((r) => r.json());
-  // The worker that loads them is in another folder.
-  const whole = (address: string) => new URL(address, document.baseURI).href;
-  return models.map((model) => ({
-    ...model,
-    files: Object.fromEntries(Object.entries(model.files).map(([name, at]) => [name, whole(at)])),
-  }));
-});
+/** Smart select and following run in the browser, with the models of the editors on the site. */
+on("get", "/browser-models", models);
 
 on("post", "/auth/logout", () => {
   window.location.assign("./");

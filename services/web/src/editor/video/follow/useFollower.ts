@@ -54,7 +54,10 @@ export function useFollower(player: Player | null): Follower | null {
     const made = new Follower(session, player, model ? inBrowser : null, outlines, onServer, slow);
     setFollower(made);
     if (import.meta.env.DEV) Object.assign(window, { follower: made });
-    const timer = setTimeout(() => made.store.getState().isOn && made.prepare(), SOON);
+    // These are 23 MB. A phone gets them once somebody draws.
+    const isWanted = () =>
+      made.store.getState().isOn && window.matchMedia("(pointer: fine)").matches;
+    const timer = setTimeout(() => isWanted() && made.prepare(), SOON);
     return () => {
       clearTimeout(timer);
       made.destroy();
