@@ -423,6 +423,32 @@ again in Python or R. It is there for people who may export labels.
 
 After you have changed the instructions, open the affected tasks again.
 
+## One answer from everybody
+
+When a task is finished without a reviewer, the labels of the person who agrees most with the others
+become final, all of them. So an answer can be final that four of five people rejected.
+
+**Everybody's answers together**, on **Quality**, **Agreement**, decides each question by itself.
+Whoever is more often right about an answer counts more. The page says how many final answers that
+would change, and how many of the tasks that wait for a review it would settle. Some of these tasks
+stand below it, with what everybody said, what they say together, and how sure that is.
+
+Nothing changes before a manager presses **Make them final**. Choose next to it how sure answers
+have to be; 95% is the usual. Each task that changes counts as reviewed by you, and its history says
+that it came from everybody's answers. **Undo** makes all of these tasks what they were before,
+except those that somebody went on with. What a reviewer decided is never changed.
+
+- **Who is right** follows from the answers alone, and from [gold tasks](#known-answers-gold-tasks) where you have
+  some. Dawid and Skene described this way of counting in 1979. Where nobody is better than others,
+  the result is what most people said. With fewer than 25 tasks everybody counts the same.
+- **What is combined:** questions with options, yes or no, ratings, and which response is better.
+  Numbers, rankings, written answers and everything that people mark stay those of one person. Where
+  people disagree about marks, numbers or rankings, the task goes on waiting for a review.
+- **What it cannot see:** a mistake that nearly everybody makes. Gold tasks show that.
+
+**Quality**, **People** says for each person how often their answer is the one that everybody
+together gives, and what they say instead.
+
 ## Who needs help
 
 **Quality**, **People** compares the time for a task with how good the result is: on gold tasks, in
