@@ -4744,6 +4744,8 @@ export interface paths {
          * List Written Names
          * @description List what stretches of time are called in this project, those used in most items first.
          *
+         *     Of those used equally often, the one that usually comes earlier in a recording is first.
+         *
          *     Editors offer them, so that the same step has the same name in every recording.
          */
         get: operations["list_written_names"];

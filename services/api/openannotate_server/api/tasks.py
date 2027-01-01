@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import Field
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Float, and_, cast, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import batches, conversations, likely, suggestions, talking, work
@@ -989,10 +989,13 @@ async def list_written_names(
 ) -> list[WrittenName]:
     """List what stretches of time are called in this project, those used in most items first.
 
+    Of those used equally often, the one that usually comes earlier in a recording is first.
+
     Editors offer them, so that the same step has the same name in every recording.
     """
     words = func.btrim(Annotation.data["text"].astext)
     count = func.count(Annotation.task_id.distinct())
+    begins = func.avg(cast(Annotation.data["start_ms"].astext, Float))
     found = await db.execute(
         select(Annotation.class_id, words, count)
         .where(
@@ -1001,7 +1004,7 @@ async def list_written_names(
             func.length(words).between(1, _MOST_OF_NAME),
         )
         .group_by(Annotation.class_id, words)
-        .order_by(count.desc(), words)
+        .order_by(count.desc(), begins, words)
         .limit(_MOST_NAMES)
     )
     return [WrittenName(class_id=c, text=said, count=n) for c, said, n in found]

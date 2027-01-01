@@ -126,7 +126,7 @@ export function NameBar({ small = false }: { small?: boolean }) {
           {!small && <Kbd keys="enter" />}
         </Button>
       )}
-      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1 [scrollbar-width:none]">
+      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1 pr-6 [mask-image:linear-gradient(to_left,transparent,black_1.5rem)] [scrollbar-width:none]">
         {offered.map((name, i) => (
           <li key={name} className="shrink-0">
             <Button

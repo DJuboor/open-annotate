@@ -312,7 +312,7 @@ async def test_subtasks_that_are_there_already_come_in_as_labels(world: World, h
         ("step", "model", {"start_ms": 800, "end_ms": 2000, "text": "lift"}),
     ]
     offered = await owner.get(f"/tasks/{space['task']['id']}/names")
-    assert offered == [{"class_id": "step", "text": t, "count": 4} for t in ("lift", "reach")]
+    assert offered == [{"class_id": "step", "text": t, "count": 4} for t in ("reach", "lift")]
 
 
 def stretch(start: float, end: float, text: str | None = None, class_id: str = "step") -> dict:
