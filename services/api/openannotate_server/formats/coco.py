@@ -9,7 +9,7 @@ import math
 import shutil
 import tempfile
 from array import array
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import IO, Any
@@ -36,6 +36,7 @@ from openannotate_server.formats.common import (
     stem,
     united,
 )
+from openannotate_server.formats.documents import order_of
 from openannotate_server.formats.language import json_objects
 from openannotate_server.formats.names import AttributeNames, unique_names
 from openannotate_server.labels import (
@@ -170,8 +171,12 @@ class CocoWriter:
 
     def _add_pages(self, file: CocoFile, record: Record) -> None:
         item = record.item
+        order = order_of(record.labels, self._info.schema)
+        ordered = {r.id for r in self._info.schema.relations if r.means == "order"}
         on_page: dict[int, list[ExportLabel]] = {}
         for label in record.labels:
+            if label.kind == Kind.RELATION and label.class_id in ordered:
+                continue  # it is in the order of the blocks
             on_page.setdefault(label.data.get("page") or 0, []).append(label)
         count = max([item.page_count or 1, *(n + 1 for n in on_page)])
         for page in range(count):
@@ -187,9 +192,15 @@ class CocoWriter:
             elif page:
                 self._archive.warn("The size of {n pages} is that of the first in their document")
             file.add_image(image | ({"canary": record.canary} if record.canary else {}))
-            self.add_labels(file, item, on_page.get(page, []))
+            self.add_labels(file, item, on_page.get(page, []), order)
 
-    def add_labels(self, file: CocoFile, item: ExportItem, labels: Sequence[ExportLabel]) -> None:
+    def add_labels(
+        self,
+        file: CocoFile,
+        item: ExportItem,
+        labels: Sequence[ExportLabel],
+        order: Mapping[str, int] | None = None,
+    ) -> None:
         """Write the labels of the picture that was added last."""
         for label in labels:
             shape = self._shape(label, item.width, item.height)
@@ -208,6 +219,8 @@ class CocoWriter:
                 annotation["attributes"] = self._attributes.of(label.class_id, label.attributes)
             if label.confidence is not None:
                 annotation["score"] = label.confidence
+            if place := (order or {}).get(str(label.id)):
+                annotation["order"] = place
             file.add_annotation(annotation)
 
     def _shape(
@@ -674,7 +687,8 @@ register(
             "    import pypdfium2\n"
             "    for image in coco.loadImgs(coco.getImgIds()):\n"
             '        page = pypdfium2.PdfDocument("images/" + image["document"])[image["page"]]\n'
-            '        page.render().to_pil().save("images/" + image["file_name"])'
+            '        page.render().to_pil().save("images/" + image["file_name"])\n\n'
+            "order is the place of a block in the order of reading, from 1 through the document."
         ),
     )
 )

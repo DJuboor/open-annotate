@@ -206,6 +206,10 @@ class ExportInfo:
     min_votes: int = 0
     # Leave out items where the answer to this question is no.
     keep_if: str | None = None
+    # Of documents: which class the blocks that models find become, see reading.py, and whether
+    # headers, footers and page numbers are wanted.
+    blocks: dict[str, str | None] = field(default_factory=dict)
+    page_edges: bool = False
 
 
 # --- Writing -----------------------------------------------------------------------------

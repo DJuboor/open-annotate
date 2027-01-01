@@ -189,6 +189,10 @@ class ExportOptions(In):
         description="How many people at least must have preferred the better response of a pair in "
         "trl_preference",
     )
+    page_edges: bool = Field(
+        False,
+        description="Headers, footers and page numbers too, in documents as Markdown or HTML",
+    )
 
     @model_validator(mode="after")
     def _splits_add_up(self) -> Self:
@@ -1090,6 +1094,8 @@ async def _info(
         leave_out_if=options.leave_out_if,
         min_votes=options.min_votes,
         keep_if=options.keep_if,
+        blocks=project.workflow.get("blocks") or {},
+        page_edges=options.page_edges,
     )
 
 

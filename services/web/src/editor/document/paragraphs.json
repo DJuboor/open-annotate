@@ -1,0 +1,9 @@
+[
+  ["one line", "one line"],
+  ["two\nlines", "two lines"],
+  ["a divi-\nded word", "a divided word"],
+  ["Smith-\nJones", "Smith-Jones"],
+  ["a dash -\nlike this", "a dash - like this"],
+  ["  spare \n\n space ", "spare space"],
+  ["这是一\n个句子", "这是一个句子"]
+]
