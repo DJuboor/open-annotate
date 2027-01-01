@@ -19,6 +19,8 @@ Versioning](https://semver.org).
   is said in them. Similar recordings can be asked for by voice, by words or by sound, also with the
   Python SDK: `dataset.search(like=item, by="voice")`.
 - A project says when somebody speaks in the part to learn from and in the one to test on as well.
+- Four new samples show what maps are good for: 320 sentences by 40 readers, 400 everyday sounds,
+  240 ECGs, and 960 questions to a bank. Each item says where it comes from and under which license.
 - After this update, recordings, videos, scans and time series are read once in the background.
   Labeling goes on meanwhile. With the models for everything above and below, the container image is
   about 300 MB larger.
@@ -39,9 +41,9 @@ Versioning](https://semver.org).
 - **`just up --models` starts OpenAnnotate together with its models and connects them**: on an NVIDIA
   card, on the graphics card of a Mac, or on the processor, with Docker or without. `just up` keeps
   them from then on, and `just up --no-models` goes back.
-- `just up --models --language` adds a language model that sees pictures, Qwen3.5-4B, on an NVIDIA card
-  with 24 GB or more. `just models --for ADDRESS` starts only the models, on another machine, and
-  prints the lines that connect them.
+- `just up --models --language` adds a language model that sees pictures, Qwen3.5-4B, on an NVIDIA
+  card with 24 GB or more. `just models --for ADDRESS` starts only the models, on another machine,
+  and prints the lines that connect them.
 - `OA_MODEL_SERVER`, `OA_MODEL_SERVER_KEY` and `OA_LANGUAGE_MODEL` name models that every organization
   has without connecting anything. The Helm chart and Terraform set them, with a key made for the
   installation. With Terraform and `model_server = true`, this update replaces the instance of the
@@ -50,6 +52,18 @@ Versioning](https://semver.org).
   **Models** shows how far that is, and on what it runs. With `compose.gpu.yaml`, the chart or
   Terraform, it stops with a reason when it cannot use the NVIDIA card, where it ran on the processor
   unnoticed before. Its NVIDIA image is published for Arm as well.
+- **Type what a model should look for, see what it finds** in 50 pictures of the project, and type
+  again. Finished pictures say how much work each wording leaves for people, and one click runs it on
+  the rest (**Models**, **Words and limits**). A class can have up to five words for models, and a
+  limit of its own for how sure a model has to be.
+- Fixed: the detector of the model server got the description of a class in place of its name, and
+  found less.
+- **Can this model judge for you?** on the Models page shows, for each question, how often people
+  agree with each other, how often the model agrees with them, and what its share of yes becomes
+  when its errors are taken out.
+- Language models that compare responses are asked in both orders, and count as unsure when the answer
+  changes with the order. Each criterion of a rubric is asked by itself, without its weight. Models
+  that see get the pictures in chats. Chats that a model cannot take are left to people and counted.
 - **Agreement says how much of it is more than luck**, for questions and for everything people mark,
   and between which values that number surely lies. It stands below the percentage. When there are too
   few tasks to say, the page tells how many more would settle it.
@@ -61,16 +75,32 @@ Versioning](https://semver.org).
   nothing agree, and votes in a table of answers count them. Each task weighs the same in agreement,
   however many people labeled it, and people who were asked later because others disagreed do not
   count. So numbers of agreement can change with this update.
-- API: in `/projects/{id}/quality`, `alpha` of a class is about what people marked, and no longer about
-  whether a task has one at all, which is `presence` now. `kappa` of two people is one number over
-  everything, and Cohen's kappa for each question is in `by_class`.
+- **Agreement fits the kind of data.** Speech is compared by the time and the words of each speaker,
+  however people cut it into turns. A night of sleep is compared part by part, moments such as
+  heartbeats within 150 ms, and objects in videos and scans by the area they share over all frames or
+  slices. Tasks that were finished before keep their agreement until it is calculated again.
+- **The page of a model reports what papers do**, each number with a sentence that explains it: F1 at
+  50 and 75%, Dice for scans, IDF1 for videos, DER for speakers, WER and CER for transcripts.
+- **Preferred model** orders models by all comparisons together, so none comes first because it met
+  only weak ones. Each has a range, and the page says which cannot be told apart yet, which were never
+  compared, and how often the longer answer won. It counts everybody who compared, and no models.
+- **TRL preference** says for each pair how many people preferred which answer, how strongly, and
+  who decided. Pairs that too few people agree on can be left out. Chats with pictures in the prompt
+  can be exported for DPO, KTO and SFT, with the pictures as files.
+- The score in **Rubric grades** is the points reached divided by the sum of the positive weights, and
+  never below 0, as on the screen and in HealthBench. Criteria have `points` in place of `score`.
+- Fixed: a picture beside text in a message was lost when chats in the format of OpenAI came in from
+  training files.
+- API: in `/projects/{id}/quality`, `alpha` of a class is about what people marked, and no longer
+  about whether a task has one at all, which is `presence` now. `kappa` of two people is one number
+  over everything, and Cohen's kappa for each question is in `by_class`.
 - A function of your own can label recordings over time and medical images as well: `oa.serve` with
   `takes="series"` or `"volume"`. It gets them, and point clouds, as arrays of numpy. A function that
   takes point clouds got a path before, to a file that nothing could read.
-- **Every prompt can bring its own rubric**, as in HealthBench and in rubrics for training with rewards.
-  Files with a column `rubric` come in unchanged. People see one row for each criterion with a mark for
-  every response: a letter ticks the response, <kbd>Enter</kbd> says no to the others and goes on. The
-  template is called **Rubric of each prompt**.
+- **Every prompt can bring its own rubric**, as in HealthBench and in rubrics for training with
+  rewards. Files with a column `rubric` come in unchanged. People see one row for each criterion
+  with a mark for every response: a letter ticks the response, <kbd>Enter</kbd> says no to the
+  others and goes on. The template is called **Rubric of each prompt**.
 - Questions with yes or no about two to four responses have the same marks, and take fewer keys.
 - Suggestions are checked with one key each. <kbd>Enter</kbd> says that one is right,
   <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest.
