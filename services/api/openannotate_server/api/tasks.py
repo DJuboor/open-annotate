@@ -76,6 +76,21 @@ class GroundView(Out):
     )
 
 
+class BesideView(Out):
+    """What an editor shows along with the item: a camera, or another series of the patient."""
+
+    name: str
+    item_id: uuid.UUID | None = Field(None, description="When it is an item of the dataset itself")
+    url: str | None = Field(None, description="Empty while it cannot be shown; error says why")
+    width: int | None = None
+    height: int | None = None
+    fps: float | None = None
+    frame_count: int | None = None
+    duration_ms: int | None = None
+    at_ms: float = Field(0, description="When in the recording the first frame of a video is")
+    error: str | None = None
+
+
 class ItemView(Out):
     """The item to label. url works without signing in and expires after a while."""
 
@@ -104,6 +119,7 @@ class ItemView(Out):
         description="Waveform: 100 signed bytes a second. For a recording with channels that "
         "differ, as many for each channel follow",
     )
+    beside: list[BesideView] = []
     state: ItemState = Field(description="processing until the server has measured the file")
     error: str | None = Field(None, description="Why the file cannot be opened")
 
@@ -429,6 +445,41 @@ def _ground_view(item: Item) -> GroundView | None:
     return GroundView(degrees=degrees, microns=microns) if degrees or microns else None
 
 
+async def _beside(
+    db: AsyncSession, item: Item, connection: StorageConnection | None
+) -> list[BesideView]:
+    """Return what to show along with an item, in the order in which it was given."""
+    given = item.beside or []
+    keys = [other["key"] for other in given if "key" in other]
+    query = select(Item).where(Item.dataset_id == item.dataset_id, Item.key.in_(keys))
+    others = {other.key: other for other in await db.scalars(query)} if keys else {}
+    videos = iter(item.videos or [])
+    found = []
+    for name, key in ((other["name"], other.get("key")) for other in given):
+        if key is None:
+            video = next(videos, None)
+            about = {k: v for k, v in video.items() if k != "view_key"} if video else {}
+            url = await link(own(), video["view_key"]) if video else None
+            found.append(BesideView(name=name, url=url, **about))
+        elif (other := others.get(key)) is None:
+            found.append(BesideView(name=name, error=f"{key} is not in the dataset"))
+        else:
+            found.append(
+                BesideView(
+                    name=name,
+                    item_id=other.id,
+                    url=await view_url(other, connection),
+                    width=other.width,
+                    height=other.height,
+                    fps=other.fps,
+                    frame_count=other.frame_count,
+                    duration_ms=other.duration_ms,
+                    error=other.error,
+                )
+            )
+    return found
+
+
 async def item_view(
     db: AsyncSession, item_id: uuid.UUID, assignment: Assignment | None
 ) -> ItemView:
@@ -463,6 +514,7 @@ async def item_view(
         levels_url=await link(own(), item.levels_key) if item.levels_key else None,
         ground=_ground_view(item),
         peaks_url=await link(own(), item.peaks_key) if item.peaks_key else None,
+        beside=await _beside(db, item, row.StorageConnection),
         state=ItemState(item.state),
         error=item.error,
     )

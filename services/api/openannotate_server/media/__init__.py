@@ -18,7 +18,9 @@ the original even when the copy is smaller.
                 in the form of KITTI and the key or address of a picture, is a drive of one scan.
     series      Always a copy, in the layout below. A table with one row for each moment, an EDF
                 file, or a WFDB record, whose files are in a ZIP or beside the header. "rate" in
-                the metadata is the number of samples a second, for tables without a time.
+                the metadata is the number of samples a second, for tables without a time. Of the
+                videos beside it, such as those of a robot's cameras, the part that belongs to the
+                recording is copied (videos), and the first one gives the thumbnail.
     volume      Always a copy, in the layout at the end. A medical image is one file, a ZIP with the
                 DICOM files of a series, or a list of their addresses in a bucket (scans.py). An
                 original that was uploaded is stored without the patient, see dicom.py, and people
@@ -187,7 +189,7 @@ from openannotate_server.items import (
 from openannotate_server.labels import Modality
 from openannotate_server.media.documents import measure_pdf, measure_text
 from openannotate_server.media.drives import measure_drive, measure_with_picture
-from openannotate_server.media.ffmpeg import measure_audio, measure_video
+from openannotate_server.media.ffmpeg import cut_video, measure_audio, measure_video
 from openannotate_server.media.files import Measured, Source, Unreachable, Unreadable, checksum_of
 from openannotate_server.media.images import measure_image, needs_parts, picture_for_text
 from openannotate_server.media.pointclouds import measure_pointcloud
@@ -221,6 +223,7 @@ _NOTHING_MEASURED: dict[str, Any] = {
     "peaks_key": None,
     "series": None,
     "origin_key": None,
+    "videos": None,
     "notes": [],
     "error": None,
 }
@@ -340,6 +343,35 @@ async def _measure_volume(
     return await _in_thread(measure_volume, path, folder), path.stat().st_size
 
 
+async def _add_videos(
+    item: Item, connection: StorageConnection | None, measured: Measured, folder: Path
+) -> None:
+    """Cut the videos beside a recording to its length. The first one becomes its picture."""
+    if measured.values["series"]["axis"]["kind"] not in ("date", "time"):
+        raise Unreadable(
+            "This recording does not say when anything was measured, so no video can be shown "
+            "beside it. Give it a column with the time, or say in its metadata how many samples "
+            "a second it has, as “rate”"
+        )
+    videos = measured.values["videos"] = []
+    for n, other in enumerate(item.beside or []):
+        there = folder / f"video-{n}"
+        there.mkdir()
+        media_type = media_type_of(other["uri"]) or "video/mp4"
+        seconds = measured.values["duration_ms"] / 1000
+        try:
+            async with Source(other["uri"], connection).address() as address:
+                found = await cut_video(
+                    address, media_type, there, other["start_ms"] / 1000, seconds
+                )
+        except (Unreadable, Unreachable) as exc:
+            raise type(exc)(f"“{other['name']}” beside it: {exc}") from exc
+        videos.append(found.values)
+        measured.files[there.name] = found.files["view_key"]
+        if n == 0:
+            measured.files["thumb_key"] = found.files["thumb_key"]
+
+
 async def _replace(item: Item, path: Path) -> None:
     """Put another file in the place of an upload, and delete that."""
     old, new = item.uri, UPLOADS + await _put(item, path)
@@ -370,6 +402,8 @@ async def _measure(
             rate = item.meta.get("rate")
             rate = float(rate) if isinstance(rate, int | float) and rate > 0 else None
             measured = await _in_thread(measure_series, path, item.media_type, folder, rate)
+            if item.beside:
+                await _add_videos(item, connection, measured, folder)
         elif item.modality == Modality.VOLUME:
             measured, size = await _measure_volume(item, connection, path, folder)
         elif item.media_type == "application/zip":
@@ -449,18 +483,22 @@ async def _put(item: Item, path: Path) -> str:
 async def _save(item: Item, values: dict[str, Any], files: dict[str, Path]) -> None:
     """Store what was measured, unless the item changed or was finished in the meantime."""
     made = {column: await _put(item, path) for column, path in files.items()}
+    for n, video in enumerate(values.get("videos") or ()):
+        video["view_key"] = made.pop(f"video-{n}")
     found = values.pop("metadata", {})
     async with session() as db:
         current = await db.get(Item, item.id, with_for_update=True)
-        if current and current.state == ItemState.PROCESSING and current.uri == item.uri:
+        same = current and (current.uri, current.beside) == (item.uri, item.beside)
+        if current and current.state == ItemState.PROCESSING and same:
             unused = [current.thumb_key, current.view_key, current.levels_key]
             unused += [current.peaks_key, current.origin_key]
+            unused += [video["view_key"] for video in current.videos or ()]
             for column, value in (_NOTHING_MEASURED | values | made).items():
                 setattr(current, column, value)
             current.meta = found | current.meta
             await db.commit()
         else:
-            unused = list(made.values())
+            unused = [*made.values(), *(v["view_key"] for v in values.get("videos") or ())]
     await delete_files([key for key in unused if key])
 
 

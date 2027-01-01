@@ -418,6 +418,10 @@ class Item(Identified, Updated, Base):
     thumb_key: Mapped[str | None]
     view_key: Mapped[str | None]  # a copy for the editor, when browsers cannot open the original
     levels_key: Mapped[str | None]  # a very large image in squares, see media/__init__.py
+    # What editors show along with the item, see items.BesideIn: the cameras of a robot, another
+    # series of the same patient. Of its videos, the part that belongs to the item is copied.
+    beside: Mapped[list[dict[str, Any]] | None]
+    videos: Mapped[list[dict[str, Any]] | None]  # those copies, in the order of beside
     peaks_key: Mapped[str | None]  # the waveform of audio and video, so long files draw at once
     origin_key: Mapped[str | None]  # where the slices of a medical image came from, see voxels.py
     notes: Mapped[list[str]] = mapped_column(server_default="{}")  # what to know before opening it

@@ -2,8 +2,10 @@
 
 from sqlalchemy import select
 
+from openannotate_server.api.tasks import item_view
 from openannotate_server.db import session
 from openannotate_server.items import (
+    BesideIn,
     ItemFilter,
     ItemIn,
     Selection,
@@ -85,6 +87,31 @@ async def test_adding_twice_updates_and_reports_bad_rows(world: World):
         assert item.meta == {"site": "A", "camera": 2} and item.tags == ["day", "wet"]
         await db.refresh(dataset)
         assert dataset.item_count == 3
+
+
+async def test_what_lies_beside_an_item_fits_its_kind(world: World):
+    """Given other scans of a patient, an editor gets them too. What it cannot show is refused."""
+    dataset = await world.dataset()
+    scan = {"modality": "volume", "uri": f"upload://{world.org.id}/x/a.nii"}
+    picture = {"uri": f"upload://{world.org.id}/x/cat.jpg"}
+    ct = BesideIn(name="CT", key="ct")
+    camera = BesideIn(name="Front", uri=f"upload://{world.org.id}/x/a.mp4")
+    rows = [
+        ItemIn(key="pet", **scan, beside=[ct, BesideIn(name="MR", key="mr")]),
+        ItemIn(key="ct", **scan),
+        ItemIn(key="twice", **scan, beside=[ct, ct]),
+        ItemIn(key="camera", **scan, beside=[camera]),
+        ItemIn(key="cat", **picture, beside=[ct]),
+        ItemIn(key="text", content={"text": "Hello"}, beside=[camera]),
+    ]
+    async with session() as db:
+        added = await add_items(db, await db.get_one(Dataset, dataset.id), rows)
+        await db.commit()
+        assert [e.row for e in added.errors] == [2, 3, 4, 5]
+        items = {i.key: i for i in await db.scalars(select(Item)) if i.dataset_id == dataset.id}
+        shown = (await item_view(db, items["pet"].id, None)).beside
+        assert [(b.name, b.item_id) for b in shown] == [("CT", items["ct"].id), ("MR", None)]
+        assert shown[1].error == "mr is not in the dataset"
 
 
 async def test_filters_combine(world: World):

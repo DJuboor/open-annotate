@@ -5636,6 +5636,69 @@ export interface components {
             /** Due At */
             due_at?: string | null;
         };
+        /**
+         * BesideIn
+         * @description Something that editors show along with an item: a camera, or another series of a patient.
+         */
+        BesideIn: {
+            /**
+             * Name
+             * @description What people see above it, such as "Left camera"
+             */
+            name: string;
+            /**
+             * Uri
+             * @description Beside a recording over time: the address of a video. Several recordings can name the same one
+             */
+            uri?: string | null;
+            /**
+             * Start Ms
+             * @description When in that video the recording begins. Below zero, the video begins later
+             * @default 0
+             */
+            start_ms?: number;
+            /**
+             * Key
+             * @description Beside a medical image: the key of another one in the same dataset
+             */
+            key?: string | null;
+        };
+        /**
+         * BesideView
+         * @description What an editor shows along with the item: a camera, or another series of the patient.
+         */
+        BesideView: {
+            /** Name */
+            name: string;
+            /**
+             * Item Id
+             * @description When it is an item of the dataset itself
+             */
+            item_id?: string | null;
+            /**
+             * Url
+             * @description Empty while it cannot be shown; error says why
+             */
+            url?: string | null;
+            /** Width */
+            width?: number | null;
+            /** Height */
+            height?: number | null;
+            /** Fps */
+            fps?: number | null;
+            /** Frame Count */
+            frame_count?: number | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /**
+             * At Ms
+             * @description When in the recording the first frame of a video is
+             * @default 0
+             */
+            at_ms?: number;
+            /** Error */
+            error?: string | null;
+        };
         /** Body_finish_saml */
         Body_finish_saml: {
             /** Samlresponse */
@@ -8630,6 +8693,12 @@ export interface components {
              * @default []
              */
             tags?: string[];
+            /**
+             * Beside
+             * @description What editors show along with it
+             * @default []
+             */
+            beside?: components["schemas"]["BesideIn"][];
         };
         /**
          * ItemOut
@@ -8852,6 +8921,11 @@ export interface components {
              * @description Waveform: 100 signed bytes a second. For a recording with channels that differ, as many for each channel follow
              */
             peaks_url?: string | null;
+            /**
+             * Beside
+             * @default []
+             */
+            beside?: components["schemas"]["BesideView"][];
             /** @description processing until the server has measured the file */
             state: components["schemas"]["ItemState"];
             /**

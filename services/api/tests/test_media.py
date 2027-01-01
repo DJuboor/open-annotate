@@ -23,8 +23,9 @@ from PIL.TiffImagePlugin import IFDRational
 from sqlalchemy import select, update
 
 from openannotate_server import media, queue
+from openannotate_server.api.tasks import item_view
 from openannotate_server.db import session
-from openannotate_server.items import ItemIn, add_items
+from openannotate_server.items import BesideIn, ItemIn, add_items, delete_items
 from openannotate_server.media import files as media_files
 from openannotate_server.media import images, pointclouds
 from openannotate_server.models import Dataset, Item, ItemState, Job, StorageConnection
@@ -343,6 +344,85 @@ async def test_a_rotated_video_is_measured_as_players_show_it(world: World, tmp_
     item = (await processed(world, {"upright.mp4": data}))["upright.mp4"]
     assert (item.width, item.height, item.view_key) == (180, 320, None)
     assert (await picture(item.thumb_key)).size == (180, 320)
+
+
+async def test_recordings_get_their_part_of_the_video_beside_them(world: World, tmp_path):
+    """Given one video for several recordings of a second, each gets its own frames, from zero on.
+
+    The video stays as long as a recording names it. The copies go with their recordings.
+    """
+    dataset = await world.dataset()
+    video = await world.upload("camera.mp4", sample.numbered_video(tmp_path))
+    table = await world.upload("a.csv", b"x\n" + b"".join(b"%d\n" % n for n in range(100)))
+
+    async def frames_beside(**starts: int) -> dict[str, list[int]]:
+        rows = [
+            ItemIn(
+                key=key,
+                uri=table,
+                modality="series",
+                metadata={"rate": 100},
+                beside=[BesideIn(name="Front", uri=video, start_ms=start)],
+            )
+            for key, start in starts.items()
+        ]
+        async with session() as db:
+            added = await add_items(db, await db.get_one(Dataset, dataset.id), rows)
+            await db.commit()
+        assert added.errors == []
+        await world.run_jobs()
+        found = {}
+        for key, item in (await world.items_of(dataset)).items():
+            assert item.state == ItemState.READY, item.error
+            [front] = item.videos
+            light = sample.brightness_of_frames(await stored(front["view_key"]), tmp_path)
+            assert (front["fps"], front["frame_count"]) == (25, len(light))
+            found[key] = [round((value - 16) / 4) for value in light]
+        return found
+
+    found = await frames_beside(first=0, second=1000, late=-400)
+    assert found == {
+        "first": [*range(25)],
+        "second": [*range(25, 50)],
+        "late": [*range(15)],  # the video begins 0.4 seconds after the recording
+    }
+    found = await frames_beside(first=200)
+    assert found["first"] == [*range(5, 30)], "another part of it, so it was cut again"
+    items = await world.items_of(dataset)
+    async with session() as db:
+        [front] = (await item_view(db, items["late"].id, None)).beside
+        assert (front.name, front.at_ms, front.duration_ms) == ("Front", 400, 600) and front.url
+        there = await db.get_one(Dataset, dataset.id)
+        await delete_items(db, there, [items["first"].id, items["second"].id])
+        await db.commit()
+    await world.run_jobs()
+    left = {items["late"].view_key, items["late"].thumb_key, items["late"].videos[0]["view_key"]}
+    left |= {video.removeprefix("upload://"), table.removeprefix("upload://")}
+    assert set(await files_of(world)) == left
+    async with session() as db:
+        await delete_items(db, await db.get_one(Dataset, dataset.id), [items["late"].id])
+        await db.commit()
+    await world.run_jobs()
+    assert await files_of(world) == []
+
+
+async def test_videos_that_do_not_fit_a_recording_say_why(world: World, tmp_path):
+    """Given a recording without times, or a video of another moment, its error says what to do."""
+    dataset = await world.dataset()
+    video = await world.upload("camera.mp4", sample.numbered_video(tmp_path))
+    table = await world.upload("a.csv", b"x\n" + b"".join(b"%d\n" % n for n in range(100)))
+    late = BesideIn(name="Front", uri=video, start_ms=5000)
+    rows = [
+        ItemIn(key="no time", uri=table, modality="series", beside=[late]),
+        ItemIn(key="late", uri=table, modality="series", metadata={"rate": 1}, beside=[late]),
+    ]
+    async with session() as db:
+        await add_items(db, await db.get_one(Dataset, dataset.id), rows)
+        await db.commit()
+    await world.run_jobs()
+    items = await world.items_of(dataset)
+    assert "how many samples a second" in items["no time"].error
+    assert items["late"].error.startswith("“Front” beside it: This video ends before")
 
 
 async def test_incomplete_videos_are_explained(world: World, tmp_path, monkeypatch):

@@ -44,7 +44,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server.alike import Way
-from openannotate_server.labels import ChatContent, Modality
+from openannotate_server.labels import ChatContent, Milliseconds, Modality
 from openannotate_server.models import (
     Batch,
     Dataset,
@@ -166,10 +166,39 @@ ELSE replace((
 """.strip()
 
 
-# The uploaded videos and pictures that a chat shows.
+# The uploaded videos and pictures that a chat shows, and the uploaded videos beside a recording.
 _UPLOADS_INSIDE = literal_column(
-    f"""jsonb_path_query_array(items.content, '$.**.url ? (@ starts with "{UPLOADS}")')""", JSONB
+    f"""coalesce(
+        jsonb_path_query_array(items.content, '$.**.url ? (@ starts with "{UPLOADS}")'),
+        jsonb_path_query_array(items.beside, '$[*].uri ? (@ starts with "{UPLOADS}")')
+    )""",
+    JSONB,
 )
+
+
+class BesideIn(In):
+    """Something that editors show along with an item: a camera, or another series of a patient."""
+
+    name: str = Field(
+        min_length=1, max_length=100, description='What people see above it, such as "Left camera"'
+    )
+    uri: str | None = Field(
+        None,
+        description="Beside a recording over time: the address of a video. Several recordings can "
+        "name the same one",
+    )
+    start_ms: Milliseconds = Field(
+        0, description="When in that video the recording begins. Below zero, the video begins later"
+    )
+    key: str | None = Field(
+        None, description="Beside a medical image: the key of another one in the same dataset"
+    )
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Self:
+        if (self.uri is None) == (self.key is None):
+            raise ValueError("give either uri or key")
+        return self
 
 
 class ItemIn(In):
@@ -187,6 +216,7 @@ class ItemIn(In):
     media_type: str | None = None
     metadata: dict[str, Any] = {}
     tags: list[str] = []
+    beside: list[BesideIn] = Field([], max_length=16, description="What editors show along with it")
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:
@@ -839,6 +869,32 @@ def _own_upload(org_id: uuid.UUID, uri: str) -> None:
         raise ValueError("this upload does not belong to your organization")
 
 
+def _check_address(org_id: uuid.UUID, uri: str, connection: StorageConnection | None) -> None:
+    if uri.startswith(UPLOADS):
+        _own_upload(org_id, uri)
+    try:
+        locate(uri, connection)
+    except LookupError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _check_beside(
+    row: ItemIn, modality: Modality, org_id: uuid.UUID, connection: StorageConnection | None
+) -> None:
+    """Raise ValueError for what no editor could show along with an item."""
+    names = Counter(other.name for other in row.beside)
+    if names and names.most_common(1)[0][1] > 1:
+        raise ValueError("two things beside it have the same name")
+    for other in row.beside:
+        if other.uri and modality == Modality.SERIES:
+            _check_address(org_id, other.uri, connection)
+        elif not (other.key and modality == Modality.VOLUME):
+            raise ValueError(
+                f"this is of the kind “{modality.value}”. Only a recording over time (series) can "
+                "have videos beside it (uri), and only a medical image (volume) other ones (key)"
+            )
+
+
 def _prepare(
     key: str, row: ItemIn, org_id: uuid.UUID, connection: StorageConnection | None
 ) -> dict[str, Any]:
@@ -858,6 +914,7 @@ def _prepare(
         "metadata": storable(row.metadata),
         "tags": clean_tags(row.tags),
         "signals": {},
+        "beside": storable([b.model_dump(exclude_none=True) for b in row.beside]) or None,
     }
     if content is not None:
         if isinstance(content.get("text"), str):
@@ -876,22 +933,19 @@ def _prepare(
             modality, media_type = Modality.CHAT, "application/json"
         if row.modality not in (None, modality):
             raise ValueError(f"this content is a {modality.value}, not a {row.modality.value}")
+        _check_beside(row, modality, org_id, connection)
         about = {"media_type": media_type, "signals": signals_in(content)}
         return values | about | {"modality": modality, "state": ItemState.READY}
 
     assert row.uri is not None
-    if row.uri.startswith(UPLOADS):
-        _own_upload(org_id, row.uri)
-    try:
-        locate(row.uri, connection)
-    except LookupError as exc:
-        raise ValueError(str(exc)) from exc
+    _check_address(org_id, row.uri, connection)
     media_type = storable(row.media_type) or media_type_of(row.uri) or media_type_of(key)
     modality = row.modality or modality_of(media_type)
     if modality is None:
         raise ValueError(f"cannot tell what kind of file {key!r} is. Set modality")
     if modality == Modality.CHAT:
         raise ValueError("chats are added with content, not as files")
+    _check_beside(row, modality, org_id, connection)
     return values | {
         "modality": modality,
         "media_type": media_type or "application/octet-stream",
@@ -948,21 +1002,23 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
     if not ready:
         return ItemsAdded(created=0, updated=0, errors=errors)
 
-    # Rows that say the same as before are measured only once: state changes with the file.
+    # Rows that say the same as before are measured only once: state changes with the file, and with
+    # the videos beside a recording. The scans beside a scan are items, which measure themselves.
     result = await db.execute(
         text("""
             WITH new AS (
                 SELECT * FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS row (
                     id uuid, key text, uri text, content jsonb, metadata jsonb, tags text[],
-                    modality text, media_type text, state text, signals jsonb
+                    modality text, media_type text, state text, signals jsonb, beside jsonb
                 )
             ), before AS (
-                SELECT key, uri, modality, content FROM items
+                SELECT key, uri, modality, content, beside FROM items
                 WHERE dataset_id = :dataset_id AND key IN (SELECT key FROM new)
             ), added AS (
                 INSERT INTO items AS old (
                     org_id, dataset_id,
-                    id, key, uri, content, metadata, tags, modality, media_type, state, signals
+                    id, key, uri, content, metadata, tags, modality, media_type, state, signals,
+                    beside
                 )
                 SELECT :org_id, :dataset_id, new.* FROM new
                 ON CONFLICT (dataset_id, key) DO UPDATE SET
@@ -973,14 +1029,18 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
                     signals = CASE WHEN excluded.content IS NULL
                         THEN old.signals ELSE excluded.signals END,
                     state = CASE WHEN old.uri IS NOT DISTINCT FROM excluded.uri
+                            AND (old.beside IS NOT DISTINCT FROM excluded.beside
+                                OR old.modality = 'volume')
                         THEN old.state ELSE excluded.state END,
+                    beside = excluded.beside,
                     kept_with = CASE WHEN old.uri IS NOT DISTINCT FROM excluded.uri
                         THEN old.kept_with END,
                     updated_at = now()
-                RETURNING id, key, uri, modality, state, content, (xmax = 0) AS is_new
+                RETURNING id, key, uri, modality, state, content, beside, (xmax = 0) AS is_new
             )
-            SELECT added.id, added.uri, added.modality, added.state, added.is_new,
+            SELECT added.id, added.uri, added.modality, added.state, added.is_new, added.beside,
                 before.uri AS old_uri, before.modality AS old_modality,
+                before.beside AS old_beside,
                 (added.uri, added.content) IS DISTINCT FROM (before.uri, before.content) AS differs
             FROM added LEFT JOIN before USING (key)
         """),
@@ -998,9 +1058,9 @@ async def add_items(db: AsyncSession, dataset: Dataset, rows: Sequence[ItemIn]) 
             change.update({row.modality: 1, row.old_modality: -1})
     if change:
         await count_items_in(db, dataset, change)
-    await delete_unused_uploads(
-        db, dataset.org_id, [r.old_uri for r in added if r.old_uri != r.uri]
-    )
+    gone = [r.old_uri for r in added if r.old_uri != r.uri]
+    gone += [b.get("uri") for r in added if r.old_beside != r.beside for b in r.old_beside or ()]
+    await delete_unused_uploads(db, dataset.org_id, gone)
     if replaced := [row.id for row in added if row.differs and not row.is_new]:
         # What the model saw is gone. Without its vector, the item is read again.
         await db.execute(delete(ItemEmbedding).where(ItemEmbedding.item_id.in_(replaced)))
@@ -1048,11 +1108,13 @@ async def count_tasks_in(
 
 
 async def used_uploads(db: AsyncSession, org_id: uuid.UUID, uris: Iterable[str]) -> set[str]:
-    """Return those of some uploaded files that an item is, or shows in its chat."""
+    """Return those of some uploaded files that an item is, or shows in its chat or beside it."""
     uris = list(uris)
     used = set(await db.scalars(select(Item.uri).where(Item.uri.in_(uris), IS_UPLOAD)))
     inside = select(func.jsonb_array_elements_text(_UPLOADS_INSIDE).label("uri"))
-    inside = inside.where(Item.org_id == org_id, Item.modality == Modality.CHAT)
+    inside = inside.where(
+        Item.org_id == org_id, or_(Item.modality == Modality.CHAT, Item.beside.is_not(None))
+    )
     found = inside.subquery()
     return used | set(await db.scalars(select(found.c.uri).where(found.c.uri.in_(uris)).distinct()))
 
@@ -1096,6 +1158,7 @@ async def delete_items(db: AsyncSession, dataset: Dataset, ids: Collection[uuid.
             *(Item.modality, Item.uri, _UPLOADS_INSIDE.label("inside")),
             *(Item.thumb_key, Item.view_key, Item.levels_key),
             *(Item.peaks_key, Item.origin_key),
+            Item.videos,
         )
     )
     rows = deleted.all()
@@ -1106,5 +1169,7 @@ async def delete_items(db: AsyncSession, dataset: Dataset, ids: Collection[uuid.
     )
     inside = [uri for row in rows for uri in row.inside or ()]
     await delete_unused_uploads(db, dataset.org_id, [*(row.uri for row in rows), *inside])
-    if made := [key for row in rows for key in row[3:] if key]:
+    made = [key for row in rows for key in row[3:-1] if key]
+    made += [video["view_key"] for row in rows for video in row.videos or ()]
+    if made:
         enqueue(db, "files.delete", {"keys": made})

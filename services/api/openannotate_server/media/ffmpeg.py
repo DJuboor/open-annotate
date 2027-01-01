@@ -243,9 +243,18 @@ def _browsers_play(probe: _Probe, media_type: str) -> bool:
 
 
 async def _convert_video(
-    address: str, probe: _Probe, size: tuple[int, int], rate: Fraction, path: Path, media_type: str
+    address: str,
+    probe: _Probe,
+    size: tuple[int, int],
+    rate: Fraction,
+    path: Path,
+    media_type: str,
+    part: Sequence[str] = (),
 ) -> None:
-    """Write a copy that every browser plays, with the frames on the grid of the rate."""
+    """Write a copy that every browser plays, with the frames on the grid of the rate.
+
+    part holds the options of ffmpeg that choose a part of the video.
+    """
     assert probe.video is not None
     scale = min(_LONGEST_COPY_SIDE / max(size), 1)
     width, height = (max(round(side * scale / 2), 1) * 2 for side in size)  # H.264 needs even sizes
@@ -256,7 +265,7 @@ async def _convert_video(
     async with _converting:
         await _run(
             "ffmpeg",
-            *("-nostdin", "-y", *_input(address)),
+            *("-nostdin", "-y", *part, *_input(address)),
             *("-map", f"0:{probe.video['index']}", *sound, "-vf", picture),
             *("-c:v", "libx264", "-preset", "veryfast", "-crf", "20"),
             # A keyframe every second makes seeking quick. Without B-frames the first frame is at
@@ -340,6 +349,54 @@ async def measure_video(address: str, media_type: str, folder: Path) -> Measured
         },
     }
     return Measured(values, files)
+
+
+async def cut_video(
+    address: str, media_type: str, folder: Path, start: float, seconds: float
+) -> Measured:
+    """Copy the part of a video that lies beside a recording over time.
+
+    Args:
+        address: What ffmpeg opens: a link, or a path after "file:".
+        media_type: The type of the video.
+        folder: Where the files that are made go.
+        start: When in the video the recording begins. Below zero, the video begins later.
+        seconds: How long the recording is.
+
+    Raises:
+        Unreadable: If it is not a video, or none of it lies beside the recording.
+    """
+    probe = await _probe(address, media_type)
+    if probe.video is None:
+        raise unreadable(media_type)
+    above, _, below = str(probe.video.get("avg_frame_rate", "0/0")).partition("/")
+    rate = Fraction(int(above), int(below)) if int(above) and int(below) else Fraction(30)
+    rate = rate.limit_denominator(1001)
+    near = _OFF_GRID / float(rate)  # so a time that was rounded still finds its frame
+    first, last = max(start - near, 0), start + seconds - near
+    if last <= 0 or first >= probe.duration:
+        raise Unreadable("This video ends before the recording begins, or begins after its end")
+    size = _upright_size(probe.video)
+    part = ("-ss", f"{first:.6f}", "-t", f"{last - first:.6f}")
+    copy = folder / "view.mp4"
+    await _convert_video(address, probe, size, rate, copy, media_type, part)
+    address = f"file:{copy}"
+    probe = await _probe(address, media_type)
+    if probe.video is None:
+        raise unreadable(media_type)
+    count = len((await _frames(address, probe.video, media_type)).times)
+    thumbnail = await _video_thumbnail(
+        address, probe.video["index"], count / float(rate) / 10, folder, media_type
+    )
+    values = {
+        "width": size[0],
+        "height": size[1],
+        "fps": float(rate),
+        "frame_count": count,
+        "duration_ms": round(count / float(rate) * 1000),
+        "at_ms": round(max(-start, 0) * 1000, 3),
+    }
+    return Measured(values, {"view_key": copy, "thumb_key": thumbnail})
 
 
 # --- Sound -------------------------------------------------------------------------------
