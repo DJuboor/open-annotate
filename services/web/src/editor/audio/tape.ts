@@ -601,10 +601,10 @@ export class Tape {
 
   /** The drawing got another size. The first time, long recordings begin with half a minute. */
   resize(width: number): void {
-    const first = !this.width;
+    const { width: before, view, parts } = this;
     this.width = width;
-    if (!first) return this.show(this.view.from, this.view.scale);
-    const { parts } = this;
+    // As many parts as before, also when what stands beside them is closed.
+    if (before) return this.show(view.from, parts ? (view.scale * width) / before : view.scale);
     this.show(0, width / (parts?.opening ?? (this.duration <= 60_000 ? this.duration : OPENING)));
     const at = resumeAt(this.session);
     if (parts) parts.mark(parts.at(at));

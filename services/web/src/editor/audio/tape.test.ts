@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 /** Ten seconds of two people and a door, 100 pixels a second. What people say is written down. */
-async function open(given: Label[] = []) {
+async function open(given: Label[] = [], schema = {}) {
   const of = (id: string, name: string) => ({ id, name, color: "#D55E00", kinds: ["segment"] });
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
@@ -32,6 +32,7 @@ async function open(given: Label[] = []) {
       former_parts: [],
       label_schema: {
         classes: [of("ann", "Speaker 1"), of("bo", "Speaker 2"), of("door", "Door")],
+        ...schema,
       },
       work: { id: "a", stage: "annotate", state: "active", version: 0, active_ms: 0 },
       annotations: given,
@@ -59,6 +60,13 @@ async function open(given: Label[] = []) {
   const said = () => tape.segments.map((s) => `${s.label.class_id} ${s.start}-${s.end}`);
   return { session, tape, drag, said };
 }
+
+it("keeps as many parts in sight when the instructions beside them are closed", async () => {
+  const { tape } = await open([], { part_ms: 2000 });
+  tape.show(0, 1000 / 4000); // two of five parts
+  tape.resize(1600);
+  expect(tape.width / tape.view.scale).toBeCloseTo(4000);
+});
 
 it("plays a segment that was drawn, with the caret in its text, only where there is one", async () => {
   const { session, tape, drag, said } = await open();
