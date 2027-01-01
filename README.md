@@ -207,7 +207,7 @@ services/web/          Web app (React)
 services/ml/           Optional model server: segmentation, detection, embeddings, speech, OCR
 packages/sdk-python/   Python SDK, command line and MCP server
 infrastructure/        Helm, Terraform for AWS, offline installation, cost
-bench/                 What we measure: round trips of public benchmarks, load, maps
+bench/                 What we measure: round trips of public benchmarks, load, maps, models
 docs/                  User documentation
 ```
 

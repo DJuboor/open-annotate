@@ -58,6 +58,18 @@ Versioning](https://semver.org).
   limit of its own for how sure a model has to be.
 - Fixed: the detector of the model server got the description of a class in place of its name, and
   found less.
+- **Runs of a connected model over videos follow what they find**, for any class by its name, and look
+  at 10 frames of every second. Before, such runs failed with the included model server. In the
+  editor, **Ask a model** looks through the whole video, or only this frame.
+- Long recordings and documents finish: the time limit grows with their length, and they are sent two
+  at a time.
+- The model server answers people before runs. On an M1 Max, a click during a run that draws outlines
+  waits about half a second instead of two. Outlines of large pictures are drawn about ten times as
+  fast, with the same result.
+- The model server finds things by name with LLMDet, which leaves people less to correct than MM
+  Grounding DINO in our comparison. `OA_ML_DETECT=mm-grounding-dino-tiny` keeps the old model.
+- `bench/models.py` measures what a model server does in an hour, and how long a click waits
+  meanwhile.
 - **Check objects** shows everything a model found of one class as small pictures on one page, from
   all pictures of the project, the least sure first. One key each says right, wrong or another class,
   and <kbd>Enter</kbd> says that the rest of the page is right. On a phone, a tap is enough. Whoever
