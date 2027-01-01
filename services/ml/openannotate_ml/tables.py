@@ -369,7 +369,7 @@ class _Places:
         b = float(self._from[axis][after].min(initial=self._ends[axis]))
         if a <= b:
             return a, b
-        # Words reach over the line, so it goes where it cuts the fewest of them.
+        # Words reach over the line, so it goes where it cuts the least of them.
         a = float(self._middle[axis][before].max(initial=0))
         b = float(self._middle[axis][after].min(initial=self._ends[axis]))
         a, b = min(a, b), max(a, b)
@@ -379,10 +379,10 @@ class _Places:
         )
         pieces = list(pairwise(edges.tolist())) or [(a, b)]
 
-        def cuts(piece: tuple[float, float]) -> tuple[int, float]:
+        def cuts(piece: tuple[float, float]) -> tuple[float, float]:
             at = sum(piece) / 2
-            cut = (self._from[axis][sides] < at) & (self._to[axis][sides] > at)
-            return int(cut.sum()), piece[0] - piece[1]
+            deep = np.minimum(at - self._from[axis][sides], self._to[axis][sides] - at)
+            return float(deep.clip(0).sum()), piece[0] - piece[1]
 
         return min(pieces, key=cuts)
 

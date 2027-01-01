@@ -92,6 +92,14 @@ def test_what_has_no_words_shares_the_space():
     }
 
 
+def test_a_line_does_not_go_through_a_title_below_a_high_word():
+    """Given a word with an exponent that reaches into the row above, the line cuts neither much."""
+    said = "<fcel>a1<fcel>b1<nl><fcel>Birds<lcel><nl><fcel>a3<fcel>b3<nl>"
+    words = page((0, {0: "a1", 100: "b1"}), (16, {0: "Birds"}), (28, {0: "a3"}))
+    words.append(Placed("b3", 100, 24, 110, 38))
+    assert table(said, words)["row_lines"] == [13, 25]
+
+
 def test_a_drawn_line_is_taken():
     """Given lines that are drawn beside the middle of a gap, the lines of the table are on them."""
     said = "<fcel>a1<fcel>b1<nl><fcel>a2<fcel>b2<nl><fcel>a3<fcel>b3<nl>"
