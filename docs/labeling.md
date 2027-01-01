@@ -29,6 +29,7 @@ or conversation that you label stays as it was written, and all keys stay the sa
 | [Chats and agent runs](labeling/chats.md) | Which answer is better, conversations with models, grades, solutions step by step, runs with tools |
 | [Audio](labeling/audio.md) | Who speaks when, and what is said |
 | [Measurements over time](labeling/time-series.md) | Heartbeats, activities, faults of machines, and everything that looks like one of them |
+| [Robots](labeling/robots.md) | Subtasks of an episode, with the cameras above the joints, from and to LeRobot |
 | [Point clouds and drives](labeling/point-clouds.md) | Boxes in 3D, in one scan or through a drive |
 | [Medical images](labeling/medical-images.md) | Organs and lesions through the slices of CT and MR, X-rays, ultrasound |
 

@@ -37,6 +37,9 @@ that show. It finds beats, steps, strokes and cycles that repeat. It does not fi
 the same but looks different, such as sleep stages. Two kinds that look alike are both proposed, so
 look through them: <kbd>↓</kbd> goes to the next one.
 
+**With cameras.** Recordings can have videos beside them, as those of [robots](robots.md) do. They play
+above the channels.
+
 Whether a class is for moments is a setting of the class in the [label
 schema](../projects.md#label-schemas).
 

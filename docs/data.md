@@ -325,6 +325,9 @@ unless you change it, at most 1,000,000). This reads the Parquet files that the
 only for public datasets that have a viewer. Of very large ones the Hub converts only the first
 part. For private or gated datasets, download them and import the Parquet files as a table.
 
+A dataset of [LeRobot](labeling/robots.md#bring-in-a-dataset) is recognized by itself: its episodes come in
+with their cameras.
+
 Classes, boxes and answers in the rows arrive as metadata, which you can search and filter by, and
 not as labels. Only a tag for each word is left out. To have those tags as labels, download the
 Parquet file and drop it on **Home**, or on **Import labels** of a project with these texts.
@@ -860,6 +863,7 @@ file `README.txt` in the export says what was kept together.
 | NeMo manifest (speech recognition) ⇄ | Audio, video | Transcripts for training | Attributes, answers other than the transcript |
 | Table of events ⇄ | Time series | A row for each label, in the dates or numbers of the recording | Answers |
 | A label for each row ⇄ | Time series | A Parquet file with as many rows as the recording has, for training | Texts, attributes, answers |
+| LeRobot ⇄ | Time series that came from LeRobot | Subtasks at every frame, answers about each episode, and other marks in a file of their own, in the version that came in. [How to use it](labeling/robots.md#train-with-the-result) | Attributes |
 | WFDB annotations ⇄ | Time series | Files such as `100.atr` beside the record, with the codes of the beats | Texts, attributes, answers. Recordings whose samples are not evenly spaced |
 | TRL preference (DPO, reward models) ⇄ | Chat | Pairs of a better and a worse response, and how clear it is. A conversation with models gives one for every message. Every better answer that somebody wrote gives one with the answer it replaces. Pictures of the prompt | Ties, answers that compare nothing, pictures in answers |
 | TRL unpaired preference (KTO) ⇄ | Chat | Responses that are good or bad. Pictures of the prompt | Ratings in the middle |

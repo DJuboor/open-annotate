@@ -131,6 +131,12 @@ const PICTURES = [
     },
   },
   {
+    name: "label-robot",
+    page: "/tasks/{A robot}/episode-41.parquet",
+    size: windowOf(1180, 800),
+    steps: cutEpisode,
+  },
+  {
     name: "label-drive",
     page: "/tasks/{Street in 3D}/street-drive.zip?frame=3",
     dark: true,
@@ -208,6 +214,15 @@ const PICTURES = [
     },
   },
   {
+    name: "export-robot",
+    page: "/projects/{A robot}/export",
+    part: "main",
+    size: windowOf(1240, 1010),
+    async steps({ page }) {
+      await page.getByText("LeRobot", { exact: true }).click();
+    },
+  },
+  {
     name: "moving-label-studio",
     page: "/projects/import",
     part: "main",
@@ -222,6 +237,34 @@ const PICTURES = [
     },
   },
 ];
+
+/** Cuts an episode where its subtasks begin, and stops before the last one has a name. */
+async function cutEpisode({ page }) {
+  await page.getByRole("button", { name: "Label this" }).click();
+  await page.getByRole("button", { name: "Submit" }).waitFor();
+  await settled(page);
+  await page.keyboard.press("Escape"); // closes the instructions
+  await page.getByRole("button", { name: "Remove all" }).click(); // what the model suggested
+  await settled(page);
+  const names = page.locator("[data-naming]");
+  const lane = await page.locator("[data-gutter]").first().boundingBox();
+  const all = await page.locator("[data-gutter]").locator("xpath=..").boundingBox();
+  const from = lane.x + lane.width;
+  const to = all.x + all.width;
+  for (const [second, name] of [
+    [0, "wait"],
+    [0.87, "reach for the brick"],
+    [4.83, "close the gripper"],
+    [5.2, "carry it to the box"],
+    [7.27, null],
+  ]) {
+    await page.mouse.click(from + ((to - from) * second) / 10.2, lane.y + 20);
+    await page.keyboard.press("n");
+    await names.waitFor();
+    if (name) await names.getByText(name, { exact: true }).click();
+  }
+  await settled(page);
+}
 
 function windowOf(width, height) {
   return { viewport: { width, height }, deviceScaleFactor: 2 };
