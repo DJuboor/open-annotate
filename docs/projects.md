@@ -72,7 +72,7 @@ group of the map, such as each voice.
 For everything else, open **Schemas** in the menu. **New label schema** starts from a template, empty,
 from a pasted list or file, or from one of yours.
 
-There are 37 templates, from boxes around objects to grading answers. Four of them for language
+There are more than 40 templates, from boxes around objects to grading answers. Four of them for language
 models: **Steps of a solution** asks whether each step is right and stops at the first mistake, as
 process reward models are trained. **Rubric of each prompt** judges responses by criteria that differ
 from prompt to prompt, and **Write a rubric for each prompt** is how [such criteria are

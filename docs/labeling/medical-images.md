@@ -118,7 +118,8 @@ Somebody has to connect a [model for it](../models.md#a-lesion-from-a-few-clicks
    the last click.
 
 Where a click is not enough, drag a box around the lesion, or hold <kbd>Shift</kbd> and draw along it
-or around it. On a phone, tap, and choose at the bottom whether taps add or take away.
+or around it. On a phone, tap, and choose at the bottom whether taps add or take away. When several
+scans of a patient are open, you can click in any of them, and the model looks at the labeled one.
 
 ## Measure
 
