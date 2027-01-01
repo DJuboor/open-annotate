@@ -36,11 +36,16 @@ def test_the_protocol_is_the_one_of_the_server():
 
 
 def test_a_zip_of_scans_is_a_file_to_label_and_no_table(tmp_path):
-    for name, inside in {"drive.zip": "lidar/0.bin", "labels.zip": "annotations.json"}.items():
+    inside = {
+        "drive.zip": ["lidar/0.bin"],
+        "labels.zip": ["annotations.json"],
+        "nuscenes.zip": ["samples/LIDAR_TOP/0.pcd.bin", "v1.0-mini/sample_data.json"],
+    }
+    for name, files in inside.items():
         with zipfile.ZipFile(tmp_path / name, "w") as archive:
-            archive.writestr(inside, "")
-    assert is_drive(tmp_path / "drive.zip")
-    assert not is_drive(tmp_path / "labels.zip")
+            for file in files:
+                archive.writestr(file, "")
+    assert [name for name in inside if is_drive(tmp_path / name)] == ["drive.zip"]
 
 
 def test_slides_and_mosaics_are_files_to_label():

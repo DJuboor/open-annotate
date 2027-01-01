@@ -166,11 +166,17 @@ def is_scan(path: Path) -> bool:
 
 
 def is_drive(path: Path) -> bool:
-    """Return whether a file is a ZIP with laser scans, which is one item."""
+    """Return whether a file is a ZIP with laser scans, which is one item.
+
+    One with the tables of nuScenes has many drives, and the server takes it apart.
+    """
     if path.suffix.lower() != ".zip" or not zipfile.is_zipfile(path):
         return False
     with zipfile.ZipFile(path) as archive:
-        return any(Path(n).suffix.lower() in _POINTCLOUDS for n in archive.namelist())
+        names = [Path(n) for n in archive.namelist()]
+    if any(n.name == "sample_data.json" for n in names):
+        return False
+    return any(n.suffix.lower() in _POINTCLOUDS for n in names)
 
 
 def add(

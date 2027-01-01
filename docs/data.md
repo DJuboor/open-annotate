@@ -256,7 +256,8 @@ them. T4 of TIER IV, with its tables in `annotation`, works as well.
 
 - The samples are the scans that people label, and the sweeps are there as scans in between.
 - Every camera comes with its calibration, its times and the poses of the car. Radar is left out.
-- A browser packs folders of up to 4 GB. Import more from a bucket: the files stay there.
+- A browser packs folders of up to 4 GB. Import more from a bucket: the files stay there. From
+  Python, add a ZIP.
 - Boxes come in with **Import labels** in a project: give it the same ZIP, or one with only the tables.
   Every object is one track with its attributes and visibility. Instances keep their tokens.
 
