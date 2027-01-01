@@ -6,6 +6,7 @@ import io
 import json
 import uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -24,7 +25,7 @@ from openannotate_server.models import (
     OntologyVersion,
     Task,
 )
-from openannotate_server.protocol import PredictedLabel
+from openannotate_server.protocol import ClassHint, PredictedLabel
 from tests.servers import serve
 from tests.world import CARS, World, box, connected, uid
 
@@ -884,6 +885,53 @@ async def test_the_editor_asks_about_the_open_task(world: World, monkeypatch):
     # What the model says can be saved as it is.
     body = {"base_version": 0, "upserts": answer["annotations"]}
     await ann.put(f"/tasks/{task_id}/annotations", body)
+
+
+def _heard(*voices: int | None) -> list[PredictedLabel]:
+    """Return what a model heard, a second from each voice, without a class."""
+    return [
+        PredictedLabel(
+            class_id="",
+            kind="segment",
+            data={"start_ms": 1000 * n, "end_ms": 1000 * n + 900, "text": "Yes", "voice": voice},
+        )
+        for n, voice in enumerate(voices)
+    ]
+
+
+def _people(*ids: str, **more: object) -> SchemaChecker:
+    color = {"color": "#0072B2"}
+    speakers = [{"id": id_, "name": id_, "kinds": ["segment"], **color, **more} for id_ in ids]
+    above = [{"id": "people", "name": "People", "kinds": [], "interchangeable": True, **color}]
+    classes = [*(above if more else []), *speakers]
+    return SchemaChecker(LabelSchema.model_validate({"classes": classes}))
+
+
+@pytest.mark.parametrize(
+    ("checker", "expected"),
+    [
+        (_people("agent", "customer"), ["", "", ""]),  # a person has to say who is who
+        (_people("one", "two", parent="people"), ["one", "two", ""]),  # only told apart
+        (_people("speech", "music"), ["speech"] * 3),
+        (_people("anna"), ["anna"] * 3),
+    ],
+    ids=["names", "numbers", "speech or not", "one class"],
+)
+def test_nobody_speaks_where_that_is_not_known(checker: SchemaChecker, expected: list[str]):
+    """Given two voices and one without a number, each gets a class only when that is certain."""
+    hints = [ClassHint(id=c.id, name=c.name, kinds=["segment"]) for c in checker.schema.markable]
+    found = assist.fit(checker, _heard(1, 2, None), hints)
+    assert [label.class_id for label in found] == expected
+
+
+def test_who_speaks_has_to_be_said_before_submitting():
+    """Given words of somebody unknown, they can be saved, and a task cannot be submitted."""
+    checker = _people("agent", "customer")
+    [label] = assist.fit(checker, _heard(1), [])
+    asked = SimpleNamespace(id=uuid.uuid4(), **label.model_dump())
+    assert [p.message for p in checker.missing([asked], None)] == ["Say who speaks here"]
+    with pytest.raises(ValueError, match="no class ''"):
+        SchemaChecker(LabelSchema.model_validate(CARS)).check(asked)
 
 
 async def test_the_editor_asks_for_everything_like_a_label(world: World):

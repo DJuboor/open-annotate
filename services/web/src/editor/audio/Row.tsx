@@ -1,7 +1,8 @@
 import { Play, Plus, Sparkles, TriangleAlert } from "lucide-react";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { clock, percent } from "@/lib/format";
+import { secondText } from "@/lib/labels";
 import { isMac } from "@/lib/shortcuts";
 import { IconButton, Kbd, Menu, Swatch, TextButton, Tooltip } from "@/ui";
 import { useClasses, useSession } from "../context";
@@ -9,8 +10,9 @@ import { useSmall } from "../Frame";
 import { useClassRows } from "../panels/classList";
 import { isSuggestion } from "../types";
 import { isFromRight } from "./draw";
-import { lengthOf, type Segment, withUnknown } from "./segments";
+import { lengthOf, piecesOf, type Segment } from "./segments";
 import { useTape } from "./useTape";
+import { isUnsure, type Placed, placedIn, spokenAt } from "./words";
 
 /** Where in a text the focus goes; until is set when a word is chosen, to type over it. */
 type Caret = { caret: number; until?: number };
@@ -56,7 +58,7 @@ export const Row = memo(function Row({
   const small = useSmall();
   const { id, start, label } = segment;
   const owner = classes.get(label.class_id);
-  const named = session.nameOf(label.class_id);
+  const named = tape.nameOf(segment);
   const open = isSuggestion(label);
   const pick = (event: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => {
     const many = event.metaKey || event.ctrlKey || event.shiftKey;
@@ -67,17 +69,20 @@ export const Row = memo(function Row({
     if (!tape.player.playing) tape.seek(start);
   };
   const selects = `Select ${owner?.name ?? "segment"} at ${clock(start)}`;
-  // On a phone the classes are at the lower edge, so a tap only selects.
+  // On a phone the classes are at the lower edge, so a tap only selects. Whose voice it is stands
+  // in a menu there as well, because that is said for many segments at once.
+  const picks = small && (readOnly || !tape.hasVoices);
   const name = (
     <button
       type="button"
-      disabled={readOnly && !small}
-      aria-label={small ? selects : undefined}
-      onClick={small ? select : undefined}
+      disabled={readOnly && !picks}
+      aria-label={picks ? selects : undefined}
+      onClick={picks ? select : undefined}
       className={cn(
         "flex h-8 shrink-0 items-center gap-2 rounded-sm px-1.5 text-left font-[560] enabled:hover:bg-hover",
         small ? "h-11 min-w-0 flex-1" : written ? "w-(--names)" : "max-w-80",
         off && "opacity-45",
+        !owner && "text-ink-2 italic",
       )}
     >
       <Swatch color={owner?.color ?? "var(--ink-4)"} />
@@ -114,7 +119,7 @@ export const Row = memo(function Row({
           {clock(start)}
         </button>
       </Tooltip>
-      {readOnly || small ? name : <Who segment={segment} trigger={name} />}
+      {readOnly || picks ? name : <Who segment={segment} trigger={name} />}
       <div
         className={cn(
           "min-w-0 max-w-3xl flex-1",
@@ -122,7 +127,13 @@ export const Row = memo(function Row({
         )}
       >
         {written ? (
-          <Texts segment={segment} caret={caret} readOnly={readOnly} open={open} />
+          <Texts
+            segment={segment}
+            caret={caret}
+            readOnly={readOnly}
+            open={open}
+            sounding={sounding}
+          />
         ) : (
           !small && (
             <button
@@ -145,7 +156,7 @@ export const Row = memo(function Row({
               icon={Sparkles}
               size={small ? "md" : "xs"}
               label="Suggested. Click when it is right"
-              onClick={() => session.confirm([id])}
+              onClick={() => tape.confirm([segment])}
             />
           ))}
         {open && label.confidence != null && (
@@ -157,44 +168,53 @@ export const Row = memo(function Row({
   );
 });
 
-/** Gives a segment to somebody else: those who speak here, and one more. */
+/** Gives a segment, or all of the same voice, to somebody: those who speak here, and one more. */
 function Who({ segment, trigger }: { segment: Segment; trigger: React.ReactElement }) {
   const session = useSession();
-  const rows = useClassRows();
+  const tape = useTape();
+  const rows = useClassRows().filter((r) => r.item.kinds.includes("segment"));
+  const ofWhom = (pick: (classId: string) => void, keys = "") =>
+    rows.map(({ item, digit, isNext }) => ({
+      label: (
+        <span className="flex items-center gap-2">
+          {isNext ? <Plus aria-hidden className="size-2.5" /> : <Swatch color={item.color} />}
+          {item.name}
+        </span>
+      ),
+      keys: digit && keys + digit,
+      checked: !keys && item.id === segment.label.class_id,
+      onSelect: () => pick(item.id),
+    }));
   return (
     <Menu
       align="start"
       trigger={trigger}
-      items={rows
-        .filter((r) => r.item.kinds.includes("segment"))
-        .map(({ item, digit, isNext }) => ({
-          label: (
-            <span className="flex items-center gap-2">
-              {isNext ? <Plus aria-hidden className="size-2.5" /> : <Swatch color={item.color} />}
-              {item.name}
-            </span>
-          ),
-          keys: digit,
-          checked: item.id === segment.label.class_id,
-          onSelect: () => session.reclass([segment.id], item.id),
-        }))}
+      items={[
+        tape.hasVoices && { heading: "This segment" },
+        ...ofWhom((id) => session.reclass([segment.id], id)),
+        ...(tape.hasVoices
+          ? [
+              { heading: `Everything of ${tape.nameOf(segment)}` },
+              ...ofWhom((id) => tape.nameVoice(segment, id), "shift+"),
+            ]
+          : []),
+      ]}
     />
   );
 }
-
-/** The attribute in which a segment is written as it would be printed: "66" for "sixty six". */
-const PRINTED = ["as_written", "as_printed", "written", "printed"];
 
 function Texts({
   segment,
   caret,
   readOnly,
   open,
+  sounding,
 }: {
   segment: Segment;
   caret: Caret | null;
   readOnly: boolean;
   open: boolean;
+  sounding: boolean;
 }) {
   const tape = useTape();
   const session = useSession();
@@ -205,9 +225,7 @@ function Texts({
     if (caret?.until !== undefined) correcting.current = true;
   }, [caret]);
   const { id, label } = segment;
-  const printed = classes
-    .get(label.class_id)
-    ?.attributes?.find((a) => a.type === "text" && PRINTED.includes(a.id));
+  const printed = secondText(classes.get(label.class_id)?.attributes);
 
   const enter = (area: HTMLTextAreaElement) => {
     if (correcting.current) tape.resume(segment, area.selectionEnd);
@@ -227,6 +245,8 @@ function Texts({
       <Area
         segment={segment}
         value={segment.text}
+        words={placedIn(segment)}
+        sounding={sounding}
         caret={caret}
         readOnly={readOnly}
         faint={open}
@@ -261,11 +281,15 @@ function Texts({
 const TEXT =
   "whitespace-pre-wrap break-words px-1.5 py-1 text-reading leading-6 [overflow-wrap:anywhere] pointer-coarse:py-1.5";
 
+const NO_WORDS: readonly Placed[] = [];
+
 /** A text that is always open to be typed in, as high as its lines. */
 function Area({
   ref,
   segment,
   value,
+  words = NO_WORDS,
+  sounding = false,
   caret,
   readOnly,
   faint,
@@ -280,6 +304,9 @@ function Area({
   ref?: React.RefObject<HTMLTextAreaElement | null>;
   segment: Segment;
   value: string;
+  /** When its words are said, to show which one is heard and which a model was unsure of. */
+  words?: readonly Placed[];
+  sounding?: boolean;
   caret?: Caret | null;
   readOnly: boolean;
   faint: boolean;
@@ -307,6 +334,26 @@ function Area({
     field.current.focus({ preventScroll: true });
     field.current.setSelectionRange(caret.caret, caret.until ?? caret.caret);
   }, [caret, field]);
+
+  const copy = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sounding || !words.length) return;
+    let shown: Element | null = null;
+    const show = (next: Element | null) => {
+      if (next === shown) return;
+      shown?.removeAttribute("data-heard");
+      next?.setAttribute("data-heard", "");
+      shown = next;
+    };
+    const forget = tape.onFrame((now) => {
+      const heard = tape.player.playing ? spokenAt(words, now) : undefined;
+      show(heard ? (copy.current?.querySelector(`[data-word="${heard.index}"]`) ?? null) : null);
+    });
+    return () => {
+      forget();
+      show(null);
+    };
+  }, [tape, sounding, words]);
 
   /** What is typed after "[" or "(", when the project has tags that begin like that. */
   const look = (area: HTMLTextAreaElement) => {
@@ -358,19 +405,27 @@ function Area({
   };
 
   return (
-    // The invisible copy gives the field the height of its text, and underlines unknown tags.
+    // The invisible copy gives the field the height of its text, and marks words in it.
     <div className="relative rounded-sm hover:bg-hover has-[textarea:focus]:bg-surface has-[textarea:focus]:ring-[1.5px] has-[textarea:focus]:ring-accent">
       <div
+        ref={copy}
         aria-hidden
         dir={isFromRight(value) ? "rtl" : "auto"}
         className={cn(TEXT, "min-h-8 text-transparent", small && "text-body leading-5.5")}
       >
-        {withUnknown(value, tape.tags).map(({ text, at, isUnknown }) =>
-          isUnknown ? (
+        {piecesOf(value, tape.tags, words).map(({ text, at, isUnknown, word }) =>
+          isUnknown || word ? (
             <span
               key={at}
-              data-unknown-tag={text}
-              className="underline decoration-[1.5px] decoration-need decoration-wavy underline-offset-3"
+              data-unknown-tag={isUnknown ? text : undefined}
+              data-word={word?.index}
+              data-unsure={(word && isUnsure(word.word)) || undefined}
+              className={cn(
+                "rounded-xs data-heard:bg-accent-soft data-heard:shadow-[0_0_0_2px_var(--accent-soft)]",
+                "data-unsure:underline data-unsure:decoration-[1.5px] data-unsure:decoration-dotted data-unsure:decoration-warn data-unsure:underline-offset-4",
+                isUnknown &&
+                  "underline decoration-[1.5px] decoration-need decoration-wavy underline-offset-3",
+              )}
             >
               {text}
             </span>
@@ -388,6 +443,11 @@ function Area({
         placeholder={placeholder}
         value={value}
         readOnly={readOnly}
+        onClick={(event) => {
+          const { selectionStart: start, selectionEnd: end } = event.currentTarget;
+          // A click on a word goes there. One that selects text, or comes while it plays, does not.
+          if (start === end && !tape.player.playing) tape.goToWord(words, start);
+        }}
         onChange={(event) => {
           onChange(event.target.value);
           if (tape.tags.length) look(event.target);

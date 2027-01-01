@@ -27,6 +27,15 @@ export const wordsField = (attributes: Attribute[] | undefined): Attribute | und
   return texts.find((a) => a.id === "text") ?? texts[0];
 };
 
+const SECOND_TEXTS = ["as_written", "as_printed", "written", "printed"];
+
+/** The attribute that holds what somebody says in another way, such as "66" for "sixty six". */
+export function secondText(attributes: Attribute[] | undefined): Attribute | undefined {
+  const texts = (attributes ?? []).filter((a) => a.type === "text");
+  const [named] = SECOND_TEXTS.flatMap((id) => texts.filter((a) => a.id === id));
+  return texts.find((a) => a.second_text) ?? named;
+}
+
 /** The heading of each class that only tells things apart, such as Speaker 1 and Speaker 2. */
 export function numberedClasses(schema: { classes?: ObjectClass[] }): Map<string, string> {
   const byId = new Map((schema.classes ?? []).map((c) => [c.id, c]));

@@ -669,6 +669,9 @@ def _made_at(label_id: uuid.UUID) -> datetime:
 async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Label]) -> None:
     """Insert or update labels with one statement, however many there are.
 
+    Changing a suggestion is a person's check of it. Saying whose voice a model heard is not: that
+    is said for all of them at once, and nobody has read the words yet.
+
     The ids that the editor gives begin with the time. A label that was deleted and comes back
     keeps its place among the others by it, and with it the number people know it by.
 
@@ -699,9 +702,13 @@ async def _write(db: AsyncSession, assignment: Assignment, labels: Iterable[Labe
                 new.id, new.class_id, new.kind, new.data, new.attributes, new.source,
                 new.confidence, coalesce(
                     new.edited,
-                    (was.data, was.attributes, was.class_id)
-                        IS DISTINCT FROM (new.data, new.attributes, new.class_id)
-                        AND was.id IS NOT NULL
+                    was.id IS NOT NULL AND (
+                        (was.data, was.attributes) IS DISTINCT FROM (new.data, new.attributes)
+                        OR (
+                            was.class_id <> new.class_id
+                            AND was.class_id <> '' AND was.data -> 'voice' IS NULL
+                        )
+                    )
                 ), new.created_at
             FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS new (
                 id uuid, class_id text, kind text, data jsonb, attributes jsonb,

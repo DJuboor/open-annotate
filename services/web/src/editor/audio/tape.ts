@@ -6,7 +6,7 @@ import { createStore } from "zustand/vanilla";
 import { numberedClasses } from "@/lib/labels";
 import { toast } from "@/ui";
 import type { EditorSession } from "../session";
-import { newId, type ObjectClass } from "../types";
+import { isSuggestion, newId, type ObjectClass } from "../types";
 import { Parts } from "./parts";
 import { Peaks } from "./peaks";
 import { Player } from "./player";
@@ -27,6 +27,7 @@ import {
   uncovered,
   wordAt,
 } from "./segments";
+import { gapAt, isUnsure, type Placed, placedIn, type Word, within, wordsFor } from "./words";
 
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 export const SHORTEST = 20; // ms, of a segment
@@ -36,6 +37,8 @@ const PIECE = 200; // shorter sounds without a label are not worth going to
 const REACTION = 400; // ms between a word and the moment in which somebody knows it is wrong
 const BEFORE = 400; // ms that are heard again after a correction
 const RATE = "oa-audio-rate";
+/** The lane of what somebody says, as long as nobody said who that is. */
+const NOBODY: ObjectClass = { id: "", name: "Who speaks?", color: "#8a8f98", kinds: ["segment"] };
 
 /** A sound without a label, and on which channel, when each is looked at by itself. */
 export interface Piece extends Range {
@@ -115,6 +118,8 @@ export class Tape {
   private frame = 0;
   private touched = 0;
   private inSight = true;
+  /** What a segment said when somebody began to type in it, to tell which of its words stay. */
+  private typed: { now: SegmentLabel; before: { text: string; words: Word[] } } | null = null;
   /** The parts that were marked before these. */
   private lastMarked: Range = { start: 0, end: Number.POSITIVE_INFINITY };
   private left: { segments: Segment[]; for: unknown[]; pieces: Piece[] } | null = null;
@@ -172,6 +177,11 @@ export class Tape {
   }
   get segments(): Segment[] {
     return segmentsOf(this.session.state.labels);
+  }
+  /** The classes that have a lane, and one more while nobody said who speaks. */
+  get lanes(): readonly ObjectClass[] {
+    const isOpen = this.segments.some((s) => !s.label.class_id);
+    return isOpen ? [NOBODY, ...this.classes] : this.classes;
   }
   get peaks(): Peaks | null {
     const { peaks } = this.state;
@@ -242,7 +252,8 @@ export class Tape {
   }
 
   hasText(segment: Segment): boolean {
-    return !!segment.text || this.state.written.has(segment.label.class_id);
+    const { class_id } = segment.label;
+    return !!segment.text || !class_id || this.state.written.has(class_id);
   }
 
   // --- Channels ------------------------------------------------------------------------------
@@ -250,6 +261,17 @@ export class Tape {
   /** Whether a class is somebody who speaks, so that it belongs to one channel. */
   private isVoice(classId: string): boolean {
     return this.numbered.has(classId) || this.state.written.has(classId);
+  }
+
+  /** Who says something: the voice that a model heard, whatever it was named, and the class. */
+  private voicesOf({ class_id, data }: SegmentLabel): string[] {
+    const heard = data.voice == null ? [] : [`voice ${data.voice}`];
+    return class_id && (heard.length || this.isVoice(class_id)) ? [...heard, class_id] : heard;
+  }
+
+  /** The channel on which a segment is heard. */
+  channelOfSegment({ label }: Segment): number | undefined {
+    return this.channelOf(this.voicesOf(label)[0]);
   }
 
   /** The channel on which somebody is heard, judged by all of their segments. */
@@ -262,17 +284,21 @@ export class Tape {
       channels.forEach(({ sounds }, channel) => {
         let first = 0;
         for (const { start, end, label } of segments) {
-          if (!this.isVoice(label.class_id)) continue;
+          const voices = this.voicesOf(label);
+          if (!voices.length) continue;
           while (first < sounds.length && sounds[first]!.end <= start) first++;
-          const all = times.get(label.class_id) ?? channels.map(() => 0);
           // Everybody's microphone hears a little of the others, so the sound must fit as well.
+          let fits = 0;
           for (let i = first; i < sounds.length && sounds[i]!.start < end; i++) {
             const sound = sounds[i]!;
             const shared = Math.min(end, sound.end) - Math.max(start, sound.start);
-            all[channel]! +=
-              shared ** 2 / (Math.max(end, sound.end) - Math.min(start, sound.start));
+            fits += shared ** 2 / (Math.max(end, sound.end) - Math.min(start, sound.start));
           }
-          times.set(label.class_id, all);
+          for (const who of voices) {
+            const all = times.get(who) ?? channels.map(() => 0);
+            all[channel]! += fits;
+            times.set(who, all);
+          }
         }
       });
       const by = new Map<string, number>();
@@ -292,7 +318,7 @@ export class Tape {
     if (said) return said;
     const counts = new Map<string, number>();
     for (const { label } of this.segments)
-      if (this.channelOf(label.class_id) === channel)
+      if (label.class_id && this.channelOf(label.class_id) === channel)
         counts.set(label.class_id, (counts.get(label.class_id) ?? 0) + 1);
     return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   }
@@ -585,11 +611,47 @@ export class Tape {
   finish(): void {
     const { readOnly } = this.session.state;
     const { selected } = this;
-    if (!readOnly) this.session.confirm(selected.map((s) => s.id));
+    if (!readOnly) this.confirm(selected);
     const next = this.neighbor(1);
     if (!next) return this.player.pause();
     this.open(next);
     this.player.play(next);
+  }
+
+  /** These are right, and so are the words that a model was unsure of. */
+  confirm(segments: readonly Segment[]): void {
+    this.session.change((draft) => {
+      for (const { label } of segments) {
+        const words = label.data.words?.map(({ confidence: _, ...word }) => word);
+        if (!isSuggestion(label) && !label.data.words?.some((w) => w.confidence != null)) continue;
+        draft.put({ ...label, edited: true, data: { ...label.data, ...(words && { words }) } });
+      }
+    });
+  }
+
+  /** Chooses the next word that a model was unsure of, and plays from just before it. */
+  nextUnsure(): void {
+    const { now } = this.player;
+    const { focus } = this.state;
+    const all = this.segments.flatMap((segment) =>
+      placedIn(segment)
+        .filter(({ word }) => isUnsure(word))
+        .map((placed) => ({ segment, placed })),
+    );
+    const from = all.findIndex(
+      ({ segment, placed }) => segment.id === focus?.id && placed.start === focus.caret,
+    );
+    const next =
+      (from >= 0 ? all[from + 1] : undefined) ??
+      all.find(({ placed }) => placed.word.start_ms > now) ??
+      all[0];
+    if (!next) return void toast("No word is left that a model was unsure of");
+    const { segment, placed } = next;
+    this.session.select([segment.id]);
+    if (!this.session.state.readOnly)
+      this.set({ focus: { id: segment.id, caret: placed.start, until: placed.end } });
+    const { start_ms, end_ms } = placed.word;
+    this.player.play({ start: Math.max(0, start_ms - BEFORE), end: end_ms + BEFORE });
   }
 
   /** Enter outside of a text: begins to type, or goes on where there is nothing to type. */
@@ -613,9 +675,7 @@ export class Tape {
       const sounds = peaks?.sounds ?? [{ start: 0, end: this.duration }];
       const pieces: Piece[] = channels.length
         ? channels.flatMap((own, channel) => {
-            const here = segments.filter(
-              ({ label }) => (this.channelOf(label.class_id) ?? channel) === channel,
-            );
+            const here = segments.filter((s) => (this.channelOfSegment(s) ?? channel) === channel);
             return uncovered(own.sounds, here, PIECE).map((p) => ({ ...p, channel }));
           })
         : uncovered(sounds, segments, PIECE);
@@ -687,8 +747,18 @@ export class Tape {
     const end_ms = Math.round(Math.min(this.duration || range.end, range.end));
     if (end_ms - start_ms < SHORTEST) return;
     if (start_ms === segment.start && end_ms === segment.end) return;
-    const data = { ...segment.label.data, start_ms, end_ms };
+    const { words } = segment.label.data;
+    const data = {
+      ...segment.label.data,
+      start_ms,
+      end_ms,
+      ...(words && { words: within(words, { start: start_ms, end: end_ms }) }),
+    };
     this.session.update(segment.id, { data }, merge);
+  }
+
+  setWords(segment: Segment, words: Word[]): void {
+    this.session.update(segment.id, { data: { ...segment.label.data, words } });
   }
 
   /** The playhead, or where sound begins or ends just next to it. */
@@ -756,7 +826,10 @@ export class Tape {
     this.player.play(segment);
   }
 
-  /** Divides the segment at the playhead. The text is divided at the cursor when it is in it. */
+  /**
+   * Divides the segment at the playhead. The text is divided at the cursor when it is in it. Where
+   * words have times, both are divided between the two words that are closest.
+   */
   split(): void {
     const { typing } = this;
     const segment = this.selected.find((s) => this.isIn(s)) ?? this.byId(this.state.sounding);
@@ -764,6 +837,9 @@ export class Tape {
     const at = this.player.now;
     const share = (at - segment.start) / (segment.end - segment.start);
     const inside = typing?.id === segment.id;
+    const words = placedIn(segment);
+    const gap = inside ? null : gapAt(segment.label.data.words ?? [], at);
+    if (gap) return this.divide(segment, gap.at, splitText(segment.text, words[gap.count]!.start));
     this.divide(
       segment,
       at,
@@ -778,6 +854,13 @@ export class Tape {
     if (!typing || !segment) return;
     const caret = typing.field.selectionEnd;
     const length = segment.end - segment.start;
+    const words = placedIn(segment);
+    const count = words.filter((w) => w.start + w.end <= 2 * caret).length;
+    const [before, after] = [words[count - 1], words[count]];
+    if (before && after) {
+      const at = (before.word.end_ms + after.word.start_ms) / 2;
+      return this.divide(segment, at, splitText(segment.text, after.start));
+    }
     const guess = segment.start + (length * caret) / Math.max(1, segment.text.length);
     const within = Math.min(600, length * 0.2);
     const at = this.peaksFor(segment.label.class_id)?.quietest(guess, within) ?? guess;
@@ -794,13 +877,20 @@ export class Tape {
     const { label } = segment;
     const id = newId();
     const text = (said: string) => segment.text && { text: said || null };
+    const { words } = label.data;
+    const first = (words ?? []).filter((w) => w.start_ms + w.end_ms <= 2 * at);
+    const second = words?.slice(first.length);
+    const timed = (own: Word[] | null | undefined, range: Range) =>
+      own && { words: within(own, range) };
     this.session.change((draft) => {
-      draft.put({ ...label, data: { ...label.data, end_ms: at, ...text(before) } });
-      const data = { ...label.data, start_ms: at, ...text(after) };
+      const earlier = timed(words && first, { start: segment.start, end: at });
+      draft.put({ ...label, data: { ...label.data, end_ms: at, ...text(before), ...earlier } });
+      const later = timed(second, { start: at, end: segment.end });
+      const data = { ...label.data, start_ms: at, ...text(after), ...later };
       draft.put({ ...label, id, data, edited: label.source !== "human" });
     });
-    const second = this.byId(id);
-    if (second) this.open(second, { caret: 0 });
+    const made = this.byId(id);
+    if (made) this.open(made, { caret: 0 });
   }
 
   /** Joins the selected segments and their texts, or the selected one with the next like it. */
@@ -818,7 +908,16 @@ export class Tape {
     const all = [first, ...rest];
     const { start, end } = this.around(all)!;
     const text = joinTexts(all.map((s) => s.text));
-    const data = { ...first.label.data, start_ms: start, end_ms: end, ...(text && { text }) };
+    const spoken = all.filter((s) => s.text.trim());
+    const isTimed = spoken.every((s) => s.label.data.words?.length);
+    const words = isTimed ? spoken.flatMap((s) => s.label.data.words!) : null;
+    const data = {
+      ...first.label.data,
+      start_ms: start,
+      end_ms: end,
+      ...(text && { text }),
+      ...(words?.length ? { words } : { words: undefined }),
+    };
     const attributes = Object.assign(
       {},
       ...rest.map((s) => s.label.attributes),
@@ -857,7 +956,9 @@ export class Tape {
       this.segments.findLast((s) => s.start <= now);
     if (!segment?.text || this.session.state.readOnly) return;
     this.player.pause();
-    const word = wordAt(segment, Math.min(heard, segment.end));
+    const word =
+      placedIn(segment).findLast((w, i) => w.word.start_ms <= heard || !i) ??
+      wordAt(segment, Math.min(heard, segment.end));
     if (!word) return;
     this.session.select([segment.id]);
     this.set({ focus: { id: segment.id, caret: word.start, until: word.end } });
@@ -867,8 +968,9 @@ export class Tape {
   resume(segment: Segment, caret: number): void {
     this.typing?.field.blur();
     const share = caret / Math.max(1, segment.text.length);
-    const at = segment.start + share * (segment.end - segment.start) - BEFORE;
-    this.player.play(null, Math.max(segment.start, at));
+    const word = placedIn(segment).find((w) => w.end >= caret)?.word;
+    const at = word?.end_ms ?? segment.start + share * (segment.end - segment.start);
+    this.player.play(null, Math.max(segment.start, at - BEFORE));
   }
 
   /** The word next to what is selected in the text, also beyond the segment it is in. */
@@ -889,8 +991,61 @@ export class Tape {
   }
 
   setText(segment: Segment, text: string): void {
-    const data = { ...segment.label.data, text: text || null };
+    const { label } = segment;
+    const { words } = label.data;
+    const before =
+      this.typed?.now === label ? this.typed.before : words && { text: segment.text, words };
+    const timed = before && { words: wordsFor(text, before, segment) };
+    const data = { ...label.data, text: text || null, ...timed };
     this.session.update(segment.id, { data }, `text:${segment.id}`);
+    const now = this.byId(segment.id)?.label;
+    this.typed = before && now ? { now, before } : null;
+  }
+
+  /** Goes to the word at a place in the text. */
+  goToWord(words: readonly Placed[], caret: number): void {
+    const word = words.find((w) => w.start <= caret && caret <= w.end);
+    if (word) this.seek(word.word.start_ms);
+  }
+
+  // --- Who speaks ----------------------------------------------------------------------------
+
+  /** Whether there are people to tell apart. */
+  get hasVoices(): boolean {
+    return this.numbered.size > 1 || this.segments.some((s) => s.label.data.voice != null);
+  }
+
+  /** The segments of the same voice: those of a class, or what a model heard as one person. */
+  ofSameVoice(segment: Segment): Segment[] {
+    const { class_id, data } = segment.label;
+    const { voice } = data;
+    if (!class_id && voice == null) return [segment];
+    return this.segments.filter(
+      ({ label }) => label.class_id === class_id && (voice == null || label.data.voice === voice),
+    );
+  }
+
+  /** Says who speaks, for all segments of the same voice at once. */
+  nameVoice(segment: Segment, classId: string): void {
+    const all = this.ofSameVoice(segment);
+    this.session.reclass(
+      all.map((s) => s.id),
+      classId,
+    );
+    this.session.store.setState({ activeClass: classId });
+    if (segment.text) this.setWritten(classId, true);
+    toast(
+      all.length > 1
+        ? `${all.length} segments are of ${this.session.nameOf(classId)} now`
+        : `This segment is of ${this.session.nameOf(classId)} now`,
+      { label: "Undo", run: () => this.session.undo() },
+    );
+  }
+
+  /** What to call who speaks: the class, or the number that a model gave to the voice. */
+  nameOf({ label }: Segment): string {
+    if (label.class_id) return this.session.nameOf(label.class_id);
+    return label.data.voice == null ? NOBODY.name : `Voice ${label.data.voice}`;
   }
 
   /** What the person or model that somebody compares with has marked. */

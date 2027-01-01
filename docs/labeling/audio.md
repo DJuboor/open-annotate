@@ -25,6 +25,30 @@ classes that have a text.
 - **In parts of one length:** a digit labels the marked part and the next one follows, as in
   [measurements over time](time-series.md).
 
+## Start from what a model heard
+
+With the [model server](../models.md#speech-as-text), who says what stands there before you type
+anything.
+
+1. **Say who speaks.** A model tells voices apart, and does not know whose they are. Where your
+   speakers have names, such as Doctor and Patient, a segment says **Voice 1** until you choose
+   somebody. Select it and press <kbd>Shift</kbd> with the digit of a speaker: everything of that
+   voice is theirs. The digit alone changes only this segment. Speakers that have only a number get
+   one right away. When each person has a microphone, every voice is one of them.
+2. **Listen and correct.** The word that you hear lights up. Words with dots below are those that the
+   model was unsure of, and <kbd>U</kbd> goes to the next one. Click on a word to hear it from there,
+   or press <kbd>W</kbd> at the wrong word that you just heard.
+3. **Divide.** <kbd>S</kbd> cuts a segment between the two words next to the playhead, and
+   <kbd>Alt</kbd>+<kbd>Enter</kbd> at the text cursor.
+4. **Move a word.** Select a segment, zoom in, and drag the thin lines between its words in the wave.
+
+Words that you leave as they are keep their times. What you type gets the time of what it stands for,
+or the room between its neighbors. Nothing of this stops you from typing.
+
+**Two texts.** If the project asks for the transcript a second time, such as “66” for “sixty six”, it
+has a line of its own below the first. [Projects](../projects.md) have that when a class has
+**Write each transcript in a second way too**.
+
 Before you label, **Explore** shows all recordings on [maps](../data.md#explore-a-dataset): by who
 speaks, by what is said, and by what they sound like.
 
@@ -42,10 +66,12 @@ speaks, by what is said, and by what they sound like.
 | <kbd>G</kbd> | Next sound without a label |
 | <kbd>Enter</kbd> | Type. When done, go on and play the next segment |
 | <kbd>W</kbd> | Correct the word you just heard |
+| <kbd>U</kbd> | Next word that a model was unsure of |
+| <kbd>Shift</kbd>+<kbd>1</kbd> to <kbd>8</kbd> | Give everything of the same voice to a speaker |
 | <kbd>H</kbd> | Label the sound at the playhead |
 | <kbd>N</kbd> | The next speaker |
 | <kbd>A</kbd>, <kbd>D</kbd> | Start a segment at the playhead, end it |
-| <kbd>S</kbd> | Split at the playhead |
+| <kbd>S</kbd> | Split at the playhead, between two words where they have times |
 | <kbd>Alt</kbd>+<kbd>Enter</kbd> | Split at the text cursor |
 | <kbd>J</kbd> | Join with the next segment of its class |
 | <kbd>Shift</kbd>+<kbd>A</kbd>, <kbd>Shift</kbd>+<kbd>D</kbd> | Move the start, the end to the playhead |

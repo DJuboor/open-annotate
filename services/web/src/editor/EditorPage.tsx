@@ -24,7 +24,7 @@ import { startOf } from "./panels/votes";
 import { samePlace } from "./place";
 import { QueueEnd } from "./QueueEnd";
 import { areChosen, handOver, openTask, prepareNext, stopQueue, takeNext } from "./queue";
-import { hasClass, outdated } from "./required";
+import { hasClass, needsSpeaker, outdated } from "./required";
 import { say } from "./say";
 import { EditorSession, type EditorState } from "./session";
 import type { LabelProblem, Stage, Workspace } from "./types";
@@ -289,6 +289,8 @@ function inWords(problems: LabelProblem[], { labels, workspace }: EditorState): 
   const old = outdated(workspace.label_schema, drawn).length;
   if (old === 1) return "1 label no longer fits. Choose another class for it, or delete it";
   if (old) return `${old} labels no longer fit. Choose another class for them, or delete them`;
+  const open = drawn.filter(needsSpeaker).length;
+  if (open) return `Say who speaks in ${plural(open, "segment")}`;
   const more =
     problems.length > 1 ? ` and ${plural(problems.length - 1, "more thing", "more things")}` : "";
   return `${problems[0]!.message}${more}`;

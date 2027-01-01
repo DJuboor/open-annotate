@@ -1227,7 +1227,9 @@ async def ask(
         if task == "layout":
             labels += await _blocks_of(http, plan, reference, found)
             continue
-        labels += [x for x in fit(plan.checker, found.labels, hints) if x.class_id in new]
+        labels += [
+            x for x in fit(plan.checker, found.labels, hints) if x.class_id in new or not x.class_id
+        ]
         if plan.modality == Modality.VOLUME:
             _say_who_made_it(labels)
         texts += [found.text] if found.text else []
@@ -1535,11 +1537,29 @@ def _turned(kind: Kind, shape: dict[str, Any], other: Kind) -> dict[str, Any]:
     return {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
 
 
+def _who_speaks(schema: LabelSchema, able: Collection[str], voice: int | None) -> str:
+    """Return the class of what somebody says, by the number of the voice, or "" for nobody yet.
+
+    Speaker 1 and Speaker 2 only tell voices apart, so the first voice is the first of them. Which
+    voice is the agent and which the customer, a person has to say.
+    """
+    numbered = [c for c in schema.numbered if c in able]
+    if numbered:
+        return numbered[voice - 1] if voice and voice <= len(numbered) else ""
+    names = {c.id: {c.id.casefold(), c.name.casefold()} for c in schema.classes if c.id in able}
+    return next((id_ for id_, own in names.items() if "speech" in own), "")
+
+
 def _repair(checker: SchemaChecker, label: PredictedLabel, hints: Sequence[ClassHint]) -> None:
-    """Fill in the only class it can be, turn it into an allowed shape, drop bad attributes."""
+    """Fill in the class it has to be, turn it into an allowed shape, drop bad attributes."""
     if not label.class_id:
         able = [h.id for h in hints if _can_become([label.kind], h.kinds)]
-        label.class_id = able[0] if able else ""
+        is_one_of_many = label.kind == Kind.SEGMENT and len(able) > 1
+        label.class_id = (
+            _who_speaks(checker.schema, able, label.data.get("voice"))
+            if is_one_of_many
+            else next(iter(able), "")
+        )
     owner = checker.classes.get(label.class_id)
     if owner is None:
         return

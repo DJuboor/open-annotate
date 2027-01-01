@@ -215,6 +215,7 @@ CASES: list[tuple[Edit, str, bool, int]] = [
     ),
     (_set(*PLATE, show_if=IF_AUDI), "attribute.changed classes/car/attributes/plate", False, 5),
     (_set(*MAKE, default="audi"), "attribute.changed classes/car/attributes/make", False, 5),
+    (_set(*PLATE, second_text=True), "attribute.changed classes/car/attributes/plate", False, 5),
     (_set(*MAKE, per_frame=True), "attribute.changed classes/car/attributes/make", False, 5),
     (
         _set(*MAKE, type="multiselect"),
@@ -412,7 +413,8 @@ def test_every_field_is_compared():
             *("interchangeable", "snaps", "beyond_edges", "moments", "words", "part_ms"),
         },
         Attribute: {
-            *("id", "name", "type", "options", "required", "default", "per_frame", "show_if")
+            *("id", "name", "type", "options", "required", "default", "per_frame", "show_if"),
+            "second_text",
         },
         Option: {"id", "name", "color", "description", "alone"},
         Skeleton: {"points", "edges"},

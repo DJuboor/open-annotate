@@ -54,7 +54,8 @@ in [Terraform](../infrastructure/terraform/README.md).
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
 | Search by meaning, and maps of pictures, texts and recordings | [Built-in models](#what-is-built-in) | Nothing, they run on the server |
-| Boxes by any class name, speech as text, text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
+| [Speech as text, with who speaks](#speech-as-text) | The [model server](#run-the-model-server) | A machine with 6 GB of memory to spare, faster with a graphics card |
+| Boxes by any class name, text in pictures, outlines followed through a video, better search by meaning | The [model server](#run-the-model-server) | A machine, better with a graphics card |
 | Organs, bones and vessels in CT and MR, before anybody opens them | [TotalSegmentator](#organs-before-anybody-opens-the-scan) | A graphics card or a Mac. On a processor it takes minutes for each scan |
 | A lesion outlined on all slices from a few clicks | [nnInteractive or SAM-Med3D](#a-lesion-from-a-few-clicks) | You start it yourself, for nnInteractive with an NVIDIA card |
 | What your own code finds | [A function of your own](#use-a-function-of-your-own) | Python |
@@ -836,6 +837,35 @@ curl https://annotate.example.com/api/v1/models/MODEL_ID/find \
 
 The model runs on your model server. The picture is not kept.
 
+## Speech as text
+
+Connect the [model server](#run-the-model-server), and choose **Get suggestions** in a project with
+recordings or videos that has a class for stretches of time. Each recording then has segments with
+what is said and who says it, and every word has its time. People
+[correct that](labeling/audio.md#start-from-what-a-model-heard) in the editor.
+
+- **Each person has a microphone**, such as the two sides of a call: every channel is heard by
+  itself. Two who speak at once both keep their words.
+- **One microphone for all**: voices are told apart by how they sound.
+- **Who it is** decides a person. With classes such as Agent and Customer, each voice waits for a
+  name, and a task cannot be submitted before. Where the heading of the speakers says **Its classes only
+  tell things apart**, as in the template **Speech transcription with speakers**, they are numbered at
+  once.
+
+What to expect, measured on real recordings. Of 100 words in two doctor's calls, 10 were wrong,
+missing or too much, with every "uh" and "um" counted, and in three meetings with one microphone
+24. Nine of ten words begin within a twentieth of a second of where people heard them. Telling voices
+apart was wrong for 15% of the speech in talk shows and debates, and for 20% in meetings, mostly
+because speech was missed where people talk at the same time. It gets worse with many people who each
+say little. An hour of a
+recording took a busy laptop (Apple M1 Max) about three minutes for the words and seven for the
+voices.
+
+14 languages are written down word for word, and all others that Whisper knows as Whisper writes them,
+without hesitations and with less exact times. [The page of the
+model server](../services/ml/README.md#speech) has the languages, all numbers, and a larger model for
+a machine with more memory, which gets 18 of 100 words wrong in the meetings.
+
 ## Run the model server
 
 It comes with OpenAnnotate and has open models for pictures, video, sound and documents:
@@ -845,7 +875,7 @@ It comes with OpenAnnotate and has open models for pictures, video, sound and do
 | Outlines from a click or box, one object of any kind followed through a video | SAM 2.1 |
 | Boxes from any names of classes, also those that the built-in finder does not know, and the same followed through videos | LLMDet |
 | [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
-| Speech as text, for people to correct | Whisper |
+| [Speech as text, when each word is said, and who speaks](#speech-as-text) | Cohere Transcribe 2.0, Whisper, and for voices pyannote segmentation 3.0 and ReDimNet2 |
 | Text in pictures and PDF pages, and the words of scans | PP-OCR |
 | [Blocks of pages and their order](labeling/documents.md#from-pages-to-text) | PP-DocLayoutV4 |
 | Tables, formulas and text in the blocks of pages, if you [switch it on](../services/ml/README.md#reading-pages) | PaddleOCR-VL |

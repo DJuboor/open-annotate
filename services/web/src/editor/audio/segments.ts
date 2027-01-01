@@ -185,7 +185,32 @@ export function withUnknown(
   });
 }
 
-const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+/** The same with the words that have a time, each as a piece of its own. */
+export function piecesOf<W extends Range>(
+  text: string,
+  tags: readonly string[],
+  words: readonly W[],
+): { text: string; at: number; isUnknown: boolean; word?: W }[] {
+  return withUnknown(text, tags).flatMap((piece) => {
+    const end = piece.at + piece.text.length;
+    const inside = words.filter((w) => w.start < end && w.end > piece.at);
+    if (piece.isUnknown || !inside.length) return piece;
+    const parts: { text: string; at: number; isUnknown: boolean; word?: W }[] = [];
+    let at = piece.at;
+    const until = (to: number, word?: W) => {
+      if (to > at) parts.push({ text: text.slice(at, to), at, isUnknown: false, word });
+      at = Math.max(at, to);
+    };
+    for (const word of inside) {
+      until(word.start);
+      until(Math.min(word.end, end), word);
+    }
+    until(end);
+    return parts;
+  });
+}
+
+export const NO_SPACES = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
 
 export function joinTexts(texts: readonly string[]): string {
   return texts

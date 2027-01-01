@@ -215,7 +215,10 @@ export function Menu({
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className={MENU}
+          className={cn(
+            MENU,
+            "max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))]",
+          )}
         >
           <MenuItems items={items} parts={RadixMenu} />
         </RadixMenu.Content>

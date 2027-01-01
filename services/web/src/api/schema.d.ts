@@ -5588,9 +5588,9 @@ export interface components {
             id: string;
             /**
              * Class Id
-             * @description An object class, question or relation of the schema
+             * @description An object class, question or relation of the schema. Empty for what a model heard without knowing who speaks. The task cannot be submitted before somebody says it
              */
-            class_id: string;
+            class_id: string | "";
             kind: components["schemas"]["Kind"];
             /**
              * Data
@@ -6070,6 +6070,12 @@ export interface components {
              * @default false
              */
             per_frame?: boolean;
+            /**
+             * Second Text
+             * @description Of a stretch of speech: what it says in another way, such as with punctuation and numbers as digits. It stands below the transcript and is exported with it
+             * @default false
+             */
+            second_text?: boolean;
             show_if?: components["schemas"]["ShowIf"] | null;
         };
         /**
@@ -19243,6 +19249,14 @@ export interface components {
          *
          *     In a time series both ends may be the same, which marks a moment, and channels names those
          *     that the label is about. Without channels it is about all of them.
+         *
+         *     words says when each word of the transcript is said. They are in order, lie inside the range,
+         *     and together say the same as text. When they do not, such as after a change by a program that
+         *     does not know them, they are left out.
+         *
+         *     voice is the number that a model gave to whoever speaks, the same for all that one person says
+         *     in a recording. It helps to say who that is for all of them at once. Until somebody does, and
+         *     nothing else tells, the class of a label in sound is empty, see checks.py.
          */
         Segment: {
             /** Start Ms */
@@ -19259,6 +19273,16 @@ export interface components {
              * @default null
              */
             channels?: string[] | null;
+            /**
+             * Words
+             * @default null
+             */
+            words?: components["schemas"]["Word"][] | null;
+            /**
+             * Voice
+             * @default null
+             */
+            voice?: number | null;
         };
         /**
          * Span
@@ -19396,6 +19420,24 @@ export interface components {
              * @default null
              */
             end_frame?: number | null;
+        };
+        /**
+         * Word
+         * @description A word of a transcript and when it is said, as it is written there, with its punctuation.
+         */
+        Word: {
+            /** Start Ms */
+            start_ms: number;
+            /** End Ms */
+            end_ms: number;
+            /** Text */
+            text: string;
+            /**
+             * Confidence
+             * @description How sure a model is of it
+             * @default null
+             */
+            confidence?: number | null;
         };
     };
     responses: never;

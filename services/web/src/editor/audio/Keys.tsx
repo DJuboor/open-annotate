@@ -7,6 +7,8 @@ import { usePartKeys } from "./usePartKeys";
 import { useTape, useTapeState } from "./useTape";
 import type { Wave } from "./wave";
 
+const SAME_VOICE = "Say who speaks, for everything of the same voice";
+
 /** Works alone, and with hold while somebody types. */
 const both = (keys: string, label: string, group: string, run: () => void, repeat = false) => [
   { keys, label, group, run, repeat },
@@ -203,6 +205,32 @@ export function Keys({ wave }: { wave: Wave | null }) {
       ),
     ],
     !readOnly && tape.isMarked && !parts,
+  );
+  // Without a selection, Shift and a digit open a group of classes.
+  const voices = rows.filter((r) => r.digit && !r.group);
+  const naming = tape.hasVoices ? voices : [];
+  useShortcuts(
+    naming.flatMap(({ item, digit }, i) =>
+      [`shift+${digit}`, `hold+shift+${digit}`].map(
+        (keys, k): Shortcut => ({
+          keys,
+          label: i || k ? undefined : `${SAME_VOICE}: Shift and the digit of a speaker`,
+          group: marking,
+          inFields: k > 0,
+          when: () => session.state.selected.size > 0,
+          run: () => {
+            const [segment] = tape.selected;
+            if (segment) tape.nameVoice(segment, item.id);
+          },
+        }),
+      ),
+    ),
+    !readOnly && tape.isMarked && !parts,
+    true,
+  );
+  useShortcuts(
+    both("u", "Next word a model was unsure of", "Finding the way", () => tape.nextUnsure()),
+    tape.isMarked && !parts,
   );
   useShortcuts(
     [

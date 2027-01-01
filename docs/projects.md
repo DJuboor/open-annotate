@@ -91,6 +91,9 @@ Good to know:
   settings of their heading, and say how many there can be. People see those in use and one more.
 - **Parts of one length**, such as the half minutes of a night: write 30 under **Length of a part**,
   in the settings of a class for stretches of time. It is for all classes, in sensor data and sound.
+- **A second text**, such as “66” for “sixty six”: tick **Write each transcript in a second way too**
+  in the settings of a class for what people say, and give it a name. It stands below the transcript,
+  and exports have both.
 - **Relations** can be required, as in "every price belongs to a product". A label without one gets
   a sign, and **Submit** goes to it. A relation can also mean that labels are **the same thing**,
   such as all mentions of one person.

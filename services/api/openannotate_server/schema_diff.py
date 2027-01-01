@@ -357,6 +357,7 @@ def _attribute_changes(
             old, new, path, owner.id, lambda option: _has_attribute_value(new.id, option), name
         )
     words = {"default": "default", "per_frame": "choice to vary along a track"}
+    words |= {"second_text": "choice whether it is a second text of what is said"}
     words |= {"show_if": "condition for showing it"}
     yield from _described("attribute", old, new, path, words, owner.id)
     if old.required and not new.required:

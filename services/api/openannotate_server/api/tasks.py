@@ -5,7 +5,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from types import EllipsisType
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import Field
@@ -67,7 +67,10 @@ class AnnotationIn(In):
     """A label. The client makes the id, so saving again never creates a duplicate."""
 
     id: uuid.UUID
-    class_id: Slug = Field(description="An object class, question or relation of the schema")
+    class_id: Slug | Literal[""] = Field(
+        description="An object class, question or relation of the schema. Empty for what a model "
+        "heard without knowing who speaks. The task cannot be submitted before somebody says it"
+    )
     kind: Kind
     data: dict[str, Any] = Field(description="The payload model of the kind")
     attributes: dict[str, Any] = {}

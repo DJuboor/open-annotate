@@ -324,7 +324,7 @@ export class EditorSession {
       const before = labels.get(label.id);
       const edited =
         label.edited ||
-        (!byModel && label.source !== "human" && !!before && !isSame(before, label));
+        (!byModel && label.source !== "human" && !!before && isChecked(before, label));
       const full = edited === label.edited ? label : { ...label, edited };
       if (!before) {
         reorder ||= this.ranks.has(label.id);
@@ -1351,6 +1351,16 @@ const isConflict = (error: unknown): boolean =>
 
 const isOpen = (work: Workspace["work"] | undefined): boolean =>
   !!work && ["active", "assigned", "returned"].includes(work.state);
+
+/**
+ * Whether changing what a model said was a check of it. Saying whose voice it heard is not, because
+ * that is said for all of them at once. The server judges the same, see _write in work.py.
+ */
+function isChecked(before: Label, now: Label): boolean {
+  const { class_id, data } = before;
+  const wasVoice = !class_id || ("voice" in data && data.voice != null);
+  return !isSame(wasVoice ? ({ ...before, class_id: now.class_id } as Label) : before, now);
+}
 
 /** Whether two versions of a label say the same. */
 function isSame(a: Label | undefined, b: Label): boolean {

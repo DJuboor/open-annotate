@@ -13,7 +13,7 @@ from openannotate_server import work
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.db import session
 from openannotate_server.events import EVENTS
-from openannotate_server.labels import LabelSchema
+from openannotate_server.labels import LabelSchema, Segment
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -690,6 +690,46 @@ def test_messages_after_the_first_mistake_need_no_answer():
 
     assert left(True) == ["step@messages/1", "step@messages/2", "step@messages/3"]
     assert left(True, False) == []
+
+
+async def test_saying_whose_voice_it_is_does_not_check_the_words(world: World):
+    """Given what a model heard, naming the speaker leaves it to be checked, and a word does not."""
+    ann = await world.person("annotator")
+    names = [{"id": n, "name": n, "color": "#0072B2", "kinds": ["segment"]} for n in ("a", "b")]
+    project = await world.project(ann, images=1, schema={"classes": names})
+    said = {"start_ms": 0, "end_ms": 900, "text": "Yes", "voice": 1}
+    heard = {
+        "id": str(new_id()),
+        "class_id": "",
+        "kind": "segment",
+        "data": said,
+        "source": "model",
+    }
+    task = (await ann.post(f"/projects/{project.id}/next", {}))["task"]["id"]
+    edited = []
+    changes = ({}, {"class_id": "a"}, {"class_id": "b"}, {"data": said | {"text": "Yes."}})
+    for version, change in enumerate(changes):
+        heard |= change
+        await ann.put(f"/tasks/{task}/annotations", {"base_version": version, "upserts": [heard]})
+        edited.append((await ann.get(f"/tasks/{task}"))["annotations"][0]["edited"])
+    assert edited == [False, False, False, True]
+
+
+@pytest.mark.parametrize(
+    ("words", "text", "kept"),
+    [
+        ([(0, 400, "Hel"), (400, 900, "lo.")], "Hel lo.", True),
+        ([(0, 400, "猫"), (400, 900, "が")], "猫が", True),
+        ([(0, 400, "Hello")], "Hello there", False),  # changed by who does not know of words
+        ([(400, 900, "Hello"), (300, 950, "there")], "Hello there", False),
+        ([(0, 1400, "Hello")], "Hello", False),  # after the end
+    ],
+)
+def test_words_that_do_not_fit_their_segment_are_left_out(words, text, kept):
+    """Given words of a transcript with times, they stay if they say the same, in order, inside."""
+    timed = [{"start_ms": a, "end_ms": b, "text": said} for a, b, said in words]
+    segment = Segment(start_ms=0, end_ms=1000, text=text, words=timed)
+    assert (segment.words is not None) == kept and segment.text == text
 
 
 async def test_responses_are_judged_by_the_criteria_of_their_item(world: World):

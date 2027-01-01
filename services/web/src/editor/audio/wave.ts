@@ -21,6 +21,8 @@ import { Samples } from "./samples";
 import type { Range, Segment } from "./segments";
 import { Spectrum } from "./spectrum";
 import type { Tape } from "./tape";
+import { drawWords, edgeNear, hasRoom } from "./wordMarks";
+import { type Edge, moved, type Word } from "./words";
 
 const SOUND = 112; // least height of the waveform, and on a phone:
 const LOW_SOUND = 92;
@@ -45,6 +47,8 @@ interface Hit {
   part?: Part;
   classId?: string;
   channel?: number;
+  /** Where a word of the selected segment begins or ends. */
+  edge?: Edge;
 }
 interface Drag {
   part: Part | "new";
@@ -55,6 +59,9 @@ interface Drag {
   /** On whose waveform, when there is one for each channel. */
   channel?: number;
   range: Range;
+  /** The edge of a word that is moved, and the words with it. */
+  edge?: Edge;
+  words?: Word[];
   moved: boolean;
   /** The last position of the pointer, to go on while it is held outside. */
   at: { x: number; alt: boolean };
@@ -219,7 +226,7 @@ export class Wave {
     const top = RULER + this.sound + (spectrum ? SPECTRUM : 0) + 4;
     const lanes = lanesOf(
       segments,
-      tape.classes,
+      tape.lanes,
       (id, used) => !hidden.has(id) && (few || used || id === activeClass),
       top,
       { together: this.small },
@@ -231,7 +238,7 @@ export class Wave {
       lanes.push({ ...title, name: theirs.name, top: end, height: ROW + 4 });
       const other = lanesOf(
         theirs.segments,
-        tape.classes,
+        tape.lanes,
         (id, used) => used && !hidden.has(id),
         end + ROW + 4,
         { theirs: true, together: this.small },
@@ -274,7 +281,14 @@ export class Wave {
       selected,
       hovered,
     ];
-    state.push(hidden, drag?.range ?? null, draft, draft !== null && now, tape.parts?.marked);
+    state.push(
+      hidden,
+      drag?.range ?? null,
+      drag?.words,
+      draft,
+      draft !== null && now,
+      tape.parts?.marked,
+    );
     if (state.length === this.drawnFor.length && state.every((s, i) => s === this.drawnFor[i]))
       return;
     this.drawnFor = state;
@@ -341,6 +355,7 @@ export class Wave {
     else if (drag?.moved) {
       ctx.fillStyle = colors.accent;
       const edges = drag.part === "start" ? [drag.range.start] : [drag.range.end];
+      if (drag.edge) edges.pop();
       if (drag.part === "new" || drag.part === "body") edges.push(drag.range.start);
       for (const edge of edges) ctx.fillRect(this.x(edge) - 0.5, RULER, 1, height);
     }
@@ -388,9 +403,9 @@ export class Wave {
     const chosen: [number, number, string][] = [];
     for (const lane of this.lanes) {
       if (lane.theirs) continue;
-      const heard = tape.channelOf(lane.classId ?? undefined);
-      if (channel !== undefined && heard !== undefined && heard !== channel) continue;
       for (const segment of lane.segments) {
+        if (channel !== undefined && (tape.channelOfSegment(segment) ?? channel) !== channel)
+          continue;
         const { start, end } = this.rangeOf(segment);
         const [from, to] = [Math.max(0, this.x(start)), Math.min(tape.width, this.x(end))];
         if (to < 0 || from > tape.width) continue;
@@ -414,7 +429,26 @@ export class Wave {
         ctx.roundRect(x - wide / 2, middle - tall / 2, wide, tall, wide / 2);
         ctx.fill();
       }
+      const words = this.wordsOnScreen();
+      if (words && chosen.length === 1)
+        drawWords(
+          ctx,
+          words,
+          this.rangeOf(tape.selected[0]!),
+          (ms) => this.x(ms),
+          [middle - half - 4, middle + half],
+          { color, ink: colors.ink2 },
+        );
     }
+  }
+
+  /** The words of the selected segment, when their edges can be told apart. */
+  private wordsOnScreen(finger = false): readonly Word[] | null {
+    const { tape, drag } = this;
+    const [segment, more] = tape.selected;
+    const words = drag?.words ?? segment?.label.data.words;
+    if (!segment || more || !words?.length || tape.parts) return null;
+    return hasRoom(words, segment, tape.view.scale, finger) ? words : null;
   }
 
   private paintLanes(now: number): void {
@@ -484,25 +518,29 @@ export class Wave {
       const row = Math.floor(((y - RULER) / this.sound) * channels.length);
       const channel = row < channels.length ? row : undefined;
       const here = (s: Segment) =>
-        channel === undefined || (this.tape.channelOf(s.label.class_id) ?? channel) === channel;
+        channel === undefined || (this.tape.channelOfSegment(s) ?? channel) === channel;
       // Whoever starts just beside the selected one means the next person, who often begins there.
       const beside = (s: Segment) =>
         !finger && Math.max(s.start - ms, ms - s.end) > BESIDE / view.scale;
       const chosen = this.tape.selected.find(
         (s) => edge(s) && edge(s) !== "body" && !beside(s) && here(s),
       );
+      const words = chosen || this.tape.session.state.readOnly ? null : this.wordsOnScreen(finger);
+      const [open] = this.tape.selected;
+      const edge_ = words && open && here(open) && edgeNear(words, open, ms, grip);
+      if (edge_) return { ms, channel, segment: open, part: "body", edge: edge_ };
       const under = () => this.tape.segments.find((s) => inside(s, ms) && here(s));
       const segment = chosen ?? (finger ? under() : null);
       return segment
         ? { ms, channel, segment, part: edge(segment) }
         : { ms, channel, classId: this.tape.classFor(channel) };
     }
-    const own = lanes.filter((l) => !l.theirs && l.classId);
+    const own = lanes.filter((l) => !l.theirs && l.classId !== null);
     const row = Math.floor((y - lanes[0]!.top) / this.row);
     const found = own.flatMap((l) => l.segments.filter((s, i) => l.rows[i] === row && edge(s)));
     // Where two segments touch, the selected one is meant.
     const segment = found.find((s) => session.state.selected.has(s.id)) ?? found[0];
-    const classId = this.small ? undefined : (own[0]?.classId ?? undefined);
+    const classId = this.small ? undefined : own[0]?.classId || undefined;
     // The edges of parts stay where they are.
     return { ms, classId, segment, part: segment && (parts ? "body" : edge(segment)) };
   }
@@ -522,8 +560,12 @@ export class Wave {
       this.fingers.set(event.pointerId, event.clientX);
       if (this.fingers.size === 2) return this.startPinch();
     }
-    const { ms, segment, part, classId, channel } = this.hit(event, finger);
-    if (finger && !(segment && part !== "body" && tape.session.state.selected.has(segment.id))) {
+    const { ms, segment, part, classId, channel, edge } = this.hit(event, finger);
+    if (
+      finger &&
+      !edge &&
+      !(segment && part !== "body" && tape.session.state.selected.has(segment.id))
+    ) {
       const holding = window.setTimeout(() => {
         if (this.pan?.moved || tape.session.state.readOnly) return;
         this.pan = null;
@@ -547,8 +589,9 @@ export class Wave {
       x: event.clientX,
       segment,
       classId: classId ?? tape.activeClass,
-      channel: segment ? tape.channelOf(segment.label.class_id) : channel,
+      channel: segment ? tape.channelOfSegment(segment) : channel,
       range,
+      edge,
       moved: false,
       at: { x: event.clientX, alt: event.altKey },
     };
@@ -604,11 +647,11 @@ export class Wave {
     const { tape, drag, host } = this;
     if (this.slide(event)) return;
     if (!drag) {
-      const { segment, part } = this.hit(event);
+      const { segment, part, edge } = this.hit(event);
       tape.session.hover(segment?.id ?? null);
       const can = !tape.session.state.readOnly;
-      const edge = can && (part === "start" || part === "end");
-      host.style.cursor = edge ? "ew-resize" : segment || !can ? "pointer" : "crosshair";
+      const moves = edge || (can && (part === "start" || part === "end"));
+      host.style.cursor = moves ? "ew-resize" : segment || !can ? "pointer" : "crosshair";
       return;
     }
     drag.at = { x: event.clientX, alt: event.altKey };
@@ -630,6 +673,10 @@ export class Wave {
     );
     const snap = (at: number) => (drag.at.alt ? at : this.snap(at, drag.channel, drag.segment?.id));
     const { segment, from } = drag;
+    if (drag.edge && segment) {
+      drag.words = moved(segment.label.data.words ?? [], drag.edge, ms, segment);
+      return;
+    }
     let range: Range;
     if (tape.parts) range = tape.parts.over(from, ms);
     else if (!segment) {
@@ -679,6 +726,7 @@ export class Wave {
     tape.wake();
     const { segment, range } = drag;
     const { parts } = tape;
+    if (drag.moved && segment && drag.words) return tape.setWords(segment, drag.words);
     if (parts && (drag.moved || !segment)) {
       tape.session.select([]);
       if (drag.moved) parts.markOver(range);

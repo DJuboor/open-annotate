@@ -256,7 +256,7 @@ class Comparer:
         self.attributes = {c.id: c.attributes for c in schema.classes}
         self.questions = {q.id: q for q in schema.questions}
         self.same = {r.id for r in schema.relations if r.means == "same"}
-        self.numbered = _numbered(schema)  # the heading of each class that only tells things apart
+        self.numbered = schema.numbered  # the heading of each class that only tells things apart
         self.parts = schema.parts  # how long a part is, for the classes that are for whole parts
 
     def counted_as(self, class_id: str) -> str:
@@ -518,19 +518,6 @@ class Comparer:
             (i, j): self.compare(sets[i], sets[j], frames)
             for i, j in combinations(range(len(sets)), 2)
         }
-
-
-def _numbered(schema: LabelSchema) -> dict[str, str]:
-    """Return the heading of every class that only tells things apart."""
-    by_id = {c.id: c for c in schema.classes}
-    found = {}
-    for one in schema.markable:
-        above = by_id.get(one.parent or "")
-        while above is not None and above.kinds:
-            above = by_id.get(above.parent or "")
-        if above is not None and above.interchangeable:
-            found[one.id] = above.id
-    return found
 
 
 def _shared(left: Sequence[Marked], right: Sequence[Marked], frames: Sequence[int]) -> float:

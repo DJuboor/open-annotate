@@ -159,6 +159,11 @@ class SchemaChecker:
             if label.class_id not in self.relations:
                 raise ValueError(f"the label schema has no relation {label.class_id!r}")
             return parse_payload(kind, label.data).model_dump(mode="json")
+        if self.is_open(label) and modality != Modality.SERIES:
+            payload = parse_payload(kind, label.data)
+            assert isinstance(payload, Segment)
+            payload.check_for_media()
+            return payload.model_dump(exclude_none=True, mode="json")
         found = self.classes.get(label.class_id)
         if found is None:
             raise ValueError(f"the label schema has no class {label.class_id!r}")
@@ -187,6 +192,16 @@ class SchemaChecker:
             if not keyframe["attributes"]:
                 del keyframe["attributes"]
         return data
+
+    def is_open(self, label: Label) -> bool:
+        """Return whether somebody still has to say whose words these are.
+
+        A model that heard a recording knows that somebody speaks, and not always who. Then the
+        label has no class. It can be saved like this, and not submitted.
+        """
+        if label.class_id or label.kind != Kind.SEGMENT or label.attributes:
+            return False
+        return any(Kind.SEGMENT in c.kinds for c in self.schema.classes)
 
     @staticmethod
     def check_attributes(owner: ObjectClass, values: Mapping[str, Any]) -> None:
@@ -335,6 +350,8 @@ class SchemaChecker:
         """Return why the schema has no place for a label any more, or None when it has."""
         if label.kind == Kind.ANSWER:
             return None
+        if self.is_open(label):
+            return "Say who speaks here"
         if label.kind == Kind.RELATION:
             gone = label.class_id not in self.relations
             return f"The relation {label.class_id!r} is not used any more" if gone else None

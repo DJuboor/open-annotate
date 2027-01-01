@@ -1,12 +1,13 @@
 /** Labels in a recording: who speaks when, what they say, and which sounds there are. */
-import { useEffect, useRef, useState } from "react";
-import { clock } from "@/lib/format";
+import { useContext, useEffect, useRef, useState } from "react";
+import { clock, plural } from "@/lib/format";
 import { markable } from "@/lib/labels";
 import { Notice } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Classes, Compare, Inspector, ItemQuestions, Relations } from "../panels";
 import { Suggestions } from "../panels/Suggestions";
+import { needsSpeaker } from "../required";
 import type { Label } from "../types";
 import { Channels } from "./Channels";
 import { Keys } from "./Keys";
@@ -128,14 +129,28 @@ function Problems() {
 /** Exact times of a segment, and moving its edges by hand. */
 function Times({ label }: { label: Label }) {
   const session = useSession();
+  const tape = useContext(TapeContext);
+  const small = useSmall();
   if (label.kind !== "segment") return null;
   const { start_ms, end_ms } = label.data;
   const { duration_ms } = session.state.workspace.item;
+  const segment =
+    !session.state.readOnly && needsSpeaker(label)
+      ? tape?.segments.find((s) => s.id === label.id)
+      : undefined;
   return (
-    <p className="num text-caption text-ink-3">
-      {clock(start_ms + 0.5, 3)} to {clock(end_ms + 0.5, 3)},{" "}
-      {((end_ms - start_ms) / 1000).toFixed(3)} s
-      {duration_ms != null && end_ms > duration_ms && ". It ends after the recording"}
-    </p>
+    <>
+      <p className="num text-caption text-ink-3">
+        {clock(start_ms + 0.5, 3)} to {clock(end_ms + 0.5, 3)},{" "}
+        {((end_ms - start_ms) / 1000).toFixed(3)} s
+        {duration_ms != null && end_ms > duration_ms && ". It ends after the recording"}
+      </p>
+      {tape && segment && (
+        <p className="text-caption text-ink-2">
+          {small ? "Tap its name in the list" : "Hold Shift with the digit of a speaker"} to say it
+          for {plural(tape.ofSameVoice(segment).length, "segment")} of {tape.nameOf(segment)}.
+        </p>
+      )}
+    </>
   );
 }

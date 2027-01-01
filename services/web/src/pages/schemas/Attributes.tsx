@@ -3,7 +3,7 @@ import { ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
-import { wordsField } from "@/lib/labels";
+import { secondText, wordsField } from "@/lib/labels";
 import { Checkbox, Field, IconButton, Input, Select, TextButton, toast } from "@/ui";
 import { AddLine, FormPart, useDesigner, useProblem } from "./designer";
 import { publishedBelow, useDraft, useDraftState } from "./draft";
@@ -19,6 +19,8 @@ import {
 import { OptionList, ShownWhen, whenOf } from "./fields";
 import { same } from "./merge";
 import { Grip, type Order, orderLook, useOrder } from "./order";
+
+const SECOND = "As written"; // what a second text is called at first
 
 type AttributeType = Attribute["type"];
 const TYPES: { value: AttributeType; label: string }[] = [
@@ -59,10 +61,23 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
     list((all) => moveBefore(all, new Set([common[from]!.id]), before?.id ?? null));
   };
   const order = useOrder(move);
+  const newId = (name: string) =>
+    idFor(name, new Set(classes.flatMap((c) => c.attributes?.map((a) => a.id) ?? [])));
+  const remove = (a: Attribute) => {
+    list((all) =>
+      all
+        .filter((b) => b.id !== a.id)
+        .map((b) => (b.show_if?.field === a.id ? { ...b, show_if: null } : b)),
+    );
+    toast(`Removed “${a.name}”`, draft.undoLast);
+  };
+  const isSaid =
+    (modality === "audio" || modality === "video") &&
+    classes.every((c) => c.kinds.includes("segment"));
+  const second = secondText(common);
   const add = (line: string) => {
     const { name, type, options } = readField(line);
-    const taken = new Set(classes.flatMap((c) => c.attributes?.map((a) => a.id) ?? []));
-    const id = idFor(name, taken);
+    const id = newId(name);
     // A scale is a number here, because attributes have no ratings.
     const kind = (type === "rating" ? "number" : type) as AttributeType;
     const made: Attribute = { id, name, type: kind, options: options ?? [], required: false };
@@ -91,6 +106,7 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
                 modality === "document" &&
                 classes.every((c) => wordsField(c.attributes)?.id === a.id)
               }
+              isSecond={isSaid && second?.id === a.id}
               onChange={(next, key, moved) =>
                 list((all) => {
                   const changed = all.map((b) => (b.id === a.id ? next : b));
@@ -107,14 +123,7 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
                 list((all) => settleIds(all, published).list, `attribute:${a.id}`);
                 setOpen((now) => (now === a.id ? to : now));
               }}
-              onRemove={() => {
-                list((all) =>
-                  all
-                    .filter((b) => b.id !== a.id)
-                    .map((b) => (b.show_if?.field === a.id ? { ...b, show_if: null } : b)),
-                );
-                toast(`Removed “${a.name}”`, draft.undoLast);
-              }}
+              onRemove={() => remove(a)}
             />
           ))}
         </ul>
@@ -125,6 +134,26 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
         placeholder="Add an attribute, or “Color: red, green, blue”"
         onAdd={add}
       />
+      {isSaid && (
+        <div className="mt-2.5">
+          <Checkbox
+            hint="It stands below the first, such as “66” for “sixty six”. Exports have both."
+            checked={!!second}
+            onChange={(on) => {
+              if (second) return remove(second);
+              const made: Attribute = {
+                id: newId(SECOND),
+                name: SECOND,
+                type: "text",
+                second_text: on,
+              };
+              list((attributes) => [...attributes, made]);
+            }}
+          >
+            <span className="text-small">Write each transcript in a second way too</span>
+          </Checkbox>
+        </div>
+      )}
       {classes.length > 1 && (
         <p className="mt-2 text-ink-3 text-small">
           {rest > 0
@@ -149,6 +178,7 @@ function AttributeRow({
   place,
   count,
   holdsWords,
+  isSecond,
   onChange,
   onSettle,
   onRemove,
@@ -167,6 +197,8 @@ function AttributeRow({
   count: number;
   /** It is filled in with the words in a box on a page. */
   holdsWords: boolean;
+  /** It is what somebody says in another way, and stands below the transcript. */
+  isSecond: boolean;
   onChange: (next: Attribute, key?: string, moved?: Map<string, string>) => void;
   onSettle: () => void;
   onRemove: () => void;
@@ -188,6 +220,7 @@ function AttributeRow({
       ? options.map((o) => o.name).join(", ") || "No options yet"
       : TYPES.find((t) => t.value === a.type)?.label,
     holdsWords && !open && "filled in with the words in the box",
+    isSecond && "below the transcript",
     a.required && "required",
     a.show_if && whenOf(a.show_if, others),
   ].filter(Boolean);
@@ -244,7 +277,7 @@ function AttributeRow({
               <Select
                 size="sm"
                 value={a.type}
-                onChange={(type) => onChange({ ...a, type, default: null })}
+                onChange={(type) => onChange({ ...a, type, default: null, second_text: false })}
                 options={TYPES}
               />
             </Field>

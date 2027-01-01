@@ -83,6 +83,10 @@ export function unfinished({ title }: Question, value: unknown, isDraft = false)
 const NO_CLASS = "This class is not used any more";
 const NO_LINK = "A link is of a kind that is not used any more";
 
+/** Whether a model heard somebody without knowing who it is, so that a person has to say it. */
+export const needsSpeaker = ({ class_id, kind }: Pick<Label, "class_id" | "kind">): boolean =>
+  !class_id && kind === "segment";
+
 /**
  * Labels that the label schema, which changed since, has no place for any more. Answers are not
  * among them, because submitting leaves out those that nobody asks for: see stillAsked.
@@ -91,7 +95,7 @@ export function outdated(schema: LabelSchema, labels: Iterable<Label>): LabelPro
   const classes = new Map(schema.classes?.map((c) => [c.id, c.kinds]));
   const relations = new Set(schema.relations?.map((r) => r.id));
   return [...labels].flatMap(({ id, class_id, kind }) => {
-    if (kind === "answer") return [];
+    if (kind === "answer" || needsSpeaker({ class_id, kind })) return [];
     const [fits, message] =
       kind === "relation"
         ? [relations.has(class_id), NO_LINK]
@@ -243,6 +247,8 @@ export function missing(
   );
   for (const label of labels.values()) {
     const owner = classes.get(label.class_id);
+    if (needsSpeaker(label))
+      problems.push({ annotation_id: label.id, field: "class_id", message: "Say who speaks here" });
     for (const attribute of owner?.attributes ?? []) {
       const frame = leftAt(attribute, label);
       if (frame === undefined) continue;

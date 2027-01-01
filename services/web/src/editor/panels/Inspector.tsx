@@ -6,7 +6,7 @@ import { percent, plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Badge, Button, Combobox, IconButton, Kbd, Swatch } from "@/ui";
 import { useClasses, useEditor, useOutdated, useProblems, useSession } from "../context";
-import { shownAttributes } from "../required";
+import { needsSpeaker, shownAttributes } from "../required";
 import { type Attribute, isSuggestion, type Label, type ObjectClass } from "../types";
 import { keysFor } from "./attributeKeys";
 import { Chord } from "./Choices";
@@ -187,7 +187,9 @@ export function Inspector({
       name="selected"
       title={
         chosen.length === 1
-          ? session.nameOf(first.class_id)
+          ? needsSpeaker(first)
+            ? "Who speaks?"
+            : session.nameOf(first.class_id)
           : `${plural(chosen.length, "label")} selected`
       }
       actions={
@@ -218,8 +220,10 @@ export function Inspector({
           <Combobox
             aria-label="Class"
             className="h-8 text-small"
-            value={sameClass && !isOld ? first.class_id : null}
-            placeholder={isOld ? "Choose another class" : "Several classes"}
+            value={(sameClass && !isOld && first.class_id) || null}
+            placeholder={
+              isOld ? "Choose another class" : sameClass ? "Say who speaks" : "Several classes"
+            }
             onChange={(id) => session.reclass(selected, id)}
             options={fitting.map((c) => ({
               value: c.id,

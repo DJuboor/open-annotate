@@ -237,6 +237,11 @@ class Attribute(Strict):
     required: bool = False
     default: Any = None
     per_frame: bool = Field(False, description="May change along a video track")
+    second_text: bool = Field(
+        False,
+        description="Of a stretch of speech: what it says in another way, such as with punctuation "
+        "and numbers as digits. It stands below the transcript and is exported with it",
+    )
     show_if: ShowIf | None = None
 
     @model_validator(mode="after")
@@ -244,6 +249,10 @@ class Attribute(Strict):
         if self.type not in ("select", "multiselect"):
             self.options = []
         found = list(_wrong_options(self))
+        if self.second_text and self.type != "text":
+            found.append(
+                (("second_text",), f"A second text has to be text, and “{self.name}” is not")
+            )
         if not found and self.default is not None and not self._default_fits():
             found.append((("default",), f"The default of “{self.name}” is not a possible value"))
         _raise_if_wrong("Attribute", found)
@@ -314,6 +323,9 @@ MOST_WORDS = 5
 OWN_WORDS = ("text", "rubric")
 
 
+_SECOND_TEXTS = ("as_written", "as_printed", "written", "printed")
+
+
 class ObjectClass(Strict):
     """Something an annotator marks: a car, a person's name, a cough.
 
@@ -369,10 +381,20 @@ class ObjectClass(Strict):
             self.interchangeable = False
         if len({w.casefold() for w in self.words}) < len(self.words):
             found.append((("words",), f"“{self.name}” has the same words for models twice"))
+        if sum(a.second_text for a in self.attributes) > 1:
+            found.append((("attributes",), f"“{self.name}” can have one second text"))
         found += _repeated_ids(self.attributes, "attributes")
         found += _wrong_conditions(self.attributes, "attributes")
         _raise_if_wrong("ObjectClass", found)
         return self
+
+    @property
+    def second_text(self) -> Attribute | None:
+        """The attribute that holds what is said in another way. Older schemas name it by its id."""
+        texts = [a for a in self.attributes if a.type == "text"]
+        return next((a for a in texts if a.second_text), None) or next(
+            (a for id_ in _SECOND_TEXTS for a in texts if a.id == id_), None
+        )
 
 
 # How much better a response can be, for a preference with this many steps.
@@ -730,6 +752,19 @@ class LabelSchema(Strict):
         return [c for c in self.classes if c.kinds]
 
     @property
+    def numbered(self) -> dict[str, str]:
+        """The heading of every class that only tells things apart, such as Speaker 1."""
+        by_id = {c.id: c for c in self.classes}
+        found = {}
+        for one in self.markable:
+            above = by_id.get(one.parent or "")
+            while above is not None and above.kinds:
+                above = by_id.get(above.parent or "")
+            if above is not None and above.interchangeable:
+                found[one.id] = above.id
+        return found
+
+    @property
     def titles(self) -> dict[str, str]:
         """What to call each question on its own: “Helpful: why?” where several ask “Why?”."""
         times = Counter(q.title for q in self.questions)
@@ -922,17 +957,36 @@ class Span(Strict):
         return self
 
 
+class Word(Strict):
+    """A word of a transcript and when it is said, as it is written there, with its punctuation."""
+
+    start_ms: int = Field(ge=0)
+    end_ms: int
+    text: str = Field(min_length=1)
+    confidence: float | None = Field(None, ge=0, le=1, description="How sure a model is of it")
+
+
 class Segment(Strict):
     """A range of time in audio, video or a time series, with its transcript when there is one.
 
     In a time series both ends may be the same, which marks a moment, and channels names those
     that the label is about. Without channels it is about all of them.
+
+    words says when each word of the transcript is said. They are in order, lie inside the range,
+    and together say the same as text. When they do not, such as after a change by a program that
+    does not know them, they are left out.
+
+    voice is the number that a model gave to whoever speaks, the same for all that one person says
+    in a recording. It helps to say who that is for all of them at once. Until somebody does, and
+    nothing else tells, the class of a label in sound is empty, see checks.py.
     """
 
     start_ms: Milliseconds = Field(ge=0)
     end_ms: Milliseconds
     text: str | None = None
     channels: list[str] | None = Field(None, min_length=1)
+    words: list[Word] | None = None
+    voice: int | None = Field(None, ge=1)
 
     @model_validator(mode="after")
     def _is_in_order(self) -> Self:
@@ -940,7 +994,14 @@ class Segment(Strict):
             raise ValueError("the end is before the start")
         if self.channels and len(set(self.channels)) < len(self.channels):
             raise ValueError("channels names one twice")
+        if self.words is not None and not self._do_words_fit(self.words):
+            self.words = None
         return self
+
+    def _do_words_fit(self, words: list[Word]) -> bool:
+        edges = [self.start_ms, *(ms for w in words for ms in (w.start_ms, w.end_ms)), self.end_ms]
+        said = "".join("".join(w.text.split()) for w in words)
+        return bool(words) and edges == sorted(edges) and said == "".join((self.text or "").split())
 
     def check_for_media(self) -> None:
         """Raise ValueError for what only a time series can have."""

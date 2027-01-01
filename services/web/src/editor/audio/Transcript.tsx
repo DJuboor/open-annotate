@@ -161,7 +161,11 @@ export function Transcript() {
                   sounding={sounding === line.segment.id}
                   wrong={wrong.has(line.segment.id)}
                   off={hidden.has(line.segment.label.class_id)}
-                  written={!!line.segment.text || written.has(line.segment.label.class_id)}
+                  written={
+                    !!line.segment.text ||
+                    !line.segment.label.class_id ||
+                    written.has(line.segment.label.class_id)
+                  }
                   caret={focus?.id === line.segment.id ? focus : null}
                   readOnly={readOnly}
                   theirs={theirs}
