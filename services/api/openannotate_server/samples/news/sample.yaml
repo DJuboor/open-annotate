@@ -53,7 +53,7 @@ label_schema:
 workflow:
   review_percent: 100
   gold_percent: 10
-suggested_by: Sample suggestions
+suggested_by: GLiNER2.5
 items:
 - key: ferry-timetable
   content:
@@ -153,13 +153,13 @@ items:
   - {"id": "1ce252f8-39ab-5448-890b-744eb59c90d2", "class_id": "works_for", "kind": "relation", "data": {"source": "c71c2f3c-f76e-5c7c-9969-95c88ab9df71", "target": "69ce2ec1-18cd-518b-b4f2-1c324c6c3609"}}
   - {"id": "7970906e-4272-58db-a221-8ba6a7444511", "class_id": "based_in", "kind": "relation", "data": {"source": "11fc6972-73a8-58d8-b028-75b0452aa0d7", "target": "3bf52dae-9647-5758-b29f-16477ee51309"}}
   suggestions:
-  - {"id": "f4566e4a-568b-535e-8671-1d8c7a672b81", "class_id": "place", "kind": "span", "data": {"start": 88, "end": 93}, "confidence": 0.87}
-  - {"id": "1f9c1af7-cebf-5e9a-b049-e0a265551380", "class_id": "date", "kind": "span", "data": {"start": 97, "end": 106}, "confidence": 0.97}
-  - {"id": "69ce2ec1-18cd-518b-b4f2-1c324c6c3609", "class_id": "place", "kind": "span", "data": {"start": 214, "end": 229}, "confidence": 0.68}
-  - {"id": "c71c2f3c-f76e-5c7c-9969-95c88ab9df71", "class_id": "person", "kind": "span", "data": {"start": 324, "end": 339}, "confidence": 0.97}
-  - {"id": "11fc6972-73a8-58d8-b028-75b0452aa0d7", "class_id": "organization", "kind": "span", "data": {"start": 464, "end": 481}, "confidence": 0.9}
-  - {"id": "3bf52dae-9647-5758-b29f-16477ee51309", "class_id": "place", "kind": "span", "data": {"start": 499, "end": 505}, "confidence": 0.95}
-  - {"id": "8812eff3-eb34-5a62-a998-40f4546ff1a9", "class_id": "person", "kind": "span", "data": {"start": 507, "end": 515}, "confidence": 0.9}
+  - {"id": "f4566e4a-568b-535e-8671-1d8c7a672b81", "class_id": "place", "kind": "span", "data": {"start": 88, "end": 93}, "confidence": 0.99}
+  - {"id": "1f9c1af7-cebf-5e9a-b049-e0a265551380", "class_id": "date", "kind": "span", "data": {"start": 97, "end": 106}, "confidence": 0.91}
+  - {"id": "69ce2ec1-18cd-518b-b4f2-1c324c6c3609", "class_id": "organization", "kind": "span", "data": {"start": 214, "end": 229}, "confidence": 0.98}
+  - {"id": "c71c2f3c-f76e-5c7c-9969-95c88ab9df71", "class_id": "person", "kind": "span", "data": {"start": 324, "end": 339}, "confidence": 1.0}
+  - {"id": "11fc6972-73a8-58d8-b028-75b0452aa0d7", "class_id": "organization", "kind": "span", "data": {"start": 464, "end": 481}, "confidence": 0.99}
+  - {"id": "3bf52dae-9647-5758-b29f-16477ee51309", "class_id": "place", "kind": "span", "data": {"start": 499, "end": 505}, "confidence": 1.0}
+  - {"id": "e74b923e-bf9b-552d-9fa7-3a67da3e4a74", "class_id": "date", "kind": "span", "data": {"start": 634, "end": 643}, "confidence": 0.99}
 - key: youth-orchestra
   content:
     text: |-
@@ -185,15 +185,14 @@ items:
   - {"id": "543ce15a-4b47-54c3-b52e-46aedfb3c509", "class_id": "works_for", "kind": "relation", "data": {"source": "0f1a409d-db28-5b60-b943-c08886a6edf2", "target": "f2c0ea4a-f87b-5459-a103-169bb4f38128"}}
   - {"id": "3bd268f8-ef00-5b0f-9422-85a62c0533b1", "class_id": "works_for", "kind": "relation", "data": {"source": "d9b61541-c7a3-56df-a809-643e26c44320", "target": "c660258c-a15b-57bd-b03a-415b4124b852"}}
   suggestions:
-  - {"id": "c660258c-a15b-57bd-b03a-415b4124b852", "class_id": "place", "kind": "span", "data": {"start": 43, "end": 67}, "confidence": 0.5}
-  - {"id": "0f1a409d-db28-5b60-b943-c08886a6edf2", "class_id": "person", "kind": "span", "data": {"start": 78, "end": 92}, "confidence": 0.92}
-  - {"id": "2f62c9bb-83ea-5aa8-a91d-83880c730bd0", "class_id": "date", "kind": "span", "data": {"start": 224, "end": 232}, "confidence": 0.41}
-  - {"id": "b325f774-cabb-52aa-bde9-192482022aa9", "class_id": "person", "kind": "span", "data": {"start": 235, "end": 244}, "confidence": 0.88}
-  - {"id": "f2c0ea4a-f87b-5459-a103-169bb4f38128", "class_id": "organization", "kind": "span", "data": {"start": 263, "end": 285}, "confidence": 0.91}
-  - {"id": "226c7260-263a-5852-8c49-bcdea0793375", "class_id": "date", "kind": "span", "data": {"start": 292, "end": 296}, "confidence": 0.96}
-  - {"id": "b4edbb1e-28e8-5b16-8748-af0cbadd0fd4", "class_id": "place", "kind": "span", "data": {"start": 343, "end": 350}, "confidence": 0.96}
-  - {"id": "c85d737f-bf53-56ed-aead-feda307dbb1e", "class_id": "place", "kind": "span", "data": {"start": 551, "end": 557}, "confidence": 0.93}
-  - {"id": "c3d70507-9e12-5d82-ab85-8e501fd2fea9", "class_id": "date", "kind": "span", "data": {"start": 565, "end": 590}, "confidence": 0.92}
+  - {"id": "c660258c-a15b-57bd-b03a-415b4124b852", "class_id": "organization", "kind": "span", "data": {"start": 43, "end": 67}, "confidence": 0.99}
+  - {"id": "0f1a409d-db28-5b60-b943-c08886a6edf2", "class_id": "person", "kind": "span", "data": {"start": 78, "end": 92}, "confidence": 1.0}
+  - {"id": "d9b61541-c7a3-56df-a809-643e26c44320", "class_id": "person", "kind": "span", "data": {"start": 140, "end": 152}, "confidence": 1.0}
+  - {"id": "2f62c9bb-83ea-5aa8-a91d-83880c730bd0", "class_id": "date", "kind": "span", "data": {"start": 221, "end": 232}, "confidence": 0.77}
+  - {"id": "f2c0ea4a-f87b-5459-a103-169bb4f38128", "class_id": "organization", "kind": "span", "data": {"start": 263, "end": 285}, "confidence": 0.98}
+  - {"id": "b4edbb1e-28e8-5b16-8748-af0cbadd0fd4", "class_id": "place", "kind": "span", "data": {"start": 343, "end": 350}, "confidence": 1.0}
+  - {"id": "c85d737f-bf53-56ed-aead-feda307dbb1e", "class_id": "place", "kind": "span", "data": {"start": 551, "end": 557}, "confidence": 1.0}
+  - {"id": "c3d70507-9e12-5d82-ab85-8e501fd2fea9", "class_id": "date", "kind": "span", "data": {"start": 565, "end": 590}, "confidence": 0.48}
 - key: salmon-count
   content:
     text: |-
@@ -218,15 +217,17 @@ items:
   - {"id": "b20773c6-e102-5688-a65f-99be7d60f589", "class_id": "works_for", "kind": "relation", "data": {"source": "0c9f1cfe-df2d-508c-aee0-948a586e5508", "target": "7a481b4a-de1d-56f8-b6a4-a4d1b3c58217"}}
   - {"id": "a9007cfe-7ea3-547d-a491-106f8cfbaad4", "class_id": "works_for", "kind": "relation", "data": {"source": "3ba28b36-4853-5d3b-9a4f-71a105df148f", "target": "5bb72c35-6908-598c-9aca-bcf27d18c495"}}
   suggestions:
-  - {"id": "dae778b1-cbdf-575d-b567-b5f2563551b1", "class_id": "person", "kind": "span", "data": {"start": 27, "end": 31}, "confidence": 0.65}
-  - {"id": "9c76f2ba-b93d-598f-9998-a8f7519904f9", "class_id": "place", "kind": "span", "data": {"start": 90, "end": 98}, "confidence": 0.91}
-  - {"id": "83cd66f3-f228-554f-b2d5-607c5e3de25c", "class_id": "date", "kind": "span", "data": {"start": 149, "end": 153}, "confidence": 0.89}
-  - {"id": "0c9f1cfe-df2d-508c-aee0-948a586e5508", "class_id": "person", "kind": "span", "data": {"start": 193, "end": 205}, "confidence": 0.84}
-  - {"id": "7a481b4a-de1d-56f8-b6a4-a4d1b3c58217", "class_id": "organization", "kind": "span", "data": {"start": 226, "end": 242}, "confidence": 0.85}
-  - {"id": "154d02ed-3dbd-5f40-a7cd-466eeb4042f4", "class_id": "date", "kind": "span", "data": {"start": 434, "end": 440}, "confidence": 0.95}
-  - {"id": "d43f205d-9816-57a8-adb9-a935e19abc76", "class_id": "place", "kind": "span", "data": {"start": 521, "end": 530}, "confidence": 0.95}
-  - {"id": "3ba28b36-4853-5d3b-9a4f-71a105df148f", "class_id": "person", "kind": "span", "data": {"start": 532, "end": 544}, "confidence": 0.96}
-  - {"id": "4d394ac8-62cb-5883-b79e-ee6841677fe1", "class_id": "date", "kind": "span", "data": {"start": 601, "end": 609}, "confidence": 0.95}
+  - {"id": "dae778b1-cbdf-575d-b567-b5f2563551b1", "class_id": "place", "kind": "span", "data": {"start": 21, "end": 31}, "confidence": 0.94}
+  - {"id": "9c76f2ba-b93d-598f-9998-a8f7519904f9", "class_id": "place", "kind": "span", "data": {"start": 90, "end": 103}, "confidence": 0.99}
+  - {"id": "83cd66f3-f228-554f-b2d5-607c5e3de25c", "class_id": "date", "kind": "span", "data": {"start": 149, "end": 153}, "confidence": 0.35}
+  - {"id": "0c9f1cfe-df2d-508c-aee0-948a586e5508", "class_id": "person", "kind": "span", "data": {"start": 193, "end": 205}, "confidence": 0.99}
+  - {"id": "7a481b4a-de1d-56f8-b6a4-a4d1b3c58217", "class_id": "organization", "kind": "span", "data": {"start": 226, "end": 242}, "confidence": 0.99}
+  - {"id": "5ec0679c-9443-5d49-a58a-e092c7aec162", "class_id": "place", "kind": "span", "data": {"start": 274, "end": 286}, "confidence": 0.51}
+  - {"id": "154d02ed-3dbd-5f40-a7cd-466eeb4042f4", "class_id": "date", "kind": "span", "data": {"start": 434, "end": 440}, "confidence": 0.89}
+  - {"id": "5bb72c35-6908-598c-9aca-bcf27d18c495", "class_id": "organization", "kind": "span", "data": {"start": 467, "end": 491}, "confidence": 1.0}
+  - {"id": "d43f205d-9816-57a8-adb9-a935e19abc76", "class_id": "place", "kind": "span", "data": {"start": 521, "end": 530}, "confidence": 0.99}
+  - {"id": "3ba28b36-4853-5d3b-9a4f-71a105df148f", "class_id": "person", "kind": "span", "data": {"start": 532, "end": 544}, "confidence": 0.99}
+  - {"id": "4d394ac8-62cb-5883-b79e-ee6841677fe1", "class_id": "date", "kind": "span", "data": {"start": 601, "end": 609}, "confidence": 0.87}
 - key: chip-lawsuit
   content:
     text: |-
@@ -252,16 +253,15 @@ items:
   - {"id": "3479d1bd-9564-5f85-add2-04058c8d05a2", "class_id": "works_for", "kind": "relation", "data": {"source": "05c4e92a-6d80-5516-9226-a8a66b6384b5", "target": "c1a945f7-acfd-51f8-b4a9-885cb5892e2a"}}
   - {"id": "4a268bfb-f759-5136-ad9e-59b2dfd5a2eb", "class_id": "based_in", "kind": "relation", "data": {"source": "c1a945f7-acfd-51f8-b4a9-885cb5892e2a", "target": "4195526c-0100-56c8-9c85-9a99a1d99c9a"}}
   suggestions:
-  - {"id": "30b7d6e2-80e0-576a-bb9f-b1db891b2936", "class_id": "place", "kind": "span", "data": {"start": 61, "end": 70}, "confidence": 0.85}
-  - {"id": "d5e8268f-bd13-540d-9312-f329a7ab5b35", "class_id": "date", "kind": "span", "data": {"start": 74, "end": 83}, "confidence": 0.97}
+  - {"id": "30b7d6e2-80e0-576a-bb9f-b1db891b2936", "class_id": "place", "kind": "span", "data": {"start": 61, "end": 70}, "confidence": 1.0}
+  - {"id": "d5e8268f-bd13-540d-9312-f329a7ab5b35", "class_id": "date", "kind": "span", "data": {"start": 74, "end": 83}, "confidence": 0.92}
   - {"id": "c1a945f7-acfd-51f8-b4a9-885cb5892e2a", "class_id": "organization", "kind": "span", "data": {"start": 117, "end": 136}, "confidence": 0.98}
-  - {"id": "859fdbf4-0cf9-5072-b74a-ab79d541d6e0", "class_id": "date", "kind": "span", "data": {"start": 239, "end": 243}, "confidence": 0.95}
-  - {"id": "5d0d1b10-b008-509c-8a34-6681f35ea5ae", "class_id": "organization", "kind": "span", "data": {"start": 305, "end": 326}, "confidence": 0.96}
-  - {"id": "f765871a-ff13-5a67-8356-935cf6476413", "class_id": "person", "kind": "span", "data": {"start": 415, "end": 421}, "confidence": 0.6}
-  - {"id": "f4e6170f-11a5-5d91-bc0e-94590a3e4d4d", "class_id": "organization", "kind": "span", "data": {"start": 425, "end": 438}, "confidence": 0.9}
-  - {"id": "8001c922-b0aa-5cd8-bd7b-9ea94ff9c39e", "class_id": "person", "kind": "span", "data": {"start": 472, "end": 477}, "confidence": 0.66}
-  - {"id": "4195526c-0100-56c8-9c85-9a99a1d99c9a", "class_id": "place", "kind": "span", "data": {"start": 500, "end": 509}, "confidence": 0.95}
-  - {"id": "05c4e92a-6d80-5516-9226-a8a66b6384b5", "class_id": "person", "kind": "span", "data": {"start": 586, "end": 598}, "confidence": 0.84}
+  - {"id": "859fdbf4-0cf9-5072-b74a-ab79d541d6e0", "class_id": "date", "kind": "span", "data": {"start": 239, "end": 243}, "confidence": 0.99}
+  - {"id": "5d0d1b10-b008-509c-8a34-6681f35ea5ae", "class_id": "organization", "kind": "span", "data": {"start": 305, "end": 326}, "confidence": 0.99}
+  - {"id": "f765871a-ff13-5a67-8356-935cf6476413", "class_id": "person", "kind": "span", "data": {"start": 403, "end": 421}, "confidence": 0.99}
+  - {"id": "f4e6170f-11a5-5d91-bc0e-94590a3e4d4d", "class_id": "organization", "kind": "span", "data": {"start": 425, "end": 438}, "confidence": 0.98}
+  - {"id": "4195526c-0100-56c8-9c85-9a99a1d99c9a", "class_id": "place", "kind": "span", "data": {"start": 500, "end": 509}, "confidence": 1.0}
+  - {"id": "05c4e92a-6d80-5516-9226-a8a66b6384b5", "class_id": "person", "kind": "span", "data": {"start": 586, "end": 598}, "confidence": 0.99}
 - key: night-buses
   content:
     text: |-
@@ -287,13 +287,16 @@ items:
   - {"id": "f7101eb0-321e-5503-bfdf-07486a93099c", "class_id": "based_in", "kind": "relation", "data": {"source": "58439dd5-afa5-5416-b7f0-d83a963c764a", "target": "68a461e8-9b73-590d-b023-bd711df043dd"}}
   suggestions:
   - {"id": "58439dd5-afa5-5416-b7f0-d83a963c764a", "class_id": "organization", "kind": "span", "data": {"start": 30, "end": 45}, "confidence": 0.95}
-  - {"id": "db7951e1-2c4b-5e9a-a83a-d24138ae97ca", "class_id": "date", "kind": "span", "data": {"start": 107, "end": 121}, "confidence": 0.96}
-  - {"id": "67d8f19a-7105-55bf-99e7-6b04f3290d0e", "class_id": "organization", "kind": "span", "data": {"start": 206, "end": 225}, "confidence": 0.96}
-  - {"id": "a59928ca-fe87-524a-aa6b-8fddd7d2b42c", "class_id": "person", "kind": "span", "data": {"start": 354, "end": 365}, "confidence": 0.95}
-  - {"id": "15d59484-157f-5288-97b5-446667107a49", "class_id": "organization", "kind": "span", "data": {"start": 378, "end": 399}, "confidence": 0.85}
-  - {"id": "eda3e0f1-7892-5880-8e1e-25e1966fe382", "class_id": "person", "kind": "span", "data": {"start": 442, "end": 454}, "confidence": 0.92}
-  - {"id": "68a461e8-9b73-590d-b023-bd711df043dd", "class_id": "organization", "kind": "span", "data": {"start": 537, "end": 544}, "confidence": 0.56}
-  - {"id": "8f82e3d5-4468-5ecd-a89f-cf122c9a3c10", "class_id": "date", "kind": "span", "data": {"start": 591, "end": 598}, "confidence": 0.85}
+  - {"id": "d3d9a784-0630-531b-8f76-1c35742819eb", "class_id": "place", "kind": "span", "data": {"start": 30, "end": 37}, "confidence": 0.95}
+  - {"id": "db7951e1-2c4b-5e9a-a83a-d24138ae97ca", "class_id": "date", "kind": "span", "data": {"start": 107, "end": 121}, "confidence": 0.71}
+  - {"id": "67d8f19a-7105-55bf-99e7-6b04f3290d0e", "class_id": "organization", "kind": "span", "data": {"start": 206, "end": 225}, "confidence": 0.98}
+  - {"id": "e4ed6b81-10fd-544b-a301-c94c36d73b6b", "class_id": "date", "kind": "span", "data": {"start": 284, "end": 287}, "confidence": 0.93}
+  - {"id": "a59928ca-fe87-524a-aa6b-8fddd7d2b42c", "class_id": "person", "kind": "span", "data": {"start": 354, "end": 365}, "confidence": 0.98}
+  - {"id": "15d59484-157f-5288-97b5-446667107a49", "class_id": "organization", "kind": "span", "data": {"start": 378, "end": 399}, "confidence": 0.99}
+  - {"id": "eda3e0f1-7892-5880-8e1e-25e1966fe382", "class_id": "person", "kind": "span", "data": {"start": 442, "end": 454}, "confidence": 0.98}
+  - {"id": "3019b8d9-f116-55b4-ab95-d3a3dacd387a", "class_id": "place", "kind": "span", "data": {"start": 502, "end": 514}, "confidence": 0.65}
+  - {"id": "68a461e8-9b73-590d-b023-bd711df043dd", "class_id": "place", "kind": "span", "data": {"start": 537, "end": 544}, "confidence": 0.91}
+  - {"id": "8f82e3d5-4468-5ecd-a89f-cf122c9a3c10", "class_id": "date", "kind": "span", "data": {"start": 591, "end": 598}, "confidence": 0.95}
 - key: museum-return
   content:
     text: |-
@@ -320,18 +323,18 @@ items:
   - {"id": "bb1f4c6f-5fb7-5038-9eca-ebc229bea0ef", "class_id": "works_for", "kind": "relation", "data": {"source": "d2dae72d-b61c-52af-a84a-acca9a2dbc08", "target": "b5c22e39-7da8-557a-a3ff-42559ad7b70a"}}
   - {"id": "f6edb32f-8168-5bd0-a9a1-5c815a28dc7d", "class_id": "based_in", "kind": "relation", "data": {"source": "15f25eca-bd02-5037-a615-6944127ed6be", "target": "90a355f8-efd4-5590-9291-df3118e16ca0"}}
   suggestions:
-  - {"id": "aedd0c6e-949a-5727-bad4-f631fc7234eb", "class_id": "place", "kind": "span", "data": {"start": 92, "end": 102}, "confidence": 0.94}
-  - {"id": "8f20b941-479e-55f2-9f51-0f00ac8a405b", "class_id": "date", "kind": "span", "data": {"start": 106, "end": 110}, "confidence": 0.88}
-  - {"id": "15f25eca-bd02-5037-a615-6944127ed6be", "class_id": "person", "kind": "span", "data": {"start": 130, "end": 145}, "confidence": 0.52}
-  - {"id": "90a355f8-efd4-5590-9291-df3118e16ca0", "class_id": "place", "kind": "span", "data": {"start": 149, "end": 154}, "confidence": 0.91}
-  - {"id": "1e7ea50e-4bd0-5a3f-9742-77618a96c723", "class_id": "date", "kind": "span", "data": {"start": 173, "end": 179}, "confidence": 0.9}
-  - {"id": "56bf8ef8-d1ef-5a69-a393-4b62863f3db5", "class_id": "place", "kind": "span", "data": {"start": 201, "end": 209}, "confidence": 0.9}
-  - {"id": "d6cbcd95-0143-5fcb-b49e-e77742180f44", "class_id": "date", "kind": "span", "data": {"start": 244, "end": 258}, "confidence": 0.56}
+  - {"id": "aedd0c6e-949a-5727-bad4-f631fc7234eb", "class_id": "place", "kind": "span", "data": {"start": 92, "end": 102}, "confidence": 0.99}
+  - {"id": "8f20b941-479e-55f2-9f51-0f00ac8a405b", "class_id": "date", "kind": "span", "data": {"start": 106, "end": 110}, "confidence": 0.43}
+  - {"id": "15f25eca-bd02-5037-a615-6944127ed6be", "class_id": "organization", "kind": "span", "data": {"start": 130, "end": 145}, "confidence": 0.99}
+  - {"id": "90a355f8-efd4-5590-9291-df3118e16ca0", "class_id": "place", "kind": "span", "data": {"start": 149, "end": 154}, "confidence": 0.99}
+  - {"id": "1e7ea50e-4bd0-5a3f-9742-77618a96c723", "class_id": "date", "kind": "span", "data": {"start": 173, "end": 179}, "confidence": 0.69}
+  - {"id": "56bf8ef8-d1ef-5a69-a393-4b62863f3db5", "class_id": "place", "kind": "span", "data": {"start": 201, "end": 209}, "confidence": 1.0}
   - {"id": "ac6e9c35-a884-58ea-a08e-d220788deb03", "class_id": "person", "kind": "span", "data": {"start": 315, "end": 325}, "confidence": 0.99}
-  - {"id": "70b62539-e9f3-58f2-bff1-9602f8a55ac4", "class_id": "date", "kind": "span", "data": {"start": 381, "end": 385}, "confidence": 0.89}
-  - {"id": "d2dae72d-b61c-52af-a84a-acca9a2dbc08", "class_id": "person", "kind": "span", "data": {"start": 388, "end": 406}, "confidence": 0.91}
-  - {"id": "b5c22e39-7da8-557a-a3ff-42559ad7b70a", "class_id": "organization", "kind": "span", "data": {"start": 423, "end": 443}, "confidence": 0.88}
-  - {"id": "e04726ca-ff95-5809-8009-aff980d41cfc", "class_id": "date", "kind": "span", "data": {"start": 578, "end": 589}, "confidence": 0.97}
+  - {"id": "70b62539-e9f3-58f2-bff1-9602f8a55ac4", "class_id": "date", "kind": "span", "data": {"start": 381, "end": 385}, "confidence": 0.42}
+  - {"id": "d2dae72d-b61c-52af-a84a-acca9a2dbc08", "class_id": "person", "kind": "span", "data": {"start": 388, "end": 406}, "confidence": 0.99}
+  - {"id": "b5c22e39-7da8-557a-a3ff-42559ad7b70a", "class_id": "organization", "kind": "span", "data": {"start": 423, "end": 443}, "confidence": 0.97}
+  - {"id": "2e3cea67-0a8c-5851-9c9d-5a16b0d67411", "class_id": "place", "kind": "span", "data": {"start": 545, "end": 548}, "confidence": 0.36}
+  - {"id": "e04726ca-ff95-5809-8009-aff980d41cfc", "class_id": "date", "kind": "span", "data": {"start": 583, "end": 589}, "confidence": 0.43}
 - key: bakery-chain
   content:
     text: |-
@@ -356,17 +359,17 @@ items:
   - {"id": "42fbecb1-9009-541f-83b7-f96d74d69749", "class_id": "organization", "kind": "span", "data": {"start": 576, "end": 587}}
   - {"id": "41151397-5667-561a-a400-ce39a3e89fd9", "class_id": "works_for", "kind": "relation", "data": {"source": "7a4c9dd5-c398-5e4b-bc6f-a46e9df46a25", "target": "a1554dd1-70a0-572b-ab40-e89dc0fde851"}}
   suggestions:
-  - {"id": "a1554dd1-70a0-572b-ab40-e89dc0fde851", "class_id": "person", "kind": "span", "data": {"start": 38, "end": 46}, "confidence": 0.5}
-  - {"id": "7a4c9dd5-c398-5e4b-bc6f-a46e9df46a25", "class_id": "person", "kind": "span", "data": {"start": 115, "end": 126}, "confidence": 0.9}
-  - {"id": "37c4c5fd-01e5-5189-8485-2a011f2e6fa9", "class_id": "date", "kind": "span", "data": {"start": 161, "end": 165}, "confidence": 0.97}
-  - {"id": "16705f81-f673-5fbe-a25b-b031fc9c736b", "class_id": "date", "kind": "span", "data": {"start": 192, "end": 198}, "confidence": 0.93}
-  - {"id": "e6de06c8-1e4d-599a-93aa-1e37727720be", "class_id": "person", "kind": "span", "data": {"start": 252, "end": 261}, "confidence": 0.63}
-  - {"id": "d0de3948-8dfd-593f-80d1-4633ff89bcf2", "class_id": "organization", "kind": "span", "data": {"start": 317, "end": 334}, "confidence": 0.85}
-  - {"id": "029957d8-ff11-53b1-8495-bcc8bec219a8", "class_id": "person", "kind": "span", "data": {"start": 390, "end": 395}, "confidence": 0.92}
-  - {"id": "d2c269d2-e58b-54e3-9c84-3cb7a8bafe6b", "class_id": "date", "kind": "span", "data": {"start": 486, "end": 490}, "confidence": 0.9}
-  - {"id": "cadb4ee2-3e42-5d9f-9ba8-888b2d8806e2", "class_id": "place", "kind": "span", "data": {"start": 525, "end": 532}, "confidence": 0.92}
-  - {"id": "e27a3527-96cc-5984-802f-79411d9b525a", "class_id": "place", "kind": "span", "data": {"start": 536, "end": 541}, "confidence": 0.96}
-  - {"id": "42fbecb1-9009-541f-83b7-f96d74d69749", "class_id": "organization", "kind": "span", "data": {"start": 576, "end": 587}, "confidence": 0.97}
+  - {"id": "a1554dd1-70a0-572b-ab40-e89dc0fde851", "class_id": "organization", "kind": "span", "data": {"start": 38, "end": 46}, "confidence": 0.95}
+  - {"id": "7a4c9dd5-c398-5e4b-bc6f-a46e9df46a25", "class_id": "person", "kind": "span", "data": {"start": 115, "end": 126}, "confidence": 1.0}
+  - {"id": "37c4c5fd-01e5-5189-8485-2a011f2e6fa9", "class_id": "date", "kind": "span", "data": {"start": 161, "end": 165}, "confidence": 0.6}
+  - {"id": "16705f81-f673-5fbe-a25b-b031fc9c736b", "class_id": "date", "kind": "span", "data": {"start": 192, "end": 198}, "confidence": 0.64}
+  - {"id": "e6de06c8-1e4d-599a-93aa-1e37727720be", "class_id": "person", "kind": "span", "data": {"start": 252, "end": 270}, "confidence": 0.99}
+  - {"id": "c77d43f4-fee9-50f4-a53a-da2594e0d711", "class_id": "organization", "kind": "span", "data": {"start": 262, "end": 270}, "confidence": 0.69}
+  - {"id": "d0de3948-8dfd-593f-80d1-4633ff89bcf2", "class_id": "organization", "kind": "span", "data": {"start": 317, "end": 334}, "confidence": 0.98}
+  - {"id": "d2c269d2-e58b-54e3-9c84-3cb7a8bafe6b", "class_id": "date", "kind": "span", "data": {"start": 486, "end": 490}, "confidence": 0.96}
+  - {"id": "cadb4ee2-3e42-5d9f-9ba8-888b2d8806e2", "class_id": "place", "kind": "span", "data": {"start": 525, "end": 532}, "confidence": 1.0}
+  - {"id": "e27a3527-96cc-5984-802f-79411d9b525a", "class_id": "place", "kind": "span", "data": {"start": 536, "end": 541}, "confidence": 1.0}
+  - {"id": "42fbecb1-9009-541f-83b7-f96d74d69749", "class_id": "organization", "kind": "span", "data": {"start": 576, "end": 587}, "confidence": 0.33}
 - key: glacier-hut
   content:
     text: |-
@@ -390,6 +393,16 @@ items:
   - {"id": "0a572318-7602-5571-b6f3-5512a1e08d78", "class_id": "date", "kind": "span", "data": {"start": 541, "end": 552}}
   - {"id": "340460ec-ab00-57e0-be7f-143a5864f22c", "class_id": "works_for", "kind": "relation", "data": {"source": "8c51bf6c-f838-597d-a550-7c2e0e9b95fe", "target": "e674d07b-ea7a-5cfd-860a-6271dc4f4d7a"}}
   - {"id": "8950bbfd-f385-5042-b099-a168d42d810c", "class_id": "works_for", "kind": "relation", "data": {"source": "434653f3-5a6c-5c44-869f-37c35d7ded28", "target": "d6eb2aaa-23c7-5196-893b-9c0b23dc3ea2"}}
+  suggestions:
+  - {"id": "ac77ecb1-1c45-54b4-b096-92afe0ab66ef", "class_id": "date", "kind": "span", "data": {"start": 83, "end": 87}, "confidence": 0.86}
+  - {"id": "5971d077-495d-5cd3-89db-2177e7ecc58d", "class_id": "place", "kind": "span", "data": {"start": 164, "end": 176}, "confidence": 0.64}
+  - {"id": "8c51bf6c-f838-597d-a550-7c2e0e9b95fe", "class_id": "person", "kind": "span", "data": {"start": 217, "end": 231}, "confidence": 0.99}
+  - {"id": "e674d07b-ea7a-5cfd-860a-6271dc4f4d7a", "class_id": "organization", "kind": "span", "data": {"start": 239, "end": 261}, "confidence": 1.0}
+  - {"id": "ad90f15b-fd86-5788-ba6a-d51b98df1a9b", "class_id": "date", "kind": "span", "data": {"start": 283, "end": 287}, "confidence": 0.86}
+  - {"id": "159f381f-979e-567f-93d5-d6a57645cefc", "class_id": "place", "kind": "span", "data": {"start": 367, "end": 377}, "confidence": 0.99}
+  - {"id": "434653f3-5a6c-5c44-869f-37c35d7ded28", "class_id": "person", "kind": "span", "data": {"start": 432, "end": 443}, "confidence": 0.99}
+  - {"id": "d6eb2aaa-23c7-5196-893b-9c0b23dc3ea2", "class_id": "organization", "kind": "span", "data": {"start": 460, "end": 469}, "confidence": 0.96}
+  - {"id": "0a572318-7602-5571-b6f3-5512a1e08d78", "class_id": "date", "kind": "span", "data": {"start": 541, "end": 552}, "confidence": 0.8}
 - key: school-meals
   content:
     text: |-
@@ -412,3 +425,12 @@ items:
   - {"id": "6125f67d-59d5-592c-ae37-7c136eeb3dcd", "class_id": "works_for", "kind": "relation", "data": {"source": "77e8bed5-b378-5d0c-b5dc-76fdbdb19a4f", "target": "0a736fd4-5250-5e92-a1b4-777cc3f4cf82"}}
   - {"id": "317de772-d93b-5fe1-ba3e-5f38a7dfa066", "class_id": "works_for", "kind": "relation", "data": {"source": "038c9200-0416-54b6-b672-4b8d0a425074", "target": "954223bf-c558-553e-a801-acf97ddab448"}}
   - {"id": "5208fd05-163b-51f1-9fb1-1799d827a0e6", "class_id": "based_in", "kind": "relation", "data": {"source": "0a736fd4-5250-5e92-a1b4-777cc3f4cf82", "target": "764aafb3-d247-5697-a385-42b3aa5d3f43"}}
+  suggestions:
+  - {"id": "764aafb3-d247-5697-a385-42b3aa5d3f43", "class_id": "place", "kind": "span", "data": {"start": 54, "end": 60}, "confidence": 1.0}
+  - {"id": "fdfe6499-ee96-596d-8b46-1967fbef0dff", "class_id": "date", "kind": "span", "data": {"start": 124, "end": 130}, "confidence": 0.86}
+  - {"id": "cbba8cac-32e2-5cf5-b8e7-c41c0118f38a", "class_id": "date", "kind": "span", "data": {"start": 166, "end": 173}, "confidence": 0.84}
+  - {"id": "77e8bed5-b378-5d0c-b5dc-76fdbdb19a4f", "class_id": "person", "kind": "span", "data": {"start": 194, "end": 208}, "confidence": 0.99}
+  - {"id": "0a736fd4-5250-5e92-a1b4-777cc3f4cf82", "class_id": "organization", "kind": "span", "data": {"start": 234, "end": 249}, "confidence": 0.95}
+  - {"id": "954223bf-c558-553e-a801-acf97ddab448", "class_id": "organization", "kind": "span", "data": {"start": 450, "end": 465}, "confidence": 0.98}
+  - {"id": "038c9200-0416-54b6-b672-4b8d0a425074", "class_id": "person", "kind": "span", "data": {"start": 540, "end": 551}, "confidence": 0.99}
+  - {"id": "766e6963-a14f-5938-8f2b-70142227ef51", "class_id": "date", "kind": "span", "data": {"start": 603, "end": 611}, "confidence": 0.97}

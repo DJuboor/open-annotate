@@ -220,6 +220,17 @@ def test_a_real_model_looked_at_the_wildlife():
     assert words == {"wildebeest": 3, "gazelle": 2, "buffalo": 2}
 
 
+def test_a_real_model_read_the_news():
+    """Given short articles, most names that a model found are marked as people marked them, and
+    it missed a few.
+    """
+    items = [i for i in samples.sample("news").items if i.suggestions]
+    said = [(i.key, x.class_id, str(x.data)) for i in items for x in i.suggestions]
+    right = {(i.key, x.class_id, str(x.data)) for i in items for x in i.labels if x.kind == "span"}
+    assert len(items) == 9
+    assert 0.8 * len(said) < len(right & set(said)) < min(len(said), len(right))
+
+
 async def test_samples_show_what_is_in_them(world: World):
     """Given samples of every kind of data, each has pictures of its first items or their words."""
     owner = await world.person("owner")
