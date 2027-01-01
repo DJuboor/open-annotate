@@ -656,6 +656,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/combined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Combined
+         * @description Combine everybody's answers, and say what using them would change.
+         *
+         *     Each question is decided by itself, and whoever is more often right about it counts more.
+         *     Nothing changes before somebody uses the result.
+         */
+        get: operations["get_combined"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/combined/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Combined
+         * @description Make everybody's answers final where they are sure enough.
+         *
+         *     It counts as a review of each task that changes, by you. What a reviewer decided stays, and so
+         *     does everything that people marked or wrote. The result of the job says how many finished
+         *     tasks changed, how many that waited for a review were settled, and how many were left because
+         *     something else is missing in them.
+         */
+        post: operations["use_combined"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/combined/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Combined
+         * @description Take back everything that everybody's answers decided in a project, whoever used them.
+         *
+         *     The tasks have the labels again that were final, or wait for a review again. One that somebody
+         *     went on with stays as it is.
+         */
+        post: operations["undo_combined"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/turns": {
         parameters: {
             query?: never;
@@ -5240,6 +5311,28 @@ export interface components {
             value: unknown;
         };
         /**
+         * AnswerMixup
+         * @description Something a person says where everybody together says something else.
+         */
+        AnswerMixup: {
+            /** Title */
+            title: string;
+            /** Said */
+            said: string;
+            /**
+             * Text
+             * @description What everybody together says
+             */
+            text: string;
+            /** Count */
+            count: number;
+            /**
+             * Of
+             * @description How often they answered where everybody together says that
+             */
+            of: number;
+        };
+        /**
          * AnswerResult
          * @description What happened to one task. error is set when nothing was saved.
          */
@@ -6422,6 +6515,173 @@ export interface components {
         CodeIn: {
             /** Code */
             code: string;
+        };
+        /**
+         * CombinedAnswer
+         * @description One thing that people were asked, and what all of their answers together say.
+         */
+        CombinedAnswer: {
+            /** Question Id */
+            question_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Target
+             * @description The message or response it is about
+             */
+            target: string | null;
+            /** Said */
+            said: components["schemas"]["SaidBy"][];
+            /**
+             * Text
+             * @description What everybody together says
+             */
+            text: string;
+            /**
+             * Sure
+             * @description How likely that is right, from 0 to 1
+             */
+            sure: number;
+            /**
+             * Now
+             * @description What is final now; null when nothing is
+             */
+            now: string | null;
+        };
+        /**
+         * CombinedLevel
+         * @description What would happen when all answers are used that are at least so sure.
+         */
+        CombinedLevel: {
+            /** Sure */
+            sure: number;
+            /**
+             * Answers
+             * @description Final answers that would change
+             */
+            answers: number;
+            /**
+             * Changed
+             * @description The finished tasks that these are in
+             */
+            changed: number;
+            /**
+             * Settled
+             * @description Tasks that wait for a review and would be finished
+             */
+            settled: number;
+            /**
+             * Examples
+             * @description Some of these tasks
+             */
+            examples: string[];
+        };
+        /**
+         * CombinedOut
+         * @description What everybody's answers together say, where it differs from the final labels.
+         */
+        CombinedOut: {
+            /**
+             * Computed At
+             * @description null until they exist for the first time
+             */
+            computed_at: string | null;
+            /**
+             * Refreshing
+             * @description A job is computing newer numbers now
+             */
+            refreshing: boolean;
+            /**
+             * Refresh Error
+             * @description Why the last attempt to compute them failed
+             */
+            refresh_error: string | null;
+            /**
+             * Sampled
+             * @description From a random sample, because the project is very large
+             */
+            sampled: boolean;
+            /**
+             * Answers
+             * @description Final answers that no reviewer decided
+             */
+            answers: number;
+            /**
+             * Tasks
+             * @description Tasks that several people answered and no reviewer decided
+             */
+            tasks: number;
+            /**
+             * Waiting
+             * @description Tasks that wait for a review
+             */
+            waiting: number;
+            /** Levels */
+            levels: components["schemas"]["CombinedLevel"][];
+            /**
+             * Examples
+             * @description The examples of all levels
+             */
+            examples: components["schemas"]["CombinedTask"][];
+            /** People */
+            people: components["schemas"]["CombinedPerson"][];
+            used: components["schemas"]["CombinedUse"] | null;
+            /** @description Set while answers are used or taken back */
+            job: components["schemas"]["JobOut"] | null;
+        };
+        /**
+         * CombinedPerson
+         * @description How often a person says what everybody together says.
+         */
+        CombinedPerson: {
+            user: components["schemas"]["UserRef"];
+            /** Share */
+            share: number;
+            /**
+             * Count
+             * @description Answers that were compared
+             */
+            count: number;
+            /**
+             * Mixups
+             * @description The most frequent first, at most three
+             */
+            mixups: components["schemas"]["AnswerMixup"][];
+        };
+        /**
+         * CombinedTask
+         * @description A task that everybody's answers would change or settle.
+         */
+        CombinedTask: {
+            task: components["schemas"]["TaskRow"];
+            /**
+             * Answers
+             * @description Where it makes a difference, surest first
+             */
+            answers: components["schemas"]["CombinedAnswer"][];
+        };
+        /**
+         * CombinedUse
+         * @description What everybody's answers decided, as far as nobody went on with it.
+         */
+        CombinedUse: {
+            /**
+             * Changed
+             * @description Finished tasks that got other answers
+             */
+            changed: number;
+            /**
+             * Settled
+             * @description Tasks that waited for a review
+             */
+            settled: number;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** @description Who used them last */
+            user: components["schemas"]["UserRef"] | null;
         };
         /**
          * CommentIn
@@ -14302,6 +14562,21 @@ export interface components {
             is_final: boolean;
         };
         /**
+         * SaidBy
+         * @description What one person answered.
+         */
+        SaidBy: {
+            /** @description null when you are not to know who it was */
+            user: components["schemas"]["UserRef"] | null;
+            /** Text */
+            text: string;
+            /**
+             * Agrees
+             * @description Whether everybody together says the same
+             */
+            agrees: boolean;
+        };
+        /**
          * SamlConfig
          * @description A SAML 2.0 identity provider.
          *
@@ -16718,6 +16993,19 @@ export interface components {
              * @default false
              */
             only_new?: boolean;
+        };
+        /**
+         * UseIn
+         * @description Which answers to use.
+         */
+        UseIn: {
+            /**
+             * Sure
+             * @description How sure they have to be
+             * @default 0.95
+             * @enum {number}
+             */
+            sure?: 0.8 | 0.9 | 0.95 | 0.99;
         };
         /**
          * UseOut
@@ -19260,6 +19548,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_combined: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CombinedOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    use_combined: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    undo_combined: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
                 };
             };
             /** @description Something in the request is not valid */

@@ -91,6 +91,8 @@ _DISAGREE = 0.5
 # The origin of labels that a person gave to a whole area of a map at once, see areas.py. They are
 # kept like the suggestions of a model, but nothing that people read may call them that.
 BY_AREA = "Labeled by area"
+# What the history says when a task got what everybody's answers together say, see combining.py.
+BY_EVERYBODY = "From everybody's answers"
 # What the history says when a manager opened a task again without saying what needs to change.
 REOPENED = "Reopened"
 
@@ -2019,19 +2021,20 @@ async def settle_all(
     project: Project,
     tasks: Sequence[Task],
     user_id: uuid.UUID,
-    answers: Sequence[AnswerIn],
+    answers: Sequence[AnswerIn] | Mapping[uuid.UUID, Sequence[AnswerIn]],
     *,
     active_ms: int = 0,
     comment: str | None = None,
 ) -> dict[uuid.UUID, list[Missing]]:
-    """Give the same answers to many tasks at once, as a review of each by one person.
+    """Give answers to many tasks at once, as a review of each by one person.
 
     Args:
         db: The caller has locked the tasks, knows that nobody else works on them, and commits.
         project: The project of the tasks.
         tasks: Those that people have labeled, or a model.
         user_id: Who decided this.
-        answers: What takes the place of the final or best answers. All other labels stay.
+        answers: What takes the place of the final or best answers: the same in all tasks, or those
+            of each by its id. All other labels stay.
         active_ms: Time spent on each.
         comment: What the history says about it.
 
@@ -2071,7 +2074,8 @@ async def settle_all(
     for task in tasks:
         old = before[sources[task.id].id] if task.id in sources else []
         content = contents.get(task.id)
-        new = checker.still_asked(_with_answers(checker, old, answers, said[task.id]), content)
+        given = answers[task.id] if isinstance(answers, Mapping) else answers
+        new = checker.still_asked(_with_answers(checker, old, given, said[task.id]), content)
         if lacks := checker.missing(new, content):
             missing[task.id] = lacks
         else:
@@ -2187,14 +2191,19 @@ async def unsettle(
 
 
 async def unsettle_all(
-    db: AsyncSession, project: Project, tasks: Sequence[Task], user_id: uuid.UUID
+    db: AsyncSession,
+    project: Project,
+    tasks: Sequence[Task],
+    user_id: uuid.UUID,
+    *,
+    by: uuid.UUID | None = None,
 ) -> None:
     """Take back what a person settled, where that is the last thing that happened to a task.
 
     A task that waited for a decision waits again, without theirs. One that more people were to
     label is given to them again. One that was finished is finished again, now, with the labels that
     were final: programs and models that learned from the decision have to hear of it. What it was
-    is in the history, see settle_all.
+    is in the history, see settle_all. by is who takes it back, when that is somebody else.
     """
     if not tasks:
         return
@@ -2232,7 +2241,7 @@ async def unsettle_all(
             task.open_slots = wanted - said[task.id]
             task.agreement = task.least_agreement = None
         task.final_assignment_id, task.completed_at = None, None
-        _log(db, task, review, user_id, "take_back")
+        _log(db, task, review, by or user_id, "take_back")
         if before and before.assignment_id:
             finals[task.id] = before.assignment_id
         if before and before.assignment_id == review.id:
