@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { Board } from "../canvas/board";
 import type { Bounds, ShapeData } from "../canvas/geometry";
@@ -87,6 +87,10 @@ async function open(annotations: object[] = []) {
   const pages = await Pages.open("a.pdf", [200, 100], 1).pages;
   await pages.wordsOf(0);
   const viewer = new Viewer(board, pages);
+  onTestFinished(() => {
+    viewer.destroy();
+    pages.close();
+  });
   const draw = (classId: string, { x0, y0, x1, y1 }: Bounds) => {
     session.store.setState({ activeClass: classId });
     board.create("bbox", { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
