@@ -289,6 +289,7 @@ async def _of_project(db: AsyncSession, view: View) -> list[LayerChoice]:
     surest = await db.execute(
         select(Assignment.origin, func.count(Assignment.task_id.distinct()))
         .where(Assignment.task_id.in_(select(some.c.id)), Assignment.stage == Stage.SUGGEST)
+        .where(Assignment.origin != work.CHECKED)
         .where(
             exists().where(
                 Annotation.assignment_id == Assignment.id, Annotation.confidence.is_not(None)

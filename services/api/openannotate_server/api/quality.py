@@ -1193,7 +1193,7 @@ async def list_origins(
             Assignment.stage == Stage.SUGGEST,
             Assignment.origin.is_not(None),
             # Neither is a model that said something about all items.
-            Assignment.origin.not_in([work.BY_AREA, learned.NAME]),
+            Assignment.origin.not_in([work.BY_AREA, work.CHECKED, learned.NAME]),
         )
         .group_by(Assignment.origin)
         .order_by(Assignment.origin)

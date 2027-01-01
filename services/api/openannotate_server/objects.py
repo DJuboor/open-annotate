@@ -10,33 +10,44 @@ objects are looked at by themselves, as small pictures in a row.
     2. People get them in pages. A share of each page comes by chance instead, and nobody is told
        which: the others were chosen because the model doubts, so they say nothing about how good
        it is on the whole. See next_page().
-    3. Each decision is kept by itself: who, when, and right, wrong or which other class.
+    3. Each decision is kept by itself: who, when, and right, wrong or which other class. It also
+       counts for whoever opens the picture next: they start from a copy of what the model said,
+       in which the wrong ones are gone, the right ones confirmed and the classes changed. What
+       the model said itself stays as it was. See decide().
+    4. When a model looks at the pictures again, its new objects are compared with those that are
+       decided, and nobody is asked about one of them twice. See _keep_up().
 """
 
+import asyncio
 import uuid
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, or_, select, text, update
+from sqlalchemy import ColumnElement, and_, delete, insert, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from openannotate_server import learned, work
 from openannotate_server.db import session
 from openannotate_server.errors import Problem
-from openannotate_server.geometry import bounds_of, to_polygon
+from openannotate_server.geometry import bounds_of, iou, to_polygon
 from openannotate_server.labels import Kind, LabelSchema, ObjectClass
 from openannotate_server.models import (
     Annotation,
+    Assignment,
+    AssignmentState,
     Dataset,
     FoundObject,
     Item,
     Project,
     Report,
+    Stage,
     StorageConnection,
     Task,
     TaskState,
+    new_id,
 )
 from openannotate_server.reports import Progress, computes
 from openannotate_server.suggestions import somebody_works_on_it
@@ -50,6 +61,8 @@ _BY_CHANCE = 4
 _HELD = timedelta(minutes=10)
 _NEAR, _WIDE = 1.7, 4.0  # how much larger than the object a tile is, and the same when opened
 _WIDE_SIDE = 960
+_SAME = 0.5  # two outlines that share this much of what they cover are one object
+_TOGETHER = 500  # pictures
 _SMOOTH = 1 / 150  # of a tile: how far the outline of a mask may be off
 
 
@@ -102,23 +115,18 @@ async def collect(db: AsyncSession, project: Project) -> None:
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": f"objects {project.id}"}
     )
-    kinds = [str(kind) for kind in KINDS]
     classes = classes_of((await work.checker_for(db, project)).schema)
     values = {
         "project_id": project.id,
-        "not_models": [work.BY_AREA],
+        "not_models": [work.BY_AREA, work.CHECKED],
         "learned": learned.NAME,
         "blind_percent": work.workflow_of(project).blind_percent,
-        "kinds": kinds,
-        "classes": [c.id for c in classes],
+        "checked": work.CHECKED,
     }
+    await _keep_up(db, project, values)
+    # In this order, and sorted: who decides locks tasks first and then their objects.
     await db.execute(
         text(f"""
-            WITH open AS MATERIALIZED ({_OPEN}), gone AS (
-                DELETE FROM found_objects f
-                WHERE f.project_id = :project_id AND f.verdict IS NULL
-                    AND NOT EXISTS (SELECT FROM open WHERE open.id = f.suggestion_id)
-            )
             INSERT INTO found_objects (
                 id, project_id, task_id, suggestion_id, label_id, class_id, kind, confidence,
                 place, draw
@@ -126,16 +134,94 @@ async def collect(db: AsyncSession, project: Project) -> None:
             SELECT gen_random_uuid(), :project_id, l.task_id, l.assignment_id, l.id, l.class_id,
                 l.kind, l.confidence,
                 floor(coalesce(l.confidence, 0) * 20) + s.side / (s.side + 200), random()
-            FROM open JOIN annotations l ON l.assignment_id = open.id
+            FROM ({_OPEN}) AS open JOIN annotations l ON l.assignment_id = open.id
             CROSS JOIN LATERAL (SELECT {_SIDE} AS side) AS s
             WHERE l.kind = ANY(:kinds) AND l.class_id = ANY(:classes) AND NOT EXISTS (
                 SELECT FROM found_objects f
                 WHERE f.project_id = :project_id AND f.verdict IS NULL AND f.suggestion_id = open.id
             )
+            ORDER BY l.task_id
             ON CONFLICT (task_id, label_id) DO NOTHING
+        """),  # noqa: S608
+        values | {"kinds": [str(kind) for kind in KINDS], "classes": [c.id for c in classes]},
+    )
+    await db.execute(
+        text(f"""
+            WITH open AS MATERIALIZED ({_OPEN})
+            DELETE FROM found_objects f
+            WHERE f.project_id = :project_id AND f.verdict IS NULL
+                AND NOT EXISTS (SELECT FROM open WHERE open.id = f.suggestion_id)
         """),  # noqa: S608
         values,
     )
+
+
+async def _keep_up(db: AsyncSession, project: Project, values: dict[str, Any]) -> None:
+    """Bring decisions into what a model said since, in the pictures where it looked again."""
+    behind = text(f"""
+        SELECT open.task_id FROM ({_OPEN}) AS open JOIN assignments c ON c.task_id = open.task_id
+        WHERE c.stage = 'suggest' AND c.origin = :checked AND c.based_on <> open.id
+        ORDER BY open.task_id
+    """)  # noqa: S608
+    tasks = (await db.scalars(behind, values)).all()
+    for start in range(0, len(tasks), _TOGETHER):
+        ids = tasks[start : start + _TOGETHER]
+        await work.lock_tasks(db, ids)
+        # Asked after locking, so that it sees whoever took a picture a moment ago.
+        still = text(f"SELECT * FROM ({_OPEN}) AS open WHERE task_id = ANY(:ids)")  # noqa: S608
+        newest = dict((await db.execute(still, values | {"ids": ids})).all())
+        decided = (
+            await db.scalars(
+                select(FoundObject).where(
+                    FoundObject.task_id.in_(newest), FoundObject.verdict.is_not(None)
+                )
+            )
+        ).all()
+        labels = await db.scalars(
+            select(Annotation).where(Annotation.assignment_id.in_(newest.values()))
+        )
+        await db.execute(
+            delete(FoundObject).where(
+                FoundObject.task_id.in_(newest), FoundObject.verdict.is_(None)
+            )
+        )
+        await asyncio.to_thread(_recognize, decided, labels.all())
+        await db.flush()
+        await db.execute(
+            delete(Assignment).where(
+                Assignment.task_id.in_(newest), Assignment.origin == work.CHECKED
+            )
+        )
+        await _apply(db, project, [f.id for f in decided], newest)
+
+
+def _recognize(decided: Sequence[FoundObject], labels: Sequence[Annotation]) -> None:
+    """Find the objects that people decided about among those that a model found now.
+
+    What was wrong is only the same when the model says the same about it again. What was right is
+    there, whatever the model calls it now.
+    """
+    said: defaultdict[uuid.UUID, list[Annotation]] = defaultdict(list)
+    for label in labels:
+        if label.kind in KINDS:
+            said[label.task_id].append(label)
+    for f in decided:
+        left = said[f.task_id]
+        overlaps = [
+            (iou(f.kind, f.data or {}, label.kind, label.data), i)
+            for i, label in enumerate(left)
+            if f.verdict != WRONG or label.class_id == f.class_id
+        ]
+        share, at = max(overlaps, default=(0, 0))
+        if share < _SAME:
+            f.suggestion_id = None
+            continue
+        label = left.pop(at)
+        if f.verdict != WRONG:
+            is_a = f.became or f.class_id
+            f.verdict, f.became = (RIGHT, None) if label.class_id == is_a else (OTHER, is_a)
+        f.suggestion_id, f.label_id = label.assignment_id, label.id
+        f.class_id, f.confidence = label.class_id, label.confidence
 
 
 @computes("objects")
@@ -314,28 +400,99 @@ async def decide(
     new = next((c for c in classes_of(schema) if c.id == became), None)
     if (verdict == OTHER) != (new is not None):
         raise Problem(422, "invalid", "class_id: choose one of the classes of this project")
-    asked = select(FoundObject.task_id).where(
-        FoundObject.id.in_(ids), FoundObject.project_id == project.id
+    asked = (FoundObject.id.in_(ids), FoundObject.project_id == project.id)
+    if new:
+        kinds = set(await db.scalars(select(FoundObject.kind).where(*asked).distinct()))
+        if kinds - {*new.kinds}:
+            raise Problem(422, "invalid", f"{new.name} is not marked in this way in this project")
+    tasks = (await db.scalars(select(FoundObject.task_id).where(*asked).distinct())).all()
+    await work.lock_tasks(db, tasks)
+    # Asked after locking, so that it sees whoever took a picture a moment ago.
+    free = select(Task.id).where(
+        Task.id.in_(tasks), Task.state == TaskState.TODO, ~somebody_works_on_it()
     )
-    await work.lock_tasks(db, (await db.scalars(asked.distinct())).all())
-    rows = await db.scalars(
-        text("""
-            UPDATE found_objects f SET
-                verdict = :verdict, became = :became, data = l.data,
-                decided_by = :decided_by, decided_at = :decided_at
-            FROM annotations l
-            WHERE f.id = ANY(:ids) AND f.project_id = :project_id
-                AND l.assignment_id = f.suggestion_id AND l.id = f.label_id
-            RETURNING f.id
-        """),
-        {
-            "ids": list(ids),
-            "project_id": project.id,
-            "verdict": verdict,
-            "became": became,
-            "decided_by": user_id if verdict else None,
-            "decided_at": datetime.now(UTC) if verdict else None,
-        },
-    )
-    done = {*rows}
-    return [i for i in ids if i not in done]
+    done = (
+        await db.execute(
+            text("""
+                UPDATE found_objects f SET
+                    verdict = :verdict, became = :became, data = l.data,
+                    decided_by = :decided_by, decided_at = :decided_at
+                FROM annotations l
+                WHERE f.id = ANY(:ids) AND f.project_id = :project_id AND f.task_id = ANY(:tasks)
+                    AND l.assignment_id = f.suggestion_id AND l.id = f.label_id
+                RETURNING f.id, f.task_id, f.suggestion_id
+            """),
+            {
+                "ids": list(ids),
+                "project_id": project.id,
+                "tasks": list(await db.scalars(free)),
+                "verdict": verdict,
+                "became": became,
+                "decided_by": user_id if verdict else None,
+                "decided_at": datetime.now(UTC) if verdict else None,
+            },
+        )
+    ).all()
+    kept = [row.id for row in done]
+    await _apply(db, project, kept, {row.task_id: row.suggestion_id for row in done})
+    return [*{*ids} - {*kept}]
+
+
+async def _apply(
+    db: AsyncSession,
+    project: Project,
+    ids: Collection[uuid.UUID],
+    said: Mapping[uuid.UUID, uuid.UUID],
+) -> None:
+    """Bring what was decided about objects into what people start from in their pictures.
+
+    Args:
+        db: The caller has locked the tasks and commits.
+        project: Their project.
+        ids: The objects.
+        said: What a model suggested last, for each of their tasks.
+    """
+    is_checked = (Assignment.stage == Stage.SUGGEST, Assignment.origin == work.CHECKED)
+    there = select(Assignment.task_id).where(Assignment.task_id.in_(said), *is_checked)
+    missing = said.keys() - {*await db.scalars(there)}
+    if missing:
+        shared = {"project_id": project.id, "stage": Stage.SUGGEST, "origin": work.CHECKED}
+        shared |= {"state": AssignmentState.SUBMITTED, "version": 1}
+        now = datetime.now(UTC)
+        new = [
+            shared | {"id": new_id(), "task_id": t, "based_on": said[t], "submitted_at": now}
+            for t in missing
+        ]
+        await db.execute(insert(Assignment), new)
+        await work.copy_labels(db, [a["id"] for a in new])
+    values = {"ids": list(ids), "checked": work.CHECKED}
+    for statement in (
+        """
+        DELETE FROM annotations l USING found_objects f, assignments c
+        WHERE f.id = ANY(:ids) AND c.task_id = f.task_id AND c.stage = 'suggest'
+            AND c.origin = :checked AND l.assignment_id = c.id AND l.id = f.label_id
+        """,
+        # Attributes belong to a class, so an object of another class has none yet.
+        """
+        INSERT INTO annotations (
+            assignment_id, id, project_id, task_id, class_id, kind, data, attributes, source,
+            confidence, edited, created_at
+        )
+        SELECT c.id, f.label_id, f.project_id, f.task_id, coalesce(f.became, f.class_id), f.kind,
+            f.data, CASE WHEN f.became IS NULL THEN coalesce(l.attributes, '{}') ELSE '{}' END,
+            'model', f.confidence, f.verdict IS NOT NULL, coalesce(l.created_at, now())
+        FROM found_objects f
+        JOIN assignments c ON c.task_id = f.task_id AND c.stage = 'suggest' AND c.origin = :checked
+        LEFT JOIN annotations l ON l.assignment_id = f.suggestion_id AND l.id = f.label_id
+        WHERE f.id = ANY(:ids) AND f.verdict IS DISTINCT FROM 'wrong'
+        """,
+        # Where everything was taken back, people start from what the model said again.
+        """
+        DELETE FROM assignments c USING found_objects f
+        WHERE f.id = ANY(:ids) AND c.task_id = f.task_id AND c.stage = 'suggest'
+            AND c.origin = :checked AND NOT EXISTS (
+                SELECT FROM found_objects d WHERE d.task_id = f.task_id AND d.verdict IS NOT NULL
+            )
+        """,
+    ):
+        await db.execute(text(statement), values)

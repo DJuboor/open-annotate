@@ -578,7 +578,7 @@ async def _suggested_by(
     if not open_ids:
         return None
     base: Assignment | None = assignment  # a review starts from work that started from them
-    while base and base.stage != Stage.SUGGEST:
+    while base and (base.stage != Stage.SUGGEST or base.origin == work.CHECKED):
         base = await db.get(Assignment, base.based_on) if base.based_on else None
     if base is None:
         return None
@@ -667,7 +667,7 @@ async def _workspace(
         some = [s for s in others if s.is_final or s.stage != Stage.SUGGEST] or others
         of = next((s for s in some if s.assignment_id == kept), some[-1] if some else None)
         annotations = of.annotations if of else []
-        is_suggestion = of is not None and of.stage == Stage.SUGGEST
+        is_suggestion = of is not None and of.stage == Stage.SUGGEST and of.origin != work.CHECKED
         suggested_by = suggestions.name_of(of.origin) if of and is_suggestion else None
         shown = of.assignment_id if of and not of.is_final and task.gold is None else None
     returned = select(Submission.comment).where(

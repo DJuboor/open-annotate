@@ -173,7 +173,7 @@ export function Wall({
   };
   const open = () => current && go(`/tasks/${current.task_id}`);
   const others = classes.filter(
-    (c) => c.id !== about.id && (!current || (c.kinds as string[]).includes(current.kind)),
+    (c) => c.id !== about.id && selection.every((i) => c.kinds?.includes(shown[i]!.kind)),
   );
 
   const move = (step: number, extend: boolean) => {

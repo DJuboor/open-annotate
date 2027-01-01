@@ -340,6 +340,11 @@ The least sure come first, and objects of about the same size together. One in f
 instead, without a sign on it. Several people can check one class at the same time: nobody gets what
 somebody else has on the screen.
 
+Whoever opens one of the pictures next starts from what was decided: wrong objects are gone, right
+ones are confirmed, changed ones have their new class, and the rest are still suggestions. What the
+model said is kept beside it. When a model looks at the pictures again, what people decided stays,
+and nobody is asked about the same object twice. A picture that somebody has open is left alone.
+
 ## First pass: let a model finish what it is sure of
 
 A model says how sure it is of each answer. The first pass checks that against people: a sample is

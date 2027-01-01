@@ -115,6 +115,19 @@ async def outdate(project_id: uuid.UUID, kind: str) -> None:
         await db.commit()
 
 
+async def compute_again(project_id: uuid.UUID, kind: str) -> None:
+    """Have the reports of a kind computed again in any case, where somebody asked for one before.
+
+    This is for those that keep up with something, and do not only say how it is.
+    """
+    async with session() as db:
+        query = select(Report).where(Report.project_id == project_id, Report.kind == kind)
+        for report in (await db.scalars(query)).all():
+            about = {"org_id": report.org_id, "project_id": project_id}
+            enqueue(db, "report", {"report_id": str(report.id)}, **about)
+        await db.commit()
+
+
 async def outdate_all(db: AsyncSession, project_ids: Collection[uuid.UUID]) -> None:
     """Have every report of some projects computed again, once the caller commits."""
     await db.execute(

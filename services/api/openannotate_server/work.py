@@ -93,6 +93,9 @@ _DISAGREE = 0.5
 BY_AREA = "Labeled by area"
 # What the history says when a task got what everybody's answers together say, see combining.py.
 BY_EVERYBODY = "From everybody's answers"
+# The origin of a model's suggestions after people decided about some of its objects one by one,
+# see objects.py. What the model said itself stays beside them, as it was.
+CHECKED = "Checked object by object"
 # What the history says when a manager opened a task again without saying what needs to change.
 REOPENED = "Reopened"
 
@@ -221,7 +224,7 @@ async def _newest(
 async def _suggestions(
     db: AsyncSession, task_ids: Collection[uuid.UUID], *, for_review: bool = False
 ) -> dict[uuid.UUID, uuid.UUID]:
-    """Return the newest suggestions for each task that has some."""
+    """Return the newest suggestions for each task that has some, or those that people checked."""
     if not task_ids:
         return {}
     # The project's own model answered everything to be measured. What people see of it comes from
@@ -230,7 +233,7 @@ async def _suggestions(
     return await _newest(
         db,
         task_ids,
-        Assignment.id,
+        tuple_(Assignment.origin.is_not_distinct_from(CHECKED), Assignment.id),
         Assignment.stage == Stage.SUGGEST,
         or_(for_review, func.coalesce(~is_run, true())),
     )
@@ -640,8 +643,15 @@ async def _materialize(db: AsyncSession, assignment: Assignment) -> None:
     """Copy the labels this work starts from, keeping their ids, before it changes them."""
     if assignment.version > 0 or assignment.based_on is None:
         return
-    source = select(literal(assignment.id), *_COPY).where(
-        Annotation.assignment_id == assignment.based_on
+    await copy_labels(db, [assignment.id])
+
+
+async def copy_labels(db: AsyncSession, assignment_ids: Collection[uuid.UUID]) -> None:
+    """Give assignments a copy of the labels they are based on, which keep their ids."""
+    source = (
+        select(Assignment.id, *_COPY)
+        .join(Annotation, Annotation.assignment_id == Assignment.based_on)
+        .where(Assignment.id.in_(assignment_ids))
     )
     await db.execute(
         insert(Annotation).from_select(["assignment_id", *(c.name for c in _COPY)], source)
