@@ -1313,6 +1313,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets/{dataset_id}/patients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Patients
+         * @description Find the scans of each patient, and show each of them beside the others in the editor.
+         *
+         *     This happens by itself when scans are added. Afterwards their metadata has series_name, such as
+         *     FLAIR or CT, and days_since_first_scan. What people wrote there or beside an item stays.
+         */
+        post: operations["link_patients"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets/{dataset_id}/duplicates": {
         parameters: {
             query?: never;
@@ -1824,6 +1847,30 @@ export interface paths {
          *     one video. Then it also says what to keep together, if that helps.
          */
         post: operations["check_splits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/exports/readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Readers
+         * @description Say how far readers agree on the sizes of what they marked in medical images.
+         *
+         *     For every class that at least two people measured in three or more places: the intraclass
+         *     correlation, and for each two readers the limits of agreement after Bland and Altman. It looks
+         *     at the first thousand tasks; the file agreement.csv of the export is about all of them.
+         */
+        post: operations["compare_readers"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4885,6 +4932,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/beside": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Link Beside
+         * @description Say which place in a scan beside the item is the same as in the item.
+         *
+         *     For scans whose files do not agree on it. Everybody who opens the item sees both at the same
+         *     place from then on, and exports put them on the same voxels.
+         */
+        put: operations["link_beside"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/submit": {
         parameters: {
             query?: never;
@@ -6126,6 +6196,15 @@ export interface components {
              * @description Beside a medical image: the key of another one in the same dataset
              */
             key?: string | null;
+            /**
+             * Shift
+             * @description Beside a medical image: how many millimeters further left, back and up the same place is in the other one, where the files do not agree on it. People say so in the editor, by going to the same place in both
+             */
+            shift?: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /**
          * BesideView
@@ -6162,6 +6241,21 @@ export interface components {
             at_ms?: number;
             /** Error */
             error?: string | null;
+            /**
+             * Placed
+             * @description Medical images: the same millimeters are the same place in both. Otherwise people say which slices match
+             * @default false
+             */
+            placed?: boolean;
+            /**
+             * Shift
+             * @description What they said, see items.BesideIn
+             */
+            shift?: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /**
          * Beyond
@@ -14839,6 +14933,90 @@ export interface components {
             classes?: components["schemas"]["ListedClass"][];
         };
         /**
+         * ReaderPair
+         * @description How two readers differ: the first one minus the second one, after Bland and Altman.
+         */
+        ReaderPair: {
+            /** First */
+            first: string;
+            /** Second */
+            second: string;
+            /**
+             * Points
+             * @description The mean of both, and the difference
+             */
+            points: [
+                number,
+                number
+            ][];
+            /**
+             * Bias
+             * @description The mean difference
+             */
+            bias: number;
+            /**
+             * Low
+             * @description 95 of 100 differences are expected between low and high
+             */
+            low: number;
+            /** High */
+            high: number;
+        };
+        /**
+         * ReadersAgree
+         * @description How far readers agree on one measure of a class.
+         */
+        ReadersAgree: {
+            /** Class Id */
+            class_id: string;
+            /**
+             * Measure
+             * @description length_mm, width_mm, area_mm2 or volume_ml
+             */
+            measure: string;
+            /** Unit */
+            unit: string;
+            /**
+             * Things
+             * @description What at least two readers measured
+             */
+            things: number;
+            /** Readers */
+            readers: number;
+            /**
+             * Correlation
+             * @description The intraclass correlation of single readings, absolute agreement: 1 is the best. Nothing when all things are equally large
+             */
+            correlation: number | null;
+            /**
+             * Low
+             * @description 95 of 100 samples of these things fall above it
+             */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /**
+             * Same Readers
+             * @description Every reader measured everything, so that this is ICC(2,1), else ICC(1,1)
+             */
+            same_readers: boolean;
+            /** Pairs */
+            pairs: components["schemas"]["ReaderPair"][];
+        };
+        /**
+         * ReadersReport
+         * @description How far readers agree on sizes, from the first tasks of a project.
+         */
+        ReadersReport: {
+            /**
+             * Checked
+             * @description Items that the numbers are about
+             */
+            checked: number;
+            /** Measures */
+            measures: components["schemas"]["ReadersAgree"][];
+        };
+        /**
          * RecoveryCodes
          * @description Single-use codes for when the authenticator is lost. Shown only once.
          */
@@ -15331,6 +15509,26 @@ export interface components {
              * @description Whether everybody together says the same
              */
             agrees: boolean;
+        };
+        /**
+         * SamePlaceIn
+         * @description Where the same place is in a scan beside the item.
+         */
+        SamePlaceIn: {
+            /**
+             * Name
+             * @description The name of the scan beside the item
+             */
+            name: string;
+            /**
+             * Shift
+             * @description How many millimeters further left, back and up it is there. Nothing forgets it
+             */
+            shift: [
+                number,
+                number,
+                number
+            ] | null;
         };
         /**
          * SamlConfig
@@ -21911,6 +22109,46 @@ export interface operations {
             };
         };
     };
+    link_patients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     find_duplicates: {
         parameters: {
             query?: {
@@ -23036,6 +23274,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Fairness"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    compare_readers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportTry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadersReport"];
                 };
             };
             /** @description Something in the request is not valid */
@@ -30328,6 +30610,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Saved"];
                 };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    link_beside: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamePlaceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Something in the request is not valid */
             422: {

@@ -10,7 +10,7 @@ at matrix * (x - 0.5, y - 0.5, s): the first pixel of a label reaches from 0 to 
 """
 
 import base64
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -48,6 +48,7 @@ class DicomOrigin(BaseModel):
     slices: list[tuple[int, int | None]]  # the file of each slice, and its frame from 1 on
     orientation: list[float] | None = None
     positions: list[list[float]] = []
+    day: int | None = None  # says only how many days lie between scans, see media/dicom.py
 
 
 class Origin(BaseModel):
@@ -105,6 +106,25 @@ class Origin(BaseModel):
         found = np.eye(4)
         found[:3] = np.reshape(self.matrix, (3, 4))
         return found
+
+    def lead_to(self, other: "Origin", shift: Sequence[float] = (0, 0, 0)) -> Matrix:
+        """Return the 4 x 4 matrix from (column, row, slice) here to those of another scan.
+
+        Args:
+            other: The other scan.
+            shift: How many millimeters further the same place is in the other one, where the
+                files do not agree on it. A scan without a matrix counts from its first pixel.
+        """
+        here = self._grid.copy()
+        here[:3, 3] += shift
+        return np.linalg.solve(other._grid, here)
+
+    @property
+    def _grid(self) -> Matrix:
+        if self.matrix:
+            return self.to_patient
+        across, down, *step = self.spacing or [1.0, 1.0]
+        return np.diag([across, down, *(step or [1.0]), 1.0])
 
     def as_slices(self, voxels: NDArray) -> NDArray:
         """Return voxels in the order of the file as [slice, row, column], without copying them."""

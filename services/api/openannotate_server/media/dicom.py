@@ -15,10 +15,18 @@ That is more than the Basic Profile of DICOM PS3.15 removes, with one exception:
 results find their way back to the originals. In place of the number of the patient there is a code,
 the same for all scans of a patient in this installation, that nobody can turn back.
 
+Two numbers are worked out from what is taken out, and are all that stays of it:
+
+    - the factor that turns the values of a PET into SUV by body weight. The weight, the dose and
+      the times it is made of are gone
+    - the day, counted from a secret one that is another for each patient. So it says how many days
+      lie between two scans of a patient, and never when they were
+
 Messages about a file never quote it, because pydicom repeats the values it stumbles over.
 """
 
 import contextlib
+import datetime
 import hashlib
 import io
 import logging
@@ -58,6 +66,8 @@ _OTHER_KINDS = {"SEG", "RTSTRUCT", "RTPLAN", "RTDOSE", "RTRECORD", "PR", "SR", "
     *("FID", "DOC", "ECG", "AU", "RWV", "SMR"),
 }
 _MOVING = {"US", "IVUS", "XA", "RF", "ES", "XC", "GM", "IOL", "OPM"}
+_SLIDE = "1.2.840.10008.5.1.4.1.1.77.1.6"  # a whole slide under a microscope, in tiles
+_PHOTOGRAPHED = "1.2.840.10008.5.1.4.1.1.7"  # what somebody took from a screen or a film
 _NEAR = 0.01  # millimeters; positions closer than this are the same
 
 
@@ -131,6 +141,10 @@ _KEPT_OF_STUDY = {
     *("ConversionType", "PresentationIntentType", "FrameType", "PixelPresentation"),
     *("VolumetricProperties", "VolumeBasedCalculationTechnique", "ComplexImageComponent"),
     "AcquisitionContrast",
+}
+# With the factor for SUV, these would tell how heavy the patient is.
+_DOSES = {
+    *("RadionuclideTotalDose", "RadiopharmaceuticalVolume", "RadiopharmaceuticalSpecificActivity"),
 }
 _KEPT_TEXTS = {
     *("Manufacturer", "ManufacturerModelName", "ConvolutionKernel", "RescaleType"),
@@ -233,6 +247,11 @@ def _clean(ds: FileDataset, who: Identity) -> FileDataset:
     for name in _EMPTY:
         setattr(kept, name, "")
     kept.PatientID = who.patient or ""
+    if factor := suv_factor(ds):
+        kept.RealWorldValueMappingSequence = [_as_suv(ds, factor)]
+    if (day := day_of(ds)) is not None:
+        kept.LongitudinalTemporalOffsetFromEvent = float(day)
+        kept.LongitudinalTemporalEventType = "OTHER"
     kept.PatientIdentityRemoved = "YES"
     kept.DeidentificationMethod = _METHOD
     return kept
@@ -242,9 +261,9 @@ def _kept(ds: Dataset, who: Identity) -> Dataset:
     found = Dataset()
     for element in ds:
         tag = element.tag
-        if tag.is_private or tag.group not in _KEPT_GROUPS or element.is_empty:
-            continue
         name = element.keyword
+        if tag.is_private or tag.group not in _KEPT_GROUPS or element.is_empty or name in _DOSES:
+            continue
         if name in _KEPT_TEXTS:
             values = [who.without(str(v)) for v in _values(element.value)]
             if any(values):
@@ -265,6 +284,124 @@ def _kept(ds: Dataset, who: Identity) -> Dataset:
 def _is_said(code: str, who: Identity) -> bool:
     """Return whether a field for codes holds something else, which some programs do."""
     return who.is_in(code) or not re.fullmatch(r"[\w \\.+-]{0,16}", code)
+
+
+def day_of(ds: Dataset) -> int | None:
+    """Return the day of a scan, counted from a secret one that is another for each patient."""
+    if is_clean(ds):
+        said = _number(ds.get("LongitudinalTemporalOffsetFromEvent"))
+        return None if said is None else int(said)
+    patient = str(ds.get("PatientID") or "") or str(ds.get("PatientName") or "")
+    taken = _time_of(ds, "AcquisitionDate") or _time_of(ds, "SeriesDate")
+    taken = taken or _time_of(ds, "StudyDate")
+    if not patient or not taken:
+        return None
+    return taken.toordinal() - int(sign("first day", patient)[:8], 16) % 1_000_000
+
+
+# --- Values of PET ------------------------------------------------------------------------
+
+
+def suv_factor(ds: Dataset) -> float | None:
+    """Return what the values of a PET are multiplied with to become SUV by body weight.
+
+    This is the method of the Quantitative Imaging Biomarkers Alliance: the value over the dose per
+    gram of the patient, both at the time of the scan. Without the weight, the dose or the times,
+    and for pictures that were not corrected for what the body absorbs, there is none.
+    """
+    if ds.get("Modality") != "PT":
+        return None
+    if said := ds.get("RealWorldValueMappingSequence"):
+        slope = _number(said[0].get("RealWorldValueSlope"))
+        unit = (said[0].get("MeasurementUnitsCodeSequence") or [Dataset()])[0]
+        if slope and unit.get("CodeValue") == _SUV_CODE:
+            return slope / (_number(ds.get("RescaleSlope")) or 1.0)
+    units = str(ds.get("Units") or "").upper()
+    if units == "GML":
+        return 1.0 if str(ds.get("SUVType") or "BW").upper() == "BW" else None
+    if units == "CNTS" and (philips := ds.get((0x7053, 0x1000))):
+        return _number(philips.value) or None
+    corrected = {str(v).upper() for v in _values(ds.get("CorrectedImage") or [])}
+    weight = _number(ds.get("PatientWeight"))
+    if units != "BQML" or not weight or not {"ATTN", "DECY"} <= corrected:
+        return None
+    given = (ds.get("RadiopharmaceuticalInformationSequence") or [Dataset()])[0]
+    dose = _number(given.get("RadionuclideTotalDose"))
+    half_life = _number(given.get("RadionuclideHalfLife"))
+    if not dose or not half_life:
+        return None
+    if str(ds.get("DecayCorrection")) == "ADMIN":
+        return weight * 1000 / dose
+    started, injected = _start_of_scan(ds, half_life), _injected(ds, given)
+    if ds.get("DecayCorrection") != "START" or not started or not injected:
+        return None
+    waited = (started - injected).total_seconds()
+    if not 0 <= waited <= 20 * half_life:
+        return None
+    return weight * 1000 / (dose * 2 ** (-waited / half_life))
+
+
+_SUV_CODE = "{SUVbw}g/ml"
+
+
+def _as_suv(ds: Dataset, factor: float) -> Dataset:
+    """Return the factor in the way of DICOM: how stored numbers become values of the real world."""
+    unit = Dataset()
+    unit.CodeValue, unit.CodingSchemeDesignator = _SUV_CODE, "UCUM"
+    unit.CodeMeaning = "Standardized Uptake Value body weight"
+    found = Dataset()
+    found.LUTExplanation, found.LUTLabel = "SUV by body weight", "SUVbw"
+    found.MeasurementUnitsCodeSequence = [unit]
+    ends = values_of(ds, None)
+    kind = "SS" if ends.low < 0 else "US"
+    found.add_new("RealWorldValueFirstValueMapped", kind, int(ends.low))
+    found.add_new("RealWorldValueLastValueMapped", kind, int(ends.high))
+    found.RealWorldValueSlope = ends.slope * factor
+    found.RealWorldValueIntercept = ends.intercept * factor
+    return found
+
+
+def _time_of(ds: Dataset, date: str, time: str | None = None) -> datetime.datetime | None:
+    """Return a moment from the tags with its date and its time."""
+    day = str(ds.get(date) or "")[:8]
+    clock = re.sub(r"\D", "", str(ds.get(time) or "").split(".")[0])[:6] if time else "000000"
+    try:
+        return datetime.datetime.strptime(day + clock.ljust(6, "0"), "%Y%m%d%H%M%S")
+    except ValueError:
+        return None
+
+
+def _start_of_scan(ds: Dataset, half_life: float) -> datetime.datetime | None:
+    """Return the moment that the decay of a PET was corrected to, when that is its start."""
+    taken = _time_of(ds, "AcquisitionDate", "AcquisitionTime")
+    series = _time_of(ds, "SeriesDate", "SeriesTime")
+    if not taken or (series and series <= taken):
+        return series
+    # The series was made later, from another one. Scanners of Siemens count from its start to the
+    # moment in each picture at which as much decayed before as after it.
+    since, lasts = _number(ds.get("FrameReferenceTime")), _number(ds.get("ActualFrameDuration"))
+    if since is None or not lasts:
+        return None
+    decays = math.log(2) / half_life * lasts / 1000
+    middle = math.log(decays / (1 - math.exp(-decays))) / (math.log(2) / half_life)
+    return taken + datetime.timedelta(seconds=middle - since / 1000)
+
+
+def _injected(ds: Dataset, given: Dataset) -> datetime.datetime | None:
+    """Return when the patient got the tracer. Older files have only the time of that day."""
+    whole = str(given.get("RadiopharmaceuticalStartDateTime") or "")
+    if len(whole) >= 12:
+        moment = Dataset()
+        moment.StudyDate, moment.StudyTime = whole[:8], whole[8:14]
+        return _time_of(moment, "StudyDate", "StudyTime")
+    day = Dataset()
+    day.SeriesDate = ds.get("SeriesDate") or ds.get("AcquisitionDate") or ds.get("StudyDate")
+    day.SeriesTime = given.get("RadiopharmaceuticalStartTime")
+    at = _time_of(day, "SeriesDate", "SeriesTime") if day.SeriesTime else None
+    scanned = _time_of(ds, "SeriesDate", "SeriesTime")
+    if at and scanned and at > scanned:  # before midnight
+        at -= datetime.timedelta(days=1)
+    return at
 
 
 def syntax_of(ds: Dataset) -> uid.UID:
@@ -369,7 +506,22 @@ def groups_of(ds: Dataset, frame: int | None) -> tuple[Dataset | None, Dataset |
 
 def has_pictures(ds: Dataset) -> bool:
     """Return whether a file has pictures of a patient, and not marks, reports or plans."""
-    return bool(ds.get("Rows") and ds.get("Columns")) and ds.get("Modality") not in _OTHER_KINDS
+    has_some = bool(ds.get("Rows") and ds.get("Columns"))
+    return has_some and ds.get("Modality") not in _OTHER_KINDS and not _is_slide(ds)
+
+
+def _is_slide(ds: Dataset) -> bool:
+    return str(ds.get("SOPClassUID") or "") == _SLIDE
+
+
+def why_without(ds: Dataset) -> str:
+    """Say why a file has no picture to open."""
+    if _is_slide(ds):
+        return f"This is a whole slide in DICOM. {_SLIDES_AS}"
+    return f"This file holds no picture ({ds.get('Modality') or 'DICOM'})"
+
+
+_SLIDES_AS = "Add the slide as SVS, NDPI or a TIFF in tiles, which open at any size"
 
 
 def pictures_in(ds: Dataset, file: int) -> list[Picture]:
@@ -769,9 +921,24 @@ def about(ds: Dataset, who: Identity) -> dict[str, Any]:
 
 def warnings_of(ds: Dataset) -> list[str]:
     """Return what people should know about a file before they open it."""
-    if str(ds.get("BurnedInAnnotation") or "").upper() == "YES":
+    said = str(ds.get("BurnedInAnnotation") or "").upper()
+    if said == "YES":
         return ["The file says that patient data is written into the picture"]
-    return []
+    return [LOOK_FOR_NAMES] if may_show_names(ds) else []
+
+
+LOOK_FOR_NAMES = "Look for names in the picture. The file does not say that there are none"
+
+
+def may_show_names(ds: Dataset) -> bool:
+    """Return whether a name could be written into the picture, and the file does not say.
+
+    Ultrasound machines write it at the top, and pictures taken from a screen show what was there.
+    """
+    if str(ds.get("BurnedInAnnotation") or "").upper() in ("YES", "NO"):
+        return False
+    is_photographed = str(ds.get("SOPClassUID") or "").startswith(_PHOTOGRAPHED)
+    return is_photographed or ds.get("Modality") in ("US", "IVUS", "ES", "XC", "OT", "SC")
 
 
 def left_out(kinds: Counter[str]) -> Iterator[str]:
@@ -785,5 +952,8 @@ def left_out(kinds: Counter[str]) -> Iterator[str]:
                 if kind == "SEG"
                 else f"{files} with outlines (RTSTRUCT) were left out"
             )
+        elif kind == "SM":
+            them = "a whole slide" if n == 1 else "whole slides"
+            yield f"{files} with {them} in DICOM (SM) were left out. {_SLIDES_AS}"
         else:
             yield f"{files} without a picture were left out ({kind or 'DICOMDIR'})"

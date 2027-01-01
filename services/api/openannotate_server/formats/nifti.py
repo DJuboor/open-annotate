@@ -9,7 +9,8 @@ import csv
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
-from functools import partial
+from functools import cached_property, partial
+from itertools import chain
 from pathlib import PurePosixPath
 from typing import IO, Any, cast
 
@@ -79,7 +80,7 @@ class _Writer:
         self._cases = archive.open("cases.csv")
         self._cases.write(csv_row(["case", "item", "split", "overlaps"]))
         self._splits: dict[str, list[str]] = defaultdict(list)
-        self._channels: set[str] = set()
+        self._series: list[tuple[str, Sequence[str]]] = []  # of each case, and those beside it
 
     def add(self, record: Record) -> None:
         item = record.item
@@ -109,7 +110,8 @@ class _Writer:
         self._cases.write(csv_row([case, item.key, record.split or "", str(overlap).lower()]))
         self._splits[record.split or ""].append(case)
         kind = str(item.metadata.get("scan") or "")
-        self._channels.add(_CHANNELS.get(kind, kind or "Scan"))
+        name = item.series_name or _CHANNELS.get(kind, kind or "Scan")
+        self._series.append((name, item.others))
 
     def _drawn(self, origin: Origin, labels: Sequence[ExportLabel]) -> tuple[NDArray[Any], bool]:
         """Return the number of the class at every voxel, and whether some have several."""
@@ -135,12 +137,45 @@ class _Writer:
             name = re.sub(r"[\s/\\:]+", "_", self._names[class_id])
             self._archive.write(f"classes/{case}/{name}.nii.gz", write(origin, voxels))
 
+    @cached_property
+    def _channels(self) -> list[str]:
+        """The series that all cases have, as nnU-Net needs the same ones in each."""
+        if not self._series:
+            return ["Scan"]
+        shared = set.intersection(*({name, *others} for name, others in self._series))
+        labeled = {name for name, _ in self._series}
+        if labeled <= shared:
+            return [name for name in dict.fromkeys(chain(*self._in_order())) if name in shared]
+        return [" or ".join(sorted(labeled))]
+
+    def _in_order(self) -> Iterator[Sequence[str]]:
+        name, others = self._series[0]
+        yield [name]
+        yield others
+
+    def number_of(self, series: str | None, *, is_own: bool) -> int | None:
+        """Return the channel of a series, or None when not every case has it. See Format."""
+        if series in self._channels:
+            return self._channels.index(series)
+        return 0 if is_own else None
+
+    def _tell_left_out(self) -> None:
+        there = {name for own, others in self._series for name in (own, *others)}
+        if len(self._channels) == 1 and self._channels[0] not in there:
+            there -= {own for own, _ in self._series}
+        for name in sorted(there - set(self._channels)):
+            for own, others in self._series:
+                if name not in (own, *others):
+                    self._archive.warn(
+                        f"Left out the series {name}, as {{n scans}} have none beside them"
+                    )
+
     def finish(self) -> None:
+        self._tell_left_out()
         trained = [c for split, cases in self._splits.items() if split != _TEST for c in cases]
-        channels = " or ".join(sorted(self._channels)) or "Scan"
         about = {
             "name": self._info.project,
-            "channel_names": {"0": channels},
+            "channel_names": {str(n): name for n, name in enumerate(self._channels)},
             "labels": {"background": 0} | {self._names[c]: n for c, n in self._numbers.items()},
             "numTraining": len(trained),
             "file_ending": ".nii.gz",
@@ -298,6 +333,7 @@ register(
         kinds=AREAS,
         writer=_Writer,
         reader=_read,
+        joins_series=True,
         media_path=lambda r: f"{_folder('images', r)}/{case_of(r)}_0000.nii.gz",
         how_to_load=(
             "The folders are those of nnU-Net: labelsTr/ has a file for each scan, labelsTs/\n"
@@ -305,6 +341,10 @@ register(
             "dataset.json explains, or 0. The files have the shape, the order and the place of\n"
             "the scan, so they fit on it in every program. cases.csv says which file belongs to\n"
             "which item.\n\n"
+            "With the files of the scans, imagesTr/ has all series of a patient that every case\n"
+            "has: _0000 is the first channel in dataset.json, _0001 the second. All of them are\n"
+            "on the voxels of the one that was labeled, so the values of the others were mixed\n"
+            "from their neighbors.\n\n"
             "Where classes overlap, the one that was labeled last is on top. classes/ then has a\n"
             "file for each class as well, in which nothing is hidden. Several objects of one\n"
             "class are one area here; DICOM SEG and OpenAnnotate JSON Lines keep them apart.\n\n"

@@ -193,6 +193,12 @@ class BesideIn(In):
     key: str | None = Field(
         None, description="Beside a medical image: the key of another one in the same dataset"
     )
+    shift: tuple[float, float, float] | None = Field(
+        None,
+        description="Beside a medical image: how many millimeters further left, back and up the "
+        "same place is in the other one, where the files do not agree on it. People say so in the "
+        "editor, by going to the same place in both",
+    )
 
     @model_validator(mode="after")
     def _one_source(self) -> Self:

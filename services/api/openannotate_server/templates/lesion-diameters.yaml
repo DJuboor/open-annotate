@@ -1,0 +1,36 @@
+id: lesion-diameters
+name: Diameters of lesions
+description: >-
+  The longest diameter of each lesion and the widest one across it, as four points on one slice.
+  Their lengths are shown while you draw. Export them as a table with everybody's measurements, and
+  see how far readers agree.
+modality: volume
+label_schema:
+  classes:
+    - id: lesion
+      name: Lesion
+      color: "#CC79A7"
+      kinds: [keypoints]
+      description: >-
+        On the slice where it is largest. Click both ends of the longest diameter, then both ends
+        of the widest one across it.
+      skeleton: &diameters
+        points:
+          - {id: long_start, name: Start of the longest diameter, color: "#CC79A7", x: 0.1, y: 0.65}
+          - {id: long_end, name: End of the longest diameter, color: "#CC79A7", x: 0.9, y: 0.35}
+          - {id: across_start, name: Start of the one across it, color: "#56B4E9", x: 0.38, y: 0.2}
+          - {id: across_end, name: End of the one across it, color: "#56B4E9", x: 0.62, y: 0.8}
+        edges:
+          - [long_start, long_end]
+          - [across_start, across_end]
+    - id: lymph_node
+      name: Lymph node
+      color: "#E69F00"
+      kinds: [keypoints]
+      description: Guidelines for lymph nodes go by the shorter diameter, so take care with that one.
+      skeleton: *diameters
+    - id: outline
+      name: Outline of a lesion
+      color: "#009E73"
+      kinds: [mask]
+      description: Where its volume or the values inside matter too. Mark it on every slice.

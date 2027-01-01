@@ -15,8 +15,8 @@ import tempfile
 import uuid
 import zipfile
 from collections import Counter
-from collections.abc import AsyncIterator, Collection, Iterator, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import AsyncIterator, Callable, Collection, Iterator, Sequence
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from itertools import islice
 from pathlib import Path, PurePosixPath
@@ -39,6 +39,7 @@ from sqlalchemy import (
     literal,
     or_,
     select,
+    tuple_,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,7 +48,7 @@ from openannotate_server import net, scans
 from openannotate_server.conversations import content_with, talk_of, turns_of_all
 from openannotate_server.db import session
 from openannotate_server.events import emit
-from openannotate_server.formats import FORMATS
+from openannotate_server.formats import FORMATS, measurements
 from openannotate_server.formats.base import (
     Archive,
     ExportInfo,
@@ -63,9 +64,10 @@ from openannotate_server.formats.base import (
 from openannotate_server.formats.common import NOUNS, stem
 from openannotate_server.formats.names import slug
 from openannotate_server.labels import Kind, LabelSchema, Modality
+from openannotate_server.measuring import MEASURES, agreement
 from openannotate_server.media import files_in_bucket
 from openannotate_server.media.files import Source, Unreachable, Unreadable
-from openannotate_server.media.volumes import nifti_of_copy, png_of_copy
+from openannotate_server.media.volumes import nifti_of_copy, nifti_onto, png_of_copy
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -102,6 +104,7 @@ from openannotate_server.parts import (
     seed_for,
     sizes_of,
 )
+from openannotate_server.patients import SERIES_NAME, are_placed
 from openannotate_server.poses import Poses, poses_in
 from openannotate_server.queue import Permanent, Running, handler
 from openannotate_server.rows import sheets_of
@@ -256,6 +259,7 @@ async def _tasks(
         Item.view_key,
         Item.series,
         Item.origin_key,
+        Item.beside,
         group_of(options.keep_together).label("kept_with"),
     )
     for state in dict.fromkeys(options.states):
@@ -438,7 +442,9 @@ class _Build:
     label_count: int = 0  # those that are in the file, answers too
     answer_count: int = 0
     empty_count: int = 0  # items without a label
+    media_count: int = 0  # files to copy
     has_scans: bool = False
+    most_values: int | None = None  # of how many scans to look at the values, for a preview
 
     def __post_init__(self) -> None:
         schema = self.info.schema
@@ -493,6 +499,7 @@ class _Build:
         labels = {holder: self._chosen(made) for holder, made in read.items()}
         if self.options.all_labels:
             labels = {holder: self._of_known_classes(made) for holder, made in labels.items()}
+        others = await _others(db, tasks) if self.format.joins_series else {}
         talks = await turns_of_all(db, {a.id for a in wanted}) if self.info.talk else {}
         said = {a: content_with(None, turns)["turns"] for a, turns in talks.items()}
         files = await _files_of(tasks) if self.format.needs_file else {}
@@ -532,7 +539,8 @@ class _Build:
                 times = await times_in(task.view_key)
             origin = await origin_in(task.origin_key) if task.origin_key else None
             kept = self._of_known_classes(own_labels)
-            record = self._record(task, kept, everybody, poses, times, origin)
+            beside = others.get(task.item_id, [])
+            record = self._record(task, kept, everybody, poses, times, origin, beside)
             if task.item_id in files:
                 record = replace(record, item=replace(record.item, file=files[task.item_id]))
             if final and final.stage == Stage.SUGGEST and task.final_assignment_id:
@@ -549,6 +557,7 @@ class _Build:
         poses: Poses | None,
         times: Times | None,
         origin: Origin | None,
+        beside: list[dict[str, Any]],
     ) -> Record:
         modality, media_type = Modality(task.modality), task.media_type
         if modality not in self.format.modalities:
@@ -574,6 +583,9 @@ class _Build:
             series=task.series,
             times=times,
             origin=origin,
+            series_name=task.meta.get(SERIES_NAME),
+            others=[other["series"] for other in beside],
+            copy=self._copy_of(task),
         )
         self.has_scans |= modality is Modality.VOLUME
         is_drawn = modality != task.modality
@@ -611,8 +623,24 @@ class _Build:
                 "origin_key": task.origin_key,
                 "media_type": task.media_type,
             }
-        self.media.write(json.dumps(place).encode() + b"\n")
+        if self.format.joins_series:
+            place |= {"series": item.series_name, "is_own": True}
+            for other in beside:
+                self._will_copy(place | {"is_own": False, "onto": task.origin_key} | other)
+        self._will_copy(place)
         return replace(record, media_path=path)
+
+    def _will_copy(self, place: dict[str, Any]) -> None:
+        self.media.write(json.dumps(place).encode() + b"\n")
+        self.media_count += 1
+
+    def _copy_of(self, task: Row[Any]) -> Callable[[], bytes] | None:
+        """Return what loads the values of a scan, if the format wants to know them."""
+        if not self.format.needs_values or not task.view_key or self.most_values == 0:
+            return None
+        if self.most_values is not None:
+            self.most_values -= 1
+        return lambda: bytes(obstore.get(own().store, task.view_key).bytes())
 
     def write(self, records: Sequence[Record]) -> None:
         """Write items. This is slow work without waiting, so it runs in a thread."""
@@ -652,6 +680,42 @@ async def _files_of(tasks: Sequence[Row[Any]]) -> dict[uuid.UUID, bytes]:
     uploaded = [t for t in tasks if t.uri and t.uri.startswith(UPLOADS)]
     found = await asyncio.gather(*(read(t.uri) for t in uploaded))
     return {t.item_id: data for t, data in zip(uploaded, found, strict=True) if data}
+
+
+async def _others(
+    db: AsyncSession, tasks: Sequence[Row[Any]]
+) -> dict[uuid.UUID, list[dict[str, Any]]]:
+    """Return the scans beside each item whose place is known, to copy them onto its slices."""
+    given = {t.item_id: [b for b in t.beside or [] if b.get("key")] for t in tasks}
+    wanted = {(t.dataset_id, b["key"]) for t in tasks for b in given[t.item_id]}
+    if not wanted:
+        return {}
+    query = select(Item.dataset_id, Item.key, Item.view_key, Item.origin_key)
+    rows = await db.execute(
+        query.where(
+            tuple_(Item.dataset_id, Item.key).in_(list(wanted)),
+            Item.modality == Modality.VOLUME,
+            Item.view_key.is_not(None),
+            Item.origin_key.is_not(None),
+        )
+    )
+    there = {(r.dataset_id, r.key): r for r in rows}
+    found: dict[uuid.UUID, list[dict[str, Any]]] = {}
+    for task in tasks:
+        if not task.origin_key or not given[task.item_id]:
+            continue
+        here = await origin_in(task.origin_key)
+        for other in given[task.item_id]:
+            scan = there.get((task.dataset_id, other["key"]))
+            if scan is None:
+                continue
+            shift = other.get("shift")
+            if shift is None and not are_placed(here, await origin_in(scan.origin_key)):
+                continue
+            keys = {"view_key": scan.view_key, "origin_key": scan.origin_key}
+            about = {"series": other["name"], "shift": shift or [0, 0, 0]}
+            found.setdefault(task.item_id, []).append(about | keys)
+    return found
 
 
 _IN_PICTURES = (
@@ -796,6 +860,8 @@ async def _fetch_scan(
     Files in a bucket may name the patient. What is copied from there does not.
     """
     path, uri = place["path"], place["uri"]
+    if "onto" in place:
+        return await _fetch_onto(place)
     with tempfile.TemporaryDirectory(prefix="oa-export-", ignore_cleanup_errors=True) as name:
         folder = Path(name)
         try:
@@ -825,6 +891,18 @@ async def _fetch_scan(
         return file.open("rb")  # it can be read to its end after it is deleted
 
 
+async def _fetch_onto(place: dict[str, Any]) -> IO[bytes] | None:
+    """Return a scan on the voxels of the one that it lies beside, as .nii.gz."""
+    try:
+        onto, origin = await origin_in(place["onto"]), await origin_in(place["origin_key"])
+        copy = await obstore.get_async(own().store, place["view_key"])
+        content = bytes(await copy.bytes_async())
+    except (LookupError, FileNotFoundError, StorageError):
+        return None
+    lead = onto.lead_to(origin, place["shift"])
+    return io.BytesIO(await asyncio.to_thread(nifti_onto, content, lead, onto))
+
+
 def _add_file(archive: Archive, path: str, content: IO[bytes]) -> None:
     """Copy a file into an export, or the files that are in it.
 
@@ -846,13 +924,23 @@ def _add_file(archive: Archive, path: str, content: IO[bytes]) -> None:
         archive.copy(f"{path}0001.dcm" if is_folder else path, content)
 
 
-async def _copy_media(job: Running, build: _Build, total: int) -> None:
+def _channel(build: _Build, place: dict[str, Any]) -> str | None:
+    """Return where a file goes, now that all series of an export are known, or None for nowhere."""
+    if not build.format.joins_series:
+        return str(place["path"])
+    number = build.writer.number_of(place["series"], is_own=place["is_own"])  # type: ignore[attr-defined]
+    return None if number is None else place["path"].replace("_0000.nii", f"_{number:04}.nii")
+
+
+async def _copy_media(job: Running, build: _Build) -> None:
     """Copy the files of all items into the archive, a few at a time."""
+    total = build.media_count
     connections: dict[str, StorageConnection | None] = {}
     build.media.seek(0)
     done, missing = 0, []
     while lines := [line for _ in range(_DOWNLOADS) if (line := build.media.readline())]:
         places = [json.loads(line) for line in lines]
+        places = [p | {"path": path} for p in places if (path := _channel(build, p))]
         for place in places:
             if place["dataset_id"] not in connections:
                 connections[place["dataset_id"]] = await _connection(place["dataset_id"])
@@ -894,6 +982,7 @@ async def _connection(dataset_id: str) -> StorageConnection | None:
 # --- Looking before exporting --------------------------------------------------------------
 
 _PREVIEW_TASKS = 1000
+_PREVIEW_SCANS = 5  # whose values are read for it
 _EXAMPLE = 6000  # characters of a file that are shown
 _ROWS, _CELL = 21, 200  # of a workbook, with the names of the columns, and characters of a cell
 _READABLE = {".json", ".jsonl", ".txt", ".csv", ".tsv", ".xml", ".yaml", ".conll", ".iob"} | {
@@ -1058,11 +1147,8 @@ async def preview(
         build = _Build(
             project.id, chosen, options, info, archive, writer, media, Counter(), _Names()
         )
-        async for tasks in _tasks(db, project.id, options):
-            records = await build.read(db, tasks)
-            await asyncio.to_thread(build.write, records)
-            if build.splits.total() >= _PREVIEW_TASKS or build.label_count >= 4 * _LABELS:
-                break
+        build.most_values = _PREVIEW_SCANS
+        await _write_first(db, build)
         await asyncio.to_thread(build.finish)
         files, count = await asyncio.to_thread(_examples, path)
         size = path.stat().st_size * total / max(build.splits.total(), 1)
@@ -1086,6 +1172,80 @@ async def preview(
         media_bytes=media_bytes,
         media_is_here=media_is_here,
     )
+
+
+async def _write_first(db: AsyncSession, build: _Build) -> None:
+    """Write the first tasks of an export."""
+    async for tasks in _tasks(db, build.project_id, build.options):
+        records = await build.read(db, tasks)
+        await asyncio.to_thread(build.write, records)
+        if build.splits.total() >= _PREVIEW_TASKS or build.label_count >= 4 * _LABELS:
+            break
+
+
+class ReaderPair(Out):
+    """How two readers differ: the first one minus the second one, after Bland and Altman."""
+
+    first: str
+    second: str
+    points: list[tuple[float, float]] = Field(description="The mean of both, and the difference")
+    bias: float = Field(description="The mean difference")
+    low: float = Field(description="95 of 100 differences are expected between low and high")
+    high: float
+
+
+class ReadersAgree(Out):
+    """How far readers agree on one measure of a class."""
+
+    class_id: str
+    measure: str = Field(description="length_mm, width_mm, area_mm2 or volume_ml")
+    unit: str
+    things: int = Field(description="What at least two readers measured")
+    readers: int
+    correlation: float | None = Field(
+        description="The intraclass correlation of single readings, absolute agreement: 1 is the "
+        "best. Nothing when all things are equally large"
+    )
+    low: float | None = Field(description="95 of 100 samples of these things fall above it")
+    high: float | None
+    same_readers: bool = Field(
+        description="Every reader measured everything, so that this is ICC(2,1), else ICC(1,1)"
+    )
+    pairs: list[ReaderPair]
+
+
+class ReadersReport(Out):
+    """How far readers agree on sizes, from the first tasks of a project."""
+
+    checked: int = Field(description="Items that the numbers are about")
+    measures: list[ReadersAgree]
+
+
+async def readers_report(
+    db: AsyncSession, project: Project, options: ExportOptions
+) -> ReadersReport:
+    """Say how far readers agree on how large things in medical images are."""
+    chosen = FORMATS["measurements"]
+    options = options.model_copy(update={"all_labels": True})
+    version = await db.get_one(OntologyVersion, project.ontology_version_id)
+    info = await _info(db, project, version, "Readers", options, datetime.now(UTC).isoformat())
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryFile() as media:
+        archive = Archive(Path(folder) / "export.zip", info.schema)
+        writer = measurements.Writer(archive, info)
+        build = _Build(
+            project.id, chosen, options, info, archive, writer, media, Counter(), _Names()
+        )
+        build.most_values = 0
+        await _write_first(db, build)
+        await asyncio.to_thread(archive.close)
+    found = await asyncio.to_thread(agreement, writer.readings, _SIZES)
+    return ReadersReport(
+        checked=build.splits.total(),
+        measures=[ReadersAgree(**asdict(one), unit=MEASURES[one.measure]) for one in found],
+    )
+
+
+_SIZES = ("length_mm", "width_mm", "area_mm2", "volume_ml")
 
 
 class Fairness(Out):
@@ -1211,7 +1371,7 @@ async def make_export(job: Running) -> dict[str, Any] | None:
         )
         count = await _write_labels(job, build)
         if options.include_media:
-            await _copy_media(job, build, count)
+            await _copy_media(job, build)
         await asyncio.to_thread(build.finish)
         size, checksum = await asyncio.to_thread(_measure, path)
         key = file_key(project, export)

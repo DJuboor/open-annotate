@@ -51,6 +51,7 @@ EXPECTED = {
     "speech-transcription",
     "sound-events",
     "driving-3d",
+    "lesion-diameters",
     "organs-and-lesions",
     "xray-findings",
     "activities",

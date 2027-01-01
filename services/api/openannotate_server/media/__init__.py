@@ -156,6 +156,8 @@ and all blue ones, each as the difference to the left modulo 256; it has none of
                  The first is the default, then come the usual ones, "Contrast" and "All values"
     inverted     whether low values are white, as in some X-rays
     lowest       and highest: the values that occur
+    suv          only in a PET that says enough about the dose: what a value is multiplied with to
+                 become SUV by body weight
     at           for each slice, where it begins after the end of the header, and how many bytes it
                  has
 """
@@ -178,7 +180,7 @@ from typing import Any
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import scans
+from openannotate_server import patients, scans
 from openannotate_server.db import session
 from openannotate_server.items import (
     delete_unused_uploads,
@@ -570,6 +572,9 @@ async def process_items(job: Running) -> dict[str, Any]:
             ours = select(Item.dataset_id).where(Item.id.in_(job.payload["item_ids"]))
             for dataset in await db.scalars(select(Dataset).where(Dataset.id.in_(ours))):
                 await map_soon(db, dataset)
+            scanned = ours.where(Item.modality == Modality.VOLUME, Item.frame_count > 1)
+            for dataset in await db.scalars(select(Dataset).where(Dataset.id.in_(scanned))):
+                await patients.link_soon(db, dataset)
             await db.commit()
     if counts["later"]:
         raise RuntimeError(f"{counts['later']} files could not be processed yet")

@@ -101,6 +101,12 @@ class ExportItem:
     poses: NDArray[np.float64] | None = None
     # Where the slices of a medical image came from.
     origin: Origin | None = None
+    # What people call it among the scans of the patient, and the names of those that lie beside it,
+    # for formats that join them.
+    series_name: str | None = None
+    others: Sequence[str] = ()
+    # Loads the copy of a medical image with its values, for formats that need_values.
+    copy: Callable[[], bytes] | None = None
 
 
 @dataclass(frozen=True)
@@ -562,6 +568,9 @@ class Format:
     holds_everybody is for a format with a place for what each person said about an item.
     needs_times is for a format that writes something for each row of a time series.
     needs_file is for a format that writes the file of an item again, with labels in it.
+    needs_values is for a format that says what the values of a medical image are in a label.
+    joins_series is for a format that holds all scans of a patient. Its writer has number_of(),
+    which says after the last record which channel a series is, or None when it is left out.
     counts_votes is for a format that needs the labels of everybody next to the final ones.
     uses_ids is for a format that calls questions and options by their ids. Then README.txt says
     what these mean, because people never see them.
@@ -584,6 +593,8 @@ class Format:
     holds_turns: bool = False  # and what is about them, in conversations with models
     needs_times: bool = False  # of each row of a time series
     needs_file: bool = False
+    needs_values: bool = False  # of the voxels of a medical image
+    joins_series: bool = False
     uses_ids: bool = False
     media_path: Callable[[Record], str] = _in_media_folder
     how_to_load: str = ""

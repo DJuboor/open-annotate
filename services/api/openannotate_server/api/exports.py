@@ -21,7 +21,9 @@ from openannotate_server.exports import (
     ExportOptions,
     ExportPreview,
     Fairness,
+    ReadersReport,
     fairness,
+    readers_report,
     settled,
     what_to_keep_together,
 )
@@ -274,6 +276,20 @@ async def check_splits(
     if not body.options.splits:
         raise Problem(422, "invalid", "Say which splits there are, and the share of each")
     return await fairness(db, grant.row, body.options)
+
+
+@router.post("/projects/{project_id}/exports/readers")
+async def compare_readers(
+    body: ExportTry, grant: Annotated[Grant[Project], allow(Project, P.LABELS_EXPORT)], db: Db
+) -> ReadersReport:
+    """Say how far readers agree on the sizes of what they marked in medical images.
+
+    For every class that at least two people measured in three or more places: the intraclass
+    correlation, and for each two readers the limits of agreement after Bland and Altman. It looks
+    at the first thousand tasks; the file agreement.csv of the export is about all of them.
+    """
+    await _check(db, grant.row, body)
+    return await readers_report(db, grant.row, body.options)
 
 
 @router.post("/projects/{project_id}/exports", status_code=202)

@@ -59,6 +59,7 @@ class Entry:
     pictures: tuple[dicom.Picture, ...] = ()  # none for NIfTI
     label: str = ""  # what people call the series
     kind: str = ""  # the modality in the terms of DICOM
+    may_show_names: bool = False  # written into the picture, where no program takes them out
 
 
 @dataclass
@@ -188,6 +189,7 @@ def entry_of(ds: Dataset, who: dicom.Identity, path: str, at: str) -> Entry:
         pictures=tuple(dicom.pictures_in(ds, 0)),
         label=label,
         kind=str(ds.get("Modality") or ""),
+        may_show_names=dicom.may_show_names(ds),
     )
 
 
@@ -245,6 +247,12 @@ def sort_out(index: Index, report: Report) -> Iterator[Found]:
         report.error(0, None, message)
     for sentence in dicom.left_out(Counter(index.left_out)):
         report.note(sentence)
+    if n := sum(e.may_show_names for e in index.entries):
+        of = "1 file says" if n == 1 else f"{n:,} files say"
+        report.note(
+            f"Look for names in the picture: {of} nothing about it, and they are of a kind that "
+            "often has the name of the patient written into it"
+        )
     yield from _nifti_files([e for e in index.entries if not e.pictures], report)
     yield from _series([e for e in index.entries if e.pictures], report)
 

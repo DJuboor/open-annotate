@@ -11,7 +11,7 @@ import io
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from functools import partial
 from typing import Any
 
@@ -120,12 +120,28 @@ def _decimal(value: float) -> str:
 # --- Writing -----------------------------------------------------------------------------
 
 
-def _segment(number: int, label: ExportLabel, name: str, count: int) -> Dataset:
+def _helped_by(label: ExportLabel, slices: Collection[int]) -> str | None:
+    """Say what made slices of a label that nobody drew, or None when a person drew all of them."""
+    keyframes = label.data.get("keyframes")
+    if keyframes is None:
+        return None
+    if any(k.get("computed") == "followed" for k in keyframes):
+        return f"{_MAKER}: slices followed by gray values and edges"
+    by_hand = {k["frame"] for k in keyframes if not k.get("computed")}
+    return None if by_hand.issuperset(slices) else f"{_MAKER}: slices filled in between drawn ones"
+
+
+def _segment(
+    number: int, label: ExportLabel, name: str, count: int, slices: Collection[int]
+) -> Dataset:
     category, kind, side = code_of(name)
     ds = Dataset()
     ds.SegmentNumber = number
     ds.SegmentLabel = name[:64]
-    if label.source == "human":
+    if label.source == "human" and (helped := _helped_by(label, slices)):
+        ds.SegmentAlgorithmType = "SEMIAUTOMATIC"
+        ds.SegmentAlgorithmName = helped
+    elif label.source == "human":
         ds.SegmentAlgorithmType = "MANUAL"
     else:
         ds.SegmentAlgorithmType = "SEMIAUTOMATIC" if label.edited else "AUTOMATIC"
@@ -220,7 +236,7 @@ def segmentation(
             continue
         count[name] += 1
         number = len(ds.SegmentSequence) + 1
-        ds.SegmentSequence.append(_segment(number, label, name, count[name]))
+        ds.SegmentSequence.append(_segment(number, label, name, count[name], [n for n, _ in areas]))
         for n, area in areas:
             frames.append(_frame(origin, came, n, number, [number, n + 1]))
             pixels.append(area)

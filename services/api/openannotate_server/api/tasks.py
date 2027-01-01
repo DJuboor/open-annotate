@@ -1,5 +1,6 @@
 """Doing the work: taking tasks, saving labels, submitting and reviewing them."""
 
+import asyncio
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -40,10 +41,12 @@ from openannotate_server.models import (
     User,
     new_id,
 )
+from openannotate_server.patients import are_placed
 from openannotate_server.response_order import order_of
 from openannotate_server.schemas import AnnotationOut, In, Out, TurnOut, UserRef
 from openannotate_server.storage import link, own
 from openannotate_server.tasklist import wrote_and_worked
+from openannotate_server.voxels import origin_in
 
 router = APIRouter(tags=["tasks"])
 Db = Annotated[AsyncSession, Depends(get_db)]
@@ -91,6 +94,14 @@ class BesideView(Out):
     duration_ms: int | None = None
     at_ms: float = Field(0, description="When in the recording the first frame of a video is")
     error: str | None = None
+    placed: bool = Field(
+        False,
+        description="Medical images: the same millimeters are the same place in both. Otherwise "
+        "people say which slices match",
+    )
+    shift: tuple[float, float, float] | None = Field(
+        None, description="What they said, see items.BesideIn"
+    )
 
 
 class ItemView(Out):
@@ -456,8 +467,9 @@ async def _beside(
     query = select(Item).where(Item.dataset_id == item.dataset_id, Item.key.in_(keys))
     others = {other.key: other for other in await db.scalars(query)} if keys else {}
     videos = iter(item.videos or [])
+    placed = await _placed(item, list(others.values()))
     found = []
-    for name, key in ((other["name"], other.get("key")) for other in given):
+    for name, key, shift in ((o["name"], o.get("key"), o.get("shift")) for o in given):
         if key is None:
             video = next(videos, None)
             about = {k: v for k, v in video.items() if k != "view_key"} if video else {}
@@ -477,9 +489,22 @@ async def _beside(
                     frame_count=other.frame_count,
                     duration_ms=other.duration_ms,
                     error=other.error,
+                    placed=other.id in placed,
+                    shift=shift,
                 )
             )
     return found
+
+
+async def _placed(item: Item, others: list[Item]) -> set[uuid.UUID]:
+    """Return the scans whose positions in the patient are those of the item."""
+    if not item.origin_key:
+        return set()
+    known = [other for other in others if other.origin_key]
+    own_, *theirs = await asyncio.gather(
+        *(origin_in(key) for i in (item, *known) if (key := i.origin_key))
+    )
+    return {o.id for o, origin in zip(known, theirs, strict=True) if are_placed(own_, origin)}
 
 
 async def item_view(
@@ -1032,6 +1057,42 @@ async def save_annotations(
     await db.commit()
     count = select(func.count()).where(Annotation.assignment_id == assignment.id)
     return Saved(version=assignment.version, annotation_count=await db.scalar(count) or 0)
+
+
+class SamePlaceIn(In):
+    """Where the same place is in a scan beside the item."""
+
+    name: str = Field(description="The name of the scan beside the item")
+    shift: tuple[float, float, float] | None = Field(
+        description="How many millimeters further left, back and up it is there. Nothing forgets it"
+    )
+
+
+@router.put("/tasks/{task_id}/beside", status_code=204)
+async def link_beside(
+    body: SamePlaceIn, grant: Annotated[Grant[Task], allow(Task, P.TASK_ANNOTATE)], db: Db
+) -> None:
+    """Say which place in a scan beside the item is the same as in the item.
+
+    For scans whose files do not agree on it. Everybody who opens the item sees both at the same
+    place from then on, and exports put them on the same voxels.
+    """
+    if not grant.can(P.PROJECT_READ):
+        own_ = await work.own_assignment(db, grant.row.id, grant.user.id, Stage.ANNOTATE)
+        if own_ is None:
+            raise Problem(404, "not_found", "Task not found")
+    item = await db.get_one(Item, grant.row.item_id, with_for_update=True)
+    there = item.beside or []
+    if not any(other["name"] == body.name and "key" in other for other in there):
+        raise Problem(404, "not_found", f"No scan called {body.name} lies beside this one")
+    item.beside = [
+        {k: v for k, v in other.items() if k != "shift"}
+        | ({"shift": list(body.shift)} if body.shift else {})
+        if other["name"] == body.name
+        else other
+        for other in there
+    ]
+    await db.commit()
 
 
 @router.post("/tasks/{task_id}/submit")

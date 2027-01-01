@@ -36,6 +36,7 @@ _CT = [
     ("Brain", 40, 80),
     ("Liver", 60, 160),
 ]
+_SUV = (5, 10, 20)
 
 Window = tuple[str, float, float]  # name, center, width
 
@@ -54,6 +55,7 @@ class Stack:
     kind: str
     is_color: bool = False
     unit: str | None = None
+    suv: float | None = None  # what values are multiplied with for SUV by body weight
     is_inverted: bool = False
     windows: list[Window] = field(default_factory=list)
     fps: float | None = None
@@ -114,10 +116,7 @@ def _series(files: Sequence[dicom.File]) -> Stack:
         heads = list(pool.map(lambda f: dicom.read(f.load(), pixels=False), files))
     shown = [(n, ds) for n, ds in enumerate(heads) if dicom.has_pictures(ds)]
     if not shown:
-        kind = heads[0].get("Modality") if heads else ""
-        raise Unreadable(
-            f"This file holds no picture ({kind or 'DICOM'})" if heads else "This ZIP is empty"
-        )
+        raise Unreadable(dicom.why_without(heads[0]) if heads else "This ZIP is empty")
     pictures = [p for n, ds in shown for p in dicom.pictures_in(ds, n)]
     kinds = {str(ds.get("SeriesInstanceUID") or ""): str(ds.get("Modality")) for _, ds in shown}
     scans = dicom.sort_out(pictures, kinds)
@@ -157,6 +156,7 @@ def _series(files: Sequence[dicom.File]) -> Stack:
             slices=[(p.file, None if p.frame is None else p.frame + 1) for p in scan.pictures],
             orientation=list(at.orientation) if at.orientation else None,
             positions=[list(p.position) for p in scan.pictures if p.position],
+            day=dicom.day_of(first),
         ),
     )
     own_windows = dicom.windows_of(heads[middle.file], middle.frame)
@@ -174,6 +174,7 @@ def _series(files: Sequence[dicom.File]) -> Stack:
         kind=dicom.kind_of(first),
         is_color=dicom.is_color(first),
         unit=dicom.unit_of(first),
+        suv=dicom.suv_factor(first),
         is_inverted=first.get("PhotometricInterpretation") == "MONOCHROME1",
         windows=own_windows,
         fps=dicom.loop_rate(first) if scan.is_loop and len(scan.pictures) > 1 else None,
@@ -312,6 +313,9 @@ def _windows(stack: Stack, sample: NDArray[Any]) -> list[Window]:
         return bool(inside.mean() > 0.01)
 
     found = [w for w in stack.windows if shows_something(w)]
+    if stack.suv:  # the usual ways to look at a PET, from nothing to so much
+        usual = [(f"SUV 0 to {n}", n / 2 / stack.suv, n / stack.suv) for n in _SUV]
+        found = usual + found
     if stack.unit == "HU":
         there = {(c, w) for _, c, w in found}
         found += [w for w in _CT if (w[1], w[2]) not in there]
@@ -447,6 +451,8 @@ def _measured(stack: Stack, folder: Path) -> Measured:
                 for name, center, width in windows
             ],
         }
+        if stack.suv:
+            header["suv"] = stack.suv
     files = {
         "view_key": _write(header, sizes, parts, folder),
         "thumb_key": save_thumbnail(picture, folder),
@@ -549,6 +555,58 @@ def png_of_copy(copy: bytes) -> bytes:
     out = io.BytesIO()
     Image.fromarray(pixels).save(out, "PNG")
     return out.getvalue()
+
+
+def nifti_onto(copy: bytes, lead: NDArray[np.float64], onto: Origin) -> bytes:
+    """Return a scan on the voxels of another one, as a .nii.gz that lies exactly on that.
+
+    Values between voxels are mixed from the eight around them. What lies outside of the scan gets
+    its lowest value.
+
+    Args:
+        copy: The copy of the scan.
+        lead: The 4 x 4 matrix from (column, row, slice) of the other one to those of this one.
+        onto: Where the voxels of the other one are.
+    """
+    header, start = header_of(copy)
+    size = np.array([header["width"], header["height"], header["slices"]])
+    voxels = np.empty((size[2], size[1], size[0]), np.int16)
+    for n in range(size[2]):
+        found = _numbers(copy, header, start, n)
+        voxels[n] = found @ (0.299, 0.587, 0.114) if header["color"] else found
+    slope, intercept = header.get("slope", 1.0), header.get("intercept", 0.0)
+    outside = round((header.get("lowest", 0) - intercept) / slope)
+    made = np.full((onto.slices, onto.height, onto.width), outside, np.int16)
+    columns, rows = np.arange(onto.width), np.arange(onto.height)
+    flat = lead[:3, 0, None, None] * columns + lead[:3, 1, None, None] * rows[:, None]
+    for n in range(onto.slices):
+        at = flat + (lead[:3, 2] * n + lead[:3, 3])[:, None, None]
+        # Half a voxel beyond the middle of the last one is still a part of it.
+        inside = ((at > -0.5 - 1e-6) & (at < (size - 0.5 + 1e-6)[:, None, None])).all(0)
+        if inside.any():
+            made[n][inside] = np.rint(_mixed(voxels, at[:, inside]))
+    if onto.nifti:
+        about = onto.nifti.header_bytes
+    else:
+        shape = onto.width, onto.height, onto.slices
+        about = nifti.new_header(shape, onto.to_patient if onto.matrix else None)
+    return nifti.packed(about, onto.as_in_file(made), (slope, intercept))
+
+
+def _mixed(voxels: NDArray[np.int16], at: NDArray[np.float64]) -> NDArray[np.float32]:
+    """Return the values at some places (column, row, slice), between the voxels around each."""
+    size = np.array(voxels.shape[::-1])[:, None]
+    at = np.clip(at, 0, size - 1)
+    low = np.minimum(np.floor(at + 1e-6).astype(np.intp), np.maximum(size - 2, 0))
+    part = np.clip(at - low, 0, 1).astype(np.float32)
+    high = np.minimum(low + 1, size - 1)
+    found = np.zeros(at.shape[1], np.float32)
+    for corner in range(8):
+        ends = [(corner >> axis) & 1 for axis in range(3)]
+        weight = np.prod([part[a] if ends[a] else 1 - part[a] for a in range(3)], axis=0)
+        x, y, z = (high[a] if ends[a] else low[a] for a in range(3))
+        found += weight * voxels[z, y, x]
+    return found
 
 
 def nifti_of_copy(copy: bytes, origin: Origin) -> bytes:

@@ -13,7 +13,16 @@ from pydantic import Base64Bytes, Field, field_validator, model_validator
 from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from openannotate_server import datasets, evenly, imports, items, listing, scans, search
+from openannotate_server import (
+    datasets,
+    evenly,
+    imports,
+    items,
+    listing,
+    patients,
+    scans,
+    search,
+)
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.alike import DESCRIBED, HEARD, Way
 from openannotate_server.api.auth import Name
@@ -1179,6 +1188,20 @@ async def index_dataset(
     dataset = grant.row
     await search.embedders_for(db, dataset, [way] if way else tuple(Way))
     job = await search.index_soon(db, dataset, grant.user.id, way)
+    await db.commit()
+    return JobOut.model_validate(job)
+
+
+@router.post("/datasets/{dataset_id}/patients", status_code=202)
+async def link_patients(
+    grant: Annotated[Grant[Dataset], allow(Dataset, P.DATA_WRITE)], db: Db
+) -> JobOut:
+    """Find the scans of each patient, and show each of them beside the others in the editor.
+
+    This happens by itself when scans are added. Afterwards their metadata has series_name, such as
+    FLAIR or CT, and days_since_first_scan. What people wrote there or beside an item stays.
+    """
+    job = await patients.link_soon(db, grant.row, by=grant.user.id, everything=True)
     await db.commit()
     return JobOut.model_validate(job)
 
