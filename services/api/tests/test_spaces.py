@@ -170,13 +170,24 @@ def test_a_copy_in_the_bucket_brings_the_database_back(tmp_path):
     made = (bucket / "database.dump").stat().st_mtime_ns
     copies.make()
     assert (bucket / "database.dump").stat().st_mtime_ns == made  # nothing changed
-    ask(first, "INSERT INTO organizations VALUES ('Borges')")
-    copies.make()
+    with subprocess.Popen(
+        [str(first.bin_path / "psql"), "-XAtq", first.get_uri()],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as person:
+        # Two changes right after each other, by somebody who stays connected.
+        for name in ("Borges", "Curie"):
+            person.stdin.write(f"INSERT INTO organizations VALUES ('{name}') RETURNING name;\n")
+            person.stdin.flush()
+            person.stdout.readline()
+            copies.make()
+        person.stdin.close()
     first.cleanup()
 
     second = pgserver.get_server(tmp_path / "two")
     spaces.Copies(second, bucket).bring_back()
-    assert ask(second, "SELECT string_agg(name, ' ') FROM organizations") == "Acme Borges"
+    assert ask(second, "SELECT string_agg(name, ' ') FROM organizations") == "Acme Borges Curie"
     spaces.Copies(second, bucket).bring_back()  # a database that is there wins
     second.cleanup()
 

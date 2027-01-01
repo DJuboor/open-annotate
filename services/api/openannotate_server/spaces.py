@@ -206,8 +206,8 @@ class Copies:
     def make(self) -> None:
         """Copy the database now, unless nothing changed since the last time."""
         with self._lock:
-            count = "tup_inserted + tup_updated + tup_deleted"
-            changes = self._ask(f"SELECT sum({count}) FROM pg_stat_database").strip()  # noqa: S608
+            # How many transactions wrote something. The statistics of Postgres come too late.
+            changes = self._ask("SELECT pg_snapshot_xmax(pg_current_snapshot())").strip()
             if changes == self._changes:
                 return
             # pg_dump goes back to the beginning of its file, which only works on the disk.

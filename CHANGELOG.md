@@ -123,6 +123,8 @@ Versioning](https://semver.org).
   never below 0, as on the screen and in HealthBench. Criteria have `points` in place of `score`.
 - Fixed: a picture beside text in a message was lost when chats in the format of OpenAI came in from
   training files.
+- Fixed: in a Space of Hugging Face, the copy of the database in the bucket could miss what people did
+  in the last seconds before a restart.
 - API: in `/projects/{id}/quality`, `alpha` of a class is about what people marked, and no longer
   about whether a task has one at all, which is `presence` now. `kappa` of two people is one number
   over everything, and Cohen's kappa for each question is in `by_class`.
