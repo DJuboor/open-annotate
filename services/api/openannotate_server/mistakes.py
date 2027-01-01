@@ -68,7 +68,13 @@ class Hand:
         """Return what they make of an item when these are the right labels."""
         done = Attempt([])
         offered = {label.id: label for label in suggested}
+        in_layers = any(c.within for c in self._checker.classes.values())
+        if in_layers:
+            right, suggested = self._moved_together(right, offered, done), []
         for label in right:
+            if in_layers and label.kind == Kind.SEGMENT:
+                done.labels.append(label)
+                continue
             made = self._one(label, offered.get(label.id), done)
             if made:
                 done.labels.append(made)
@@ -99,6 +105,35 @@ class Hand:
             for label in done.labels
             if label.kind != Kind.RELATION or self._can_link(label, classes)
         ]
+
+    def _moved_together(
+        self, right: Sequence[AnnotationIn], offered: Mapping[uuid.UUID, Any], done: Attempt
+    ) -> list[AnnotationIn]:
+        """Return the labels with other edges. Where two stretches meet, they still do.
+
+        A sound, its word and its sentence can end at the same time, so an edge moves for all of
+        them, and never as far as the next one.
+        """
+        made = [label.model_copy(deep=True) for label in right]
+        parts = [label for label in made if label.kind == Kind.SEGMENT]
+        edges = sorted({ms for x in parts for ms in (x.data["start_ms"], x.data["end_ms"])})
+        last = {x.data["end_ms"]: x for x in parts}  # the sound, as the layers come in order
+        moved = {}
+        for before, at, after in zip([0, *edges], edges, [*edges[1:], edges[-1]], strict=False):
+            room = min(at - before, after - at) // 3
+            by = round(self._rng.gauss(0, 2) * (1 + 8 * self._errors))
+            if at in last and room > 5 and self._rng.random() < self._errors:
+                by = self._rng.choice([-room, room])
+                done.wrong[last[at].id] = f"The edges of one {self._name(last[at])} are not exact"
+            moved[at] = at + max(-room, min(by, room))
+        for label in parts:
+            label.data |= {name: moved[label.data[name]] for name in ("start_ms", "end_ms")}
+            found = offered.get(label.id)
+            differs = found and found.data["text"] != label.data["text"]
+            if differs and self._rng.random() < 3 * self._errors:
+                label.data["text"] = found.data["text"]
+                done.wrong[label.id] = f"The suggested {self._name(label)} is not right"
+        return made
 
     def _can_link(self, link: AnnotationIn, classes: dict[str, str]) -> bool:
         """Tell whether both ends are there, and marked as something that the link may join."""
