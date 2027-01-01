@@ -22,11 +22,16 @@ def test_the_protocol_is_the_same_as_in_the_api():
 
 
 def test_every_model_may_be_used_by_everybody():
-    """Given models.yaml, all licenses are permissive, all revisions exact, one default a role."""
+    """Given models.yaml, all licenses are permissive, all revisions exact, one default a role.
+
+    Reading pages has none, because without a graphics card it takes half a minute for each.
+    """
     models = all_models().values()
     assert {m.license for m in models} <= {"Apache-2.0", "MIT"}
     assert all(len(m.revision) == 40 for m in models if not m.bundled)
-    assert sorted(m.role for m in models if m.default) == sorted({m.role for m in models})
+    assert sorted(m.role for m in models if m.default) == sorted(
+        {m.role for m in models} - {"read"}
+    )
 
 
 def test_settings_choose_models():

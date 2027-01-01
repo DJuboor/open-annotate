@@ -21,6 +21,7 @@ dependencies = [
     "pypdfium2>=5",
     "pyyaml>=6",
     "rapidocr>=3.10",
+    "scipy>=1.15",
     "shapely>=2.0",
     "torch>=2.9",
     "torchvision>=0.24",

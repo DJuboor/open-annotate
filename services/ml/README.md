@@ -53,6 +53,8 @@ All are Apache-2.0 or MIT, so you may use them commercially. `models.yaml` pins 
 | `OA_ML_TRANSCRIBE` | **whisper-small** | Apache-2.0 | 972 MB | `transcribe`: speech of any length, in segments |
 | | whisper-large-v3-turbo | MIT | 1.6 GB | |
 | `OA_ML_OCR` | **pp-ocr** | Apache-2.0 | installed | `ocr`: text in images and PDF pages |
+| `OA_ML_LAYOUT` | **pp-doclayout-v4** | Apache-2.0 | 138 MB | `layout`: the blocks of a page and the order in which they are read |
+| `OA_ML_READ` | paddleocr-vl-1.8 | Apache-2.0 | 1.9 GB | `read`: tables as HTML, formulas as LaTeX, and text in blocks. Off unless you choose it: see [Reading pages](#reading-pages) |
 | `OA_ML_TRAIN` | **rf-detr-nano** | Apache-2.0 | 122 MB | `/train`: what a detector of your own starts from |
 | `OA_ML_TRAIN_OUTLINES` | **rf-detr-seg-nano** | Apache-2.0 | 134 MB | The same for labels with outlines |
 
@@ -99,6 +101,37 @@ Seconds per request on an Apple M1 Max that was busy with other work, once the m
 
 `python tests/real.py --help` measures your own files on your own machine and draws the answers.
 
+## Reading pages
+
+`layout` finds the blocks of a page with their order, and takes the text from the file where a PDF
+has it. That runs on a processor, in 1.5 to 2 seconds a page. Tables, formulas and scans need `read`:
+
+- **On a Mac, or on the card of this server:** `OA_ML_READ=paddleocr-vl-1.8`. It uses about 3.3 GB of
+  memory.
+- **On a server of its own with vLLM**, which reads many blocks at once. Name its address in
+  `OA_ML_READER_URL`. The `reader` in `compose.yaml` is such a server, and `.env.example` shows how to
+  start it. This was tried against a stand-in and not on an NVIDIA card yet.
+
+Without either, text recognition reads the blocks that hold only text, and tables and formulas stay
+empty.
+
+We read 50 pages with the two best open models under a license that lets you use them: 20 from PDFs
+whose text is known, 15 old scans, 10 with tables, and 5 in Arabic, Greek, Hebrew, Hindi and Russian.
+On an Apple M1 Max that did other work as well:
+
+| | PP-DocLayoutV4 and **PaddleOCR-VL-1.8** | MinerU2.5-Pro |
+|---|---|---|
+| Letters wrong, of 100: pages from PDFs | 0.02 | 0.05 |
+| Old scans | 1.65 | 1.61 |
+| Arabic, Greek, Hebrew, Hindi, Russian | **8**, 100, **9**, **8**, **3** | 21, **5**, 95, 28, 4 |
+| Blocks after the right one, of 100 | **97** | 92 |
+| Cells of tables right, of 100 | 99, but one of 10 tables was not found | 99, and a third of that one |
+| Minutes for the 50 pages | **11** | 22 |
+
+The numbers for scans are upper limits: some of what differs is how the people who typed the true text
+wrote a word. 100 for Greek means that the layout found no text on a page with a poem. One PDF was left
+out, because the text in the file itself is garbled; both models read what is printed.
+
 ## Training
 
 | Request | Does |
@@ -134,6 +167,7 @@ id as `model`.
 | `OA_ML_OFFLINE` | off | Never download models. Tasks whose model is missing are not offered. |
 | `OA_ML_DEVICE` | `auto` | `cpu`, `cuda`, `cuda:1` or `mps` |
 | `OA_ML_MODELS_DIR` | `~/.cache/openannotate-ml` | Where models are kept |
+| `OA_ML_READER_URL` | none | A server that [reads the blocks of pages](#reading-pages) for this one |
 
 Without internet access: run `openannotate-ml download` elsewhere, copy the models folder, and
 set `OA_ML_OFFLINE=1`. `openannotate-ml models` lists everything that can be chosen.

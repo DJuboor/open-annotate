@@ -102,6 +102,33 @@ pp-ocr:
   revision: set by uv.lock
   size_mb: 30
 
+pp-doclayout-v4:
+  role: layout
+  default: true
+  license: Apache-2.0
+  source: PaddlePaddle/PP-DocLayoutV4_safetensors
+  revision: 129c3f7aa406953441d56d443ac6883733d69f24
+  size_mb: 138
+  files: [config.json, preprocessor_config.json, model.safetensors]
+
+paddleocr-vl-1.8:
+  role: read
+  license: Apache-2.0
+  source: PaddlePaddle/PaddleOCR-VL-1.8
+  revision: 7ce6ff8e4aac449e61f6086641912161b09216ae
+  size_mb: 1938
+  files:
+    - config.json
+    - generation_config.json
+    - chat_template.jinja
+    - preprocessor_config.json
+    - processor_config.json
+    - tokenizer.json
+    - tokenizer_config.json
+    - special_tokens_map.json
+    - added_tokens.json
+    - model.safetensors
+
 rf-detr-nano:
   role: train
   default: true

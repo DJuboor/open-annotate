@@ -15,12 +15,13 @@ import transformers
 from fastapi import FastAPI, HTTPException
 from PIL import Image
 
-from openannotate_ml import alike, media, shapes
+from openannotate_ml import alike, media, pages, shapes
 from openannotate_ml.detect import Detector, Found
 from openannotate_ml.embed import Embedder
 from openannotate_ml.files import Files, open_image
 from openannotate_ml.first_start import Downloads, card
-from openannotate_ml.ocr import Line, Reader
+from openannotate_ml.layout import Layout
+from openannotate_ml.ocr import Line, Reader, Word
 from openannotate_ml.protocol import (
     Capability,
     ClassHint,
@@ -33,6 +34,7 @@ from openannotate_ml.protocol import (
     PredictRequest,
     PredictResponse,
 )
+from openannotate_ml.reading import LocalReader, RemoteReader
 from openannotate_ml.registry import models_in_use
 from openannotate_ml.runtime import Runtime, is_run
 from openannotate_ml.sam import ImageSegmenter, Size, VideoSegmenter
@@ -49,7 +51,7 @@ transformers.logging.disable_progress_bar()
 log = logging.getLogger("openannotate_ml")
 SHAPES = ("mask", "polygon", "bbox")
 _LONGEST_TRACK = 1000  # frames per request
-_LONG = ("transcribe", "ocr")  # a recording or document can take many minutes
+_LONG = ("transcribe", "ocr", "layout", "read")  # a recording or document can take many minutes
 
 # Which model does each task, and what the task takes and gives.
 TASKS: dict[str, tuple[str, list[str], list[str]]] = {
@@ -58,6 +60,8 @@ TASKS: dict[str, tuple[str, list[str], list[str]]] = {
     "detect": ("detect", ["image", "video"], ["bbox", "polygon", "mask"]),
     "embed": ("embed", ["image", "text"], []),
     "transcribe": ("transcribe", ["audio", "video"], ["segment"]),
+    "layout": ("layout", ["document"], ["bbox"]),
+    "read": ("read", ["document"], ["bbox"]),
     "ocr": ("ocr", ["image", "document"], ["bbox", "polygon"]),
 }
 
@@ -79,6 +83,8 @@ class ModelServer:
             "embed": Embedder,
             "transcribe": Transcriber,
             "ocr": Reader,
+            "layout": Layout,
+            "read": LocalReader,
         }
         for task, loader in loaders.items():
             if model := self._models.get(TASKS[task][0]):
@@ -87,6 +93,8 @@ class ModelServer:
                     model,
                     lambda folder, device, loader=loader: loader(self.runtime, folder, device),
                 )
+        there = settings.reader_url and RemoteReader(settings.reader_url)
+        self._pages = pages.Pages(self.runtime, self._files, there or None)
         can_train = "train" in self._models
         self.trainer = Trainer(settings, self.runtime, self._files) if can_train else None
 
@@ -111,7 +119,26 @@ class ModelServer:
                         **able,
                     )
                 )
+        for able in found:
+            if able.task == "layout":
+                able.classes = pages.CLASSES
+        if reader := self._other_reader():
+            found = [able for able in found if able.task != "read"] + [reader]
         return found + (self.trainer.capabilities(can_outline) if self.trainer else [])
+
+    def _other_reader(self) -> Capability | None:
+        """Describe who reads blocks when it is not the model for that: another server, or OCR."""
+        if self._settings.reader_url:
+            about = {"model": "PaddleOCR-VL", "interactive": True, "license": "Apache-2.0"}
+        elif self._can_use("ocr") and not self._can_use("read"):
+            model = self._models["ocr"]
+            quick = self._is_interactive("ocr")
+            about = {"model": model.name, "interactive": quick, "license": model.license}
+        else:
+            return None
+        return Capability(
+            task="read", modalities=TASKS["read"][1], kinds=TASKS["read"][2], at_once=2, **about
+        )
 
     def _can_use(self, role: str) -> bool:
         model = self._models.get(role)
@@ -136,7 +163,7 @@ class ModelServer:
         if task == "track":
             # Per frame. The GPU of a Mac takes 0.6 seconds.
             return self.runtime.is_quick(task, expected=device == "cuda", within=0.25)
-        light = task in ("segment", "embed", "ocr")
+        light = task in ("segment", "embed", "ocr", "layout")
         return self.runtime.is_quick(task, expected=light or device != "cpu")
 
     def _at_once(self, task: str) -> int:
@@ -164,6 +191,8 @@ class ModelServer:
             "detect": self._detect,
             "transcribe": self._transcribe,
             "ocr": self._ocr,
+            "layout": self._pages.layout,
+            "read": self._pages.read,
         }.get(request.task)
         if answer is None:
             raise HTTPException(422, "Vectors come from POST /embed.")
@@ -354,8 +383,12 @@ class ModelServer:
 
         def read(image: Image.Image, scale: tuple[float, float], page: int | None) -> None:
             with self.runtime.use("ocr") as model:
-                lines = [li for li in model(image) if li.confidence >= request.min_confidence]
+                found = model.words(image) if request.prompt.words else model(image)
+                lines = [li for li in found if li.confidence >= request.min_confidence]
             for line in lines:
+                if isinstance(line, Word):
+                    labels.append(_word(label, line, scale, page))
+                    continue
                 data = _place(line, kind, scale)
                 if data is not None:
                     data |= {} if page is None else {"page": page}
@@ -532,6 +565,20 @@ def _place(line: Line, kind: str, scale: tuple[float, float]) -> Data | None:
     if kind == "polygon":
         return {"rings": [[(round(x, 2), round(y, 2)) for x, y in corners]]}
     return shapes.box_of_text(corners)
+
+
+def _word(
+    class_id: str, word: Word, scale: tuple[float, float], page: int | None
+) -> PredictedLabel:
+    """Return a word with the upright box around it, and which way it reads: 1 is down, 3 is up."""
+    corners = [(x * scale[0], y * scale[1]) for x, y in word.corners]
+    xs, ys = zip(*corners, strict=True)
+    box = {"x": min(xs), "y": min(ys), "w": max(xs) - min(xs), "h": max(ys) - min(ys)}
+    (x0, y0), (x1, y1) = corners[0], corners[1]
+    turn = round(np.arctan2(y1 - y0, x1 - x0) / (np.pi / 2)) % 4
+    more = ({"joined": True} if word.is_joined else {}) | ({"turn": turn} if turn else {})
+    data = _rounded(box) | ({} if page is None else {"page": page})
+    return _label(class_id, "bbox", data, word.confidence, text=word.text, **more)
 
 
 def _rounded(data: dict[str, float]) -> dict[str, float]:

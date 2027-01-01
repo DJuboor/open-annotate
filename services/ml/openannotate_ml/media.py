@@ -4,8 +4,10 @@ Videos and sound are decoded by the ffmpeg program. As a separate process, a dam
 take the server down with it.
 """
 
+import ctypes
 import json
 import subprocess
+import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from functools import lru_cache
@@ -14,12 +16,14 @@ from typing import BinaryIO
 
 import numpy as np
 import pypdfium2
+import pypdfium2.raw as pdfium
 from fastapi import HTTPException
 from numpy.typing import NDArray
 from PIL import Image
 
 SAMPLE_RATE = 16_000
 _PIXELS_PER_POINT = 200 / 72  # 200 dots per inch, where small print is still readable
+_pdfium = threading.Lock()  # PDFium crashes when two threads use it
 _BACKWARDS = 32  # frames held in memory at a time while reading backwards
 # Playlists are missing on purpose: they can point ffmpeg at other files and hosts.
 _FORMATS = "mov,matroska,avi,mpegts,mpeg,mpegvideo,flv,asf,ogg,wav,w64,mp3,flac,aac,aiff,amr,caf"
@@ -150,17 +154,68 @@ def sound(path: Path, start_ms: int = 0, end_ms: int | None = None) -> Iterator[
             yield np.frombuffer(piece[: len(piece) // 4 * 4], np.float32)
 
 
+@contextmanager
+def _pdf(path: Path) -> Iterator[pypdfium2.PdfDocument]:
+    """Open a PDF, and keep others from using PDFium until the end."""
+    with _pdfium:
+        try:
+            document = pypdfium2.PdfDocument(path)
+        except pypdfium2.PdfiumError as error:
+            raise HTTPException(422, "This is not a PDF the model can open.") from error
+        with document:
+            yield document
+
+
 def pages(path: Path, only: int | None = None) -> Iterator[tuple[int, Image.Image, float]]:
     """Yield the pages of a PDF: the number, the picture, and its pixels per point."""
-    try:
-        document = pypdfium2.PdfDocument(path)
-    except pypdfium2.PdfiumError as error:
-        raise HTTPException(422, "This is not a PDF the model can open.") from error
-    with document:
-        if only is not None and not 0 <= only < len(document):
-            raise HTTPException(422, f"Page {only} does not exist: there are {len(document)}.")
-        for number in range(len(document)) if only is None else [only]:
+    with _pdf(path) as document:
+        count = len(document)
+    if only is not None and not 0 <= only < count:
+        raise HTTPException(422, f"Page {only} does not exist: there are {count}.")
+    for number in range(count) if only is None else [only]:
+        with _pdf(path) as document:
             page = document[number]
             # Posters and plans are drawn smaller, to stay within what the model reads.
             scale = min(_PIXELS_PER_POINT, 6000 / max(page.get_size()))
-            yield number, page.render(scale=scale).to_pil().convert("RGB"), scale
+            picture = page.render(scale=scale).to_pil().convert("RGB")
+        yield number, picture, scale
+
+
+def text_in(
+    path: Path, number: int, boxes: Sequence[tuple[float, float, float, float]]
+) -> list[str]:
+    """Return what a PDF itself says is written in some boxes of a page, line by line.
+
+    Args:
+        path: The PDF.
+        number: Of the page, from 0.
+        boxes: x, y, width and height in points, from the top left of the page as it is shown.
+    """
+    with _pdf(path) as document:
+        page = document[number]
+        text = page.get_textpage()
+        if not text.count_chars():
+            return [""] * len(boxes)
+        found = []
+        for x, y, w, h in boxes:
+            corners = [_in_the_file(page, *corner) for corner in ((x, y), (x + w, y + h))]
+            (x0, x1), (y0, y1) = map(sorted, zip(*corners, strict=True))
+            said = text.get_text_bounded(left=x0, bottom=y0, right=x1, top=y1)
+            # PDFium puts a 2 where a word goes on in the next line.
+            lines = said.replace("\x02", "-\n").replace("\0", "").splitlines()
+            found.append("\n".join(line for line in map(str.strip, lines) if line))
+        return found
+
+
+def _in_the_file(page: pypdfium2.PdfPage, x: float, y: float) -> tuple[float, float]:
+    """Turn a place on a page as it is shown into one of the file, which can lie on its side."""
+    across, down = ctypes.c_double(), ctypes.c_double()
+    width, height = page.get_size()
+    fine = 100  # it takes whole numbers
+    pdfium.FPDF_DeviceToPage(
+        page,
+        *(0, 0, round(width * fine), round(height * fine), 0),
+        *(round(x * fine), round(y * fine)),
+        *(ctypes.byref(across), ctypes.byref(down)),
+    )
+    return across.value, down.value

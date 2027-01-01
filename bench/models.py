@@ -206,14 +206,17 @@ def main() -> None:
                 return server.ask("transcribe", recording, sound, **whole)
 
             run("minutes of speech", "transcribe", listen_to, size=args.speech)
-        if args.pages and "ocr" in server.can:
+        if args.pages and {"ocr", "layout"} & server.can.keys():
             document = long_document(folder, args.pages)
             pdf = {"modality": "document", "media_type": "application/pdf"}
 
-            def read(n: int) -> tuple[float, int]:
-                return server.ask("ocr", document, pdf, is_run=True, prompt={"page": 0} if n < 0 else {})
+            def read(task: str, n: int) -> tuple[float, int]:
+                return server.ask(task, document, pdf, is_run=True, prompt={"page": 0} if n < 0 else {})
 
-            run("pages of a PDF", "ocr", read, size=args.pages)
+            if "ocr" in server.can:
+                run("pages of a PDF", "ocr", functools.partial(read, "ocr"), size=args.pages)
+            if "layout" in server.can:
+                run("pages into blocks", "layout", functools.partial(read, "layout"), size=args.pages)
     if args.json:
         args.json.write_text(json.dumps(numbers, indent=2))
 

@@ -203,14 +203,16 @@ def test_capabilities_say_what_is_there(start, tmp_path):
     """Given an installation without internet, only models whose files are there are offered."""
     offered = start().get("/capabilities").json()["capabilities"]
     tasks = {c["task"]: c for c in offered}
-    assert set(tasks) == {"segment", "track", "detect", "embed", "transcribe", "ocr"}
+    assert set(tasks) == {
+        *("segment", "track", "detect", "embed", "transcribe", "ocr", "layout", "read")
+    }
     assert tasks["segment"]["model"] == "sam2.1-hiera-tiny"
     assert tasks["segment"]["license"] == "Apache-2.0"
     assert not tasks["track"]["interactive"]  # too slow without a GPU
     assert tasks["transcribe"]["at_once"] == tasks["ocr"]["at_once"] == 2  # they take long
 
     alone = start(models_dir=tmp_path).get("/capabilities").json()["capabilities"]
-    assert [c["task"] for c in alone] == ["ocr"]
+    assert [c["task"] for c in alone] == ["ocr", "read"]  # it reads blocks that are drawn by hand
 
 
 def test_without_the_segment_model_found_objects_are_boxes(start, picture):
@@ -281,6 +283,6 @@ def test_pages_are_drawn_one_at_a_time(files, start):
         document.new_page(300, 300)
     document.save(files.folder / "b.pdf")
     pdf = item(files, "b.pdf", "document", "application/pdf")
-    assert ask(start(), "ocr", pdf, prompt={"page": 1}) == {"labels": [], "text": ""}
+    assert ask(start(), "ocr", pdf, prompt={"page": 1})["text"] == ""
     body = {"task": "ocr", "item": pdf, "prompt": {"page": 2}}
     assert start().post("/predict", json=body).json()["detail"].startswith("Page 2 does not exist")

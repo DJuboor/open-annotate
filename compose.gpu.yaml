@@ -20,3 +20,5 @@ services:
     environment:
       OA_ML_DEVICE: cuda
     deploy: *card
+  reader:
+    deploy: *card

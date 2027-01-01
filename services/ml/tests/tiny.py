@@ -25,6 +25,8 @@ def save_all(models_dir: Path) -> None:
         part.save_pretrained(folders["whisper-small"])
     learner(t.RfDetrForObjectDetection).save_pretrained(folders["rf-detr-nano"])
     learner(t.RfDetrForInstanceSegmentation).save_pretrained(folders["rf-detr-seg-nano"])
+    for name in ("pp-doclayout-v4", "paddleocr-vl-1.8"):
+        folders[name].mkdir(parents=True)  # tests put others in their place
     for name, model in all_models().items():
         for file in model.files:  # the real ones have a few files that these do not need
             if folders[name].exists() and not (folders[name] / file).exists():

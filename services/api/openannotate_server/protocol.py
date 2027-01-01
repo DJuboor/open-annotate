@@ -37,8 +37,14 @@ When the connection has a key, it is sent as "Authorization: Bearer <key>". Erro
 status of 400 and above with {"detail": "..."}, which is shown to the person who asked.
 
 In a run over a project nobody clicks, so it asks only for what needs no prompt: detect, classify,
-transcribe and ocr. In a video it asks detect about one frame after the other (prompt.frame), and
-OpenAnnotate links what was found into tracks.
+transcribe, ocr and layout. In a video it asks detect about one frame after the other
+(prompt.frame), and OpenAnnotate links what was found into tracks.
+
+Pages are read in two steps. layout finds their blocks, such as headings, paragraphs and tables,
+and returns relations between them: which is read after which. OpenAnnotate turns the classes of
+the model, which are those of its Capability, into the ones of the project. Blocks that have no
+"text" among their attributes yet are then asked about with read, a page at a time, in
+prompt.blocks. The answer has a label for each block that holds text, with the id of the block.
 
 This file needs only pydantic, so model servers copy it. services/ml/tests checks that its copy
 is the same.
@@ -49,7 +55,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 ModelTask = Literal[
-    "detect", "segment", "track", "classify", "transcribe", "ocr", "embed", "chat", "reply"
+    "detect",
+    "segment",
+    "track",
+    "classify",
+    "transcribe",
+    "ocr",
+    "layout",
+    "read",
+    "embed",
+    "chat",
+    "reply",
 ]
 EMBEDDING_SIZE = 768
 
@@ -114,6 +130,20 @@ class Example(BaseModel):
     r: float | None = None
 
 
+class TextBlock(BaseModel):
+    """A block of a page to read, in points."""
+
+    id: str = Field(max_length=64)
+    x: float
+    y: float
+    w: float = Field(gt=0)
+    h: float = Field(gt=0)
+    page: int = Field(ge=0)
+    holds: Literal["text", "table", "formula"] = Field(
+        "text", description="A table is returned as HTML and a formula as LaTeX"
+    )
+
+
 class Prompt(BaseModel):
     """A hint from the editor, in pixels of the original image."""
 
@@ -128,6 +158,8 @@ class Prompt(BaseModel):
     text: str | None = Field(None, max_length=2000)
     frame: int | None = None
     page: int | None = None
+    words: bool = Field(False, description="ocr: each word by itself, instead of whole lines")
+    blocks: list[TextBlock] = Field([], max_length=500, description="read: what to read")
     start_ms: int | None = None
     end_ms: int | None = None
     track_to: int | None = Field(None, description="Follow the object up to this frame")
@@ -160,6 +192,7 @@ class PredictRequest(BaseModel):
 class PredictedLabel(BaseModel):
     """A label. data is the payload of its kind in the label contract."""
 
+    id: str | None = Field(None, description="Chosen by the model, for relations to name it")
     class_id: str = Field(description="One of the ids asked for; empty when none were given")
     kind: str
     data: dict[str, Any]
@@ -167,10 +200,23 @@ class PredictedLabel(BaseModel):
     confidence: float | None = Field(None, ge=0, le=1)
 
 
+class PredictedRelation(BaseModel):
+    """What one label has to do with another. Both are named by their ids in the same answer."""
+
+    means: Literal["order", "same", "describes"] = Field(
+        description="order: the target is read right after the source. same: both are one thing, "
+        "such as a paragraph that goes on over the page. describes: the source is the caption of "
+        "the target"
+    )
+    source: str
+    target: str
+
+
 class PredictResponse(BaseModel):
     """What the model found. text is its answer in words, such as a transcript."""
 
     labels: list[PredictedLabel] = []
+    relations: list[PredictedRelation] = []
     text: str | None = None
 
 

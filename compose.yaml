@@ -116,6 +116,7 @@ services:
       # Files come from the app, which has a private address here. In .env, name your own storage
       # when it has one too.
       OA_ML_ALLOWED_HOSTS: app,${OA_ML_ALLOWED_HOSTS:-}
+      OA_ML_READER_URL: ${OA_ML_READER_URL:-}
     volumes:
       - models:/models
     cap_drop: [ALL]
@@ -153,6 +154,26 @@ services:
       - --max-model-len=16384
       # It would think before each answer, which takes many times as long.
       - --default-chat-template-kwargs={"enable_thinking":false}
+    volumes:
+      - language:/root/.cache/huggingface
+    shm_size: 2gb
+    security_opt: ["no-new-privileges:true"]
+
+  # A model that reads tables, formulas and text on pages, for an NVIDIA card. .env.example shows how
+  # the model server finds it. The first start downloads 2 GB.
+  reader:
+    profiles: [reader]
+    image: ${OA_LANGUAGE_IMAGE:-vllm/vllm-openai:v0.36.0}
+    restart: unless-stopped
+    logging: *logs
+    command:
+      - PaddlePaddle/PaddleOCR-VL-1.8
+      - --revision=7ce6ff8e4aac449e61f6086641912161b09216ae
+      - --gpu-memory-utilization=${OA_READER_SHARE:-0.25}
+      - --max-num-batched-tokens=16384
+      # Every picture is another one, so there is nothing to keep.
+      - --no-enable-prefix-caching
+      - --mm-processor-cache-gb=0
     volumes:
       - language:/root/.cache/huggingface
     shm_size: 2gb
