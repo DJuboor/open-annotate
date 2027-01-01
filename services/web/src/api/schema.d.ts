@@ -5602,6 +5602,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/words/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Texts To Try
+         * @description Return 50 texts or chats to try words on, always the same, as for pictures above.
+         */
+        get: operations["list_texts_to_try"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/words": {
         parameters: {
             query?: never;
@@ -5613,7 +5633,7 @@ export interface paths {
         put?: never;
         /**
          * Try Words
-         * @description Look for words in the picture of a task. Nothing is saved.
+         * @description Look for words in the item of a task. Nothing is saved.
          *
          *     The words are asked together, and what else is asked for changes how sure a model is. To see
          *     what a run would find, give one wording of each class, in the order of the label schema. For a
@@ -6058,7 +6078,7 @@ export interface components {
         };
         /**
          * AskIn
-         * @description Which words to look for in one picture.
+         * @description Which words to look for in one item.
          */
         AskIn: {
             /**
@@ -6068,10 +6088,16 @@ export interface components {
             model_connection_id: string;
             /** Words */
             words: string[];
+            /**
+             * Class Ids
+             * @description The classes that the words stand for, in the same order. Some models also read what the label schema says about them, as in a run
+             * @default []
+             */
+            class_ids?: string[];
         };
         /**
          * AskOut
-         * @description What a model found for some words in one picture.
+         * @description What a model found for some words in one item.
          */
         AskOut: {
             /** Found */
@@ -7074,7 +7100,7 @@ export interface components {
             class_id: string;
             /**
              * Name
-             * @description To add a class that is not there, with boxes
+             * @description To add a class that is not there, for boxes, or for words in texts
              */
             name?: string | null;
             /**
@@ -9524,14 +9550,16 @@ export interface components {
             n: number;
             /**
              * Box
-             * @description x, y, width and height, in pixels
+             * @description x, y, width and height, in pixels of a picture
              */
             box: [
                 number,
                 number,
                 number,
                 number
-            ];
+            ] | null;
+            /** @description Where it stands in a text or a chat */
+            span: components["schemas"]["Span"] | null;
             /** Confidence */
             confidence: number;
         };
@@ -11926,6 +11954,15 @@ export interface components {
             is_crowd: boolean;
         };
         /**
+         * MarkedWords
+         * @description Words that people marked in a text.
+         */
+        MarkedWords: {
+            /** Class Id */
+            class_id: string;
+            span: components["schemas"]["Span"];
+        };
+        /**
          * Me
          * @description The signed-in account.
          */
@@ -13785,6 +13822,24 @@ export interface components {
             groups: number;
         };
         /**
+         * PartToTry
+         * @description One of the texts of an item, which a model reads by itself.
+         */
+        PartToTry: {
+            /**
+             * Target
+             * @description What labels in it have as target. null in a text
+             */
+            target: string | null;
+            /**
+             * Name
+             * @description Who wrote it, or what a document is called
+             */
+            name: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
          * PasswordChange
          * @description A new password. current is required when the account already has one.
          */
@@ -14664,7 +14719,7 @@ export interface components {
             };
             /**
              * Takes Words
-             * @description It finds things in pictures by words, so they can be tried here. See GET /projects/{project_id}/words/pictures
+             * @description It finds things by words, so they can be tried here. See GET /projects/{project_id}/words/pictures, and /words/texts for texts and chats
              */
             takes_words: boolean;
             /**
@@ -16914,6 +16969,21 @@ export interface components {
             settings_url: string;
         };
         /**
+         * Span
+         * @description A range of text. target names the part of a chat item the offsets refer to.
+         */
+        Span: {
+            /** Start */
+            start: number;
+            /** End */
+            end: number;
+            /**
+             * Target
+             * @default null
+             */
+            target?: string | null;
+        };
+        /**
          * Speaker
          * @description A model that people talk with while they label.
          */
@@ -18115,6 +18185,46 @@ export interface components {
              * @enum {string}
              */
             holds?: "text" | "table" | "formula";
+        };
+        /**
+         * TextToTry
+         * @description A text or a chat of the project, and what people marked in it.
+         */
+        TextToTry: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Item Key */
+            item_key: string;
+            /** Parts */
+            parts: components["schemas"]["PartToTry"][];
+            /**
+             * Is Finished
+             * @description People finished it without seeing suggestions
+             */
+            is_finished: boolean;
+            /** Marked */
+            marked: components["schemas"]["MarkedWords"][];
+            /**
+             * Unsure
+             * @description Classes of which there can be more than people marked, so that what else is found is neither right nor wrong
+             */
+            unsure: string[];
+        };
+        /**
+         * TextsToTry
+         * @description The texts to try words on, those that people finished first.
+         */
+        TextsToTry: {
+            /** Texts */
+            texts: components["schemas"]["TextToTry"][];
+            /**
+             * Lowest
+             * @description How sure a model has to be of what is returned here
+             */
+            lowest: number;
         };
         /**
          * ToLabel
@@ -19756,21 +19866,6 @@ export interface components {
              * @default null
              */
             high_hz?: number | null;
-        };
-        /**
-         * Span
-         * @description A range of text. target names the part of a chat item the offsets refer to.
-         */
-        Span: {
-            /** Start */
-            start: number;
-            /** End */
-            end: number;
-            /**
-             * Target
-             * @default null
-             */
-            target?: string | null;
         };
         /**
          * Table
@@ -32947,6 +33042,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PicturesToTry"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_texts_to_try: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextsToTry"];
                 };
             };
             /** @description Something in the request is not valid */
