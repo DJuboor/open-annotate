@@ -1,6 +1,7 @@
 /** Shows an item of any kind, large enough to decide about it, with labels on it. Not to edit. */
 import { useQuery } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { Criteria } from "@/editor/chat/Criteria";
 import {
   openTopicOf,
   readContent,
@@ -284,6 +285,12 @@ function Chat({ content }: { content: Record<string, unknown> }) {
               ))}
             </section>
           ))}
+        </div>
+      )}
+      {chat.rubric.length > 0 && (
+        <div className="mt-7 border-t pt-3">
+          <h3 className="mb-2 font-[580] text-small">What a good response does</h3>
+          <Criteria rubric={chat.rubric} points />
         </div>
       )}
     </Reading>

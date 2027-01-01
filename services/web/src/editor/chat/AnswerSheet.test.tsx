@@ -35,8 +35,9 @@ function open(
   questions: Partial<Question>[],
   annotations: object[] = [],
   others: object[] = [],
+  rubric: object[] = [],
 ): Flow {
-  const item = { responses: [{ id: "x" }, { id: "y" }] };
+  const item = { responses: [{ id: "x" }, { id: "y" }], rubric };
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
     {
@@ -58,6 +59,7 @@ function open(
   const order = content.responses;
   const parts = partsOf(content, order, asked);
   const flow = new Flow(session, parts, parts, comparedIn(content, order));
+  flow.ticks = rubric.length > 0;
   const chat = { flow, content, order, questions: asked, names: [] };
   render(
     <TooltipProvider>
@@ -298,4 +300,28 @@ it("goes past a suggested text with Enter", () => {
   press("Enter");
   expect(session.state.labels.get("l")).toMatchObject({ edited: true, data: { value: "Nine" } });
   expect(flow.asked?.key).toBe("right");
+});
+
+/** Given two criteria of the item, people press the letters of the responses that meet them. */
+it("has a mark for each response at every criterion of the item", () => {
+  const met = { id: "met", title: "Met?", type: "boolean", scope: "criterion", required: true };
+  const criteria = [
+    { id: "1", criterion: "Names the dose", points: 5, tags: [] },
+    { id: "2", criterion: "Is rude", points: -3, tags: [] },
+  ];
+  const flow = open([met as Question], [], [], criteria);
+  const marks = () =>
+    screen.getAllByRole("button", { name: /^Response [AB]$/, pressed: undefined }).slice(2);
+  const pressed = () => marks().map((m) => m.getAttribute("aria-pressed"));
+  expect(screen.getByRole("heading", { name: "Met?" })).toBeTruthy();
+  expect(screen.getAllByText("Counts against it")).toHaveLength(1);
+  expect(pressed()).toEqual(["mixed", "mixed", "mixed", "mixed"]);
+  press("b");
+  press("Enter");
+  expect(pressed()).toEqual(["false", "true", "mixed", "mixed"]);
+  fireEvent.click(screen.getByRole("button", { name: /^None/ }), { detail: 1 });
+  expect(pressed()).toEqual(["false", "true", "false", "false"]);
+  expect([...flow.answers.keys()]).toHaveLength(4);
+  act(() => session.undo());
+  expect(pressed(), "a row is one step").toEqual(["false", "true", "mixed", "mixed"]);
 });

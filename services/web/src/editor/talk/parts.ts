@@ -1,5 +1,5 @@
 /** What people judge in a conversation they hold: every answer, every turn, and the whole of it. */
-import { type Asked, letter, type Part } from "../chat/content";
+import { type Asked, askedOfCriteria, type Criterion, letter, type Part } from "../chat/content";
 import type { Chat } from "../chat/context";
 import { isWriting } from "../turns";
 import type { Question, Turn } from "../types";
@@ -40,13 +40,20 @@ export function partsOfTurn(turn: Turn, number: number, questions: Question[]): 
 }
 
 /** The parts in the order people go through them. Answers count once all of a turn are complete. */
-export function partsOfTurns(turns: Turn[], questions: Question[]): Part[] {
+export function partsOfTurns(
+  turns: Turn[],
+  questions: Question[],
+  rubric: Criterion[] = [],
+): Part[] {
   const parts = turns.flatMap((turn, i) =>
     isWriting(turn)
       ? [{ id: `turns/${i}`, name: `Message ${i + 1}`, questions: [] }]
       : partsOfTurn(turn, i, questions),
   );
-  const whole = questions.filter(isAboutAll).map((question) => ({ key: question.id, question }));
+  const whole: Asked[] = [
+    ...askedOfCriteria(questions, rubric),
+    ...questions.filter(isAboutAll).map((question) => ({ key: question.id, question })),
+  ];
   return whole.length ? [...parts, { id: "item", name: "Overall", questions: whole }] : parts;
 }
 
@@ -75,6 +82,7 @@ export const asChat = ({ responses }: Turn): Pick<Chat, "content" | "order"> => 
     responses: responses.filter((r) => r.state !== "failed"),
     context: [],
     reference: null,
+    rubric: [],
   },
   order: responses,
 });

@@ -2,7 +2,7 @@
  * A still picture of a label schema at work: something real, marked in the colors of its classes,
  * and its first question with the answers. All sizes in it follow its width.
  */
-import { FileText, Wrench } from "lucide-react";
+import { Check, FileText, Wrench, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
@@ -558,6 +558,35 @@ function Chat({ classes, questions }: { classes: ObjectClass[]; questions: Quest
         </div>
         <span className="flex-1" />
         <Asked question={judged} small />
+      </div>
+    );
+  }
+  if (of("criterion")) {
+    const said = ["Says how long it keeps", "Says to cool it first", "Names a source"];
+    return (
+      <div className={frame}>
+        <p className={answer}>
+          Four days in the fridge, if it cooled within an hour. Heat it until it steams.
+        </p>
+        <ul className="space-y-[2.2cqw]">
+          {said.map((text, i) => (
+            <li key={text} className="flex items-center gap-[2.4cqw]">
+              <span
+                className={cn(
+                  "grid size-[6cqw] shrink-0 place-items-center rounded-[1.6cqw]",
+                  i < 2 ? "bg-accent text-on-accent" : "bg-pressed text-ink-3",
+                )}
+              >
+                {i < 2 ? (
+                  <Check className="size-[4cqw]" strokeWidth={3} />
+                ) : (
+                  <X className="size-[3.6cqw]" strokeWidth={2.5} />
+                )}
+              </span>
+              <span className="truncate">{text}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }

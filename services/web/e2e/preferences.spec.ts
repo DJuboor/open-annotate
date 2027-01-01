@@ -43,12 +43,7 @@ test("the answer that somebody prefers is the chosen one in the export", async (
     // Some items come with answers of a model, and the order of the items is random.
     const suggestions = page.getByRole("button", { name: "Remove all" });
     if (await suggestions.isVisible()) await suggestions.click();
-    for (const response of ["A", "B"]) {
-      await page
-        .getByRole("group", { name: `Would you send this answer? ${response}` })
-        .getByRole("button", { name: "Yes" })
-        .click();
-    }
+    await page.getByRole("button", { name: "All 1" }).click(); // both could be sent
     await page.getByRole("button", { name: `${letter} is much better` }).click();
     const reason = page.getByLabel("Reason for Which answer is better?");
     await reason.fill("It is correct.");
@@ -120,6 +115,62 @@ test("grading a solution stops at the first mistake, and its formulas can be rea
       ["mistake", "messages/2", "calculation"],
       ["answer_right", undefined, false],
     ]),
+  );
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+});
+
+/** Given a prompt with criteria of its own and three responses, letters and Enter grade them all. */
+test("responses are graded by the criteria that came with their prompt", async ({ world }) => {
+  const { owner, orgId } = world;
+  const { page, api } = owner;
+  const dataset = await api.call<{ id: string }>("POST", `/orgs/${orgId}/datasets`, {
+    name: "Rice",
+  });
+  const answers = ["Three to four days.", "Cool it first, then four days.", "Just smell it."];
+  const rubric = [
+    { id: "days", criterion: "Says three to four days", points: 5 },
+    { id: "cool", criterion: "Says to cool it first", points: 2 },
+    { id: "smell", criterion: "Says that smelling it is enough", points: -4 },
+  ];
+  const content = {
+    messages: [{ role: "user", content: "How long does cooked rice keep?" }],
+    responses: ["a", "b", "c"].map((id, i) => ({ id, content: answers[i] })),
+    rubric,
+  };
+  await api.call("POST", `/datasets/${dataset.id}/items`, {
+    items: [{ key: "rice", modality: "chat", content }],
+  });
+  const templates = await api.call<Schemas["SchemaTemplate"][]>("GET", "/schema-templates");
+  const project = await api.call<Project>("POST", `/orgs/${orgId}/projects`, {
+    name: "Rice",
+    modality: "chat",
+    label_schema: templates.find((t) => t.id === "prompt-rubric")!.label_schema,
+    dataset_id: dataset.id,
+  });
+  await expect.poll(async () => (await world.open(project)).length).toBe(1);
+  const [task] = await world.open(project);
+  await take(page, task!);
+
+  // People see the responses in a random order, each under a letter.
+  const { response_order } = await api.call<Workspace>("GET", `/tasks/${task!.id}`);
+  const keyOf = (id: string) => "abc"[response_order.indexOf(id)]!;
+  for (const key of [keyOf("a"), keyOf("b"), "Enter", keyOf("b"), "Enter"])
+    await page.keyboard.press(key);
+  await page.keyboard.press(keyOf("c"));
+  await page.getByRole("button", { name: "No to the 2 that are left" }).click();
+
+  const given = (await stored(owner, task!)).map(({ data }) => {
+    const { target, value } = data as Schemas["Answer"];
+    return [target, value];
+  });
+  const right = { days: ["a", "b"], cool: ["b"], smell: ["c"] };
+  expect(Object.fromEntries(given)).toEqual(
+    Object.fromEntries(
+      Object.entries(right).flatMap(([criterion, ids]) =>
+        ["a", "b", "c"].map((id) => [`responses/${id}/criteria/${criterion}`, ids.includes(id)]),
+      ),
+    ),
   );
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Submitted", { exact: true })).toBeVisible();

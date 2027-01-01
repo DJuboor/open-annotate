@@ -11,10 +11,10 @@ import { plural } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, loadMarkdown, toast, toastError } from "@/ui";
-import { AnswerSheet, WIDTHS } from "../chat/AnswerSheet";
+import { AnswerSheet, headOf, WIDTHS } from "../chat/AnswerSheet";
 import { AROUND, useKept, useWidth, WRAPPED } from "../chat/ChatEditor";
 import { StepRow } from "../chat/Conversation";
-import { readContent, stepsOf } from "../chat/content";
+import { type Criterion, readContent, stepsOf } from "../chat/content";
 import { type Chat, ChatProvider, useChat } from "../chat/context";
 import { answersOf, Flow, isOpen } from "../chat/flow";
 import { Keys } from "../chat/keys";
@@ -64,7 +64,8 @@ export function TalkEditor() {
   const questions = useMemo(() => schema.questions ?? [], [schema]);
   const last = turns.length - 1;
   const canGoOn = talking && turns.length < most;
-  const flow = useFlow(turns, questions, talking, canGoOn);
+  const flow = useFlow(turns, questions, content.rubric, talking, canGoOn);
+  flow.ticks = !small && answering > 1;
 
   const [formatted, setFormatted] = useKept("formatted", true);
   const chat = useMemo(
@@ -247,7 +248,18 @@ export function TalkEditor() {
             <div className="flex min-h-0 flex-col overflow-y-auto" data-chat>
               {!small && <Compare />}
               <AnswerSheet
-                blocks={whole ? [{ id: "item", name: whole.name, parts: [whole] }] : []}
+                blocks={
+                  whole
+                    ? [
+                        {
+                          id: "item",
+                          name: whole.name,
+                          ...headOf(whole, questions),
+                          parts: [whole],
+                        },
+                      ]
+                    : []
+                }
                 onTall={small ? setTall : undefined}
               >
                 {asksTurns && <TurnQuestions turns={turns} answers={answering} />}
@@ -321,7 +333,13 @@ export function TalkEditor() {
  * Where somebody is in the questions. They are others when a turn comes or goes, and not with every
  * word of an answer. Whoever talks is at the last turn then, and whoever reads begins at the first.
  */
-function useFlow(turns: Turn[], questions: Chat["questions"], talking: boolean, talks: boolean) {
+function useFlow(
+  turns: Turn[],
+  questions: Chat["questions"],
+  rubric: Criterion[],
+  talking: boolean,
+  talks: boolean,
+) {
   const session = useSession();
   const before = useRef<Flow>(undefined);
   const shape = turns.map((t) => t.responses.map((r) => r.state).join()).join(";");
@@ -329,7 +347,7 @@ function useFlow(turns: Turn[], questions: Chat["questions"], talking: boolean, 
   return useMemo(() => {
     // Before the first message its questions are on the sheet already, and the keys wait for them.
     const all = turns.length ? turns : [newTurn(null, 1)];
-    const parts = partsOfTurns(all, questions);
+    const parts = partsOfTurns(all, questions, rubric);
     const stops = parts.filter((p) => /^turns\/\d+$/.test(p.id));
     const flow = new Flow(session, parts, stops, ["A", "B"]);
     flow.talks = talks;
@@ -344,7 +362,7 @@ function useFlow(turns: Turn[], questions: Chat["questions"], talking: boolean, 
     }
     before.current = flow;
     return flow;
-  }, [shape, questions, talking, talks, session]);
+  }, [shape, questions, rubric, talking, talks, session]);
 }
 
 /** Everything that was said, below what it is about. */

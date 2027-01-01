@@ -18,6 +18,8 @@ export function said(labels: Annotation[], schema: LabelSchema): Said {
   const questions = new Map((schema.questions ?? []).map((q) => [q.id, q]));
   const counts = new Map<string, number>();
   const answers: Said["answers"] = [];
+  /** Of the criteria that came with an item, how many are met. Each by itself would be a long list. */
+  const met = new Map<string, [yes: number, all: number]>();
   for (const { id, kind, class_id, data } of labels) {
     if (kind !== "answer") {
       counts.set(class_id, (counts.get(class_id) ?? 0) + 1);
@@ -25,12 +27,16 @@ export function said(labels: Annotation[], schema: LabelSchema): Said {
     }
     const question = questions.get(class_id);
     const { value, target } = data as { value: unknown; target?: string | null };
-    answers.push({
-      id,
-      question: `${question?.title ?? class_id}${target ? ` (${partOf(target)})` : ""}`,
-      answer: answerInWords(question, value),
-    });
+    const isOfMany = typeof value === "boolean" && !!target?.includes("criteria/");
+    const place = isOfMany ? target!.replace(/\/?criteria\/.*/, "") : target;
+    const title = `${question?.title ?? class_id}${place ? ` (${partOf(place)})` : ""}`;
+    if (isOfMany) {
+      const [yes, all] = met.get(title) ?? [0, 0];
+      met.set(title, [yes + Number(value), all + 1]);
+    } else answers.push({ id, question: title, answer: answerInWords(question, value) });
   }
+  for (const [question, [yes, all]] of met)
+    answers.push({ id: question, question, answer: `Yes to ${yes} of ${all}` });
   return {
     things: [...counts]
       .map(([id, count]) => ({
@@ -55,9 +61,21 @@ export function answerInWords(question: Schemas["Question"] | undefined, value: 
   return question?.options?.find((o) => o.id === value)?.name ?? String(value);
 }
 
-/** messages/2 → message 3, responses/a → response A */
+const PARTS: Record<string, string> = {
+  messages: "message",
+  responses: "response",
+  context: "document",
+  turns: "turn",
+};
+/** messages/2 → message 3, responses/a → response A, responses/a/criteria/c3 → response A, criterion c3 */
 export function partOf(target: string): string {
-  const [part, which = ""] = target.split("/");
-  const name = { messages: "message", responses: "response", context: "document" }[part!] ?? part;
-  return `${name} ${/^\d+$/.test(which) ? Number(which) + 1 : which.toUpperCase()}`;
+  const pairs = target.match(/[^/]+\/[^/]+/g) ?? [target];
+  return pairs
+    .map((pair) => {
+      const [part = "", which = ""] = pair.split("/");
+      if (part === "criteria") return `criterion ${which}`;
+      const name = /^\d+$/.test(which) ? Number(which) + 1 : which.toUpperCase();
+      return `${PARTS[part] ?? part} ${name}`;
+    })
+    .join(", ");
 }

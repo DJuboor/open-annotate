@@ -1,8 +1,9 @@
-/** The documents and the reference that belong to a conversation, to read beside it. */
+/** The documents, the reference and the criteria of a conversation, to read beside it. */
 import { ExternalLink } from "lucide-react";
 import { useRef } from "react";
 import { cn } from "@/lib/cn";
 import { Reading } from "./Body";
+import { Criteria } from "./Criteria";
 import { isShort, type Source } from "./content";
 import { useChat, useFocus, useReveal } from "./context";
 import { useLook } from "./page";
@@ -25,7 +26,7 @@ export function ShortReference({ inline, className }: { inline: boolean; classNa
 
 export function Sources({ className }: { className?: string }) {
   const { content, flow } = useChat();
-  const { context, reference } = content;
+  const { context, reference, rubric } = content;
   const at = useFocus((f) => f.document);
   const page = useRef<HTMLDivElement>(null);
   useLook(page, "document");
@@ -49,10 +50,16 @@ export function Sources({ className }: { className?: string }) {
         </nav>
       )}
       <div ref={page} className="min-h-0 flex-1 divide-y overflow-y-auto" data-scroll>
-        {reference && (
+        {reference && !isShort(content) && (
           <section className="px-4 py-4">
             <h2 className="mb-1.5 font-medium text-ink-2">Reference answer</h2>
             <Reading text={reference} />
+          </section>
+        )}
+        {rubric.length > 0 && (
+          <section className="px-4 py-4">
+            <h2 className="mb-1.5 font-medium text-ink-2">What a good response does</h2>
+            <Criteria rubric={rubric} />
           </section>
         )}
         {context.map((source, i) => (

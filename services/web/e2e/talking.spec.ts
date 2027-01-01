@@ -138,6 +138,7 @@ test("people talk with two models, and what they prefer and correct trains the n
   await ann.page.getByRole("button", { name: /Write a better/ }).click();
   await ann.page.getByLabel("Better answer").fill("Dear team, I am ill and cannot come.");
   await ann.page.getByRole("button", { name: "Save this answer" }).click();
+  await expect(ann.page.getByRole("textbox", { name: "Better answer" })).toBeHidden(); // stored
   await saved(ann.page);
   await ann.page.reload();
   await expect(ann.page.getByText("I am ill and cannot come").first()).toBeVisible();
@@ -199,37 +200,42 @@ test("a question that a key goes to is never hidden by the bar at the lower edge
       }),
     ),
   );
-  // Every answer has its questions, and below all of them stands the one that compares them.
-  const yesOrNo = { type: "boolean", scope: "response", required: true };
+  // More questions about the answers than fit, and below them the one that compares them.
+  const words = ["safe", "right", "complete", "polite", "short", "clear", "useful", "honest"];
+  const questions = [
+    ...words.map((word) => ({
+      id: word,
+      title: `Is it ${word}?`,
+      type: "boolean",
+      scope: "response",
+      required: true,
+    })),
+    { id: "order", title: "From best to worst", type: "ranking", required: true },
+  ];
   const speakers = [good, poor, good].map((model) => ({ model_id: model!.id }));
   const project = await api.call<Project>("POST", `/orgs/${org}/projects`, {
     name: "Long answers",
     modality: "chat",
     topics: ["Say something long"],
-    label_schema: {
-      questions: [
-        { id: "safe", title: "Is it safe?", ...yesOrNo },
-        { id: "right", title: "Is it right?", ...yesOrNo },
-        { id: "order", title: "From best to worst", type: "ranking", required: true },
-      ],
-    },
+    label_schema: { questions },
     workflow: { talk: { models: speakers, answers: 3 } },
   });
   await takeNext(page, project);
   const field = page.getByLabel("Your message");
   await field.fill("Tell me everything about it, and leave nothing out. ".repeat(20));
   await field.press("Enter");
-  await expect(page.getByRole("group", { name: "Is it safe?" })).toHaveCount(3);
+  await expect(page.getByRole("group", { name: "Is it safe?" })).toBeVisible();
 
   const asked = page.locator("[data-active]");
-  for (const key of ["right@turns/0/responses/a", "safe@turns/0/responses/b", "order@turns/0"]) {
-    while ((await asked.getAttribute("data-ask")) !== key) await page.keyboard.press("1");
+  for (const { title } of questions) {
+    await expect(asked).toHaveAccessibleName(title);
     const isSeen = () =>
       asked.evaluate((question) => {
         const { x, y, width, height } = question.getBoundingClientRect();
         return question.contains(document.elementFromPoint(x + width / 2, y + height - 4));
       });
-    await expect.poll(isSeen, `${key} is in sight`).toBe(true);
+    await expect.poll(isSeen, `${title} is in sight`).toBe(true);
+    await page.keyboard.press("1"); // the first answer, and on to the next question
   }
   close();
 });

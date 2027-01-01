@@ -12,7 +12,7 @@ import { markingOf, setCursor, useMarking } from "../text/marking";
 import { Passage } from "../text/passage";
 import { quoted } from "../text/TextEditor";
 import type { Attribute, Label } from "../types";
-import { textAt } from "./content";
+import { letter, textAt } from "./content";
 import { useChat, useLabeling } from "./context";
 import { isWritten } from "./flow";
 import { formatted as formattedText } from "./markdown";
@@ -78,6 +78,28 @@ export function Keys({ differing }: { differing: ReadonlySet<string> }) {
     })),
     !readOnly && !labeling,
   );
+  // They come before other letters, such as the D that marks what differs between two responses.
+  const letters = flow.ticks ? flow.parts.filter((p) => p.id.includes("responses/")).length : 0;
+  useShortcuts(
+    Array.from({ length: letters }, (_, i) => letter(i)).map((name, i) => ({
+      keys: name.toLowerCase(),
+      label: { 0: "Response A does this, or does not", 1: "Response B, and so on" }[i],
+      group: "Questions",
+      when: () => !!markOf(name),
+      run: () => {
+        const mark = markOf(name)!;
+        const row = document.querySelector(`[data-ask="${CSS.escape(mark.key)}"]`);
+        if (row && isInSight(row)) flow.tick(mark);
+        else flow.show();
+      },
+    })),
+    !readOnly && !labeling,
+    true,
+  );
+  const markOf = (name: string) => {
+    const part = flow.parts.filter((p) => p.name === name);
+    return flow.rowOf(flow.asked).find((a) => part.some((p) => p.questions.includes(a)));
+  };
   useShortcuts(
     [
       {

@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { api, type Schemas } from "@/api/client";
-import { isCriterion, scoreOf, scoreText } from "@/editor/chat/score";
+import { isCounted, scoreOf, scoreText } from "@/editor/chat/score";
 import { SessionProvider, useEditor, useMissing, useSession } from "@/editor/context";
 import { EDITORS } from "@/editor/EditorPage";
 import { type EditorActions, EditorActionsProvider } from "@/editor/Frame";
@@ -28,7 +28,7 @@ import { ShortcutScope, useShortcuts } from "@/lib/shortcuts";
 import { useOrg } from "@/shell/me";
 import { IconButton, MODALITIES, type Modality, Select, Skeleton, TextButton, Waiting } from "@/ui";
 import type { LabelSchema, Part, Question } from "./edits";
-import { CONVERSATION, STREET } from "./examples";
+import { CONVERSATION, JUDGED, STREET } from "./examples";
 
 type ItemView = Schemas["ItemView"];
 const CALM = 350; // the example follows a change this long after the last key
@@ -140,7 +140,7 @@ export function Trial({
   const dataset = fitting.find((d) => d.id === source);
   const other = api.useQuery(...example(dataset ? { dataset_id: dataset.id } : {}, elsewhere));
   const { data: found, isFetching } = elsewhere ? other : own;
-  const drawn = { image: STREET, chat: CONVERSATION }[modality as string];
+  const drawn = { image: STREET, chat: needs.rubric ? JUDGED : CONVERSATION }[modality as string];
   const item = found?.modality === modality ? found : found === null ? (drawn ?? null) : null;
   useShortcuts([
     {
@@ -288,6 +288,7 @@ function partsFor({ questions = [] }: LabelSchema) {
   return {
     responses: two ? 2 : some((q) => q.scope === "response") ? 1 : 0,
     context: some((q) => q.scope === "context"),
+    rubric: some((q) => q.scope === "criterion") || undefined,
   };
 }
 
@@ -487,12 +488,13 @@ function Left({ startOver }: { startOver: () => void }) {
   const scores = useMemo(() => {
     const answers = answersIn(labels);
     // Questions about parts of a chat show their score where they stand.
-    const criteria = (questions ?? []).filter(
-      (q) => (q.scope ?? "item") === "item" && isCriterion(q),
-    );
-    return [...new Set(criteria.map((q) => q.group!))].flatMap((group) => {
+    const criteria = (questions ?? [])
+      .filter((q) => (q.scope ?? "item") === "item")
+      .map((question) => ({ key: question.id, question }))
+      .filter(isCounted);
+    return [...new Set(criteria.map((a) => a.question.group!))].flatMap((group) => {
       const score = scoreOf(
-        criteria.filter((q) => q.group === group),
+        criteria.filter((a) => a.question.group === group),
         answers,
       );
       return score ? [`${group}: ${scoreText(score)}`] : [];

@@ -3,7 +3,7 @@
  * loose buttons: a few short answers are a row, longer ones a list, and the same answers about
  * several responses are a table with a column for each of them.
  */
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
@@ -103,6 +103,81 @@ export function Segments({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Whether one of several responses does something: a press says yes, and the next one no. Until
+ * then it shows the letter of the response, which is its key as well.
+ */
+export function Tick({
+  letter,
+  value,
+  onPress,
+  isAgainst,
+  suggested,
+  disabled,
+  said,
+}: Omit<Look, "numbered"> & {
+  letter: string;
+  value: unknown;
+  onPress: () => void;
+  /** Yes is a fault of the response. */
+  isAgainst: boolean;
+}) {
+  const sides = [true, false].map((v) => whoSaid(said, v));
+  const differ = sides.every((who) => who.length > 0);
+  const names = ["Yes", "No"].flatMap((word, i) =>
+    sides[i]!.length ? `${word}: ${namesOf(sides[i]!)}` : [],
+  );
+  return (
+    <Tooltip
+      content={
+        names.length > 0
+          ? names.join(". ")
+          : !disabled && `${letter} does this. Press again if it does not.`
+      }
+      keys={disabled || names.length ? undefined : letter.toLowerCase()}
+    >
+      <button
+        type="button"
+        aria-label={`Response ${letter}`}
+        aria-pressed={value === undefined ? "mixed" : value === true}
+        aria-keyshortcuts={letter.toLowerCase()}
+        disabled={disabled}
+        onClick={onPress}
+        className="group grid w-full content-start justify-items-center gap-1 rounded-sm outline-offset-[-2px] pointer-coarse:min-h-11"
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "grid size-7 place-items-center rounded-[8px] font-[620] text-caption transition-colors duration-100 pointer-coarse:size-9",
+            value === undefined &&
+              "text-ink-2 shadow-[inset_0_0_0_1.5px_var(--line-2)] group-enabled:group-hover:bg-hover",
+            value === false && "bg-pressed text-ink-3",
+            value === true && (isAgainst ? "bg-bad-fill text-white" : "bg-accent text-on-accent"),
+            suggested && "bg-accent-soft text-accent-ink shadow-[inset_0_0_0_1.5px_var(--accent)]",
+          )}
+        >
+          {value === undefined ? (
+            letter
+          ) : value ? (
+            <Check className="size-4" strokeWidth={3} />
+          ) : (
+            <X className="size-3.5" strokeWidth={2.5} />
+          )}
+        </span>
+        {sides.map(
+          (who, i) =>
+            who.length > 0 && (
+              <span key={i} className="flex h-4 items-center gap-0.5 text-ink-3">
+                {differ && (i ? <X className="size-2.5" /> : <Check className="size-2.5" />)}
+                <Faces of={who} most={differ ? 1 : 2} />
+              </span>
+            ),
+        )}
+      </button>
+    </Tooltip>
   );
 }
 

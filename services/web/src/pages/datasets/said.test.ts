@@ -11,6 +11,7 @@ const schema = {
     { id: "light", title: "Light", type: "select", options: [{ id: "day", name: "By day" }] },
     { id: "better", title: "Better answer", type: "preference" },
     { id: "true", title: "Is it true", type: "boolean", scope: "response" },
+    { id: "met", title: "Met", type: "boolean", scope: "criterion" },
   ],
 } as unknown as Schemas["LabelSchema"];
 
@@ -26,6 +27,8 @@ test("labels are said with the names of the schema", () => {
       label("answer", "light", { value: "day" }),
       label("answer", "better", { value: -3 }),
       label("answer", "true", { value: false, target: "responses/b" }),
+      label("answer", "met", { value: true, target: "responses/b/criteria/c1" }),
+      label("answer", "met", { value: false, target: "responses/b/criteria/c2" }),
     ],
     schema,
   );
@@ -37,5 +40,6 @@ test("labels are said with the names of the schema", () => {
     ["Light", "By day"],
     ["Better answer", "The first is much better"],
     ["Is it true (response B)", "No"],
+    ["Met (response B)", "Yes to 1 of 2"],
   ]);
 });

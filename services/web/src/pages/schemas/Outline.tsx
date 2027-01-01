@@ -256,8 +256,10 @@ function Add({ part }: { part: Part }) {
       show("relations", id);
       return;
     }
+    // The next one is about the same, but hardly ever about each criterion once more.
+    const last = schema.questions.at(-1)?.scope;
     const made = questionsFrom(text, taken, {
-      ...(modality === "chat" && { scope: schema.questions.at(-1)?.scope ?? "item" }),
+      ...(modality === "chat" && { scope: !last || last === "criterion" ? "item" : last }),
     });
     draft.change((s) => ({ ...s, questions: [...s.questions, ...made] }));
     show("questions", made.at(-1)!.id);

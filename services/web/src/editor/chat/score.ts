@@ -1,6 +1,7 @@
 /** The score of a rubric, worked out like rubric_scores in the server's agreement.py. */
 import type { Answers } from "../required";
 import type { Question } from "../types";
+import type { Asked } from "./content";
 
 export interface Score {
   reached: number;
@@ -8,9 +9,12 @@ export interface Score {
   possible: number;
 }
 
-/** Whether the server counts a question: it has a group, a weight and a scale with two ends. */
-export const isCriterion = (q: Question): boolean =>
-  !!q.group && !!q.weight && shareOfScale(q, q.min ?? 0) !== null;
+/**
+ * Whether the server counts an answer: it has points and a scale with two ends. Those of the label
+ * schema need a group as well, and criteria that came with the item do not.
+ */
+export const isCounted = ({ question: q, criterion }: Asked): boolean =>
+  (!!q.group || !!criterion) && !!q.weight && shareOfScale(q, q.min ?? 0) !== null;
 
 /** Where an answer lies between the worst (0) and the best (1) one. */
 function shareOfScale({ type, min, max }: Question, value: unknown): number | null {
@@ -20,15 +24,16 @@ function shareOfScale({ type, min, max }: Question, value: unknown): number | nu
   return ((value as number) - min) / (max - min);
 }
 
-export function scoreOf(criteria: Question[], answers: Answers, target?: string): Score | null {
+export function scoreOf(criteria: Asked[], answers: Answers): Score | null {
   let score: Score | null = null;
-  for (const q of criteria) {
-    const answer = answers.get(target ? `${q.id}@${target}` : q.id);
-    const share = answer && isCriterion(q) ? shareOfScale(q, answer.value) : null;
+  for (const asked of criteria) {
+    const { key, question } = asked;
+    const answer = answers.get(key);
+    const share = answer && isCounted(asked) ? shareOfScale(question, answer.value) : null;
     if (share === null) continue;
     score ??= { reached: 0, possible: 0 };
-    score.reached += q.weight! * share;
-    score.possible += Math.max(q.weight!, 0);
+    score.reached += question.weight! * share;
+    score.possible += Math.max(question.weight!, 0);
   }
   return score;
 }

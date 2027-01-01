@@ -485,10 +485,16 @@ export class EditorSession {
     }
   }
 
-  /** Gives the same answer about several parts that have none, as one step to undo. */
-  answerAll(question: string, value: unknown, targets: string[]): void {
+  /** Gives several answers about parts, as one step to undo. What a model said is right then. */
+  answerAll(answers: { question: string; target: string; value: unknown }[]): void {
     this.change((draft) => {
-      for (const target of targets) {
+      for (const { question, target, value } of answers) {
+        const given = this.answerTo(question, target);
+        if (given) {
+          const data = given.data.value === value ? given.data : { value, target };
+          draft.put({ ...given, data, edited: given.source !== "human" });
+          continue;
+        }
         const id = newId();
         this.added.add(id);
         draft.put({

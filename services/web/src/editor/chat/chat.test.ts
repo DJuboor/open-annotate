@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { comparedInWords, comparisons } from "@/lib/labels";
+import { missing } from "../required";
 import type { EditorSession } from "../session";
 import type { Question } from "../types";
 import {
@@ -206,8 +207,13 @@ describe("the way through the questions with the keys", () => {
   const [step, response] = [{ scope: "message" }, { scope: "response" }] as const;
   const say = (n: number) =>
     Array.from({ length: n }, (_, i) => ({ role: "assistant" as const, content: `Step ${i}` }));
-  const start = (questions: Question[], messages: unknown[], ids: string[] = []) => {
-    const content = readContent({ messages, responses: ids.map((id) => ({ id })) });
+  const start = (
+    questions: Question[],
+    messages: unknown[],
+    ids: string[] = [],
+    rubric: object[] = [],
+  ) => {
+    const content = readContent({ messages, responses: ids.map((id) => ({ id })), rubric });
     const state = { labels: new Map<string, unknown>() };
     const put = (key: string, data: object, source = "human") => {
       const label = { id: key, kind: "answer", class_id: key.split("@")[0], data, source };
@@ -221,8 +227,8 @@ describe("the way through the questions with the keys", () => {
     const session = {
       state,
       answer,
-      answerAll: (id: string, value: unknown, targets: string[]) => {
-        for (const target of targets) answer(id, value, target);
+      answerAll: (answers: Parameters<EditorSession["answerAll"]>[0]) => {
+        for (const { question, value, target } of answers) answer(question, value, target);
       },
       explain: (id: string, note: string) => put(id, { ...given(id), note }),
     } as unknown as EditorSession;
@@ -370,6 +376,96 @@ describe("the way through the questions with the keys", () => {
     expect(said).toEqual([false, true, true, true, undefined]);
     expect(asked()).toBe("end");
     expect(flow.usual(), "nothing is left").toBeNull();
+  });
+
+  describe("in rows of marks", () => {
+    const met = ask("met", "boolean", { scope: "criterion", required: true });
+    const overall = ask("overall", "rating", { required: true, min: 1, max: 5 });
+    const rubric = ["one", "two"].map((id) => ({ id, criterion: id, points: 1, tags: [] }));
+    const open = (questions = [met, overall]) => {
+      const all = start(questions, [], ["a", "b", "c"], rubric);
+      all.flow.ticks = true;
+      const said = (criterion: string) =>
+        ["a", "b", "c"].map(
+          (r) => all.flow.answers.get(`met@responses/${r}/criteria/${criterion}`)?.value,
+        );
+      const mark = (at: number) => all.flow.rowOf(all.flow.asked)[at]!;
+      return { ...all, said, mark };
+    };
+
+    it("says no to the responses that somebody left, and goes to the next row", () => {
+      const { flow, said, mark, asked } = open();
+      flow.agree();
+      expect(asked(), "nothing was pressed, so nothing is said").toBe(
+        "met@responses/a/criteria/two",
+      );
+      expect(said("one")).toEqual([undefined, undefined, undefined]);
+      flow.tab(-1);
+      flow.tick(mark(1));
+      expect(asked()).toBe("met@responses/a/criteria/one");
+      flow.agree();
+      expect(said("one")).toEqual([false, true, false]);
+      flow.press("1");
+      expect(said("two")).toEqual([true, true, true]);
+      expect(asked()).toBe("overall");
+    });
+
+    it("says no once somebody presses a mark again, and yes after that", () => {
+      const { flow, said, mark } = open();
+      const values = [1, 2, 3].map(() => {
+        flow.tick(mark(2));
+        return said("one")[2];
+      });
+      expect(values).toEqual([true, false, true]);
+    });
+
+    it("says that what a model suggested is right, and no to the others", () => {
+      const { flow, said, mark, suggest, session } = open();
+      suggest("met", true, "responses/a/criteria/one");
+      flow.agree();
+      expect(said("one"), "nobody pressed anything").toEqual([true, undefined, undefined]);
+      flow.tab(-1);
+      flow.tick(mark(1));
+      flow.agree();
+      expect(said("one")).toEqual([true, true, false]);
+      expect([...session.state.labels.values()].every((l) => l.source === "human")).toBe(true);
+    });
+
+    it("stays with the response that somebody reads", () => {
+      const { flow, asked } = open();
+      flow.goTo("responses/b");
+      flow.press("2");
+      expect(asked()).toBe("met@responses/b/criteria/two");
+      flow.tab(1);
+      expect(asked()).toBe("overall");
+      flow.tab(-1);
+      expect(asked()).toBe("met@responses/b/criteria/two");
+    });
+
+    it("goes from row to row through what people said differently", () => {
+      const { flow, asked } = open();
+      const differing = new Set(
+        ["b/criteria/one", "a/criteria/two"].map((k) => `met@responses/${k}`),
+      );
+      flow.nextOf(differing);
+      expect(asked(), "the first row has the keys already").toBe("met@responses/a/criteria/two");
+      flow.nextOf(differing);
+      expect(asked()).toBe("met@responses/b/criteria/one");
+    });
+
+    it("says no to everything that is left at once", () => {
+      const { flow, said, mark, asked } = open();
+      const marks = flow.parts.flatMap((p) => p.questions).filter((a) => flow.isTicked(a));
+      expect(flow.unticked(marks), "before somebody pressed one").toEqual([]);
+      flow.tick(mark(0));
+      expect(flow.unticked(marks)).toHaveLength(5);
+      flow.noToRest(marks);
+      expect([said("one"), said("two")]).toEqual([
+        [true, false, false],
+        [false, false, false],
+      ]);
+      expect(asked()).toBe("overall");
+    });
   });
 
   it("shows what is asked about a message that somebody scrolls to", () => {
@@ -568,6 +664,64 @@ it("scores a rubric like the server: only what is answered, penalties take away"
     ["style@responses/a", { value: 4 }],
     ["free@responses/a", { value: true }],
   ]);
-  expect(scoreOf(rubric, answers, "responses/a")).toEqual({ reached: -7, possible: 14 });
-  expect(scoreOf(rubric, answers, "responses/b")).toBeNull();
+  const about = (id: string) =>
+    rubric.map((question) => ({ key: `${question.id}@${id}`, question }));
+  expect(scoreOf(about("responses/a"), answers)).toEqual({ reached: -7, possible: 14 });
+  expect(scoreOf(about("responses/b"), answers)).toBeNull();
+});
+
+describe("the criteria of an item", () => {
+  const met = { id: "met", title: "Met?", type: "boolean", scope: "criterion", required: true };
+  const rubric = [
+    { id: "1", criterion: "Names the dose", points: 5, tags: ["level:example", "axis:accuracy"] },
+    {
+      id: "2",
+      criterion: "Is rude",
+      points: -3,
+      tags: ["tone_of_voice"],
+      description: "To anybody",
+    },
+    { id: "3", criterion: "Names the drug", points: 2, tags: ["axis:accuracy"] },
+    { id: "4", criterion: "Asks back" },
+  ];
+  const partsFor = (question: object, ids: string[]) => {
+    const content = readContent({ messages: [], responses: ids.map((id) => ({ id })), rubric });
+    return partsOf(content, content.responses, [question as Question]);
+  };
+
+  it("are asked about each response in their own words, under the heading of their tag", () => {
+    const parts = partsFor(met, ["a", "b"]);
+    expect(parts.map((p) => p.id)).toEqual(["responses/a", "responses/b"]);
+    expect(parts[1]!.questions.map(({ key, question: q }) => [key, q.title, q.group])).toEqual([
+      ["met@responses/b/criteria/4", "Asks back", null],
+      ["met@responses/b/criteria/1", "Names the dose", "Accuracy"],
+      ["met@responses/b/criteria/3", "Names the drug", "Accuracy"],
+      ["met@responses/b/criteria/2", "Is rude", "Tone of voice"],
+    ]);
+    expect(parts[0]!.questions.at(-1)!.question.help).toBe("To anybody");
+  });
+
+  it("are about the whole where there are no responses", () => {
+    const [whole] = partsFor(met, []);
+    expect([whole!.id, whole!.questions[0]!.key]).toEqual(["item", "met@criteria/4"]);
+  });
+
+  it("count towards a score only when people are to see it", () => {
+    const answers = new Map([1, 2, 3].map((n) => [`met@criteria/${n}`, { value: n < 3 }]));
+    const score = (show_points: boolean) =>
+      scoreOf(partsFor({ ...met, show_points }, [])[0]!.questions, answers);
+    expect(score(true)).toEqual({ reached: 2, possible: 7 });
+    expect(score(false)).toBeNull();
+  });
+
+  it("have to be answered like everything else, in the order of the server", () => {
+    const content = { responses: [{ id: "a" }, { id: "b" }], rubric: rubric.slice(0, 2) };
+    const left = missing({ questions: [met as Question] }, content, new Map());
+    expect(left.map((p) => p.field)).toEqual([
+      "met@responses/a/criteria/1",
+      "met@responses/b/criteria/1",
+      "met@responses/a/criteria/2",
+      "met@responses/b/criteria/2",
+    ]);
+  });
 });

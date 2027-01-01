@@ -9,7 +9,7 @@ import { toggled } from "../panels/fields";
 import { type Answers, answersIn, goneOptions, isAsked, isLast, isSuggested } from "../required";
 import type { EditorSession } from "../session";
 import type { Labels, Question } from "../types";
-import { type Asked, type Part, turned } from "./content";
+import { type Asked, isAgainst, type Part, turned } from "./content";
 
 export interface Focus {
   part: string;
@@ -103,11 +103,12 @@ function answerWhere(part: Part, answers: Answers, wanted: (f: Flag) => boolean)
  * whatever ends the question.
  */
 export const flagOf = (part: Part, answers: Answers): Flag | null =>
-  answerWhere(part, answers, ({ asked: { question }, value }) => {
+  answerWhere(part, answers, ({ asked, value }) => {
+    const { question } = asked;
     if (isLast(question, value)) return true;
     if (question.type === "select") return value !== question.options?.[0]?.id;
     if (question.type === "rating") return value === steps(question)[0];
-    return question.type === "boolean" && value === false;
+    return question.type === "boolean" && value === isAgainst(asked);
   });
 
 /** What somebody chose among several things about a part, such as the failures in a step. */
@@ -119,6 +120,19 @@ export const noteOf = (part: Part, answers: Answers): Flag | null =>
       asked.question.type === "multiselect" &&
       !asked.question.options?.some((o) => o.alone && (value as string[]).includes(o.id)),
   );
+
+/** A question, and the part of the chat that it is about. */
+interface Place {
+  part: Part;
+  asked: Asked;
+}
+
+/** An answer about a part, as the session takes it. */
+const saying = ({ question, target }: Asked, value: unknown) => ({
+  question: question.id,
+  target: target!,
+  value,
+});
 
 /** An answer that one press gives to every step that has none. */
 export interface Usual extends Choice {
@@ -137,6 +151,11 @@ export class Flow {
    * conversation waits then, and so does what they may say but do not have to.
    */
   talks = false;
+  /**
+   * The responses stand next to each other, and a yes-or-no question about them is one row: each of
+   * them has a mark to press, and the keys belong to the row.
+   */
+  ticks = false;
   private readonly places: ReadonlyMap<Part, number>;
   /** The questions that an answer can end, such as the first mistake of a solution. */
   private readonly ending: Question[];
@@ -342,10 +361,28 @@ export class Flow {
     if (next) this.goTo(next.id);
   }
 
-  private all(): { part: Part; asked: Asked }[] {
-    return this.parts.flatMap((part) => this.asks(part).map((asked) => ({ part, asked })));
+  /** Everything that is asked. The marks of a row follow each other. */
+  private all(): Place[] {
+    const rows = new Map<string, Place[]>();
+    for (const part of this.parts) {
+      for (const asked of this.asks(part)) {
+        const row = this.rowKey(asked);
+        rows.set(row, [...(rows.get(row) ?? []), { part, asked }]);
+      }
+    }
+    return [...rows.values()].flat();
   }
-  private placeIn(all: { asked: Asked }[]): number {
+  /** The same for all marks of a row. Every other question has its own. */
+  private rowKey(asked: Asked): string {
+    return this.isTicked(asked) ? asked.key.replace(/(responses\/)[^/]+/, "$1*") : asked.key;
+  }
+  /** In a row of marks, the one about the response that somebody reads, if it will do as well. */
+  private near(at: Place, all: Place[], wanted: (x: Place) => boolean = () => true): Place {
+    const { part, response } = this.store.getState();
+    const row = all.filter((x) => this.rowKey(x.asked) === this.rowKey(at.asked));
+    return row.find((x) => [part, response].includes(x.part.id) && wanted(x)) ?? at;
+  }
+  private placeIn(all: Place[]): number {
     const { asked, part } = this;
     if (asked) return all.findIndex((x) => x.asked.key === asked.key);
     // On a part without questions: between the ones before and after it.
@@ -357,10 +394,13 @@ export class Flow {
   }
 
   /** The question after or before this one, across all parts. */
-  neighbor(by: 1 | -1): { part: Part; asked: Asked } | undefined {
+  neighbor(by: 1 | -1): Place | undefined {
     const all = this.all();
     const at = this.placeIn(all);
-    return all[by > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1];
+    const here = this.asked && this.rowKey(this.asked);
+    const others = by > 0 ? all.slice(Math.floor(at) + 1) : all.slice(0, Math.ceil(at)).reverse();
+    const next = others.find((x) => this.rowKey(x.asked) !== here);
+    return next && this.near(next, all);
   }
 
   /** To the question after or before this one, with the caret in its field unless only to look. */
@@ -385,16 +425,14 @@ export class Flow {
   private find(wanted: (asked: Asked, part: Part) => boolean, writes = false): boolean {
     const all = this.all();
     const at = Math.floor(this.placeIn(all));
-    const next = [...all.slice(at + 1), ...all.slice(0, at + 1)].find((x) =>
-      wanted(x.asked, x.part),
-    );
-    if (next)
-      this.set({
-        part: next.part.id,
-        question: next.asked.key,
-        write: writes ? this.fieldOf(next.asked) : null,
-      });
-    return !!next;
+    const here = this.asked && this.rowKey(this.asked);
+    const isWanted = (x: Place) => wanted(x.asked, x.part);
+    const round = [...all.slice(at + 1), ...all.slice(0, at + 1)].filter(isWanted);
+    const found = round.find((x) => this.rowKey(x.asked) !== here) ?? round[0];
+    if (!found) return false;
+    const { part, asked } = this.near(found, all, isWanted);
+    this.set({ part: part.id, question: asked.key, write: writes ? this.fieldOf(asked) : null });
+    return true;
   }
 
   /** The next thing that has to be filled in, or else that may be. */
@@ -422,10 +460,55 @@ export class Flow {
     if (part) this.set({ part: part.id, question: asked!.key, write: "value" });
   }
 
-  /** Says that what a model suggested here is right, and goes on. */
+  /** Whether a question is a row of marks. One that wants reasons has a place for each of them. */
+  isTicked({ question, target }: Asked): boolean {
+    const isAboutOne = !!target?.includes("responses/");
+    return this.ticks && isAboutOne && question.type === "boolean" && !question.explain;
+  }
+  /** The marks in the row of a question: the same about each of the responses. */
+  rowOf(asked: Asked | undefined): Asked[] {
+    if (!asked || !this.isTicked(asked)) return [];
+    const row = this.rowKey(asked);
+    return this.all().flatMap((x) => (this.rowKey(x.asked) === row ? [x.asked] : []));
+  }
+  /** Says yes about one response, or no once that was said. The others of its row may follow. */
+  tick(asked: Asked): void {
+    const isYes = this.answers.get(asked.key)?.value === true;
+    // As everywhere, pressing what a model suggested says that it is right.
+    const value = this.suggested(asked) ? null : !isYes;
+    this.session.answer(asked.question.id, value, asked.target);
+  }
+  /** Says the same about all responses of a row that nobody has judged yet, and goes on. */
+  tickRow(row: Asked[], value: unknown): void {
+    const left = row.filter(this.isLeft);
+    this.session.answerAll((left.length ? left : row).map((a) => saying(a, value)));
+    this.advance();
+  }
+  /** The marks that somebody left who has pressed others of them. */
+  unticked(marks: Asked[]): Asked[] {
+    const isSaid = (a: Asked) => this.answers.has(a.key) && !this.suggested(a);
+    return marks.some(isSaid)
+      ? marks.filter((a) => a.question.required && !this.answers.has(a.key))
+      : [];
+  }
+  /** Says no to everything that is left, for those who press only what is true. */
+  noToRest(marks: Asked[]): void {
+    this.session.answerAll(this.unticked(marks).map((a) => saying(a, false)));
+    this.advance();
+  }
+
+  /**
+   * Says that what a model suggested here is right, and goes on. In a row of marks, whoever has
+   * pressed one says no to those that are left.
+   */
   agree(): void {
     const { asked } = this;
-    if (asked && this.suggested(asked)) this.session.answer(asked.question.id, null, asked.target);
+    const row = this.rowOf(asked);
+    const right = row.filter(this.suggested).map((a) => saying(a, this.answers.get(a.key)!.value));
+    const answers = [...right, ...this.unticked(row).map((a) => saying(a, false))];
+    if (answers.length) this.session.answerAll(answers);
+    else if (asked && !row.length && this.suggested(asked))
+      this.session.answer(asked.question.id, null, asked.target);
     this.advance(true);
   }
 
@@ -439,13 +522,13 @@ export class Flow {
    * what a model suggested. Whoever is at a question that nobody has to answer wants to say more,
    * so the others of its kind follow.
    */
-  private isNext(x: { part: Part; asked: Asked }, after: Asked): boolean {
+  private isNext(x: Place, after: Asked): boolean {
     if (this.due(x.asked) || this.suggested(x.asked)) return true;
     const isOpened = x.part === this.part && x.asked.question.show_if?.field === after.question.id;
     return isOpened || (!after.question.required && !this.isException(x));
   }
   /** Nobody has to say no to what is an exception, such as "I cannot judge this step". */
-  private isException({ part, asked }: { part: Part; asked: Asked }): boolean {
+  private isException({ part, asked }: Place): boolean {
     const isOptional = ({ question }: Asked) => question.type === "boolean" && !question.required;
     return isOptional(asked) && !this.answers.has(asked.key) && !this.asks(part).every(isOptional);
   }
@@ -462,10 +545,11 @@ export class Flow {
     if (!asked) return;
     if (this.fieldOf(asked) === "note") return this.set({ write: "note" });
     const all = this.all();
-    const open = (x: { part: Part; asked: Asked }) =>
-      x.asked.key !== asked.key && this.isLeft(x.asked) && !(this.talks && comesLater(x));
-    const left = (x: { part: Part; asked: Asked }) => open(x) && this.isNext(x, asked);
-    const comesLater = (x: { part: Part; asked: Asked }) =>
+    const here = this.rowKey(asked);
+    const open = (x: Place) =>
+      this.rowKey(x.asked) !== here && this.isLeft(x.asked) && !(this.talks && comesLater(x));
+    const left = (x: Place) => open(x) && this.isNext(x, asked);
+    const comesLater = (x: Place) =>
       (isTurn(part!) && x.part.id === "item") ||
       (x.asked.question.type === "text" && !x.asked.question.required);
     const newest = this.parts.findLast(isTurn);
@@ -484,7 +568,8 @@ export class Flow {
       ) ??
       (asksForMore ? all.slice(this.placeIn(all) + 1).find(open) : undefined);
     if (!next) return this.set({ done: this.store.getState().move + 1 });
-    this.set({ part: next.part.id, question: next.asked.key, write: this.fieldOf(next.asked) });
+    const to = this.near(next, all, open);
+    this.set({ part: to.part.id, question: to.asked.key, write: this.fieldOf(to.asked) });
   }
 
   /** Answers a question. When one choice is all it takes, the next question gets the focus. */
@@ -528,7 +613,7 @@ export class Flow {
     const usual = this.usual();
     if (!usual) return;
     const { question, value, targets } = usual;
-    this.session.answerAll(question.id, value, targets);
+    this.session.answerAll(targets.map((target) => ({ question: question.id, target, value })));
     const last = this.parts.findLast((p) => targets.includes(p.id))!;
     this.store.setState({ part: last.id, question: `${question.id}@${last.id}` });
     this.advance();
@@ -537,6 +622,12 @@ export class Flow {
   /** Answers the question in focus with a key. */
   press(key: string): void {
     const { asked, compared } = this;
+    const row = this.rowOf(asked);
+    if (row.length) {
+      const value = valueOfKey(asked!.question, key);
+      if (value !== undefined) this.tickRow(row, value);
+      return;
+    }
     const step = asked && comparisons(asked.question)[Number(key) - 1];
     // A list on the sheet has a key for its first ten, however long it is.
     const listed = asked && isPressed(asked.question) && asked.question.options;

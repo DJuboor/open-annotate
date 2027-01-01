@@ -23,6 +23,15 @@ export interface Source {
   text: string;
   url?: string | null;
 }
+/** Something that the responses to this item are judged by. */
+export interface Criterion {
+  id: string;
+  criterion: string;
+  description?: string | null;
+  /** What a response gets for meeting it. Below zero, it loses them. */
+  points: number;
+  tags: string[];
+}
 export interface ChatContent {
   /** What to talk about with a model. An empty one leaves it to the person. */
   topic: string | null;
@@ -30,16 +39,20 @@ export interface ChatContent {
   responses: Response[];
   context: Source[];
   reference: string | null;
+  rubric: Criterion[];
 }
 
 export function readContent(raw: Record<string, unknown> | null): ChatContent {
-  const { topic, messages, responses, context, reference } = (raw ?? {}) as Partial<ChatContent>;
+  const { topic, messages, responses, context, reference, rubric } = (raw ??
+    {}) as Partial<ChatContent>;
   return {
     topic: topic ?? null,
     messages: messages ?? [],
     responses: responses ?? [],
     context: context ?? [],
     reference: reference || null,
+    // A criterion may be only its words.
+    rubric: (rubric ?? []).map((c) => ({ ...c, points: c.points ?? 1, tags: c.tags ?? [] })),
   };
 }
 
@@ -170,7 +183,9 @@ export const isShort = ({ context, reference }: ChatContent): boolean =>
 
 /** How many texts there are to read beside the conversation. */
 export const documentsIn = (content: ChatContent): number =>
-  content.context.length + (content.reference && !isShort(content) ? 1 : 0);
+  content.context.length +
+  (content.reference && !isShort(content) ? 1 : 0) +
+  (content.rubric.length ? 1 : 0);
 
 /** The letters of the two responses a preference compares: the first two of the item. */
 export function comparedIn(content: ChatContent, order: Response[]): [string, string] | null {
@@ -196,6 +211,59 @@ export interface Asked {
   key: string;
   question: Question;
   target?: string;
+  /** What the question is about, where the item brings criteria of its own. */
+  criterion?: Criterion;
+}
+
+/** Whether yes is a fault, as it is for a criterion that says "Names a wrong dose". */
+export const isAgainst = ({ question, criterion }: Asked): boolean =>
+  (criterion?.points ?? question.weight ?? 0) < 0;
+
+/** "axis:communication_quality" is under "Communication quality". */
+function headingOf({ tags }: Criterion): string | null {
+  const tag = tags.find((t) => t.startsWith("axis:")) ?? tags[0] ?? ""; // HealthBench has others too
+  const words = tag
+    .slice(tag.lastIndexOf(":") + 1)
+    .replaceAll("_", " ")
+    .trim();
+  return words ? words[0]!.toUpperCase() + words.slice(1) : null;
+}
+
+/** The criteria by their headings, in the order in which those come. Those without one are first. */
+export function byHeading(rubric: Criterion[]): [heading: string | null, criteria: Criterion[]][] {
+  const groups = new Map<string | null, Criterion[]>([[null, []]]);
+  for (const c of rubric) {
+    const heading = headingOf(c);
+    groups.set(heading, [...(groups.get(heading) ?? []), c]);
+  }
+  return [...groups].filter(([, criteria]) => criteria.length);
+}
+
+/**
+ * The questions about criteria, for each of them. The first one is asked in the words of the
+ * criterion, and its own title stands once above all of them.
+ */
+export function askedOfCriteria(
+  questions: Question[],
+  rubric: Criterion[],
+  part?: string,
+): Asked[] {
+  const asked = questions.filter((q) => q.scope === "criterion");
+  return byHeading(rubric).flatMap(([group, criteria]) =>
+    criteria.flatMap((criterion) =>
+      asked.map((question, i): Asked => {
+        const target = `${part ? `${part}/` : ""}criteria/${criterion.id}`;
+        const words = i === 0 && { title: criterion.criterion, help: criterion.description };
+        const weight = question.show_points ? criterion.points : null;
+        return {
+          key: `${question.id}@${target}`,
+          question: { ...question, ...words, group, weight },
+          target,
+          criterion,
+        };
+      }),
+    ),
+  );
 }
 
 /**
@@ -203,16 +271,19 @@ export interface Asked {
  * documents, the responses and the item as a whole, in the order the label schema asks about them.
  */
 export function partsOf(content: ChatContent, order: Response[], questions: Question[]): Part[] {
+  // Criteria are about the responses, or about the whole where there are none.
+  const judged: Question["scope"] = order.length ? "response" : "item";
+  const first = questions.find((q) => q.scope === "criterion");
   const part = (id: string, name: string, scope: Question["scope"]): Part => ({
     id,
     name,
-    questions: questions
-      .filter((q) => (q.scope ?? "item") === scope)
-      .map((question) =>
-        scope === "item"
-          ? { key: question.id, question }
-          : { key: `${question.id}@${id}`, question, target: id },
-      ),
+    questions: questions.flatMap((question): Asked[] => {
+      if (question === first && scope === judged)
+        return askedOfCriteria(questions, content.rubric, order.length ? id : undefined);
+      if ((question.scope ?? "item") !== scope) return [];
+      if (scope === "item") return [{ key: question.id, question }];
+      return [{ key: `${question.id}@${id}`, question, target: id }];
+    }),
   });
   const whole = part("item", "Overall", "item");
   // An agent or a solution goes on by itself. In a conversation people say something in between.
@@ -226,7 +297,7 @@ export function partsOf(content: ChatContent, order: Response[], questions: Ques
     response: order.map((r, i) => part(`responses/${r.id}`, letter(i), "response")),
     item: whole.questions.length ? [whole] : [],
   };
-  const asked = questions.map((q) => q.scope ?? "item");
+  const asked = questions.map((q) => (q === first ? judged : (q.scope ?? "item")));
   const scopes = new Set([...(["message"] as const), ...asked, "context", "response", "item"]);
   return [...scopes].flatMap((scope) => parts[scope as keyof typeof parts]);
 }

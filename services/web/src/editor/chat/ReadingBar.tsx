@@ -18,7 +18,7 @@ import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton, Menu, Segmented, StateGlyph } from "@/ui";
 import { canChangeSize, useTextSize } from "../text/marking";
 import { setWhole, useWhole } from "./Body";
-import { documentsIn, letter } from "./content";
+import { type ChatContent, documentsIn, isShort, letter } from "./content";
 import { useAnswers, useChat, useFocus } from "./context";
 import { isOpen } from "./flow";
 
@@ -61,12 +61,16 @@ export function TextSwitch({
               ),
             }))
           : [{ value: "all", label: "Chat" }]),
-        ...(documents
-          ? [{ value: DOCUMENTS, label: content.context.length ? "Documents" : "Reference" }]
-          : []),
+        ...(documents ? [{ value: DOCUMENTS, label: besideOf(content) }] : []),
       ]}
     />
   );
+}
+
+/** What there is to read beside the conversation. */
+function besideOf(content: ChatContent): string {
+  if (content.context.length) return "Documents";
+  return content.reference && !isShort(content) ? "Reference" : "Criteria";
 }
 
 /** Whether everything about a part has an answer. */

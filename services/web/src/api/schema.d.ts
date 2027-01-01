@@ -13586,6 +13586,12 @@ export interface components {
              * @default false
              */
             rewrites?: boolean;
+            /**
+             * Show Points
+             * @description Say what each criterion of the item counts, and the score so far. Without it people only see which ones count against a response, so that points do not steer them
+             * @default false
+             */
+            show_points?: boolean;
             show_if?: components["schemas"]["ShowIf"] | null;
         };
         /**
@@ -17418,7 +17424,7 @@ export interface components {
             points?: number;
             /**
              * Tags
-             * @description Criteria with the same first tag stand together
+             * @description Those with the same first tag stand together, or with the same axis, as HealthBench calls it
              * @default []
              */
             tags?: string[];
@@ -27132,6 +27138,8 @@ export interface operations {
                 responses?: number;
                 /** @description Only a chat with context documents */
                 context?: boolean;
+                /** @description Only a chat with criteria of its own */
+                rubric?: boolean;
             };
             header?: never;
             path: {

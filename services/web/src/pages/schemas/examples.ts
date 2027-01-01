@@ -30,7 +30,7 @@ export const STREET: Schemas["ItemView"] = {
   error: null,
 };
 
-/** A conversation with everything that questions can be about. */
+/** A conversation with everything that questions can be about, except for criteria of its own. */
 export const CONVERSATION: Schemas["ItemView"] = {
   ...STREET,
   id: "conversation",
@@ -54,6 +54,19 @@ export const CONVERSATION: Schemas["ItemView"] = {
         content: "Up to four days, if you cooled it within an hour. Heat it until it steams.",
       },
       { id: "b", content: "Rice keeps for about two weeks in the fridge. Smell it to be sure." },
+    ],
+  },
+};
+
+/** The same conversation with criteria, to try out questions about each of them. */
+export const JUDGED: Schemas["ItemView"] = {
+  ...CONVERSATION,
+  content: {
+    ...CONVERSATION.content,
+    rubric: [
+      { id: "1", criterion: "Says that it keeps for three to four days", points: 5, tags: [] },
+      { id: "2", criterion: "Says to cool it within one or two hours", points: 3, tags: [] },
+      { id: "3", criterion: "Says that smelling it is enough", points: -4, tags: [] },
     ],
   },
 };

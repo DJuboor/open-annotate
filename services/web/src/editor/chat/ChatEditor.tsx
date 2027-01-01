@@ -14,7 +14,7 @@ import { EditorFrame, useSmall } from "../Frame";
 import { Classes, Compare, LabelList, Relations, Suggestions } from "../panels";
 import { TalkEditor } from "../talk/TalkEditor";
 import { ThumbBar } from "../text/ThumbBar";
-import { AnswerSheet, COLUMNS, useBlocks, WIDTHS } from "./AnswerSheet";
+import { AnswerSheet, COLUMNS, useBlocks, WIDTHS, WIDTHS_FOR_CRITERIA } from "./AnswerSheet";
 import { ClipBar, ClipKeys, Clips } from "./Clips";
 import { Comparison, isNarrow } from "./Comparison";
 import { Conversation } from "./Conversation";
@@ -88,11 +88,15 @@ function GivenChat() {
     others: sets,
   } = useEditor((s) => s.workspace);
   const marking = !!schema.classes?.length;
+  const small = useSmall();
   const [base, clips] = useMemo(() => {
-    const content = readContent(item.content);
-    const order = asShown(content.responses, response_order);
+    const given = readContent(item.content);
+    const order = asShown(given.responses, response_order);
     const questions = schema.questions ?? [];
-    const parts = partsOf(content, order, questions);
+    const parts = partsOf(given, order, questions);
+    // Criteria that are asked about stand on the sheet, and not once more among the documents.
+    const isAsked = parts.some((p) => p.questions.some((a) => a.criterion));
+    const content = isAsked ? { ...given, rubric: [] } : given;
     const clips = clipsIn(order);
     const asked = parts.filter((p) => p.questions.length && p.id !== "item");
     const texts = parts.filter((p) =>
@@ -110,6 +114,7 @@ function GivenChat() {
     ] as const;
   }, [item, response_order, schema, session]);
   const { flow, content, order } = base;
+  flow.ticks = !small && order.length > 1 && order.length <= COLUMNS;
 
   const [formatted, setFormatted] = useKept("formatted", true);
   const [comparing, setComparing] = useState(false);
@@ -151,7 +156,6 @@ function GivenChat() {
     sources > 0,
   );
 
-  const small = useSmall();
   const compares = order.length > 1 && !clips;
   const narrow = small || (width > 0 && isNarrow(width));
   const wide = width >= 900;
@@ -182,6 +186,9 @@ function GivenChat() {
   const asks = (kind: string) =>
     flow.parts.filter((p) => p.id.startsWith(kind) && p.questions.length).length;
   const columns = [asks("responses/"), asks("context/")].filter((n) => n <= COLUMNS);
+  const widths = flow.parts.some((p) => p.questions.some((a) => a.criterion))
+    ? WIDTHS_FOR_CRITERIA
+    : WIDTHS;
   const hasPanel = flow.parts.some((p) => p.questions.length) || marking || others.size > 0;
   const looks = {
     onFormatted: () => setFormatted(!formatted),
@@ -202,7 +209,7 @@ function GivenChat() {
   return (
     <ChatProvider value={chat}>
       <EditorFrame
-        panelWidth={WIDTHS[Math.max(1, ...columns)]}
+        panelWidth={widths[Math.max(1, ...columns)]}
         finishesInPanel
         peek={Math.min(tall + AROUND, window.innerHeight * 0.42)}
         thumb={(openPanel) =>

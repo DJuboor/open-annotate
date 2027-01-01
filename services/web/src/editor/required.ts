@@ -111,8 +111,13 @@ export function targetsOf(
   question: Question,
   content: Record<string, unknown> | null,
 ): (string | undefined)[] {
-  if (content?.turns) return targetsInTurns(question, content.turns as Turn[]);
   const list = (key: string) => (content?.[key] ?? []) as Record<string, unknown>[];
+  if (question.scope === "criterion") {
+    const judged = list("responses").map((r) => `responses/${r.id}/`);
+    const parts = judged.length ? judged : [""];
+    return list("rubric").flatMap((c) => parts.map((part) => `${part}criteria/${c.id}`));
+  }
+  if (content?.turns) return targetsInTurns(question, content.turns as Turn[]);
   switch (question.scope ?? "item") {
     case "message":
       return list("messages").flatMap((m, i) => (m.role === "assistant" ? [`messages/${i}`] : []));

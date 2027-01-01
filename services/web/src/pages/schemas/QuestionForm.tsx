@@ -41,6 +41,7 @@ const SCOPES: { value: Scope; label: string }[] = [
   { value: "message", label: "Each message" },
   { value: "response", label: "Each response" },
   { value: "context", label: "Each context document" },
+  { value: "criterion", label: "Each criterion of its rubric" },
 ];
 
 export function QuestionForm({ ids }: { ids: ReadonlySet<string> }) {
@@ -248,6 +249,20 @@ function One({ item: q, index }: { item: Question; index: number }) {
           />
           <Wrong>{scopeProblem}</Wrong>
           {scope === "message" && <StopsAfter question={q} onChange={edit} />}
+          {scope === "criterion" && (
+            <div className="mt-2 space-y-3">
+              <p className="text-ink-2 text-small">
+                Each conversation brings its own criteria, in a field called rubric. People answer
+                this about each of them, for every response.
+              </p>
+              <Checkbox
+                checked={q.show_points ?? false}
+                onChange={(show_points) => edit({ show_points })}
+              >
+                <span className="text-small">Show what each one counts, and the score</span>
+              </Checkbox>
+            </div>
+          )}
         </Fold>
       )}
       {(others.length > 0 || q.show_if || q.type === "boolean") && (
@@ -288,36 +303,38 @@ function One({ item: q, index }: { item: Question; index: number }) {
           className="px-2.5 py-1.5 text-small"
         />
       </Fold>
-      <Fold
-        title="Group"
-        value={
-          q.group
-            ? `${q.group}${q.weight == null ? "" : `, ${plural(q.weight, "point")}`}`
-            : "On its own"
-        }
-        empty={!q.group}
-      >
-        <div className={cn("grid gap-2", q.group && "grid-cols-[1fr_6rem]")}>
-          <Field label="Together with">
-            <GroupChoice value={q.group} onChange={(group) => edit({ group })} />
-          </Field>
-          {q.group && (
-            <Field label="Points">
-              <Weight
-                value={q.weight}
-                label="Points"
-                onChange={(weight) => edit({ weight }, `weight:${q.id}`)}
-              />
+      {scope !== "criterion" && (
+        <Fold
+          title="Group"
+          value={
+            q.group
+              ? `${q.group}${q.weight == null ? "" : `, ${plural(q.weight, "point")}`}`
+              : "On its own"
+          }
+          empty={!q.group}
+        >
+          <div className={cn("grid gap-2", q.group && "grid-cols-[1fr_6rem]")}>
+            <Field label="Together with">
+              <GroupChoice value={q.group} onChange={(group) => edit({ group })} />
             </Field>
+            {q.group && (
+              <Field label="Points">
+                <Weight
+                  value={q.weight}
+                  label="Points"
+                  onChange={(weight) => edit({ weight }, `weight:${q.id}`)}
+                />
+              </Field>
+            )}
+          </div>
+          {q.group && q.weight != null && !scored(q) && (
+            <p className="mt-2 text-ink-2 text-small">
+              Points count only for yes or no, ratings, and numbers with a lowest and a highest
+              answer. This question does not change the score.
+            </p>
           )}
-        </div>
-        {q.group && q.weight != null && !scored(q) && (
-          <p className="mt-2 text-ink-2 text-small">
-            Points count only for yes or no, ratings, and numbers with a lowest and a highest
-            answer. This question does not change the score.
-          </p>
-        )}
-      </Fold>
+        </Fold>
+      )}
     </>
   );
 }

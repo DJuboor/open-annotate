@@ -6,7 +6,8 @@ import { ChevronDown, ChevronUp, List } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { bringIntoSight } from "@/lib/scroll";
-import { Button, IconButton, Textarea, TextButton, Tooltip } from "@/ui";
+import { useShortcuts } from "@/lib/shortcuts";
+import { Button, IconButton, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { PanelHint, useSmall } from "../Frame";
 import { choicesOf } from "../panels/answerKeys";
@@ -15,13 +16,14 @@ import { isScale, toggled, ValueField } from "../panels/fields";
 import { Gone, Reason, Suggested } from "../panels/Questions";
 import { isSuggested } from "../required";
 import type { Question } from "../types";
-import type { Asked, Part } from "./content";
+import { Counts } from "./Criteria";
+import { type Asked, type Criterion, isAgainst, type Part } from "./content";
 import { useAnswers, useChat, useFocus, useLabeling } from "./context";
-import { Marks, Options, Segments } from "./controls";
+import { Marks, Options, Segments, Tick } from "./controls";
 import { Faces, namesOf } from "./Faces";
 import { isPressed } from "./flow";
 import { byAnswer, disputed, inWords, type Said, useOthers } from "./others";
-import { isCriterion, scoreOf, scoreText, weightText } from "./score";
+import { isCounted, scoreOf, scoreText } from "./score";
 import { Preference, Ranking, Verdict } from "./Verdict";
 import { useWords } from "./words";
 
@@ -29,6 +31,7 @@ export interface Block {
   id: string;
   /** What it is about, where there is more than one thing to answer about. */
   name?: string;
+  help?: string | null;
   /** One part, or several that are asked the same, which are columns then. */
   parts: Part[];
   /** All parts of its kind, where there are too many for columns. It has the one that is read. */
@@ -41,6 +44,8 @@ export interface Block {
 export const COLUMNS = 4;
 /** The width of the sheet by how many columns it has: a name for each answer, and room for two. */
 export const WIDTHS = [368, 368, 408, 472, 544];
+/** Criteria that come with an item are sentences, mostly two or three lines of this width. */
+export const WIDTHS_FOR_CRITERIA = [480, 480, 520, 560, 600];
 const NAMES: Record<string, string> = {
   context: "Documents",
   responses: "Responses",
@@ -53,7 +58,8 @@ const kindOf = (part: Part): string => part.id.split("/", 1)[0]!;
  * that there is too much of, the questions show about the one that is read.
  */
 export function useBlocks(onList?: () => void): Block[] {
-  const { flow } = useChat();
+  const { flow, questions } = useChat();
+  const small = useSmall();
   const at: Record<string, string> = {
     messages: useFocus((f) => f.message),
     context: useFocus((f) => f.document),
@@ -63,16 +69,34 @@ export function useBlocks(onList?: () => void): Block[] {
   const kinds = [...new Set(asked.map(kindOf))];
   return kinds.map((kind) => {
     const parts = asked.filter((p) => kindOf(p) === kind);
-    if (kind !== "messages" && parts.length <= COLUMNS)
-      return { id: kind, name: kinds.length > 1 ? NAMES[kind] : undefined, parts };
+    const head = headOf(parts[0]!, questions);
+    // On a phone whoever goes through sentences about a response has that one in front of them.
+    const isOneByOne = small && parts.length > 1 && parts[0]!.questions.some((a) => !!a.criterion);
+    if (kind !== "messages" && parts.length <= COLUMNS && !isOneByOne)
+      return { id: kind, name: kinds.length > 1 ? NAMES[kind] : undefined, ...head, parts };
     const all = flow.parts.filter((p) => kindOf(p) === kind);
     const now = all.find((p) => p.id === at[kind]) ?? parts[0]!;
-    return { id: kind, parts: [now], of: all, onList: kind === "messages" ? onList : undefined };
+    const isList = kind === "messages";
+    return { id: kind, ...head, parts: [now], of: all, onList: isList ? onList : undefined };
   });
 }
 
-/** The width of a column, for two answers that a finger can hit as well. */
-const CELL = "[--cell:4.5rem] pointer-coarse:[--cell:5.75rem]";
+/** What is asked about each criterion stands once above all of them, and not in every row. */
+export function headOf({ questions: [first] }: Part, questions: Question[]) {
+  if (!first?.criterion) return undefined;
+  const { title, help } = questions.find((q) => q.scope === "criterion")!;
+  return { name: title, help };
+}
+
+/** The width of a column: for a mark, for a mark above points, or for two answers. */
+export function useCells(parts: Part[]): string {
+  const { flow } = useChat();
+  const marks = parts.length > 1 ? parts[0]!.questions.filter((a) => flow.isTicked(a)) : [];
+  if (!marks.length) return "[--cell:4.5rem] pointer-coarse:[--cell:5.75rem]";
+  return marks.some((a) => a.question.weight)
+    ? "[--cell:3.25rem]"
+    : "[--cell:2.5rem] pointer-coarse:[--cell:3rem]";
+}
 
 export function AnswerSheet({
   blocks,
@@ -96,7 +120,7 @@ export function AnswerSheet({
       ref={sheet}
       // The keys go on from here: Enter and Space do not press the same answer once more.
       onClick={(e) => e.detail > 0 && (e.target as Element).closest("button")?.blur()}
-      className={cn(CELL, "divide-y text-small", className)}
+      className={cn("divide-y text-small", className)}
     >
       {children}
       {blocks.map((block) => (
@@ -157,8 +181,16 @@ function useTall(sheet: React.RefObject<HTMLElement | null>, onTall?: (pixels: n
   }, [sheet, key, onTall]);
 }
 
+interface Row {
+  id: string;
+  question: Question;
+  criterion?: Criterion;
+  /** For each part, or nothing where the question does not apply to it now. */
+  cells: (Asked | null)[];
+}
+
 /** The questions about these parts that apply now: a row for each, with a place for each part. */
-function useRows(parts: Part[]): (Asked | null)[][] {
+function useRows(parts: Part[]): Row[] {
   const { flow } = useChat();
   // What is asked depends on the answers, so list the keys to draw again only when they change.
   const keys = useAnswers(() =>
@@ -168,25 +200,35 @@ function useRows(parts: Part[]): (Asked | null)[][] {
       .join("\n"),
   ).split("\n");
   return (parts[0]?.questions ?? [])
-    .map((_, i) => parts.map((p) => p.questions[i]!))
-    .map((row) => row.map((a) => (keys.includes(a.key) ? a : null)))
-    .filter((row) => row.some(Boolean));
+    .map(({ key: id, question, criterion }, i) => {
+      const asked = parts.map((p) => p.questions[i]!);
+      const cells = asked.map((a) => (keys.includes(a.key) ? a : null));
+      return { id, question, criterion, cells };
+    })
+    .filter((row) => row.cells.some(Boolean));
 }
 
-function BlockOf({ name, parts, of, onList }: Block) {
+function BlockOf({ name, help, parts, of, onList }: Block) {
   const small = useSmall(); // there the bar above the sheet says which step it is
   const [part] = parts as [Part];
   const isEmpty = !useRows(parts).length;
+  const cells = useCells(parts);
   if (isEmpty && !of) return null;
   return (
-    <section aria-label={name ?? part.name} className="px-1.5 py-2.5">
+    <section aria-label={name ?? part.name} className={cn(cells, "px-1.5 py-2.5")}>
       {of ? (
-        !(small && kindOf(part) === "messages") && <OneOf part={part} all={of} onList={onList} />
+        <>
+          {!(small && kindOf(part) === "messages") && (
+            <OneOf part={part} all={of} onList={onList} />
+          )}
+          {name && <p className="px-2.5 pb-1 font-[560]">{name}</p>}
+        </>
       ) : parts.length > 1 ? (
         <Letters parts={parts} name={name} />
       ) : (
         name && !small && <h2 className="px-2.5 py-1 font-[620]">{name}</h2>
       )}
+      {help && <p className="px-2.5 pb-1.5 text-pretty text-caption text-ink-3">{help}</p>}
       {isEmpty && <NothingAsked part={part} />}
       <Rows parts={parts} isNamed={!!name && !(small && parts.length === 1)} />
       {of && kindOf(part) === "messages" && <Rest />}
@@ -203,23 +245,38 @@ export function Rows({
   /** A heading stands above them, which stays in sight with the first one. */
   isNamed?: boolean;
 }) {
+  const { flow, questions: all } = useChat();
   const rows = useRows(parts);
   const [part] = parts as [Part];
-  const questions = rows.map((row) => row.find(Boolean)!.question);
-  const criteria = questions.filter(isCriterion);
+  const questions = rows.map((row) => row.question);
+  const isCounting = (row: Row) => row.cells.some((a) => a && isCounted(a));
+  const counted = rows.filter(isCounting);
+  const marked = rows.filter((row) => row.cells.some((a) => a && flow.isTicked(a)));
   // One heading above everything says nothing that the place does not say already, and one above
   // nearly every question only takes the room of the next.
   const groups = new Set(questions.map((q) => q.group)).size;
   const headed = groups > 1 && questions.length >= 2 * groups;
   return (
     <>
-      {rows.map((row, i) => {
-        const question = questions[i]!;
+      {rows.map(({ id, question, criterion, cells }, i) => {
         const { group } = question;
-        const own = questions.filter((q) => q.group === group);
-        const allOptional = headed && !!group && own.length > 1 && own.every((q) => !q.required);
+        const begins = i > 0 && !!criterion !== !!rows[i - 1]!.criterion;
+        const own = rows.filter((r) => r.question.group === group);
+        const allOptional =
+          headed && !!group && own.length > 1 && own.every((r) => !r.question.required);
         return (
-          <div key={question.id} className={cn(i === 0 && isNamed && "[&>[data-row]]:scroll-mt-9")}>
+          <div
+            key={id}
+            className={cn(
+              i === 0 && isNamed && "[&>[data-row]]:scroll-mt-9",
+              begins && "mt-2 border-t pt-2",
+            )}
+          >
+            {begins && criterion && (
+              <h2 className="px-2.5 pb-1 font-[620]">
+                {all.find((q) => q.scope === "criterion")!.title}
+              </h2>
+            )}
             {headed && group && group !== questions[i - 1]?.group && (
               <div
                 className={cn(
@@ -231,21 +288,22 @@ export function Rows({
                   {group}
                   {allOptional && <span className="font-normal text-ink-3"> (optional)</span>}
                 </h3>
-                <Scores parts={parts} criteria={own.filter(isCriterion)} />
+                <Scores rows={own.filter(isCounting)} />
               </div>
             )}
             {parts.length > 1 ? (
-              <AskEach parts={parts} row={row} question={question} saysOptional={!allOptional} />
+              <AskEach parts={parts} row={cells} question={question} saysOptional={!allOptional} />
             ) : (
-              <Ask part={part} asked={row[0]!} saysOptional={!allOptional} />
+              <Ask part={part} asked={cells[0]!} saysOptional={!allOptional} />
             )}
           </div>
         );
       })}
-      {criteria.length > 1 && (
+      {parts.length > 1 && marked.length > 1 && <NoToRest rows={marked} />}
+      {counted.length > 1 && (
         <div className="mt-2 flex flex-wrap items-baseline justify-end gap-x-3 border-t px-2.5 pt-2 font-semibold">
           <span className="min-w-0 flex-[1_1_7rem]">Points</span>
-          <Scores parts={parts} criteria={criteria} />
+          <Scores rows={counted} />
         </div>
       )}
     </>
@@ -355,22 +413,23 @@ export function Letters({ parts, name }: { parts: Part[]; name?: string }) {
 const letterOf = ({ name }: Part): string => name.split(" ").at(-1)!;
 
 /** What the criteria answered so far add up to, in the column of each part. */
-function Scores({ parts, criteria }: { parts: Part[]; criteria: Question[] }) {
+function Scores({ rows }: { rows: Row[] }) {
+  const columns = (rows[0]?.cells ?? []).map((_, i) => rows.flatMap((r) => r.cells[i] ?? []));
   const texts = useAnswers((answers) =>
-    parts
-      .map(({ id }) => {
-        const score = scoreOf(criteria, answers, id === "item" ? undefined : id);
+    columns
+      .map((asked) => {
+        const score = scoreOf(asked, answers);
         return score ? scoreText(score) : "";
       })
       .join("\n"),
   ).split("\n");
-  if (!criteria.length || !texts.some(Boolean)) return null;
+  if (!texts.some(Boolean)) return null;
   return texts.map((text, i) => (
     <span
-      key={parts[i]!.id}
+      key={i}
       className={cn(
         "num font-normal text-caption text-ink-2",
-        parts.length > 1 && "w-(--cell) -ml-3 text-center",
+        columns.length > 1 && "w-(--cell) -ml-3 text-center",
       )}
     >
       {text}
@@ -430,21 +489,33 @@ function Title({
   /** What follows the words. */
   children?: ReactNode;
 }) {
-  const { question } = asked[0]!;
-  const wrong = useProblems().some((p) => p.field.split("@")[0] === question.id);
+  const { question, criterion } = asked[0]!;
+  const wrong = useProblems().some((p) => asked.some((a) => a.key === p.field));
   const differ = disputed(useOthers(), asked).size > 0;
   return (
     <div className={cn("min-w-0", className)}>
-      <p className={cn("text-pretty font-[560] leading-snug", wrong && "text-bad")}>
+      <p
+        className={cn(
+          "text-pretty",
+          // A page of sentences in bold would be hard to read. Some criteria are a page themselves.
+          criterion
+            ? "whitespace-pre-line leading-normal [overflow-wrap:anywhere]"
+            : "font-[560] leading-snug",
+          wrong && "text-bad",
+        )}
+      >
         {question.title}
         {!question.required && saysOptional && (
           <span className="font-normal text-ink-3"> (optional)</span>
         )}
-        {question.weight != null && (
-          <span className="num whitespace-nowrap font-normal text-caption text-ink-3">
+        {(criterion || question.weight != null) && (
+          <>
             {" "}
-            {weightText(question.weight)}
-          </span>
+            <Counts
+              points={criterion?.points ?? question.weight!}
+              isShown={question.weight != null}
+            />
+          </>
         )}
         {differ && (
           <span className="whitespace-nowrap font-[580] text-caption text-need-ink">
@@ -593,17 +664,28 @@ function AskEach({
   );
   const [meant] = useMeant(question.options);
   const isTable = question.type === "select" || question.type === "multiselect";
-  const isCells = question.type === "boolean";
+  const isMarks = flow.isTicked(row.find((a) => a !== null)!);
+  const isCells = question.type === "boolean" && !isMarks;
   const options = question.options ?? [];
   const title = (
     <Title
       asked={row.filter((a) => a !== null)}
       saysOptional={saysOptional}
-      className={isCells ? "flex-[1_1_11rem] pt-1" : "mb-1"}
+      className={isMarks ? "flex-1 pt-1" : isCells ? "flex-[1_1_11rem] pt-1" : "mb-1"}
     >
       {suggested && <Suggested asked={suggested} className="ml-2 align-middle" />}
     </Title>
   );
+  if (isMarks)
+    return (
+      <Marked
+        parts={parts}
+        row={row}
+        name={question.title}
+        title={title}
+        isHere={here && !labeling && !readOnly}
+      />
+    );
   return (
     <div
       data-row
@@ -676,6 +758,127 @@ function AskEach({
             <Below key={asked.key} asked={asked} letter={letterOf(parts[i]!)} part={parts[i]} />
           ),
       )}
+    </div>
+  );
+}
+
+/** What is true of which of several responses: a mark for each of them. */
+function Marked({
+  parts,
+  row,
+  name,
+  title,
+  isHere,
+}: {
+  parts: Part[];
+  row: (Asked | null)[];
+  name: string;
+  title: ReactNode;
+  isHere: boolean;
+}) {
+  const { flow } = useChat();
+  // The keys come to the row, and the response stays that somebody has in front of them.
+  const touch = () => {
+    const { part } = flow.store.getState();
+    const at = parts.findIndex((p, i) => p.id === part && row[i]);
+    const to = at < 0 ? row.findIndex(Boolean) : at;
+    flow.touch(parts[to]!.id, row[to]!.key);
+  };
+  return (
+    <fieldset
+      aria-label={name}
+      data-row
+      data-active={isHere || undefined}
+      onClickCapture={touch}
+      className={cn(ROW, "min-w-0 scroll-mt-9", isHere && HERE)}
+    >
+      <div className="flex items-start gap-x-2.5">
+        {title}
+        {/* They stay below the letters while somebody reads a long criterion. */}
+        <div className="sticky top-10 grid justify-items-end gap-1">
+          <div className="flex">
+            {row.map((asked, i) =>
+              asked ? (
+                <Mark key={asked.key} part={parts[i]!} asked={asked} />
+              ) : (
+                <span key={parts[i]!.id} className="w-(--cell)" />
+              ),
+            )}
+          </div>
+          {/* As tall in every row, so that nothing moves when the keys go to the next one. */}
+          <div className="flex h-5 items-center gap-3 pr-[calc((var(--cell)-1.75rem)/2)] text-caption">
+            {isHere && <RowActions row={row.filter((a) => a !== null)} />}
+          </div>
+        </div>
+      </div>
+      {row.map((asked) => asked && <Reason key={asked.key} asked={asked} />)}
+    </fieldset>
+  );
+}
+
+function Mark({ part, asked }: { part: Part; asked: Asked }) {
+  const { flow } = useChat();
+  const { answer, suggested, disabled, said } = useAsked(asked);
+  return (
+    <span data-ask={asked.key} className="grid w-(--cell)">
+      <Tick
+        letter={part.name}
+        value={answer?.value}
+        onPress={() => flow.tick(asked)}
+        isAgainst={isAgainst(asked)}
+        suggested={suggested}
+        disabled={disabled}
+        said={said}
+      />
+    </span>
+  );
+}
+
+/** What one press does for the whole row that has the keys. */
+function RowActions({ row }: { row: Asked[] }) {
+  const { flow } = useChat();
+  const state = useAnswers((answers) => {
+    if (row.some((a) => flow.suggested(a))) return "suggested";
+    const left = row.filter((a) => !answers.has(a.key)).length;
+    return left === row.length ? "open" : left ? "begun" : "done";
+  });
+  const action = (words: string, keys: string, run: () => void) => (
+    <TextButton onClick={run} className="inline-flex items-center gap-1">
+      {words}
+      <Kbd keys={keys} className="pointer-coarse:hidden" />
+    </TextButton>
+  );
+  if (state === "suggested") return action("That is right", "enter", () => flow.agree());
+  if (state === "begun") return action("No to the rest", "enter", () => flow.agree());
+  return (
+    state === "open" && (
+      <>
+        {action("All", "1", () => flow.tickRow(row, true))}
+        {action("None", "2", () => flow.tickRow(row, false))}
+      </>
+    )
+  );
+}
+
+/** For those who press only what is true: one press says no to everything they left. */
+function NoToRest({ rows }: { rows: Row[] }) {
+  const { flow } = useChat();
+  const readOnly = useEditor((s) => s.readOnly);
+  const marks = rows.flatMap((row) => row.cells.filter((a) => a !== null));
+  const left = useAnswers(() => flow.unticked(marks).length);
+  const run = () => flow.noToRest(marks);
+  useShortcuts(
+    [{ keys: "shift+enter", label: "No to all marks that are left", group: "Questions", run }],
+    left > 0 && !readOnly,
+  );
+  if (!left || readOnly) return null;
+  return (
+    <div className="px-2.5 pt-1 pb-0.5">
+      <Tooltip content="Every mark that still shows a letter becomes a no" keys="shift+enter">
+        <Button size="sm" className="w-full" onClick={run}>
+          No to the {left} that are left
+        </Button>
+      </Tooltip>
     </div>
   );
 }

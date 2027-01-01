@@ -108,6 +108,7 @@ const FIELDS: Record<string, string> = {
   weight: "weight",
   explain: "whether it asks for a reason",
   rewrites: "whether it is a better answer",
+  show_points: "whether people see the points",
   show_if: "when it is shown",
   source: "where it starts",
   target: "where it ends",

@@ -1,7 +1,7 @@
 /** What is asked about one turn, on the sheet beside the conversation. */
 import { useMemo } from "react";
 import { cn } from "@/lib/cn";
-import { Letters, OneOf, Rows } from "../chat/AnswerSheet";
+import { Letters, OneOf, Rows, useCells } from "../chat/AnswerSheet";
 import { ChatProvider, useChat, useFocus } from "../chat/context";
 import { PanelHint, useSmall } from "../Frame";
 import { answered, isWriting } from "../turns";
@@ -27,6 +27,7 @@ export function TurnQuestions({ turns, answers }: { turns: Turn[]; answers: numb
   // What is asked about several answers alike are columns.
   const groups = [parts.filter((p) => p.id !== own.id), parts.filter((p) => p.id === own.id)];
   if (parts[0]?.id === own.id) groups.reverse();
+  const cells = useCells(groups.find((group) => group[0] && group[0].id !== own.id) ?? [own]);
   return (
     <ChatProvider value={inTurn}>
       <section aria-label={own.name} className="px-1.5 py-2.5">
@@ -34,7 +35,7 @@ export function TurnQuestions({ turns, answers }: { turns: Turn[]; answers: numb
         <div
           key={own.id}
           inert={waits}
-          className={cn("transition-opacity duration-300", waits && "opacity-45")}
+          className={cn(cells, "transition-opacity duration-300", waits && "opacity-45")}
         >
           {groups.map(
             (group) =>
