@@ -62,7 +62,9 @@ export class Samples implements Sound {
     readonly values: Float32Array<ArrayBuffer>,
     readonly channels: readonly Samples[] = [],
     readonly rate = RATE,
-  ) {}
+  ) {
+    center(values);
+  }
 
   static async load(
     url: string,
@@ -208,6 +210,7 @@ export class Stream implements Sound {
       }
       values.set(block, (n - first) * BLOCK);
     }
+    center(values);
     // As high as the stored waveform is at its loudest here.
     const wanted = Math.max(...high);
     outline(values, start - first * BLOCK, step, low, high, (loudest) => wanted / (loudest || 1));
@@ -229,6 +232,16 @@ function piecesOf(
     if (at + length > from) pieces.set(take(from, at + length), i * length + from - at);
   }
   return pieces;
+}
+
+/** Takes out the offset that some recorders add, which would be all there is to see of a quiet one. */
+function center(values: Float32Array): void {
+  // The middle half of some of the values, so that a bang does not count.
+  const every = 2 * Math.floor(values.length / 8192) + 1;
+  const some = Float32Array.from({ length: Math.ceil(values.length / every) }, (_, i) => values[i * every]!).sort(); // biome-ignore format: one thought
+  const middle = some.subarray(Math.floor(some.length / 4), Math.ceil((some.length * 3) / 4));
+  const offset = middle.reduce((sum, value) => sum + value, 0) / (middle.length || 1);
+  if (offset) for (let i = 0; i < values.length; i++) values[i] = values[i]! - offset;
 }
 
 /** The lowest and highest value of each column, from a position in the samples on. */

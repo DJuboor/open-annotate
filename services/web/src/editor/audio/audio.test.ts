@@ -167,6 +167,13 @@ describe("peaks", () => {
     expect(height(null)).toBeCloseTo(100, 0);
   });
 
+  it("draws a quiet recording around the middle when the recorder added an offset", () => {
+    const values = Float32Array.from({ length: 64_000 }, (_, i) => 0.05 + (i % 2 ? 0.001 : -0.001));
+    const [low, high] = [new Float32Array(10), new Float32Array(10)];
+    new Samples(values).columns(0, 100, low, high);
+    expect([low[5], high[5]].map((v) => Math.round(v! * 10) / 10)).toEqual([-0.3, 0.3]);
+  });
+
   it("keeps a single loud value visible from far away, at its time", () => {
     const far = peaks(...times(70, 1), 100, ...times(29, 1));
     const [low, high] = [new Float32Array(10), new Float32Array(10)];

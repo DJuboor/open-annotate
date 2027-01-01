@@ -234,7 +234,11 @@ export class Wave {
     const least = this.place(few);
     // What the lanes leave free makes the sound higher, or the spectrogram where the boxes are.
     const free = Math.floor(this.room - least);
-    if (free > 0) {
+    if (free < 0 && this.room && spectrum && tape.hasBoxes && tall === null) {
+      // In a low window it is lower, so that the low frequencies are in sight.
+      this.tall = Math.max(SPECTRUM, this.tall + free);
+      this.place(few);
+    } else if (free > 0) {
       const rows = channels.length || 1;
       if (spectrum && tape.hasBoxes && tall === null) this.tall += free;
       else this.sound += free - (free % rows);
