@@ -9,6 +9,7 @@ import { toast } from "@/ui";
 import "./audit";
 import "./duplicates";
 import "./exports";
+import "./finding";
 import "./follows";
 import "./items";
 import "./lists";

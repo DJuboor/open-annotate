@@ -454,6 +454,31 @@ async function record(ask) {
     ]);
   }
 
+  // --- What the built-in finder finds, in every video and in the pictures with classes that it knows ---
+
+  for (const project of known.project_id) {
+    const { modality } = files[project][`/projects/${project}`];
+    if (!["image", "video"].includes(modality)) continue;
+    for (const { id } of files[project].rows) {
+      const file = `tasks-${id.at(-1)}`;
+      const { finds, model_connection_id } = files[file][`/tasks/${id}/find`];
+      if (!finds.length) continue;
+      let found;
+      if (modality === "image") {
+        const body = { model_connection_id, task: "detect", min_confidence: 0.4 };
+        found = await post(`/tasks/${id}/predict`, body);
+      } else {
+        found = await post(`/tasks/${id}/find`, {});
+        while (["waiting", "looking"].includes(found.state)) {
+          await new Promise((go) => setTimeout(go, 500));
+          found = await get(`/tasks/${id}/find`);
+        }
+        if (found.state !== "done") throw new Error(`Nothing was found in ${id}: ${found.problem}`);
+      }
+      keep(file, `found ${id}`, found.annotations);
+    }
+  }
+
   // --- The tasks that can be done, as whoever takes them gets them. This changes them, so it is last ---
 
   const open = known.project_id
