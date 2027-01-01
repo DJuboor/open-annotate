@@ -18,7 +18,11 @@ vi.mock("@/lib/media", () => ({
   PHONE: "",
   useMedia: (query: string) => screenOf.isPhone && /767|coarse/.test(query),
 }));
-afterEach(() => void vi.unstubAllGlobals());
+const sessions: EditorSession[] = [];
+afterEach(() => {
+  for (const session of sessions.splice(0)) session.close(); // or it saves during the next test
+  vi.unstubAllGlobals();
+});
 
 const skip = vi.fn(async () => {});
 const actions = {
@@ -47,6 +51,7 @@ function opened(
     } as unknown as Workspace,
   );
   const session = new EditorSession(task.workspace());
+  sessions.push(session);
   render(
     <QueryClientProvider client={queries}>
       <MemoryRouter>
