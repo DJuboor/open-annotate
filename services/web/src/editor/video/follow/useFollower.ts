@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
 import { useOrg } from "@/shell/me";
 import { toast } from "@/ui";
+import { BrowserSegmenter } from "../../canvas/tools/smart/segmenter";
 import { useEditor, useSession } from "../../context";
+import { useSegmenter } from "../../image/SmartSelect";
 import type { Player } from "../player";
 import { Engine } from "./engine";
 import { Follower } from "./follower";
@@ -37,6 +39,9 @@ export function useFollower(player: Player | null): Follower | null {
     [connected.data],
   );
   const isKnown = !connected.isLoading;
+  // Without a graphics card an outline would take seconds.
+  const segmenter = useSegmenter();
+  const outlines = "gpu" in navigator && segmenter instanceof BrowserSegmenter ? segmenter : null;
   const [follower, setFollower] = useState<Follower | null>(null);
   useEffect(() => {
     const model = models?.find((m) => m.config.task === "follow");
@@ -46,7 +51,7 @@ export function useFollower(player: Player | null): Follower | null {
       toast(
         `Following takes ${Math.ceil((pace * player.fps) / 1000)} seconds for each second of video on this device. You can go on meanwhile`,
       );
-    const made = new Follower(session, player, model ? inBrowser : null, onServer, slow);
+    const made = new Follower(session, player, model ? inBrowser : null, outlines, onServer, slow);
     setFollower(made);
     if (import.meta.env.DEV) Object.assign(window, { follower: made });
     const timer = setTimeout(() => made.store.getState().isOn && made.prepare(), SOON);
@@ -55,6 +60,6 @@ export function useFollower(player: Player | null): Follower | null {
       made.destroy();
       setFollower(null);
     };
-  }, [session, player, readOnly, models, isKnown, onServer]);
+  }, [session, player, readOnly, models, isKnown, outlines, onServer]);
   return follower;
 }

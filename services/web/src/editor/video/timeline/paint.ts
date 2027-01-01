@@ -135,7 +135,7 @@ function drawTrack(
     // Nobody drew these, so they are lighter.
     ctx.save();
     ctx.clip();
-    ctx.globalAlpha = alpha * 0.62;
+    ctx.globalAlpha = alpha * (document.documentElement.dataset.theme === "dark" ? 0.5 : 0.62);
     ctx.fillStyle = colors.surface;
     for (const [first, last] of followed)
       if (first <= to && last >= from) ctx.fillRect(x(first), y - 4, (last + 1 - first) * scale, 8);

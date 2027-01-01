@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { Schemas } from "@/api/client";
+import { http, type Schemas } from "@/api/client";
 import { MemoryServer } from "../../memory";
 import { EditorSession } from "../../session";
 import type { Track, Workspace } from "../../types";
@@ -12,11 +12,16 @@ import type { Order } from "./run";
 
 vi.hoisted(() => vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} }));
 
+vi.mock("@/api/client", async (original) => ({
+  ...(await original<object>()),
+  http: { POST: vi.fn() },
+}));
+
 const COUNT = 100;
 const box = (x: number) => ({ x, y: 10, w: 20, h: 20 });
 
 /** An open video, and a model that says where objects are when the test tells it to. */
-function open() {
+function open(modelId: string | null = null) {
   const task = new MemoryServer().add(
     { id: "p" } as Schemas["ProjectDetail"],
     {
@@ -51,7 +56,14 @@ function open() {
     url: "a",
     video: {},
   } as unknown as Player;
-  const follower = new Follower(session, player, engine as unknown as Engine, null, () => {});
+  const follower = new Follower(
+    session,
+    player,
+    engine as unknown as Engine,
+    null,
+    modelId,
+    () => {},
+  );
   /** Every object moves by a pixel in each frame. */
   const follow = (to: number) => {
     for (const { job, from, to: last } of [...running.values()]) {
@@ -210,4 +222,53 @@ it("submits once everything is followed, and not when somebody goes on working",
   follow(99);
   await calm();
   expect(result).toBeUndefined();
+});
+
+it("lets a connected model follow outlines piece by piece, in the same track", async () => {
+  const ring = (x: number) => ({
+    rings: [
+      [
+        [x, 10],
+        [x + 20, 10],
+        [x + 20, 30],
+      ],
+    ],
+  });
+  const asked: unknown[] = [];
+  // Every object moves by a pixel in each frame.
+  const answer = async (_: string, { body }: { body: { prompt: Record<string, never> } }) => {
+    const {
+      box: from,
+      frame,
+      track_to,
+    } = body.prompt as unknown as {
+      box: number[];
+      frame: number;
+      track_to: number;
+    };
+    asked.push([frame, track_to, from[0]]);
+    const keyframes = [frame, track_to].map((at) => ({
+      frame: at,
+      shape: ring(from[0]! + at - frame),
+    }));
+    return { data: { annotations: [{ kind: "polygon", data: { keyframes } }] } };
+  };
+  vi.mocked(http.POST).mockImplementation(answer as never);
+  const { session, running, track } = open("m");
+  const data = trackFrom(0, ring(0) as never);
+  const id = session.add({ kind: "polygon", class_id: "car", data });
+  await calm();
+  expect(running.size).toBe(0);
+  expect(asked).toEqual([
+    [0, 30, 0],
+    [30, 99, 30],
+  ]);
+  expect(track(id)).toMatchObject({
+    keyframes: [
+      { frame: 0 },
+      { frame: 30, computed: "followed" },
+      { frame: 99, computed: "followed", shape: ring(99) },
+    ],
+    end_frame: null,
+  });
 });

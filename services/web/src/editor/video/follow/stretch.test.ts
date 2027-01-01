@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { maskOf } from "../../canvas/mask";
 import type { Payloads, Track } from "../../types";
 import { shapeAt, trackFrom, withAttribute, withKeyframe } from "../tracks";
 import { planFrom } from "./plan";
@@ -21,6 +22,73 @@ const from = (track: Track, frame: number, way: 1 | -1 = 1) =>
   new Stretch(planFrom(track, frame, way, 100, true)!, track, "bbox");
 
 const DRAWN = trackFrom(10, box(0));
+
+describe("an outline that is made again in every frame", () => {
+  const ring = (x: number, w = 20) =>
+    ({
+      rings: [
+        [
+          [x, 0],
+          [x + w, 0],
+          [x + w, 20],
+        ],
+      ],
+    }) as never;
+  const area = maskOf([[2, 2, 10]], 40, 30)!;
+  const outlined = (kind: "polygon" | "mask", way: 1 | -1 = 1) => {
+    const track = {
+      ...trackFrom(50, kind === "mask" ? area : ring(0)),
+      end_frame: way < 0 ? 70 : null,
+    };
+    const stretch = new Stretch(planFrom(track, 50, way, 60)!, track, kind);
+    stretch.remakes(true);
+    return { track, stretch };
+  };
+
+  it("moves with the box until then, and is done after the last box", () => {
+    const { track, stretch } = outlined("polygon");
+    stretch.add(
+      rows(51, 59, (f) => f - 50),
+      59,
+      "end",
+    );
+    const moved = stretch.into(track);
+    expect([written(moved), stretch.isOver]).toEqual(["50* 59 until 59", false]);
+    for (let next = stretch.nextBox(); next; next = stretch.nextBox())
+      stretch.addOutline(ring(next.box[0], next.frame));
+    const made = stretch.into(moved);
+    expect([written(made), stretch.isOver]).toEqual([
+      "50* 51 52 53 54 55 56 57 58 59 until the end",
+      true,
+    ]);
+    expect(shapeAt(made, 55)).toEqual(ring(5, 55));
+  });
+
+  it("is hidden while the object is, in both directions", () => {
+    for (const [way, last, expected] of [
+      [1, 55, "50* 51 52- 54 55 until 55"],
+      [-1, 45, "45 46 47- 49 50* until 70"],
+    ] as const) {
+      const { track, stretch } = outlined("polygon", way);
+      const seen = (f: number) => ([50 + 2 * way, 50 + 3 * way].includes(f) ? null : 0);
+      stretch.add(rows(50 + way, last, seen), last, "gone");
+      while (stretch.nextBox()) stretch.addOutline(ring(0));
+      expect(written(stretch.into(track))).toBe(expected);
+    }
+  });
+
+  it("grows only as far as it was made again when it is a brushed area", () => {
+    const { track, stretch } = outlined("mask");
+    stretch.add(
+      rows(51, 59, () => 0),
+      59,
+      "end",
+    );
+    expect(stretch.into(track)).toBe(track);
+    stretch.addOutline(area);
+    expect(written(stretch.into(track))).toBe("50* 51 until 51");
+  });
+});
 
 describe("what was followed", () => {
   it("becomes few keyframes, and the track grows with them", () => {

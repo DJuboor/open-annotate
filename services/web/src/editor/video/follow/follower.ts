@@ -6,6 +6,7 @@
 import { createStore } from "zustand/vanilla";
 import { toastError } from "@/ui";
 import type { Form } from "../../canvas/convert";
+import type { BrowserSegmenter } from "../../canvas/tools/smart/segmenter";
 import type { EditorSession, Step } from "../../session";
 import type { Label, LabelProblem, Track } from "../../types";
 import { asTrack, type Here, type TrackLabel } from "../acts";
@@ -13,6 +14,7 @@ import { correctionsOf } from "../corrections";
 import type { Player } from "../player";
 import { shapeAt } from "../tracks";
 import type { Engine } from "./engine";
+import { type AreaKind, Outliner } from "./outlines";
 import { type Plan, pinnedBefore, planFrom, toFollowAgain, withoutNotes } from "./plan";
 import type { News } from "./run";
 import { ServerEngine } from "./server";
@@ -34,6 +36,9 @@ interface Job {
   id: number;
   by: "browser" | "server";
   stretch: Stretch;
+  /** Its outlines are made again: null until the model has seen what the person drew. */
+  kind: AreaKind | null;
+  isSeen?: boolean;
 }
 
 /** A track that objects are followed in, as it is now. */
@@ -54,6 +59,9 @@ const BROKEN = problem(
   "Not submitted, because objects are not followed to the end. Try again, or stop following them",
 );
 
+const ordersOf = (jobs: readonly Job[]) =>
+  jobs.flatMap(({ id, stretch }) => (stretch.isFollowed ? [] : [stretch.order(id)]));
+
 let count = 0;
 
 export class Follower {
@@ -65,6 +73,8 @@ export class Follower {
   /** What was not finished in a track. A step back or forward to it goes on with that. */
   private readonly unfinished = new WeakMap<Track, Job[]>();
   private readonly server: ServerEngine | null;
+  private outliner: Outliner | null = null;
+  private isRemaking = false;
   private isOpen = false;
   private isRenewed = false;
   private slowFor = 0;
@@ -82,6 +92,8 @@ export class Follower {
     private readonly player: Player,
     /** The model in the browser, when it is installed. */
     readonly engine: Engine | null,
+    /** The model that makes outlines in the browser, when that is quick enough there. */
+    private readonly segmenter: BrowserSegmenter | null,
     /** A connected model, which is better with outlines and masks. */
     modelId: string | null,
     /** Tells people that this device is slow. */
@@ -126,6 +138,7 @@ export class Follower {
     clearTimeout(this.timer);
     this.drop(() => true);
     if (this.isOpen) this.engine?.close();
+    this.outliner?.close();
     this.submit?.(CHANGED);
   }
 
@@ -141,10 +154,11 @@ export class Follower {
 
   // --- What is followed ----------------------------------------------------------------------
 
+  /** An outline moves with its box. A brushed area has to be made again, so that needs a model. */
   private byWhat({ kind }: Label): Job["by"] | null {
     const isBetter = kind === "polygon" || kind === "mask" || (kind === "bbox" && !this.engine);
     if (this.server && isBetter) return "server";
-    return this.engine && kind !== "mask" ? "browser" : null;
+    return this.engine && (kind !== "mask" || this.segmenter) ? "browser" : null;
   }
 
   /** What is selected, or else what is in view here and only ends or stands still further on. */
@@ -220,7 +234,11 @@ export class Follower {
       const by = this.byWhat(label)!;
       const jobs = plans.map((plan) => {
         count += 1;
-        return { id: count, by, stretch: new Stretch(plan, data, label.kind as Form["kind"]) };
+        const stretch = new Stretch(plan, data, label.kind as Form["kind"]);
+        const isArea = label.kind === "polygon" || label.kind === "mask";
+        const kind = isArea && by === "browser" && this.segmenter ? (label.kind as AreaKind) : null;
+        if (kind) stretch.remakes(true);
+        return { id: count, by, stretch, kind };
       });
       this.known.set(label.id, { data, jobs });
       this.unfinished.set(data, jobs);
@@ -259,8 +277,9 @@ export class Follower {
     const jobs = ids.flatMap((id) => this.known.get(id)?.jobs.map((job) => ({ id, job })) ?? []);
     const here = jobs.filter(({ job }) => job.by === "browser");
     if (here.length) {
-      if (this.isOpen) this.engine!.follow(here.map(({ job }) => job.stretch.order(job.id)));
+      if (this.isOpen) this.engine!.follow(ordersOf(here.map(({ job }) => job)));
       else this.open(this.player.url);
+      void this.remake();
     }
     for (const { id, job } of jobs) {
       const label = this.session.state.labels.get(id) as TrackLabel | undefined;
@@ -278,16 +297,16 @@ export class Follower {
     const { fps, count: frames, video } = this.player;
     const { item } = this.session.state.workspace;
     const [width, height] = [item.width || video.videoWidth, item.height || video.videoHeight];
+    const source = { url, fps, count: frames, width, height };
     this.isOpen = true;
     this.store.setState({ isBroken: false });
-    this.engine!.open(
-      { url, fps, count: frames, width, height },
-      { found: this.found, failed: this.failed },
-    );
+    this.engine!.open(source, { found: this.found, failed: this.failed });
+    this.outliner?.close();
+    this.outliner = this.segmenter && new Outliner(this.segmenter, source);
     const jobs = [...this.known].flatMap(([id, known]) =>
       known.jobs.filter((job) => job.by === "browser" && !this.later.includes(id)),
     );
-    if (jobs.length) this.engine!.follow(jobs.map(({ id, stretch }) => stretch.order(id)));
+    if (jobs.length) this.engine!.follow(ordersOf(jobs));
   }
 
   private readonly failed = async (isAddress: boolean): Promise<void> => {
@@ -310,6 +329,7 @@ export class Follower {
   private readonly found = (news: News[], pace: number): void => {
     this.isRenewed = false;
     this.put(news, ({ stretch }, { rows, at, done }) => stretch.add(rows, at, done));
+    void this.remake();
     // It is slower at first, and when the computer has something else to do for a moment.
     this.slowFor = pace < SLOW ? 0 : this.slowFor + 1;
     if (this.slowFor < SURE || localStorage.getItem(TOLD)) return;
@@ -317,8 +337,50 @@ export class Follower {
     this.tellSlow(pace);
   };
 
+  /** Makes outlines again in the boxes that were followed, one after the other. */
+  private async remake(): Promise<void> {
+    if (this.isRemaking) return;
+    this.isRemaking = true;
+    for (let job = this.toRemake(); job; job = this.toRemake()) {
+      const { id, stretch, kind } = job;
+      const { frame, box } = stretch.nextBox()!;
+      const { original } = stretch;
+      const outliner = this.outliner!;
+      try {
+        job.isSeen ??= await outliner.agrees(original.frame, kind!, original.shape);
+        const shape = job.isSeen && (await outliner.at(frame, kind!, box));
+        // It was stopped meanwhile, or goes on from somewhere else.
+        if (stretch.nextBox()?.frame !== frame) continue;
+        if (job.isSeen) this.put([{ job: id }], () => stretch.addOutline(shape || null));
+        else this.withoutOutlines(job);
+      } catch {
+        // After the video was opened again, the new one goes on.
+        if (outliner === this.outliner) this.withoutOutlines(job);
+      }
+    }
+    this.isRemaking = false;
+  }
+
+  /** The one of which least is done. */
+  private toRemake(): Job | undefined {
+    const waiting = [...this.known.values()].flatMap(({ jobs }) =>
+      jobs.filter((job) => job.kind && job.stretch.nextBox()),
+    );
+    const left = ({ stretch: { plan, reached } }: Job) => Math.abs(reached - plan.from);
+    return waiting.toSorted((a, b) => left(a) - left(b))[0];
+  }
+
+  /** The model sees something else there, so an outline moves with its box, and an area stays. */
+  private withoutOutlines(job: Job): void {
+    const isArea = job.kind === "mask";
+    job.kind = null;
+    job.stretch.remakes(false);
+    if (isArea) this.drop((one) => one === job);
+    this.put([{ job: job.id }], () => {});
+  }
+
   /** Puts what was found into the tracks. */
-  private put<T extends Pick<News, "job" | "done">>(
+  private put<T extends Pick<News, "job">>(
     news: readonly T[],
     add: (job: Job, found: T) => void,
   ): void {
@@ -333,7 +395,7 @@ export class Follower {
       const job = known.jobs.find((j) => j.id === found.job)!;
       add(job, found);
       known.data = job.stretch.into(known.data);
-      if (found.done) known.jobs = known.jobs.filter((j) => j !== job);
+      if (job.stretch.isOver) known.jobs = known.jobs.filter((j) => j !== job);
       if (known.jobs.length) this.unfinished.set(known.data, known.jobs);
       else this.known.delete(id);
       if (known.data !== label.data) changed.set(id, { ...label, data: known.data } as Label);
@@ -347,7 +409,7 @@ export class Follower {
     const stretches = running.flatMap(({ jobs }) => jobs.map((job) => job.stretch));
     const far = (to: (stretch: Stretch) => number) =>
       stretches.reduce((sum, s) => sum + Math.abs(to(s) - s.plan.from), 0);
-    const share = stretches.length ? far((s) => s.at) / far((s) => s.plan.to) : 0;
+    const share = stretches.length ? far((s) => s.reached) / far((s) => s.plan.to) : 0;
     const now = this.store.getState();
     if (running.length !== now.objects || share !== now.share)
       this.store.setState({ objects: running.length, share });

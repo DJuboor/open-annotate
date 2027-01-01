@@ -218,10 +218,13 @@ It works in Chrome, Edge, Firefox and Safari, and without a graphics card too. W
 use the graphics card, as at an address that does not begin with `https://`, it looks at every third
 frame and is slower.
 
+Outlines and brushed areas change their form with the object. The model of **Smart select** makes them
+anew in every frame, inside the box that was followed. That needs the graphics card. Without it, or
+when that model sees something else there than what was drawn, an outline only moves and grows with
+the object, and a brushed area stays where it is.
+
 If a connected model can track in videos, such as the [model server](#run-the-model-server), it
-follows outlines and brushed areas, because it makes them anew in every frame. In the browser an
-outline only moves and grows with the object, and a brushed area stays where it is. Boxes are always
-followed in the browser.
+follows outlines and brushed areas instead. Boxes are always followed in the browser.
 
 If the switch **Follow what I draw** is missing under a video, the model is not installed. Get it
 [with one command](#what-is-built-in).

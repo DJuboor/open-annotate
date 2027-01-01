@@ -2,6 +2,8 @@
 
 import type { components } from "../src/api/schema";
 import { measure } from "../src/editor/canvas/mask";
+import type { Track } from "../src/editor/types";
+import { shapeAt } from "../src/editor/video/tracks";
 import {
   type Box,
   drag,
@@ -216,10 +218,11 @@ test("a frame around a boat finds its outline", async ({ world }) => {
   expect(Math.abs(found.area / area - 1)).toBeLessThan(0.1);
 });
 
-test("a box that moves is followed from keyframe to keyframe", async ({ world }) => {
+test("a box moves evenly from keyframe to keyframe", async ({ world }) => {
   const project = await world.sample("crossing");
   const { owner } = world;
   const { page } = owner;
+  await page.addInitScript(() => localStorage.setItem("oa-follow", "no"));
   const task = (await world.open(project)).find((t) => t.item_key === "crosswalk.mp4");
   await take(page, task!);
   await page.getByRole("button", { name: "Remove all" }).click();
@@ -259,6 +262,53 @@ test("a box that moves is followed from keyframe to keyframe", async ({ world })
   const [x, y] = middleOf(await drawnOn(page, "labels"));
   expectClose([x, y], [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], 1.5);
   expectClose([x, y], at([220, 210]), 1.5);
+});
+
+test("a box stays on its car, and one step back takes all of it away", async ({ world }) => {
+  const { owner } = world;
+  const { page, api } = owner;
+  const models = await api.call<Schemas["BrowserModel"][]>("GET", "/browser-models");
+  test.skip(
+    !models.some((m) => m.config.task === "follow"),
+    "This server has no model for it. `openannotate-server fetch-models` gets one.",
+  );
+  test.slow(); // without a graphics card the model takes its time
+  const project = await world.sample("crossing");
+  const task = (await world.open(project)).find((t) => t.item_key === "crosswalk.mp4")!;
+  await take(page, task);
+  // The example has boxes already, which say where things go. The largest one is a car.
+  const known = (await stored(owner, task)).map((l) => l.data as Track);
+  const boxAt = (track: Track, frame: number) => shapeAt(track, frame) as Box | null;
+  const size = (track: Track) => {
+    const [start, end] = [boxAt(track, 250), boxAt(track, 320)];
+    return start && end ? start.w * start.h : 0;
+  };
+  const car = known.toSorted((a, b) => size(b) - size(a))[0]!;
+  await page.getByRole("button", { name: "Remove all" }).click();
+  await expect(page.getByRole("switch", { name: "Follow what I draw" })).toBeChecked();
+
+  await page.keyboard.press("g");
+  await page.keyboard.type("250");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTitle("Go to a frame (G)")).toHaveText("250");
+  await page.keyboard.press("1");
+  const at = await pictureOn(page);
+  const { x, y, w, h } = boxAt(car, 250)!;
+  await drag(page, at([x, y]), at([x + w, y + h]));
+  const following = page.getByRole("button", { name: /^Stop, and keep what was followed/ });
+  await expect(following).toBeVisible();
+  await expect(following).toBeHidden({ timeout: 90_000 });
+
+  const [label, ...others] = await stored(owner, task);
+  expect(others).toEqual([]);
+  const track = label!.data as Track;
+  expect(track.keyframes.filter((k) => !k.computed).map((k) => k.frame)).toEqual([250]);
+  expectClose(boxAt(track, 320)!, boxAt(car, 320)!, 0.15 * w);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => (await stored(owner, task)).length).toBe(0);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(async () => (await stored(owner, task))[0]?.data).toEqual(track);
 });
 
 test("what is on the screen becomes an example that everybody sees before they go on", async ({

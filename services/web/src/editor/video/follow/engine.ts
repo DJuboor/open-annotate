@@ -96,8 +96,9 @@ export class Engine {
 const LATE = 60; // ms after a seek in which its picture must have come
 
 /** Gives single frames out of a video element of its own, where a worker cannot decode them. */
-class Seeker {
+export class Seeker {
   private video: HTMLVideoElement | null = null;
+  private readonly closing = new AbortController();
 
   constructor(readonly source: Video) {}
 
@@ -105,7 +106,7 @@ class Seeker {
     this.video ??= await this.open();
     const { video } = this;
     const shown = new Promise<void>((done) => video.requestVideoFrameCallback(() => done()));
-    const there = happened(video, "seeked");
+    const there = happened(video, "seeked", this.closing.signal);
     // The middle of the frame, as in the player.
     video.currentTime = (frame + 0.5) / this.source.fps;
     await there;
@@ -118,20 +119,23 @@ class Seeker {
     const { url: src } = this.source;
     Object.assign(video, { muted: true, playsInline: true, preload: "auto" });
     Object.assign(video, { crossOrigin: "anonymous", src });
-    await happened(video, "loadeddata");
+    await happened(video, "loadeddata", this.closing.signal);
     return video;
   }
 
   close(): void {
+    this.closing.abort();
     this.video?.removeAttribute("src");
     this.video?.load();
   }
 }
 
-const happened = (video: HTMLVideoElement, name: string) =>
+const happened = (video: HTMLVideoElement, name: string, closing: AbortSignal) =>
   new Promise<void>((done, fail) => {
+    const stop = () => fail(new Error("It cannot be played"));
     video.addEventListener(name, () => done(), { once: true });
-    video.addEventListener("error", () => fail(new Error("It cannot be played")), { once: true });
+    video.addEventListener("error", stop, { once: true });
+    closing.addEventListener("abort", stop, { once: true });
   });
 
 function reasonFor(text: string): string {

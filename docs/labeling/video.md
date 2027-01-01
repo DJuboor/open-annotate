@@ -39,9 +39,10 @@ what is selected from this frame on, and <kbd>Shift</kbd>+<kbd>A</kbd> back to w
 view. Without a selection they follow everything in view that stands still or ends here.
 
 It is right about objects that stay in view and look different from what is around them. Look closer
-at small things, at many alike that pass each other, and at fast turns. Outlines, lines and keypoints
-move and grow with the object and keep their form, unless a [model that can
-track](../models.md#follow-in-videos) is connected. Brushed areas need such a model.
+at small things, at many alike that pass each other, and at fast turns. Outlines and brushed areas
+are made anew in every frame, which takes longer and [needs a graphics
+card](../models.md#follow-in-videos). Lines and keypoints move and grow with the object and keep their
+form.
 
 To do it yourself, press <kbd>Shift</kbd>+<kbd>→</kbd> a few times and drag the label, press
 <kbd>X</kbd> where something hides the object and again where it comes back, and <kbd>W</kbd> where it
