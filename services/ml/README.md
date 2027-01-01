@@ -7,16 +7,17 @@ model.
 
 It answers the requests described in [`openannotate_ml/protocol.py`](openannotate_ml/protocol.py):
 `GET /capabilities`, `POST /predict` and `POST /embed`, and those for [training](#training).
-`GET /healthz` says that it runs.
+`GET /healthz` says that it runs, on which device, and how much of the models is downloaded.
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/), and `ffmpeg` with `ffprobe` for video and sound.
+`just up --models` at the top of the repository starts it with OpenAnnotate and connects it. By hand,
+you need [uv](https://docs.astral.sh/uv/), and `ffmpeg` with `ffprobe` for video and sound.
 
 ```bash
 cd services/ml
 uv sync --extra cpu             # with an NVIDIA GPU on Linux: --extra cuda
-uv run --no-sync openannotate-ml download          # about 3.7 GB; skip it to download at first use
+uv run --no-sync openannotate-ml download          # about 3.7 GB; without it, the server downloads them when it starts
 OA_ML_ALLOWED_HOSTS=localhost uv run --no-sync openannotate-ml serve    # http://127.0.0.1:8090
 ```
 

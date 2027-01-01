@@ -147,7 +147,7 @@ beside() { # LISTEN-ON HOSTS
     extra=cuda
     export OA_ML_DEVICE=${OA_ML_DEVICE:-cuda}
   fi
-  (cd services/ml && uv sync --quiet --no-dev --extra "$extra")
+  (cd services/ml && uv sync --quiet --inexact --no-dev --extra "$extra")
   (umask 077 && mkdir -p "$state" && printf %s "$want" > "$state/with")
   OA_ML_ALLOWED_HOSTS="$2,${OA_ML_ALLOWED_HOSTS:-}" nohup services/ml/.venv/bin/openannotate-ml \
     serve --host "$1" --port "$port" > "$state/log" 2>&1 < /dev/null &

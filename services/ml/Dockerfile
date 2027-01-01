@@ -3,7 +3,7 @@
 #   docker build -t openannotate-ml services/ml                             CPU
 #   docker build -t openannotate-ml:cuda --build-arg DEVICE=cuda services/ml   NVIDIA GPUs
 #
-# Models are not in the image. They are kept in the volume /models: downloaded at first use, or
+# Models are not in the image. They are kept in the volume /models: downloaded when it starts, or
 # ahead of time with `docker run --rm -v models:/models openannotate-ml download`.
 
 FROM python:3.12-slim-bookworm

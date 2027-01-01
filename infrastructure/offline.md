@@ -60,18 +60,22 @@ docker load --input openannotate-models-image.tar.gz
 ```
 
 There, add these lines to `.env`, put the models into the volume, and start again. Without a GPU,
-leave out `compose.gpu.yaml`.
+leave out `COMPOSE_FILE`.
 
 ```bash
 cat >> .env <<'END'
 OA_MODELS_IMAGE=ghcr.io/djuboor/open-annotate-models:1.1.0-cuda
+COMPOSE_FILE=compose.yaml:compose.gpu.yaml
 COMPOSE_PROFILES=models
+OA_MODEL_SERVER=http://models:8090
 OA_ML_OFFLINE=true
 END
 gunzip --stdout openannotate-models.tar.gz |
   docker compose run --rm -T --entrypoint tar models --extract --directory /models
-docker compose --file compose.yaml --file compose.gpu.yaml up --detach --wait --pull never
+docker compose up --detach --wait --pull never
 ```
+
+The app connects the model server by itself.
 
 ## Kubernetes
 

@@ -1,8 +1,8 @@
 # Contributing
 
 You need [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org) 24,
-[just](https://just.systems) and ffmpeg. Docker is not needed: the tests and the development server
-bring their own Postgres.
+[just](https://just.systems) 1.46 or later, and ffmpeg. Docker is not needed: the tests and the
+development server bring their own Postgres.
 
 ```bash
 just setup   # install everything

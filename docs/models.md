@@ -8,6 +8,38 @@ What a model makes is a **suggestion**, drawn with dashed lines in the editor. P
 or remove it. A suggestion never counts as a finished label by itself. The one exception is the
 [first pass](#first-pass-let-a-model-finish-what-it-is-sure-of), and only when you say so.
 
+## Start the models
+
+In a [checkout](../infrastructure/README.md#one-machine), one command starts OpenAnnotate together
+with its models and connects them. It works with Docker and without:
+
+```bash
+just up --models
+```
+
+They run on the NVIDIA card when the machine has one, on the graphics card of a Mac, and otherwise
+on the processor, which is slow. The first start downloads 3.6 GB. **Settings**, **Models** shows how
+far that is, and on what they run. From then on `just up` alone starts them as well, `just down`
+stops everything, and `just up --no-models` goes back.
+
+| You want | Type |
+|---|---|
+| A model as well that answers questions about texts and pictures, and talks | `just up --models --language`. It needs Docker and an NVIDIA card with 24 GB or more, and downloads another 9 GB |
+| The models on another machine, such as one with a better card | There, `just models --for http://192.168.1.20:8080`, with the address of OpenAnnotate. It prints three lines for the file `.env` of the machine with OpenAnnotate |
+
+An NVIDIA card needs driver 580 or later, and with Docker the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit). The
+command stops and says so when something is missing, and never changes to the processor without a
+word. On a Mac, it needs [uv](https://docs.astral.sh/uv).
+
+The language model is [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) (Apache-2.0). It takes 55%
+of the card, so the other models fit beside it. With 48 GB, `OA_LANGUAGE_WEIGHTS=Qwen/Qwen3.5-9B` in
+`.env` is the larger one. We have not run either of them on a card ourselves yet.
+
+Without just, see [Installing](../infrastructure/README.md#one-machine). Kubernetes and AWS have a
+setting for it: `models.enabled` in [the chart](../infrastructure/helm/README.md) and `model_server`
+in [Terraform](../infrastructure/terraform/README.md).
+
 ## Which model for what
 
 | You want | Use | Needs |
@@ -586,14 +618,14 @@ If you have accepted the license of SAM 3 and have its weights, there is an
 [example](../services/ml/README.md#sam-3-if-you-have-its-weights) that connects it. It then finds
 things by name and by example with outlines. SAM 3 is not part of OpenAnnotate.
 
-[Its page](../services/ml/README.md) says how to start it, what each model needs, and how long
-answers take. The models are about 3.7 GB. Then connect **OpenAnnotate model server** with its
-address, `http://localhost:8090` if it runs on the same machine. With Docker Compose, see
-[Installing](../infrastructure/README.md).
+`just up --models` [starts and connects it](#start-the-models). [Its page](../services/ml/README.md)
+says how to start it by hand, what each model needs, and how long answers take. Then connect
+**OpenAnnotate model server** with its address, `http://localhost:8090` if it runs on the same
+machine.
 
-**On a Mac, run it outside of Docker**, because Docker has no access to the graphics card, and a
-training that takes minutes would take hours. If the app itself runs in Docker, connect
-`http://host.docker.internal:8090`.
+**On a Mac, it runs beside Docker and not in it**, because Docker has no access to the graphics card,
+and a training that takes minutes would take hours. If you start it by hand and the app runs in
+Docker, connect `http://host.docker.internal:8090`.
 
 Models fetch files from OpenAnnotate. If yours cannot reach its public address, or runs on another
 machine than the app in Docker, set `OA_INTERNAL_URL` to an address that it reaches. When that is a

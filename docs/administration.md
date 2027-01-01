@@ -219,6 +219,25 @@ Delete nothing by hand in the data folder of the server: the database refers to 
 and without `secret_key` stored passwords and keys cannot be read any more. Only `models` and `names`
 are downloaded or made again when they are gone.
 
+## Models for everybody
+
+Settings of the server name models that belong to the installation. Every organization has them, also
+one that is made later, and nobody types an address:
+
+| Setting | Names |
+|---|---|
+| `OA_MODEL_SERVER` | The [model server](models.md#run-the-model-server), such as `http://models:8090` |
+| `OA_MODEL_SERVER_KEY` | Its key, the same as `OA_ML_KEY` there |
+| `OA_LANGUAGE_MODEL` | A server with the OpenAI chat API that needs no key and has one model, such as `http://language:8000/v1` |
+
+`just up --models`, the Helm chart and Terraform [set them](models.md#start-the-models). The server asks
+these models every minute until they answer, and then every hour. **Settings**, **Models** shows on
+what the model server runs, and how far its downloads are.
+
+An administrator can disconnect one of them for an organization, and it stays away there. To have it
+back, connect its address on the same page. A model that somebody connected already stays as it
+is, and gets the key if it had none.
+
 ## Audit log
 
 **Settings**, **Audit log** shows every change to people, access, projects and data, every sign-in,

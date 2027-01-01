@@ -48,11 +48,11 @@ next to `compose.yaml`. [`.env.example`](../.env.example) explains them:
 | Own it before others can reach it | `OA_ADMIN_EMAIL` and `OA_ADMIN_PASSWORD`. Without them, whoever opens the page first creates the account that owns everything |
 | Serve HTTPS on your domain | `OA_PUBLIC_URL=https://annotate.example.com` and `COMPOSE_PROFILES=https`. Let's Encrypt gives the certificate, so the name has to lead to this machine from the internet, with ports 80 and 443 open |
 | Serve HTTPS under a name that only your network knows | `OA_PUBLIC_URL` with that name, and a proxy of your own with your certificate in front of port 8080 |
-| Use another port than 8080 | `OA_PORT=8090` |
+| Use another port than 8080 | `OA_PORT=9000` |
 | Keep files in S3 | `OA_STORAGE_URL=s3://my-bucket`, `AWS_REGION`, and keys unless the machine has a role |
 | Send mail | `OA_SMTP_URL` and `OA_MAIL_SENDER` |
 | Use a database of your own | `DATABASE_URL`. Postgres 16 or later with pgvector. An administrator runs `CREATE EXTENSION vector` in that database once. In the password, write `@` as `%40`, `/` as `%2F` and `%` as `%25`. The one in `compose.yaml` then runs unused |
-| Suggest labels with models | `COMPOSE_PROFILES=models`, then connect `http://models:8090` in the app. On a Mac, [run it beside Docker](../docs/models.md#run-the-model-server) |
+| Suggest labels with models | `COMPOSE_PROFILES=models` and `OA_MODEL_SERVER=http://models:8090`. For an NVIDIA card, also download `compose.gpu.yaml` from the same place, and set `COMPOSE_FILE=compose.yaml:compose.gpu.yaml`. In a checkout, and on a Mac, [`just up --models`](../docs/models.md#start-the-models) does all of it |
 
 With files in S3, the key or role needs `s3:ListBucket` on the bucket, and `s3:GetObject`,
 `s3:PutObject`, `s3:DeleteObject` and `s3:AbortMultipartUpload` on what is in it. Browsers send files
@@ -139,6 +139,7 @@ older version does not know the newer database. What people did since then is lo
 | "Background work is not running on this server", or imports and exports wait | `docker compose logs --tail 100 worker`. `docker compose restart worker` starts it again, and the jobs go on |
 | Imports and exports stand in line behind each other | `docker compose up --detach --scale worker=3` starts more workers |
 | Pages are slow | `docker stats` shows which part is busy. For `app`, raise `OA_WEB_PROCESSES`. For `db`, give it more memory. [`.env.example`](../.env.example) has both under "Larger machines", and [cost](cost/README.md) says how many people a machine carries |
+| The models do not start | `docker compose logs --tail 100 models` says why, or `services/ml/.run/log` on a Mac. An NVIDIA card needs driver 580 or later and the NVIDIA Container Toolkit |
 | One import or export failed | The page that started it says why. The log of the worker has the details |
 | Uploads stay at 0% with files in S3 | The CORS rule of the bucket is missing or has another address, see above |
 | Pictures stay gray, or the storage refuses files | `docker compose logs app` says why, such as a wrong key. Correct it in `.env`, and start again |

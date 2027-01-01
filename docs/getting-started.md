@@ -19,7 +19,7 @@ anything.
 
 - **Your data** is in the folder `openannotate` in your home. `OA_DATA_DIR=./labels` chooses another.
 - **Stop it** with <kbd>Ctrl</kbd>+<kbd>C</kbd>. The same command starts it again with everything in it.
-- **Another port:** `openannotate-server --port 8090`. If 8080 is in use, it takes the next one.
+- **Another port:** `openannotate-server --port 9000`. If 8080 is in use, it takes the next one.
 - **Video and sound** need ffmpeg: `brew install ffmpeg`, or `apt install ffmpeg`.
 - **On Windows, or for other people**, run it with Docker: [Running
   OpenAnnotate](../infrastructure/README.md)
