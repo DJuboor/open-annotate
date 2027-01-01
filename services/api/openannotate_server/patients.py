@@ -103,7 +103,8 @@ async def link_soon(
         )
     )
     if job is None:
-        job = enqueue(db, LINK, payload, org_id=dataset.org_id, created_by=by, priority=5)
+        # Somebody waits for it, and it is done long before the files of other datasets are read.
+        job = enqueue(db, LINK, payload, org_id=dataset.org_id, created_by=by, priority=15)
     if by is None:
         job.run_at = min(now + _AFTER, (job.created_at or now) + _AT_MOST_AFTER)
     return job
