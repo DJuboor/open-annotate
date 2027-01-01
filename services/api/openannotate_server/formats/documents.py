@@ -24,11 +24,23 @@ from openannotate_server.formats.base import (
     register,
 )
 from openannotate_server.formats.common import leave_out, short, stem
+from openannotate_server.formats.html_tables import with_places
 from openannotate_server.geometry import bounds_of
 from openannotate_server.labels import Kind, LabelSchema, Modality
 from openannotate_server.reading import ITEM, Role, roles_of, text_field
 
-_KINDS = frozenset({Kind.BBOX, Kind.POLYGON, Kind.RELATION})
+_AREAS = frozenset({Kind.BBOX, Kind.POLYGON, Kind.TABLE})
+_KINDS = _AREAS | {Kind.RELATION}
+
+
+@dataclass
+class Cell:
+    """A cell of a table."""
+
+    text: str
+    wide: int = 1
+    high: int = 1
+    header: str | None = None  # "column" or "row", for what it is the header of
 
 
 @dataclass
@@ -39,6 +51,7 @@ class Block:
     role: Role
     level: int  # of a heading: 1 is the title of the document
     text: str
+    rows: list[list[Cell]] | None = None  # of a table
     order: int | None = None  # from 1, through all pages
     joined: list["Block"] = field(default_factory=list)  # what it goes on with on later pages
 
@@ -63,7 +76,7 @@ def order_of(labels: Sequence[ExportLabel], schema: LabelSchema) -> dict[str, in
     places = {
         str(x.id): (x.data.get("page") or 0, *bounds_of(x.kind, x.data)[1::-1])
         for x in labels
-        if x.kind in (Kind.BBOX, Kind.POLYGON)
+        if x.kind in _AREAS
     }
     following: dict[str, str] = {}
     for link in _links(labels, types):
@@ -103,19 +116,21 @@ def document_of(
     order = order_of(labels, schema)
     blocks: dict[str, Block] = {}
     for label in labels:
-        if label.class_id not in roles or label.kind not in (Kind.BBOX, Kind.POLYGON):
+        if label.class_id not in roles or label.kind not in _AREAS:
             continue
         owner = classes[label.class_id]
-        text = label.attributes.get(text_field(owner) or "")
+        text = str(label.attributes.get(text_field(owner) or "") or "")
         level = next((a for a in owner.attributes if a.id == "level"), None)
         steps = [o.id for o in level.options] if level else []
         chosen = label.attributes.get("level")
         role = roles[label.class_id]
+        is_table = label.kind == Kind.TABLE
         blocks[str(label.id)] = Block(
             label=label,
             role=role,
             level=1 if role == "title" else 2 + (steps.index(chosen) if chosen in steps else 0),
-            text=str(text or ""),
+            text=text,
+            rows=rows_of(label.data) if is_table else table_in(text) if role == "table" else None,
             order=order.get(str(label.id)),
         )
     before: dict[str, str] = {}  # what a part goes on from
@@ -217,16 +232,6 @@ def runs(text: str) -> Iterator[tuple[str, bool]]:
         yield text[end:], False
 
 
-@dataclass
-class Cell:
-    """A cell of a table."""
-
-    text: str
-    wide: int = 1
-    high: int = 1
-    is_header: bool = False
-
-
 class _Table(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -239,7 +244,8 @@ class _Table(HTMLParser):
             self.rows.append([])
         elif tag in ("td", "th") and self.rows:
             wide, high = (_count(about.get(name)) for name in ("colspan", "rowspan"))
-            self._cell = Cell("", wide, high, tag == "th")
+            scope = "row" if about.get("scope") == "row" else "column"
+            self._cell = Cell("", wide, high, scope if tag == "th" else None)
             self.rows[-1].append(self._cell)
         elif tag == "br" and self._cell:
             self._cell.text += " "
@@ -266,6 +272,17 @@ def table_in(text: str) -> list[list[Cell]] | None:
     return [row for row in parser.rows if row] or None
 
 
+def rows_of(table: dict[str, Any]) -> list[list[Cell]] | None:
+    """Return the rows of a table label, or None when nobody has divided or read it yet."""
+    if len(table["cells"]) == 1 and not table["cells"][0].get("text"):
+        return None
+    rows: list[list[Cell]] = [[] for _ in range(len(table.get("row_lines") or ()) + 1)]
+    for cell in sorted(table["cells"], key=lambda c: c["column"]):
+        spans = cell.get("column_span", 1), cell.get("row_span", 1)
+        rows[cell["row"]].append(Cell(cell.get("text") or "", *spans, cell.get("header")))
+    return rows
+
+
 # --- Markdown -----------------------------------------------------------------------------
 
 
@@ -280,9 +297,13 @@ def _markdown(text: str) -> str:
 
 
 def _table_markdown(rows: list[list[Cell]]) -> str:
-    """Write a table. Cells over several rows or columns need HTML, which Markdown allows."""
+    """Write a table. Cells over several rows or columns need HTML, which Markdown allows.
+
+    So do headers of several rows, because Markdown knows only one.
+    """
     width = max(map(len, rows))
-    if any(cell.wide > 1 or cell.high > 1 for row in rows for cell in row):
+    is_wide = any(cell.wide > 1 or cell.high > 1 for row in rows for cell in row)
+    if is_wide or any(cell.header == "column" for row in rows[1:] for cell in row):
         return _table_html(rows)
     lines = [
         "| " + " | ".join(_markdown(flow(c.text)).replace("|", "\\|") for c in row) + " |"
@@ -296,8 +317,8 @@ def _block_markdown(block: Block) -> str:
     match block.role:
         case "title" | "heading":
             return text and f"{'#' * min(block.level, 6)} {_markdown(text)}"
-        case "table" if rows := table_in(block.text):
-            return _table_markdown(rows)
+        case "table" if block.rows:
+            return "\n\n".join(_table_markdown(p.rows) for p in parts_of(block) if p.rows)
         case "formula":
             return block.text and f"$$\n{block.text.strip().strip('$').strip()}\n$$"
         case "code":
@@ -336,7 +357,8 @@ def _table_html(rows: list[list[Cell]]) -> str:
     def cell(c: Cell) -> str:
         spans = f' colspan="{c.wide}"' if c.wide > 1 else ""
         spans += f' rowspan="{c.high}"' if c.high > 1 else ""
-        name = "th" if c.is_header else "td"
+        spans += ' scope="row"' if c.header == "row" else ""
+        name = "th" if c.header else "td"
         return f"<{name}{spans}>{_inline(flow(c.text))}</{name}>"
 
     lines = [f"<tr>{''.join(map(cell, row))}</tr>" for row in rows]
@@ -350,8 +372,12 @@ def _block_html(block: Block) -> str:
         case "title" | "heading":
             name = f"h{min(block.level, 6)}"
             return f"<{name}{about}>{text}</{name}>"
-        case "table" if rows := table_in(block.text):
-            return _table_html(rows).replace("<table>", f"<table{about}>", 1)
+        case "table" if block.rows:
+            return "\n".join(
+                _table_html(part.rows).replace("<table>", f'<table data-page="{part.page + 1}">', 1)
+                for part in parts_of(block)
+                if part.rows
+            )
         case "formula":
             latex = html.escape(block.text.strip().strip("$").strip())
             return f'<p class="math"{about}>\\[{latex}\\]</p>'
@@ -470,18 +496,19 @@ class _Json(_Writer):
 
 
 def _as_json(block: Block) -> dict[str, Any]:
-    x0, y0, x1, y1 = bounds_of(block.label.kind, block.label.data)
-    more = {
-        k: v for k, v in block.label.attributes.items() if v not in (None, "", []) and k != "text"
-    }
+    label = block.label
+    x0, y0, x1, y1 = bounds_of(label.kind, label.data)
+    grid = with_places(label.data) if label.kind == Kind.TABLE else {}
+    more = {k: v for k, v in label.attributes.items() if v not in (None, "", []) and k != "text"}
     return {
-        "id": str(block.label.id),
-        "class": block.label.class_id,
+        "id": str(label.id),
+        "class": label.class_id,
         "role": block.role,
         "page": block.page + 1,
         "box": [short(x0), short(y0), short(x1 - x0), short(y1 - y0)],
         "order": block.order,
         "text": block.text,
+        **{name: grid[name] for name in ("rows", "columns", "cells") if grid},
     } | ({"attributes": more} if more else {})
 
 
@@ -511,7 +538,7 @@ _register(
     "Each document as text: headings, paragraphs, lists and tables in the order of reading, and "
     "formulas as LaTeX.",
     f"{_ORDER}\nFormulas are LaTeX between dollar signs. Tables with cells over several rows or\n"
-    "columns are HTML, which Markdown allows.",
+    "columns, or with headers of several rows, are HTML, which Markdown allows.",
 )
 _register(
     "document_html",
@@ -528,6 +555,8 @@ _register(
     "Each block with its box, class, text and place in the order of reading, and the links "
     "between them.",
     "Boxes are [x, y, width, height] in points of 1/72 inch from the top left of the page, and\n"
+    "those of cells in tables too. Tables have rows, columns and cells. Row and column of a cell\n"
+    "count from 0.\n"
     "pages count from 1. order counts from 1 through the whole document, and is null for what\n"
     "has no place in it. links say which block belongs to which: means is order for the one that\n"
     "is read next, and same for a paragraph that goes on in another block.",

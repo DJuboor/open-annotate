@@ -7,7 +7,9 @@ those of the project that mean the same: one for the order, one for what belongs
 and one from captions to what they describe.
 
 Reading has two steps, see protocol.py. Text that a PDF has comes with the blocks. What is left is
-read a page at a time: scans, tables as HTML, and formulas as LaTeX.
+read a page at a time: scans, tables, and formulas as LaTeX. Where the class for tables takes labels
+of the kind table, they become such labels with rows, columns and cells. Otherwise they are boxes
+with HTML in their text field.
 """
 
 import re
@@ -107,6 +109,8 @@ _PICTURES = ("image", "chart", "seal")  # nothing to read in them
 _BETWEEN = ("table", "picture", "caption", "footnote", "aside")  # a paragraph goes on around them
 _ENDS = re.compile(r"[.!?:;]\W*$")  # a sentence
 _HOLDS = {"table": "table", "display_formula": "formula"}
+_TABLE = "table"  # what the model calls them
+_GRID = ("row_lines", "column_lines", "cells")
 _MOST_AT_ONCE = 500  # blocks of a page, see protocol.Prompt
 
 Blocks = Mapping[str, str | None]  # the class of a project for each class of the model
@@ -125,29 +129,33 @@ def classes_for(schema: LabelSchema, known: Sequence[ClassHint], kept: Blocks) -
         known: What the model finds.
         kept: What people decided before. Classes that are gone since then are guessed again.
     """
-    usable = [c for c in schema.classes if Kind.BBOX in c.kinds]
-    ids = {c.id for c in usable}
-    return {
-        hint.id: kept[hint.id]
-        if hint.id in kept and (kept[hint.id] is None or kept[hint.id] in ids)
-        else _likely(hint, usable)
-        for hint in [*known, LIST_ITEM]
-    }
+    found: dict[str, str | None] = {}
+    for hint in [*known, LIST_ITEM]:
+        usable = [
+            c
+            for c in schema.classes
+            if Kind.BBOX in c.kinds or (hint.id == _TABLE and Kind.TABLE in c.kinds)
+        ]
+        decided = kept.get(hint.id)
+        is_decided = hint.id in kept and decided in {None, *(c.id for c in usable)}
+        found[hint.id] = decided if is_decided else _likely(hint, usable)
+    return found
 
 
 def roles_of(schema: LabelSchema, kept: Blocks) -> dict[str, Role]:
     """Return what each class for areas of a page is in the document that comes out.
 
-    A class that is called like no block is text when it has a field for that, or else a picture.
+    A class that is called like no block is a table when it takes those, text when it has a field
+    for that, or else a picture.
     """
     blocks = classes_for(schema, _KNOWN, kept)
     return {
         c.id: next(
             (role for id_, role in _ROLES.items() if blocks[id_] == c.id),
-            "text" if text_field(c) else "picture",
+            "table" if Kind.TABLE in c.kinds else "text" if text_field(c) else "picture",
         )
         for c in schema.classes
-        if {Kind.BBOX, Kind.POLYGON} & set(c.kinds)
+        if {Kind.BBOX, Kind.POLYGON, Kind.TABLE} & set(c.kinds)
     }
 
 
@@ -177,11 +185,25 @@ def _likely(hint: ClassHint, classes: Sequence[ObjectClass]) -> str | None:
     for name in called:  # "Picture or chart"
         if found := next((id_ for id_, own in names if f" {name} " in f" {own[0]} "), None):
             return found
-    return None
+    # "Line items": whatever it is called, nothing else here is a table.
+    tables = [c.id for c in classes if hint.id == _TABLE and Kind.TABLE in c.kinds]
+    return tables[0] if len(tables) == 1 else None
 
 
 def _plain(name: str) -> str:
     return " ".join(re.findall(r"\w+", name.casefold().replace("_", " ")))
+
+
+def wanted(schema: LabelSchema, known: Sequence[ClassHint], kept: Blocks) -> Blocks:
+    """Return what a project wants to have found on its pages: every block, its tables or nothing.
+
+    One about invoices is not about the blocks of pages, and still has a class for tables.
+    """
+    blocks = classes_for(schema, known, kept)
+    if is_about_pages(blocks, kept):
+        return blocks
+    takes = {c.id for c in schema.classes if Kind.TABLE in c.kinds}
+    return {id_: to for id_, to in blocks.items() if id_ == _TABLE and to in takes}
 
 
 # --- From an answer to labels -------------------------------------------------------------
@@ -216,7 +238,11 @@ def as_labels(
             class_id = blocks.get(LIST_ITEM.id) or class_id
         if class_id is None or (label.confidence or 0) < least[class_id]:
             continue
-        field = text_field(checker.classes[class_id])
+        owner = checker.classes[class_id]
+        field = text_field(owner)
+        # Until a model has read it, a table is one cell.
+        is_table = label.class_id == _TABLE and Kind.TABLE in owner.kinds
+        whole = {"cells": [{"row": 0, "column": 0}]} if is_table else {}
         new = str(uuid.uuid4())
         if label.id:
             ids[label.id] = new
@@ -225,6 +251,8 @@ def as_labels(
                 update={
                     "id": new,
                     "class_id": class_id,
+                    "kind": Kind.TABLE if is_table else label.kind,
+                    "data": label.data | whole,
                     "attributes": {field: text} if field and text else {},
                 }
             )
@@ -309,12 +337,21 @@ async def read_texts(
 ) -> None:
     """Have a model read the blocks that have no text yet, and put it into their text field.
 
+    Tables get their rows, columns and cells instead, in the box that they have.
+
     A block is then as sure as its text, when that is less sure than its box, but not less than
     people want to see.
     """
     pictures = {blocks.get(name) for name in _PICTURES}
     fields = {id_: text_field(c) for id_, c in checker.classes.items() if id_ not in pictures}
-    unread = [x for x in labels if (f := fields.get(x.class_id)) and not x.attributes.get(f)]
+
+    def is_unread(label: PredictedLabel) -> bool:
+        if label.kind == Kind.TABLE:
+            return not any(cell.get("text") for cell in label.data.get("cells", ()))
+        field = fields.get(label.class_id)
+        return bool(field) and not label.attributes.get(field)
+
+    unread = [x for x in labels if is_unread(x)]
     for _, page in groupby(unread, key=lambda x: x.data["page"]):
         here = list(page)
         for start in range(0, len(here), _MOST_AT_ONCE):
@@ -322,11 +359,16 @@ async def read_texts(
             answer = await ask([_to_read(id_, x, blocks) for id_, x in some.items()])
             for said in answer.labels:
                 block, text = some.get(said.id or ""), said.attributes.get("text")
-                if block is None or not text:
+                if block is None:
                     continue
-                if block.class_id == blocks.get("text") and ITEM.match(text):
+                if block.kind == Kind.TABLE and said.data.get("cells"):
+                    block.data |= {name: said.data.get(name, []) for name in _GRID}
+                elif not text:
+                    continue
+                elif block.class_id == blocks.get("text") and ITEM.match(text):
                     block.class_id = blocks.get(LIST_ITEM.id) or block.class_id
-                if field := fields.get(block.class_id):
+                field = fields.get(block.class_id)
+                if field and text:
                     block.attributes[field] = text
                 sure = min(x for x in (block.confidence, said.confidence, 1) if x is not None)
                 block.confidence = max(sure, least[block.class_id])
@@ -337,4 +379,6 @@ def _to_read(id_: str, label: PredictedLabel, blocks: Blocks) -> TextBlock:
     sources = {name for name, class_id in blocks.items() if class_id == label.class_id}
     holds = "text" if "text" in sources else next(iter(sources & _HOLDS.keys()), "text")
     place = {side: label.data[side] for side in ("x", "y", "w", "h", "page")}
+    if label.kind == Kind.TABLE:
+        return TextBlock(id=id_, **place, holds="table", kind="table")
     return TextBlock(id=id_, **place, holds=_HOLDS.get(holds, "text"))

@@ -304,6 +304,9 @@ class BoxIn(In):
     """A box on a page of a document, in points."""
 
     id: uuid.UUID
+    kind: Literal["bbox", "table"] = Field(
+        "bbox", description="A table comes back with its rows, columns and cells"
+    )
     class_id: str
     page: int = Field(ge=0)
     x: float
@@ -934,7 +937,7 @@ async def predict(
                     PredictedLabel(
                         id=str(box.id),
                         class_id=box.class_id,
-                        kind=Kind.BBOX,
+                        kind=box.kind,
                         data=box.model_dump(include={"page", "x", "y", "w", "h"}),
                     )
                     for box in body.boxes

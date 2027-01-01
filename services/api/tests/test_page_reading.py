@@ -40,6 +40,20 @@ def _block(id_: str, class_id: str, sure: float = 0.9, page: int = 0, **attribut
     return label | {"confidence": sure, "attributes": attributes}
 
 
+def _read(block: dict[str, Any]) -> dict[str, Any]:
+    """What the model reads in a block: of a table its cells, of everything else its text."""
+    if block["kind"] == "bbox":
+        return _block("0", "", 0.6, text=f"{block['holds']} read") | {"id": block["id"]}
+    place = {side: block[side] for side in ("x", "y", "w", "h", "page")}
+    cells = [{"row": 0, "column": n, "text": text} for n, text in enumerate(("Bird", "Seen"))]
+    data = place | {"row_lines": [], "column_lines": [90.5], "cells": cells}
+    return _block("0", "", 0.6) | {"id": block["id"], "kind": "table", "data": data}
+
+
+def _texts(label: Any) -> list[str]:
+    return [cell["text"] for cell in label["data"]["cells"]]
+
+
 def _pairs(means: str, *ids: str) -> list[dict[str, str]]:
     return [{"means": means, "source": a, "target": b} for a, b in pairwise(ids)]
 
@@ -175,11 +189,7 @@ def _server(asked: list[dict[str, Any]], able: list[dict[str, Any]] = ABLE):
             word = {"kind": "bbox", "class_id": "", "confidence": 0.9}
             place = {"x": 10, "y": 20, "w": 30, "h": 12, "page": prompt["page"]}
             return 200, {"labels": [word | {"data": place, "attributes": {"text": "swallow"}}]}
-        read = [
-            _block("0", "", 0.6, text=f"{b['holds']} read") | {"id": b["id"]}
-            for b in prompt["blocks"]
-        ]
-        return 200, {"labels": read}
+        return 200, {"labels": [_read(block) for block in prompt["blocks"]]}
 
     return serve(answer)
 
@@ -192,7 +202,10 @@ async def _connect(world: World, owner: Person, url: str) -> str:
 
 
 async def test_a_run_takes_pages_apart_and_reads_what_has_no_text(world: World, project):
-    """Given a model that finds and reads blocks, a run saves them with text, order and captions."""
+    """Given a model that finds and reads blocks, a run saves them with text, order and captions.
+
+    The class for tables takes labels with rows and columns, so it gets those and not a text.
+    """
     owner, made, _ = project
     asked: list[dict[str, Any]] = []
     async with _server(asked) as url:
@@ -212,15 +225,18 @@ async def test_a_run_takes_pages_apart_and_reads_what_has_no_text(world: World, 
     assert holds == ["table", "text"]
     async with session() as db:
         rows = list(await db.scalars(select(Annotation).where(Annotation.project_id == made.id)))
-    boxes = {x.id: x for x in rows if x.kind == "bbox"}
+    boxes = {x.id: x for x in rows if x.kind != "relation"}
     said = {x.class_id: (x.attributes.get("text"), x.confidence) for x in boxes.values()}
     assert said == {
         "title": ("On birds", 0.9),
         "caption": ("Table 1", 0.9),
-        "table": ("table read", 0.6),  # as sure as what is written in it
+        "table": (None, 0.6),  # as sure as what is written in it
         "list_item": ("1. Swallows", 0.9),
         "text": ("text read", 0.6),
     }
+    [table] = [x for x in boxes.values() if x.kind == "table"]
+    assert [cell["text"] for cell in table.data["cells"]] == ["Bird", "Seen"]
+    assert (table.data["column_lines"], table.data["w"]) == ([90.5], 200)
     links = [
         (x.class_id, boxes[_id(x, "source")].class_id, boxes[_id(x, "target")].class_id)
         for x in rows
@@ -240,7 +256,7 @@ def _id(link: Annotation, end: str) -> uuid.UUID:
 
 
 async def test_in_the_editor_blocks_come_first_and_their_text_when_asked(world: World, project):
-    """Given an open task, layout answers without reading, and read returns the boxes with text."""
+    """Given an open task, layout answers without reading, and read returns what is in the boxes."""
     owner, made, _ = project
     asked: list[dict[str, Any]] = []
     async with _server(asked) as url:
@@ -252,10 +268,44 @@ async def test_in_the_editor_blocks_come_first_and_their_text_when_asked(world: 
         assert [a["task"] for a in asked] == ["layout"]
         [table] = [x for x in found["annotations"] if x["class_id"] == "table"]
         place = {side: table["data"][side] for side in ("page", "x", "y", "w", "h")}
-        box = {"id": table["id"], "class_id": "table"} | place
-        read = await owner.post(f"/tasks/{task}/predict", body | {"task": "read", "boxes": [box]})
-    [label] = read["annotations"]
-    assert (label["id"], label["attributes"]["text"]) == (table["id"], "table read")
+        assert (table["kind"], len(table["data"]["cells"])) == ("table", 1)  # until it is read
+        box = {"id": table["id"], "class_id": "table", "kind": "table"} | place
+        other = {"id": str(uuid.uuid4()), "class_id": "text"} | place
+        read = await owner.post(
+            f"/tasks/{task}/predict", body | {"task": "read", "boxes": [box, other]}
+        )
+    [label, text] = read["annotations"]
+    assert (label["id"], _texts(label)) == (table["id"], ["Bird", "Seen"])
+    assert (text["id"], text["attributes"]) == (other["id"], {"text": "text read"})
+
+
+async def test_a_class_with_boxes_gets_the_text_of_a_table():
+    """Given a class for tables that takes boxes with a text, as before, its text is filled in."""
+    fields = [{"id": "text", "name": "Text", "type": "text"}]
+    box = {"id": "table", "name": "Table", "color": "#009E73", "kinds": ["bbox"]}
+    schema = LabelSchema.model_validate({"classes": [box | {"attributes": fields}]})
+    checker = SchemaChecker(schema)
+    blocks = reading.classes_for(schema, HINTS, {})
+    labels, _ = reading.as_labels(
+        checker, blocks, PredictResponse.model_validate(PAGE), {"table": 0.4}
+    )
+
+    async def ask(some):
+        found = [_read(block.model_dump()) for block in some]
+        return PredictResponse.model_validate({"labels": found})
+
+    await reading.read_texts(checker, blocks, labels, {"table": 0.4}, ask)
+    [table] = labels
+    assert (table.kind, table.attributes) == ("bbox", {"text": "table read"})
+
+
+def test_a_project_about_something_else_still_gets_its_tables():
+    """Given an invoice with line items, tables become those, and no other block is asked for."""
+    invoice = yaml.safe_load((TEMPLATES / "invoice-fields.yaml").read_text())["label_schema"]
+    schema = LabelSchema.model_validate(invoice)
+    assert reading.wanted(schema, HINTS, {}) == {"table": "line_items"}
+    layout = reading.wanted(LabelSchema.model_validate(LAYOUT), HINTS, {})
+    assert (layout["table"], layout["text"]) == ("table", "text")
 
 
 async def test_words_of_a_scan_are_found_once_and_kept(world: World, project):

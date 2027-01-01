@@ -1196,7 +1196,8 @@ class Fitter:
         """Return a shape as another kind, when the class is not labeled with its own."""
         size = (target.height, target.width) if target.height and target.width else None
         areas = (Kind.BBOX, Kind.POLYGON, Kind.MASK, Kind.TABLE)
-        wanted = next((k for k in (Kind.POLYGON, Kind.MASK, Kind.BBOX) if k in owner.kinds), None)
+        able = (Kind.POLYGON, Kind.MASK, Kind.BBOX, Kind.TABLE)
+        wanted = next((k for k in able if k in owner.kinds), None)
         if wanted == Kind.MASK and size is None:
             wanted = Kind.BBOX if Kind.BBOX in owner.kinds else None
         if kind not in areas or wanted is None:
@@ -1211,7 +1212,9 @@ class Fitter:
                 assert size is not None
                 return geometry.to_mask(kind, shape, size)
             x0, y0, x1, y1 = geometry.bounds_of(kind, shape)
-            return {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
+            box = {"x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0}
+            # Nothing says where its rows are, so it is one cell until somebody divides it.
+            return box | ({"cells": [{"row": 0, "column": 0}]} if wanted == Kind.TABLE else {})
 
         message = f"Turned {{n {NOUNS[kind]}}} into {NOUNS[wanted]}, which the class needs"
         self._problems.note(message, target.key)

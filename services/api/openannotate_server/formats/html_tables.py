@@ -76,7 +76,7 @@ class _Writer:
             parts.append(self._as_html(table))
             self._archive.write(f"{folder}csv/{record.name}-{n}.csv", _as_csv(table.data))
             row = {"item": record.item.key, "table": str(table.id)}
-            row |= {"class": self._names[table.class_id], **_as_json(table.data)}
+            row |= {"class": self._names[table.class_id], **with_places(table.data)}
             if record.canary:
                 row["canary"] = record.canary
             write_line(
@@ -129,7 +129,7 @@ def _as_csv(data: dict[str, Any]) -> bytes:
     return b"".join(map(csv_row, grid))
 
 
-def _as_json(data: dict[str, Any]) -> dict[str, Any]:
+def with_places(data: dict[str, Any]) -> dict[str, Any]:
     """Return a table with the place of each cell on the page or picture."""
     x, y = data["x"], data["y"]
     cells = []

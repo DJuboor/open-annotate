@@ -1,8 +1,9 @@
 id: document-layout
 name: Document layout
 description: >-
-  Every block of a page with its role, in the 11 classes of DocLayNet, its text, the reading order
-  and links from captions to what they describe. The document comes out as Markdown.
+  Every block of a page with its role, in the 11 classes of DocLayNet, its text, tables with
+  their rows and columns, the reading order and links from captions to what they describe. The
+  document comes out as Markdown.
 modality: document
 label_schema:
   classes:
@@ -26,12 +27,9 @@ label_schema:
     - id: table
       name: Table
       color: "#009E73"
-      kinds: [bbox]
-      snaps: false
+      kinds: [table]
       description: The whole table without its caption.
       attributes:
-        - {id: text, name: Text, type: text}
-        - {id: has_header, name: Has a header row, type: boolean}
         - {id: borderless, name: Has no lines between cells, type: boolean}
     - {id: picture, name: Picture or chart, color: "#CC79A7", kinds: [bbox], snaps: false, description: "Photos, charts and diagrams, with the text inside them. Group the parts of one figure."}
     - {id: caption, name: Caption, color: "#F0E442", kinds: [bbox], description: Text that describes a table or picture. Each belongs to exactly one of them., attributes: [{id: text, name: Text, type: text}]}

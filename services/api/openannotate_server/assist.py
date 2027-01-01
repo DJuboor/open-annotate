@@ -990,7 +990,8 @@ def plan_run(
     waiting = list(schema.classes)
     if _plan_blocks(plan, project, able):
         waiting = [c for c in waiting if c not in plan.classes]
-        able = [c for c in able if c.task != "ocr"]  # it finds lines, and blocks are made of them
+        if "text" in plan.blocks:  # OCR finds lines, and blocks are made of them
+            able = [c for c in able if c.task != "ocr"]
     for c in able:
         if c.task == "classify":
             plan.questions = _answerable(model, schema.questions)
@@ -1027,8 +1028,8 @@ def _plan_blocks(plan: Plan, project: Project, able: Sequence[Capability]) -> bo
     if layout is None:
         return False
     kept = project.workflow.get("blocks") or {}
-    blocks = reading.classes_for(plan.checker.schema, layout.classes, kept)
-    if not reading.is_about_pages(blocks, kept):
+    blocks = reading.wanted(plan.checker.schema, layout.classes, kept)
+    if not blocks:
         return False
     plan.blocks = blocks
     plan.classes = [c for c in plan.checker.schema.classes if c.id in blocks.values()]
@@ -1330,7 +1331,7 @@ async def read_boxes(
         ModelError: If it gave no usable answer.
     """
     await _read_texts(http, plan, await item_ref(item, connection, plan.model.url), boxes)
-    return fit(plan.checker, [x for x in boxes if x.attributes], [])
+    return fit(plan.checker, [x for x in boxes if x.attributes or x.data.get("cells")], [])
 
 
 async def _read_texts(

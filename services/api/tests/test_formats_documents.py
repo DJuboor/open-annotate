@@ -24,13 +24,37 @@ def link(kind: str, source: Any, target: Any) -> Any:
     return label("relation", kind, source=str(source.id), target=str(target.id))
 
 
+def grid(*rows: list[str | None], heads: int = 1, page: int = 0, y: float = 0) -> Any:
+    """A table with rows of 10 and columns of 20 points. None goes on with the cell at the left."""
+    cells: list[dict[str, Any]] = []
+    for row, texts in enumerate(rows):
+        for column, text in enumerate(texts):
+            if text is None:
+                cells[-1]["column_span"] = cells[-1].get("column_span", 1) + 1
+            else:
+                about = {"header": "column"} if row < heads else {}
+                cells.append({"row": row, "column": column, "text": text} | about)
+    size = {"x": 10, "y": y, "w": 20 * len(rows[0]), "h": 10 * len(rows), "page": page}
+    lines = {
+        "row_lines": [10 * n for n in range(1, len(rows))],
+        "column_lines": [20 * n for n in range(1, len(rows[0]))],
+    }
+    return label("table", "table", **size, **lines, cells=cells)
+
+
 def chain(*blocks: Any) -> list[Any]:
     return [link("read_next", a, b) for a, b in pairwise(blocks)]
 
 
-TABLE = (
-    "<table><tr><th>Bird</th><th>Seen|heard</th></tr><tr><td>Swallow</td><td>7</td></tr></table>"
-)
+# As before tables had rows and columns of their own: a box with HTML in its text field.
+WITH_TEXT = LAYOUT | {
+    "classes": [
+        c | ({"kinds": ["bbox"], "attributes": [{"id": "text", "name": "Text", "type": "text"}]})
+        if c["id"] == "table"
+        else c
+        for c in LAYOUT["classes"]
+    ]
+}
 
 
 def paper() -> list[Any]:
@@ -42,7 +66,7 @@ def paper() -> list[Any]:
     heading = block("section_header", "Counting", 1, 60, level="2")
     items = [block("list_item", f"{n}. by ear", 1, 60 + 20 * n) for n in (1, 2)]
     caption = block("caption", "Table 1", 1, 200)
-    table = block("table", TABLE, 1, 220)
+    table = grid(["Bird", "Seen|heard"], ["Swallow", "7"], page=1, y=220)
     formula = block("formula", r"x = \frac{a}{b}", 1, 300)
     picture = block("picture", None, 1, 400)
     note = block("footnote", "5 * 5_000 costs $5 and $6", 0, 500)
@@ -107,10 +131,48 @@ def test_a_document_as_html():
 def test_cells_over_several_columns_stay_html():
     """Given a table that Markdown has no signs for, it is written as HTML, without its styles."""
     wide = '<table style="x"><tr><td colspan="2">Birds</td></tr><tr><td>1</td><td>2</td></tr>'
-    found = write("document_markdown", LAYOUT, record("document", block("table", wide)))
+    found = write("document_markdown", WITH_TEXT, record("document", block("table", wide)))
     assert found.text("one.md") == (
         '<table>\n<tr><td colspan="2">Birds</td></tr>\n<tr><td>1</td><td>2</td></tr>\n</table>\n'
     )
+
+
+def test_a_table_as_text_still_comes_out():
+    """Given a project where tables are boxes with HTML as their text, Markdown has the table."""
+    said = "<table><tr><th>Bird</th><th>Seen</th></tr><tr><td>Swallow</td><td>7</td></tr></table>"
+    found = write("document_markdown", WITH_TEXT, record("document", block("table", said)))
+    assert found.text("one.md") == "| Bird | Seen |\n| --- | --- |\n| Swallow | 7 |\n"
+
+
+def test_tables_keep_merged_cells_and_headers():
+    """Given a table label with a title over two columns, HTML stands for it in both formats.
+
+    A table of which nobody has said anything yet is not there, and still is in JSON.
+    """
+    table = grid(["Birds", None], ["May", "June"], ["1", "2"], heads=2)
+    table.data["cells"][-2]["header"] = "row"
+    said = record("document", table, grid([""], y=100), block("text", "After", y=50))
+    rows = (
+        '<tr><th colspan="2">Birds</th></tr>\n<tr><th>May</th><th>June</th></tr>\n'
+        '<tr><th scope="row">1</th><td>2</td></tr>\n</table>\n'
+    )
+    assert write("document_markdown", LAYOUT, said).text("one.md") == f"<table>\n{rows}\nAfter\n"
+    page = write("document_html", LAYOUT, said).text("one.html")
+    assert f'<table data-page="1">\n{rows}<p data-page="1">After</p>\n</body>' in page
+    first, _, last = json.loads(write("document_json", LAYOUT, said).text("one.json"))["blocks"]
+    assert (first["rows"], first["columns"], first["box"]) == (3, 2, [10, 0, 40, 30])
+    assert first["cells"][1]["box"] == [10, 10, 20, 10]
+    assert (last["rows"], last["columns"]) == (1, 1)
+
+
+def test_headers_of_two_rows_need_html():
+    """Given two rows of headers without merged cells, Markdown has no signs for the second."""
+    plain, two = (grid(["a", "b"], ["c", "d"], ["1", "2"], heads=n) for n in (1, 2))
+    found = [
+        write("document_markdown", LAYOUT, record("document", x)).text("one.md")
+        for x in (plain, two)
+    ]
+    assert found[0].startswith("| a | b |") and found[1].startswith("<table>")
 
 
 def test_every_block_as_json():

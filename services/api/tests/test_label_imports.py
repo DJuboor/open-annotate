@@ -866,6 +866,22 @@ async def test_masks_find_their_pictures_and_the_shapes_of_classes(world: World)
     assert sorted(dog["data"]["rings"][0]) == [[320, 0], [320, 480], [480, 0], [480, 480]]
 
 
+async def test_boxes_of_tables_become_tables(world: World):
+    """Given boxes around tables for a class with rows and columns, each is a table of one cell."""
+    table = {"id": "table", "name": "Table", "color": "#2563EB", "kinds": ["table"]}
+    owner = await world.person("owner")
+    project = await world.project(owner, images=1, schema={"classes": [table]})
+    await rename(project, ("page.png", "https://example.com/1.png"))
+    boxes = b"image,class,x,y,w,h\npage.png,Table,10,20,300,40\n"
+    done = await bring_in(world, owner, project, boxes, "b.csv", format="auto", use_as="final")
+    told = "Turned 1 box into tables, which the class needs, for example page.png"
+    assert told in done["result"]["problems"]
+    [label] = (await labels_by_key(world, owner, project))["page.png"]
+    size = {"x": 10, "y": 20, "w": 300, "h": 40}
+    assert label["kind"] == "table" and label["data"].items() >= size.items()
+    assert [(c["row"], c["column"]) for c in label["data"]["cells"]] == [(0, 0)]
+
+
 async def test_our_image_folder_for_hugging_face_comes_back(world: World):
     """Given its ZIP as people download it, boxes and answers go to the same images."""
     owner = await world.person("owner")
