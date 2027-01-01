@@ -532,7 +532,6 @@ function Run({ origin, here, isBusy }: { origin: string; here: ProjectModels; is
           <Check found={data} goal={goal} isBusy={isBusy} />
         </div>
       )}
-      <Judge found={data} />
       {marks ? (
         <Objects {...shared} />
       ) : data.points.length ? (
@@ -540,6 +539,7 @@ function Run({ origin, here, isBusy }: { origin: string; here: ProjectModels; is
       ) : (
         <Unknown {...shared} />
       )}
+      <Judge found={data} />
       {!marks && <Differences found={data} />}
       {runOf(origin).name !== OWN && <ForPeople />}
       <FromCode modelId={model?.id} origin={origin} />

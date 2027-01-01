@@ -3,7 +3,7 @@ import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
-import { count, percent, plural } from "@/lib/format";
+import { count, plural } from "@/lib/format";
 import { whenSame } from "@/lib/labels";
 import { useProject } from "@/shell/project";
 import { Section } from "@/ui";
@@ -24,7 +24,7 @@ export function Judge({ found }: { found: FirstPass }) {
   const same = whenSame(project.label_schema);
   const isAlone = workflowOf(project).labels_per_item < 2 && !questions.some((q) => q.several);
   return (
-    <Section title="Can this model judge for you?" className="mb-14">
+    <Section title="Can this model judge for you?">
       <div className="max-w-[76ch] space-y-1 text-pretty text-body text-ink-2">
         <p>
           {questions.some((q) => q.model) &&
@@ -65,7 +65,12 @@ function Asked({ q, isAlone }: { q: Judged; isAlone: boolean }) {
     .toSorted((a, b) => Math.max(b.corrected, b.says) - Math.max(a.corrected, a.says))
     .slice(0, MOST_RATES);
   return (
-    <article className="grid gap-x-14 gap-y-5 py-7 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <article
+      className={cn(
+        "grid gap-x-14 gap-y-5 py-7",
+        (q.orders || verdict) && "xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]",
+      )}
+    >
       <div className="space-y-3 text-pretty text-body text-ink-2">
         <h3 className="font-[620] text-heading text-ink">{q.name}</h3>
         {q.orders && (
@@ -123,15 +128,9 @@ function Scale() {
   return (
     <div className={GRID} aria-hidden>
       <div className="num relative h-5 text-caption text-ink-3 max-sm:col-span-2 sm:col-start-2">
-        {TICKS.map((t) => (
-          <span
-            key={t}
-            className={cn("absolute", t === 1 ? "right-0" : t > 0 && "-translate-x-1/2")}
-            style={t === 1 ? undefined : { left: at(t) }}
-          >
-            {percent(t)}
-          </span>
-        ))}
+        <span className="absolute left-0">0%</span>
+        <span className="-translate-x-1/2 absolute left-1/2">50%</span>
+        <span className="absolute right-0">100%</span>
       </div>
     </div>
   );
