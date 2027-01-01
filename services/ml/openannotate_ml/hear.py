@@ -63,12 +63,13 @@ class Listener:
         words = self._runtime.compute(lambda: self._read(names))
         sure = []
         size, margin = self._window * self._frame, self._margin * self._frame
-        for window, is_first, is_last in windows(sound, size, size - 2 * margin):
+        for window, begin, is_last in windows(sound, size, size - 2 * margin):
             padded = np.pad(window, (0, -len(window) % self._frame))
             heard = self._runtime.compute(lambda padded=padded: self._hear(padded, words))
-            sure.append(heard[0 if is_first else self._margin : None if is_last else -self._margin])
+            sure.append(heard[self._margin if begin else 0 : None if is_last else -self._margin])
+            length = (begin + len(window)) * 1000 // self.rate
         if sure:
-            yield from stretches(np.concatenate(sure), 40, least)
+            yield from stretches(np.concatenate(sure), 40, least, length)
 
     def _read(self, names: Sequence[str]) -> torch.Tensor:
         tokens = self._tokenizer(
@@ -129,14 +130,15 @@ class AnimalListener:
             sure.append(np.stack([said[:, own].max(axis=1) for own in places], axis=1))
             waiting.clear()
 
-        for window, _, _ in windows(sound, self._window, self.rate):
+        for window, begin, _ in windows(sound, self._window, self.rate):
             waiting.append(np.pad(window, (0, self._window - len(window))))
+            length = (begin + len(window)) * 1000 // self.rate
             if len(waiting) == _AT_ONCE:
                 hear()
         if waiting:
             hear()
         if sure:
-            yield from stretches(_each_second(np.concatenate(sure)), 1000, least)
+            yield from stretches(_each_second(np.concatenate(sure)), 1000, least, length)
 
 
 def _each_second(sure: NDArray) -> NDArray:
@@ -149,28 +151,30 @@ def _plain(name: str) -> str:
     return " ".join(name.replace("\u2019", "'").casefold().split())
 
 
-def windows(sound: Iterator[NDArray], size: int, step: int) -> Iterator[tuple[NDArray, bool, bool]]:
-    """Yield pieces of this size, each a step after the last, and whether it is first and last."""
-    buffer, is_first = np.empty(0, np.float32), True
+def windows(sound: Iterator[NDArray], size: int, step: int) -> Iterator[tuple[NDArray, int, bool]]:
+    """Yield pieces of this size, each a step after the last, where it begins and if it is last."""
+    buffer, begin = np.empty(0, np.float32), 0
     while True:
         while len(buffer) <= size and (piece := next(sound, None)) is not None:
             buffer = np.concatenate([buffer, piece])
         is_last = len(buffer) <= size
         if len(buffer):
-            yield buffer[:size], is_first, is_last
+            yield buffer[:size], begin, is_last
         if is_last:
             return
-        buffer, is_first = buffer[step:], False
+        buffer, begin = buffer[step:], begin + step
 
 
-def stretches(sure: NDArray, step_ms: int, least: float) -> Iterator[Heard]:
+def stretches(sure: NDArray, step_ms: int, least: float, length_ms: int) -> Iterator[Heard]:
     """Yield where each name is sure enough without a pause, and how sure it is at the surest.
 
     Args:
         sure: How sure each step in time is of each name.
         step_ms: How long a step is.
         least: How sure it has to be.
+        length_ms: How long the recording is. The last step can go on after its end.
     """
+    sure = sure[: -(-length_ms // step_ms)]
     for name, line in enumerate(sure.T):
         loud = np.flatnonzero(line >= max(least, _LEAST))
         if not len(loud):
@@ -178,4 +182,5 @@ def stretches(sure: NDArray, step_ms: int, least: float) -> Iterator[Heard]:
         breaks = np.flatnonzero((np.diff(loud) - 1) * step_ms >= max(_PAUSE_MS, step_ms)) + 1
         for part in np.split(loud, breaks):
             first, last = int(part[0]), int(part[-1]) + 1
-            yield Heard(name, first * step_ms, last * step_ms, float(line[first:last].max()))
+            end = min(last * step_ms, length_ms)
+            yield Heard(name, first * step_ms, end, float(line[first:last].max()))

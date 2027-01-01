@@ -74,5 +74,12 @@ def test_a_short_pause_does_not_end_a_sound():
     """Given 40 ms steps, a pause of 160 ms is part of a sound, and one of 200 ms ends it."""
     sure = np.zeros((40, 1))
     sure[[2, 3, 8, 9, 15, 16]] = 0.9
-    found = [(one.start_ms, one.end_ms) for one in stretches(sure, 40, 0.5)]
+    found = [(one.start_ms, one.end_ms) for one in stretches(sure, 40, 0.5, 1600)]
     assert found == [(80, 400), (600, 680)]
+
+
+@pytest.mark.parametrize("length", [2400, 2000, 1900])
+def test_a_sound_ends_with_its_recording(length):
+    """Given a sound in each of three seconds, it ends where a shorter recording does."""
+    [one] = stretches(np.full((3, 1), 0.9), 1000, 0.5, length)
+    assert (one.start_ms, one.end_ms) == (0, length)
