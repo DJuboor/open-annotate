@@ -102,22 +102,34 @@ class Files:
             transport=transport, timeout=httpx.Timeout(60, connect=10), follow_redirects=True
         )
         self._folder = tempfile.TemporaryDirectory(prefix="openannotate-ml-")
-        self._lock = threading.Lock()
+        self._lock = threading.Condition()
+        self._arriving: set[Path] = set()
 
     def path(self, item: ItemRef) -> Path:
-        """Return where the file of an item is on this disk, downloading it when it is not."""
+        """Return where the file of an item is on this disk, downloading it when it is not.
+
+        A run asks about many frames of a video at once. The first request downloads it, and the
+        others wait.
+        """
         path = Path(self._folder.name) / hashlib.sha256(item.id.encode()).hexdigest()
         with self._lock:
+            while path in self._arriving:
+                self._lock.wait()
             if path.exists():
                 path.touch()  # the least recently used files go first
                 return path
-        with tempfile.NamedTemporaryFile(dir=self._folder.name, delete=False) as part:
-            try:
-                self._download(_link(item), part)
-                Path(part.name).replace(path)
-            finally:
-                Path(part.name).unlink(missing_ok=True)
-        self._make_room(path)
+            self._arriving.add(path)
+        part = path.with_suffix(".part")
+        try:
+            with part.open("wb") as file:
+                self._download(_link(item), file)
+            part.replace(path)
+            self._make_room(path)
+        finally:
+            part.unlink(missing_ok=True)
+            with self._lock:
+                self._arriving.remove(path)
+                self._lock.notify_all()
         return path
 
     def image(self, item: ItemRef) -> Image.Image:
@@ -164,7 +176,8 @@ class Files:
 
     def _make_room(self, keep: Path) -> None:
         with self._lock:
-            files = sorted(Path(self._folder.name).iterdir(), key=lambda f: f.stat().st_mtime)
+            whole = [f for f in Path(self._folder.name).iterdir() if not f.suffix]
+            files = sorted(whole, key=lambda f: f.stat().st_mtime)
             total = sum(f.stat().st_size for f in files)
             for file in files:
                 if total <= CACHE_BYTES:

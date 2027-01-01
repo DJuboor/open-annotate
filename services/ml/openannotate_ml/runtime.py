@@ -176,7 +176,7 @@ class Runtime:
         """Return how many large pictures a model should look at in one computation.
 
         On a card of NVIDIA that is meant to pay off, and was not measured. On the GPU of an M1 Max,
-        four at once took as long as one after the other, and 2.6 GB for each of them.
+        four at once took as long as one after the other, and 2.7 GB more for each of them.
         """
         return 4 if self.device.type == "cuda" else 1
 

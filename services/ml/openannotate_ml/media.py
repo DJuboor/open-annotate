@@ -8,6 +8,7 @@ import json
 import subprocess
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO
 
@@ -49,6 +50,22 @@ def _probe(path: Path, stream: str, entries: str) -> dict:
     return json.loads(done.stdout or b"{}")
 
 
+@lru_cache(maxsize=16)
+def _timing(path: Path, _written: int) -> tuple[list[float], dict]:
+    """Return when each frame is shown, and what the file says about itself.
+
+    A run asks about many frames of one video, each by itself. Of an hour, this takes seconds.
+    """
+    found = _probe(path, "v:0", "packet=pts_time,flags:format=start_time,format_name")
+    # D marks what is decoded but never shown, such as what an editor cut from the start.
+    times = sorted(
+        float(p["pts_time"])
+        for p in found.get("packets", [])
+        if "pts_time" in p and "D" not in p["flags"]
+    )
+    return times, found.get("format", {})
+
+
 class Video:
     """Frames of a video by number, the way a browser counts and shows them.
 
@@ -58,14 +75,7 @@ class Video:
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        found = _probe(path, "v:0", "packet=pts_time,flags:format=start_time,format_name")
-        # D marks what is decoded but never shown, such as what an editor cut from the start.
-        self._times = sorted(
-            float(p["pts_time"])
-            for p in found.get("packets", [])
-            if "pts_time" in p and "D" not in p["flags"]
-        )
-        about = found.get("format", {})
+        self._times, about = _timing(path, path.stat().st_mtime_ns)
         self._start = float(about.get("start_time", 0))  # ffmpeg looks for times counted from it
         # Only these know where each frame is. In others, ffmpeg guesses and may land too late.
         self._has_index = about.get("format_name", "").startswith(("mov", "matroska"))

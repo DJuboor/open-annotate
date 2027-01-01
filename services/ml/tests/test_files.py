@@ -2,6 +2,7 @@
 
 import socket
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -101,6 +102,18 @@ def test_old_files_make_room_for_new_ones(files, monkeypatch):
     cache.path(items["c"])
     assert a.exists() and not b.exists()
     assert files.requests == ["/a", "/b", "/c"]
+
+
+def test_many_who_need_a_video_wait_for_one_download(files):
+    """Given requests for frames of two videos at the same moment, each is downloaded once."""
+    cache = Files(["127.0.0.1"])
+    items = []
+    for name in "ab":
+        (files.folder / name).write_bytes(name.encode() * 1_000_000)
+        items.append(ItemRef(id=name, modality="video", media_type="", url=files.url(name)))
+    with ThreadPoolExecutor(16) as requests:
+        sizes = list(requests.map(lambda item: cache.path(item).stat().st_size, items * 20))
+    assert sizes == [1_000_000] * 40 and sorted(files.requests) == ["/a", "/b"]
 
 
 def test_images_look_the_way_a_browser_shows_them(tmp_path):
