@@ -18,6 +18,7 @@ label_schema:
           name: Activity
           type: select
           required: true
+          per_frame: true
           options:
             - {id: moving, name: Moving}
             - {id: stopped, name: Stopped with a driver}
@@ -26,6 +27,7 @@ label_schema:
           id: visibility
           name: Share that is visible
           type: select
+          per_frame: true
           options:
             - {id: v0-40, name: 0 to 40%}
             - {id: v40-60, name: 40 to 60%}
@@ -45,6 +47,7 @@ label_schema:
           name: Activity
           type: select
           required: true
+          per_frame: true
           options:
             - {id: moving, name: Moving}
             - {id: standing, name: Standing}
@@ -56,7 +59,7 @@ label_schema:
       kinds: [cuboid]
       description: Include the rider in the box.
       attributes: &cycle
-        - {id: with_rider, name: Somebody is riding it, type: boolean, required: true}
+        - {id: with_rider, name: Somebody is riding it, type: boolean, required: true, per_frame: true}
         - *visibility
     - {id: bicycle, name: Bicycle, color: "#F0E442", kinds: [cuboid], description: Include the rider in the box., attributes: *cycle}
     - {id: bicycle_rack, name: Bicycle rack, color: "#882255", kinds: [cuboid], description: "One box around the rack, its empty places and all bicycles in it. Do not box those one by one.", attributes: [*visibility]}

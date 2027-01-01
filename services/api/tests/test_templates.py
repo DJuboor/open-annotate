@@ -91,7 +91,8 @@ def test_template_fits_its_modality(template: SchemaTemplate):
         assert chat or question.type not in ("ranking", "preference"), question.id
         assert question.type != "rating", "people agree more on yes or no than on a scale"
     for attribute in (a for c in schema.classes for a in c.attributes):
-        assert template.modality is Modality.VIDEO or not attribute.per_frame, attribute.id
+        moves = template.modality in (Modality.VIDEO, Modality.POINTCLOUD)  # drives have scans
+        assert moves or not attribute.per_frame, attribute.id
 
 
 @pytest.mark.parametrize("name", ["object-detection", "instance-segmentation"])
