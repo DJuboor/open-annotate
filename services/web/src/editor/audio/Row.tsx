@@ -19,7 +19,8 @@ import { placedIn } from "./words";
 export function Name({ className, children }: { className?: string; children: string }) {
   return (
     <span className={cn("flex min-w-0 whitespace-pre", className)}>
-      <span className="truncate">{children.slice(0, -8)}</span>
+      {/* Not "truncate", which takes the space away when the last word has eight letters. */}
+      <span className="overflow-hidden text-ellipsis">{children.slice(0, -8)}</span>
       <span>{children.slice(-8)}</span>
     </span>
   );
