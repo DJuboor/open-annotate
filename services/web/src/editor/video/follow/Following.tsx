@@ -27,10 +27,10 @@ export function FollowSwitch({ follower }: { follower: Follower }) {
   return (
     <Tooltip content="What you draw stays on its object in the frames that come" keys={KEY}>
       <span className="mr-2 flex items-center gap-2">
-        <span aria-hidden className="whitespace-nowrap text-ink-2 text-small max-xl:hidden">
+        <span aria-hidden className="@max-[60rem]:hidden whitespace-nowrap text-ink-2 text-small">
           {LABEL}
         </span>
-        <span aria-hidden className="text-ink-2 text-small xl:hidden">
+        <span aria-hidden className="@min-[60rem]:hidden @max-[31rem]:hidden text-ink-2 text-small">
           Follow
         </span>
         <Switch aria-label={LABEL} checked={isOn} onChange={(on) => follower.turn(on)} />
@@ -39,8 +39,12 @@ export function FollowSwitch({ follower }: { follower: Follower }) {
   );
 }
 
-/** How many objects are followed right now, and nothing when there are none. */
-export function Following({ follower, small }: { follower: Follower; small: boolean }) {
+/**
+ * How many objects are followed right now, and nothing when there are none.
+ *
+ * @param floats It lies on the picture, where the bar of the timeline has no room for it.
+ */
+export function Following({ follower, floats }: { follower: Follower; floats: boolean }) {
   const { objects, share, isBroken, isSubmitting } = useStore(follower.store);
   const engine = useStore(follower.engine?.store ?? NO_ENGINE);
   if (!objects) return null;
@@ -57,7 +61,7 @@ export function Following({ follower, small }: { follower: Follower; small: bool
     <div
       className={cn(
         "flex min-w-0 items-center gap-2",
-        small
+        floats
           ? "-translate-x-1/2 absolute top-3 left-1/2 z-10 max-w-[94%] rounded-lg bg-raised py-1 pr-1 pl-3.5 shadow-pop"
           : "mr-3",
       )}
@@ -87,7 +91,7 @@ export function Following({ follower, small }: { follower: Follower; small: bool
           icon={X}
           label="Stop, and keep what was followed so far"
           side="top"
-          size={small ? "sm" : "xs"}
+          size={floats ? "sm" : "xs"}
           onClick={follower.stop}
         />
       )}

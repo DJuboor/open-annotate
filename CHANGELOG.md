@@ -33,6 +33,7 @@ Versioning](https://semver.org).
   graphics card.
 - In the timeline of a video, diamonds are the keyframes of people, and a lighter stretch was
   followed. <kbd>A</kbd> follows what is selected forwards, <kbd>Shift</kbd>+<kbd>A</kbd> backwards.
+- In narrow windows, nothing in the bar below a video is cut off any more.
 - **One button finds and follows everything in a video**, and everything in a picture, with
   <kbd>Shift</kbd>+<kbd>G</kbd>. It needs no graphics card, no key and no other server, and knows 365
   everyday things, such as people, cars, boats and dogs, by the names of your classes in about 15

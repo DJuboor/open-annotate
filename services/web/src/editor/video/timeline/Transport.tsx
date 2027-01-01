@@ -1,4 +1,7 @@
-/** The bar above the timeline: playing, stepping, the frame number, speed and sound. */
+/**
+ * The bar above the timeline: playing, stepping, the frame number, speed and sound. What is said
+ * elsewhere too goes first where it is narrow: the time, then the zoom, which the wheel does too.
+ */
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
@@ -43,7 +46,7 @@ export function Transport({
   const hasMarks = useEditor((s) => markable(s.workspace.label_schema).length > 0);
   const hasSound = useEditor((s) => s.workspace.item.peaks_url != null);
   return (
-    <div className="flex h-9 shrink-0 items-center gap-0.5 border-b pr-2 pl-1.5">
+    <div className="@container flex h-9 shrink-0 items-center gap-0.5 border-b pr-2 pl-1.5">
       {hasMarks && (
         <IconButton
           icon={ArrowLeftToLine}
@@ -95,6 +98,7 @@ export function Transport({
           keys="shift+space"
           side="top"
           size="xs"
+          className="@max-[31rem]:hidden"
           variant={isLooping ? "secondary" : "ghost"}
           aria-pressed={isLooping}
           onClick={() => player.loopAround?.()}
@@ -116,27 +120,29 @@ export function Transport({
       <OpenMoment player={player} />
       <span className="flex-1" />
       {children}
-      <IconButton
-        icon={ZoomOut}
-        label="Show more of the video"
-        side="top"
-        size="xs"
-        onClick={() => view.current?.zoom(1 / 1.6)}
-      />
-      <IconButton
-        icon={ZoomIn}
-        label="Show less, up to single frames"
-        side="top"
-        size="xs"
-        onClick={() => view.current?.zoom(1.6)}
-      />
-      <IconButton
-        icon={UnfoldHorizontal}
-        label="Show the whole video"
-        side="top"
-        size="xs"
-        onClick={() => view.current?.fit()}
-      />
+      <span className="flex gap-0.5 @max-[37rem]:hidden">
+        <IconButton
+          icon={ZoomOut}
+          label="Show more of the video"
+          side="top"
+          size="xs"
+          onClick={() => view.current?.zoom(1 / 1.6)}
+        />
+        <IconButton
+          icon={ZoomIn}
+          label="Show less, up to single frames"
+          side="top"
+          size="xs"
+          onClick={() => view.current?.zoom(1.6)}
+        />
+        <IconButton
+          icon={UnfoldHorizontal}
+          label="Show the whole video"
+          side="top"
+          size="xs"
+          onClick={() => view.current?.fit()}
+        />
+      </span>
     </div>
   );
 }
@@ -168,7 +174,7 @@ export function FrameNumber({ player, brief = false }: { player: Playback; brief
   const last = String(player.count - 1);
   return (
     <span className="flex items-center gap-1.5 px-1 text-ink-2">
-      {!brief && "Frame"}
+      {!brief && <span className="@max-[46rem]:hidden">Frame</span>}
       {typing ? (
         <input
           // biome-ignore lint/a11y/noAutofocus: people just asked for it
@@ -196,11 +202,15 @@ export function FrameNumber({ player, brief = false }: { player: Playback; brief
           <span ref={number} data-frame translate="no" />
         </button>
       )}
-      <span className={cn("num whitespace-nowrap text-ink-3", brief && "hidden")}>of {last}</span>
+      <span
+        className={cn("num whitespace-nowrap text-ink-3 @max-[31rem]:hidden", brief && "hidden")}
+      >
+        of {last}
+      </span>
       <span
         ref={time}
         translate="no"
-        className={cn("num ml-2 min-w-14 text-ink-3", brief && "hidden")}
+        className={cn("num ml-2 min-w-14 text-ink-3 @max-[46rem]:hidden", brief && "hidden")}
       />
     </span>
   );

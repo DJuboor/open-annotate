@@ -3,6 +3,7 @@ import { History, ScanSearch, WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { http } from "@/api/client";
 import { markable } from "@/lib/labels";
+import { useMedia } from "@/lib/media";
 import { type MenuEntry, Spinner } from "@/ui";
 import type { BoardOptions } from "../canvas/board";
 import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
@@ -151,6 +152,8 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
 
   const hasMarks = useEditor((s) => markable(s.workspace.label_schema).length > 0);
   const small = useSmall();
+  /** The bar of the timeline has no room to say how far the following is. */
+  const isNarrow = useMedia("(max-width: 1365.98px)") || small;
   const acts = useActs(player, follower, rest);
   const show = (label: Label) => {
     const frames = player && framesOf(label, player);
@@ -255,7 +258,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
           <Scrub player={player} follower={follower} />
         ) : (
           <Timeline player={player}>
-            {follower && <Following follower={follower} small={false} />}
+            {follower && !isNarrow && <Following follower={follower} floats={false} />}
             {follower && <FollowSwitch follower={follower} />}
           </Timeline>
         ))
@@ -264,7 +267,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
       {view}
       {board && !isFinding && <FloatingBar board={board} acts={acts} onRight={onRight} />}
       {!small && card}
-      {follower && small && !isFinding && <Following follower={follower} small />}
+      {follower && isNarrow && !isFinding && <Following follower={follower} floats />}
       {follower && <FollowKey follower={follower} />}
       {player && <StretchBar player={player} />}
       {player && <Loading player={player} />}
