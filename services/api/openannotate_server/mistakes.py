@@ -46,7 +46,7 @@ class Hand:
         errors: The share of labels they get wrong.
         rng: Decides which, so a run can be repeated.
         mix_ups: What an option is easily taken for. With these, people get no other option wrong
-            by themselves. Without, they choose any other one.
+            by themselves. Without, they choose any other one. Also what a class is taken for.
     """
 
     def __init__(
@@ -113,7 +113,8 @@ class Hand:
         if offered and self._rng.random() < 3 * self._errors and not _same(offered, right):
             done.wrong[right.id] = f"The suggested {name} is not right"
             return _plain(offered)
-        is_clear = self._mix_ups and made.data.get("value") not in self._mix_ups
+        is_answer = right.kind == Kind.ANSWER
+        is_clear = is_answer and self._mix_ups and made.data["value"] not in self._mix_ups
         if self._rng.random() >= self._errors or is_clear:
             _nudge(made, self._rng, 1 + 8 * self._errors)
             return made
@@ -143,6 +144,8 @@ class Hand:
 
     def _other_class(self, label: AnnotationIn) -> Any:
         """Return a class this could be mistaken for: marked the same way, with these details."""
+        if likely := self._mix_ups.get(label.class_id):
+            return self._checker.classes[likely]
         fits = [
             c
             for c in self._checker.classes.values()
