@@ -2,7 +2,16 @@
 import type { Schemas } from "@/api/client";
 import { MemoryTask } from "@/editor/memory";
 import type { Label, Stage } from "@/editor/types";
-import { changedIn, decide, isDecided, lookAt, opened, undo, whoIsHere } from "./decided";
+import {
+  changedIn,
+  decide,
+  isDecided,
+  lookAt,
+  opened,
+  undo,
+  whoIsHere,
+  withLanes,
+} from "./decided";
 import { answerTo, projectOf, recorded } from "./recording";
 import { on, Refused } from "./server";
 
@@ -24,7 +33,7 @@ async function take(id: string, stage: Stage = "annotate"): Promise<MemoryTask> 
   const now = await open(id);
   if (now.start.work?.stage === stage && !now.submitted) return now;
   const prepared = (await recorded(`tasks-${id.at(-1)}`))[`claim ${id}`] as Workspace | undefined;
-  const start = isDecided(id) || !prepared ? await lookAt(id) : prepared;
+  const start = isDecided(id) || !prepared ? await lookAt(id) : await withLanes(prepared);
   const { comments } = now.start;
   const work = {
     ...{ state: "active" as const, version: 0, active_ms: 0, seen: null, based_on: null },

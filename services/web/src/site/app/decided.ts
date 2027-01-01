@@ -60,10 +60,23 @@ export async function whoIsHere(): Promise<Schemas["UserRef"]> {
 export const schemaOf = async (project: string): Promise<Schemas["LabelSchema"]> =>
   ((await answerTo(`/projects/${project}`)) as Schemas["ProjectDetail"]).label_schema;
 
+/** A task with the channels that somebody has chosen for its project since it was recorded. */
+export async function withLanes(task: Workspace): Promise<Workspace> {
+  const { lanes } = await schemaOf(task.project.id);
+  return { ...task, label_schema: { ...task.label_schema, lanes } };
+}
+
+on("put", "/projects/{project_id}/lanes", async ({ ids: [id], body: { lanes } }) => {
+  const project = (await answerTo(`/projects/${id}`)) as Schemas["ProjectDetail"];
+  project.label_schema.lanes = lanes;
+  return project;
+});
+
 /** A task as anybody finds it now. */
 export async function lookAt(task: string): Promise<Workspace> {
-  const look = (await answerTo(`/tasks/${task}`)) as Workspace | undefined;
-  if (!look) throw new Refused(404, "not_found", "This task does not exist");
+  const known = (await answerTo(`/tasks/${task}`)) as Workspace | undefined;
+  if (!known) throw new Refused(404, "not_found", "This task does not exist");
+  const look = await withLanes(known);
   const now = decided.get(task);
   if (!now) return look;
   const isBack = now.state === "todo";
