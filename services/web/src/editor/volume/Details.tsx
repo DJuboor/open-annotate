@@ -5,8 +5,9 @@ import { createStore } from "zustand/vanilla";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton, Menu, type MenuEntry, Tooltip } from "@/ui";
+import { type Form, toMask } from "../canvas/convert";
 import { useClasses, useEditor, useSession } from "../context";
-import { isTrack, type Label, type Payloads } from "../types";
+import { isTrack, type Keyframe, type Label, type Payloads } from "../types";
 import { usePlayer } from "../video/context";
 import type { Playback } from "../video/player";
 import { shapeAt } from "../video/tracks";
@@ -70,8 +71,8 @@ export function Details({
           {first === last ? `Slice ${first}` : `Slices ${first} to ${last}`}
           {isFilled(label.data) && first !== last && `, drawn on ${drawn} of ${slices.size}`}
         </p>
-        {shape && "counts" in shape && (
-          <Uptake mask={shape} n={frame} viewer={viewer} beside={beside} />
+        {shape && (
+          <Uptake kind={label.kind} shape={shape} n={frame} viewer={viewer} beside={beside} />
         )}
         {here && <p className="text-ink-2">{here}</p>}
       </div>
@@ -82,18 +83,25 @@ export function Details({
 
 /** How much of a tracer is in an area on this slice, from every PET of the patient that is open. */
 function Uptake({
-  mask,
+  kind,
+  shape,
   n,
   viewer,
   beside,
 }: {
-  mask: Payloads["mask"];
+  kind: Label["kind"];
+  shape: Keyframe["shape"];
   n: number;
   viewer: Viewer;
   beside: Beside | null;
 }) {
   const others = useStore((beside ?? NONE).store, (s) => s.series);
   const open = [viewer, ...others.slice(1).flatMap((s) => s.viewer ?? [])];
+  if (!open.some((pet) => pet.header.suv)) return null;
+  const { width, height } = viewer.header;
+  const isArea = kind === "mask" || kind === "polygon" || kind === "bbox";
+  const mask = isArea && toMask({ kind, data: shape } as Form, width, height);
+  if (!mask) return null;
   return open.map((pet, i) => pet.header.suv && <Suv key={i} {...{ mask, n, pet }} />);
 }
 const NONE = { store: createStore<{ series: readonly Series[] }>()(() => ({ series: [] })) };
