@@ -21,6 +21,8 @@ _ORDER = (
     "argilla",
     "nemo",
     "activitynet",
+    "pubtables",  # which is COCO as well, or Pascal VOC
+    "html_tables",
     "coco_panoptic",
     "masks",
     "trl_preference",

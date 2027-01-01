@@ -90,7 +90,7 @@ class _Writer:
     def _rows(
         self, label: ExportLabel, n: int, frame_count: int | None
     ) -> Iterator[dict[str, Any]]:
-        if label.kind not in TRACKABLE:
+        if label.kind not in TRACKABLE | {Kind.TABLE}:
             leave_out(self._archive, label.kind)
             return
         row = {

@@ -25,6 +25,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from enum import StrEnum
+from itertools import pairwise
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
@@ -122,6 +123,7 @@ class Kind(StrEnum):
     KEYPOINTS = "keypoints"
     MASK = "mask"
     CUBOID = "cuboid"
+    TABLE = "table"
     SPAN = "span"
     SEGMENT = "segment"
     RELATION = "relation"
@@ -159,11 +161,11 @@ PLURAL = {
 # says the same.
 _SHAPES = [Kind.BBOX, Kind.POLYGON, Kind.MASK, Kind.POLYLINE, Kind.KEYPOINTS]
 KINDS_OF = {
-    Modality.IMAGE: _SHAPES,
+    Modality.IMAGE: [*_SHAPES, Kind.TABLE],
     Modality.VIDEO: [*_SHAPES, Kind.SEGMENT],
     Modality.AUDIO: [Kind.SEGMENT],
     Modality.TEXT: [Kind.SPAN],
-    Modality.DOCUMENT: [Kind.BBOX, Kind.POLYGON, Kind.POLYLINE],
+    Modality.DOCUMENT: [Kind.BBOX, Kind.POLYGON, Kind.POLYLINE, Kind.TABLE],
     Modality.CHAT: [Kind.SPAN],
     Modality.POINTCLOUD: [Kind.CUBOID],
     Modality.SERIES: [Kind.SEGMENT],
@@ -840,6 +842,72 @@ class Cuboid(Strict):
         return self
 
 
+class TableCell(Strict):
+    """A cell of a table: where it begins, how many rows and columns it covers, and what it says."""
+
+    row: int = Field(ge=0, description="Zero-based")
+    column: int = Field(ge=0, description="Zero-based")
+    row_span: int = Field(1, ge=1)
+    column_span: int = Field(1, ge=1)
+    header: Literal["column", "row"] | None = Field(
+        None,
+        description="column: it says what is below it. row: it says what is beside it, such as the "
+        "first cell of a row, or a line between two parts of a table",
+    )
+    text: str | None = None
+
+
+MOST_PLACES = 5_000  # rows times columns
+
+
+class Table(BBox):
+    """A table: its box, the lines between its rows and columns, and its cells.
+
+    Lines are distances from the top and the left edge of the box before it is turned, so a box that
+    moves takes them along. The edges of the box are not among them: two lines make three columns.
+    Lines are straight and go through the whole table. Where a cell covers more than one row or
+    column, they are not seen. Every place belongs to exactly one cell, also the empty ones.
+    """
+
+    row_lines: list[Number] = []
+    column_lines: list[Number] = []
+    cells: list[TableCell]
+
+    @model_validator(mode="after")
+    def _is_complete(self) -> Self:
+        for name, lines, size in (
+            ("rows", self.row_lines, self.h),
+            ("columns", self.column_lines, self.w),
+        ):
+            edges = [0, *lines, size]
+            if any(b <= a for a, b in pairwise(edges)):
+                raise ValueError(f"the lines between its {name} are not in order inside the box")
+        rows, columns = len(self.row_lines) + 1, len(self.column_lines) + 1
+        if rows * columns > MOST_PLACES:
+            raise ValueError(f"a table has at most {MOST_PLACES:,} cells")
+        taken: set[tuple[int, int]] = set()
+        for cell in self.cells:
+            called = f"the cell at row {cell.row + 1}, column {cell.column + 1}"
+            if cell.row + cell.row_span > rows or cell.column + cell.column_span > columns:
+                raise ValueError(f"{called} goes beyond the table of {rows} by {columns}")
+            places = {
+                (cell.row + i, cell.column + j)
+                for i in range(cell.row_span)
+                for j in range(cell.column_span)
+            }
+            if places & taken:
+                raise ValueError(f"{called} lies over another one")
+            taken |= places
+            cell.text = cell.text or None
+        if len(taken) < rows * columns:
+            row, column = next(
+                (i, j) for i in range(rows) for j in range(columns) if (i, j) not in taken
+            )
+            raise ValueError(f"no cell covers row {row + 1}, column {column + 1}")
+        self.cells.sort(key=lambda c: (c.row, c.column))
+        return self
+
+
 class Span(Strict):
     """A range of text. target names the part of a chat item the offsets refer to."""
 
@@ -960,6 +1028,7 @@ PAYLOADS: dict[Kind, type[BaseModel]] = {
     Kind.KEYPOINTS: Keypoints,
     Kind.MASK: Mask,
     Kind.CUBOID: Cuboid,
+    Kind.TABLE: Table,
     Kind.SPAN: Span,
     Kind.SEGMENT: Segment,
     Kind.RELATION: Relation,

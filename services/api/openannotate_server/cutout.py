@@ -74,6 +74,9 @@ class Cutout:
             case "bbox":
                 [[x, y]] = moved([(data["x"], data["y"])])
                 data = data | {"x": x, "y": y, "w": data["w"] * s, "h": data["h"] * s}
+            case "table":
+                [[x, y]] = moved([(data["x"], data["y"])])
+                data = geometry.scaled_table(data, s, s) | {"x": x, "y": y}
             case "polygon":
                 data = data | {"rings": [moved(ring) for ring in data["rings"]]}
             case "polyline":

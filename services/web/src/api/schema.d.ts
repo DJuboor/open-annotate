@@ -10536,7 +10536,7 @@ export interface components {
          * @description The shape of a label. Each kind has exactly one payload model below.
          * @enum {string}
          */
-        Kind: "bbox" | "polygon" | "polyline" | "keypoints" | "mask" | "cuboid" | "span" | "segment" | "relation" | "answer";
+        Kind: "bbox" | "polygon" | "polyline" | "keypoints" | "mask" | "cuboid" | "table" | "span" | "segment" | "relation" | "answer";
         /**
          * KindTaken
          * @description How many items there are of a kind, and how many of them would be taken.
@@ -12036,7 +12036,7 @@ export interface components {
         ModelMeasure: {
             /**
              * Name
-             * @description same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), voxels (Dice), identity (IDF1), same_time, moments, edges_20, edges_50, words, characters and overlap, where 1 is perfect, or the errors der, wer and cer, where 0 is
+             * @description same_50 and same_75 (F1 at that overlap), exact (F1 with the same edges), table_structure and table_text (GriTS), voxels (Dice), identity (IDF1), same_time, moments, edges_20, edges_50, words, characters and overlap, where 1 is perfect, or the errors der, wer and cer, where 0 is
              */
             name: string;
             /**
@@ -19060,6 +19060,85 @@ export interface components {
              * @default null
              */
             target?: string | null;
+        };
+        /**
+         * Table
+         * @description A table: its box, the lines between its rows and columns, and its cells.
+         *
+         *     Lines are distances from the top and the left edge of the box before it is turned, so a box that
+         *     moves takes them along. The edges of the box are not among them: two lines make three columns.
+         *     Lines are straight and go through the whole table. Where a cell covers more than one row or
+         *     column, they are not seen. Every place belongs to exactly one cell, also the empty ones.
+         */
+        Table: {
+            /**
+             * Page
+             * @description Zero-based page of a document
+             * @default null
+             */
+            page?: number | null;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /**
+             * R
+             * @default 0
+             */
+            r?: number;
+            /**
+             * Row Lines
+             * @default []
+             */
+            row_lines?: number[];
+            /**
+             * Column Lines
+             * @default []
+             */
+            column_lines?: number[];
+            /** Cells */
+            cells: components["schemas"]["TableCell"][];
+        };
+        /**
+         * TableCell
+         * @description A cell of a table: where it begins, how many rows and columns it covers, and what it says.
+         */
+        TableCell: {
+            /**
+             * Row
+             * @description Zero-based
+             */
+            row: number;
+            /**
+             * Column
+             * @description Zero-based
+             */
+            column: number;
+            /**
+             * Row Span
+             * @default 1
+             */
+            row_span?: number;
+            /**
+             * Column Span
+             * @default 1
+             */
+            column_span?: number;
+            /**
+             * Header
+             * @description column: it says what is below it. row: it says what is beside it, such as the first cell of a row, or a line between two parts of a table
+             * @default null
+             */
+            header?: ("column" | "row") | null;
+            /**
+             * Text
+             * @default null
+             */
+            text?: string | null;
         };
         /**
          * ToolCall

@@ -59,7 +59,7 @@ _STATES = {
 }
 
 
-_ITEMS, _PARTS = "Answers", "Parts"  # the two sheets
+_ITEMS, _PARTS, _TABLES = "Answers", "Parts", "Tables"  # the sheets
 _COLUMNS = [
     *("Key", "State", "Where", "What is there", "Class or question", "Value", "Reason"),
     *("Other fields", "Canary"),
@@ -72,7 +72,7 @@ class _Workbook:
 
     The first sheet has a row for each item: its answers, the texts of its labels in a column for
     each class, and what was known about it. The second has a row for each answer about a part of
-    an item, and for each label with a text.
+    an item, and for each label with a text. The third has the rows of the tables in documents.
 
     A CSV file would not do: in many countries Excel puts all of it into one column, and it turns
     ids into numbers. Which columns there are is only known at the end, so rows wait in files.
@@ -96,11 +96,15 @@ class _Workbook:
         ]
         # Nothing says which segments get a transcript, so those without one have no column.
         self._used = {c for c in self._columns if Kind.SEGMENT not in self._classes[c[0]].kinds}
-        has_words = info.schema.questions or any(map(_holds_text, self._classes.values()))
+        has_words = info.schema.questions or any(
+            _holds_text(c) or Kind.TABLE in c.kinds for c in self._classes.values()
+        )
         self._target = archive.open(WORKBOOK) if has_words else None
         self._rows = tempfile.TemporaryFile()  # noqa: SIM115  # closed in finish()
         self._parts = tempfile.TemporaryFile()  # noqa: SIM115
         self._used_in_parts: set[int] = set()
+        self._tables = tempfile.TemporaryFile()  # noqa: SIM115
+        self._table_columns = 0
         # Of the metadata, in the order they came, and whether each has only numbers. CSV files
         # do not tell numbers from text.
         self._fields: dict[str, bool] = {}
@@ -110,7 +114,7 @@ class _Workbook:
 
     def has_place_for(self, label: ExportLabel) -> bool:
         """Return whether a label says something that a cell can hold."""
-        if label.kind in _BY_THEMSELVES or label.kind is Kind.ANSWER:
+        if label.kind in _BY_THEMSELVES or label.kind in (Kind.ANSWER, Kind.TABLE):
             return True
         owner = self._classes.get(label.class_id)  # there is none for a relation
         return owner is not None and _main_field(owner) is not None
@@ -131,8 +135,11 @@ class _Workbook:
                 cells.append(_together([a.data["note"] for a in answers if a.data.get("note")]))
         texts = texts_in(record.content)
         marks = _in_reading_order(
-            x for x in record.labels if x.kind is not Kind.ANSWER and self.has_place_for(x)
+            x
+            for x in record.labels
+            if x.kind not in (Kind.ANSWER, Kind.TABLE) and self.has_place_for(x)
         )
+        self._add_tables(record)
         written: dict[tuple[str, str | None], list[str]] = defaultdict(list)
         for label in marks:
             for field, said in self._texts_of(label, texts):
@@ -194,6 +201,26 @@ class _Workbook:
             self._used_in_parts.update(n for n, cell in enumerate(row) if cell is not None)
             self._parts.write(json.dumps(row).encode() + b"\n")
 
+    def _add_tables(self, record: Record) -> None:
+        """Keep the rows of the tables of an item, each with the item and the table it is from."""
+        for table in _in_reading_order(x for x in record.labels if x.kind is Kind.TABLE):
+            data = table.data
+            columns = len(data.get("column_lines") or ()) + 1
+            self._table_columns = max(self._table_columns, columns)
+            about = [record.item.key, _where(record, table), self._names[table.class_id]]
+            rows: list[list[Any]] = [
+                [None] * columns for _ in range(len(data.get("row_lines") or ()) + 1)
+            ]
+            headers = set(range(len(rows)))
+            for cell in data["cells"]:
+                rows[cell["row"]][cell["column"]] = cell.get("text")
+                if cell.get("header") != "column":
+                    headers -= set(range(cell["row"], cell["row"] + cell.get("row_span", 1)))
+            details = "\n".join(self._other_fields(table)) or None
+            for n, row in enumerate(rows):
+                line = [*about, details, n + 1, "Yes" if n in headers else None, *row]
+                self._tables.write(json.dumps(line).encode() + b"\n")
+
     def _other_fields(self, label: ExportLabel) -> Iterator[str]:
         """Yield the attributes of a label in words, without the one that holds its text."""
         owner = self._classes[label.class_id]
@@ -223,12 +250,15 @@ class _Workbook:
                 date: book.add_format({"num_format": 14, "valign": "top"}),
                 datetime: book.add_format({"num_format": 22, "valign": "top"}),
             }
-            if self._questions or self._used or not self._used_in_parts:
+            if self._questions or self._used or not (self._used_in_parts or self._table_columns):
                 self._write_items()
             if self._used_in_parts:
                 self._write_parts()
+            if self._table_columns:
+                self._write_tables()
         self._rows.close()
         self._parts.close()
+        self._tables.close()
 
     def _write_items(self) -> None:
         columns = ["Key", *["Text"] * self._has_text, *["State"] * self._has_state]
@@ -277,6 +307,15 @@ class _Workbook:
         for sheet, at, row in self._sheets(_PARTS, columns, wide, self._parts):
             for column, n in enumerate(used):
                 self._write(sheet, at, column, row[n])
+
+    def _write_tables(self) -> None:
+        columns = ["Key", "Where", "Table", "Other fields", "Row", "Header"]
+        columns += [f"Column {n + 1}" for n in range(self._table_columns)]
+        for sheet, at, row in self._sheets(_TABLES, columns, [], self._tables):
+            for column, value in enumerate(row):
+                # Amounts are numbers, so that they can be summed up.
+                is_number = column > 5 and isinstance(value, str) and _NUMBER.fullmatch(value)
+                self._write(sheet, at, column, float(value) if is_number else value)
 
     def _sheets(
         self, title: str, columns: list[str], wide: list[int], rows: Any
@@ -623,7 +662,8 @@ register(
         "labels in a column for each class. A second sheet has a row for each answer about a part "
         "of an item, each marked text and each transcript. For programs, a folder for each "
         "question as CSV and JSON Lines, with the reason and, where several people answered, how "
-        "many gave each answer. Boxes and other shapes need a class with a field for text.",
+        "many gave each answer. Tables in documents have a sheet with their rows. Boxes and other "
+        "shapes need a class with a field for text.",
         modalities=frozenset(Modality),
         kinds=_Tables.kinds,
         writer=_Tables,
@@ -636,7 +676,9 @@ register(
             "every item: its answers to the questions about the whole item, the texts of its\n"
             "labels in a column for each class, its tags, and the columns that it came with.\n"
             "The sheet Parts has a row for every answer about a part of an item, such as a\n"
-            "message, and for every value, marked text and transcript, with its place.\n\n"
+            "message, and for every value, marked text and transcript, with its place.\n"
+            "The sheet Tables has the rows of all tables in documents, below each other. The text\n"
+            "of a merged cell is where the cell begins, and its other places are empty.\n\n"
             "For programs there is a folder for every question, with a table per split as CSV and\n"
             "as JSON Lines. Several choices are joined as a|b there, and a ranking is written as\n"
             "a > b = c.\n\n"

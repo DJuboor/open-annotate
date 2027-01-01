@@ -410,7 +410,7 @@ register(
         modalities=frozenset(
             {Modality.IMAGE, Modality.VIDEO, Modality.AUDIO, Modality.TEXT, Modality.CHAT}
         ),
-        kinds=frozenset(set(Kind) - {Kind.MASK, Kind.CUBOID}),
+        kinds=frozenset(set(Kind) - {Kind.MASK, Kind.CUBOID, Kind.TABLE}),
         reader=_read,
     )
 )

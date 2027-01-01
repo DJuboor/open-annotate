@@ -714,7 +714,7 @@ class Matcher:
 # --- Fitting labels to the schema --------------------------------------------------------
 
 
-_FLAT = (Kind.BBOX, Kind.POLYGON, Kind.POLYLINE, Kind.KEYPOINTS)
+_FLAT = (Kind.BBOX, Kind.POLYGON, Kind.POLYLINE, Kind.KEYPOINTS, Kind.TABLE)
 _ROUNDED = 0.01  # pixels
 
 
@@ -1192,12 +1192,14 @@ class Fitter:
     ) -> tuple[Kind, dict[str, Any]]:
         """Return a shape as another kind, when the class is not labeled with its own."""
         size = (target.height, target.width) if target.height and target.width else None
-        areas = (Kind.BBOX, Kind.POLYGON, Kind.MASK)
+        areas = (Kind.BBOX, Kind.POLYGON, Kind.MASK, Kind.TABLE)
         wanted = next((k for k in (Kind.POLYGON, Kind.MASK, Kind.BBOX) if k in owner.kinds), None)
         if wanted == Kind.MASK and size is None:
             wanted = Kind.BBOX if Kind.BBOX in owner.kinds else None
         if kind not in areas or wanted is None:
             raise ValueError(f"class {owner.name!r} is not labeled with {NOUNS[kind]}")
+
+        page = {"page": data["page"]} if data.get("page") is not None else {}
 
         def convert(shape: dict[str, Any]) -> dict[str, Any]:
             if wanted == Kind.POLYGON:
@@ -1211,7 +1213,7 @@ class Fitter:
         message = f"Turned {{n {NOUNS[kind]}}} into {NOUNS[wanted]}, which the class needs"
         self._problems.note(message, target.key)
         if "keyframes" not in data:
-            return wanted, convert(data)
+            return wanted, convert(data) | page
         keyframes = [k | {"shape": convert(k["shape"])} for k in data["keyframes"]]
         return wanted, data | {"keyframes": keyframes}
 
@@ -1355,6 +1357,8 @@ def _scaled(
     if kind == Kind.BBOX:
         x, y, w, h = (data[k] for k in ("x", "y", "w", "h"))
         return data | {"x": x * sx, "y": y * sy, "w": w * sx, "h": h * sy}
+    if kind == Kind.TABLE:
+        return geometry.scaled_table(data, sx, sy)
     if kind == Kind.POLYGON:
         return data | {"rings": [[(x * sx, y * sy) for x, y in ring] for ring in data["rings"]]}
     if kind == Kind.POLYLINE:

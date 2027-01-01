@@ -309,6 +309,9 @@ and ticked none has answered it, with none of them.
   reaches as far as it may be without having been seen yet.
 - `same_50`, `same_75`: F1 of objects matched at an overlap (IoU) of 0.5 and 0.75. `overlap` is the
   mean overlap of matched objects, where one without a partner counts 0.
+- `table_structure`, `table_text`: GriTS_Top and GriTS_Con of tables in documents (Smock, Pesala and
+  Abraham, 2022), where a table that only one person has counts 0. Text is compared where both
+  have some.
 - `exact`: F1 of marked text that begins and ends at the same character.
 - `voxels`: Dice of the area marked, over all slices or frames of an item together.
 - `identity`: IDF1, the share of frames in which one object is followed as one.

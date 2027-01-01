@@ -545,7 +545,7 @@ def _touched(starts: list[int], low: float, high: float) -> list[int]:
 def _moved(label: Annotation, left: int, top: int) -> dict[str, Any]:
     """Return a flat shape in the pixels of a piece."""
     data = label.data
-    if label.kind == Kind.BBOX:
+    if label.kind in (Kind.BBOX, Kind.TABLE):
         return data | {"x": data["x"] - left, "y": data["y"] - top}
     if label.kind == Kind.KEYPOINTS:
         points = {i: (x - left, y - top, *more) for i, (x, y, *more) in data["points"].items()}
@@ -570,7 +570,7 @@ def _part_of(label: Annotation, piece: _Piece, cropped: Any) -> dict[str, Any] |
         0 <= x <= width and 0 <= y <= height for x, y, *_ in data["points"].values()
     ):
         return None  # it lies around the piece
-    if label.kind == Kind.BBOX and data.get("r"):
+    if label.kind == Kind.TABLE or (label.kind == Kind.BBOX and data.get("r")):
         corners = geometry.corners(data)
         if not geometry.within(Kind.POLYGON, {"rings": [corners]}, width, height):
             return None

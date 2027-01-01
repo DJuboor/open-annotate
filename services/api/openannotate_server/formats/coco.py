@@ -78,10 +78,16 @@ def _categories(schema: LabelSchema) -> list[dict[str, Any]]:
     return found
 
 
-class _File:
+class CocoFile:
     """One JSON file. Annotations wait in a second file, because images come before them."""
 
-    def __init__(self, target: IO[bytes], info: ExportInfo, split: str | None) -> None:
+    def __init__(
+        self,
+        target: IO[bytes],
+        info: ExportInfo,
+        split: str | None,
+        categories: list[dict[str, Any]],
+    ) -> None:
         about = {
             "description": f"{info.project}: {info.name}" + (f", {split}" if split else ""),
             "version": str(info.schema_version),
@@ -91,23 +97,26 @@ class _File:
         if info.canary:
             about["canary"] = info.canary
         self._target = target
-        head = {"info": about, "licenses": [], "categories": _categories(info.schema)}
+        head = {"info": about, "licenses": [], "categories": categories}
         target.write(json.dumps(head, ensure_ascii=False)[:-1].encode() + b',\n"images": ')
         self._images, self._image_count = JsonList(target), 0
         self._waiting = tempfile.TemporaryFile()  # noqa: SIM115  # closed in finish()
         self._annotations, self._annotation_count = JsonList(self._waiting), 0
 
     def add_image(self, image: dict[str, Any]) -> None:
+        """Add a picture, which the next annotations are about."""
         self._image_count += 1
         self._images.add({"id": self._image_count, **image})
 
     def add_annotation(self, annotation: dict[str, Any]) -> None:
+        """Add what is in the last picture."""
         # Ids start at 1: the COCO evaluation takes an annotation with id 0 for a missing one.
         self._annotation_count += 1
         ids = {"id": self._annotation_count, "image_id": self._image_count}
         self._annotations.add(ids | annotation)
 
     def finish(self) -> None:
+        """Put the annotations behind the pictures."""
         self._images.finish()
         self._target.write(b',\n"annotations": ')
         self._annotations.finish()
@@ -117,7 +126,9 @@ class _File:
         self._target.write(b"}\n")
 
 
-class _Writer:
+class CocoWriter:
+    """Writes a file for each split. Another format can write other annotations to it."""
+
     def __init__(self, archive: Archive, info: ExportInfo) -> None:
         self._archive, self._info = archive, info
         self._attributes = AttributeNames(info.schema, own=(*CROWD, "occluded"))
@@ -131,11 +142,16 @@ class _Writer:
         }
         self._files = {split: self._open(split) for split in info.splits or [None]}
 
-    def _open(self, split: str | None) -> _File:
+    def categories(self) -> list[dict[str, Any]]:
+        """Return what the annotations can be."""
+        return _categories(self._info.schema)
+
+    def _open(self, split: str | None) -> CocoFile:
         name = f"annotations/instances_{split}.json" if split else "annotations/instances.json"
-        return _File(self._archive.open(name), self._info, split)
+        return CocoFile(self._archive.open(name), self._info, split, self.categories())
 
     def add(self, record: Record) -> None:
+        """Write one item."""
         file, item = self._files[record.split], record.item
         if item.modality is Modality.DOCUMENT:
             self._add_pages(file, record)
@@ -150,9 +166,9 @@ class _Writer:
                 image[_LISTS[label.class_id]] = [numbers[v] for v in label.data["value"]]
         file.add_image(image | ({"canary": record.canary} if record.canary else {}))
         others = [label for label in record.labels if label.class_id not in self._lists]
-        self._add_labels(file, item, others)
+        self.add_labels(file, item, others)
 
-    def _add_pages(self, file: _File, record: Record) -> None:
+    def _add_pages(self, file: CocoFile, record: Record) -> None:
         item = record.item
         on_page: dict[int, list[ExportLabel]] = {}
         for label in record.labels:
@@ -171,9 +187,10 @@ class _Writer:
             elif page:
                 self._archive.warn("The size of {n pages} is that of the first in their document")
             file.add_image(image | ({"canary": record.canary} if record.canary else {}))
-            self._add_labels(file, item, on_page.get(page, []))
+            self.add_labels(file, item, on_page.get(page, []))
 
-    def _add_labels(self, file: _File, item: ExportItem, labels: Sequence[ExportLabel]) -> None:
+    def add_labels(self, file: CocoFile, item: ExportItem, labels: Sequence[ExportLabel]) -> None:
+        """Write the labels of the picture that was added last."""
         for label in labels:
             shape = self._shape(label, item.width, item.height)
             if shape is None:
@@ -217,6 +234,12 @@ class _Writer:
             return self._mask(data)
         if kind == Kind.KEYPOINTS:
             return self._keypoints(label)
+        if kind == Kind.TABLE:
+            self._archive.warn(
+                "Kept only the box around {n tables}. COCO for the parts of tables has their rows, "
+                "columns and cells"
+            )
+            return _box(data)
         leave_out(self._archive, kind)
         return None
 
@@ -245,6 +268,7 @@ class _Writer:
         }
 
     def finish(self) -> None:
+        """Write the ends of the files."""
         for file in self._files.values():
             file.finish()
 
@@ -630,8 +654,8 @@ register(
         description="Boxes, polygons, masks and keypoints of images and of the pages of documents, "
         "for most training libraries.",
         modalities=frozenset({Modality.IMAGE, Modality.DOCUMENT}),
-        kinds=frozenset({Kind.BBOX, Kind.POLYGON, Kind.MASK, Kind.KEYPOINTS}),
-        writer=_Writer,
+        kinds=frozenset({Kind.BBOX, Kind.POLYGON, Kind.MASK, Kind.KEYPOINTS, Kind.TABLE}),
+        writer=CocoWriter,
         reader=_read,
         media_path=lambda r: "/".join(filter(None, ["images", r.split, r.name])),
         how_to_load=(

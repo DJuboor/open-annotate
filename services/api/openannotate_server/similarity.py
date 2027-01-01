@@ -9,6 +9,9 @@ Agreement between people and the evaluation of models are both built on these ma
     spans, segments          shared length over total length
     moments                  the same up to 150 ms apart, which is how far two marks of one beat of
                              the heart may be in the standard for testing (EC57); nothing beyond
+    tables                   the mean of how alike their rows, columns and cells are, and what
+                             these say, see table_similarity.py. 0 for tables in other places: where
+                             they share less than half of the smaller one
     cuboids                  3D IoU of upright boxes: yaw counts, roll and pitch are ignored. Where
                              the front is does not change it, see heading_between
     tracks, scans            shared area over all frames or slices, over the joined area of all of
@@ -42,6 +45,7 @@ from openannotate_server.geometry import (
     to_region,
 )
 from openannotate_server.labels import Attribute, Question
+from openannotate_server.table_similarity import compare_tables
 from openannotate_server.wording import edits, spoken, words_of
 
 Matrix = NDArray[np.float64]
@@ -54,6 +58,7 @@ FAMILIES = {
     "keypoints": "keypoints",
     "polyline": "polyline",
     "cuboid": "cuboid",
+    "table": "table",
     "span": "range",
     "segment": "range",
 }
@@ -298,6 +303,17 @@ def similarity(
     return found
 
 
+def _tables(left: Sequence[Shape], right: Sequence[Shape]) -> Matrix:
+    found = np.zeros((len(left), len(right)))
+    for i, a in enumerate(left):
+        for j, b in enumerate(right):
+            smaller = min(a.region.area, b.region.area)
+            if a.place == b.place and a.region.intersection(b.region).area * 2 >= smaller:
+                structure, text = compare_tables(a.data, b.data)
+                found[i, j] = structure if text is None else (structure + text) / 2
+    return found
+
+
 def _regions(left: Sequence[Shape], right: Sequence[Shape]) -> Matrix:
     shared, joined = _areas(left, right)
     return np.divide(shared, joined, out=np.zeros_like(shared), where=joined > 0)
@@ -526,6 +542,7 @@ _MEASURES = {
     "range": _ranges,
     "moment": _moments,
     "cuboid": _cuboids,
+    "table": _tables,
 }
 
 

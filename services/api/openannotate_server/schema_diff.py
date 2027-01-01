@@ -305,6 +305,7 @@ _KIND_WORDS = {
     Kind.KEYPOINTS: "keypoints",
     Kind.MASK: "masks",
     Kind.CUBOID: "3D boxes",
+    Kind.TABLE: "tables",
     Kind.SPAN: "text spans",
     Kind.SEGMENT: "time segments",
 }

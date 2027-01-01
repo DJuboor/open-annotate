@@ -1,0 +1,15 @@
+id: document-tables
+name: Tables in documents
+description: >-
+  Every table with its rows, columns, merged cells and headers, and what each cell says. Draw a box
+  around a table, and its lines are there to be corrected.
+modality: document
+label_schema:
+  classes:
+    - id: table
+      name: Table
+      color: "#0072B2"
+      kinds: [table]
+      description: The whole table without its caption and its notes.
+  relations:
+    - {id: goes_on, name: Goes on in, source: [table], target: [table]}

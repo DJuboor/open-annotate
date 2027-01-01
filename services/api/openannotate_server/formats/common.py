@@ -2,6 +2,7 @@
 
 import csv
 import io
+import itertools
 import json
 import math
 import re
@@ -26,6 +27,7 @@ NOUNS = {
     Kind.KEYPOINTS: "skeletons",
     Kind.MASK: "masks",
     Kind.CUBOID: "cuboids",
+    Kind.TABLE: "tables",
     Kind.SPAN: "spans",
     Kind.SEGMENT: "segments",
     Kind.RELATION: "relations",
@@ -191,9 +193,9 @@ def box_of(archive: Archive | Once, kind: Kind, data: dict[str, Any]) -> Box | N
     if kind == Kind.MASK and x1 == 0:
         archive.leave_out("Left out {n masks} without a single pixel")
         return None
-    if kind == Kind.BBOX and data.get("r"):
+    if kind in (Kind.BBOX, Kind.TABLE) and data.get("r"):
         archive.warn("Rotation was dropped from {n boxes}")
-    elif kind != Kind.BBOX:
+    if kind != Kind.BBOX:
         archive.warn(f"Kept only the box around {{n {NOUNS[kind]}}}")
     return Box(x0, y0, x1 - x0, y1 - y0)
 
@@ -213,6 +215,34 @@ def size_of(archive: Archive, record: Record) -> tuple[int, int] | None:
             "Left out the labels of {n images} whose size is not known yet", len(record.labels)
         )
     return None
+
+
+# --- Tables ------------------------------------------------------------------------------
+
+
+def with_empty_cells(cells: list[dict[str, Any]], rows: int, columns: int) -> list[dict[str, Any]]:
+    """Return the cells of a table with an empty one at each place that none of them covers."""
+    taken = {
+        (cell["row"] + i, cell["column"] + j)
+        for cell in cells
+        for i in range(cell["row_span"])
+        for j in range(cell["column_span"])
+    }
+    places = itertools.product(range(rows), range(columns))
+    return cells + [{"row": i, "column": j} for i, j in places if (i, j) not in taken]
+
+
+def cell_edges(data: dict[str, Any], cell: dict[str, Any]) -> tuple[float, float, float, float]:
+    """Return where a cell begins and ends inside the box of its table: x0, y0, x1, y1."""
+    across = [0, *data.get("column_lines", ()), data["w"]]
+    down = [0, *data.get("row_lines", ()), data["h"]]
+    row, column = cell["row"], cell["column"]
+    return (
+        across[column],
+        down[row],
+        across[column + cell.get("column_span", 1)],
+        down[row + cell.get("row_span", 1)],
+    )
 
 
 # --- Shapes ------------------------------------------------------------------------------

@@ -22,6 +22,7 @@ Data = dict[str, Any]
 Bounds = tuple[float, float, float, float]  # x0, y0, x1, y1
 Ring = list[tuple[float, float]]
 Runs = tuple[NDArray[np.int64], NDArray[np.int64]]  # where runs of pixels start and end
+_BOXES = ("bbox", "table")  # a table is a box with lines and cells in it
 
 
 # --- Run-length encoding -----------------------------------------------------------------
@@ -207,7 +208,7 @@ def area_of_rings(rings: Sequence[Ring]) -> BaseGeometry:
 
 def to_region(kind: str, data: Data) -> BaseGeometry:
     """Return a box, polygon or path as a region of the plane."""
-    if kind == "bbox":
+    if kind in _BOXES:
         if not data.get("r"):
             return shapely.box(data["x"], data["y"], data["x"] + data["w"], data["y"] + data["h"])
         return Polygon(corners(data))
@@ -222,11 +223,11 @@ def to_region(kind: str, data: Data) -> BaseGeometry:
 
 def bounds_of(kind: str, data: Data) -> Bounds:
     """Return the smallest upright box around a shape."""
-    if kind == "bbox" and not data.get("r"):
+    if kind in _BOXES and not data.get("r"):
         return data["x"], data["y"], data["x"] + data["w"], data["y"] + data["h"]
     if kind == "mask":
         return _bounds_of_mask(data)
-    if kind == "bbox":
+    if kind in _BOXES:
         points = corners(data)
     elif kind == "polygon":
         points = [p for ring in data["rings"] for p in ring]
@@ -257,9 +258,21 @@ def _bounds_of_mask(mask: Data) -> Bounds:
     return float(first_column[0]), float(top), float(last_column[-1] + 1), float(bottom)
 
 
+def scaled_table(data: Data, x: float, y: float) -> Data:
+    """Return a table with its box and its lines at another size."""
+    return data | {
+        "x": data["x"] * x,
+        "y": data["y"] * y,
+        "w": data["w"] * x,
+        "h": data["h"] * y,
+        "row_lines": [at * y for at in data.get("row_lines") or ()],
+        "column_lines": [at * x for at in data.get("column_lines") or ()],
+    }
+
+
 def area(kind: str, data: Data) -> float:
     """Return the area of a shape in square pixels."""
-    if kind == "bbox":
+    if kind in _BOXES:
         return float(data["w"] * data["h"])
     if kind == "mask":
         return float(runs_of(data["counts"])[1::2].sum())
@@ -275,7 +288,7 @@ def rasterize(kind: str, data: Data, size: tuple[int, int]) -> NDArray[np.bool_]
             return bitmap
         image = Image.fromarray(bitmap).resize((width, height), Image.Resampling.NEAREST)
         return np.asarray(image, np.bool_)
-    if kind == "bbox":
+    if kind in _BOXES:
         rings: Sequence[Ring] = [corners(data)]
     elif kind == "polygon":
         rings = data["rings"]
@@ -293,7 +306,7 @@ def to_mask(kind: str, data: Data, size: tuple[int, int]) -> Data:
     x0, y0, x1, y1 = bounds_of(kind, data)
     left, top = min(max(math.floor(x0), 0), width), min(max(math.floor(y0), 0), height)
     right, bottom = max(min(math.ceil(x1), width), left), max(min(math.ceil(y1), height), top)
-    rings = [corners(data)] if kind == "bbox" else data["rings"]
+    rings = [corners(data)] if kind in _BOXES else data["rings"]
     moved = [[(x - left, y - top) for x, y in ring] for ring in rings]
     return placed(_fill(moved, bottom - top, right - left), left, top, size)
 
@@ -391,7 +404,7 @@ def to_polygon(kind: str, data: Data, *, tolerance: float = 0) -> Data:
     """
     if kind == "polygon":
         return data
-    if kind == "bbox":
+    if kind in _BOXES:
         return {"rings": [corners(data)]}
     rings = outlines_of(data)
     if tolerance:
@@ -414,8 +427,8 @@ def parts_of(polygon: Data) -> list[list[Ring]]:
 def within(kind: str, data: Data, width: float, height: float) -> Data | None:
     """Return a shape cut at the edge of a picture, or None when it lies outside.
 
-    Points of skeletons move to the edge, and boxes that are turned stay whole, as cutting them
-    would make something else of them.
+    Points of skeletons move to the edge. Boxes that are turned and tables stay whole, as cutting
+    them would make something else of them.
     """
     x0, y0, x1, y1 = bounds_of(kind, data)
     if min(x0, y0) >= 0 and x1 <= width and y1 <= height:

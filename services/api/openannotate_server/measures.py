@@ -12,6 +12,7 @@ import numpy as np
 
 from openannotate_server.labels import Kind
 from openannotate_server.similarity import Marked, Matrix, OverTime, assign
+from openannotate_server.table_similarity import compare_tables
 from openannotate_server.wording import apart, words_of
 
 Fractions = dict[str, tuple[float, float]]
@@ -32,6 +33,8 @@ def of_objects(
     both = len(left) + len(right)
     kinds = {m.shape.kind for m in (*left, *right)}
     family = (*left, *right)[0].shape.family
+    if family == "table":
+        return _of_tables(left, right, pairs)
     found = {"overlap": (2 * sum(o for _, _, o in pairs), both)}
     if family.endswith(("region", "cuboid")):
         for percent in (50, 75):
@@ -49,6 +52,17 @@ def of_objects(
             # Of outlines that one person laid over each other, a part can be shared twice.
             found["voxels"] = (min(2 * float(over.shared.sum()), area), area)
     return found
+
+
+def _of_tables(left: Sequence[Marked], right: Sequence[Marked], pairs: Pairs) -> Fractions:
+    """Return how alike tables are. One that only one side has is not alike at all."""
+    both = len(left) + len(right)
+    found = [compare_tables(left[i].shape.data, right[j].shape.data) for i, j, _ in pairs]
+    texts = [text for _, text in found if text is not None]
+    # Tables that one side left without text say nothing about how well it reads.
+    compared = both - 2 * (len(found) - len(texts))
+    measured: Fractions = {"table_structure": (2 * sum(s for s, _ in found), both)}
+    return measured | ({"table_text": (2 * sum(texts), compared)} if texts else {})
 
 
 def _best_sum(gain: Matrix) -> float:

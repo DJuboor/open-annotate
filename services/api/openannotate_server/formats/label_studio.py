@@ -52,7 +52,7 @@ from openannotate_server.series import own_time
 Data = dict[str, Any]
 
 _MODALITIES = frozenset(set(Modality) - {Modality.POINTCLOUD, Modality.VOLUME})
-_KINDS = frozenset(set(Kind) - {Kind.CUBOID, Kind.POLYLINE})
+_KINDS = frozenset(set(Kind) - {Kind.CUBOID, Kind.POLYLINE, Kind.TABLE})
 _OBJECTS = {
     Modality.IMAGE: ("Image", "image"),
     Modality.VIDEO: ("Video", "video"),
@@ -357,7 +357,7 @@ class _LabelStudio:
             return self._span(record, label, name)
         if label.kind is Kind.SEGMENT:
             return self._segment(record, label, name)
-        if label.kind in (Kind.CUBOID, Kind.POLYLINE):
+        if label.kind in (Kind.CUBOID, Kind.POLYLINE, Kind.TABLE):
             leave_out(self._archive, label.kind)
             return []
         if item.modality is Modality.DOCUMENT:
