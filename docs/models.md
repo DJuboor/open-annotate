@@ -846,7 +846,9 @@ It comes with OpenAnnotate and has open models for pictures, video, sound and do
 | Boxes from any names of classes, also those that the built-in finder does not know, and the same followed through videos | LLMDet |
 | [Models trained on your own labels](#train-a-model-on-your-labels) | RF-DETR |
 | Speech as text, for people to correct | Whisper |
-| Text in pictures and PDF pages | PP-OCR |
+| Text in pictures and PDF pages, and the words of scans | PP-OCR |
+| [Blocks of pages and their order](labeling/documents.md#from-pages-to-text) | PP-DocLayoutV4 |
+| Tables, formulas and text in the blocks of pages, if you [switch it on](../services/ml/README.md#reading-pages) | PaddleOCR-VL |
 | Search by meaning | SigLIP 2 |
 
 If you have accepted the license of SAM 3 and have its weights, there is an

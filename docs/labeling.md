@@ -24,7 +24,7 @@ or conversation that you label stays as it was written, and all keys stay the sa
 |---|---|
 | [Images](labeling/images.md) | Boxes, outlines, masks, lines, keypoints, and things that are not in the picture |
 | [Video](labeling/video.md) | Objects that move, moments, and correcting what a tracker made |
-| [Documents](labeling/documents.md) | Fields, line items, tables and the reading order |
+| [Documents](labeling/documents.md) | Fields, line items, tables, the reading order, and pages as text |
 | [Text](labeling/text.md) | Names, passages, and which mentions are the same thing |
 | [Chats and agent runs](labeling/chats.md) | Which answer is better, conversations with models, grades, solutions step by step, runs with tools |
 | [Audio](labeling/audio.md) | Who speaks when, and what is said |

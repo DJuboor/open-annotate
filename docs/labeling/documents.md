@@ -1,5 +1,51 @@
 # Label documents
 
+A model can read the pages first: it finds the headings, paragraphs, lists, tables, formulas and
+pictures, the order in which they are read, and what is written in them. People correct it, and the
+document comes out as Markdown, HTML or JSON. Without a model, everything here is done by hand.
+
+## From pages to text
+
+1. **Start the models**: `just up --models`, or [connect a model server](../models.md). Finding
+   blocks runs on a processor, in about 2 seconds a page. Tables, formulas and the text of scans
+   need a [model that reads](../../services/ml/README.md#reading-pages), which wants a graphics card.
+2. **Make a project** from the template *Document layout*, or with classes of your own. A class gets
+   the text of its blocks if it has an attribute for text. The order needs a relation of which
+   *one comes right after the other*, and a paragraph that goes on over the page needs one that says
+   *both are the same thing*. The template has all of them.
+3. **Say what the blocks become.** The project page **Models** lists what the model finds, and which
+   of your classes each becomes. This is guessed by the names: look at it once and correct it. What
+   your project has no class for is left out.
+4. **Have the pages read.** For all documents, start a run on the project page **Models**. For the
+   page that is open, press <kbd>Shift</kbd>+<kbd>G</kbd>, or choose **Read this page**. Blocks come
+   first, and their texts a moment later. What somebody labeled already stays as it is.
+5. **Correct it.** Blocks are suggestions like all others. <kbd>Shift</kbd>+<kbd>D</kbd> shows the
+   text of the document beside the page, in the order of reading. Click a block there to go to its
+   box, and click it again to correct what it says. In a table, you type into its cells.
+6. **Export** it as Markdown, HTML or [JSON](../data.md#export).
+
+![A page of a paper with the blocks a model found, and its text beside it](../images/document-text.webp)
+
+*[Criminal networks analysis in missing data scenarios through graph distances](https://doi.org/10.1371/journal.pone.0255067), CC BY 4.0*
+
+- **Wrong order:** press <kbd>N</kbd>, then click the blocks one after the other. What has no place
+  in the order stands at the end of the text, under a heading that says so. When you remove a block,
+  the ones before and after it follow each other.
+- **Wrong box:** correct it, then choose **Read it again** beside the label.
+- **Texts one by one:** <kbd>Enter</kbd> goes through them, and begins with the one that the model
+  was least sure of.
+- **Headers, footers and page numbers** are left out of the text. To have them in Markdown and HTML,
+  tick it when you export.
+- **Pictures** are a gap with their caption.
+
+### Scans
+
+A scan is only a picture. When a model server is connected, it finds the words of new scans as soon
+as they are added, so boxes close in on them and take what they say, and searching finds the
+document. For scans that were there before, choose **Find its words** on the page.
+
+## Boxes by hand
+
 With **Box**, click a word or drag over several, and the box fits them. If the class has an
 attribute for text, it is filled in with these words. With several, it is the one with the id
 `text`, or else the first.
@@ -8,13 +54,12 @@ attribute for text, it is filled in with these words. With several, it is the on
 
 - **Draw freely:** hold <kbd>Alt</kbd>. Classes that do not snap to words, such as
   pictures, are always drawn freely.
-- **Scanned pages** contain no text that can be read. There you draw the box and type the text
-  yourself.
+- **Scanned pages** without [words of their own](#scans) have nothing to fit. There you draw the
+  box and type the text yourself.
 - **Upside down or on its side:** <kbd>Shift</kbd>+<kbd>T</kbd> turns the page by a quarter, and
   this browser remembers it. Labels are stored as they lie on the page of the file.
-- **Check the texts:** <kbd>Enter</kbd> goes through them one by one. Labels that were made before
-  their class had the attribute have no text. **Fill in from the page** above the list of labels
-  gives it to all of them.
+- **Without text:** labels that were made before their class had the attribute have none. **Fill in from
+  the page** above the list of labels gives it to all of them.
 - **Reading order:** press <kbd>N</kbd>, then click the blocks one after the other. This is only
   there if the project has a relation that can join any two labels.
 - **What belongs together**, such as a product, its quantity and its price: see
@@ -76,6 +121,8 @@ On a Mac it is <kbd>Ctrl</kbd> instead of <kbd>Alt</kbd>.
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label, also on other pages |
 | <kbd>Enter</kbd> | Check the texts one by one, or finish drawing |
 | <kbd>N</kbd> | Mark the reading order |
+| <kbd>Shift</kbd>+<kbd>G</kbd> | Have a model read this page |
+| <kbd>Shift</kbd>+<kbd>D</kbd> | Show the text of the document, or hide it |
 | <kbd>O</kbd>, <kbd>Shift</kbd>+<kbd>O</kbd> | Hide or show all labels, hide all but the selected one |
 
 The tools for [images](images.md#tools) work too, except smart select, and so do the keys for

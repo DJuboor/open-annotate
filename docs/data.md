@@ -851,12 +851,14 @@ file `README.txt` in the export says what was kept together.
 |---|---|---|---|
 | OpenAnnotate JSON Lines ⇄ | Everything | Every label, attribute, confidence and the label schema | Nothing |
 | Table of answers (Excel, CSV and JSON Lines) ⇄ | Everything | Answers, marked words, transcripts, and shapes whose class has a field for text, as an Excel file. A CSV and a JSON Lines file per question, and the votes where several people answered. [Answers of all kinds of tables](#answers-in-tables) can be imported | Shapes without a text, relations |
-| COCO JSON, LVIS JSON ⇄ | Images, documents | Boxes, outlines, masks, key points, attributes, crowds. Each page of a document is an image | Lines, relations, answers. The box and mask of somebody with key points |
+| COCO JSON, LVIS JSON ⇄ | Images, documents | Boxes, outlines, masks, key points, attributes, crowds. Each page of a document is an image, and `order` in an annotation is its place in the order of reading | Lines, relations, answers. The box and mask of somebody with key points |
 | COCO panoptic ⇄ | Images | Masks and outlines as pictures, crowds. Every pixel in one of them | Boxes, attributes, answers, what is under another label |
 | Tables (HTML, CSV and JSON) ⇄ | Documents, images | A page of HTML for each item with its tables, merged cells and headers, a CSV file for each table, and every cell with its place and text as JSON Lines. Tables in any HTML can be imported, see below | All but tables and how they go on, attributes |
 | Parts of tables (COCO, as in PubTables-1M) ⇄ | Documents, images | A box for each table, row, column, header and merged cell, to train models that find them. PubTables-1M itself can be imported | Texts, tables that are turned, all but tables |
 | YOLO ⇄ | Images | One kind per export: boxes, outlines, poses or rotated boxes | Attributes, answers. Masks become outlines, and boxes too when there are outlines |
 | Pascal VOC XML ⇄ | Images | Upright boxes in whole pixels | Shapes other than the box around them, answers |
+| Markdown, HTML | Documents | The text of each document in the order of reading: headings, paragraphs, lists, tables and formulas as LaTeX. [How it gets there](labeling/documents.md#from-pages-to-text) | Boxes, other attributes, answers. Pictures are a gap. Headers and footers, unless you want them |
+| JSON with every block of a page | Documents | Each block with its box, class, text, attributes and place in the order, and the links between blocks | Answers |
 | LabelMe JSON ⇄ | Images | Boxes, outlines, lines, masks | Attributes other than yes or no, answers |
 | GeoJSON (QGIS, QuPath) ⇄ | Images | Boxes, outlines, lines, masks and single points, a file for each picture. In degrees when the picture says where it is on the earth, else in pixels | Skeletons with several points, answers |
 | PNG masks ⇄ | Images | Masks and outlines as pictures. [Masks of other tools](#masks-as-pictures) can be imported | Boxes, attributes, answers |
