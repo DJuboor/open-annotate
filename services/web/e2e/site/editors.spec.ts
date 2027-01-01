@@ -57,6 +57,23 @@ test("somebody labels a photo, changes it again and finds it in the list", async
   await expect(details.getByText(/submitted 1 label/)).toBeVisible();
 });
 
+test("what somebody draws in a video follows its object", async ({ page }) => {
+  test.slow(); // without a graphics card the model takes its time
+  await openProject(page, "Traffic and ships");
+  await begin(page, "Label", "Start labeling");
+  await openItem(page);
+  await expect(page.getByRole("switch", { name: "Follow what I draw" })).toBeVisible();
+  await page.mouse.move(482, 330); // the rickshaw in the middle
+  await page.mouse.down();
+  await page.mouse.move(692, 478, { steps: 5 });
+  await page.mouse.up();
+  const following = page.getByRole("button", { name: /^Stop, and keep what was followed/ });
+  await expect(following).toBeVisible();
+  await expect(following).toBeHidden({ timeout: 120_000 });
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.getByText(/^Followed from keyframe/)).toBeVisible();
+});
+
 test("a reviewer sends labels back, takes that back and accepts them", async ({ page }) => {
   await openProject(page, "Assistant answers");
   await page.evaluate(() => {

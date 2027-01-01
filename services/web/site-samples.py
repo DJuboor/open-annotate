@@ -235,9 +235,12 @@ def _sources() -> list[str]:
     return lines
 
 
-def _model() -> None:
-    """Get the model that outlines what people click. A checked copy is used again."""
-    model_files.fetch(OUT / "models", only=["edgetam"])
+def _models() -> None:
+    """Get the models that outline what people click and follow what they draw in a video.
+
+    Checked copies are used again.
+    """
+    model_files.fetch(OUT / "models", only=["edgetam", "uetrack"])
     found = []
     for path in sorted((OUT / "models").glob("*/manifest.json")):
         manifest = json.loads(path.read_text())
@@ -285,5 +288,5 @@ if __name__ == "__main__":
     (OUT / "samples").mkdir(parents=True)
     asyncio.run(_samples())
     if "--no-model" not in sys.argv:
-        _model()
+        _models()
     _cost()

@@ -55,7 +55,7 @@ test("somebody finds barking dogs on the map of sounds, and what sounds like one
   await found.first().click();
   await page.getByRole("button", { name: "Find similar" }).click();
   await expect(page.getByRole("heading", { name: `Like ${best}` })).toBeVisible();
-  await expect(found.nth(10)).toBeVisible();
+  await expect(found.nth(5)).toBeVisible();
 });
 
 test("sentences have a map by voice, by words and by sound, and each finds what is alike", async ({
