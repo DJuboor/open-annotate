@@ -190,7 +190,7 @@ def _learn(source: Source, tiers: dict[str, _Tier]) -> None:
         fills = tier.constraint != _INCLUDED
         before, filled = source.layers.setdefault(name, (upper, fills))
         if before != upper:
-            source.warn("{n tiers} lie in another one than in an earlier file, so now in none")
+            source.warn("{n tiers} lay in another one than in an earlier file, so now in none")
             before = ""
         source.layers[name] = (before, filled and fills)
 

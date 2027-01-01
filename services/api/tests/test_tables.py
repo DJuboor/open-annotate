@@ -154,8 +154,8 @@ def test_html_from_elsewhere_gets_a_place_to_start_from():
     ]
     assert [c["row_span"] for c in data["cells"][:3]] == [1, 1, 2]
     assert list(warnings) == [
-        "{n tables} do not say where they are. They cover the whole picture or the first page, to "
-        "be pulled to their place"
+        "The file has no place for {n tables}. Such a table covers the whole picture or the first "
+        "page, to be pulled to where it is"
     ]
 
 

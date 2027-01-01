@@ -284,12 +284,12 @@ def _read(source: Source) -> Iterator[ImportItem]:
             except ValueError as exc:
                 raise ValueError(f"{name}, table {n + 1}: {exc}") from exc
             if place is None and is_placed:
-                source.warn("Left out {n tables} that do not say where they are on the page")
+                source.warn("Left out {n tables} without a place on the page")
                 continue
             if place is None:
                 source.warn(
-                    "{n tables} do not say where they are. They cover the whole picture or the "
-                    "first page, to be pulled to their place"
+                    "The file has no place for {n tables}. Such a table covers the whole picture "
+                    "or the first page, to be pulled to where it is"
                 )
                 height = 1 / len(tables)
                 place = {"x": 0, "y": n * height, "w": 1, "h": height} | {

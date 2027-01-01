@@ -118,8 +118,8 @@ class _Writer(CocoWriter):
             is_known = is_heading if cell.get("header") == "row" else cell["row"] < heads
             if cell.get("header") and not is_known:
                 self._archive.warn(
-                    "{n cells} are headers of single rows, or of columns below other rows. This "
-                    "format has no place for that"
+                    "{n cells} lost the mark of a header, of a single row or of a column below "
+                    "other rows. This format has no place for that"
                 )
             if is_heading:
                 yield HEADING, cell_edges(data, cell)

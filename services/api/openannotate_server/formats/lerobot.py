@@ -110,10 +110,10 @@ class _Writer:
             if x.class_id not in self._subtasks
         ]
         if not subtasks:
-            archive.warn("{n episodes} have no subtasks")
+            archive.warn("{n episodes} had no subtasks")
         elif any(b[0] - a[1] > 1 for a, b in pairwise(subtasks)):
             archive.warn(
-                "{n episodes} have time between two subtasks. For LeRobot a subtask lasts until the"
+                "{n episodes} had time between two subtasks. For LeRobot a subtask lasts until the"
                 " next one begins"
             )
         names: list[str] = []
