@@ -40,12 +40,14 @@ Kubernetes and on AWS: [all ways to run it](infrastructure/README.md).
 
 ## 🔍 What sets it apart
 
-- **It shows where people disagree.** Similar items lie together on a map, and mistakes come in
-  groups: "Dense housing or medium housing?" You settle a whole group at once
-  ([how](docs/projects.md#what-needs-checking)).
+- **It shows where people disagree.** Similar items lie together on a map, recordings also by voice,
+  by words and by sound, and mistakes come in groups: "Dense housing or medium housing?" You settle a
+  whole group at once ([how](docs/projects.md#what-needs-checking)).
 - **One label finds the others.** Mark one car and press a key, and a model in your browser outlines
   the rest, in a photo, a video or a drone's picture of a whole city. In an ECG one heartbeat finds
   the others like it ([how good that is](docs/models.md#find-the-rest)).
+- **What you draw in a video follows its object by itself**, several at once, in your browser and
+  without another server. You only correct it ([how](docs/labeling/video.md#what-you-draw-is-followed)).
 - **It stays fast.** On one laptop, 500 simulated people worked in a project of a million images. 99
   of 100 saves took 17 ms or less, and the next image came within 19 ms
   ([load test](bench/README.md#load-test)).
@@ -71,7 +73,7 @@ Kubernetes and on AWS: [all ways to run it](infrastructure/README.md).
 | Data | Labels |
 |---|---|
 | **Images** | Boxes (also rotated), polygons, lines, keypoints, masks, outlines from a click. Mosaics from drones and slides of a microscope with billions of pixels, like a map, measured in meters or micrometers |
-| **Video** | The same shapes as tracks with keyframes, moments in time, and clips compared side by side |
+| **Video** | The same shapes as tracks that follow their object by themselves, moments in time, and clips compared side by side |
 | **Text** | Spans, relations between them, and which mentions are the same thing |
 | **Chats and agent runs** | Ratings, preferences, rankings and rubrics, for the whole run or for each step, and marked passages. Responses can be videos |
 | **Conversations with models** | People write, one or more models answer, and people say which answer is better or write one. Out come pairs and conversations to train on |
@@ -101,7 +103,7 @@ Questions with fixed or free answers work on all of them. How to do it fast, wit
 |---|---|
 | **Quality** | Several labels per item, review, agreement, gold tasks with known answers, blind work ([Projects](docs/projects.md)) |
 | **Learning** | Each project learns to answer its questions while people label, without a key or a graphics card, and shows how often it is right ([Models](docs/models.md)) |
-| **Models** | Suggestions from your own model or the included model server, compared with what people say ([Models](docs/models.md)) |
+| **Models** | Suggestions from a small model in the app that knows 365 everyday things, from the included model server, or from your own, compared with what people say ([Models](docs/models.md)) |
 | **Training** | One click makes a detector from your boxes and outlines, on your own machine: it labels the rest, answers your programs, and is yours to download ([Models](docs/models.md#train-a-model-on-your-labels)) |
 | **Which model is better** | People compare your models blind while they talk with them, and you see which one they prefer and how sure that is ([Projects](docs/projects.md#conversations-with-models)) |
 | **First pass** | A model finishes the answers it is sure of, but only after it was measured against people on your data |
