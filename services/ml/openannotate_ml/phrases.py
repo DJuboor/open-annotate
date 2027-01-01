@@ -26,6 +26,9 @@ _LONG_SIDE = 1024  # in smaller pictures it finds less, so they are enlarged
 _MOST_OBJECTS = 200  # of one sentence; each of them is a step
 _AT_ONCE = 32  # sentences
 _REMEMBERED = 1000  # answers
+# It says too easily that a thing is there, and was right most often from 0.7 on, see README.md.
+# Raised to this power, 0.7 becomes 0.3, which is the usual limit in OpenAnnotate.
+_DOUBT = 3.4
 _Box = tuple[float, float, float, float]
 _ASKED = "Segment these expressions in the image:<|start_of_query|>{}<|REF_SEG|>"
 
@@ -77,13 +80,14 @@ class SentenceReader:
             picture = self._read(key, image) if new else None
             for some in batched(new, _AT_ONCE):
                 asked = Questions(self._model, picture, [self._tokens(text) for text in some])
-                self._runtime.compute(lambda asked=asked: asked.begin(min_confidence))
+                least = min_confidence ** (1 / _DOUBT)
+                self._runtime.compute(lambda asked=asked, least=least: asked.begin(least))
                 for _ in range(_MOST_OBJECTS):
                     if asked.is_done:
                         break
                     self._runtime.compute(asked.next)
                 for text, boxes, sure in zip(some, asked.boxes, asked.there, strict=True):
-                    found[text] = [(box, sure) for box in _each_once(boxes)]
+                    found[text] = [(box, sure**_DOUBT) for box in _each_once(boxes)]
                     self._answers[key, text, min_confidence] = found[text]
             for old in list(self._answers)[:-_REMEMBERED]:
                 del self._answers[old]
