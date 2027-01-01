@@ -65,12 +65,16 @@ export function goneOptions(field: Attribute | Question, value: unknown): string
         .filter((v) => !offered.has(v));
 }
 
-/** What is left to do in a rubric that somebody writes, see `_unfinished` in checks.py. */
-export function unfinished({ title }: Question, value: unknown): string | null {
+/**
+ * What is left to do in a rubric that somebody writes, see `_unfinished` in checks.py.
+ *
+ * @param isDraft A model wrote all of it, and nobody has taken a criterion yet.
+ */
+export function unfinished({ title }: Question, value: unknown, isDraft = false): string | null {
   const rubric = (value ?? []) as { criterion?: string; suggested?: boolean }[];
   const blank = rubric.findIndex((c) => !c.criterion?.trim());
   if (blank >= 0) return `Write or remove criterion ${blank + 1} of “${title}”`;
-  const left = rubric.filter((c) => c.suggested).length;
+  const left = rubric.filter((c) => isDraft || c.suggested).length;
   if (!left) return null;
   const what = left === 1 ? "the criterion" : `the ${left} criteria`;
   return `Take or remove ${what} that a model suggested for “${title}”`;
@@ -261,13 +265,15 @@ export function missing(
       if (!isAsked(question, answers, target)) continue;
       const answer = answerIn(answers, question.id, target);
       const field = key(question.id, target);
+      const left =
+        question.type === "rubric" &&
+        unfinished(question, answer?.value, isSuggested(answer, labels));
       if (question.required && isEmpty(answer?.value)) {
         problems.push({ annotation_id: null, field, message: `Answer “${question.title}”` });
       } else if (goneOptions(question, answer?.value).length) {
         problems.push({ annotation_id: null, field, message: `Answer “${question.title}” again` });
-      } else if (question.type === "rubric" && unfinished(question, answer?.value)) {
-        const message = unfinished(question, answer?.value)!;
-        problems.push({ annotation_id: null, field, message });
+      } else if (left) {
+        problems.push({ annotation_id: null, field, message: left });
       } else if (question.explain && answer && !answer.note) {
         problems.push({
           annotation_id: null,

@@ -373,10 +373,11 @@ it("takes the criteria that a model suggested one by one", () => {
   }));
   const draft = { id: "l", class_id: "rubric", kind: "answer", source: "model", data: { value } };
   open([RUBRIC], [draft]);
+  const left = () => missing({ questions: [RUBRIC] }, {}, session.state.labels);
+  expect(left()).toHaveLength(1);
   press("Enter");
   press("Backspace");
   expect(criteriaOf()).toEqual(["1 One", "1 Three"]);
-  const left = () => missing({ questions: [RUBRIC] }, {}, session.state.labels);
   expect(left()).toHaveLength(1);
   press("Enter");
   expect(left()).toEqual([]);
