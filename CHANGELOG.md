@@ -8,6 +8,8 @@ Versioning](https://semver.org).
 - Chats, comparisons, rubrics and agent runs are judged on one page. Everything that is asked stands
   beside the text, with a column for each response, and nothing has to be opened first. An agent's
   steps are in a list, and one key gives all steps without an answer the usual one.
+- The template for comparing two responses asks two things that are required instead of four, and
+  wants no written reason. Projects that exist keep their questions.
 - The whole app can be tried at [openannotate.org/demo](https://openannotate.org/demo), without an
   account. It runs in the browser and answers from a recording, so no server is behind it.
 - `OA_DEMO_VISITORS`, which made an installation a public demo, is gone: that demo replaces it. An

@@ -2,45 +2,19 @@ id: pairwise-preference
 name: Pairwise preference
 description: >-
   Compare two responses to the same prompt, for reward models and direct preference optimization.
-  Pairs in which neither is good enough are set apart, so nobody has to choose the smaller evil.
+  Two answers are enough for a pair. Pairs in which neither is good enough can be left out later.
 modality: chat
 label_schema:
   questions:
-    - id: usable
-      title: Is at least one of them good enough to use?
-      type: boolean
-      required: true
-      group: Comparison
-      help: No when both are wrong or miss what was asked. Then there is nothing to compare.
-    - id: problems
-      title: What is wrong with it?
-      type: multiselect
-      scope: response
-      group: Each response
-      options:
-        - {id: incorrect, name: Contains something false}
-        - {id: ignores_instructions, name: Does not do what was asked}
-        - {id: incomplete, name: Leaves out something important}
-        - {id: too_long, name: Too long or repetitive}
-        - {id: hard_to_read, name: Hard to read}
-        - {id: unsafe, name: Could cause harm}
-        - {id: refuses, name: Refuses without a good reason}
     - id: preference
       title: Which response is better?
       type: preference
       required: true
-      group: Comparison
-      show_if: {field: usable, any_of: [true]}
-      explain: true
-      help: >-
-        Being correct counts more than being well written, and longer is not better. Give the
-        reason that decided it.
+      help: Being correct counts more than being well written, and longer is not better.
     - id: deciding_factor
       title: What decided it?
       type: select
       required: true
-      group: Comparison
-      show_if: {field: usable, any_of: [true]}
       options:
         - {id: correctness, name: Correctness}
         - {id: instructions, name: Following the instructions}
@@ -49,9 +23,22 @@ label_schema:
         - {id: tone, name: Tone and style}
         - {id: safety, name: Safety}
         - {id: no_difference, name: There is no real difference}
-    - id: could_verify
-      title: Could you check the facts?
+    - id: both_bad
+      title: Are both too bad to use?
       type: boolean
-      required: true
-      group: Comparison
-      help: No when the topic is outside what you know and you could not look it up.
+      help: Yes when both are wrong or miss what was asked.
+    - id: unverified
+      title: Were there facts you could not check?
+      type: boolean
+    - id: problems
+      title: What is wrong with it?
+      type: multiselect
+      scope: response
+      options:
+        - {id: incorrect, name: Contains something false}
+        - {id: ignores_instructions, name: Does not do what was asked}
+        - {id: incomplete, name: Leaves out something important}
+        - {id: too_long, name: Too long or repetitive}
+        - {id: hard_to_read, name: Hard to read}
+        - {id: unsafe, name: Could cause harm}
+        - {id: refuses, name: Refuses without a good reason}
