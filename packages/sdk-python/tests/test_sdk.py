@@ -79,7 +79,9 @@ def test_tables_in_a_folder_are_about_the_files_beside_them(client, name, tmp_pa
     with pytest.warns(UserWarning) as said:
         added = dataset.add(tmp_path, progress=False)
     assert str(added) == "2 added, 2 described, 2 skipped"
-    assert [str(w.message).split(".")[0] for w in said] == ["Left out README", "Left out prices"]
+    # Not those about sockets that an earlier test left open, which come at any time.
+    left_out = [str(w.message).split(".")[0] for w in said if w.category is UserWarning]
+    assert left_out == ["Left out README", "Left out prices"]
     found = {i.key: (i.metadata["site"], i.tags) for i in dataset.items()}
     assert found == {"0.png": ("Lyon", ["cat"]), "1.png": ("Oslo", ["dog"])}
 
