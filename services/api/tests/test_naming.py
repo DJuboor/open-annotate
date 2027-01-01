@@ -16,6 +16,10 @@ def _meaning_of(words: str) -> np.ndarray:
     return vector / np.linalg.norm(vector)
 
 
+async def _meanings_of(words: list[str]) -> list[np.ndarray]:
+    return [_meaning_of(w) for w in words]
+
+
 async def _names(vectors: np.ndarray, group_of: list[int], texts=None, way=Way.LOOK, by=None):
     """Return the names of groups: of texts when there are any, and else of what one sees."""
     model = Embedder(Way.WORDS if texts else way)
@@ -53,12 +57,8 @@ async def test_groups_of_pictures_get_the_thing_they_show(monkeypatch):
 
 async def test_groups_of_recordings_are_named_after_their_sound_and_not_their_voice(monkeypatch):
     """Given groups that sound like rain and a piano, they are called so. Voices have no names."""
-
-    async def descriptions(words):
-        return [_meaning_of(w) for w in words]
-
     monkeypatch.setitem(reading.MADE_BY, Way.SOUND, f"fake-{uuid.uuid4()}")
-    monkeypatch.setattr(sound, "descriptions", descriptions)
+    monkeypatch.setattr(sound, "descriptions", _meanings_of)
     vectors = np.repeat([_meaning_of("rain"), _meaning_of("piano")], 20, axis=0)
     groups = [n // 20 for n in range(40)]
     assert await _names(vectors, groups, way=Way.SOUND) == ["Rain", "Piano"]
@@ -128,11 +128,12 @@ async def test_groups_of_texts_get_the_phrases_closest_to_what_they_are_about(mo
     assert without_model == ["Flat, Hill", "Cat", None]
 
 
-async def test_a_group_in_another_language_is_named_after_it():
+async def test_a_group_in_another_language_is_named_after_it(monkeypatch):
     """Given English texts and one group in French and one in Japanese, these are called so.
 
     Three groups in Spanish are named after their subjects, as the English ones are.
     """
+    monkeypatch.setattr(embedder, "descriptions", _meanings_of)
     said = [
         "The cat was on the table and it is asleep",
         "They have been to the harbor and it was closed",
@@ -157,8 +158,9 @@ async def test_a_group_in_another_language_is_named_after_it():
     assert [name and name.split(",")[0] for name in names[6:]] == ["Casa", "Ciudad", "Tren"]
 
 
-async def test_pictures_stay_without_names_when_there_is_no_model():
+async def test_pictures_stay_without_names_when_there_is_no_model(monkeypatch):
     """Given no model for words, a map is still made: its groups just have no names."""
+    monkeypatch.setattr(embedder, "descriptions", _meanings_of)
     vectors = np.eye(4, 768, dtype=np.float32)
     assert await _names(vectors, [0, 0, 1, 1], by="another model") == [None, None]
     assert await _names(vectors, [0, 0, 0, 0], by="another model") == [None]
