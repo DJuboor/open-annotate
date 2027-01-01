@@ -54,6 +54,7 @@ export class Sky implements GestureTarget {
   private readonly now: Float32Array<ArrayBuffer>;
   private readonly soon: Float32Array<ArrayBuffer>;
   private frame = 0;
+  /** When the last frame was, while something moves. */
   private last = 0;
   private sorting: number | null = null;
   private isSorted = false;
@@ -225,8 +226,8 @@ export class Sky implements GestureTarget {
 
   private readonly draw = (time: number): void => {
     this.frame = 0;
-    const passed = Math.min(64, Math.max(0, time - this.last));
-    this.last = time;
+    // Without a graphics card a frame can take a second. After a pause it is a usual one.
+    const passed = this.last ? Math.max(0, time - this.last) : 16;
     const isMoving = this.camera.step(time);
     // The one that stands out has the same size from close and from far.
     if (isMoving && (this.looked ?? this.hovered) !== null) this.aim();
@@ -263,7 +264,9 @@ export class Sky implements GestureTarget {
     const { aspect } = this.galaxies;
     const placeOf = (x: number, y: number) => this.camera.toScreen([x, y / aspect]);
     this.events.onFrame(placeOf, this.camera.view.scale / this.homeScale);
-    if (isMoving || isChanging || !this.isSorted) this.redraw();
+    const goesOn = isMoving || isChanging || !this.isSorted;
+    this.last = goesOn ? time : 0;
+    if (goesOn) this.redraw();
   };
 
   /** Moves every galaxy a share of the way to how it should look. Returns whether one is on its way. */

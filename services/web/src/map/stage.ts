@@ -555,8 +555,8 @@ export class Stage implements GestureTarget {
     this.frame = 0;
     if (!this.size.width) return;
     const { camera } = this;
-    const passed = Math.min(64, Math.max(0, now - this.last));
-    this.last = now;
+    // Without a graphics card a frame can take a second. After a pause it is a usual one.
+    const passed = this.last ? Math.max(0, now - this.last) : 16;
     camera.step(now);
     if (camera.view !== this.seen) {
       this.seen = camera.view;
@@ -584,7 +584,9 @@ export class Stage implements GestureTarget {
     if (!moving && !this.resting) {
       this.resting = true;
     }
-    if (moving || camera.moving || this.blendFrom !== null || calming || busy) this.redraw();
+    const goesOn = moving || camera.moving || this.blendFrom !== null || calming || busy;
+    this.last = goesOn ? now : 0;
+    if (goesOn) this.redraw();
   };
 
   private tellHover(moving: boolean): void {

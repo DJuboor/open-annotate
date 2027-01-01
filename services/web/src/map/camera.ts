@@ -285,7 +285,7 @@ export class Camera {
     const { motion, view } = this;
     if (!motion) return false;
     // The first step counts as one frame, whenever it comes.
-    const passed = clamp(now - (this.last ?? now - 16), 0, 64);
+    const passed = Math.max(0, now - (this.last ?? now - 16));
     this.last = now;
     if (motion.kind === "roll") {
       const left = Math.exp(-passed / ROLL);
