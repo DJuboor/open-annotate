@@ -116,6 +116,11 @@ test("a reviewer types what neither of two people heard", async ({ world }) => {
   const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
   const said = annotations.find((a) => a.kind === "segment")!;
   expect(said.data).toMatchObject({ text: "That I won't." });
+
+  // On a phone the versions stand where the player is otherwise, and it is still there.
+  const { page: phone } = await world.phone();
+  await phone.goto(`/tasks/${task.id}?stage=review`);
+  await expect(phone.getByRole("button", { name: "Play", exact: true })).toBeVisible();
 });
 
 test("a reviewer goes through what one person marked, and corrects it on the way", async ({

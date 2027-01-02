@@ -7,7 +7,7 @@ import { useClasses, useEditor } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Preparing } from "../Preparing";
 import { Attributes, Card, Compare, ItemQuestions, Marks, Suggestions, useChosen } from "../panels";
-import { useByHand, useSight } from "../review/hooks";
+import { useByHand, useIsReviewing, useSight } from "../review/hooks";
 import { Channels } from "./Channels";
 import { Keys } from "./Keys";
 import { TallHandle } from "./LookFields";
@@ -82,6 +82,7 @@ function Work() {
   const tape = useTape();
   useSight((sight) => sight?.range && tape.study({ start: sight.range[0], end: sight.range[1] }));
   useByHand("words", () => tape.enter());
+  const isReviewing = useIsReviewing();
   const small = useSmall();
   const hasSigns = useTapeState((s) => s.signs > 0);
   const box = useRef<HTMLDivElement>(null);
@@ -121,7 +122,8 @@ function Work() {
       <TallHandle />
       {small && (
         <div className="flex min-h-10 shrink-0 items-center px-2">
-          {tape.isMarked ? (
+          {/* In a review, the versions stand where a phone has its player otherwise. */}
+          {tape.isMarked && !isReviewing ? (
             <>
               <Position />
               <Unlabeled />

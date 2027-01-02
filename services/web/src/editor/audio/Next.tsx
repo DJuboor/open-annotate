@@ -359,8 +359,9 @@ function useUnlabeled(): { count: number; mayOverlap: boolean } {
 /** The same on a phone, where it stands beside the time. */
 export function Unlabeled() {
   const tape = useTape();
+  const readOnly = useEditor((s) => s.readOnly);
   const { count, mayOverlap } = useUnlabeled();
-  if (!count && !mayOverlap) return null;
+  if (readOnly || (!count && !mayOverlap)) return null;
   return (
     <TextButton
       className="mr-1 ml-auto min-w-0 truncate pointer-coarse:py-2.5"
