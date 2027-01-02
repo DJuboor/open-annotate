@@ -14,7 +14,7 @@ import {
 } from "@/ui";
 import { refreshItems } from "../data";
 import { itemsOf } from "../words";
-import { Intro, type WayProps } from "./AddData";
+import type { WayProps } from "./AddData";
 import { Done, Problems } from "./Result";
 
 const TOGETHER = 1000;
@@ -113,10 +113,6 @@ export function FromAddresses({ dataset }: WayProps) {
   }
   return (
     <div className="max-w-2xl">
-      <Intro title="Web addresses">
-        Files are not copied, so each address has to stay reachable for the people who label and for
-        this server.
-      </Intro>
       <div className="space-y-4">
         <Field
           label="Addresses"

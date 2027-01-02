@@ -238,9 +238,12 @@ function Wide({
             {tools}
           </div>
         )}
-        <main className="relative flex min-w-0 flex-1 flex-col gap-2">
-          <AboutStrip />
-          <Work className="flex-1 rounded-md shadow-card">{children}</Work>
+        <main className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="relative flex min-h-0 flex-1 flex-col gap-2">
+            <AboutStrip />
+            <Work className="flex-1 rounded-md shadow-card">{children}</Work>
+            <Instructions />
+          </div>
           {(play || corner || next) && (
             <Strip play={play} corner={corner}>
               {next}
@@ -251,7 +254,6 @@ function Wide({
               {bottom}
             </div>
           )}
-          <Instructions />
         </main>
         {panel && (
           <SidePanel width={panelWidth}>

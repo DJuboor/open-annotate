@@ -6,6 +6,7 @@ import { count, percent, plural } from "@/lib/format";
 import { whenSame } from "@/lib/labels";
 import { useCanInProject, useProject } from "@/shell/project";
 import {
+  Button,
   ButtonLink,
   Combobox,
   Empty,
@@ -15,6 +16,7 @@ import {
   Select,
   Strip,
   TextButton,
+  Tooltip,
   ticksBetween,
 } from "@/ui";
 import { CellSheet, modelLink } from "./CellSheet";
@@ -469,24 +471,21 @@ function Proposals({
     const { precision, recall } = scoresAt(curve, at);
     return `${percent(precision)} right, ${percent(recall)} ${isAnswers ? "of all questions" : "found"}`;
   };
+  const proposal = (name: string, at: number) => (
+    <Tooltip content={said(at)}>
+      <Button size="sm" onClick={() => onUse(at)}>
+        {name} <span className="num font-normal text-ink-2">{at.toFixed(2)}</span>
+      </Button>
+    </Tooltip>
+  );
   return (
-    <ul className="mt-4 space-y-1.5 text-ink-2 text-small">
-      <li>
-        Best balance{" "}
-        <TextButton onClick={() => onUse(balance)}>from {balance.toFixed(2)}</TextButton>,{" "}
-        {said(balance)}
-      </li>
-      <li>
-        {sure === null ? (
-          `Never ${percent(GOAL)} right`
-        ) : (
-          <>
-            {percent(GOAL)} right{" "}
-            <TextButton onClick={() => onUse(sure)}>from {sure.toFixed(2)}</TextButton>,{" "}
-            {said(sure)}
-          </>
-        )}
-      </li>
-    </ul>
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      {proposal("Best balance", balance)}
+      {sure === null ? (
+        <span className="text-ink-3 text-small">Never {percent(GOAL)} right</span>
+      ) : (
+        proposal(`${percent(GOAL)} right`, sure)
+      )}
+    </div>
   );
 }

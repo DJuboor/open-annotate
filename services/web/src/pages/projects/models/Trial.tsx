@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { api, refresh, type Schemas } from "@/api/client";
-import { compact, count, listed, plural } from "@/lib/format";
+import { compact, count } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { READ_ON } from "@/pages/settings/models/presets";
 import { costOf, destination, dollars, isBuiltIn, isNearby } from "@/pages/settings/models/words";
@@ -40,6 +40,12 @@ export const thingsOf = (project: Project): string => THINGS[project.modality] ?
 
 /** Ten are enough to look at. How good a model is shows from a hundred on. */
 const SIZES = [10, 100, 200, 300, 500];
+
+/** The first of many names. */
+const firstOf = (names: string[]): string =>
+  names.length > 8
+    ? `${names.slice(0, 8).join(", ")} and ${names.length - 8} more`
+    : names.join(", ");
 
 /** What a run would cost, in a sentence. */
 export function Price({ model, items }: { model: ProjectModel; items: number }) {
@@ -184,39 +190,57 @@ function Wishes({
           />
         </Field>
         {model && (
-          <div className="space-y-1 text-small">
-            {!model.knows.length && (
-              <p>
-                Labels {listed(model.does.slice(0, 8).map((n) => `“${n}”`))}
-                {model.does.length > 8 && ` and ${model.does.length - 8} more`}
-              </p>
-            )}
-            {model.left.length > 0 && !model.knows.length && (
-              <p>
-                Left to people: {listed(model.left.slice(0, 8).map((n) => `“${n}”`))}
-                {model.left.length > 8 && ` and ${model.left.length - 8} more`}
-              </p>
-            )}
-            {model.needs_people && !isHelp && <p className="text-ink-2">{model.needs_people}</p>}
-            {model.looks_a_second && (
-              <p className="text-ink-2">
-                {plural(model.looks_a_second, "picture")} of every second{" "}
-                <Info>What it finds is followed in between.</Info>
-              </p>
-            )}
-            {isBuiltIn(model) && (
-              <p className="text-ink-2">
-                {project.modality === "series" ? (
-                  "Every beat in an ECG"
-                ) : (
-                  <>
-                    Everyday things <Info>It is weak at small things and crowds.</Info>
-                  </>
-                )}
-              </p>
-            )}
+          <div className="space-y-3 text-small">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 [&_dt]:text-ink-3">
+              {!model.knows.length && (
+                <>
+                  <dt>Labels</dt>
+                  <dd>{firstOf(model.does)}</dd>
+                  {model.left.length > 0 && (
+                    <>
+                      <dt>Not</dt>
+                      <dd>{firstOf(model.left)}</dd>
+                    </>
+                  )}
+                </>
+              )}
+              {isBuiltIn(model) && (
+                <>
+                  <dt>Finds</dt>
+                  <dd>
+                    {project.modality === "series" ? (
+                      "Every beat in an ECG"
+                    ) : (
+                      <>
+                        Everyday things <Info>It is weak at small things and crowds.</Info>
+                      </>
+                    )}
+                  </dd>
+                </>
+              )}
+              {model.looks_a_second && (
+                <>
+                  <dt>Looks</dt>
+                  <dd>
+                    {model.looks_a_second}× a second{" "}
+                    <Info>What it finds is followed in between.</Info>
+                  </dd>
+                </>
+              )}
+              {model.needs_people && !isHelp && (
+                <>
+                  <dt>Then</dt>
+                  <dd>
+                    People check all <Info>{model.needs_people}.</Info>
+                  </dd>
+                </>
+              )}
+            </dl>
+            <p className="text-ink-3">
+              {isBuiltIn(model) ? "Runs on this server" : destination(model.url, thingsOf(project))}
+            </p>
             {model.takes_words && (
-              <p className="pt-1">
+              <p>
                 <Link
                   to={`/projects/${project.id}/models/words?model=${model.id}`}
                   className="text-accent-ink hover:underline"
@@ -225,9 +249,6 @@ function Wishes({
                 </Link>
               </p>
             )}
-            <p className="text-ink-3">
-              {isBuiltIn(model) ? "Runs on this server" : destination(model.url, thingsOf(project))}
-            </p>
           </div>
         )}
         {!isWide && names}

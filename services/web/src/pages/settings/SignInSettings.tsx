@@ -11,6 +11,7 @@ import {
   confirm,
   Dialog,
   Field,
+  Info,
   LoadError,
   Notice,
   Panel,
@@ -277,8 +278,11 @@ function NewProvider({ taken, onClose }: { taken: string[]; onClose: () => void 
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Single sign-on"
-      description="Nothing changes for anybody until you turn it on."
+      title={
+        <span className="flex items-center gap-1.5">
+          Single sign-on <Info>Nothing changes for anybody until you turn it on.</Info>
+        </span>
+      }
       onSubmit={() =>
         create.mutate({
           params: { path: { org_id: org.id } },

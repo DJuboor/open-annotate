@@ -12,7 +12,7 @@ import type { Workspace } from "@/editor/types";
 import { cn } from "@/lib/cn";
 import { useMedia } from "@/lib/media";
 import { ShortcutScope } from "@/lib/shortcuts";
-import { ButtonLink, IconButton, type Modality, Skeleton, Spinner, Waiting } from "@/ui";
+import { ButtonLink, IconButton, Info, type Modality, Skeleton, Spinner, Waiting } from "@/ui";
 
 type Schema = Schemas["LabelSchema"];
 type ItemView = Schemas["ItemView"];
@@ -145,7 +145,7 @@ export function TalkPreview({
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-md bg-ground outline-none"
     >
       <h2 className="flex h-12 shrink-0 items-center px-4 font-[620] text-small">
-        Preview, with an invented example
+        Preview <Info className="ml-1">An invented example</Info>
       </h2>
       <ShortcutScope value={box}>
         <Attempt key={kind} schema={schema} {...example} />

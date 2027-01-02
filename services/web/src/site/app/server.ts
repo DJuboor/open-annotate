@@ -56,8 +56,7 @@ export class Refused extends Error {
 }
 
 /** What people read when they try what the demo cannot do. */
-export const NEEDS_SERVER =
-  "No server is behind this demo, so this works only in an installation of your own";
+export const NEEDS_SERVER = "Not in the demo, only in your own installation";
 
 export async function answer(request: Request): Promise<Response> {
   const url = new URL(request.url);

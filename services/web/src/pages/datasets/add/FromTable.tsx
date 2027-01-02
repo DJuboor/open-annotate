@@ -17,7 +17,7 @@ import {
   toastError,
 } from "@/ui";
 import { itemsOf, kindsIn } from "../words";
-import { Intro, type WayProps } from "./AddData";
+import type { WayProps } from "./AddData";
 import { Columns } from "./Columns";
 import { mostOf, nameOfFiles, SHEET } from "./check";
 import { Episodes, episodesIn, importEpisodes } from "./Episodes";
@@ -42,16 +42,10 @@ import {
 
 const KINDS = {
   table: {
-    title: "A table or archive",
-    about:
-      "Each row becomes an item: a text, a chat, responses to compare, or a file at an address. So does each file in a ZIP.",
     accept: ".xlsx,.xls,.xlsb,.ods,.csv,.tsv,.jsonl,.ndjson,.json,.parquet,.zip,.gz,.tgz,.tar",
     unit: "Row",
   },
   traces: {
-    title: "Agent traces",
-    about:
-      "Each becomes a chat with its steps and tool calls. From LangSmith, Langfuse, OpenTelemetry, or a log of OpenAI or Anthropic requests.",
     accept: ".json,.jsonl,.ndjson,.gz",
     unit: "Trace",
   },
@@ -79,7 +73,7 @@ const isAddress = ({ becomes }: ImportPreview["columns"][number]) =>
   ["url", "image", "audio", "video", "document"].includes(becomes);
 
 export function FromTable({ dataset, kind, onWay }: WayProps & { kind: keyof typeof KINDS }) {
-  const { title, about, unit } = KINDS[kind];
+  const { unit } = KINDS[kind];
   const dropped = useDropped();
   const given =
     kind === "table" && dropped.datasetId === dataset.id && dropped.as === "rows"
@@ -95,7 +89,6 @@ export function FromTable({ dataset, kind, onWay }: WayProps & { kind: keyof typ
     );
   return (
     <div>
-      <Intro title={title}>{about}</Intro>
       <Inside
         at={{ dataset_id: dataset.id }}
         kind={kind}

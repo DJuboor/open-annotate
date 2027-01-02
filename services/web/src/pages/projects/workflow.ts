@@ -74,18 +74,17 @@ export function planInWords(
   modality: Modality,
   { labels_per_item: people, review_percent: share }: Workflow,
 ): { sentence: string; work: string } {
-  const each = total === 1 ? "" : "each ";
-  const labeled = `${each}labeled by ${people === 1 ? "one person" : `${count(people)} people`}`;
+  const labeled = `${plural(people, "person", "people")}${total === 1 ? "" : " each"}`;
   const reviewed =
     share === 0
-      ? "not reviewed"
+      ? "no review"
       : share === 100
         ? `${total === 1 ? "" : "all "}reviewed`
-        : `${share}% of them reviewed`;
+        : `${share}% reviewed`;
   const reviews = Math.round((total * share) / 100);
   const review = reviews && `${share < 100 ? "about " : ""}${plural(reviews, "review")}`;
   return {
-    sentence: `${items(total, modality)}, ${labeled}, ${reviewed}.`,
+    sentence: `${items(total, modality)} · ${labeled} · ${reviewed}`,
     work: [plural(total * people, "task to label", "tasks to label"), review]
       .filter(Boolean)
       .join(" and "),

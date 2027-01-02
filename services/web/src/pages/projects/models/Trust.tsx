@@ -97,8 +97,8 @@ export function Trust({ found, goal, model, isBusy }: Props) {
         action={
           model?.needs_people ? (
             <p className="text-body text-ink-2">
-              {model.needs_people}{" "}
-              <Info>It cannot finish items by itself, but people can start from its answers.</Info>
+              It cannot finish items by itself{" "}
+              <Info>{model.needs_people}. People can start from its answers.</Info>
             </p>
           ) : isEnough || found.best ? (
             found.unanswered > 0 && model ? (

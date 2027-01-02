@@ -71,7 +71,7 @@ export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
       {
         id: "openrouter-decisions",
         title: "OpenRouter",
-        about: "Decision models of several companies with one key. The price depends on the model",
+        about: "Many models, one key",
         kind: "decision",
         name: "Clef Flash",
         url: "https://openrouter.ai/api/v1/decisions",
@@ -93,7 +93,7 @@ export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
       {
         id: "own-decisions",
         title: "Clef or Kev on your own machine",
-        about: "Open models (Apache 2.0). Nothing leaves your network",
+        about: "Nothing leaves your network",
         kind: "decision",
         name: "Clef",
         url: "",
@@ -135,7 +135,7 @@ export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
       {
         id: "openrouter",
         title: "OpenRouter",
-        about: "Models of many companies with one key",
+        about: "Many models, one key",
         kind: "openai",
         name: "OpenRouter",
         url: "https://openrouter.ai/api/v1",
@@ -158,7 +158,7 @@ export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
       {
         id: "chat-api",
         title: "Another service",
-        about: "Anything else with the OpenAI chat API",
+        about: "With the OpenAI chat API",
         kind: "openai",
         name: "",
         url: "",

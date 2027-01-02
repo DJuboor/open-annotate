@@ -151,6 +151,6 @@ test("somebody skips tasks and opens them again, and reads why removing them nee
   await expect(row).toContainText("To label");
   await choose(/^Remove 2/);
   await page.getByRole("button", { name: "Remove", exact: true }).click();
-  await expect(page.getByText(/^No server is behind this demo/)).toHaveCount(1);
+  await expect(page.getByText(/^Not in the demo/)).toHaveCount(1);
   await expect(row).toContainText("To label");
 });

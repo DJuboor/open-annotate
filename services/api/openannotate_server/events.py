@@ -10,14 +10,14 @@ from openannotate_server.auth import Caller
 from openannotate_server.models import AuditEvent, Base, Project, Webhook, WebhookDelivery
 
 EVENTS = {
-    "task.submitted": "Somebody submitted labels",
-    "task.completed": "A task is done and its labels are final",
-    "task.returned": "A reviewer sent work back",
-    "task.skipped": "Somebody skipped a task",
-    "export.ready": "An export finished",
-    "import.finished": "An import finished",
-    "model.trained": "A model that learned from the labels of a project is ready",
-    "project.completed": "The last open task of a project is done",
+    "task.submitted": "Labels submitted",
+    "task.completed": "Task done",
+    "task.returned": "Work sent back",
+    "task.skipped": "Task skipped",
+    "export.ready": "Export ready",
+    "import.finished": "Import finished",
+    "model.trained": "Model ready",
+    "project.completed": "Project done",
 }
 
 

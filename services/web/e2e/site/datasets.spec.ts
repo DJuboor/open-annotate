@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const NO_SERVER = /No server is behind this demo/;
+const NO_SERVER = /Not in the demo/;
 
 /** Opens a dataset from the list of all, and one of its views. */
 async function openDataset(page: Page, name: string, view?: "Photos" | "List") {

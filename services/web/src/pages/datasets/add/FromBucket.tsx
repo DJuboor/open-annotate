@@ -21,7 +21,7 @@ import {
   Waiting,
 } from "@/ui";
 import { type Dataset, kindsIn } from "../words";
-import { Intro, type WayProps } from "./AddData";
+import type { WayProps } from "./AddData";
 import {
   Examples,
   type Import,
@@ -34,21 +34,14 @@ import {
 } from "./Result";
 
 export function FromBucket({ dataset }: WayProps) {
-  return (
-    <div>
-      <Intro title="A connected bucket">
-        Items point to the files in the bucket. Nothing is copied or changed there.
-      </Intro>
-      {dataset.storage_connection_id ? (
-        <Browse
-          key={dataset.storage_connection_id}
-          dataset={dataset}
-          storageId={dataset.storage_connection_id}
-        />
-      ) : (
-        <Connect dataset={dataset} />
-      )}
-    </div>
+  return dataset.storage_connection_id ? (
+    <Browse
+      key={dataset.storage_connection_id}
+      dataset={dataset}
+      storageId={dataset.storage_connection_id}
+    />
+  ) : (
+    <Connect dataset={dataset} />
   );
 }
 
@@ -78,9 +71,7 @@ function Connect({ dataset }: { dataset: Dataset }) {
           )
         }
       >
-        {canConnect
-          ? "Connect one in Settings, then come back."
-          : "Ask an administrator to connect one in Settings."}
+        {!canConnect && "Ask an administrator to connect one."}
       </Empty>
     );
   }

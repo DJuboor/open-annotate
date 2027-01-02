@@ -9,6 +9,7 @@ import { useCan, useMe, useOrg } from "@/shell/me";
 import {
   Avatar,
   Button,
+  Info,
   LoadError,
   Notice,
   OptionList,
@@ -384,12 +385,14 @@ function People({
         </div>
       )}
       <p className="mt-3 text-body text-ink-2">
-        {labelers > 1
-          ? `${plural(labelers, "person", "people")} can label. `
-          : others.length === 0 && "Nobody else can label yet. "}
-        {anyway.some((p) => p.user.id === me.id)
-          ? `You${anyway.length > 1 ? ` and ${plural(anyway.length - 1, "other manager")}` : ""} can always label.`
-          : anyway.length > 0 && `${plural(anyway.length, "manager")} can always label.`}
+        {labelers > 1 || others.length > 0
+          ? `${plural(labelers, "person", "people")} can label `
+          : "Nobody else can label yet "}
+        <Info>
+          {anyway.some((p) => p.user.id === me.id)
+            ? `You${anyway.length > 1 ? ` and ${plural(anyway.length - 1, "other manager")}` : ""} can always label.`
+            : anyway.length > 0 && `${plural(anyway.length, "manager")} can always label.`}
+        </Info>
       </p>
       {inviting && (
         <Invite

@@ -1,6 +1,5 @@
 /** All ways to bring data into a dataset: files first, because that is what most people have. */
 import {
-  ArrowLeft,
   Code2,
   Database,
   Link2,
@@ -9,8 +8,7 @@ import {
   Rows3,
   Table2,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { FileDrop, type FoundFile, Info, TextButton } from "@/ui";
+import { FileDrop, type FoundFile } from "@/ui";
 import type { Dataset } from "../words";
 import { FromAddresses } from "./FromAddresses";
 import { FromBucket } from "./FromBucket";
@@ -19,38 +17,66 @@ import { FromFiles, useDropped } from "./FromFiles";
 import { FromHub } from "./FromHub";
 import { FromTable } from "./FromTable";
 
-const OTHERS: { id: string; name: string; about: string; icon: LucideIcon }[] = [
+interface Way {
+  id: string;
+  name: string;
+  about: string;
+  /** What to know about it, for who asks. */
+  hint: string;
+  icon: LucideIcon;
+}
+
+export const OTHERS: Way[] = [
   {
     id: "bucket",
     name: "Storage bucket",
     about: "S3, Google Cloud, Azure",
+    hint: "Items point to the files in the bucket. Nothing is copied or changed there.",
     icon: Database,
   },
   {
     id: "table",
     name: "Table or archive",
     about: "Excel, CSV, JSON lines, Parquet or ZIP",
+    hint: "Each row becomes an item: a text, a chat, responses to compare, or a file at an address. So does each file in a ZIP.",
     icon: Table2,
   },
-  { id: "addresses", name: "Web addresses", about: "One link per line", icon: Link2 },
-  { id: "hub", name: "Hugging Face Hub", about: "Rows of a public dataset", icon: Rows3 },
+  {
+    id: "addresses",
+    name: "Web addresses",
+    about: "One link per line",
+    hint: "Files are not copied, so each address has to stay reachable for the people who label and for this server.",
+    icon: Link2,
+  },
+  {
+    id: "hub",
+    name: "Hugging Face Hub",
+    about: "Rows of a public dataset",
+    hint: "Copies the rows, with pictures and sound. The videos of LeRobot episodes stay on the Hub.",
+    icon: Rows3,
+  },
   {
     id: "traces",
     name: "Agent traces",
     about: "LangSmith, Langfuse, OpenTelemetry",
+    hint: "Each becomes a chat with its steps and tool calls. Logs of OpenAI or Anthropic requests work as well.",
     icon: MessagesSquare,
   },
-  { id: "code", name: "From code", about: "With the Python package", icon: Code2 },
+  {
+    id: "code",
+    name: "From code",
+    about: "With the Python package",
+    hint: "For data that arrives regularly, or metadata that only a program knows.",
+    icon: Code2,
+  },
 ];
-export const WAYS = [{ id: "files" }, ...OTHERS];
 
 export interface WayProps {
   dataset: Dataset;
   onWay: (way: string) => void;
 }
 
-export function AddData(props: WayProps & { way: string }) {
-  const { dataset, way, onWay } = props;
+export function AddData({ dataset, way, onWay }: WayProps & { way: string }) {
   const { datasetId, files, drop } = useDropped();
   const waiting = datasetId === dataset.id ? files : [];
   const take = (found: FoundFile[]) => {
@@ -65,39 +91,16 @@ export function AddData(props: WayProps & { way: string }) {
           {!waiting.length && <Others onWay={onWay} />}
         </div>
       ) : (
-        <OtherWay {...props} />
+        <div className="max-w-4xl" key={way}>
+          {way === "table" && <FromTable dataset={dataset} onWay={onWay} kind="table" />}
+          {way === "traces" && <FromTable dataset={dataset} onWay={onWay} kind="traces" />}
+          {way === "bucket" && <FromBucket dataset={dataset} onWay={onWay} />}
+          {way === "hub" && <FromHub dataset={dataset} onWay={onWay} />}
+          {way === "addresses" && <FromAddresses dataset={dataset} onWay={onWay} />}
+          {way === "code" && <FromCode dataset={dataset} onWay={onWay} />}
+        </div>
       )}
     </FileDrop>
-  );
-}
-
-function OtherWay({ dataset, way, onWay }: WayProps & { way: string }) {
-  const props = { dataset, onWay };
-  return (
-    <div className="max-w-4xl" key={way}>
-      <TextButton
-        onClick={() => onWay("files")}
-        className="mb-4 inline-flex items-center gap-1.5 text-body pointer-coarse:min-h-11"
-      >
-        <ArrowLeft className="size-4" aria-hidden />
-        Add data
-      </TextButton>
-      {way === "table" && <FromTable {...props} kind="table" />}
-      {way === "traces" && <FromTable {...props} kind="traces" />}
-      {way === "bucket" && <FromBucket {...props} />}
-      {way === "hub" && <FromHub {...props} />}
-      {way === "addresses" && <FromAddresses {...props} />}
-      {way === "code" && <FromCode {...props} />}
-    </div>
-  );
-}
-
-/** The heading of a way, and what to know about it for who asks. */
-export function Intro({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <h2 className="mb-6 font-[620] text-heading">
-      {title} <Info>{children}</Info>
-    </h2>
   );
 }
 

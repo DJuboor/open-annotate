@@ -4,7 +4,7 @@ import { useState } from "react";
 import { plural } from "@/lib/format";
 import { Button, Field, Input, LoadError, Notice, Select } from "@/ui";
 import { kindsIn } from "../words";
-import { Intro, type WayProps } from "./AddData";
+import type { WayProps } from "./AddData";
 import { Columns } from "./Columns";
 import { Episodes, episodesIn, importEpisodes } from "./Episodes";
 import {
@@ -56,10 +56,6 @@ export function FromHub({ dataset }: WayProps) {
   const configs = preview?.configs ?? {};
   return (
     <div>
-      <Intro title="Hugging Face Hub">
-        Copies rows of a public dataset, with pictures and sound. The videos of LeRobot episodes
-        stay on the Hub.
-      </Intro>
       <form
         className="flex max-w-xl items-end gap-2"
         onSubmit={(e) => {

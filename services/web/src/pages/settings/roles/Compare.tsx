@@ -2,7 +2,7 @@
 import { Check, Minus } from "lucide-react";
 import { Fragment, useState } from "react";
 import { DOCKED, useMedia } from "@/lib/media";
-import { Select } from "@/ui";
+import { Info, Select } from "@/ui";
 import { holdersOf, RIGHTS, type Role } from "../rights";
 
 export function Compare({ roles, onOpen }: { roles: Role[]; onOpen: (role: Role) => void }) {
@@ -29,7 +29,9 @@ export function Compare({ roles, onOpen }: { roles: Role[]; onOpen: (role: Role)
           <ul className="divide-y divide-line">
             {rights.map((right) => (
               <li key={right.id} className="py-3">
-                <p className="text-body">{right.name}</p>
+                <p className="text-body">
+                  {right.name} <Info>{right.hint}</Info>
+                </p>
                 <p className="mt-1 grid grid-cols-2 gap-2 text-small">
                   {shown.map((role, i) => (
                     <span key={i} className="flex items-center gap-1.5 truncate">
@@ -104,10 +106,7 @@ function Table({ roles, onOpen }: { roles: Role[]; onOpen: (role: Role) => void 
                     scope="row"
                     className="sticky left-0 z-1 border-b bg-canvas py-2.5 pr-4 text-left font-normal group-hover:bg-hover"
                   >
-                    {right.name}
-                    {right.hint && (
-                      <span className="block text-caption text-ink-3">{right.hint}</span>
-                    )}
+                    {right.name} <Info>{right.hint}</Info>
                   </th>
                   {roles.map((role) => (
                     <td key={role.key} className="border-b px-2 group-hover:bg-hover">

@@ -75,6 +75,29 @@ on("post", "/projects/{project_id}/tasks/cards", async ({ ids: [project], body }
   return pageOf(cards, (c) => c.task.id, body.after, body.limit ?? 100);
 });
 
+/** Labels by their names only. Who chooses gold tasks sees no more of them. */
+function labelsIn(said: Schemas["Said"][]): Schemas["AnnotationOut"][] {
+  const labels = said.flatMap(({ question_id, target, value, text }) =>
+    question_id
+      ? [{ kind: "answer", class_id: question_id, data: { value, target } }]
+      : Array.from({ length: Number.parseInt(text, 10) || 1 }, () => ({
+          ...{ kind: "bbox", class_id: value, data: {} },
+        })),
+  );
+  return labels as unknown as Schemas["AnnotationOut"][];
+}
+
+on("post", "/projects/{project_id}/tasks/read", async ({ ids: [project], body }) => {
+  const found = await tasksWith(project!, body.filter);
+  const { items, next } = pageOf(found, (t) => t.row.id, body.after, body.limit ?? 100);
+  const tasks = items.map(({ row, card }) => ({
+    ...row,
+    ...{ media_type: "", url: null, content: null, metadata: {}, tags: [] },
+    labels: labelsIn(card.task.said.filter((s) => s.is_final)),
+  }));
+  return { items: tasks, next };
+});
+
 on("post", "/projects/{project_id}/tasks/count", async ({ ids: [project], body }) => {
   const all = (await tasksWith(project!, body.filter)).map((t) => t.row);
   const chosen = body.task_ids ? all.filter((t) => body.task_ids!.includes(t.id)) : all;

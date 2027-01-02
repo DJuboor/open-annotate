@@ -2,15 +2,12 @@
 import { Link } from "react-router";
 import { useCan } from "@/shell/me";
 import { Code } from "@/ui";
-import { Intro, type WayProps } from "./AddData";
+import type { WayProps } from "./AddData";
 
 export function FromCode({ dataset }: WayProps) {
   const canMakeKeys = useCan("keys.manage");
   return (
     <div className="max-w-2xl">
-      <Intro title="From code">
-        For data that arrives regularly, or metadata that only a program knows.
-      </Intro>
       <div className="space-y-5 text-body">
         <Step n={1} title="Install the package">
           <Code>pip install openannotate-sdk</Code>

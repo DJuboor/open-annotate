@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 /** What people read when they try what needs a server. */
-const refusal = (page: Page) => page.getByText("No server is behind this demo").first();
+const refusal = (page: Page) => page.getByText("Not in the demo").first();
 
 async function openProject(page: Page, name: string, tab: string): Promise<void> {
   await page.goto("demo.html#/projects");

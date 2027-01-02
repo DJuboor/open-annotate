@@ -6,7 +6,7 @@ import { useAddress } from "@/lib/address";
 import { WithBar } from "@/shell/bar";
 import { useCan } from "@/shell/me";
 import { Button, Cover, LoadError, NamedAbove, Page, Skeleton, Waiting } from "@/ui";
-import { AddData, WAYS } from "./add/AddData";
+import { AddData, OTHERS } from "./add/AddData";
 import { NoAccess } from "./Datasets";
 import { useDataset } from "./data";
 import { type Dataset, mainKind } from "./words";
@@ -42,6 +42,7 @@ function Known({ datasetId }: { datasetId: string }) {
     );
   }
   const at = `/datasets/${datasetId}`;
+  const other = OTHERS.find((w) => w.id === way);
   return (
     <WithBar
       back={{ to: "/datasets", label: "All datasets" }}
@@ -72,10 +73,14 @@ function Known({ datasetId }: { datasetId: string }) {
     >
       <DatasetContext value={dataset}>
         {canWrite && way ? (
-          <Page title="Add data" back={{ to: at, label: "Data" }}>
+          <Page
+            title={other?.name ?? "Add data"}
+            about={other?.hint}
+            back={other ? { to: `${at}?add=files`, label: "Add data" } : { to: at, label: "Data" }}
+          >
             <AddData
               dataset={dataset}
-              way={WAYS.some((w) => w.id === way) ? way : "files"}
+              way={other?.id ?? "files"}
               onWay={(to) => set({ add: to })}
             />
           </Page>

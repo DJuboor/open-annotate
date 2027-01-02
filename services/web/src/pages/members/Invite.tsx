@@ -11,6 +11,7 @@ import {
   confirm,
   Dialog,
   Field,
+  Info,
   Notice,
   OptionList,
   Textarea,
@@ -171,7 +172,8 @@ export function Invite({
         {asksProjects && (
           <div className="flex min-w-0 flex-col gap-1.5">
             <h3 className="font-[560] text-small">
-              Projects <span className="ml-1 font-normal text-ink-3">optional</span>
+              Projects <span className="mx-1 font-normal text-ink-3">optional</span>
+              <Info>Without a project, they have nothing to label yet.</Info>
             </h3>
             {opensAll ? (
               <p className="text-ink-2 text-small">{role?.name} opens every project</p>
@@ -193,9 +195,6 @@ export function Invite({
                   label: <ProjectChoice project={p} />,
                 }))}
               />
-            )}
-            {!opensAll && !projects.length && (
-              <p className="text-pretty text-ink-3 text-small">Without one, there is no work</p>
             )}
           </div>
         )}

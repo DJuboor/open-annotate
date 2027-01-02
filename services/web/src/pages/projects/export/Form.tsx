@@ -305,7 +305,7 @@ export function Contents({
             label="Tasks"
             note={
               format.counts_votes && wanted.which === "done" && project.progress.review && several
-                ? `${count(project.progress.review)} in review are left out, where people disagree`
+                ? `${count(project.progress.review)} in review left out`
                 : undefined
             }
           >

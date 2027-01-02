@@ -88,7 +88,7 @@ test("own words are kept, and the page says that nothing can answer them", async
 test("a topic without known answers says so before anybody writes", async () => {
   const talk = hold("Mend a bicycle");
   await vi.waitFor(() => expect(talk.state.suggested).toMatchObject({ message: null }));
-  expect(talk.state.suggested!.note).toMatch(/No server/);
+  expect(talk.state.suggested!.note).toMatch(/Not in the demo/);
   expect(talk.state.draft).toBe("");
   talk.close();
 });

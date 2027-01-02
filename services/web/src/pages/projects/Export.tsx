@@ -107,7 +107,7 @@ function Maker({ formats }: { formats: Format[] }) {
                   )
                 }
               >
-                Export {format.name}
+                Export
               </Button>
               {isMade && make.data && (
                 // On a phone it lies over the choices, which would show through.
