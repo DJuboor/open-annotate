@@ -68,6 +68,35 @@ it("keeps as many parts in sight when the instructions beside them are closed", 
   expect(tape.width / tape.view.scale).toBeCloseTo(4000);
 });
 
+it("goes to what a review asks about, also when it was asked before there was a width", async () => {
+  const { session } = await open();
+  const tape = new Tape(session);
+  tape.study({ start: 4000, end: 4100 });
+  tape.resize(1000);
+  expect(tape.shown).toEqual({ start: 3900, end: 4200 });
+  expect(tape.player.now).toBe(4000);
+});
+
+/** Given two people who number the voices the other way round, and a review that asks about one. */
+it("shows a version in the class that was given, and in my class only to compare", async () => {
+  const turn = (id: string, class_id: string) =>
+    ({
+      ...{ id, class_id, kind: "segment", attributes: {}, source: "human" },
+      data: { start_ms: 1000, end_ms: 2000 },
+    }) as unknown as Label;
+  const { session, tape } = await open([turn("mine", "ann")], {
+    classes: [
+      { id: "voices", name: "Voices", kinds: [], interchangeable: true },
+      ...["ann", "bo"].map((id) => ({ id, name: id, kinds: ["segment"], parent: "voices" })),
+    ],
+  });
+  const classOf = () => tape.compared()!.segments[0]!.label.class_id;
+  session.store.setState({ ghosts: [turn("theirs", "bo")], ghostsOf: "Bo" });
+  expect(classOf()).toBe("bo");
+  session.store.setState({ comparing: "b" });
+  expect(classOf()).toBe("ann");
+});
+
 it("plays a segment that was drawn, with the caret in its text, only where there is one", async () => {
   const { session, tape, drag, said } = await open();
   await drag(100, 200);

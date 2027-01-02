@@ -340,7 +340,7 @@ export class Wave {
     this.head.style.transform = `translateX(${this.gutter + x - 0.75}px)`;
     this.head.style.visibility = visible ? "visible" : "hidden";
     const { samples, peaks, draft, channel, look, lines, ranges, measured } = tape.state;
-    const { selected, hovered, hidden } = tape.session.state;
+    const { selected, hovered, hidden, tags } = tape.session.state;
     const { view, width, segments } = tape;
     const ratio = window.devicePixelRatio || 1;
     const state: unknown[] = [
@@ -358,6 +358,8 @@ export class Wave {
     ];
     state.push(
       hidden,
+      tags,
+      tape.isAsked,
       drag?.range ?? null,
       drag?.words,
       draft,
@@ -492,7 +494,7 @@ export class Wave {
   private paintBoxes(field: Field, now: number): void {
     const { tape, ctx, colors, drag } = this;
     if (this.boxed.length)
-      drawBoxes(ctx, field, tape.width, this.boxed, tape.session.state, this.areaOf, colors);
+      drawBoxes(ctx, field, tape.width, this.boxed, tape.session.state, this.areaOf, colors, tape.isAsked); // biome-ignore format: one line
     const classId = drag?.classId ?? tape.activeClass;
     const active = tape.classes.find((c) => c.id === classId);
     if (!active?.bands) return;
@@ -611,6 +613,7 @@ export class Wave {
     const { from, scale } = tape.view;
     const until = from + tape.width / scale;
     const { selected, hovered } = tape.session.state;
+    const { isAsked } = tape;
     ctx.fillStyle = colors.line;
     if (!this.isOneLane)
       for (const { top } of this.lanes) ctx.fillRect(0, top - 0.5, tape.width, 1);
@@ -634,7 +637,7 @@ export class Wave {
         if (range.end < from || range.start > until) return;
         const { label, id, text } = segment;
         const look = {
-          selected: selected.has(id),
+          selected: selected.has(id) || (isAsked && lane.theirs),
           hovered: hovered === id,
           open: isSuggestion(label),
           lost: lost.has(segment) ? this.bad : undefined,

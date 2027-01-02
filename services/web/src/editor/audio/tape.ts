@@ -39,6 +39,7 @@ import {
   splitText,
   tagsIn,
   uncovered,
+  viewOn,
   wordAt,
 } from "./segments";
 import { USUAL, type VoiceRanges } from "./voice";
@@ -172,6 +173,8 @@ export class Tape {
   view: TapeView = { from: 0, scale: 0 };
   /** Where somebody moved and zoomed to. With parts of a fixed length the view is of whole ones. */
   private wanted: TapeView = this.view;
+  /** What was to be studied before there was a width to show it in. */
+  private first: Range | null = null;
   /** Set when segments are parts of the same length. */
   readonly parts: Parts | null = null;
   /** Width of the drawing in pixels. */
@@ -715,6 +718,7 @@ export class Tape {
     const at = resumeAt(this.session);
     if (parts) parts.mark(parts.at(at));
     else this.seek(at);
+    if (this.first) this.study(this.first);
   }
 
   /** Zooms around a time that stays where it is: under the pointer, or the playhead. */
@@ -747,10 +751,14 @@ export class Tape {
 
   /** Shows a part large enough to judge it, with what is around it, and puts the playhead there. */
   study(range: Range): void {
+    if (!this.width) {
+      this.first = range;
+      return;
+    }
     const { start, end } = range;
-    const length = Math.max(end - start, 50);
-    if (length * this.view.scale < STUDIED) this.show(start - length, this.width / (length * 3));
-    else this.reveal(range);
+    const part = { start, end: Math.max(end, start + 50) };
+    const { from, scale } = viewOn(part, this.view, this.width, STUDIED);
+    this.show(from, scale);
     this.player.seek(start);
   }
 
@@ -1663,11 +1671,19 @@ export class Tape {
     return label.data.voice == null ? NOBODY.name : `Voice ${label.data.voice}`;
   }
 
-  /** What others have marked, while somebody compares with it. */
+  /** What others have marked, while somebody compares with it, or a review asks about it. */
   compared(): { name: string; segments: Segment[] } | null {
-    const { ghosts, ghostsOf: name } = this.session.state;
+    const { ghosts, ghostsOf: name, comparing } = this.session.state;
     if (!ghosts.length) return null;
-    return { name, segments: this.withMyNumbers(segmentsIn(ghosts as SegmentLabel[])) };
+    const theirs = segmentsIn(ghosts as SegmentLabel[]);
+    // A review can ask which of the numbers is right.
+    return { name, segments: comparing ? this.withMyNumbers(theirs) : theirs };
+  }
+
+  /** Whether a review asks about something that is marked, so that the rest steps back. */
+  get isAsked(): boolean {
+    const { review } = this.session;
+    return !!review?.state.open && !review.state.editing && review.sight.labels.length > 0;
   }
 
   /** Calls their Speaker 1 what I call the same voice, so that both are in the same color. */

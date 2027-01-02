@@ -1,5 +1,6 @@
 /** Boxes in time and frequency on the spectrogram: where they are, how they look, and their edges. */
 import { FAMILY } from "../names";
+import type { EditorState } from "../session";
 import { isSuggestion } from "../types";
 import type { BlockLook, Colors, Lane } from "./draw";
 import type { Axis } from "./look";
@@ -139,12 +140,12 @@ export function drawBox(
     ? 0.18
     : look.hovered
       ? 0.16
-      : look.theirs || look.open
+      : look.theirs || look.open || look.aside
         ? 0
         : 0.08;
   ctx.fillStyle = color;
   ctx.fillRect(left, top, w, h);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = look.aside ? 0.3 : 1;
   // A light line around it, so that it can be seen on dark sound as well.
   ctx.strokeStyle = colors.surface;
   ctx.lineWidth = look.selected ? 4 : 3;
@@ -154,8 +155,9 @@ export function drawBox(
   if (look.open || look.theirs) ctx.setLineDash(look.theirs ? [2, 3] : [5, 3]);
   ctx.strokeRect(left, top, w, h);
   ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
   // On a small box they would hide the call. Its edges can be taken hold of all the same.
-  if (look.selected && area.band && Math.min(w, h) > SMALL)
+  if (look.selected && !look.theirs && area.band && Math.min(w, h) > SMALL)
     for (const [x, y] of [
       [left, top],
       [right, top],
@@ -167,14 +169,17 @@ export function drawBox(
       ctx.roundRect(x - CORNER / 2, y - CORNER / 2, CORNER, CORNER, 2);
       ctx.fill();
     }
-  if (!name) return;
+  if (!name || look.aside) return;
   ctx.font = FONT;
   const wide = ctx.measureText(name).width;
   if (!look.selected && !look.hovered && wide + 8 > w) return;
-  // Above the box, or inside where there is no room above.
-  const isAbove = top - 15 >= field.top;
+  // Above the box, or inside where there is no room above. Another version has its name at the
+  // lower edge, because both often begin at the same height.
+  const isOther = look.theirs && look.selected && area.band;
+  const isAbove = !isOther && top - 15 >= field.top;
+  const beside = bottom + 15 > field.top + field.height ? bottom - 9 : bottom + 9;
   const x = Math.max(4 + field.aside, left + (isAbove ? 0 : 5));
-  const y = isAbove ? top - 8 : top + 10 + line * 15;
+  const y = isOther ? beside : isAbove ? top - 8 : top + 10 + line * 15;
   ctx.textBaseline = "middle";
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
@@ -184,15 +189,20 @@ export function drawBox(
   ctx.fillText(name, x, y);
 }
 
-/** All boxes of some lanes that are in sight, the selected ones on top. */
+/**
+ * All boxes of some lanes that are in sight, the selected ones on top.
+ *
+ * @param isAsked Whether a review asks about the selected ones and those of others.
+ */
 export function drawBoxes(
   ctx: CanvasRenderingContext2D,
   field: Field,
   width: number,
   lanes: readonly Lane[],
-  { selected, hovered }: { selected: ReadonlySet<string>; hovered: string | null },
+  { selected, hovered, tags }: Pick<EditorState, "selected" | "hovered" | "tags">,
   areaOf: (segment: Segment) => Area,
   colors: Colors,
+  isAsked = false,
 ): void {
   const { from, scale } = field.view;
   const until = from + width / scale;
@@ -206,11 +216,13 @@ export function drawBoxes(
     for (const segment of lane.segments) {
       const area = areaOf(segment);
       if (area.end < from || area.start > until) continue;
+      const isMeant = selected.has(segment.id) || (isAsked && lane.theirs);
       const look = {
-        selected: selected.has(segment.id),
+        selected: isMeant,
         hovered: hovered === segment.id,
         open: isSuggestion(segment.label),
         theirs: lane.theirs,
+        aside: isAsked && !isMeant && hovered !== segment.id,
       };
       const draw = () =>
         drawBox(
@@ -218,7 +230,7 @@ export function drawBoxes(
           field,
           width,
           area,
-          segment.text || lane.name,
+          tags.get(segment.id) ?? (segment.text || lane.name),
           lane.color,
           look,
           colors,

@@ -93,6 +93,18 @@ async function open(
   return { session, plot, drag, said, frame };
 }
 
+it("goes to what a review asks about, also when it was asked before the recording was there", async () => {
+  const { session } = await open();
+  const plot = new Plot(session);
+  onTestFinished(() => plot.destroy());
+  plot.study({ start: 4000, end: 4100 });
+  plot.resize(1000);
+  await vi.waitFor(() => expect(plot.copy).not.toBeNull());
+  expect(plot.now).toBe(4000);
+  expect(plot.shown.start).toBeLessThanOrEqual(4000);
+  expect(plot.shown.end).toBeGreaterThanOrEqual(4100);
+});
+
 it("gives the class of a digit to the next stretch, and to one that somebody selects", async () => {
   const { session, drag, said } = await open();
   session.pickClass("rem");

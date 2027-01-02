@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectClass } from "../types";
-import { Field } from "./boxes";
-import { isFromRight, lanesOf, Outline } from "./draw";
+import { drawBoxes, Field } from "./boxes";
+import { type Colors, isFromRight, type Lane, lanesOf, Outline } from "./draw";
 import { Axis } from "./look";
 import { resampled } from "./own";
 import { Peaks } from "./peaks";
@@ -15,6 +15,7 @@ import {
   stack,
   tagsIn,
   uncovered,
+  viewOn,
   withUnknown,
   wordAt,
 } from "./segments";
@@ -47,6 +48,18 @@ describe("segments", () => {
     expect(apart[1]!.top).toBe(apart[0]!.height);
   });
 
+  it("are judged in a view that shows all of them, and that stays where it is if it does", () => {
+    const shown = (start: number, end: number) => {
+      const { from, scale } = viewOn(range(start, end), { from: 1000, scale: 0.1 }, 100, 20);
+      return [from, from + 100 / scale].map(Math.round);
+    };
+    expect(shown(1200, 1600)).toEqual([1000, 2000]);
+    expect(shown(1900, 2300)).toEqual([1600, 2600]);
+    expect(shown(1200, 1300)).toEqual([1100, 1400]); // only 10 pixels wide before
+    expect(shown(1500, 3500)).toEqual([1300, 3700]);
+    expect(shown(1900, 1900)).toEqual([1400, 2400]); // a moment, by what is around it
+  });
+
   it("finds what no segment covers, also when segments overlap or lie inside each other", () => {
     const segments = [range(10, 50), range(20, 30), range(45, 60), range(95, 120)];
     expect(uncovered([range(0, 100)], segments, 5)).toEqual([range(0, 10), range(60, 95)]);
@@ -68,6 +81,39 @@ describe("segments", () => {
   it("joins texts with a space where the script has spaces", () => {
     expect(joinTexts(["one ", "", " two"])).toBe("one two");
     expect(joinTexts(["你好", "世界"])).toBe("你好世界");
+  });
+});
+
+/** Given three calls and a fourth that only Bo drew, a review asks about that one. */
+describe("boxes", () => {
+  it("step back behind what a review asks about, and tell who drew which", () => {
+    const drawn: string[] = [];
+    const state: Record<string, unknown> = { globalAlpha: 1, lineWidth: 1 };
+    const does: Record<string, unknown> = {
+      measureText: () => ({ width: 10 }),
+      fillText: (text: string, _: number, y: number) => drawn.push(`${text} ${y}`),
+      strokeRect: (x: number) => drawn.push(`${x}: ${state.globalAlpha}`),
+    };
+    const ctx = new Proxy(state, {
+      get: (_, key: string) => does[key] ?? state[key] ?? (() => {}),
+    }) as unknown as CanvasRenderingContext2D;
+    let low = 1000;
+    const call = (id: string, start: number) =>
+      ({ id, start, end: start + 100, band: { low, high: 4000 }, label: {} }) as Segment;
+    const lane = (theirs: boolean, ...segments: Segment[]) =>
+      ({ name: "Wood thrush", color: "#000", segments, theirs }) as unknown as Lane;
+    const field = new Field({ from: 0, scale: 1 }, new Axis("linear", 0, null, 8000), 0, 200);
+    const draw = (isAsked: boolean) => {
+      drawn.length = 0;
+      const now = { selected: new Set(["b"]), hovered: null, tags: new Map([["b", "Ann"], ["d", "Bo"]]) }; // biome-ignore format: one line
+      const lanes = [lane(false, call("a", 0), call("b", 200)), lane(true, call("d", 230))];
+      drawBoxes(ctx, field, 1000, lanes, now, (s) => s, {} as Colors, isAsked);
+      return [...new Set(drawn)];
+    };
+    expect(draw(true)).toEqual(["0: 0.3", "200: 1", "Ann 92", "230: 1", "Bo 184"]);
+    expect(draw(false)).toContain("0: 1");
+    low = 100; // without room for a name below it
+    expect(draw(true)).toContain("Bo 188.5");
   });
 });
 

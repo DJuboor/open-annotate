@@ -121,6 +121,24 @@ export const sameTimes = (a: readonly Segment[], b: readonly Segment[]): boolean
 export const shared = (a: Range, b: Range): number =>
   Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 
+/**
+ * The view in which somebody can judge a part: all of it, and at least so many pixels wide. It stays
+ * as it was when it shows that, and what it goes to comes to its middle.
+ */
+export function viewOn(
+  { start, end }: Range,
+  { from, scale }: { from: number; scale: number },
+  width: number,
+  least: number,
+): { from: number; scale: number } {
+  const length = end - start;
+  const now = width / scale;
+  const span = length && length * scale < least ? length * 3 : Math.max(now, length * 1.2);
+  // A moment has no width and is judged by what is around it.
+  if (length && span === now && start >= from && end <= from + now) return { from, scale };
+  return { from: start + (length - span) / 2, scale: width / span };
+}
+
 /** The names that somebody else's numbered classes have among mine, by who shares most time. */
 export function sameVoices(
   mine: readonly Segment[],

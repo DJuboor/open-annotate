@@ -13,6 +13,7 @@ import {
   segmentsIn,
   segmentsOf,
   uncovered,
+  viewOn,
 } from "../audio/segments";
 import type { EditorSession } from "../session";
 import { type Label, newId, type ObjectClass } from "../types";
@@ -149,6 +150,8 @@ export class Plot {
   view: View = { from: 0, scale: 0 };
   /** Where somebody moved and zoomed to. With parts of a fixed length the view is of whole ones. */
   private wanted: View = this.view;
+  /** What was to be studied before there was anything to show it in. */
+  private first: Range | null = null;
   /** Set when stretches are labeled in parts of the same length. */
   parts: Parts | null = null;
   /** The classes for such parts. The others mark what happens in between. */
@@ -373,6 +376,7 @@ export class Plot {
     const at = resumeAt(this.session);
     if (this.parts) this.parts.mark(this.parts.at(at));
     else this.seek(at);
+    if (this.first) this.study(this.first);
   }
 
   /** Shows the recording from a time on, as far as there is any. */
@@ -459,14 +463,13 @@ export class Plot {
 
   /** Shows a part large enough to judge it, with what is around it. */
   study(range: Range): void {
-    const { start, end } = range;
-    const { scale } = this.view;
-    this.now = start;
-    if (end <= start) this.show(start - this.span / 2, scale);
-    else if ((end - start) * scale < SEEN)
-      this.show(start - (end - start), this.width / ((end - start) * 3));
-    else this.reveal(range);
-    this.wake();
+    if (!this.view.scale) {
+      this.first = range;
+      return;
+    }
+    this.now = range.start;
+    const { from, scale } = viewOn(range, this.view, this.width, SEEN);
+    this.show(from, scale);
   }
 
   /** Moves a part of the recording into sight when it is not. */

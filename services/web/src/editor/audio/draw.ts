@@ -238,6 +238,8 @@ export interface BlockLook {
   /** A suggestion that nobody checked. */
   open: boolean;
   theirs: boolean;
+  /** It steps back behind what a review asks about. */
+  aside?: boolean;
   /** A color when it lies in nothing, although it should. */
   lost?: string;
 }
