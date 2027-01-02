@@ -8082,7 +8082,7 @@ export interface components {
             target: string | null;
             /**
              * Labels
-             * @description Which labels are this one thing, by whose they are. With those of people are those that the review started from
+             * @description Which labels are this one thing, by whose they are. With those of people are those that the review started from. Of an order one of each thing that all of them marked, with the same things in the same places for everybody
              */
             labels: {
                 [key: string]: string[];
@@ -8094,6 +8094,11 @@ export interface components {
             joins: {
                 [key: string]: string[];
             }[];
+            /**
+             * Links
+             * @description What comes along with a thing that only some marked
+             */
+            links: components["schemas"]["LinkOut"][];
             /**
              * Time Ms
              * @description Of a stretch of equal parts
@@ -11643,6 +11648,33 @@ export interface components {
              * @description By question
              */
             options: {
+                [key: string]: string[];
+            };
+        };
+        /**
+         * LinkOut
+         * @description What a thing that only some marked is joined with.
+         */
+        LinkOut: {
+            /**
+             * By
+             * @description Who joined them, by the ids of their work
+             */
+            by: string[];
+            /**
+             * Class Id
+             * @description The relation
+             */
+            class_id: string;
+            /**
+             * Source
+             * @description Like labels of DisputeOut
+             */
+            source: {
+                [key: string]: string[];
+            };
+            /** Target */
+            target: {
                 [key: string]: string[];
             };
         };

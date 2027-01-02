@@ -57,6 +57,8 @@ _ONE_THING = 0.2
 # Outlines of one thing that have less in common than this are worth a choice, also in a project
 # that is content with less.
 _LOOSE = 0.7
+# Nobody hears where a turn begins more exactly than this, in milliseconds.
+_HEARD = 250
 
 About = Literal[
     "there",  # only some of them marked it
@@ -82,6 +84,16 @@ class Voice:
 
 
 @dataclass
+class Link:
+    """What a thing is joined with, by some of those who marked both."""
+
+    by: list[uuid.UUID]  # the ids of their work
+    class_id: str  # the relation
+    source: Labels
+    target: Labels
+
+
+@dataclass
 class Dispute:
     """One thing that people said differently about."""
 
@@ -93,8 +105,10 @@ class Dispute:
     # face the other way, "hidden" for joints, "over_time" for what changes along a track.
     name: str | None = None
     target: str | None = None  # the part of the item that the question is about
+    # Of an order, one label of each thing that all of them marked, the same things for everybody.
     labels: Labels = field(default_factory=dict)
     joins: list[Labels] = field(default_factory=list)  # what a relation goes from, and to
+    links: list[Link] = field(default_factory=list)  # what comes along with a thing
     time_ms: tuple[int, int] | None = None  # of equal parts
 
 
@@ -173,9 +187,13 @@ class _Review:
     def disputes(self) -> Iterator[Dispute]:
         """Yield what is about things first, then how these are related, and answers last."""
         things = self._things()
-        for thing in things:
-            yield from self._about(thing)
-        yield from _Relations(self, things).disputes()
+        relations = _Relations(self, things)
+        for i, thing in enumerate(things):
+            for dispute in self._about(thing):
+                if dispute.about == "there":
+                    dispute.links = relations.of(i)
+                yield dispute
+        yield from relations.disputes()
         yield from self._parts()
         yield from self._answers()
 
@@ -299,7 +317,7 @@ class _Review:
         words = self.voices(texts.items(), lambda a, b: spoken(a) == spoken(b))
         if len(words) > 1:
             yield dispute("words", [Voice(v.by, v.value or None) for v in words])
-        if is_one_each and not self.comparer.is_by_time([m for (m,) in marked.values()]):
+        if is_one_each:
             for name, said in self._places({who: m for who, (m,) in marked.items()}):
                 yield dispute("place", said, name)
 
@@ -328,6 +346,9 @@ class _Review:
             return
         shapes = [m.shape for m in marks]
         place = similarity(shapes, shapes, self.frames)
+        if self.comparer.is_by_time(marks):
+            ends = np.array([s.range for s in shapes])  # type: ignore[union-attr]
+            place = np.where((abs(ends[:, None] - ends) <= _HEARD).all(2), 1, place)
         measures: list[tuple[str | None, Matrix]] = [(None, place)]
         if not (place < self.limit).any():
             pairs = [[self._details(a, b) for b in marks] for a in marks]
@@ -421,6 +442,22 @@ class _Relations:
         ]
         self.first = list(range(len(things)))  # leads to the first of those that are one for all
 
+    def of(self, thing: int) -> list[Link]:
+        """Return what people joined a thing with."""
+        by: dict[tuple[str, int, int], list[uuid.UUID]] = defaultdict(list)
+        for who, relation, a, b in self._ends("link", "same", "order"):
+            if thing in (a, b) and a != b:
+                by[relation, a, b].append(self.review.ids[who])
+        return [
+            Link(
+                ids,
+                relation,
+                self.review.labels(self.things[a]),
+                self.review.labels(self.things[b]),
+            )
+            for (relation, a, b), ids in by.items()
+        ]
+
     def disputes(self) -> Iterator[Dispute]:
         """Yield what people take for one thing first, because relations are to any part of it."""
         yield from self._same()
@@ -469,12 +506,12 @@ class _Relations:
                 said = ((who, name if b in one[who][a] else None) for who in asked)
                 yield self._dispute(a, b, self.review.voices(said, _is_equal))
 
-    def _ends(self, means: str) -> Iterator[tuple[int, str, int, int]]:
-        """Yield the relations of this meaning that everybody has, between things."""
+    def _ends(self, *means: str) -> Iterator[tuple[int, str, int, int]]:
+        """Yield the relations with these meanings that everybody has, between things."""
         for who in self.review.people:
             here = self.at[who]
             for relation, source, target in self.review.sets[who].relations:
-                if self.means.get(relation) == means and source in here and target in here:
+                if self.means.get(relation) in means and source in here and target in here:
                     yield who, relation, here[source], here[target]
 
     def _links(self) -> Iterator[Dispute]:
@@ -509,12 +546,17 @@ class _Relations:
         for who, relation, a, b in self._ends("order"):
             followed[relation][who][a] = b
         shared = set.intersection(*(set(self.at[who].values()) for who in self.review.people))
+        labels = {
+            one: [self.things[i][who][0].id for i in sorted(shared)]
+            for who, one in enumerate(self.review.ids)
+            if shared.issubset(self.at[who].values())
+        }
         for relation, by in followed.items():
             said = ((who, _among(by.get(who, {}), shared)) for who in self.review.people)
             voices = self.review.voices(said, _is_equal)
             if len(voices) > 1:
                 key, without = f"order/{relation}", [Voice(v.by) for v in voices]
-                yield Dispute(key, "order", without, relation)
+                yield Dispute(key, "order", without, relation, labels=labels)
 
 
 def _among(after: dict[int, int], some: set[int]) -> dict[int, int]:

@@ -154,6 +154,8 @@ def test_speech_differs_in_who_speaks_and_in_words_but_not_in_where_it_is_cut():
     longer = [turn("s1", 0, 4000, "Hello there, how is she?"), *a[1:]]
     (words, *_) = found(SPEECH, longer, b)
     assert words.labels == {ANN: [longer[0]["id"]], BEN: [b[0]["id"], b[1]["id"]]}
+    late = [*a[:4], turn("s2", 13_800, 15_000, "Who said that")]
+    assert [(d.about, d.class_id) for d in found(SPEECH, a, late)] == [("place", "s2")]
 
 
 def test_equal_parts_differ_in_stretches():
@@ -207,6 +209,18 @@ def test_relations_differ_by_what_they_join():
         [*b, link("next", b[1], b[0]), link("next", b[0], b[2])],
     )
     assert briefly(order) == [("order", "next", ("Ann", None), ("Ben", None))]
+    assert order[0].labels == {ANN: [one["id"] for one in a], BEN: [one["id"] for one in b]}
+
+
+def test_what_a_thing_is_joined_with_comes_along():
+    """Given a box that only Ann has, it is told what she joined it with, in the labels of both."""
+    schema = CARS | {"relations": [{"id": "tows", "name": "tows"}]}
+    a, b = [box(0), box(300)], [box(0)]
+    (there,) = found(schema, [*a, link("tows", a[1], a[0])], b)
+    (tows,) = there.links
+    assert (there.about, tows.class_id, tows.by) == ("there", "tows", [ANN])
+    assert tows.source == {ANN: [a[1]["id"]]}
+    assert tows.target == {ANN: [a[0]["id"]], BEN: [b[0]["id"]]}
 
 
 def test_labels_of_one_suggestion_can_be_two_things():

@@ -287,6 +287,15 @@ class VoiceOut(Out):
     )
 
 
+class LinkOut(Out):
+    """What a thing that only some marked is joined with."""
+
+    by: list[uuid.UUID] = Field(description="Who joined them, by the ids of their work")
+    class_id: str = Field(description="The relation")
+    source: dict[uuid.UUID, list[uuid.UUID]] = Field(description="Like labels of DisputeOut")
+    target: dict[uuid.UUID, list[uuid.UUID]]
+
+
 class DisputeOut(Out):
     """One thing that people said differently about a task."""
 
@@ -306,11 +315,13 @@ class DisputeOut(Out):
     target: str | None = Field(description="The message or response that the question is about")
     labels: dict[uuid.UUID, list[uuid.UUID]] = Field(
         description="Which labels are this one thing, by whose they are. With those of people are "
-        "those that the review started from"
+        "those that the review started from. Of an order one of each thing that all of them "
+        "marked, with the same things in the same places for everybody"
     )
     joins: list[dict[uuid.UUID, list[uuid.UUID]]] = Field(
         description="What a relation goes from, and to, each like labels. Empty for all else"
     )
+    links: list[LinkOut] = Field(description="What comes along with a thing that only some marked")
     time_ms: tuple[int, int] | None = Field(description="Of a stretch of equal parts")
 
 
