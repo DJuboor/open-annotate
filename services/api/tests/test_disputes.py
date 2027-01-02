@@ -97,6 +97,11 @@ def test_most_people_come_first_and_loose_outlines_are_a_choice():
     )
 
 
+def test_where_all_are_like_one_of_them_there_is_no_other_place_to_choose():
+    """Given two people on both sides of a third, who is close enough to each, nothing is asked."""
+    assert found(CARS, [box(0)], [box(6)], [box(12)]) == []
+
+
 def test_what_only_somebody_was_asked_is_no_difference():
     """Given a question that only those who say yes get, its answer waits for that one."""
     schema = {

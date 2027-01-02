@@ -355,13 +355,13 @@ class _Review:
             names = pairs[0][0].keys()
             measures = [(n, np.array([[p[n] for p in row] for row in pairs])) for n in names]
         for name, alike in measures:
-            if (alike < self.limit).any():
-                # Around the one who is most like all the others.
-                order = np.argsort(-alike.sum(1), kind="stable").tolist()
-                said = self.voices(
-                    ((who[i], i) for i in order),
-                    lambda i, j, alike=alike: bool(alike[i, j] >= self.limit),
-                )
+            # Around the one who is most like all the others.
+            order = np.argsort(-alike.sum(1), kind="stable").tolist()
+            said = self.voices(
+                ((who[i], i) for i in order),
+                lambda i, j, alike=alike: bool(alike[i, j] >= self.limit),
+            )
+            if len(said) > 1:
                 yield name, [Voice(v.by) for v in said]
 
     def _details(self, a: Marked, b: Marked) -> dict[str | None, float]:
