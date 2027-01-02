@@ -169,7 +169,7 @@ it("puts the versions above the question as soon as it has too little room besid
   };
   expect(isAbove()).toBe(false);
   // The row got narrower, and nothing else changed.
-  Object.defineProperty(screen.getByText("Class"), "scrollWidth", { value: 30 });
+  Object.defineProperty(screen.getByRole("status"), "scrollWidth", { value: 30 });
   act(() => {
     for (const measure of measures) measure();
   });

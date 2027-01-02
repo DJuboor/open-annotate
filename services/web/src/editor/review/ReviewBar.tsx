@@ -23,8 +23,8 @@ const SHORT = 24;
 /** So much of two texts differs when they say different things. */
 const MOSTLY = 0.8;
 /** Without much room, only this gets shorter, and not what is asked: a hair less would cut it. */
-const styleOf = ({ name }: { name: string }) =>
-  cn("truncate text-ink-2", name.length > 7 ? "min-w-12 shrink-[9999]" : "shrink-0");
+const styleOf = ({ name }: { name: string }, isAbove: boolean) =>
+  cn("truncate text-ink-2", isAbove && name.length > 7 ? "min-w-12 shrink-[9999]" : "shrink-0");
 
 export function ReviewBar() {
   const review = useSession().review!;
@@ -171,6 +171,7 @@ function Question({ dispute }: { dispute: Dispute }) {
         />
       </span>
       <span
+        ref={question}
         role="status"
         className={cn("mr-2.5 flex min-w-0 items-center gap-1.5", isAbove && "flex-1")}
       >
@@ -178,20 +179,18 @@ function Question({ dispute }: { dispute: Dispute }) {
         {thing && !(dispute.about === "class" && "color" in thing) && (
           <>
             {thing.color && <Swatch color={thing.color} />}
-            <span ref={title ? undefined : question} className={styleOf(thing)}>
-              {thing.name}
-            </span>
+            <span className={styleOf(thing, isAbove)}>{thing.name}</span>
           </>
         )}
         {title && (
-          <b ref={question} className={cn("font-[620]", isAbove ? "line-clamp-3" : "truncate")}>
+          <b className={cn("font-[620]", isAbove ? "line-clamp-3" : "shrink-0 whitespace-nowrap")}>
             {title}
           </b>
         )}
         {to && (
           <>
             {to.color && <Swatch color={to.color} />}
-            <span className={styleOf(to)}>{to.name}</span>
+            <span className={styleOf(to, isAbove)}>{to.name}</span>
           </>
         )}
         <Info>{help}</Info>
