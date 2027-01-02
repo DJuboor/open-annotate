@@ -8,6 +8,7 @@ import random
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 from openannotate_server.api.tasks import AnnotationIn
@@ -95,6 +96,7 @@ class Hand:
             if all(x.class_id not in r.source or (r.id, str(x.id)) in linked for r in needed)
         ]
         self._keep_links(done)
+        self._put_in_order(right, done)
         self._fit_answers(done, content or {})
         return done
 
@@ -106,6 +108,35 @@ class Hand:
             for label in done.labels
             if label.kind != Kind.RELATION or self._can_link(label, classes)
         ]
+
+    def _put_in_order(self, right: Sequence[AnnotationIn], done: Attempt) -> None:
+        """Link what is there in order. Whoever got a link wrong has its two ends swapped.
+
+        The app closes an order when something in it goes, so nobody hands in one with a gap.
+        """
+        there = {str(label.id) for label in done.labels}
+        for relation in (r.id for r in self._checker.schema.relations if r.means == "order"):
+            links = {x.data["source"]: x for x in right if x.class_id == relation}
+            done.labels = [x for x in done.labels if x.class_id != relation]
+            targets = {x.data["target"] for x in links.values()}
+            for start in [x for x in links if x not in targets]:
+                chain = [start]
+                while chain[-1] in links:
+                    chain.append(links[chain[-1]].data["target"])
+                chain = [x for x in chain if x in there]
+                for i, (a, b) in enumerate(pairwise(tuple(chain))):
+                    if links[a].id in done.wrong and links[a].data["target"] == b:
+                        chain[i], chain[i + 1] = chain[i + 1], chain[i]
+                        done.wrong[links[a].id] = "Two parts are in the wrong order"
+                for a, b in pairwise(chain):
+                    link = links.get(a)
+                    if not link or link.data["target"] != b:
+                        data = {"source": a, "target": b}
+                        new = uuid.uuid5(uuid.UUID(a), b)
+                        link = AnnotationIn(
+                            id=new, class_id=relation, kind=Kind.RELATION, data=data
+                        )
+                    done.labels.append(link.model_copy(deep=True))
 
     def _moved_together(
         self, right: Sequence[AnnotationIn], offered: Mapping[uuid.UUID, Any], done: Attempt

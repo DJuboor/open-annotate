@@ -268,6 +268,24 @@ def test_sounds_fill_words_and_words_lie_in_sentences(who: str):
             assert any(start <= a and b <= end for start, end in at["word"]), (item.key, a)
 
 
+def test_nobody_hands_in_a_page_with_a_gap_in_its_order():
+    """Given pages in order, somebody careless swaps parts, and all that are there are linked."""
+    chosen = samples.sample("papers")
+    careless = Hand(SchemaChecker(chosen.label_schema), 0.1, random.Random(0))
+    reasons: list[str] = []
+    for item in chosen.items:
+        attempt = careless.label(item.labels, item.suggestions, None)
+        right, made = (
+            {x.data["source"]: x.data["target"] for x in labels if x.class_id == "read_next"}
+            for labels in (item.labels, attempt.labels)
+        )
+        linked = {*right, *right.values()} & {str(x.id) for x in attempt.labels}
+        assert {*made, *made.values()} == linked, item.key
+        assert len(made) == len(linked) - 1, item.key
+        reasons += attempt.wrong.values()
+    assert "Two parts are in the wrong order" in reasons
+
+
 def test_everybody_is_heard_often_enough_for_the_map_of_voices():
     """Given the sentences read aloud, 40 people read eight each, and a quarter is damaged."""
     chosen = samples.sample("sentences")
