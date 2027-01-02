@@ -6,10 +6,12 @@
  */
 import { createStore } from "zustand/vanilla";
 import { whoMade } from "../authors";
+import { asShown, partsOf, readContent } from "../chat/content";
 import { type Start, wasAccepted } from "../panels/votes";
 import { key } from "../required";
 import type { EditorSession, EditorState } from "../session";
-import type { Label, Labels } from "../types";
+import { partsOfTurns } from "../talk/parts";
+import type { Label, Labels, Workspace } from "../types";
 import { type Dispute, UNSAID, Versions } from "./versions";
 
 export interface ReviewState {
@@ -54,6 +56,19 @@ export const askedOf = (disputes: readonly Dispute[], { now }: ReviewState): Dis
 export const answerOf = ({ about, class_id, target }: Dispute): string =>
   about === "answer" ? key(class_id!, target) : "";
 
+/** Puts what people answered differently about a chat in the order in which the page asks it. */
+function asAsked(disputes: readonly Dispute[], workspace: Workspace): readonly Dispute[] {
+  const { item, turns, response_order, label_schema } = workspace;
+  if (item.modality !== "chat") return disputes;
+  const content = readContent(item.content);
+  const questions = label_schema.questions ?? [];
+  const parts = turns
+    ? partsOfTurns(turns, questions, content.rubric)
+    : partsOf(content, asShown(content.responses, response_order), questions);
+  const keys = parts.flatMap((part) => part.questions.map((asked) => asked.key));
+  return disputes.toSorted((a, b) => keys.indexOf(answerOf(a)) - keys.indexOf(answerOf(b)));
+}
+
 /** What has to be in sight to decide about a question. */
 export interface Sight {
   /** Everybody's labels for it, and the ones that are here. */
@@ -64,6 +79,7 @@ export interface Sight {
 
 export class Review {
   readonly store;
+  readonly disputes: readonly Dispute[];
   readonly versions: Versions;
   readonly people;
   /** What is selected, or the labels, change because of this and not because of somebody. */
@@ -71,9 +87,10 @@ export class Review {
 
   constructor(
     readonly session: EditorSession,
-    readonly disputes: readonly Dispute[],
+    disputes: readonly Dispute[],
   ) {
     const { labels, workspace } = session.state;
+    this.disputes = asAsked(disputes, workspace);
     this.versions = new Versions(workspace, session.shown);
     this.people = whoMade(workspace.others);
     this.store = createStore<ReviewState>()(() => ({

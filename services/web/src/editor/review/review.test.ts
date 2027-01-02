@@ -66,7 +66,7 @@ afterEach(async () => {
 
 type Made = [who: string, labels: Label[], stage?: "review"];
 /** A review of what Ann, Bo and Cy labeled, which starts from the first labels. */
-function open(sets: Made[], disputes: Dispute[], readOnly = false, item = {}) {
+function open(sets: Made[], disputes: Dispute[], readOnly = false, item = {}, more = {}) {
   const workspace = {
     task: { id: "t", state: "review", round: 1 },
     project: { id: "p", name: "Cars", instructions: "", workflow: {} },
@@ -87,6 +87,7 @@ function open(sets: Made[], disputes: Dispute[], readOnly = false, item = {}) {
       annotations,
     })),
     comments: [],
+    ...more,
   } as unknown as Workspace;
   const task = new MemoryServer().add({ id: "p" } as Schemas["ProjectDetail"], workspace);
   const session = new EditorSession(task.workspace());
@@ -326,6 +327,31 @@ it("begins with what an earlier review decided, and has nothing left to decide",
   expect(review.state.open, "it is gone through all the same").toBe(disputes[0]!.id);
   review.take(1);
   expect([review.state.open, standings()]).toEqual([null, ["settled"]]);
+});
+
+it("asks about a chat part by part, with the responses where this task shows them", () => {
+  const content = { messages: [], responses: [{ id: "x" }, { id: "y" }] };
+  const questions = [
+    { id: "best", title: "Which is best?", type: "text" },
+    { id: "send", title: "Send it?", type: "boolean", scope: "response" },
+    { id: "true", title: "True?", type: "boolean", scope: "response" },
+  ];
+  const asked = (class_id: string, target: string | null = null) =>
+    dispute("answer", [[[ANN], true], [[BO], false]], { id: `${class_id} ${target}`, class_id, target }); // biome-ignore format: one line
+  const given = [
+    ...[asked("best"), asked("send", "responses/x"), asked("send", "responses/y")],
+    ...[asked("true", "responses/x"), asked("true", "responses/y")],
+  ];
+  const shown = { response_order: ["y", "x"], label_schema: { questions } };
+  const item = { modality: "chat", content };
+  const { review } = open([[ANN, []], [BO, []]], given, false, item, shown); // biome-ignore format: one line
+  expect(review.disputes.map((d) => d.id)).toEqual([
+    "best null",
+    "send responses/y",
+    "true responses/y",
+    "send responses/x",
+    "true responses/x",
+  ]);
 });
 
 it("says from when to when people followed a thing, as exactly as tells them apart", () => {
