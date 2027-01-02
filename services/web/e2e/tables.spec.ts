@@ -38,7 +38,7 @@ test("the line items of an invoice come out as the table they are", async ({ wor
   await world.settled();
   const task = (await world.open(project)).find((t) => t.item_key === "copperline-hardware.pdf")!;
   await take(page, task);
-  await expect(page.getByText("Drag a box around the table")).toBeVisible();
+  await expect(page.getByText("Drag around the table")).toBeVisible();
   const at = await pictureOn(page);
   const dock = page.getByRole("region", { name: "Line items with 25 rows and 4 columns" });
   await expect(async () => {

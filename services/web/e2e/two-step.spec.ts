@@ -18,7 +18,7 @@ function digits(key: string): string {
 /** Types what the app on the phone would show for the key on the page. */
 async function typeCode(page: Page): Promise<void> {
   const key = await page.locator("code").textContent();
-  await page.getByLabel("Code that the app shows").fill(digits(key!));
+  await page.getByLabel("Code from the app").fill(digits(key!));
 }
 
 test("everybody sets up two-step sign-in once the organization asks for it", async ({ world }) => {
@@ -35,7 +35,7 @@ test("everybody sets up two-step sign-in once the organization asks for it", asy
   await mira.page.goto("/settings/sign-in");
   await mira.page.getByRole("switch", { name: "Require two-step sign-in" }).click();
   await mira.page.getByRole("button", { name: "Require it" }).click();
-  await expect(mira.page.getByText("Waiting for 2 members to set it up")).toBeVisible();
+  await expect(mira.page.getByText("2 members to set it up")).toBeVisible();
 
   await lena.page.goto("/projects");
   await expect(lena.page.getByRole("heading", { name: "Set up two-step sign-in" })).toBeVisible();

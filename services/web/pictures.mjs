@@ -78,10 +78,7 @@ const PICTURES = [
     page: "/tasks/{Street and}/winter-square.jpg",
     size: windowOf(1120, 800), // so that the list of labels is in it
     async steps({ page }) {
-      await page.getByRole("button", { name: "Label", exact: true }).click();
-      await page.getByRole("button", { name: "Submit" }).waitFor();
-      await settled(page);
-      await page.keyboard.press("Escape"); // closes the instructions
+      await labelIt({ page });
       await selectLabel({ page });
     },
   },
@@ -161,10 +158,7 @@ const PICTURES = [
     page: "/tasks/{Heartbeats}/ecg-233.hea",
     dark: true,
     async steps({ page }) {
-      await page.getByRole("button", { name: "Label", exact: true }).click();
-      await page.getByRole("button", { name: "Submit" }).waitFor();
-      await settled(page);
-      await page.keyboard.press("Escape"); // closes the instructions
+      await labelIt({ page });
       await settled(page);
       await page.getByRole("button", { name: "Remove all" }).click(); // what the model suggested
       await settled(page);
@@ -283,10 +277,7 @@ const PICTURES = [
 
 /** Cuts an episode where its subtasks begin, and stops before the last one has a name. */
 async function cutEpisode({ page }) {
-  await page.getByRole("button", { name: "Label", exact: true }).click();
-  await page.getByRole("button", { name: "Submit" }).waitFor();
-  await settled(page);
-  await page.keyboard.press("Escape"); // closes the instructions
+  await labelIt({ page });
   await page.getByRole("button", { name: "Remove all" }).click(); // what the model suggested
   await settled(page);
   const names = page.locator("[data-naming]");
@@ -327,10 +318,7 @@ async function findTheRest({ page, api }) {
   const [batch] = await (await api.get(`/api/v1/projects/${project.id}/batches`)).json();
   await finished(api, batch.job);
   await page.goto(await addressOf(api, "/tasks/{Cars}/motorway-groningen.jpg"));
-  await page.getByRole("button", { name: "Label", exact: true }).click();
-  await page.getByRole("button", { name: "Submit" }).waitFor();
-  await settled(page);
-  await page.keyboard.press("Escape"); // closes the instructions
+  await labelIt({ page });
   await page.keyboard.press("1");
   const [left, top, scale] = await page
     .getByRole("application", { name: /^Picture/ })
@@ -348,11 +336,17 @@ async function findTheRest({ page, api }) {
   await page.getByRole("button", { name: /^Keep [1-9]/ }).waitFor({ timeout: 120_000 });
 }
 
+/** Begins with the task that is open, and closes the instructions, which come up by themselves. */
 async function labelIt({ page }) {
   await page.getByRole("button", { name: "Label", exact: true }).click();
-  await page.getByRole("button", { name: /^Submit/ }).waitFor();
+  const submit = page.getByRole("button", { name: /^Submit/ });
+  await submit
+    .or(page.getByRole("dialog", { name: "Instructions" }))
+    .first()
+    .waitFor();
   await settled(page);
-  await page.keyboard.press("Escape"); // closes the instructions
+  await page.keyboard.press("Escape");
+  await submit.waitFor();
 }
 
 /** Takes the first two of the criteria that a model suggested. */

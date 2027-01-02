@@ -56,7 +56,7 @@ test("mentions of one person are joined, and a fact is chosen from a list at the
   await page.keyboard.press("r");
   await page.mouse.click(...(await placeOf(page, "She")));
   await page.mouse.click(...(await placeOf(page, "Marylebone")));
-  const list = page.getByRole("combobox", { name: "Which relation is it?" });
+  const list = page.getByRole("combobox", { name: "Relation" });
   await expect(list).toBeFocused();
   const facts = async () =>
     (await stored(owner, task!)).filter((l) => l.kind === "relation" && l.class_id !== "same_as");

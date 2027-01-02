@@ -26,7 +26,7 @@ test("a table becomes a project, and an answer is corrected after it was submitt
   await part.getByPlaceholder("Search names and text").pressSequentially("T-9");
   await expect(part.getByText("0 match")).toBeVisible();
   await part.getByRole("button", { name: "Take all" }).click();
-  await part.getByRole("button", { name: "Take 3 texts" }).click();
+  await part.getByRole("button", { name: "Use 3 texts" }).click();
   await press("Continue");
   await page.getByRole("radio", { name: /Sentiment and topic/ }).click();
   await press("Continue");

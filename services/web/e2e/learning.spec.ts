@@ -70,7 +70,7 @@ test("a project learns from answers, and Enter says that the one it proposes is 
 
   await page.goto(`/projects/${project.id}/models`);
   const learned = page.getByRole("region", { name: "What this project learned" });
-  await expect(learned.getByText(/of the last \d+ answers it had not seen/)).toBeVisible({
+  await expect(learned.getByText(/of the last \d+ answers/)).toBeVisible({
     timeout: 60_000,
   });
   await learned.getByRole("button", { name: "Let it help" }).click();

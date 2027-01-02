@@ -207,7 +207,7 @@ test("a frame around a boat finds its outline", async ({ world }) => {
   // A click may mean a part of it, such as its sign. A frame around it means the boat.
   await drag(page, at([bounds.x0 - 5, bounds.y0 - 5]), at([bounds.x1 + 5, bounds.y1 + 5]));
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Boat 1", exact: true })).toBeVisible({
+  await expect(page.getByRole("button", { name: "1 label of Boat" })).toBeVisible({
     timeout: 90_000,
   });
 
@@ -321,7 +321,7 @@ test("what is on the screen becomes an example that everybody sees before they g
   await page.keyboard.press("1");
   const at = await pictureOn(page);
   await drag(page, at([106, 399]), at([212, 474]));
-  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Add to instructions" }).click();
   await page.getByLabel("Note").fill("the box ends where the car does");
   await page.getByRole("button", { name: "Add", exact: true }).click();

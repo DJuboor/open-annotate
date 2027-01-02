@@ -80,8 +80,9 @@ test("a click on a car puts a box around it, which turns with the keyboard", asy
 
   // Go to a parked car that was suggested, throw the suggestion away, and click the car.
   await page.getByRole("button", { name: /labels of Car$/ }).click();
-  const suggested = page.getByRole("button", { name: "Car 2", exact: true });
-  await expect(suggested).toContainText("4 m"); // from the sensor
+  const suggested = page
+    .getByRole("button", { name: /^Car \d+$/ })
+    .filter({ has: page.getByText("4 m", { exact: true }) }); // from the sensor
   await suggested.scrollIntoViewIfNeeded(); // nobody scrolls and clicks in the same moment
   await suggested.dblclick();
   const place = (await scan.locator("[data-pane=main]").boundingBox())!;

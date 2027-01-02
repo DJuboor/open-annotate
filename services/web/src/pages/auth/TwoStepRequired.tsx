@@ -67,7 +67,7 @@ export function TwoStepRequired({
           <AppKey {...start.data} />
           <div className="mt-6">
             <Answer
-              label="Code that the app shows"
+              label="Code from the app"
               placeholder="Six digits"
               autoComplete="one-time-code"
               inputMode="numeric"

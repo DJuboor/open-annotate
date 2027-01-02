@@ -17,8 +17,8 @@ test("everything in a video is found, followed, and checked with one key each", 
   const project = await world.sample("crossing");
   const [task] = await world.open(project);
   await take(page, task!);
-  await page.getByRole("button", { name: "Find everything" }).click();
-  const keep = page.getByRole("button", { name: "Keep", exact: true });
+  await page.getByRole("main").getByRole("button", { name: "Find everything" }).click();
+  const keep = page.getByRole("button", { name: /^Keep(?! all)/ });
   await expect(keep).toBeVisible({ timeout: 120_000 });
   const suggested = async () =>
     (await stored(world.owner, task!)).filter((t) => t.source === "model" && !t.edited).length;

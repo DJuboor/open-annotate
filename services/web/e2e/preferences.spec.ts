@@ -100,7 +100,7 @@ test("grading a solution stops at the first mistake, and its formulas can be rea
   await page.keyboard.press("1"); // the first step is right
   await page.keyboard.press("2"); // the second is not
   await page.keyboard.press("1"); // it is calculated wrongly
-  await expect(page.getByText("What follows needs no answer")).toBeVisible();
+  await expect(page.getByText("Step 3 ends it")).toBeVisible();
   await page.keyboard.press("2"); // the final answer is wrong
 
   const answers = (await stored(owner, task!)).map(({ class_id, data }) => {
@@ -158,7 +158,7 @@ test("responses are graded by the criteria that came with their prompt", async (
   for (const key of [keyOf("a"), keyOf("b"), "Enter", keyOf("b"), "Enter"])
     await page.keyboard.press(key);
   await page.keyboard.press(keyOf("c"));
-  await page.getByRole("button", { name: "No to the 2 that are left" }).click();
+  await page.getByRole("button", { name: "No to all empty" }).click();
 
   const given = (await stored(owner, task!)).map(({ data }) => {
     const { target, value } = data as Schemas["Answer"];

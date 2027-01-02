@@ -1,7 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type Page, type Project, ready, saved, takeNext, test } from "./world";
+import {
+  expect,
+  instructionsOn,
+  type Page,
+  type Project,
+  ready,
+  saved,
+  takeNext,
+  test,
+} from "./world";
 
 interface Asked {
   model: string;
@@ -54,7 +63,7 @@ async function connect(page: Page, url: string, name: string, model: string): Pr
   await sheet.getByLabel("Model", { exact: true }).fill(model);
   await sheet.getByLabel("Name", { exact: true }).fill(name);
   await sheet.getByRole("button", { name: "Connect", exact: true }).click();
-  await expect(sheet.getByText("It works")).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Works" })).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(
     page.getByRole("list", { name: "Who answers" }).getByText(name, { exact: true }),
@@ -119,8 +128,7 @@ test("people talk with two models, and what they prefer and correct trains the n
   const ann = await world.person("Ann", "annotator", project);
   await ann.page.goto(`/projects/${id}/label`);
   await ann.page.waitForURL(/\/tasks\//);
-  const sheet = ann.page.getByRole("region", { name: "Instructions" });
-  await expect(sheet).toBeVisible();
+  await expect(instructionsOn(ann.page)).toBeVisible();
   await ann.page.keyboard.press("Escape");
   await expect(ann.page.getByRole("heading", { name: "Cancel a hotel" })).toBeVisible();
   await say(ann.page, "I am ill");

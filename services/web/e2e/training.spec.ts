@@ -144,7 +144,7 @@ test("one click makes a model from finished labels, and another has it label the
     (await api.call<Schemas["ProjectTraining"]>("GET", `/projects/${project.id}/training`)).labeling
       ?.result;
   await expect.poll(labeled, { timeout: 30_000 }).toMatchObject({ labeled: 10 });
-  await expect(training.getByText("It marked 10 objects in 10 pictures.")).toBeVisible();
+  await expect(training.getByText("10 objects in 10 pictures")).toBeVisible();
   await expect(training.getByRole("link", { name: "Correct its labels" })).toBeVisible();
   const [task] = await world.open(project);
   await take(page, task!);
