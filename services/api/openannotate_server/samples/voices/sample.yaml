@@ -110,8 +110,8 @@ items:
   - {"id": "97b5e3c3-8385-5032-b0ac-b9bc371942f4", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 19050, "end_ms": 23500, "text": "I'll never get it done. I'll never get it done. That I won't."}}
   - {"id": "202aabba-1d04-582a-923a-a56df8cdbfa6", "class_id": "clarity", "kind": "answer", "data": {"value": "clear"}}
   suggestions:
-  - {"id": "cb5ada8f-7192-5983-9ece-4f714fe83144", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 150, "end_ms": 8450, "text": "You should be more careful how you stand about staring. That was, as you might say, a close shave. I might have cut your ear off."}, "confidence": 0.86}
-  - {"id": "1e87a594-baef-50f2-920b-6c91284f3994", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 8950, "end_ms": 14450, "text": "It was the barber. He held a large nicked razor and a mug of lather in one hand, and an unfinished wig in the other."}, "confidence": 0.97}
+  - {"id": "e24e1db6-c840-5256-8b1f-4adb4e5df99d", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 150, "end_ms": 8450, "text": "You should be more careful how you stand about staring. That was, as you might say, a close shave. I might have cut your ear off."}, "confidence": 0.86}
+  - {"id": "eec2dac8-48b4-5df5-96dd-1b9c6151979d", "class_id": "speaker_2", "kind": "segment", "data": {"start_ms": 8950, "end_ms": 14450, "text": "It was the barber. He held a large nicked razor and a mug of lather in one hand, and an unfinished wig in the other."}, "confidence": 0.97}
   - {"id": "12cafa38-92b3-5da8-b1a8-8b2c6d369385", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 14950, "end_ms": 18650, "text": "He was very much confused and flustered by the collision, and began to mutter,"}, "confidence": 0.61}
   - {"id": "a736da2d-111c-5a8f-b38d-359cdc0609e4", "class_id": "speaker_1", "kind": "segment", "data": {"start_ms": 18950, "end_ms": 23650, "text": "I'll never get it done. I'll never get it done. That I won't."}, "confidence": 0.88}
 - key: after-the-opera.mp3

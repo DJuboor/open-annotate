@@ -105,6 +105,21 @@ def test_invented_people_hand_in_no_caption_alone():
             assert checker.missing(attempt.labels, None) == [], (seed, item.key)
 
 
+@pytest.mark.parametrize("sample_id", ["voices", "robot"])
+def test_invented_people_write_nothing_down_twice(sample_id: str):
+    """Given suggestions for what people write down themselves, nobody hands in both."""
+    chosen = samples.sample(sample_id)
+    hand = Hand(SchemaChecker(chosen.label_schema), 0.3, random.Random(sample_id))
+    for item in chosen.items * 50:
+        known = {label.id for label in item.labels}
+        made = hand.label(item.labels, item.suggestions, None).labels
+        written = [label for label in made if label.kind == "segment" and label.data.get("text")]
+        for kept in (label for label in written if label.id not in known):
+            start, end = kept.data["start_ms"], kept.data["end_ms"]
+            there = [x for x in written if x.data["start_ms"] < end and start < x.data["end_ms"]]
+            assert there == [kept], item.key
+
+
 async def _counts(project_id: str) -> tuple[int, int, int]:
     async with db.session() as reader:
         tasks = select(func.count(), func.count(Task.gold)).where(Task.project_id == project_id)
@@ -465,6 +480,10 @@ async def test_demo(empty_installation: None, app, monkeypatch):
         await owner.post("/auth/login", {"email": demo.EMAIL, "password": PASSWORD})
         [animals] = [p["id"] for p in projects if p["name"] == samples.sample("wildlife").name]
         await _found_animals_are_left_to_check(owner, animals)
+        async with db.session() as reader:
+            barber = select(Task.id).join(Item).where(Item.key == "barber-in-a-hurry.mp3")
+            asked = await owner.get(f"/tasks/{await reader.scalar(barber)}/disputes")
+        assert {"class", "words"} <= {d["about"] for d in asked}, "an ear was heard, and not hair"
     async with db.session() as reader:
         said = select(Item.key, Item.file_text).where(Item.key.startswith("sentence-"))
         known = {item.key: item.said for item in samples.sample("sentences").items}

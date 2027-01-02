@@ -82,7 +82,8 @@ class Hand:
         for label in suggested:
             # A suggestion for something that is not there, which nobody took away.
             extra = label.id not in known and label.kind != Kind.ANSWER
-            if extra and self._rng.random() < 3 * self._errors:
+            is_kept = extra and self._rng.random() < 3 * self._errors
+            if is_kept and not _is_written(label, done.labels):
                 done.labels.append(_plain(label))
                 done.wrong[label.id] = f"There is one {self._name(label)} too many"
         self._keep_links(done)
@@ -273,6 +274,15 @@ def _same(a: Any, b: Any) -> bool:
 def _plain(label: Any) -> AnnotationIn:
     fields = ("id", "class_id", "kind", "data", "attributes")
     return AnnotationIn(**copy.deepcopy({f: getattr(label, f) for f in fields}))
+
+
+def _is_written(label: Any, labels: Sequence[AnnotationIn]) -> bool:
+    """Tell whether one of these labels has the words of this stretch of time already."""
+    if label.kind != Kind.SEGMENT or not label.data.get("text"):
+        return False
+    start, end = label.data["start_ms"], label.data["end_ms"]
+    written = [x.data for x in labels if x.kind == Kind.SEGMENT and x.data.get("text")]
+    return any(x["start_ms"] < end and start < x["end_ms"] for x in written)
 
 
 def _accepts(checker: SchemaChecker, owner: Any, label: AnnotationIn) -> bool:
