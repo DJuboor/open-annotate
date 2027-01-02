@@ -25,7 +25,7 @@ import { chainsOf, linksOf, orderRelation, stepsOf } from "../order";
 import { Compare, ItemQuestions, Marks, Models, Suggestions, useChosen, useRight } from "../panels";
 import { fieldOf } from "../panels/Attributes";
 import { readPlace, writePlace } from "../place";
-import { useSightOn } from "../review/hooks";
+import { useReview, useSightOn } from "../review/hooks";
 import { isBlank } from "../table/grid";
 import { CellsNext, sizeOfTable, TableDock, useTable } from "../table/TableDock";
 import type { Label, Labels } from "../types";
@@ -221,6 +221,20 @@ export default function DocumentEditor() {
     session.select([]);
     board?.pickTool(tool === "order" ? "select" : "order");
   };
+  // A reviewer who changes the order by hand has the tool for it until that is done, and comes back
+  // to the question by putting it down.
+  const { review } = session;
+  const isByHand = useReview((s) => s.editing && review?.dispute?.about === "order");
+  useEffect(() => {
+    if (!board || !isByHand) return;
+    session.select([]);
+    board.pickTool("order");
+    return () => board.pickTool("select");
+  }, [board, session, isByHand]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when another tool is chosen
+  useEffect(() => {
+    if (isByHand && tool !== "order") review!.go(review!.dispute!.id);
+  }, [tool]);
 
   const { onRight, onCheck } = useRight(
     (label) => label && viewer?.open(label),

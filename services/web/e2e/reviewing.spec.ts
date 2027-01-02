@@ -95,6 +95,55 @@ test("a reviewer is led from one difference to the next, and decides with one ke
   expect(loads).toEqual([]);
 });
 
+test("a reviewer puts a page in order that two people read differently", async ({ world }) => {
+  const project = await world.sample("papers", { labels_per_item: 2 });
+  const { page, api } = world.owner;
+  const task = (await world.open(project)).find((t) => t.item_key === "comfort-in-offices.pdf")!;
+  const tops = [100, 200, 300];
+  // For Tom the last of three parts comes before the second.
+  for (const [name, order] of Object.entries({ Lena: [0, 1, 2], Tom: [0, 2, 1] })) {
+    const { api } = await world.person(name, "reviewer", project);
+    await api.call("POST", `/tasks/${task.id}/claim`, {});
+    const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+    const parts = tops.map((y) => {
+      const part = box("text", [60, y, 400, 60]);
+      return { ...part, data: { ...part.data, page: 0 } };
+    });
+    const link = (from: number, to: number) => ({
+      id: randomUUID(),
+      class_id: "read_next",
+      kind: "relation",
+      data: { source: parts[from]!.id, target: parts[to]!.id },
+    });
+    await api.call("POST", `/tasks/${task.id}/submit`, {
+      base_version: 0,
+      deletes: annotations.map((a) => a.id), // what a model suggested
+      upserts: [...parts, ...order.slice(1).map((to, i) => link(order[i]!, to))],
+    });
+  }
+
+  await take(page, task);
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  await expect(bar).toContainText("Order");
+  await page.keyboard.press("e");
+  const doing = page.getByRole("group", { name: "What you are doing" });
+  await expect(doing).toContainText("Click what comes first");
+  await page.keyboard.press("Escape"); // leads back to the question
+  await expect(bar).toContainText("Order");
+  await page.keyboard.press("e");
+  const at = await pictureOn(page);
+  for (const part of [2, 0, 1]) await page.mouse.click(...at([260, tops[part]! + 30]));
+  await page.keyboard.press("Enter");
+  await expect(bar).toContainText("1 settled");
+
+  await saved(page);
+  const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+  const topOf = new Map(annotations.map(({ id, data }) => [id, (data as { y?: number }).y]));
+  const links = annotations.filter((a) => a.kind === "relation").map(({ data }) => data as { source: string; target: string }); // biome-ignore format: one line
+  const read = links.map(({ source, target }) => [topOf.get(source), topOf.get(target)]);
+  expect(read.sort()).toEqual([[100, 200], [300, 100]]); // biome-ignore format: one line
+});
+
 test("a reviewer types what neither of two people heard", async ({ world }) => {
   const project = await world.sample("voices", { labels_per_item: 2 });
   const { page, api } = world.owner;

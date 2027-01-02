@@ -462,6 +462,33 @@ export class Versions {
     for (const [before, after] of wanted) draft.put(linkOf(class_id!, before, after));
   }
 
+  /**
+   * The labels that come after another one in some version of an order, with the number that each
+   * version gives them. Those that only got another number by it are left out.
+   */
+  steps(dispute: Dispute, labels: Labels): Map<string, (number | undefined)[]> {
+    const versions = dispute.said.map((voice) => {
+      const then = new Map(labels);
+      const draft = {
+        get: (id: string) => then.get(id),
+        put: (label: Label) => void then.set(label.id, label),
+        remove: (id: string) => void then.delete(id),
+      };
+      this.take(dispute, voice, labels, draft);
+      const chains = this.chains(then, dispute.class_id!);
+      return new Map(
+        chains.flatMap((c) => c.map((id, i) => [id, { step: i + 1, after: c[i - 1] }] as const)),
+      );
+    });
+    const all = new Map<string, (number | undefined)[]>();
+    for (const id of labels.keys()) {
+      const places = versions.map((version) => version.get(id));
+      const [steps, after] = [places.map((p) => p?.step), places.map((p) => p?.after)];
+      if (new Set(steps).size > 1 && new Set(after).size > 1) all.set(id, steps);
+    }
+    return all;
+  }
+
   /** Gives an answer of theirs, and the ones to what is asked only because of it. */
   private answer(dispute: Dispute, who: string, labels: Labels, draft: Draft): void {
     const [theirs, mine] = [this.answers(who), new Map(answersIn(labels))];

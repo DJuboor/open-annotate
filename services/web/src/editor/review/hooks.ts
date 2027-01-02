@@ -83,13 +83,13 @@ const ALWAYS_DRAWN = ["audio", "series", "text", "chat"];
 
 /**
  * Whether the review is what comes next, so that its bar is in place of the one of the editor:
- * while a question is open, and while nobody does anything else. In a finished task where all agree
- * it has nothing to say.
+ * while a question is open, and while nobody does anything else, such as changing it by hand. In a
+ * finished task where all agree it has nothing to say.
  */
 export function useIsReviewing(): boolean {
   const { review } = useSession();
   const isEdited = useReview((s) => s.editing && review?.dispute?.about !== "answer");
-  const isOpen = useReview((s) => s.open !== null) && !isEdited;
+  const isOpen = useReview((s) => s.open !== null);
   const isIdle = useEditor(
     ({ drawing, oneByOne, linkMode, workspace: { item } }) =>
       !(drawing && !ALWAYS_DRAWN.includes(item.modality)) && !oneByOne && linkMode === null,
@@ -99,7 +99,7 @@ export function useIsReviewing(): boolean {
   const { all, open, most } = useCounts();
   const { hasPlaces } = useToCheck();
   const isNext = isNone && (open + most > 0 || !hasPlaces) && (all > 0 || !readOnly);
-  return !!review && isIdle && (isOpen || isNext);
+  return !!review && isIdle && !isEdited && (isOpen || isNext);
 }
 
 /**

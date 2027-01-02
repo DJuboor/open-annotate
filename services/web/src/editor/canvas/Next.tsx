@@ -64,7 +64,7 @@ export function BoardNext({
   const menu = useLabelMenu(board);
   // With a mouse a box is one drag, and the bar stays as it is meanwhile.
   const isOneDrag = !touch && (tool === "box" || tool === "table");
-  const isDrawing = !isOneDrag && (busy || alt || !!skip);
+  const isDrawing = !isOneDrag && (busy || alt || !!skip || tool === "order");
   const paints = tool === "brush";
   // How to change a shape is said once, when somebody selects the first one of its kind.
   const isHow = !touch && (tool === "select" || !!board.parts?.advice);

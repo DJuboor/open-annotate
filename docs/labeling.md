@@ -170,8 +170,9 @@ You can submit at any time, and what you leave alone is submitted as it is.
 Choose **Review** on **Home**. Where several people labeled the item, the bar below the work leads
 you through what they said differently. For each difference it shows the place, what is in question,
 and a button for each version with the faces of those who said it. That can be **Keep** or
-**Remove** for something that not everybody marked, two classes, two outlines or two answers. Point
-at a version to see it in the work. When you choose one, the next difference comes.
+**Remove** for something that not everybody marked, two classes, two outlines, two stretches of
+time, two answers, or two orders of a page. Point at a version to see it in the work. When you
+choose one, the next difference comes.
 
 What most people said is filled in, and its button is dark. A difference without a majority has a
 pink dot, and waits for you. **Keep all** confirms everything that is left.

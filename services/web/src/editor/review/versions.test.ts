@@ -207,11 +207,13 @@ describe("what people said differently", () => {
     const [a2, b2, c2] = [0, 10, 20].map((at) => words("place", at)) as [Label, Label, Label];
     const here = [a, b, c, mine, link("next", a, b), link("next", b, mine), link("next", mine, c)];
     const there = [a2, b2, c2, link("next", c2, a2), link("next", a2, b2)];
-    const { take, now } = open(here, there, "order", [null, null], {
+    const { take, now, labels, versions, dispute } = open(here, there, "order", [null, null], {
       class_id: "next",
       labels: { [ANN]: [a.id, b.id, c.id], [BO]: [a2.id, b2.id, c2.id] },
     });
     expect(now()).toBe(0);
+    // For Bo, c comes first and then a. The others only have another number because of that.
+    expect([...versions.steps(dispute, labels)]).toEqual([[a.id, [1, 2]], [c.id, [4, 1]]]); // biome-ignore format: one line
     expect(linksIn(take(1)).sort()).toEqual(
       [[c, a], [a, b], [b, mine]].map(([x, y]) => `next ${x!.id} ${y!.id}`).sort(), // biome-ignore format: one line
     );

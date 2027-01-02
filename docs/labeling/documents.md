@@ -13,11 +13,11 @@ page. It needs no model.
    blocks runs on a processor, in about 2 seconds a page. Tables, formulas and the text of scans
    need a [model that reads](../../services/ml/README.md#reading-pages), which wants a graphics card.
 2. **Make a project** from the template *Document layout*, or with classes of your own. A class gets
-   the text of its blocks if it has an attribute for text. The order needs a relation of which
-   *one comes right after the other*, and a paragraph that goes on over the page needs one that says
-   *both are the same thing*. The template has all of them. Tables become [tables](#tables) with
-   rows, columns and cells if their class is marked with the tool **Table**, as in the template. If it
-   is marked with a box and has an attribute for text, they are HTML in that text.
+   the text of its blocks if it has an attribute for text. The order needs a relation with the
+   meaning **Comes right after**, and a paragraph that goes on over the page needs one with **Same
+   thing**. The template has all of them. Tables become [tables](#tables) with rows, columns and
+   cells if their class is marked with the tool **Table**, as in the template. If it is marked with a
+   box and has an attribute for text, they are HTML in that text.
 3. **Say what the blocks become.** The project page **Models** lists what the model finds, and which
    of your classes each becomes. This is guessed by the names: look at it once and correct it. What
    your project has no class for is left out.
@@ -69,8 +69,9 @@ attribute for text, it is filled in with these words. With several, it is the on
   this browser remembers it. Labels are stored as they lie on the page of the file.
 - **Without text:** labels that were made before their class had the attribute have none. **Fill in**,
   below the page or behind the button for models at the left, gives it to all of them.
-- **Reading order:** press <kbd>N</kbd>, then click the blocks one after the other. This is only
-  there if the project has a relation that can join any two labels.
+- **Reading order:** press <kbd>N</kbd>, then click the blocks one after the other. To move one,
+  click what it comes after and then the block: the others stay in order. This is only there if the
+  project has a relation with the meaning **Comes right after**.
 - **What belongs together**, such as a product, its quantity and its price: see
   [Links between labels](../labeling.md#links-between-labels). When the other end of a link is on
   another page, its name stands in the bar below the page while the label is selected. Click it to go there.

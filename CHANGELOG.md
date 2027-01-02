@@ -251,8 +251,8 @@ Versioning](https://semver.org).
   them in Python. GriTS says how alike two tables are, for people and for models.
 - With a model server, the words of scans are found as well, so boxes close in on them and take their
   text, and search finds the document.
-- Checking texts one by one begins with those the model was least sure of. Removing a block no longer
-  leaves a gap in the reading order.
+- Checking texts one by one begins with those the model was least sure of. Removing or moving a block
+  no longer leaves a gap in the reading order.
 - <kbd>Tab</kbd>, the list of labels and the next suggestion go through a page in its reading order,
   also where it has two columns.
 - The template **Invoices and forms** takes the line items as one table, where it asked for a box for

@@ -140,7 +140,7 @@ export class Review {
   /** Somebody who selects something else is done with the question. */
   private turnTo(selected: ReadonlySet<string>): void {
     const { dispute } = this;
-    if (!dispute) return;
+    if (!dispute || (dispute.about === "order" && this.state.editing)) return;
     const own = new Set(this.own(dispute).map((l) => l.id));
     if (selected.size ? [...selected].every((id) => own.has(id)) : !own.size) return;
     if (!selected.size && this.state.editing) this.go(dispute.id);
@@ -240,7 +240,8 @@ export class Review {
     if (!dispute || session.state.readOnly) return;
     this.isMoving = true;
     if (index >= 0 && this.state.now.get(dispute.id) !== index) this.change(dispute, index);
-    session.confirm(this.own(dispute).map((l) => l.id));
+    // Where a block comes says nothing about whether it is right.
+    if (dispute.about !== "order") session.confirm(this.own(dispute).map((l) => l.id));
     this.isMoving = false;
     this.settle([dispute]);
     this.goOn();
@@ -266,9 +267,11 @@ export class Review {
   // --- What is seen of it ----------------------------------------------------------------------
 
   /** The labels here that a question is about. */
-  own({ labels: ids, joins, about }: Dispute): Label[] {
+  own(dispute: Dispute): Label[] {
+    const { labels: ids, joins, about } = dispute;
     const { labels } = this.session.state;
-    if (about === "order") return [];
+    if (about === "order")
+      return [...this.versions.steps(dispute, labels).keys()].map((id) => labels.get(id)!);
     return (joins.length ? joins : [ids]).flatMap((some) => this.versions.here(some, labels));
   }
 
@@ -287,8 +290,9 @@ export class Review {
   }
 
   sightOf(dispute: Dispute): Sight {
-    const { labels: ids, joins, time_ms } = dispute;
-    const all = (joins.length ? joins : [ids]).flatMap((some) =>
+    const { labels: ids, joins, time_ms, about } = dispute;
+    const theirs = about === "order" ? [] : joins.length ? joins : [ids];
+    const all = theirs.flatMap((some) =>
       Object.keys(some).flatMap((who) => this.versions.theirs(some, who)),
     );
     const labels = [...this.own(dispute), ...all];
@@ -337,6 +341,11 @@ export class Review {
           if (isPlace) tags.set(id, name);
         }
     });
+    if (dispute?.about === "order")
+      for (const [id, numbers] of versions.steps(dispute, session.state.labels)) {
+        const said = numbers.map((n, i) => `${this.namesOf(dispute.said[i]!.by)} ${n ?? "–"}`);
+        tags.set(id, said.join(" · "));
+      }
     if (version === -1 && dispute?.about === "place")
       for (const { id } of this.own(dispute)) tags.set(id, session.state.readOnly ? "Final" : "Yours"); // biome-ignore format: one line
     session.store.setState({ ghosts, ghostsOf: [...names].join(", "), tags });

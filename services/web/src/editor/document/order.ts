@@ -1,5 +1,5 @@
 /** Saying in which order the blocks of a page are read, by clicking them, and showing it. */
-import type { Board, Tool } from "../canvas/board";
+import type { Board, Buttons, Tool } from "../canvas/board";
 import { ACTIVE, drawArrow, formOf, isDark, toScreen, type View } from "../canvas/draw";
 import type { Shape } from "../canvas/geometry";
 import type { StageEvent, StageSize } from "../canvas/stage";
@@ -36,9 +36,20 @@ export class OrderTool implements Tool {
   }
 
   get hint(): string {
-    return this.last
-      ? "Click what comes next. Escape starts somewhere else"
-      : "Click what comes first";
+    const { touch } = this.board.state;
+    if (!this.last) return `${touch ? "Tap" : "Click"} what comes first`;
+    return touch ? "Tap what comes next" : "Click what comes next. Escape starts somewhere else";
+  }
+
+  get buttons(): Buttons {
+    return { finish: "Done" };
+  }
+
+  /** The order is complete, and with it what a reviewer changed by hand. */
+  finish(): void {
+    const { review } = this.board.session;
+    this.board.pickTool("select");
+    if (review?.state.editing) review.done();
   }
 
   down(event: StageEvent): void {
@@ -46,12 +57,8 @@ export class OrderTool implements Tool {
     const hit = this.under(event);
     const { last } = this;
     if (!hit || hit.id === last) return;
-    if (last) {
-      const links = session.state.labels;
-      session.change((draft) => {
-        if (!follow(draft, links, this.type.id, last, hit.id)) this.trail = [];
-      });
-    }
+    if (last)
+      session.change((draft) => follow(draft, session.state.labels, this.type.id, last, hit.id));
     this.trail.push(hit.id);
     session.hover(null);
   }

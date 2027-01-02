@@ -1,7 +1,7 @@
 /** What comes after what, such as the blocks of a page, kept as relations between labels. */
+import { linkOf } from "./same";
 import type { Draft } from "./session";
 import type { Label, LabelSchema, Labels, RelationType } from "./types";
-import { newId } from "./types";
 
 /** The relation that orders a page. */
 export const orderRelation = (schema: LabelSchema): RelationType | undefined =>
@@ -41,8 +41,8 @@ export function stepsOf(links: readonly Link[]): Map<string, number> {
 }
 
 /**
- * Puts one label after another. Each has one before and one after it, so links that say
- * something else go. Returns false when the second comes earlier in the same chain.
+ * Puts one label after another. Within a chain it moves there, and the chain keeps all others.
+ * Otherwise, as each has one before and one after it, links that say something else go.
  */
 export function follow(
   draft: Draft,
@@ -51,26 +51,18 @@ export function follow(
   before: string,
   after: string,
   source: Label["source"] = "human",
-): boolean {
+): void {
   const links = linksOf(labels.values(), type);
   const next = new Map(links.map(({ data }) => [data.source, data.target]));
-  const seen = new Set<string>();
-  for (let id: string | undefined = after; id && !seen.has(id); id = next.get(id)) {
-    if (id === before) return false;
-    seen.add(id);
-  }
-  if (next.get(before) === after) return true;
+  if (next.get(before) === after) return;
+  const join = (from?: string, to?: string) =>
+    from && to && draft.put({ ...linkOf(type, from, to), source });
+  const isMove = chainsOf(links).some((ids) => ids.includes(before) && ids.includes(after));
   for (const { id, data } of links)
-    if (data.source === before || data.target === after) draft.remove(id);
-  draft.put({
-    id: newId(),
-    class_id: type,
-    kind: "relation",
-    data: { source: before, target: after },
-    attributes: {},
-    source,
-    confidence: null,
-    edited: false,
-  });
-  return true;
+    if (data.source === before || data.target === after || (isMove && data.source === after))
+      draft.remove(id);
+  join(before, after);
+  if (!isMove) return;
+  join(after, next.get(before));
+  join(links.find(({ data }) => data.target === after)?.data.source, next.get(after));
 }

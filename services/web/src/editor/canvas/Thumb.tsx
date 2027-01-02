@@ -33,6 +33,7 @@ import {
 import { useClasses, useEditor, useNumbers, useSession } from "../context";
 import { Divider, ToolButton } from "../Frame";
 import { ClassChips, SEARCH_FROM, useClassOptions } from "../panels/ClassChips";
+import { useReview } from "../review/hooks";
 import type { Board } from "./board";
 import { Looks, usableTools, useBoardState } from "./Canvas";
 import { isArea } from "./convert";
@@ -146,6 +147,7 @@ function useNow(board: Board, rest: ForSelected): ReactNode {
   const tool = useBoardState(board, (s) => s.tool);
   const readOnly = useEditor((s) => s.readOnly);
   const isSelected = useEditor((s) => s.selected.size > 0);
+  const hasDone = useReview((s) => s.editing) && tool === "order"; // below, in the review
   if (readOnly) return null;
   if (tool === "brush") return <Painting board={board} />;
   if (busy || alt || buttons.skip) {
@@ -170,7 +172,7 @@ function useNow(board: Board, rest: ForSelected): ReactNode {
             {buttons.skip}
           </Button>
         )}
-        {buttons.finish && (
+        {buttons.finish && !hasDone && (
           <Button size="sm" onClick={() => board.press("finish")}>
             {buttons.finish}
           </Button>
