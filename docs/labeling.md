@@ -208,6 +208,9 @@ questions and the list of labels: pull it up, or tap its handle. When a label is
 class, **Hide**, **Delete** and **⋯** take the place of the tools. **⋯** at the top has the
 instructions and the comments. If you hold the phone sideways, the tools are beside the picture.
 
+**Check** in the first row of the sheet goes to the first suggestion and becomes **Keep** there, so
+one place to tap goes through all of them. In a review, the versions stand above the sheet.
+
 - **Images, video, documents and point clouds:** one finger draws with the chosen tool, or selects
   with **Select**. Two fingers always move and zoom. While you place a point, a circle above your
   finger shows what is under it.
