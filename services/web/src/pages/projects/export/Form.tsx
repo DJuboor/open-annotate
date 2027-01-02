@@ -20,7 +20,7 @@ import {
 } from "@/ui";
 import { Disclosure } from "../Disclosure";
 import { KeepTogether } from "../KeepTogether";
-import { alikeInWords, eachOf, keepInWords, remedyInWords, surprise } from "../together";
+import { alikeInWords, eachOf, keepInWords, remedyInWords, surprise, whyAlike } from "../together";
 import { items } from "../workflow";
 import {
   byPurpose,
@@ -577,13 +577,15 @@ function Fairness({
       {alike?.is_much && (
         <Notice tone="warn">
           <p>
-            {alikeInWords(alike, parts, modality)}
-            {remedy && ` ${remedyInWords(remedy)}`}
+            {alikeInWords(alike, parts, modality)} <Info>{whyAlike(modality)}</Info>
           </p>
           {remedy && (
-            <Button size="sm" className="mt-3" disabled={isOld} onClick={() => onKeep(remedy.by)}>
-              {keepInWords(remedy.by)}
-            </Button>
+            <p className="mt-3 flex items-center gap-2.5">
+              <Button size="sm" disabled={isOld} onClick={() => onKeep(remedy.by)}>
+                {keepInWords(remedy.by)}
+              </Button>
+              {remedyInWords(remedy)}
+            </p>
           )}
         </Notice>
       )}

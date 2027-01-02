@@ -21,16 +21,12 @@ test("what is kept together is called by its name, or by its values", () => {
 test("a part that checks nothing is said with the number, and what changes it", () => {
   const parts = [part("train", 880), part("val", 236)];
   expect(alikeInWords({ checked: 200, alike: 136, is_much: true }, parts, "image")).toBe(
-    "Of 200 images looked at in val, 136 look almost the same as one in train, like frames of one " +
-      "video. A score on them says more about memory than about new images.",
+    "136 of 200 images looked at in val look almost the same as one in train",
   );
   expect(alikeInWords({ checked: 236, alike: 200, is_much: true }, parts, "audio")).toBe(
-    "Of the 236 recordings in val, 200 are of somebody who also speaks in train. A score on them " +
-      "says little about the voices of other people.",
+    "200 of the 236 recordings in val are of somebody who also speaks in train",
   );
-  expect(remedyInWords({ by: "metadata:video", checked: 200, alike: 3 })).toBe(
-    "With each video kept together, it is 3 of 200.",
-  );
+  expect(remedyInWords({ by: "metadata:video", checked: 200, alike: 3 })).toBe("then 3 of 200");
 });
 
 test("parts that are empty or far from their share say why", () => {

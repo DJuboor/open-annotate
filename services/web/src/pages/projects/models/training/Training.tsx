@@ -147,13 +147,16 @@ function Beginning({ found }: { found: Found }) {
             alike?.is_much && (
               <Notice tone="warn">
                 <p>
-                  {willFlatter(alike)}
-                  {remedy && ` ${remedyInWords(remedy)}`}
+                  {willFlatter(alike)}{" "}
+                  <Info>Such as frames of one video. The model would look better than it is.</Info>
                 </p>
                 {remedy && (
-                  <Button size="sm" className="mt-3" onClick={() => setKeep(remedy.by)}>
-                    {keepInWords(remedy.by)}
-                  </Button>
+                  <p className="mt-3 flex items-center gap-2.5">
+                    <Button size="sm" onClick={() => setKeep(remedy.by)}>
+                      {keepInWords(remedy.by)}
+                    </Button>
+                    {remedyInWords(remedy)}
+                  </p>
                 )}
               </Notice>
             )

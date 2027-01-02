@@ -194,7 +194,9 @@ function Flattered({ alike, found }: { alike: Alike; found: Training }) {
   const by = found.lesson?.remedy?.by;
   return (
     <Notice tone="warn">
-      <p>{flatteredInWords(alike)}</p>
+      <p>
+        {flatteredInWords(alike)} <Info>In new ones it may find less.</Info>
+      </p>
       {by && found.servers.length > 0 && (
         <Button
           size="sm"

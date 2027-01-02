@@ -155,7 +155,7 @@ test("one click makes a model from finished labels, and another has it label the
   // An export says the same, and has the same way out.
   await page.goto(`/projects/${project.id}/export`);
   await page.getByRole("radio", { name: "80 / 20" }).click();
-  await expect(page.getByText(/in val, \d+ look almost the same as one in train/)).toBeVisible();
+  await expect(page.getByText(/in val look almost the same as one in train/)).toBeVisible();
   await page.getByRole("button", { name: "Keep each video together" }).click();
   await expect(page.getByText("8 images, 1 video, 20%")).toBeVisible();
   await expect(flattery).toBeHidden();
