@@ -56,7 +56,7 @@ it("suggests the places up to the border, without those that were left out", asy
   );
   await screen.findByRole("button", { name: "Suggest 25 places" });
   await screen.findByText(
-    /12 open recordings searched.*2 recordings left alone.*1 recording without/,
+    /12 open recordings searched.*2 recordings finished or in use.*1 recording without/,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Leave out press.csv, 0:24.0" }));
   await screen.findByRole("button", { name: "Suggest 24 places" });

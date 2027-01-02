@@ -56,12 +56,10 @@ export function gain(places: Place[]): { by: number; chance: number } | null {
 /** What is worth knowing about the curve, in one sentence. */
 export function outlook(places: Place[]): string {
   const { by, chance } = gain(places) ?? { by: 0, chance: 1 };
-  if (by >= Math.max(0.03, chance))
-    return "It is still getting better, so more answers are worth it";
-  if (by <= -Math.max(0.05, chance))
-    return "It got worse lately. Perhaps the items changed, or the answers did";
-  if (chance > 0.05) return "It is too early to say whether more answers make it better";
-  return "More answers hardly make it better";
+  if (by >= Math.max(0.03, chance)) return "Still getting better";
+  if (by <= -Math.max(0.05, chance)) return "Worse lately";
+  if (chance > 0.05) return "Too early to say";
+  return "Hardly getting better";
 }
 
 /** How many items it could finish, rounded so that it reads as the estimate it is. */

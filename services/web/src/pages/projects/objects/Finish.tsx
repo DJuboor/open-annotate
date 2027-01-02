@@ -4,7 +4,7 @@ import { api, refresh, type Schemas } from "@/api/client";
 import { count, listed, plural } from "@/lib/format";
 import { isRunning, useJob } from "@/shell/Jobs";
 import { useCanInProject, useProject } from "@/shell/project";
-import { Button, Select, toast, toastError } from "@/ui";
+import { Button, Info, Select, toast, toastError } from "@/ui";
 import { tasksAt } from "../parts";
 import { checkable } from "./checkable";
 import { isGoodEnough } from "./Numbers";
@@ -55,24 +55,27 @@ export function Finish({ found }: { found: Found }) {
   return (
     <section className="space-y-3 px-3 text-caption text-ink-2">
       {finishing.never ? (
-        <p className="text-pretty">People open every picture here: {finishing.never}.</p>
+        <p>
+          People open every picture <Info>{finishing.never}.</Info>
+        </p>
       ) : (
         <div className="flex items-center gap-2">
-          <h3 className="flex-1 font-[600] text-ink text-small">Goal for every class</h3>
+          <h3 className="flex-1 font-[600] text-ink text-small">Goal</h3>
           {mayFinish ? <Goal goal={goal} /> : <span className="num">{percentOf(goal)}</span>}
         </div>
       )}
       {isOffered ? (
         <>
           <p className="num text-pretty">
-            In every class at least {least((c) => (c.left ? c.precision_left.low : 1))} of what is
-            left is right, and the model found at least {least((c) => c.recall.low)}.{" "}
-            {plural(finishing.checked, "object")} in these pictures{" "}
-            {finishing.checked === 1 ? "was" : "were"} checked, {count(finishing.unchecked)} stay as
-            marked. {finishing.blind_percent} of 100 pictures still go to people without
-            suggestions.
-            {unseen.length > 0 &&
-              ` No model marked and nobody found: ${listed(unseen.map((c) => c.name))}.`}
+            At least {least((c) => (c.left ? c.precision_left.low : 1))} right,{" "}
+            {least((c) => c.recall.low)} found, {count(finishing.checked)} checked,{" "}
+            {count(finishing.unchecked)} not{" "}
+            <Info>
+              {count(finishing.unchecked)} stay as marked. {finishing.blind_percent} of 100 pictures
+              still go to people without suggestions.
+              {unseen.length > 0 &&
+                ` No model marked and nobody found: ${listed(unseen.map((c) => c.name))}.`}
+            </Info>
           </p>
           {mayFinish && (
             <Button
@@ -82,8 +85,7 @@ export function Finish({ found }: { found: Found }) {
               disabled={isBusy}
               onClick={() => finish.mutate({ params })}
             >
-              Finish {plural(finishing.pictures, "picture")} without opening{" "}
-              {finishing.pictures === 1 ? "it" : "them"}
+              Finish {plural(finishing.pictures, "picture")}
             </Button>
           )}
         </>
@@ -91,8 +93,11 @@ export function Finish({ found }: { found: Found }) {
         !finishing.never &&
         !finishing.is_ready && (
           <p className="num text-pretty">
-            {there} of {plural(seen.length, "class", "classes")} {there === 1 ? "reaches" : "reach"}{" "}
-            it, right and found. When all do, the rest can be finished without opening it.
+            {there} of {plural(seen.length, "class", "classes")}{" "}
+            <Info>
+              When every class is right and found this often, the rest can be finished without
+              opening it.
+            </Info>
           </p>
         )
       )}
@@ -105,8 +110,7 @@ export function Finish({ found }: { found: Found }) {
             >
               {plural(finishing.finished, "picture")}
             </Link>{" "}
-            {finishing.finished === 1 ? "was" : "were"} finished without opening{" "}
-            {finishing.finished === 1 ? "it" : "them"}.
+            finished without opening
           </p>
           {mayFinish && (
             <Button
@@ -120,7 +124,7 @@ export function Finish({ found }: { found: Found }) {
                 })
               }
             >
-              Open {finishing.finished === 1 ? "it" : "them"} again
+              Undo
             </Button>
           )}
         </div>
@@ -143,7 +147,7 @@ function Goal({ goal }: { goal: number }) {
     <Select
       size="sm"
       className="w-24"
-      aria-label="Goal for every class"
+      aria-label="Goal"
       value={String(save.isPending ? save.variables.body.workflow?.object_goal : goal)}
       options={goals.map((g) => ({ value: String(g), label: percentOf(g) }))}
       onChange={(g) =>

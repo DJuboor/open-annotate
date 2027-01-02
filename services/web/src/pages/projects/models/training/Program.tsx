@@ -39,11 +39,10 @@ for found in answer["objects"]:
       />
       <Code>{code[language]}</Code>
       <p className="mt-3 max-w-[62ch] text-pretty text-ink-3 text-small">
-        It needs a key from{" "}
+        Needs a key from{" "}
         <Link to="/settings/api-keys" className="text-accent-ink hover:underline">
           API keys
         </Link>
-        . The model runs on your model server, and nothing about the picture is kept.
       </p>
     </div>
   );

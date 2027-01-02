@@ -65,10 +65,7 @@ export function Growth({ models }: { models: Trained[] }) {
           </>
         )}
       </Plot>
-      <p className="mt-1.5 text-center text-caption text-ink-3">
-        Pictures it learned from. The height is mAP50, on the same {count(last.score.pictures)}{" "}
-        pictures for all
-      </p>
+      <p className="mt-1.5 text-center text-caption text-ink-3">Pictures learned from</p>
     </Chart>
   );
 }

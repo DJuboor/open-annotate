@@ -54,7 +54,7 @@ ${leastSure(project) === null ? "" : '    "min_confidence": 0,\n'}}).raise_for_s
 
 ${hasObjects(project) ? measure(run) : finish(run)}`;
   return (
-    <Disclosure title="Do this from code" className="mt-10">
+    <Disclosure title="From code" className="mt-10">
       <p className="mb-3 text-ink-2 text-small">
         Needs a key from{" "}
         <Link to="/settings/api-keys" className="text-accent-ink hover:underline">

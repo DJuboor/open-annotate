@@ -13,6 +13,7 @@ import {
   ButtonLink,
   Cover,
   Field,
+  Info,
   messageOf,
   Notice,
   Segmented,
@@ -20,7 +21,7 @@ import {
   Skeleton,
   Waiting,
 } from "@/ui";
-import { items as itemsOf, things } from "../workflow";
+import { items as itemsOf } from "../workflow";
 import { LeftOut, leftOut, Requests } from "./Asked";
 import { Names } from "./Names";
 import { useItemsForModels } from "./rest";
@@ -42,18 +43,15 @@ const SIZES = [10, 100, 200, 300, 500];
 
 /** What a run would cost, in a sentence. */
 export function Price({ model, items }: { model: ProjectModel; items: number }) {
-  if (isBuiltIn(model)) return "It costs nothing.";
+  if (isBuiltIn(model)) return "Free";
   const tokens = model.tokens_per_item === null ? null : model.tokens_per_item * items;
   const cost = costOf(model, tokens);
   if (tokens === null) {
-    return model.kind === "decision"
-      ? "The price is not known before it has read the first items."
-      : "What it costs depends on the service or machine behind it.";
+    return model.kind === "decision" ? "Price known after the first items" : "Price unknown";
   }
-  const read = `It reads about ${compact(Math.round(tokens))} tokens${model.measured ? "" : ", estimated from some of your items"}`;
-  if (cost === null)
-    return `${read}.${isNearby(model.url) ? "" : " No price is known for this address."}`;
-  return `${read}. That costs ${dollars(cost)} at the price of ${READ_ON}.`;
+  const read = `About ${compact(Math.round(tokens))} tokens`;
+  if (cost === null) return isNearby(model.url) ? read : `${read}, price unknown`;
+  return `${read}, ${dollars(cost)} at the price of ${READ_ON}`;
 }
 
 export function Trial({ here, onStarted }: { here: ProjectModels; onStarted: () => void }) {
@@ -64,7 +62,7 @@ export function Trial({ here, onStarted }: { here: ProjectModels; onStarted: () 
   if (here.models.every((m) => m.problem)) {
     return (
       <div className="max-w-xl space-y-5 text-body">
-        <h2 className="font-[640] text-title">None of your models can help here</h2>
+        <h2 className="font-[640] text-title">No model fits here</h2>
         <ul className="divide-y divide-line border-y">
           {here.models.map((m) => (
             <li key={m.id} className="py-3">
@@ -78,7 +76,7 @@ export function Trial({ here, onStarted }: { here: ProjectModels; onStarted: () 
             Connect another model
           </ButtonLink>
         ) : (
-          <p className="text-ink-2">An owner of your organization can connect another one.</p>
+          <p className="text-ink-2">An owner can connect another one.</p>
         )}
       </div>
     );
@@ -160,11 +158,7 @@ function Wishes({
       }}
     >
       <div className="space-y-7">
-        <h2 className="font-[640] text-title">
-          {isHelp
-            ? "Let a model outline what it knows"
-            : `Try a model on a few ${things(2, project.modality)}`}
-        </h2>
+        <h2 className="font-[640] text-title">{isHelp ? "Outline with a model" : "Try a model"}</h2>
         <Field
           label="Model"
           note={
@@ -193,30 +187,28 @@ function Wishes({
           <div className="space-y-1 text-small">
             {!model.knows.length && (
               <p>
-                It labels {listed(model.does.slice(0, 8).map((n) => `“${n}”`))}
-                {model.does.length > 8 && ` and ${model.does.length - 8} more`}.
+                Labels {listed(model.does.slice(0, 8).map((n) => `“${n}”`))}
+                {model.does.length > 8 && ` and ${model.does.length - 8} more`}
               </p>
             )}
             {model.left.length > 0 && !model.knows.length && (
               <p>
                 Left to people: {listed(model.left.slice(0, 8).map((n) => `“${n}”`))}
-                {model.left.length > 8 && ` and ${model.left.length - 8} more`}.
+                {model.left.length > 8 && ` and ${model.left.length - 8} more`}
               </p>
             )}
-            {model.needs_people && !isHelp && (
-              <p className="text-ink-2">{model.needs_people}. It can still help them.</p>
-            )}
+            {model.needs_people && !isHelp && <p className="text-ink-2">{model.needs_people}</p>}
             {model.looks_a_second && (
               <p className="text-ink-2">
-                It looks at {plural(model.looks_a_second, "picture")} of every second, and what it
-                finds is followed in between.
+                {plural(model.looks_a_second, "picture")} of every second{" "}
+                <Info>What it finds is followed in between.</Info>
               </p>
             )}
             {isBuiltIn(model) && (
               <p className="text-ink-2">
                 {project.modality === "series"
-                  ? "It marks every beat it finds in an ECG. People change those that are not normal, and get the ones that look least like the others first."
-                  : "It is good at everyday things and weak at small ones, crowds and dancers."}
+                  ? "Marks every beat in an ECG"
+                  : "Good at everyday things, weak at small ones and crowds"}
               </p>
             )}
             {model.takes_words && (
@@ -225,51 +217,47 @@ function Wishes({
                   to={`/projects/${project.id}/models/words?model=${model.id}`}
                   className="text-accent-ink hover:underline"
                 >
-                  See what it finds, and try other words
+                  Try words
                 </Link>
               </p>
             )}
             <p className="text-ink-3">
-              {isBuiltIn(model)
-                ? "It runs on this server, and nothing is sent anywhere."
-                : destination(model.url, thingsOf(project))}
+              {isBuiltIn(model) ? "Runs on this server" : destination(model.url, thingsOf(project))}
             </p>
           </div>
         )}
         {!isWide && names}
         <Field
-          label={isHelp ? "Label" : "Try it on"}
+          label="Items"
           hint={
             isHelp
-              ? "People get these scans with the outlines already in them, and correct what is wrong. Scans that somebody works on or finished are left alone."
+              ? "People get these scans with the outlines in them. What somebody works on or finished is left alone."
               : which === "open"
-                ? "People get these items next, and do not see what the model said until you allow it. Only then does their agreement mean something."
+                ? "People get these next, and do not see what the model said. Only then does their agreement mean something."
                 : "You see at once how good it is. Nothing about these items changes."
           }
         >
           <Segmented
-            aria-label={isHelp ? "Label" : "Try it on"}
+            aria-label="Items"
             value={which}
             onChange={setWhich}
             className="self-start"
             options={[
-              { value: "open", label: `New items (${compact(found.open)})` },
-              { value: "finished", label: `Items people finished (${compact(found.finished)})` },
+              { value: "open", label: `New (${compact(found.open)})` },
+              { value: "finished", label: `Finished (${compact(found.finished)})` },
             ]}
           />
         </Field>
         {there > 0 ? (
           <Field
             label="How many"
-            note={
+            hint={
               asksQuestions &&
               (items <= 10
-                ? "Enough to look at what it says. To know how good it is, you need at least 100."
+                ? "Enough for a first look. To know how good it is takes at least 100."
                 : differ < 0
-                  ? `${plural(items, "item is", "items are")} too few to be sure of anything. It gives a first impression.`
-                  : differ === 0
-                    ? `With ${items}, people must agree with every answer before you can be sure of 95 in 100.`
-                    : `With ${items}, people may disagree with at most ${differ} before you can no longer be sure of 95 in 100.`)
+                  ? "Too few to be sure of anything."
+                  : `With ${items}, people may disagree with ${differ || "none"} if you want to be sure of 95 in 100.`)
             }
           >
             <Segmented
@@ -286,8 +274,8 @@ function Wishes({
         ) : (
           <Notice>
             {which === "open"
-              ? "There is no item left that nobody has started."
-              : "Nobody has finished an item here without help yet."}
+              ? "No new items left"
+              : "Nobody has finished an item without suggestions yet"}
           </Notice>
         )}
         {model && there > 0 && <LeftOut model={model} media={media} />}

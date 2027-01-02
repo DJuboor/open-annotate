@@ -19,6 +19,7 @@ import {
   ButtonLink,
   Cover,
   Empty,
+  Info,
   LoadError,
   Notice,
   Page,
@@ -89,9 +90,7 @@ export default function Models() {
   if (!allowed) {
     return (
       <Page title="Models">
-        <Empty title="You cannot use models here">
-          Somebody who manages this project decides what models do in it.
-        </Empty>
+        <Empty title="You cannot use models here">Ask somebody who manages this project.</Empty>
       </Page>
     );
   }
@@ -190,7 +189,7 @@ export default function Models() {
             </ButtonLink>
           )}
           <Button size="sm" icon={Images} onClick={() => openPanel({ look: "all" })}>
-            Look at its answers
+            Show answers
           </Button>
           {!leads && (
             <Button size="sm" icon={FlaskConical} onClick={() => openPanel({ try: "1" })}>
@@ -223,12 +222,11 @@ export default function Models() {
       <Blocks />
       {!leads && !isRunning(job) && (
         <p className="mt-10 text-body text-ink-2">
-          Did your own model answer already?{" "}
           <Link
             to={`/projects/${project.id}/export/import`}
             className="text-accent-ink hover:underline"
           >
-            Bring in a file with its predictions
+            Import predictions
           </Link>
         </p>
       )}
@@ -245,7 +243,7 @@ function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTak
     <Section title="Other models">
       <Panel>
         <Setting
-          title="A model that already knows the answers"
+          title="Another model"
           about={
             isConnected || mayConnect
               ? "It can answer before people have done anything."
@@ -261,20 +259,17 @@ function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTak
           )}
         </Setting>
         {canTakeWords && (
-          <Setting
-            title="Words that a model looks for"
-            about="Type names, see what it finds in 50 items, and let it run with those that work."
-          >
+          <Setting title="Words" about="Type names, and see what a model finds in 50 items.">
             <ButtonLink icon={Type} to={`/projects/${project.id}/models/words`}>
               Try words
             </ButtonLink>
           </Setting>
         )}
         <Setting
-          title="Predictions in a file"
-          about="Compares what your own model said with people."
+          title="Predictions"
+          about="A file with what your own model said, compared with people."
         >
-          <ButtonLink to={`/projects/${project.id}/export/import`}>Bring in a file</ButtonLink>
+          <ButtonLink to={`/projects/${project.id}/export/import`}>Import</ButtonLink>
         </Setting>
       </Panel>
     </Section>
@@ -303,27 +298,27 @@ const Loading = () => (
 const promise = (project: Project): Step[] =>
   hasObjects(project) && project.modality === "volume"
     ? [
-        { name: "The model suggests", note: "It outlines what it knows on every slice" },
-        { name: "People correct it", note: "They start from its outlines" },
+        { name: "The model suggests", note: "On every slice" },
+        { name: "People correct it", note: "From its outlines" },
         {
-          name: "You see how good it is",
-          note: "In scans that people labeled without seeing them",
+          name: "You compare",
+          note: "With scans labeled without it",
         },
       ]
     : hasObjects(project)
       ? [
-          { name: "The model suggests", note: "It labels a few items first" },
-          { name: "People label", note: "The same items, without seeing its labels" },
+          { name: "The model suggests", note: "A few items first" },
+          { name: "People label", note: "Without seeing its labels" },
           {
-            name: "You see how good it is",
-            note: "And choose whether people start from its labels",
+            name: "You compare",
+            note: "And decide who sees them",
           },
         ]
       : [
-          { name: "The model suggests", note: "It answers a few items first" },
-          { name: "People check", note: "They answer the same items without seeing what it said" },
-          { name: "You choose", note: "You see how often it is right, and how sure it must be" },
-          { name: "The model finishes", note: "Only what it is sure of. People get the rest" },
+          { name: "The model suggests", note: "A few items first" },
+          { name: "People check", note: "Without seeing its answers" },
+          { name: "You choose", note: "How sure it must be" },
+          { name: "The model finishes", note: "Only what it is sure of" },
         ];
 
 function NothingConnected() {
@@ -338,8 +333,8 @@ function NothingConnected() {
           </h2>
           <p className="mt-4 text-pretty text-heading text-ink-2">
             {hasObjects(project)
-              ? "It labels first, and people correct it. You try it on a few items and see how good it is."
-              : "It answers first, and people only look at what it is not sure of. You try it on a few items and see how often it is right before it finishes anything."}
+              ? "It labels first, and people correct it."
+              : "It answers first, and people get what it is not sure of."}
           </p>
           {mayConnect ? (
             <ButtonLink
@@ -351,9 +346,7 @@ function NothingConnected() {
               Connect a model
             </ButtonLink>
           ) : (
-            <p className="mt-5 text-body">
-              No model is connected. Ask an owner of your organization to connect one.
-            </p>
+            <p className="mt-5 text-body">Ask an owner to connect one.</p>
           )}
         </div>
         <Cover
@@ -431,7 +424,7 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
       }
     >
       {(job.error || first) && ended(job.error ?? first?.message ?? "")}
-      {job.state === "failed" && " What it answered before that is kept."}
+      {job.state === "failed" && " Its answers so far are kept."}
       {!job.error && first && (
         <>
           {" "}
@@ -442,8 +435,7 @@ function LastJob({ job, here }: { job: Job; here: ProjectModels }) {
       )}
       {leftOut.length > 0 && (
         <p>
-          Not sent, because this model cannot take what is in them:{" "}
-          {leftOut.map(([what, n]) => `${count(n)} with ${what}`).join(", ")}. People answer these.
+          People answer these: {leftOut.map(([what, n]) => `${count(n)} with ${what}`).join(", ")}
         </p>
       )}
     </Notice>
@@ -506,7 +498,7 @@ function Run({ origin, here, isBusy }: { origin: string; here: ProjectModels; is
         {!isBusy && (
           <p className="mb-6 flex items-center gap-2.5 text-heading">
             <Spinner className="shrink-0 text-ink-3" />
-            Comparing its answers with those of people. This can take a minute.
+            Comparing with people
           </p>
         )}
         <SoFar origin={origin} />
@@ -517,7 +509,7 @@ function Run({ origin, here, isBusy }: { origin: string; here: ProjectModels; is
   return (
     <>
       {data.refresh_error && (
-        <Notice tone="warn" className="mb-6" title="These numbers are not up to date">
+        <Notice tone="warn" className="mb-6" title="Old numbers">
           {data.refresh_error}
         </Notice>
       )}
@@ -595,16 +587,16 @@ const finishing = (found: FirstPass): Step[] => [
       ? `${count(found.suggested)} answered, ${count(found.unanswered)} to go`
       : `${count(found.suggested)} answered`,
   },
-  { name: "People check", note: `${count(found.compared)} answered without seeing what it said` },
+  { name: "People check", note: `${count(found.compared)} compared` },
   {
     name: "You choose",
     note: found.check
-      ? `It has to be ${sure(found.check.min_confidence)} sure or more`
+      ? `${sure(found.check.min_confidence)} sure or more`
       : found.best
-        ? "How sure it must be to finish one"
+        ? "How sure it must be"
         : found.compared < found.needed
           ? `When ${count(found.needed)} are compared`
-          : "It is not good enough yet",
+          : "Not good enough yet",
   },
   {
     name: "The model finishes",
@@ -622,11 +614,11 @@ function stepOf(found: FirstPass): number {
 const helping = (found: FirstPass, isShown: boolean): Step[] => [
   { name: "The model suggests", note: `${count(found.suggested)} labeled` },
   isShown
-    ? { name: "People correct it", note: "They start from its labels" }
+    ? { name: "People correct it", note: "From its labels" }
     : { name: "People label", note: "Without seeing its labels" },
   {
-    name: "You see how good it is",
-    note: found.compared ? `${count(found.compared)} compared` : "Nothing is compared yet",
+    name: "You compare",
+    note: found.compared ? `${count(found.compared)} compared` : "Nothing yet",
   },
 ];
 
@@ -643,7 +635,7 @@ function Unknown({ found, model, isBusy }: Props) {
     <Stand
       before="Compared with people"
       number={count(found.compared)}
-      after={`of the ${count(found.needed)} it takes to know how good it is`}
+      after={`of ${count(found.needed)} needed`}
       aside={
         <Cover
           looks={project.covers}
@@ -675,7 +667,7 @@ function Objects({ found, model, isBusy }: Props) {
           to={() => ({
             search: `?${new URLSearchParams({ origin: found.origin, look: "all" })}`,
           })}
-          label="Look at its answers"
+          label="Show answers"
         />
       }
       action={
@@ -688,7 +680,7 @@ function Objects({ found, model, isBusy }: Props) {
                 icon={ScanSearch}
                 to={`/projects/${project.id}/objects`}
               >
-                Check what it found
+                Check objects
               </ButtonLink>
             )}
             {more && (
@@ -699,25 +691,22 @@ function Objects({ found, model, isBusy }: Props) {
                 disabled={isBusy}
                 onClick={rest.start}
               >
-                Let it label the other {items(found.unanswered, project.modality)}
+                Label the other {items(found.unanswered, project.modality)}
               </Button>
             )}
           </div>
         ) : undefined
       }
     >
-      <p className="text-pretty text-body text-ink-2">
-        {canCheck
-          ? "Check what it marked one by one, across all pictures. That is much quicker than opening each of them, but it does not show what the model missed."
-          : "People look at every item here. A model can say how sure it is of what it marked, but not whether it missed something."}
-      </p>
-      <div>
-        <p className="text-pretty text-body">
-          {found.compared > 0
-            ? `How good these labels are shows in ${plural(found.compared, "item")} that people labeled without seeing them.`
-            : "How good these labels are is not known yet: nobody has labeled one of these items without seeing them."}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-body text-ink-2">
+          {found.compared > 0 ? `${count(found.compared)} compared` : "Nothing compared yet"}{" "}
+          <Info>
+            How good it is shows in items that people labeled without seeing its labels. What it
+            missed shows only there.
+          </Info>
         </p>
-        <HowGood found={found} className="mt-3" />
+        <HowGood found={found} />
       </div>
       <Comparing found={found} model={model} isBusy={isBusy} isMain={false} isBrief />
     </Stand>

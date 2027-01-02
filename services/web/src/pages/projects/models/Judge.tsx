@@ -24,26 +24,27 @@ export function Judge({ found }: { found: FirstPass }) {
   const same = whenSame(project.label_schema);
   const isAlone = workflowOf(project).labels_per_item < 2 && !questions.some((q) => q.several);
   return (
-    <Section title="Can this model judge for you?">
-      <div className="max-w-[76ch] space-y-1 text-pretty text-body text-ink-2">
-        <p>
+    <Section
+      title="As a judge"
+      about={
+        <>
           {questions.some((q) => q.model) &&
             "Measured on what people answered without seeing what it said. "}
           A bar is the range in which the true value lies, with 95% certainty. {same}
+        </>
+      }
+    >
+      {isAlone && (
+        <p className="text-body text-ink-2">
+          Nobody knows how often people agree with each other.{" "}
+          <Link
+            to={`/projects/${project.id}/settings/work`}
+            className="text-accent-ink underline underline-offset-3"
+          >
+            Label twice
+          </Link>
         </p>
-        {isAlone && (
-          <p>
-            One person answers each item here, so nobody knows how often people agree with each
-            other, and what can be asked of a model.{" "}
-            <Link
-              to={`/projects/${project.id}/settings`}
-              className="text-accent-ink underline underline-offset-3"
-            >
-              Have items answered by two or three people
-            </Link>
-          </p>
-        )}
-      </div>
+      )}
       <div className="mt-2 divide-y divide-line">
         {questions.map((q) => (
           <Asked key={q.class_id} q={q} isAlone={isAlone} />
@@ -214,24 +215,24 @@ export function standsIn(q: Judged): { tone: keyof typeof LOOKS; text: string } 
       tone: q.as_good * 2 >= q.tested ? "good" : "bad",
       text:
         q.as_good === q.tested
-          ? `It agrees with the others as well as each of your ${people} does.`
+          ? `As good as each of your ${people}`
           : q.as_good
-            ? `It agrees with the others as well as ${count(q.as_good)} of your ${people} ${q.as_good === 1 ? "does" : "do"}.`
-            : `It is not certain for any of your ${people} that it agrees with the others as well as they do.`,
+            ? `As good as ${count(q.as_good)} of your ${people}`
+            : `Not surely as good as any of your ${people}`,
     };
   }
   const missing =
     q.several < 50
-      ? `it takes 50 items that several people answered. So far there ${q.several === 1 ? "is" : "are"} ${count(q.several)}`
-      : `it takes three people who each answered 30 of the same items as others. So far there ${q.testable === 1 ? "is" : "are"} ${count(q.testable)}`;
-  return { tone: "open", text: `To say whether it can stand in for a person, ${missing}.` };
+      ? `${count(q.several)} of 50 items that several people answered`
+      : `${count(q.testable)} of three people who each answered 30 of the same items as others`;
+  return { tone: "open", text: `Too early: ${missing}` };
 }
 
 function inBothOrders({ share }: Share): string {
   const other = 100 - ofHundred(share);
   return share === 1
-    ? "It chose the same response every time it was asked again with the responses exchanged."
-    : `In ${other} of 100 its answer changed when the responses changed places. Such answers count as unsure.`;
+    ? "The same answer in both orders, every time"
+    : `In ${other} of 100 its answer changed when the responses changed places. These count as unsure`;
 }
 
 /** What the model's share becomes, what it is about, and what would make it more certain. */
@@ -239,11 +240,11 @@ function corrected(q: Judged): ReactNode {
   const { rates, random, more, pool } = q;
   if (!rates.length) {
     return random > 0 && random < 30
-      ? `How often each answer is right can be said once people answered 30 items that were chosen at random. So far there ${random === 1 ? "is" : "are"} ${count(random)}.`
+      ? `${count(random)} of 30 random items answered by people`
       : null;
   }
   const [only] = rates;
-  const answered = `${count(random)} items chosen at random that people answered`;
+  const answered = `${count(random)} random items that people answered`;
   return (
     <Fragment>
       {rates.length === 1 && only
@@ -251,11 +252,10 @@ function corrected(q: Judged): ReactNode {
         : `Corrected by the ${answered}.`}
       {rates.length > MOST_RATES &&
         ` The ${count(rates.length - MOST_RATES)} rarest are not shown.`}
-      {pool === "finished" &&
-        " This is about items that people had finished before, and not about new ones."}
+      {pool === "finished" && " Only about items finished before."}
       {more !== null
         ? ` About ${count(roundUp(more))} more would halve ${rates.length === 1 ? "this range" : "the widest range"}.`
-        : " More answers of people alone would not halve this range. The model has to answer more items as well."}
+        : " To halve this range, the model has to answer more items too."}
     </Fragment>
   );
 }

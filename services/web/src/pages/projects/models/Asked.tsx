@@ -21,7 +21,7 @@ export function Requests({ model }: { model: Model }) {
         "each criterion with a weight is asked by itself",
   ].filter(Boolean);
   const times = often === 2 ? "twice" : `${Number(often.toFixed(1))} times`;
-  return `Each item is sent ${times}, because ${why.join(", and ")}. `;
+  return `Each item is sent ${times}: ${why.join(", and ")}. `;
 }
 
 /** How many chats hold something that a model cannot take. */
@@ -33,15 +33,12 @@ export function LeftOut({ model, media }: { model: Model; media: Media }) {
   const all = leftOut(model, media);
   if (!all) return null;
   const reasons = [
-    !model.sees_pictures &&
-      media.pictures > 0 &&
-      `${count(media.pictures)} with pictures, which this model cannot see`,
-    media.others > 0 &&
-      `${count(media.others)} with videos, sounds or files, which cannot be sent to a model`,
+    !model.sees_pictures && media.pictures > 0 && `${count(media.pictures)} with pictures`,
+    media.others > 0 && `${count(media.others)} with videos, sounds or files`,
   ].filter(Boolean);
   return (
     <Notice tone="warn" title={`${plural(all, "chat is", "chats are")} left to people`}>
-      It is not asked about {reasons.join(", and ")}.
+      {reasons.join(", ")}
     </Notice>
   );
 }

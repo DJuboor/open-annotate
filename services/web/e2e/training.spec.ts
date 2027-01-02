@@ -110,9 +110,9 @@ test("one click makes a model from finished labels, and another has it label the
   // Without a model server the page says what it takes.
   await page.goto(`/projects/${project.id}/models`);
   const training = page.getByRole("region", { name: "A model from your labels" });
-  await expect(training.getByText("labels in 40 finished pictures to learn from")).toBeVisible();
-  await expect(training.getByText("Training needs the model server.")).toBeVisible();
-  await training.getByRole("link", { name: "Connect a model server" }).click();
+  await expect(training.getByText("labels in 40 finished pictures")).toBeVisible();
+  await expect(training.getByText("Training needs the model server:")).toBeVisible();
+  await training.getByRole("link", { name: "Connect" }).click();
   const form = page.getByRole("dialog", { name: "OpenAnnotate model server" });
   await form.getByLabel("Address").fill(server.url);
   await form.getByRole("button", { name: "Connect" }).click();
@@ -128,9 +128,9 @@ test("one click makes a model from finished labels, and another has it label the
   await expect(training.getByLabel("Keep together")).toHaveText("The same video (5 videos)");
   await expect(flattery).toBeHidden();
   await training.getByRole("button", { name: "Train a model" }).click();
-  await expect(training.getByText("Training a model on your labels")).toBeVisible();
+  await expect(training.getByText("Training a model")).toBeVisible();
   await expect(training.getByText("Ships 1 finds")).toBeVisible({ timeout: 60_000 });
-  await expect(training.getByText(/objects in pictures it has not seen/)).toBeVisible();
+  await expect(training.getByText(/objects in new pictures/)).toBeVisible();
   await expect(flattery).toBeHidden();
   expect(
     server

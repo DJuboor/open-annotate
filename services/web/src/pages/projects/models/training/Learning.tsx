@@ -1,18 +1,18 @@
 /** While a model is trained: how good it is so far, and how long it still takes. */
 import { api } from "@/api/client";
-import { count, percent } from "@/lib/format";
+import { count, percent, plural } from "@/lib/format";
 import { DOCKED, useMedia } from "@/lib/media";
 import { useProject } from "@/shell/project";
-import { Button, Chart, Cover, Crosshair, Plot, path, ticksBetween, toastError } from "@/ui";
+import { Button, Chart, Cover, Crosshair, Info, Plot, path, ticksBetween, toastError } from "@/ui";
 import { Stand } from "../Stand";
 import { readAgain } from "./data";
 import { about, inWords, type Now } from "./words";
 
 const DOING: Record<string, string> = {
-  waiting: "Another training is running on the model server. This one is next.",
-  fetching: "The model server fetches the pictures.",
-  packing: "It has learned enough. The model is packed for you to take along.",
-  done: "The model answers the pictures it has not seen, to find out how good it is.",
+  waiting: "Waiting for another training",
+  fetching: "Fetching pictures",
+  packing: "Packing the model",
+  done: "Checking it",
 };
 
 export function Learning({ now }: { now: Now }) {
@@ -33,12 +33,12 @@ export function Learning({ now }: { now: Now }) {
   const isOver = said?.state === "packing" || said?.state === "done";
   return (
     <Stand
-      before="Training a model on your labels"
+      before="Training a model"
       number={percent(now.job.progress)}
       after={
         typeof left === "number"
           ? `done, ${about(left)} at most to go`
-          : (said && DOING[said.state]) || "Reading the labels."
+          : (said && DOING[said.state]) || "Reading labels"
       }
       aside={
         rounds.length > 0 ? (
@@ -55,8 +55,8 @@ export function Learning({ now }: { now: Now }) {
     >
       {said?.score && <p className="text-pretty text-body">So far {inWords(said.score)}</p>}
       <p className="text-pretty text-body text-ink-2">
-        It learns from {count(now.pictures)} pictures. You can leave this page. It goes on, and ends
-        by itself when it no longer gets better.
+        From {plural(now.pictures, "picture")}{" "}
+        <Info>It goes on when you leave this page, and ends when it no longer gets better.</Info>
       </p>
       {!isOver && (
         <Button
@@ -67,7 +67,7 @@ export function Learning({ now }: { now: Now }) {
               : cancel.mutate({ params: { path: { job_id: now.job.id } } })
           }
         >
-          {canKeep ? "Stop, and keep the best so far" : "Stop"}
+          {canKeep ? "Stop and keep" : "Stop"}
         </Button>
       )}
     </Stand>
@@ -80,8 +80,8 @@ function Rounds({ rounds }: { rounds: { pictures: number; ap50: number }[] }) {
   const last = places.at(-1)!;
   return (
     <Chart
-      title="How good it is so far"
-      note="mAP50 on pictures it does not learn from"
+      title="So far"
+      about="mAP50 on pictures it does not learn from, after each look at the others."
       table={{
         head: ["Pictures looked at", "mAP50"],
         body: rounds.map((r) => [count(r.pictures), percent(r.ap50)]),
@@ -116,9 +116,7 @@ function Rounds({ rounds }: { rounds: { pictures: number; ap50: number }[] }) {
           </>
         )}
       </Plot>
-      <p className="mt-1.5 text-center text-caption text-ink-3">
-        Pictures it has looked at, the same ones many times
-      </p>
+      <p className="mt-1.5 text-center text-caption text-ink-3">Pictures looked at</p>
     </Chart>
   );
 }

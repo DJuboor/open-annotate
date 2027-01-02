@@ -11,6 +11,7 @@ import {
   Button,
   ButtonLink,
   Code,
+  Info,
   Notice,
   Panel,
   Section,
@@ -34,7 +35,7 @@ export function Training({ found }: { found: Found }) {
   return (
     <section aria-label="A model from your labels">
       {found.failed && !found.now && (
-        <Notice tone="bad" className="mb-8" title="The last training gave no model">
+        <Notice tone="bad" className="mb-8" title="The last training failed">
           {found.failed.problem}
         </Notice>
       )}
@@ -93,38 +94,41 @@ function Beginning({ found }: { found: Found }) {
   if (pictures < found.needed || most < LEAST_OBJECTS) {
     const [before, number, after] =
       pictures < found.needed
-        ? ["Finished with labels", pictures, `of the ${count(found.needed)} pictures`]
-        : ["The most labeled class has", most, `of the ${LEAST_OBJECTS} objects`];
+        ? [
+            "Finished with labels",
+            pictures,
+            `of ${count(found.needed)} pictures needed to train a model`,
+          ]
+        : [
+            "The most labeled class has",
+            most,
+            `of ${LEAST_OBJECTS} objects needed to train a model`,
+          ];
     return (
       <Stand
         before={before}
         number={count(number)}
-        after={`${after} it takes to train a model on them`}
+        after={after}
         aside={<Classes lesson={lesson} title="Labeled so far" />}
-      >
-        <p className="text-pretty text-body text-ink-2">
-          Then one click makes a model that finds the same things in the other pictures. A few
-          hundred pictures make a good one.
-        </p>
-      </Stand>
+      />
     );
   }
   const { alike, remedy, keep_together: by } = lesson;
   const isFair = lesson.checking >= 5 && lesson.pictures > 0;
   return (
     <Stand
-      before="Train a model on your labels. There are"
+      before="Train a model on"
       number={count(lesson.objects)}
-      after={`${lesson.outlines ? "outlines and boxes" : "labels"} in ${plural(pictures, "finished picture")} to learn from`}
+      after={`${lesson.outlines ? "outlines and boxes" : "labels"} in ${plural(pictures, "finished picture")}`}
       note={
         <div className="space-y-5">
           <p className="text-pretty text-body text-ink-2">
-            It finds the same things in other pictures, runs on your own model server, and is yours
-            to take along. {plural(lesson.checking, "picture")}{" "}
-            {lesson.from_export
-              ? "of the splits in your last export show how good it is."
-              : "are kept aside to see how good it is."}
-            {lesson.from_export && by && ` There ${eachOf(by)} is kept together, and here too.`}
+            {plural(lesson.checking, "picture")} for checking{" "}
+            <Info>
+              They are kept aside to see how good it is
+              {lesson.from_export && ", and come from the splits in your last export"}.
+              {lesson.from_export && by && ` There ${eachOf(by)} is kept together, and here too.`}
+            </Info>
           </p>
           {!lesson.from_export && (
             <KeepTogether
@@ -137,8 +141,7 @@ function Beginning({ found }: { found: Found }) {
           )}
           {!isFair ? (
             <Notice tone="warn">
-              Too few pictures are left to check the model on, or to learn from. Keep something else
-              together, or nothing.
+              Too few pictures are left. Keep something else together, or nothing.
             </Notice>
           ) : (
             alike?.is_much && (
@@ -157,7 +160,7 @@ function Beginning({ found }: { found: Found }) {
           )}
         </div>
       }
-      aside={<Classes lesson={lesson} title="What it learns" hasNotes />}
+      aside={<Classes lesson={lesson} title="Classes" hasNotes />}
       action={
         found.servers.length > 0 && (
           <Button
@@ -182,24 +185,17 @@ export function NoServer() {
   const mayConnect = useCan("integrations.manage");
   return (
     <div className="space-y-3 border-t pt-5">
-      <p className="text-pretty text-body">
-        Training needs the model server. Start it next to OpenAnnotate:
-      </p>
+      <p className="text-pretty text-body">Training needs the model server:</p>
       <Code>COMPOSE_PROFILES=models docker compose up -d</Code>
       {mayConnect ? (
         <>
           <p className="text-pretty text-body text-ink-2">
-            Then connect it with the address <code className="font-mono">http://models:8090</code>.
-            If yours is connected already, update it and check it again.
+            Its address is <code className="font-mono">http://models:8090</code>
           </p>
-          <ButtonLink to="/settings/models?model=new&kind=model-server">
-            Connect a model server
-          </ButtonLink>
+          <ButtonLink to="/settings/models?model=new&kind=model-server">Connect</ButtonLink>
         </>
       ) : (
-        <p className="text-pretty text-body text-ink-2">
-          Then an owner of your organization connects it.
-        </p>
+        <p className="text-pretty text-body text-ink-2">Then an owner connects it.</p>
       )}
     </div>
   );

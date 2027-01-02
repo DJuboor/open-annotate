@@ -1,7 +1,7 @@
 /** What a model with classes of its own calls those of the project, for people to correct. */
 import type { Schemas } from "@/api/client";
 import { useProject } from "@/shell/project";
-import { MultiCombobox, Swatch } from "@/ui";
+import { Info, MultiCombobox, Swatch } from "@/ui";
 
 /** The names of a model as people read them: kidney_left is "kidney left". */
 const plain = (name: string): string => name.replaceAll("_", " ");
@@ -21,11 +21,13 @@ export function Names({
   const names = { ...model.names, ...said };
   return (
     <fieldset className="min-w-0 space-y-2">
-      <legend className="font-[600] text-body">What the model calls your classes</legend>
-      <p className="text-ink-2 text-small">
-        It knows {model.knows.length} names. Correct those that are wrong. A class can have several,
-        such as the left and the right kidney.
-      </p>
+      <legend className="font-[600] text-body">
+        Names in the model{" "}
+        <Info>
+          It knows {model.knows.length} names. A class can have several, such as the left and the
+          right kidney.
+        </Info>
+      </legend>
       <ul className="divide-y divide-line border-y">
         {classes.map((c) => (
           <li

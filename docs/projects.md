@@ -331,7 +331,7 @@ Nobody gets the same one twice, so with 20 gold tasks and a share of 10% a perso
 after about 200 tasks. Have enough, and add new ones.
 
 Gold tasks leave the progress of the project, are never reviewed, and are not in exports unless you
-tick **Include gold tasks that are still in use**. **Stop using it as a gold task** turns one back
+tick **Include gold tasks that are still in use**. **Stop using it** turns one back
 into a normal task and deletes what people labeled on it as a check.
 
 A result below 70% counts as missed. When everybody misses a task, the page says **Check the

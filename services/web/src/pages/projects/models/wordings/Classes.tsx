@@ -114,10 +114,7 @@ function OneClass({
                 onChange={(v) => wordings.setLimit(modelId, item.id, v / 100)}
               />
             </span>
-            <Tooltip
-              content={`Finds of “${item.name}” count from ${percent(limit)} sure on`}
-              keys="+"
-            >
+            <Tooltip content={`Counts from ${percent(limit)} sure on`} keys="+">
               <span className="num w-9 shrink-0 text-right font-[560] text-small">
                 {percent(limit)}
               </span>
@@ -126,9 +123,7 @@ function OneClass({
         )}
       </div>
       {!isScored && (
-        <p className="text-pretty text-ink-3 text-small">
-          The model gives no score, so a limit would do nothing. All that it finds counts.
-        </p>
+        <p className="text-pretty text-ink-3 text-small">No limit, as the model gives no score</p>
       )}
       <ul>
         {item.words.map((word, n) => (
@@ -211,7 +206,7 @@ function Numbers({
   items: number;
 }) {
   if (isUnknown)
-    return <span className="col-span-3 text-right text-warn">The model does not know it</span>;
+    return <span className="col-span-3 text-right text-warn">Unknown to the model</span>;
   if (!asked || (canCompare && !judged))
     return (
       <span className="col-span-3 text-right text-ink-3">

@@ -11,6 +11,7 @@ import { useProject } from "@/shell/project";
 import {
   Button,
   Cover,
+  Info,
   Notice,
   Panel,
   Section,
@@ -104,7 +105,7 @@ function Beginning({ found }: { found: Learned }) {
   return (
     <>
       {found.problem && (
-        <Notice tone="warn" className="mb-6" title="This project cannot learn yet">
+        <Notice tone="warn" className="mb-6" title="Cannot learn yet">
           {found.problem}
         </Notice>
       )}
@@ -114,7 +115,7 @@ function Beginning({ found }: { found: Learned }) {
         after={
           isReady
             ? things(found.finished, project.modality)
-            : `of the ${count(found.needed)} ${things(found.needed, project.modality)} it takes until this project learns from them`
+            : `of ${items(found.needed, project.modality)} needed`
         }
         aside={
           <Cover
@@ -128,14 +129,11 @@ function Beginning({ found }: { found: Learned }) {
         {found.problem ? null : isReady ? (
           <p className="flex items-center gap-2.5 text-body">
             <Spinner className="shrink-0 text-ink-3" />
-            {found.learning
-              ? "Learning from them now. This takes a few seconds."
-              : "It learns from them next. Other work in the background comes first."}
+            {found.learning ? "Learning" : "Waiting to learn"}
           </p>
         ) : (
           <p className="text-pretty text-body text-ink-2">
-            Then it can propose the answers, and you see here how often it is right. It runs on your
-            own server and needs no key.
+            Then a model on your own server proposes the answers.
           </p>
         )}
       </Stand>
@@ -156,50 +154,43 @@ function Result({
 }) {
   const project = useProject();
   const change = useHelp();
-  const usual =
-    q.usual !== null &&
-    `Always saying “${q.usual}” would be right about ${count(q.usual_count)} of them.`;
+  const usual = q.usual !== null && `Always “${q.usual}” would get ${count(q.usual_count)} right.`;
   return (
     <Stand
-      before="This project learned from your answers. It was right about"
+      before="Learned from your answers, and got right"
       number={count(q.right)}
-      after={`of the last ${count(q.compared)} answers it had not seen`}
+      after={`of the last ${count(q.compared)} answers`}
       aside={<LearningCurve q={q} />}
       action={
         isUseful &&
         !helps && (
-          <>
-            <Button
-              size="lg"
-              variant="primary"
-              loading={change.isPending}
-              onClick={() => change.put({ asks_first: true, proposes: true })}
-            >
-              Let it help
-            </Button>
-            <p className="mt-3 text-pretty text-ink-2 text-small max-md:-mt-4">
-              People get first what it is unsure about, and see its answer where it is sure.
-            </p>
-          </>
+          <Button
+            size="lg"
+            variant="primary"
+            loading={change.isPending}
+            onClick={() => change.put({ asks_first: true, proposes: true })}
+          >
+            Let it help
+          </Button>
         )
       }
     >
       <p className="text-pretty text-body text-ink-2">
         {q.is_better ? (
           <>
-            It learned from {items(found.learned_from, project.modality)}. {usual}
+            From {items(found.learned_from, project.modality)} <Info>{usual}</Info>
           </>
         ) : (
           <>
-            That is no better than always giving the same answer. {usual} So it proposes nothing for
-            this question, and tries again when there are more answers.
+            No better than always giving the same answer, so it proposes nothing yet.{" "}
+            <Info>{usual}</Info>
           </>
         )}
       </p>
       {found.left_out.length > 0 && (
         <p className="text-pretty text-body text-ink-2">
-          People answer {found.left_out.map((t) => `“${t}”`).join(", ")} themselves. It only learns
-          questions about the whole item with fixed answers.
+          Not learned: {found.left_out.map((t) => `“${t}”`).join(", ")}{" "}
+          <Info>It learns questions about the whole item with fixed answers.</Info>
         </p>
       )}
     </Stand>
@@ -232,27 +223,27 @@ function Help({ found, below }: { found: Learned; below?: "own" | "other" }) {
   const could = couldFinish(found);
   if (!helps && !could) return null;
   return (
-    <Section title={helps ? "How it helps" : "What else it can do"}>
+    <Section title="How it helps">
       <Panel>
         {helps && (
           <>
             <Setting
-              title="Ask people first what it is unsure about"
-              about="It learns most from these. A few others are mixed in."
+              title="Unsure first"
+              about="People get first what it is unsure about, because it learns most from these."
             >
               <Switch
-                aria-label="Ask people first what it is unsure about"
+                aria-label="Unsure first"
                 checked={found.asks_first}
                 disabled={change.isPending}
                 onChange={(on) => change.put({ asks_first: on })}
               />
             </Setting>
             <Setting
-              title="Propose the answer when it is sure"
-              about="It is there when somebody opens the item, and one key confirms it."
+              title="Propose answers"
+              about="Where it is sure, its answer is there when somebody opens the item, and one key confirms it."
             >
               <Switch
-                aria-label="Propose the answer when it is sure"
+                aria-label="Propose answers"
                 checked={found.proposes}
                 disabled={change.isPending}
                 onChange={(on) => change.put({ proposes: on })}
@@ -260,7 +251,7 @@ function Help({ found, below }: { found: Learned; below?: "own" | "other" }) {
             </Setting>
             {below !== "other" && (
               <Setting
-                title="Keep some items without its answer"
+                title="Without suggestions"
                 about="They show how good it is, because people tend to agree with what is there. Nobody knows which."
               >
                 <Select
@@ -278,11 +269,11 @@ function Help({ found, below }: { found: Learned; below?: "own" | "other" }) {
           </>
         )}
         <Setting
-          title="Finish what it is sure of"
+          title="Finish by itself"
           about={
             could && found.rest
               ? `People agreed with ${count(found.rest.agreed)} of ${count(found.rest.compared)} it was as sure of.`
-              : "It is not certain yet that people would agree with 95 of 100. That takes more items that they answer without seeing what it says."
+              : "Not yet: that takes more items that people answer without seeing what it says."
           }
           note={
             could && found.rest
@@ -295,7 +286,7 @@ function Help({ found, below }: { found: Learned; below?: "own" | "other" }) {
             disabled={running?.state === "running"}
             onClick={() => answer.mutate({ params: { path: { project_id: project.id } } })}
           >
-            See its answers
+            Show answers
           </Button>
         </Setting>
       </Panel>
@@ -316,7 +307,7 @@ export function Pupils({ found, models }: { found: Learned; models: ProjectModel
           return (
             <Setting
               key={m.id}
-              title={`${m.name} learns along`}
+              title={m.name}
               about="It gets every item that people finish, and is asked again about open ones."
               note={
                 pupil?.problem ? (

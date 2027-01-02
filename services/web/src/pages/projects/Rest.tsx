@@ -53,8 +53,8 @@ export default function RestPage() {
   if (!allowed)
     return (
       <Frame>
-        <Empty title="You cannot search all recordings here">
-          Somebody who manages this project can. In one recording, “Find the rest” does it for you.
+        <Empty title="You cannot search all recordings">
+          In one recording, “Find the rest” does it for you.
         </Empty>
       </Frame>
     );
@@ -80,8 +80,7 @@ export default function RestPage() {
           title="Nothing was searched yet"
           action={<ButtonLink to={tasksAt(project.id)}>Choose a recording</ButtonLink>}
         >
-          Open a recording, mark one example, select it, and press “In all recordings”. What looks
-          like it in the others is shown here.
+          Mark one example, select it, and press “In all recordings”.
         </Empty>
       </Frame>
     );
@@ -137,8 +136,7 @@ function Searched({
             </Button>
           </div>
           <p className="mt-3 text-pretty text-body text-ink-2">
-            It looks for what is like “{own.name}” in {nameOf(rest.key)} at {clock(rest.start_ms)}.
-            You can leave this page and come back.
+            Like “{own.name}” in {nameOf(rest.key)} at {clock(rest.start_ms)}
           </p>
         </div>
       ) : hasResult ? (
@@ -165,7 +163,7 @@ function Result({ project, rest, own }: { project: Project; rest: Rest; own: Sch
     setJobId(undefined);
     const { places } = (done.result ?? {}) as { places?: number };
     if (done.state === "failed") toastError(new Error(done.error ?? "Nothing was suggested"));
-    else toast(places ? `${plural(places, "place")} suggested` : "Nothing of it is suggested now");
+    else toast(places ? `${plural(places, "place")} suggested` : "Suggestions taken back");
     void refresh(
       "/projects/{project_id}/rest",
       "/projects/{project_id}/tasks/query",
@@ -266,42 +264,27 @@ function Result({ project, rest, own }: { project: Project; rest: Rest; own: Sch
         {kept && !isBusy && (
           <Notice
             tone="info"
-            title={`${plural(kept.places, "place")} in ${plural(kept.recordings, "recording")} ${kept.places === 1 ? "is" : "are"} suggested`}
+            title={`${plural(kept.places, "place")} in ${plural(kept.recordings, "recording")} suggested`}
           >
-            <p>
-              Whoever opens these recordings sees them and keeps, moves or deletes each.
-              {kept.taken_by_others > 0 &&
-                ` ${plural(kept.taken_by_others, "recording")} got none, because somebody took ${kept.taken_by_others === 1 ? "it" : "them"} in the meantime.`}
-            </p>
+            {kept.taken_by_others > 0 && (
+              <p>{plural(kept.taken_by_others, "recording")} got none: in use</p>
+            )}
             <div className="mt-2 flex flex-wrap gap-2">
               <ButtonLink size="sm" to={tasksAt(project.id, { origin: kept.origin })}>
-                Show the recordings
+                Show recordings
               </ButtonLink>
               <Button size="sm" variant="ghost" onClick={() => start(0)}>
-                Take them back
+                Take back
               </Button>
             </div>
           </Notice>
         )}
       </div>
       <div className="min-w-0 space-y-9 max-lg:mt-4">
-        {!found && (
-          <Empty title="Nothing looks like it">
-            No open recording has anything on these channels that is like this label.
-          </Empty>
-        )}
+        {!found && <Empty title="Nothing looks like it" />}
         <Places title="The most alike" ns={best} {...shared} />
-        <Places
-          title={last.length < ROW ? "And these" : `The ${ROW} least alike of those you suggest`}
-          ns={last}
-          {...shared}
-        />
-        <Places
-          title={taken ? "Left out: the next ones" : "Left out: the most alike"}
-          ns={next}
-          {...shared}
-          isOut
-        />
+        <Places title={last.length < ROW ? "And these" : "The least alike"} ns={last} {...shared} />
+        <Places title={taken ? "Left out next" : "Left out"} ns={next} {...shared} isOut />
       </div>
     </div>
   );
@@ -409,11 +392,10 @@ function searched({ recordings, busy, without, unread, found, likely, ...rest }:
     says.push(
       likely
         ? `${plural(likely, "place")} ${likely === 1 ? "is" : "are"} likely the same.`
-        : "Nothing is likely the same. What comes closest is shown.",
+        : "None is likely the same.",
     );
-  if (rest.count > found)
-    says.push(`The ${count(found)} most alike of ${count(rest.count)} are here.`);
-  if (busy) says.push(`${plural(busy, "recording")} left alone: finished or in use.`);
+  if (rest.count > found) says.push(`Shown: ${count(found)} of ${count(rest.count)}.`);
+  if (busy) says.push(`${plural(busy, "recording")} finished or in use.`);
   if (without) says.push(`${plural(without, "recording")} without these channels.`);
   if (unread) says.push(`${count(unread)} could not be read.`);
   return says.join(" ");

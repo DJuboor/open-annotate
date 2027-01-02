@@ -181,7 +181,7 @@ Recordings that are finished or that somebody works on stay as they are, and the
 those are, and how many lack the channels. At most 20,000 places are shown, the most alike ones.
 
 What others suggested in these recordings stays. Only where a moment has another class at the same
-place, such as a normal beat, the new one takes its place. **Take them back** undoes it.
+place, such as a normal beat, the new one takes its place. **Take back** undoes it.
 
 400 recordings of ten minutes with two channels and 1,000 samples a second, in which the same jolt came
 8,000 times, took 39 seconds on an Apple M1 Max that had much other work. It found 7,957 places.
@@ -248,14 +248,14 @@ changes for the people who label.
 
 1. In the project, open **Models**. The large number says how often it was right about the last 100
    answers. Each was compared before the project learned it, so this needs no test set.
-2. Look at **Is more labeling still worth it?** When the curve is flat, more answers hardly make it
+2. Look at **Worth more labeling?** When the curve is flat, more answers hardly make it
    better. **What it mixes up** shows the items behind its mistakes.
 3. Click **Let it help**. From now on people get more of the items it is unsure about, and see its
    answer where it is sure. <kbd>Enter</kbd> says that it is right. If that was the only question,
    <kbd>Enter</kbd> submits the item as well.
-4. Under **How it helps** you can change each part. **Keep some items without its answer** is what
+4. Under **How it helps** you can change each part. **Without suggestions** is what
    goes on showing how good it is, because people tend to agree with what is already there.
-5. When it could finish some items by itself, **See its answers** lets it answer everything that is
+5. When it could finish some items by itself, **Show answers** lets it answer everything that is
    open. It is then measured and finishes items like any other model, see [First
    pass](#first-pass-let-a-model-finish-what-it-is-sure-of).
 
@@ -521,7 +521,7 @@ Two numbers stand beside every class. Both are ranges that hold the true share i
   by chance count, because the others were shown for being doubtful.
 - **Found** (recall): how many of the objects that are there the model marked. The page cannot show
   what is missing, so this comes from pictures that people labeled without seeing suggestions: some
-  that are kept for it (**Keep some items without it** under **Models**, or the button on this page),
+  that are kept for it (**Without suggestions** under **Models**, or the button on this page),
   and those that people finished before the model came along. It is the share of what people found,
   and people miss things too. An object under another class counts as not found.
 
@@ -532,7 +532,7 @@ more.
 
 ### Finish the rest without opening it
 
-Set the **goal for every class** above the list, 90% to begin with. Once the lower end of both numbers
+Set the **Goal** for every class above the list, 90% to begin with. Once the lower end of both numbers
 reaches it for every class, people who manage the project can finish the pictures that are left with one
 button. Their labels are what was decided, and what the model marked otherwise. For **Right** it is
 enough that objects as sure as those that are left reach the goal, or that none are left.
@@ -543,7 +543,7 @@ enough that objects as sure as those that are left reach the goal, or that none 
   it needs.
 - Such pictures say in their history and details that nobody opened them. The list of tasks finds them
   with **Finished by a model**, and the OpenAnnotate JSON Lines export has `finished_by` for each item.
-- **Open them again** takes it back for all of them. What was decided about single objects stays.
+- **Undo** takes it back for all of them. What was decided about single objects stays.
 
 It is not there in projects where every picture needs a person: with a required question or relation, or
 with a class whose objects are not marked with boxes, outlines or masks.
@@ -558,17 +558,17 @@ It works in projects that only ask questions. A model cannot say how sure it is 
 car, so projects where people mark objects always need people. There it can still suggest.
 
 1. In the project, open **Models** and click **Try a model**. Choose the **Model**, leave **How
-   many** at 300, and click **Try it on 300 …**. For a first look 10 are enough: **Look at its
+   many** at 300, and click **Try it on 300 …**. For a first look 10 are enough: **Show
    answers** shows them one after another.
 2. People label as usual. They get these items next and do not see what the model said. If people
-   have finished items already, choose **Items people finished** and you see the result at once.
-   When too few are compared, **Give people … images to compare** has them answer more this way.
+   have finished items already, choose **Finished** and you see the result at once.
+   When too few are compared, **Compare … images** has them answer more this way.
 3. Come back to **Models**. The curve needs 20 compared answers to appear, and 100 above the line
    before it proposes one.
-4. Under **At least this much must be right**, choose your goal. The handle moves to the lowest
+4. Under **Goal**, choose how much must be right at least. The handle moves to the lowest
    sureness that surely reaches it. Drag it to compare others: the large number and the pictures of
    what was right and wrong change with it.
-5. Click **Let it answer the other …**. This finishes nothing yet.
+5. Click **Answer the other …**. This finishes nothing yet.
 6. Look at the numbers and pictures again, then click **Finish …**.
 
 ![The Models page of a project. In large type, the model would finish almost 300 of 750 images, about 100% right and surely at least 96%. Beside it a curve with a handle shows how often it is right against the share of images it finishes, with the goal at 95%.](images/models-first-pass.webp)
@@ -584,7 +584,8 @@ compared items. With 300, people may disagree with at most 7 before 95 of 100 is
 
 ### Can it judge for you?
 
-On the same page, each question has the numbers that decide this, on one scale:
+**As a judge**, on the same page, has the numbers that decide this for each question, on one
+scale:
 
 - **Same in both orders.** Models like the response they read first. So every comparison, of two
   responses or more, is asked twice, the second time in the opposite order. When both answers are the
@@ -620,9 +621,9 @@ of these ranges held the truth.
 ### Keep checking
 
 People go on to check 5 of 100 of the items that the model could finish, without knowing what it
-said. Choose another share next to **kept for people to check**. At the top of the page you see how
-the model does on them. If it falls behind your goal, the page says **The model no longer reaches
-your goal**.
+said. Choose another share next to **to check**. At the top of the page you see how
+the model does on them. If it falls behind your goal, the page says **Below your
+goal**.
 
 **Take back …** undoes it: everything this run finished is open again.
 
@@ -656,14 +657,13 @@ the addresses of your project.
 Run each model on the items people have finished. Then open **Quality**, **Model**, and choose a
 model in the list below the result. The page says how much of it is right, and shows with pictures
 where the model and people differ. If the model gives a confidence, drag the line to see how many
-suggestions are left and how many of those are right, and look at **How often it is right when it is
-that sure** before you rely on the confidence.
+suggestions are left and how many of those are right, and look at **Sureness** before you rely on the confidence.
 
 If the label schema has the questions `absent` and `not_exhaustive` with the classes as options, a
 suggestion counts only for classes that are marked or absent. More suggestions than labels are no
 mistake for a class of which not every one is marked. LVIS counts the same way.
 
-**As papers report it** gives the numbers that are published for your kind of data, counted over all
+**Usual measures** gives the numbers that are published for your kind of data, counted over all
 finished tasks. Choose a class in the table above to see them for that class.
 
 | Labels | Measures |
@@ -679,7 +679,7 @@ finished tasks. Choose a class in the table above to see them for that class.
 | Moments, such as heartbeats | F1 within 150 ms |
 
 For DER, WER and CER, lower is better. Words are compared by speaker, and speakers belong together
-by the time that they share. For marked text, **Found when exactly the same** makes the rest of the
+by the time that they share. For marked text, **Exactly the same** makes the rest of the
 page count that way too.
 
 ```python
@@ -963,10 +963,10 @@ runs on your own [model server](#run-the-model-server), and nothing leaves your 
 1. In the project, open **Models**. The page says how many labels there are to learn from, and which
    classes have only a few. Only finished work counts.
 2. Click **Train a model**. You can leave the page. It shows how good the model is so far and how
-   long it still takes, and ends by itself when the model no longer gets better. **Stop, and keep
-   the best so far** ends it sooner.
+   long it still takes, and ends by itself when the model no longer gets better. **Stop
+   and keep** ends it sooner.
 3. Read the result: how many of the objects it finds in pictures it has not seen, and how often it
-   is right, for each class. **What it got wrong** opens its mistakes next to your labels.
+   is right, for each class. **Mistakes** opens them next to your labels.
 4. Click **Label the other pictures**. The model marks everything nobody has started. People
    correct that, and get the pictures it is least sure of first.
 5. When there are more finished pictures, click **Train again**. The page shows what they were
@@ -1024,8 +1024,8 @@ the model server is connected.
 
 ### Take the model with you
 
-**Download** under **Use it elsewhere** gives a ZIP that needs nothing of OpenAnnotate. Every earlier
-model has the same button on its line under **Make it better**:
+**Download** under **Use elsewhere** gives a ZIP that needs nothing of OpenAnnotate. Every earlier
+model has the same button on its line under **Improve**:
 
 | File | What it is |
 |---|---|
@@ -1041,7 +1041,7 @@ python find.py photo.jpg
 
 ### Ask it from your own program
 
-**Show the code** has the address of the model, and a command to copy. Send a picture, get back what
+**Show code** has the address of the model, and a command to copy. Send a picture, get back what
 is in it. It needs an [API key](api.md):
 
 ```bash

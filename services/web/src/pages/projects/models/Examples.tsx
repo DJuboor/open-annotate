@@ -26,10 +26,8 @@ export function Examples({ found, threshold }: { found: FirstPass; threshold: nu
           show="wrong"
         />
       ) : (
-        <Section title="Nothing it is this sure of was wrong">
-          <p className="text-body text-ink-2">
-            Drag the handle to the right to see where it starts to make mistakes.
-          </p>
+        <Section title="None wrong at this setting">
+          <p className="text-body text-ink-2">Drag to the right to see mistakes</p>
         </Section>
       )}
       {right.length > 0 && (

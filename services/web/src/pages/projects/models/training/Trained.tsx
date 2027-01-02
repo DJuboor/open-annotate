@@ -12,6 +12,7 @@ import {
   type Column,
   DataTable,
   DownloadLink,
+  Info,
   Notice,
   Panel,
   Section,
@@ -20,6 +21,7 @@ import {
   Spinner,
   Swatch,
   Thumb,
+  Tooltip,
   toastError,
 } from "@/ui";
 import { modelLink } from "../../quality/CellSheet";
@@ -66,18 +68,6 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
   };
   const hasLabeled = label.job?.state === "succeeded" && !!done.labeled;
   const isShown = isShownToPeople(project);
-  const unseen = (
-    <>
-      People get first what it is least sure of, without seeing what it marked. You can{" "}
-      <Link
-        to={`/projects/${project.id}/settings`}
-        className="text-accent-ink underline-offset-3 hover:underline"
-      >
-        change that in the settings
-      </Link>
-      .
-    </>
-  );
   return (
     <>
       {score ? (
@@ -86,8 +76,8 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
           number={ofTen(score.found)}
           after={
             score.right === null
-              ? "objects in pictures it has not seen"
-              : `objects in pictures it has not seen, and ${ofTen(score.right)} it finds are right`
+              ? "objects in new pictures"
+              : `objects in new pictures, ${ofTen(score.right)} right`
           }
           note={
             score.found > 0 &&
@@ -102,12 +92,9 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
                     sure={score.min_confidence}
                     among={{ task_id: shown.id }}
                     to={(t) => modelLink(t, newest.origin!, score.min_confidence)}
-                    label="See what it marked and what people marked"
+                    label="Compare"
                   />
-                  <p className="mt-2.5 text-ink-2 text-small">
-                    {found.best ? "What it marked in one of them." : "It got this one wrong."} Open
-                    it to see what people marked.
-                  </p>
+                  {!found.best && <p className="mt-2.5 text-ink-2 text-small">A mistake</p>}
                 </div>
               )}
               <Classes classes={score.classes} />
@@ -125,7 +112,9 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
               </ButtonLink>
             ) : (
               canLabel && (
-                <>
+                <Tooltip
+                  content={`People get first what it is least sure of${isShown ? "" : ", without seeing what it marked"}`}
+                >
                   <Button
                     size="lg"
                     variant="primary"
@@ -134,12 +123,7 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
                   >
                     Label the other {plural(open, "picture")}
                   </Button>
-                  <p className="mt-3 text-pretty text-ink-2 text-small max-md:-mt-4">
-                    {isShown
-                      ? "People correct what it marked, and get first what it is least sure of."
-                      : unseen}
-                  </p>
-                </>
+                </Tooltip>
               )
             )
           }
@@ -147,23 +131,24 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
           {label.job && !hasLabeled && <JobProgress job={label.job} />}
           {hasLabeled && (
             <p className="text-pretty text-body">
-              It marked {plural(done.labels ?? 0, "object")} in{" "}
-              {plural(done.labeled ?? 0, "picture")}.{" "}
-              {isShown ? "People get first what it is least sure of." : unseen}{" "}
+              {plural(done.labels ?? 0, "object")} in {plural(done.labeled ?? 0, "picture")}{" "}
               <Link
                 to={{
                   search: `?${new URLSearchParams({ origin: done.origin ?? "", look: "all" })}`,
                 }}
                 className="text-accent-ink hover:underline"
               >
-                Look at its answers
+                Show answers
               </Link>
             </p>
           )}
           <p className="text-pretty text-body text-ink-2">
-            {madeFrom(newest)} Checked on {plural(score.objects, "object")} in{" "}
-            {plural(score.pictures, "picture")}: mAP50 {percent(score.ap50)}
-            {score.ap !== null && `, mAP ${percent(score.ap)}`}.
+            mAP50 {percent(score.ap50)}
+            {score.ap !== null && `, mAP ${percent(score.ap)}`}{" "}
+            <Info>
+              {madeFrom(newest)} Checked on {plural(score.objects, "object")} in{" "}
+              {plural(score.pictures, "picture")}.
+            </Info>
           </p>
         </Stand>
       ) : (
@@ -172,11 +157,9 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
       <Use model={newest} />
       {found.worst.length > 0 && (
         <Section
-          title="What it got wrong"
+          title="Mistakes"
           about="Sometimes the label was wrong, and not the model."
-          actions={
-            maySeeQuality && quality && <ButtonLink to={quality}>See every mistake</ButtonLink>
-          }
+          actions={maySeeQuality && quality && <ButtonLink to={quality}>Show all</ButtonLink>}
         >
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {found.worst.map((t) => (
@@ -219,7 +202,7 @@ function Flattered({ alike, found }: { alike: Alike; found: Training }) {
           loading={train.isPending}
           onClick={() => train.start(by)}
         >
-          Train again with {eachOf(by)} kept together
+          Keep {eachOf(by)} together
         </Button>
       )}
     </Notice>
@@ -230,7 +213,7 @@ const Checking = () => (
   <>
     <p className="mb-6 flex items-center gap-2.5 text-heading">
       <Spinner className="shrink-0 text-ink-3" />
-      Finding out how good it is
+      Checking it
     </p>
     <Skeleton className="h-64 w-full rounded-lg" />
   </>
@@ -287,21 +270,21 @@ export function OneModel({ model }: { model: Model }) {
 function Use({ model }: { model: Model }) {
   const [open, setOpen] = useState(false);
   return (
-    <Section title="Use it elsewhere">
+    <Section title="Use elsewhere">
       <Panel>
         <Setting
-          title="Take it with you"
+          title="Download"
           about="A ZIP with the model as ONNX, its classes and a short Python program that runs it."
         >
           <TakeAlong model={model} />
         </Setting>
         <div>
           <Setting
-            title="Ask it from your own program"
+            title="From a program"
             about="Send a picture to its address, and get the boxes back."
           >
             <Button aria-expanded={open} icon={ChevronDown} onClick={() => setOpen(!open)}>
-              {open ? "Hide the code" : "Show the code"}
+              {open ? "Hide code" : "Show code"}
             </Button>
           </Setting>
           {open && <Program modelId={model.connection_id} />}
@@ -317,7 +300,7 @@ function Again({ found }: { found: Training }) {
   const fresh = newSince(found);
   const compared = growth(found);
   return (
-    <Section title="Make it better">
+    <Section title="Improve">
       {compared.length > 1 && (
         <div className="mb-8">
           <Growth models={compared} />

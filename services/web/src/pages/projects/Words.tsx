@@ -17,6 +17,7 @@ import {
   Button,
   ButtonLink,
   Empty,
+  Info,
   LoadError,
   Notice,
   Page,
@@ -78,10 +79,10 @@ export default function Words() {
   if (!enabled) {
     return (
       <Page title="Words for models">
-        <Empty title={allowed ? "Words cannot be tried here" : "You cannot use models here"}>
+        <Empty title={allowed ? "Not for these items" : "You cannot use models here"}>
           {allowed
-            ? "This works in projects with pictures, texts or chats."
-            : "Somebody who manages this project decides what models look for."}
+            ? "Words work for pictures, texts and chats."
+            : "Ask somebody who manages this project."}
         </Empty>
       </Page>
     );
@@ -125,14 +126,14 @@ export default function Words() {
           </Empty>
         ) : (
           <Empty
-            title="No model here finds things by words"
+            title="No model takes words"
             action={
               <ButtonLink variant="primary" to="/settings/models?model=new">
                 Connect a model
               </ButtonLink>
             }
           >
-            The model server of OpenAnnotate has one that looks for whatever you type.
+            The model server of OpenAnnotate has one.
           </Empty>
         )}
       </Page>
@@ -323,9 +324,7 @@ function Trying({
           <div className="min-h-0 flex-1 lg:-mx-3 lg:overflow-y-auto lg:px-3">
             {isFirst ? (
               <div className="pt-6 pb-4">
-                <h2 className="mb-3 text-balance font-[660] text-title">
-                  What should it look for?
-                </h2>
+                <h2 className="mb-3 text-balance font-[660] text-title">What to look for</h2>
                 <NewClass
                   wordings={wordings}
                   isFirst
@@ -333,10 +332,7 @@ function Trying({
                   sentences={sentences}
                   field={first}
                 />
-                <p className="mt-3 text-pretty text-body text-ink-2">
-                  Type a name and press Enter. You see what the model finds in{" "}
-                  {plural(items.length, thing)}, and can type again.
-                </p>
+                <p className="mt-3 text-body text-ink-2">Tried on {plural(items.length, thing)}</p>
               </div>
             ) : (
               <>
@@ -420,11 +416,10 @@ function Standing({
   if (!canCompare) {
     return (
       <p className="mt-3 text-pretty text-ink-2 text-small">
-        {finished
-          ? `People finished only ${finished} of these ${items} ${thing}s.`
-          : `Nobody has finished one of these ${thing}s.`}{" "}
-        So you see what each wording finds, but not which one is better. From {ENOUGH_FINISHED}{" "}
-        finished {thing}s on, you see that too.
+        {finished} of {items} {thing}s finished{" "}
+        <Info>
+          From {ENOUGH_FINISHED} finished {thing}s on, you see which wording is better.
+        </Info>
       </p>
     );
   }
@@ -434,25 +429,22 @@ function Standing({
         <p className="num text-title">
           <span className="font-[680]">{Math.round(total.work)}</span>{" "}
           <span className="text-body text-ink-2">
-            of 100 work left for people
-            {total.range &&
-              `, likely ${Math.round(total.range[0])} to ${Math.round(total.range[1])}`}
-          </span>
+            of 100 work left
+            {total.range && ` (${Math.round(total.range[0])} to ${Math.round(total.range[1])})`}
+          </span>{" "}
+          <Info>
+            100 is {isPicture ? "drawing every box" : "marking every name"}. Correcting one counts
+            half, removing one a fifth. People finished {finished} of these {thing}s: {choosing} to
+            choose by, and the other {reporting} say how good the choice is.
+          </Info>
         </p>
       ) : (
         <p className="text-body text-ink-2 leading-8">
-          {hasFailed
-            ? `No number yet, because some ${thing}s have no answer`
-            : `Asking the model about the ${thing}s…`}
+          {hasFailed ? `Some ${thing}s have no answer` : "Asking…"}
         </p>
       )}
       <p className="mt-1 text-pretty text-ink-3 text-small">
-        100 is {isPicture ? "drawing every box" : "marking every name"}. Correcting one counts half,
-        removing one a fifth. People finished {finished} of these {thing}s: {choosing} to choose by,
-        and the other {reporting} say how good the choice is.{" "}
-        {isPicture
-          ? "Dashed boxes were missed."
-          : "Dashed words were missed, and what is crossed out nobody marked."}
+        {isPicture ? "Dashed: missed" : "Dashed: missed. Crossed out: wrong"}
       </p>
     </div>
   );
@@ -542,8 +534,7 @@ function useRun(model: Model, wordings: ReturnType<typeof useWordings>, results:
     setWhat(kind);
     try {
       await keep();
-      if (kind === "keep")
-        toast("Kept. Runs and the editor use these words and limits from now on");
+      if (kind === "keep") toast("Kept for runs and the editor");
       else {
         await http.POST("/projects/{project_id}/suggestions", {
           params: { path },

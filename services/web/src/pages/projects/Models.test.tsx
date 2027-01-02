@@ -50,18 +50,18 @@ it("says whether people see the labels of a model", async () => {
   project.workflow.blind_percent = 100;
   const { unmount } = show();
   await screen.findByText("Without seeing its labels");
-  expect(screen.queryByText(/start from its labels|to correct/)).toBeNull();
+  expect(screen.queryByText(/From its labels|to correct/)).toBeNull();
   unmount();
   project.workflow.blind_percent = 5;
   show();
-  await screen.findByText("They start from its labels");
+  await screen.findByText("From its labels");
   expect(screen.queryByText("Without seeing its labels")).toBeNull();
 });
 
 /** Given boxes to draw, no picture is right or wrong as a whole: the way goes to the numbers. */
 it("leads from the labels of a model to how good they are", async () => {
   show("?look=wrong");
-  const link = await screen.findByRole("link", { name: "See how good its labels are" });
+  const link = await screen.findByRole("link", { name: "Show quality" });
   expect(link.getAttribute("href")).toBe("/projects/p/quality/model?origin=M");
   expect(screen.queryByText(/^(Wrong|Right) \(/)).toBeNull();
 });

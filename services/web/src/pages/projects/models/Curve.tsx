@@ -28,8 +28,8 @@ export function Curve({
   const chosen = points.slice(0, at + 1);
   return (
     <Chart
-      title="How sure must it be?"
-      note="Drag to the right and it finishes more, but is wrong more often"
+      title="Sureness"
+      about="How sure it must be. To the right it finishes more, but is wrong more often."
       legend={[
         { name: "Right", mark: <span className="h-0.75 w-4 rounded-full bg-accent" /> },
         { name: "Likely range", mark: <span className="h-2.5 w-4 rounded-[3px] bg-pressed" /> },
@@ -67,7 +67,7 @@ export function Curve({
         readout={(i) => {
           const p = points[i]!;
           return {
-            title: `When it is at least ${sure(p.threshold)} sure`,
+            title: `From ${sure(p.threshold)} sure on`,
             rows: [
               { name: "of the items finished", value: percent(p.share) },
               { name: `same answers, at least ${percent(p.low, 1)}`, value: percent(share(p), 1) },
@@ -135,7 +135,7 @@ export function Curve({
           );
         }}
       </Plot>
-      <p className="mt-1.5 text-center text-caption text-ink-3">Share of the items it finishes</p>
+      <p className="mt-1.5 text-center text-caption text-ink-3">Items finished</p>
     </Chart>
   );
 }

@@ -20,12 +20,12 @@ export function LearningCurve({ q }: { q: Question }) {
   const ticks = niceTicks(end, isSmall ? 4 : 5, true).filter((t) => t >= first && t <= end);
   return (
     <Chart
-      title="Is more labeling still worth it?"
+      title="Worth more labeling?"
       note={outlook(places)}
       legend={[
         { name: "Right", mark: <span className="h-0.75 w-4 rounded-full bg-accent" /> },
         {
-          name: "Always the most frequent answer",
+          name: "Always the usual answer",
           mark: <span className="w-4 border-ink-3 border-t-2 border-dotted" />,
         },
       ]}

@@ -23,7 +23,7 @@ export function ForPeople() {
     <Section title="While people label">
       <Panel>
         <Setting
-          title="Show people what the model said"
+          title="Show suggestions"
           about={
             isShown
               ? "Faster, but people tend to agree with what is there, so these items do not measure the model."
@@ -31,7 +31,7 @@ export function ForPeople() {
           }
         >
           <Switch
-            aria-label="Show people what the model said"
+            aria-label="Show suggestions"
             checked={isShown}
             disabled={save.isPending}
             onChange={(on) => put(on ? 5 : 100)}
@@ -39,7 +39,7 @@ export function ForPeople() {
         </Setting>
         {isShown && (
           <Setting
-            title="Keep some items without it"
+            title="Without suggestions"
             about="Nobody knows which these are. They show whether the model is still as good."
           >
             <Select

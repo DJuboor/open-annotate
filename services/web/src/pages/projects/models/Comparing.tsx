@@ -46,21 +46,20 @@ export function Comparing({
     <>
       <p className={cn("text-pretty text-body text-ink-2", isBrief && !waiting && "hidden")}>
         {waiting > 0
-          ? `${some(waiting)} that it answered ${waiting === 1 ? "waits" : "wait"} for people. They get these first${isBrief ? "" : " and do not see what it said"}.${project.member_count > 1 ? " Nothing else is needed from you now." : ""}`
+          ? `${some(waiting)} ${waiting === 1 ? "waits" : "wait"} for people`
           : found.open > 0
-            ? "People answer the same items without seeing what the model said. If they saw it, they would tend to agree."
-            : "People have answered everything that the model answered."}
-        {found.in_review > 0 &&
-          ` ${count(found.in_review)} ${found.in_review === 1 ? "waits" : "wait"} for a reviewer and ${found.in_review === 1 ? "counts" : "count"} after that.`}
+            ? "People answer without seeing its answers"
+            : "Everything is compared"}
+        {found.in_review > 0 && `, ${count(found.in_review)} in review`}
       </p>
       {found.open > 0 && !isBrief && project.member_count <= 1 && (
         <p className="mt-2 text-body">
-          {project.member_count === 0 ? "Nobody is" : "Only one person is"} in this project so far.{" "}
+          {project.member_count === 0 ? "Nobody is" : "Only one person is"} in this project.{" "}
           <Link
-            to={`/projects/${project.id}/settings`}
+            to={`/projects/${project.id}/settings/people`}
             className="text-accent-ink underline-offset-3 hover:underline"
           >
-            Add the people who will label
+            Add people
           </Link>
         </p>
       )}
@@ -73,7 +72,7 @@ export function Comparing({
               compare.mutate({ params, body: { origin: found.origin, limit: wanted } })
             }
           >
-            Give people {some(Math.min(wanted, found.open))} to compare
+            Compare {some(Math.min(wanted, found.open))}
           </Button>
         )}
         {isShort && model && found.unanswered > 0 && (

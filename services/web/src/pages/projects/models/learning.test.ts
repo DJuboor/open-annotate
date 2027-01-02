@@ -11,11 +11,11 @@ test("a place with few answers is taken with its neighbors", () => {
 
 test("it says whether more answers are worth it", () => {
   const curve = (...rights: number[]) => smooth(rights.map((r, i) => at(50 * 2 ** i, 100, r)));
-  expect(outlook(curve(60))).toMatch(/too early/);
+  expect(outlook(curve(60))).toMatch(/Too early/);
   expect(gain(curve(60, 70, 85))?.by).toBeCloseTo(0.15);
-  expect(outlook(curve(60, 70, 85))).toMatch(/still getting better/);
-  expect(outlook(curve(60, 90, 91))).toMatch(/hardly/);
-  expect(outlook(curve(60, 90, 80))).toMatch(/worse/);
+  expect(outlook(curve(60, 70, 85))).toMatch(/Still getting better/);
+  expect(outlook(curve(60, 90, 91))).toMatch(/Hardly/);
+  expect(outlook(curve(60, 90, 80))).toMatch(/Worse/);
   // From 72% to 76% may be chance when so few were compared.
   expect(outlook([at(400, 65, 47), at(880, 111, 84)].map((p) => smooth([p])[0]!))).toMatch(/early/);
 });

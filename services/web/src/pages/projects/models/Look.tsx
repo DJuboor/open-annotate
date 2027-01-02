@@ -128,9 +128,9 @@ export function Look({ origin, found }: { origin: string; found: FirstPass | und
           <Skeleton className="mt-5 h-[60vh] w-full rounded-lg" />
         </Waiting>
       ) : (
-        <Empty title="There is nothing to look at here">
+        <Empty title="Nothing here">
           {show === "wrong"
-            ? "Nothing that was compared so far was wrong."
+            ? "Nothing compared so far was wrong."
             : "The model has not answered anything yet."}
         </Empty>
       )}
@@ -149,7 +149,7 @@ export function HowGood({ found, ...rest }: { found: FirstPass; size?: "sm"; cla
       to={`/projects/${project.id}/quality/model?origin=${encodeURIComponent(found.origin)}`}
       {...rest}
     >
-      See how good its labels are
+      Show quality
     </ButtonLink>
   );
 }
@@ -243,7 +243,7 @@ function One({
 /** Answers large, with how sure it was and what people said who did not see them. */
 function Said({ said, people }: { said?: LabelSet; people?: LabelSet }) {
   const { label_schema: schema } = useProject();
-  if (!said) return <p className="mt-3 text-body text-ink-2">It said nothing about this item.</p>;
+  if (!said) return <p className="mt-3 text-body text-ink-2">No answer</p>;
   const answers = said.annotations.filter((a) => a.kind === "answer");
   const { marks } = summarize(said.annotations, schema);
   return (

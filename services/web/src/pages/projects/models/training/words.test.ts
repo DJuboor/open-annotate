@@ -31,7 +31,7 @@ describe("saying how good a model is", () => {
   it("says whether more labels were worth it", () => {
     const made = (pictures: number, ap50: number) =>
       ({ pictures, score: { ap50, objects: 5000 } }) as Trained;
-    expect(outlook([made(100, 0.3), made(300, 0.5)])).toContain("labeling more is worth it");
+    expect(outlook([made(100, 0.3), made(300, 0.5)])).toContain("made it better");
     expect(outlook([made(300, 0.5), made(400, 0.505)])).toContain("hardly made it better");
     expect(outlook([made(300, 0.5), made(400, 0.4)])).toContain("got worse");
   });
@@ -41,8 +41,8 @@ describe("saying how good a model is", () => {
       const made = (ap50: number) => ({ pictures: 9, score: { ap50, objects } }) as Trained;
       return outlook([made(0.5), made(0.5 + by)]);
     };
-    expect(said(26, 0.19)).toContain("about as good, as far as 26 objects can show");
-    expect(said(26, -0.19)).toContain("about as good");
+    expect(said(26, 0.19)).toContain("as far as 26 objects can show");
+    expect(said(26, -0.19)).toContain("About as good");
     expect(said(26, 0.2)).toContain("made it better");
     expect(said(100, -0.11)).toContain("got worse");
     expect(said(1000, 0.04)).toContain("made it better");

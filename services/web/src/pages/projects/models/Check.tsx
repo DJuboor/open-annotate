@@ -1,7 +1,7 @@
 /** What a model finished here, whether it still does as well as it was measured, and taking it back. */
 import { Link } from "react-router";
 import { api, refresh } from "@/api/client";
-import { count, date, plural } from "@/lib/format";
+import { count, date } from "@/lib/format";
 import { isRunning, useJob } from "@/shell/Jobs";
 import { useProject } from "@/shell/project";
 import { Button, Notice, StateGlyph, toastError } from "@/ui";
@@ -43,31 +43,29 @@ export function Check({
   const people = found.judged?.whole.people;
   const hard =
     people && people.high < wanted
-      ? ` People agree with each other in only ${ofHundred(people.share)} of 100.`
+      ? ` People agree with each other in ${ofHundred(people.share)} of 100.`
       : "";
-  const seen = `People gave the same answers to ${count(check.agreed)} of ${count(check.compared)}`;
+  const seen = `${count(check.agreed)} of ${count(check.compared)} checked answers were right`;
   const says = {
-    none: "Nobody has checked any of its work yet, so all you know is what you measured before.",
-    holds: `${seen} that they checked, which is surely at least ${atLeast(check.low)} of 100. It keeps up what you asked for.`,
-    few: `${seen} that they checked. That looks right, but it is too few to be sure of ${ofHundred(wanted)} of 100.`,
-    doubt: `${seen} that they checked. That is less than the ${ofHundred(wanted)} of 100 you asked for.${hard} With so few it can be chance, so let people check more before you go on.`,
-    below: `${seen} that they checked. That is at most ${ofHundred(check.high)} of 100, and you asked for ${ofHundred(wanted)}.${hard} Do not let it finish more. Take back what it finished, or look below at what goes wrong.`,
+    none: "Nobody has checked its work yet",
+    holds: `${seen}, surely at least ${atLeast(check.low)}%`,
+    few: `${seen}, too few to be sure of ${ofHundred(wanted)}%`,
+    doubt: `${seen}. You asked for ${ofHundred(wanted)}%, but it can still be chance.${hard} Let people check more.`,
+    below: `${seen}, at most ${ofHundred(check.high)}%. You asked for ${ofHundred(wanted)}%.${hard} Take back what it finished.`,
   }[state];
   const facts = (
     <>
       <p>{says}</p>
       <p className="mt-1 text-ink-3">
-        Since {date(check.since)}, at {sure(check.min_confidence)} sure or more.{" "}
-        {check.waiting > 0
-          ? `${plural(check.waiting, "more item")} ${check.waiting === 1 ? "is" : "are"} kept for people to check.`
-          : "No item is waiting to be checked."}
+        Since {date(check.since)}, from {sure(check.min_confidence)} sure on
+        {check.waiting > 0 && `, ${count(check.waiting)} more to check`}
       </p>
     </>
   );
   const title =
     state === "below"
-      ? "The model no longer reaches your goal"
-      : `It finished ${items(found.finished, project.modality)} without a person`;
+      ? "Below your goal"
+      : `Finished ${items(found.finished, project.modality)} by itself`;
   const back = (
     <Button
       size="sm"

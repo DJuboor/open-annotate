@@ -6,7 +6,7 @@ import { useAddress } from "@/lib/address";
 import { cn } from "@/lib/cn";
 import { count, plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
-import { Button, confirm, Field, Segmented, Select, toastError } from "@/ui";
+import { Button, confirm, Field, Info, Segmented, Select, toastError } from "@/ui";
 import { items, things } from "../workflow";
 import { Comparing } from "./Comparing";
 import { Curve } from "./Curve";
@@ -64,13 +64,13 @@ export function Trust({ found, goal, model, isBusy }: Props) {
         <Stand
           before="Compared with people"
           number={count(found.compared)}
-          after={`of the ${count(found.needed)} ${things(found.needed, project.modality)} it takes to trust it`}
+          after={`of ${some(found.needed)} needed`}
           aside={curve}
           action={<Comparing {...{ found, model, isBusy }} isMain />}
         >
           <p className="text-pretty text-body text-ink-2">
-            So far people gave the same answer to {count(found.points.at(-1)!.agreed)} of{" "}
-            {count(found.points.at(-1)!.compared)}. With so few, chance plays a large part.
+            Same answer in {count(found.points.at(-1)!.agreed)} of{" "}
+            {count(found.points.at(-1)!.compared)}, too few to say
           </p>
         </Stand>
         <Examples found={found} threshold={p.threshold} />
@@ -86,9 +86,7 @@ export function Trust({ found, goal, model, isBusy }: Props) {
         number={count(isOver ? then.open : then.finishes)}
         after={
           isOver ? (
-            <>
-              {things(then.open, project.modality)}. There is nothing more to finish at this setting
-            </>
+            things(then.open, project.modality)
           ) : (
             <>
               of {some(then.open)} left, about {right} right
@@ -99,8 +97,8 @@ export function Trust({ found, goal, model, isBusy }: Props) {
         action={
           model?.needs_people ? (
             <p className="text-body text-ink-2">
-              It cannot finish items by itself. {model.needs_people}. It can answer for people, who
-              then only correct it.
+              {model.needs_people}{" "}
+              <Info>It cannot finish items by itself, but people can start from its answers.</Info>
             </p>
           ) : isEnough || found.best ? (
             found.unanswered > 0 && model ? (
@@ -119,16 +117,16 @@ export function Trust({ found, goal, model, isBusy }: Props) {
           tone={isTrusted ? "good" : isEnough || p.compared >= found.needed ? "warn" : "unsure"}
         >
           {p.compared < found.needed
-            ? `Only ${plural(p.compared, "item")} this sure ${p.compared === 1 ? "was" : "were"} compared. At least ${found.needed} are needed`
+            ? `${count(p.compared)} of ${found.needed} compared at this setting`
             : isTrusted
-              ? `Surely at least ${atLeast(p.low)}% right, measured on ${count(p.compared)} that people answered on their own`
+              ? `Surely at least ${atLeast(p.low)}% right, from ${count(p.compared)} compared`
               : isEnough
-                ? `This reached ${ofHundred(goal)}%, but what people checked since then says that it no longer does`
-                : `Only ${atLeast(p.low)}% is certain, measured on ${count(p.compared)} that people answered on their own`}
+                ? `It reached ${ofHundred(goal)}% before, and no longer does`
+                : `Only ${atLeast(p.low)}% is certain, from ${count(p.compared)} compared`}
         </Verdict>
-        <Field label="At least this much must be right">
+        <Field label="Goal" hint="At least this much must be right.">
           <Segmented
-            aria-label="People should agree with at least"
+            aria-label="Goal"
             className="self-start"
             value={String(goal)}
             onChange={(v) => set({ goal: v === "0.95" ? null : v, sure: null })}
@@ -137,7 +135,7 @@ export function Trust({ found, goal, model, isBusy }: Props) {
         </Field>
         {at !== startAt(found) && (
           <Button size="sm" variant="ghost" className="-ml-3" onClick={() => move(null)}>
-            {found.best ? "Back to the most work at this goal" : "Back to the closest to this goal"}
+            Best setting
           </Button>
         )}
         {!found.best && (
@@ -145,9 +143,9 @@ export function Trust({ found, goal, model, isBusy }: Props) {
             <p className="text-pretty text-body">
               {found.more === null
                 ? people && people.high < goal
-                  ? `At no setting do people agree with it in ${ofHundred(goal)} of 100. One reason is that they agree with each other in only ${ofHundred(people.share)}. Make the instructions clearer until people agree more, or choose a lower goal.`
-                  : `At no setting do people agree with ${ofHundred(goal)} of 100. Choose a lower goal, make the instructions clearer, or use the model to help people.`
-                : `If people go on to agree this often, comparing about ${count(roundUp(found.more))} more is enough for ${ofHundred(goal)}%.`}
+                  ? `No setting reaches ${ofHundred(goal)}%. People agree with each other in only ${ofHundred(people.share)}%, so make the instructions clearer.`
+                  : `No setting reaches ${ofHundred(goal)}%. Choose a lower goal, or make the instructions clearer.`
+                : `About ${count(roundUp(found.more))} more to compare for ${ofHundred(goal)}%`}
             </p>
             <div>
               <Comparing {...{ found, model, isBusy }} isMain={found.more !== null} isBrief />
@@ -219,7 +217,7 @@ function Verdict({ tone, children }: { tone: keyof typeof VERDICTS; children: Re
   return (
     <p className="flex gap-2.5 text-pretty text-body text-ink-2">
       <Icon className={cn("mt-0.5 size-4.5 shrink-0", look)} aria-hidden />
-      {children}.
+      {children}
     </p>
   );
 }
@@ -238,9 +236,9 @@ function Split({
 }) {
   const { set } = useAddress();
   const parts = [
-    { name: "finished without a person", items: then.finishes, look: "bg-accent" },
-    { name: "kept for people to check", items: then.checked, look: "bg-accent/40" },
-    { name: "left to people, least sure first", items: then.left, look: "bg-line-2" },
+    { name: "finished", items: then.finishes, look: "bg-accent" },
+    { name: "to check", items: then.checked, look: "bg-accent/40" },
+    { name: "for people", items: then.left, look: "bg-line-2" },
   ];
   return (
     <section aria-label={`What happens to the ${count(then.open)} that are left`} className="mt-12">
@@ -265,10 +263,10 @@ function Split({
             <dd className="num order-3 basis-full text-ink-3 text-small">
               {i === 0 &&
                 then.finishes > 0 &&
-                `About ${count(expected)} of them wrong, at most ${count(most)}. You can take them back`}
+                `About ${count(expected)} wrong, at most ${count(most)}`}
               {i === 1 && (
                 <span className="inline-flex flex-wrap items-center gap-2">
-                  They do not see what it said. Keep
+                  Keep
                   <Select
                     size="sm"
                     aria-label="People keep checking"
@@ -277,6 +275,7 @@ function Split({
                     onChange={(v) => set({ keep: v })}
                     options={KEPT.map((s) => ({ value: String(s), label: `${s}%` }))}
                   />
+                  <Info>People answer these without seeing what it said, as a check.</Info>
                 </span>
               )}
             </dd>
@@ -309,10 +308,10 @@ function Rest({
         disabled={isBusy}
         onClick={run.start}
       >
-        Let it answer the other {items(found.unanswered, project.modality)}
+        Answer the other {items(found.unanswered, project.modality)}
       </Button>
       <p className="mt-2.5 text-pretty text-ink-3 text-small max-md:hidden">
-        This finishes nothing yet. <Price model={model} items={found.unanswered} />
+        <Price model={model} items={found.unanswered} />
       </p>
     </div>
   );
@@ -345,10 +344,10 @@ function Finish({
     return (
       <p className="text-pretty text-body text-ink-2">
         {found.open === 0
-          ? "Everything that it answered is done or being reviewed."
+          ? "All its answers are done or in review"
           : checked > 0
-            ? `The ${plural(checked, "open item")} it is this sure of ${checked === 1 ? "is" : "are"} kept for people to check.`
-            : `It is not this sure of any of the ${plural(found.open, "open item")}. People get them, the least certain first.`}
+            ? `${count(checked)} left for people to check`
+            : "None left that it is this sure of"}
       </p>
     );
   }
@@ -357,10 +356,10 @@ function Finish({
     const yes =
       isTrusted ||
       (await confirm({
-        title: "Finish them without reaching your goal?",
+        title: "Finish below your goal?",
         body: isFalling(found.check)
-          ? "People who checked its work since it began to finish items agree less often than you asked for. You can take it back later."
-          : `You asked for ${ofHundred(goal)}%. All that is certain is ${atLeast(point.low)}%, so up to ${count(most)} of these ${count(finishes)} items may get an answer that people would not give. You can take it back later.`,
+          ? "People agree with its work less often than you asked for. You can take it back later."
+          : `Only ${atLeast(point.low)}% is certain, so up to ${count(most)} of these ${count(finishes)} items may be wrong. You can take it back later.`,
         action: `Finish ${plural(finishes, "item")}`,
       }));
     if (!yes) return;

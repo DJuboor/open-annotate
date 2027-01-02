@@ -71,7 +71,7 @@ it("keeps every model at hand and shows the training that was started", async ()
   const both = ["Cars 2", "Cars 1"].map((id) => `/api/v1/projects/p/training/${id}/file?`);
   expect(files()).toEqual(both);
   await screen.findByRole("button", { name: "Label the other 12 pictures" });
-  await screen.findByText("Training a model on your labels");
+  await screen.findByText("Training a model");
   expect(files()).toEqual(both);
   await vi.waitFor(() => expect(scrolled).toHaveBeenCalledWith(0, 0));
 });
@@ -81,10 +81,10 @@ it("shows what the model found beside the result", async () => {
   const picture = (id: string) => ({ id, item_key: `${id}.jpg`, thumb_url: null });
   found = { ...found, worst: [picture("bad")] };
   show();
-  await screen.findByText(/^It got this one wrong/);
+  await screen.findByText("A mistake");
   await vi.waitFor(() => expect(asked[0]!.filter).toEqual({ task_id: "bad", origin: "Cars 2" }));
   found = { ...found, best: picture("good") };
   await queries.invalidateQueries();
-  await screen.findByText(/^What it marked in one of them/);
+  await vi.waitFor(() => expect(screen.queryByText("A mistake")).toBeNull());
   expect(asked.at(-1)!.filter).toEqual({ task_id: "good", origin: "Cars 2" });
 });

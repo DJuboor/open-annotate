@@ -87,7 +87,7 @@ export function Runs({ runs }: { runs: Run[] }) {
                     to={`/projects/${project.id}/models?${new URLSearchParams({ origin: run.origin, look: "all" })}`}
                     className="inline-flex items-center text-accent-ink hover:underline pointer-coarse:min-h-11"
                   >
-                    Look at them
+                    Show
                   </Link>
                 )}
               </div>
@@ -96,9 +96,7 @@ export function Runs({ runs }: { runs: Run[] }) {
         })}
       </ul>
       {runs.length > 1 && (
-        <p className="mt-3 text-ink-3 text-small">
-          Marked is what was not the same in the run before.
-        </p>
+        <p className="mt-3 text-ink-3 text-small">Marked: changed since the run before</p>
       )}
     </Section>
   );

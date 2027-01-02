@@ -22,6 +22,7 @@ import {
   Sheet,
   Skeleton,
   Swatch,
+  Tooltip,
   toast,
   useTitle,
   Waiting,
@@ -53,9 +54,7 @@ export default function Objects() {
   if (!data?.computed_at) {
     return (
       <Waiting>
-        <Empty icon={ScanSearch} title="Collecting what models found" className="pt-32">
-          In a project with very many objects this takes a minute, the first time.
-        </Empty>
+        <Empty icon={ScanSearch} title="Collecting objects" className="pt-32" />
       </Waiting>
     );
   }
@@ -221,15 +220,18 @@ function ClassList({
       <div className="mb-4 border-b pb-4">
         <Finish found={found} />
       </div>
-      <p className="mb-4 px-3 text-pretty text-caption text-ink-2">
-        This page cannot show what is missing. See <b className="font-[600] text-ink">Found</b>.
-      </p>
-      <p aria-hidden className="flex gap-2 px-3 pb-1 text-caption text-ink-3">
+      <div className="flex gap-2 px-3 pb-1 text-caption text-ink-3">
         <span className="flex-1">Class</span>
-        <span className="w-15 text-right">Right</span>
-        <span className="w-15 text-right">Found</span>
-        <span className="w-10 text-right">Left</span>
-      </p>
+        <Tooltip content="How many of the marked objects are right">
+          <span className="w-15 text-right">Right</span>
+        </Tooltip>
+        <Tooltip content="How many of all objects the model marked. What it missed is not on this page">
+          <span className="w-15 text-right">Found</span>
+        </Tooltip>
+        <Tooltip content="To check. The least sure come first">
+          <span className="w-10 text-right">Left</span>
+        </Tooltip>
+      </div>
       <ul className="space-y-0.5">
         {classes.map((c) => {
           const is = c.id === work.classId;
@@ -266,12 +268,6 @@ function ClassList({
       <div className="mt-5 border-t pt-4">
         <Measured found={counts.get(work.classId)!} goal={found.goal} />
       </div>
-      <p className="mt-5 px-3 pb-2 text-caption text-ink-3">
-        <span className="pointer-coarse:hidden">
-          Point at one and press a key, or drag over many.{" "}
-        </span>
-        The least sure come first, and objects of one size together.
-      </p>
     </>
   );
 }
@@ -281,18 +277,17 @@ function NothingFound({ projectId }: { projectId: string }) {
   return (
     <Empty
       icon={ScanSearch}
-      title="No model has found anything to check yet"
+      title="Nothing to check yet"
       className="pt-32"
       action={
         canRun && (
           <ButtonLink to={`/projects/${projectId}/models`} variant="primary">
-            Go to the models
+            Open models
           </ButtonLink>
         )
       }
     >
-      When a model has suggested boxes or outlines, they wait here one by one, in the pictures that
-      nobody is working on.
+      Boxes and outlines that a model suggests wait here.
     </Empty>
   );
 }

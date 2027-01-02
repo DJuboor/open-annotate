@@ -78,9 +78,9 @@ export function outlook(models: Trained[]): string {
   const chance = 1 / Math.sqrt(objects);
   if (Math.abs(more) <= Math.max(chance, 0.02)) {
     return chance > 0.02
-      ? `With ${labels} it is about as good, as far as ${plural(objects, "object")} can show. More finished pictures would show smaller differences`
+      ? `About as good with ${labels}, as far as ${plural(objects, "object")} can show`
       : `${labels} hardly made it better`;
   }
-  if (more > 0) return `${labels} made it better, so labeling more is worth it`;
-  return `It got worse with ${labels}. Perhaps they were labeled differently`;
+  if (more > 0) return `${labels} made it better`;
+  return `It got worse with ${labels}`;
 }

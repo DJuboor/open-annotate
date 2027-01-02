@@ -74,7 +74,7 @@ test("a project learns from answers, and Enter says that the one it proposes is 
     timeout: 60_000,
   });
   await learned.getByRole("button", { name: "Let it help" }).click();
-  await expect(learned.getByRole("switch", { name: "Propose the answer" })).toBeChecked();
+  await expect(learned.getByRole("switch", { name: "Propose answers" })).toBeChecked();
   await world.settled();
 
   // Some items stay without its answer, to see how good it is.

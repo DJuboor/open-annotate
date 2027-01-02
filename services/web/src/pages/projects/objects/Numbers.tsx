@@ -4,7 +4,7 @@ import { api, refresh, type Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { count, plural } from "@/lib/format";
 import { useCanInProject, useProject } from "@/shell/project";
-import { Button, toast, toastError } from "@/ui";
+import { Button, Info, toast, toastError } from "@/ui";
 
 type Share = Schemas["ShareOut"];
 type FoundClass = Schemas["FoundClass"];
@@ -42,21 +42,37 @@ export function Measured({ found, goal }: { found: FoundClass; goal: number }) {
   const isSurer = found.left > 0 && left.total < precision.total && rangeOf(left);
   // One in four counts, so for a small class it is less work to check all of it.
   const isSoonDone = left.missing === null || 4 * left.missing > found.left;
-  const soon = `Check the ${found.left === 1 ? "one" : count(found.left)} that ${found.left === 1 ? "is" : "are"} left, and nothing has to be guessed.`;
+  const soon = `, check the other ${count(found.left)}`;
   return (
     <div className="space-y-4 px-3 text-caption text-ink-2">
-      <One title="Right among the marked" share={precision} goal={goal}>
-        {precision.total > 0
-          ? `${count(precision.right)} of ${plural(precision.total, "object")} that came by chance, in ${plural(precision.pictures, "picture")}. `
-          : "One in four comes by chance, and these are counted. "}
-        {isSurer && `Of those as sure as what is left: ${rangeOf(left)}. `}
-        {found.left > 0 && !left.reaches && (isSoonDone ? soon : needed(left, goal))}
+      <One
+        title="Right among the marked"
+        about={
+          <>
+            Counted are objects that came by chance, one in four of those you see
+            {precision.total > 0 && `, so far in ${plural(precision.pictures, "picture")}`}.
+            {isSurer && ` Of those as sure as what is left: ${rangeOf(left)}.`}
+          </>
+        }
+        share={precision}
+        goal={goal}
+      >
+        {precision.total ? `${count(precision.right)} of ${count(precision.total)}` : "None yet"}
+        {found.left > 0 && !left.reaches && (isSoonDone ? soon : needed(left))}
       </One>
-      <One title="Found among all" share={recall} goal={goal}>
-        {recall.total > 0
-          ? `The model marked ${count(recall.right)} of ${plural(recall.total, "object")} that people found without seeing suggestions, in ${plural(recall.pictures, "picture")}. `
-          : "This comes from pictures that people label without seeing suggestions. "}
-        {!recall.reaches && recall.total > 0 && needed(recall, goal)}
+      <One
+        title="Found among all"
+        about={
+          <>
+            Counted is what people found without seeing suggestions
+            {recall.total > 0 && `, so far in ${plural(recall.pictures, "picture")}`}.
+          </>
+        }
+        share={recall}
+        goal={goal}
+      >
+        {recall.total ? `${count(recall.right)} of ${count(recall.total)}` : "None yet"}
+        {!recall.reaches && recall.total > 0 && needed(recall)}
         {!recall.reaches && <MoreWithout />}
       </One>
     </div>
@@ -64,16 +80,10 @@ export function Measured({ found, goal }: { found: FoundClass; goal: number }) {
 }
 
 /** What it takes until the lower end reaches the goal. */
-function needed(share: Share, goal: number): string {
-  const aim = `${Math.round(goal * 100)}%`;
-  const { missing, missing_pictures: pictures, low, high } = share;
-  if (missing === null)
-    return high !== null && high < goal
-      ? `That is less than ${aim}.`
-      : `So far that looks like less than ${aim}.`;
-  const more = `about ${count(roughly(missing))} more of these`;
-  const where = pictures ? `, in about ${plural(roughly(pictures), "picture")}` : "";
-  return low === null ? `It takes ${more}${where}.` : `To be sure of ${aim} takes ${more}${where}.`;
+function needed({ missing, missing_pictures: pictures }: Share): string {
+  if (missing === null) return ", below the goal";
+  const where = pictures ? `, in ${plural(roughly(pictures), "picture")}` : "";
+  return `, about ${count(roughly(missing))} more needed${where}`;
 }
 
 /** 139 → 140. These are estimates, and should not look like more. */
@@ -84,11 +94,13 @@ const roughly = (n: number): number => {
 
 function One({
   title,
+  about,
   share,
   goal,
   children,
 }: {
   title: string;
+  about: ReactNode;
   share: Share;
   goal: number;
   children: ReactNode;
@@ -97,10 +109,11 @@ function One({
   return (
     <section>
       <h3 className="flex items-baseline justify-between gap-2 font-[600] text-ink text-small">
-        {title}
-        <span className={cn("num", !range && "font-normal text-ink-3")}>
-          {range ?? "Too few to say"}
+        <span className="flex items-center gap-1.5">
+          {title}
+          <Info>{about}</Info>
         </span>
+        <span className={cn("num", !range && "font-normal text-ink-3")}>{range ?? "Too few"}</span>
       </h3>
       {range && (
         <div aria-hidden className="relative mt-1.5 h-1.5 rounded-full bg-pressed">
@@ -146,7 +159,7 @@ function MoreWithout() {
         })
       }
     >
-      Let people label {BLIND} of 100 without suggestions
+      Label {BLIND}% without suggestions
     </Button>
   );
 }
