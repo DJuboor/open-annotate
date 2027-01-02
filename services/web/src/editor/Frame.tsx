@@ -59,6 +59,7 @@ import {
   toastError,
 } from "@/ui";
 import { EditorActionsProvider, useEditorActions } from "./actions";
+import { PEEK } from "./canvas/Thumb";
 import { useEditor, useMissing, useOutdated, useSession } from "./context";
 import { whyNoGrid } from "./grid/fit";
 import { forgetDone, JustDone, useDoneHere } from "./JustDone";
@@ -68,8 +69,9 @@ import { askAboutExample, Example } from "./panels/Example";
 import { History } from "./panels/History";
 import { Instructions, useInstructions } from "./panels/Instructions";
 import { CARD } from "./panels/Section";
+import { useToCheck } from "./panels/toCheck";
 import { hasClass } from "./required";
-import { useCounts, useIsReviewing } from "./review/hooks";
+import { useCounts, useIsReviewing, useReview } from "./review/hooks";
 import { ReviewBar } from "./review/ReviewBar";
 import { SendBack } from "./SendBack";
 import { useNewAnswer, useSeen } from "./seenAnswers";
@@ -336,24 +338,34 @@ function useWriting(root: RefObject<HTMLElement | null>): Element | null {
 /** How far people pulled the panel up in each project. It stays so for the tasks that follow. */
 const pulled = new Map<string, SheetSize>();
 
-function Small({ tools, bar, panel, bottom, thumb, peek, first, children, aside, onAside }: Frame) {
+function Small({ tools, bar, panel, bottom, thumb, peek, first, children, aside, ...rest }: Frame) {
+  const { onAside, finishesInPanel } = rest;
   const readOnly = useEditor((s) => s.readOnly);
   const sideways = useMedia(SIDEWAYS);
   const { classes, questions } = useEditor((s) => s.workspace.label_schema);
   // Beside the work the height is for the questions. Without any, it is for the work.
   const under = sideways && !!questions?.length && bottom;
   const projectId = useEditor((s) => s.workspace.project.id);
-  // Where there is only something to answer, the answers are what people came for.
-  const [size, setSize] = useState<SheetSize>(
-    () =>
-      pulled.get(projectId) ??
-      (questions?.length && !classes?.length && peek === undefined ? "half" : "peek"),
+  const { review } = useSession();
+  // Where there is only something to answer, the answers are what people came for. In a review the
+  // bar above the sheet says what they were.
+  const [size, setSize] = useState<SheetSize>(() =>
+    review
+      ? "peek"
+      : (pulled.get(projectId) ??
+        (questions?.length && !classes?.length && peek === undefined ? "half" : "peek")),
   );
   const pull = (to: SheetSize) => {
     setSize(to);
     // The next task has to be seen before anything about it can be said.
-    if (!aside) pulled.set(projectId, to === "full" ? "half" : to);
+    if (!aside && !review) pulled.set(projectId, to === "full" ? "half" : to);
   };
+  const isByHand = useReview((s) => s.editing && review?.dispute?.about === "answer");
+  useLayoutEffect(() => {
+    if (!isByHand) return;
+    setSize("half");
+    return () => setSize("peek");
+  }, [isByHand]);
   // Comments take the whole height. When they are closed, the work is seen again as before.
   const isBeside = !!aside;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the size it had when they were opened
@@ -436,7 +448,8 @@ function Small({ tools, bar, panel, bottom, thumb, peek, first, children, aside,
               label={aside ? `the ${aside}` : "the labels"}
               size={field && size === "peek" ? "half" : size}
               onSize={pull}
-              peek={aside ? undefined : peek}
+              peek={aside ? undefined : review ? PEEK : peek}
+              isLed={finishesInPanel && !review}
               footer={finish}
             >
               {panel}
@@ -514,10 +527,11 @@ function Trial({
 const WIDTH = "oa-panel-width";
 
 /** The cards at the right. Their left edge can be dragged; the width is remembered. */
-function SidePanel({ width: usual, children }: { width: number; children: ReactNode }) {
-  const [width, setWidth] = useState(
-    () => Number(localStorage.getItem(`${WIDTH}-${usual}`)) || usual,
-  );
+function SidePanel({ width: wanted, children }: { width: number; children: ReactNode }) {
+  // On a laptop the work needs the room more.
+  const usual = Math.min(wanted, Math.max(368, Math.round(window.innerWidth * 0.32)));
+  const kept = `${WIDTH}-${wanted}`;
+  const [width, setWidth] = useState(() => Number(localStorage.getItem(kept)) || usual);
   const start = useRef<{ x: number; width: number } | null>(null);
   const move = (e: ReactPointerEvent) => {
     if (!start.current) return;
@@ -539,7 +553,7 @@ function SidePanel({ width: usual, children }: { width: number; children: ReactN
         onPointerMove={move}
         onPointerUp={() => {
           start.current = null;
-          localStorage.setItem(`${WIDTH}-${usual}`, String(Math.round(width)));
+          localStorage.setItem(kept, String(Math.round(width)));
         }}
         onDoubleClick={() => setWidth(usual)}
         className="group -left-2.5 absolute inset-y-4 z-10 grid w-2.5 cursor-col-resize place-items-center"
@@ -811,8 +825,14 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
     (s) => s.save === "lost" && (s.saveError?.status === 404 || !!doneElsewhere(s)),
   );
   const missing = useMissing().length;
-  const { all, open } = useCounts();
-  const left = open || missing;
+  const session = useSession();
+  const small = useSmall();
+  const { open, most } = useCounts();
+  const { hasPlaces } = useToCheck();
+  const unchecked = useEditor(
+    (s) => s.unchecked && [...s.unchecked].filter((id) => s.labels.has(id)).length,
+  );
+  const left = open || unchecked || missing;
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"skip" | "return" | null>(null);
   const review = work?.stage === "review";
@@ -878,6 +898,11 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
     [{ keys: "mod+enter", label: "Continue", group: "Task", run: () => goOn?.() }],
     isFinished && !!goOn,
   );
+  const doing = open ? "decide" : unchecked ? "check" : "fill in";
+  // The bar leads through what is to decide or to check. At the end of a review it also says to
+  // accept, unless this stands right below.
+  const isReviewed = !!session.review || (unchecked !== null && !wide);
+  const isInBar = hasPlaces || (small ? open + most > 0 : isReviewed);
   const look = { size: wide ? "lg" : "sm", className: wide ? "flex-1" : "" } as const;
   const isSlot = !wide && !!before;
   const last = { ...look, className: wide || isSlot ? "flex-1" : "" };
@@ -988,7 +1013,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
               first
                 ? (first.wait ?? first.label)
                 : left
-                  ? `${left} left to ${open ? "decide" : "fill in"}`
+                  ? `${left} left to ${doing}`
                   : review
                     ? "Accept"
                     : "Submit"
@@ -997,8 +1022,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
           >
             <Button
               {...look}
-              // What people said differently is decided in the bar, which then says to accept.
-              variant={first?.wait || all ? "secondary" : "primary"}
+              variant={first?.wait || isInBar ? "secondary" : "primary"}
               loading={busy}
               className={cn("min-w-22", last.className)}
               onClick={() => run(first?.run ?? actions.submit)}
@@ -1008,11 +1032,11 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
                 <span
                   className={cn(
                     "num rounded-full px-1.5 text-caption",
-                    all ? "bg-canvas" : "bg-canvas/20",
+                    isInBar ? "bg-canvas" : "bg-canvas/20",
                   )}
                 >
                   {left}
-                  <span className="sr-only"> left to {open ? "decide" : "fill in"}</span>
+                  <span className="sr-only"> left to {doing}</span>
                 </span>
               )}
             </Button>

@@ -38,14 +38,11 @@ function opened(annotations: object[], inOrder?: (labels: Labels) => Iterable<La
   );
   const session = new EditorSession(task.workspace());
   const show = vi.fn();
-  const { result } = renderHook(
-    () => useRight((label: Label) => show(label.id), undefined, inOrder),
-    {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <SessionProvider session={session}>{children}</SessionProvider>
-      ),
-    },
-  );
+  const { result } = renderHook(() => useRight((label) => show(label?.id), undefined, inOrder), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <SessionProvider session={session}>{children}</SessionProvider>
+    ),
+  });
   const left = () =>
     [...session.state.labels.values()].filter((l) => l.source === "model" && !l.edited);
   const enter = () => act(() => fireEvent.keyDown(document.body, { key: "Enter", code: "Enter" }));
@@ -89,6 +86,27 @@ it("goes to the next one when a suggestion is deleted, and to the first one with
   act(() => session.select(["mine"]));
   act(() => session.remove(["mine"]));
   expect(selected()).toEqual([]);
+  await session.close();
+});
+
+it("leads a reviewer through what one person marked, and leaves it as it is", async () => {
+  const { session, show, result, enter } = opened([
+    box("one", "human"),
+    box("two", "human"),
+    box("three", "human"),
+  ]);
+  expect(result.current.onCheck).toBeUndefined();
+  act(() => session.lookThrough());
+  const labels = session.state.labels;
+  enter();
+  enter();
+  expect([...session.state.selected]).toEqual(["two"]);
+  act(() => session.remove(["two"]));
+  expect([...session.state.selected]).toEqual(["three"]);
+  enter();
+  expect(show).toHaveBeenLastCalledWith(undefined); // everything again
+  expect(result.current.onCheck).toBeUndefined();
+  expect([...session.state.labels.values()]).toEqual([labels.get("one"), labels.get("three")]);
   await session.close();
 });
 

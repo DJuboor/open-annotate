@@ -1,0 +1,111 @@
+/** Somebody reviews a photo: what two people said differently, and what one person marked. */
+import { randomUUID } from "node:crypto";
+import { expect, pictureOn, saved, take, test, type Workspace } from "./world";
+
+type Place = [x: number, y: number, w: number, h: number];
+
+const box = (class_id: string, [x, y, w, h]: Place) => ({
+  id: randomUUID(),
+  class_id,
+  kind: "bbox",
+  data: { x, y, w, h },
+});
+
+/** A car, a thing that can be taken for one, and a person in motorway-groningen.jpg. */
+const [car, thing, person]: Place[] = [
+  [106, 399, 106, 75],
+  [420, 330, 40, 30],
+  [700, 420, 24, 60],
+];
+
+test("a reviewer is led from one difference to the next, and decides with one key", async ({
+  world,
+}) => {
+  const project = await world.sample("street", { labels_per_item: 2 });
+  const { page, api } = world.owner;
+  const task = (await world.open(project)).find((t) => t.item_key === "motorway-groningen.jpg")!;
+  // Both see one car. They call the next thing by two names, and only Lena sees a person.
+  const said = {
+    Lena: [box("car", car!), box("car", thing!), box("person", person!)],
+    Tom: [box("car", car!), box("two_wheeler", thing!)],
+  };
+  for (const [name, upserts] of Object.entries(said)) {
+    const { api } = await world.person(name, "reviewer", project);
+    await api.call("POST", `/tasks/${task.id}/claim`, {});
+    await api.call("POST", `/tasks/${task.id}/submit`, { base_version: 0, upserts });
+  }
+
+  await take(page, task);
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  await expect(bar).toContainText("1/2"); // it begins with the first one
+  await page.keyboard.press("Escape");
+  await expect(bar).toContainText("2 to decide");
+  const picture = (await page.getByRole("application", { name: /^Picture/ }).boundingBox())!;
+  /** What is asked about can be seen, and is large enough to judge it. */
+  const isInSight = ([x, y, w, h]: Place) =>
+    expect(async () => {
+      const at = await pictureOn(page);
+      const [[left, top], [right, bottom]] = [at([x, y]), at([x + w, y + h])];
+      expect(Math.max(right - left, bottom - top)).toBeGreaterThan(90);
+      expect(Math.min(left - picture.x, top - picture.y)).toBeGreaterThan(0);
+      expect(right).toBeLessThan(picture.x + picture.width);
+      expect(bottom).toBeLessThan(picture.y + picture.height);
+    }).toPass({ timeout: 5_000 });
+
+  await page.keyboard.press("Enter");
+  await expect(bar).toContainText("1/2");
+  await isInSight(thing!);
+  await expect(bar.getByRole("button", { name: /^Car/ })).toBeVisible();
+  await bar.getByRole("button", { name: /^Bicycle/ }).click();
+
+  // The next one comes by itself.
+  await expect(bar).toContainText("2/2");
+  await isInSight(person!);
+  await expect(bar.getByRole("button", { name: /^Keep/ })).toBeVisible();
+  await page.keyboard.press("2");
+  await expect(bar).toContainText("2 settled");
+
+  await saved(page);
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+  const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+  const places = new Map(annotations.map(({ class_id, data }) => [class_id, data]));
+  expect(places.size).toBe(2);
+  expect(places.get("car")).toMatchObject(box("car", car!).data);
+  expect(places.get("two_wheeler")).toMatchObject(box("two_wheeler", thing!).data);
+});
+
+test("a reviewer goes through what one person marked, and corrects it on the way", async ({
+  world,
+}) => {
+  const project = await world.sample("street", { labels_per_item: 1, review_percent: 100 });
+  const { page, api } = world.owner;
+  const task = (await world.open(project)).find((t) => t.item_key === "motorway-groningen.jpg")!;
+  const lena = await world.person("Lena", "reviewer", project);
+  await lena.api.call("POST", `/tasks/${task.id}/claim`, {});
+  await lena.api.call("POST", `/tasks/${task.id}/submit`, {
+    base_version: 0,
+    upserts: [box("car", car!), box("car", thing!), box("person", person!)],
+  });
+
+  await take(page, task);
+  const left = page.getByRole("group", { name: "What is left to check" });
+  const open = page.getByRole("group", { name: "What is selected" });
+  await expect(left).toContainText("3 to check");
+  await page.keyboard.press("Enter");
+  await expect(open).toContainText("Car 1");
+  await page.keyboard.press("Enter"); // this one is right
+  await expect(open).toContainText("Car 2");
+  await page.keyboard.press("4"); // it is a bicycle
+  await expect(open).toContainText("Bicycle or motorcycle 1");
+  await page.keyboard.press("Enter");
+  await expect(open).toContainText("Person 1");
+  await page.keyboard.press("Delete"); // and nobody stands there
+
+  const done = page.getByRole("group", { name: "Review" });
+  await expect(done).toContainText("Checked");
+  await done.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+  const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+  expect(annotations.map((a) => a.class_id).sort()).toEqual(["car", "two_wheeler"]);
+});

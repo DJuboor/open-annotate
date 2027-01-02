@@ -28,6 +28,7 @@ export function BottomSheet({
   onSize,
   peek = 120,
   fits,
+  isLed,
   footer,
   children,
 }: {
@@ -39,6 +40,8 @@ export function BottomSheet({
   peek?: number;
   /** It is never taller than what is in it, and a map behind it is told how much it covers. */
   fits?: boolean;
+  /** What is in it scrolls to what comes next by itself, also while only its beginning shows. */
+  isLed?: boolean;
   /** Stays in reach of the thumb: the one thing to do next. */
   footer?: ReactNode;
   children: ReactNode;
@@ -58,6 +61,11 @@ export function BottomSheet({
     if (foot.current) watch.observe(foot.current);
     return () => watch.disconnect();
   }, []);
+
+  // Its first line says what comes next, also after somebody read on in it.
+  useLayoutEffect(() => {
+    if (size === "peek" && !isLed && inside.current) inside.current.scrollTop = 0;
+  }, [size, isLed]);
 
   /** Pixels of all there is, with the grip. */
   const all = fits && inner !== null ? inner + GRIP : Number.POSITIVE_INFINITY;
@@ -121,7 +129,7 @@ export function BottomSheet({
         aria-label={label}
         data-size={size}
         className={cn(
-          "absolute inset-x-0 bottom-0 flex flex-col rounded-t-xl bg-raised pb-[env(safe-area-inset-bottom)] shadow-dialog",
+          "absolute inset-x-0 bottom-0 flex flex-col rounded-t-xl bg-raised pb-[env(safe-area-inset-bottom)] shadow-card",
           dragged === null && "transition-[height] duration-420 ease-sheet",
         )}
         style={{ height: dragged ?? heights[size] }}

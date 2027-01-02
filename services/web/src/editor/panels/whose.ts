@@ -5,7 +5,7 @@ import { firstName } from "@/lib/format";
 import { isShape } from "../canvas/board";
 import { boundsOf, type Form } from "../canvas/convert";
 import type { Bounds } from "../canvas/geometry";
-import { useClasses, useEditor } from "../context";
+import { useClasses, useEditor, useSession } from "../context";
 import { type Attribute, isTrack, type Label } from "../types";
 
 type LabelSet = Schemas["LabelSet"];
@@ -95,14 +95,18 @@ function shared(a: Bounds, b: Bounds): number {
   return both / (area(a) + area(b) - both || 1);
 }
 
-/** writtenAbout for the labels of this task: in pictures and documents, where a place is a shape. */
+/**
+ * writtenAbout for the labels of this task: in pictures and documents, where a place is a shape. A
+ * review that leads from one difference to the next asks about each of them, so the list does not.
+ */
 export function useWritten(): (label: Label) => Written[] {
+  const { review } = useSession();
   const { others, item } = useEditor((s) => s.workspace);
   const classes = useClasses();
   const known = useMemo(() => {
-    const sets = item.modality === "image" || item.modality === "document" ? others : [];
-    return { sets, of: new WeakMap<Label, Written[]>() };
-  }, [others, item.modality]);
+    const arePlaces = item.modality === "image" || item.modality === "document";
+    return { sets: arePlaces && !review ? others : [], of: new WeakMap<Label, Written[]>() };
+  }, [others, item.modality, review]);
   return useCallback(
     (label) => {
       let written = known.of.get(label);

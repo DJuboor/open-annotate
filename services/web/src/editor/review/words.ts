@@ -34,13 +34,20 @@ export interface Version {
   color?: string | null;
 }
 
+interface Thing {
+  name: string;
+  color?: string | null;
+}
+
 export interface Worded {
   /** Empty where the question is only whether the thing is there. */
   title: string;
   /** Explains the title. */
   help?: string | null;
   /** The thing that it is about, or the part of a chat. */
-  thing: { name: string; color?: string | null } | null;
+  thing: Thing | null;
+  /** The other end of a relation. */
+  to: Thing | null;
   /** In the order of Dispute.said. */
   versions: Version[];
   /** What the labels have instead of any of them, or null. */
@@ -70,7 +77,7 @@ export function worded(
   readOnly: boolean,
   calls: Calls,
 ): Worded {
-  const { about, said, class_id, name, target, joins, time_ms } = dispute;
+  const { about, said, class_id, name, target, time_ms } = dispute;
   const classes = new Map(schema.classes?.map((c) => [c.id, c]));
   const owner = classes.get(class_id ?? "");
   const relation = schema.relations?.find((r) => r.id === class_id);
@@ -133,10 +140,17 @@ export function worded(
   };
   const { labels } = review.session.state;
   const quoted = first && calls.quote(first);
-  const thing = () => {
+  const endOf = (label: Label | undefined): Thing | null => {
+    const words = label && calls.quote(label);
+    const is = classes.get(label?.class_id ?? "");
+    return words ? { name: `“${words}”` } : is ? { name: is.name, color: is.color } : null;
+  };
+  const [from, to] = review.endsOf(dispute).map(endOf);
+  const thing = (): Thing | null => {
     if (target) return { name: calls.partOf(target) };
+    if (from) return from;
     if (quoted && about !== "place") return { name: `“${quoted}”` };
-    if (joins.length || !owner) return null;
+    if (!owner) return null;
     // It may have another class by now than most people gave it.
     const now = about === "there" ? owner : (classes.get(first?.class_id ?? "") ?? owner);
     return { name: now.name, color: now.color };
@@ -148,6 +162,7 @@ export function worded(
     title: title(),
     help: question?.help,
     thing: thing(),
+    to: to ?? null,
     versions: said.map((v) => textOf(v.value)),
     // Nobody has answered yet where as many said something else.
     own: isOwn && !isEmpty ? { ...textOf(value), ...(about === "place" && { text: null }) } : null,

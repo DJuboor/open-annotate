@@ -167,7 +167,7 @@ export function Palette({
           <>
             <IconButton
               icon={Check}
-              label="This is right"
+              label="Keep"
               keys="enter"
               size="xs"
               onClick={() => session.confirm([label.id])}

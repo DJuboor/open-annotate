@@ -81,7 +81,10 @@ export default function ImageEditor() {
 
   const written = useWritten();
   const reveal = (label: Label) => board?.reveal([label.id]);
-  const { onRight, onCheck } = useRight(reveal, () => !!board?.takesEnter);
+  const { onRight, onCheck } = useRight(
+    (label) => (label ? board?.bring([label]) : board?.stage.showAll()),
+    () => !!board?.takesEnter,
+  );
   const isPhone = useSmall();
   const { cells, label: table } = useTable(board);
   const oneByOne = useEditor((s) => s.oneByOne);
@@ -111,7 +114,6 @@ export default function ImageEditor() {
                 <CellsNext cells={cells}>
                   <ThumbBar
                     board={board}
-                    onRight={onRight}
                     onDetails={() => session.store.setState({ oneByOne: true })}
                     look={looks}
                   >
@@ -172,7 +174,7 @@ export default function ImageEditor() {
       }
       panel={
         <>
-          {isPhone && <Suggestions finder={finder} onCheck={onCheck} />}
+          {isPhone && <Suggestions {...{ finder, onCheck, onRight }} />}
           <Compare />
           <Marks
             digits={!oneByOne}

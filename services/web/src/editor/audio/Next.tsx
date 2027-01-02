@@ -19,7 +19,6 @@ import { useClasses, useEditor } from "../context";
 import { Told, useHint } from "../Hint";
 import { Selected } from "../panels";
 import { useClassRows } from "../panels/classList";
-import { isSuggestion } from "../types";
 import { WorkBar } from "../WorkBar";
 import { textsIn } from "./Row";
 import { StretchValues } from "./StretchValues";
@@ -59,15 +58,13 @@ function Marking({ since }: { since: number }) {
       </span>
       <IconButton icon={X} label="Cancel" keys="escape" onClick={() => tape.setDraft(null)} />
       {!tape.isMoment(owner?.id) && (
-        <Tooltip content="End it here and start the next">
-          <Button size="sm" variant="ghost" onClick={() => tape.begin()}>
-            Start the next
-            <Kbd keys={key("a")} className="pointer-coarse:hidden" />
-          </Button>
-        </Tooltip>
+        <Button size="sm" variant="ghost" onClick={() => tape.begin()}>
+          End, start next
+          <Kbd keys={key("a")} className="pointer-coarse:hidden" />
+        </Button>
       )}
       <Button size="sm" variant="primary" className="ml-1" onClick={() => tape.end()}>
-        End it here
+        End here
         <Kbd keys={key("d")} inverted className="pointer-coarse:hidden" />
       </Button>
     </>
@@ -94,7 +91,7 @@ function SelectedSegments() {
   const { layers, parts } = tape;
   const classId = first.label.class_id;
   const canMark = !readOnly && !parts;
-  const isOpen = !readOnly && chosen.some((s) => isSuggestion(s.label));
+  const isOpen = !readOnly && chosen.some((s) => tape.session.isToCheck(s.label));
 
   const lower = one && layers.below(classId).find((c) => !c.moments);
   const isWhole = !!lower && tape.cutOf(classId) === "whole";

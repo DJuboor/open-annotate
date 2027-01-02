@@ -1,4 +1,5 @@
 /** Labeling with fingers, on the screen of a phone. */
+import { randomUUID } from "node:crypto";
 import {
   type Box,
   expect,
@@ -6,6 +7,7 @@ import {
   type Page,
   type Point,
   pictureOn,
+  saved,
   stored,
   take,
   test,
@@ -87,6 +89,52 @@ test("a sweep over photos gives all of them the answer in hand, and is undone as
     .toEqual(before.map((text, i) => (i < 3 ? expect.stringMatching(/^Bison/) : text)));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(answers).toEqual(before);
+});
+
+/** Given two answers to judge, the sheet shows one question at a time, without being pulled up. */
+test("an answer brings the next question of a chat to the thumb", async ({ world }) => {
+  const project = await world.sample("assistant-pairs");
+  const { page } = await world.phone();
+  await take(page, (await world.open(project))[0]!);
+  const remove = page.getByRole("button", { name: "Remove all" });
+  if (await remove.isVisible()) {
+    await remove.click(); // some items come with answers of a model
+    await saved(page);
+    await page.reload();
+  }
+  const first = page.getByText("Would you send this answer?", { exact: true });
+  const second = page.getByText("Which answer is better?");
+  await expect(first).toBeInViewport();
+  await expect(second).not.toBeInViewport();
+  for (const i of [0, 1]) await page.getByRole("button", { name: "Yes" }).nth(i).click();
+  await expect(second).toBeInViewport();
+  await expect(first).not.toBeInViewport();
+});
+
+/** Given a photo of which two people say different animals, both are in reach of the thumb. */
+test("a review on a phone shows what people said, and one tap decides", async ({ world }) => {
+  const project = await world.sample("animals", { labels_per_item: 2 });
+  const [task] = await world.open(project);
+  const answer = (class_id: string, value: string) => ({
+    ...{ id: randomUUID(), class_id, kind: "answer", data: { value } },
+  });
+  for (const [name, species] of Object.entries({ Lena: "bison", Tom: "goat" })) {
+    const { api } = await world.person(name, "reviewer", project);
+    await api.call("POST", `/tasks/${task!.id}/claim`, {});
+    const upserts = [answer("species", species), answer("count", "one")];
+    await api.call("POST", `/tasks/${task!.id}/submit`, { base_version: 0, upserts });
+  }
+  const { page } = await world.phone();
+  await take(page, task!);
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  for (const name of [/^Bison/, /^Goat/])
+    await expect(bar.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+  const accept = page.getByRole("button", { name: /^Accept/ }); // below the bar, and only there
+  await expect(accept).toContainText("1 left to decide");
+  await bar.getByRole("button", { name: /^Goat/ }).tap();
+  await expect(bar).toContainText("1 settled");
+  await accept.tap();
+  await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
 });
 
 test("the last line of a long page stays clear of the bar at the lower edge", async ({ world }) => {

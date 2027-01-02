@@ -948,7 +948,7 @@ export class Tape {
    */
   finish(type = !!this.typing): void {
     const { selected } = this;
-    const isChecking = selected.some((s) => isSuggestion(s.label));
+    const isChecking = selected.some((s) => this.session.isToCheck(s.label));
     if (!this.session.state.readOnly) this.confirm(selected);
     const next = isChecking
       ? this.toCheck(selected.at(-1))
@@ -962,13 +962,16 @@ export class Tape {
     this.session.select([]);
   }
 
-  /** The suggestion to check next: behind a segment or the playhead, sentences before their words. */
+  /** What to check next: behind a segment or the playhead, sentences before their words. */
   private toCheck(after?: Segment): Segment | undefined {
     const { hidden, readOnly } = this.session.state;
     if (readOnly) return undefined;
     const depth = (s: Segment) => this.layers.depthOf(s.label.class_id);
     const left = this.segments
-      .filter((s) => isSuggestion(s.label) && !hidden.has(s.id) && !hidden.has(s.label.class_id))
+      .filter(
+        ({ id, label }) =>
+          this.session.isToCheck(label) && !hidden.has(id) && !hidden.has(label.class_id),
+      )
       .sort((a, b) => depth(a) - depth(b));
     const [first] = left;
     const from = after?.start ?? this.player.now;
@@ -976,7 +979,7 @@ export class Tape {
     return left.find((s) => depth(s) === own && s.end > from && s.id !== after?.id) ?? first;
   }
 
-  /** Goes to the first suggestion that is left, and plays it. */
+  /** Goes to the first one that is left to check, and plays it. */
   check(type: boolean): void {
     const first = this.toCheck();
     if (!first) return;
@@ -993,6 +996,7 @@ export class Tape {
         draft.put({ ...label, edited: true, data: { ...label.data, ...(words && { words }) } });
       }
     });
+    this.session.confirm(segments.map((s) => s.id));
   }
 
   /** Chooses the next word that a model was unsure of, and plays from just before it. */

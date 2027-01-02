@@ -245,7 +245,10 @@ function Editor({ volume }: { volume: Volume }) {
     if (frames) player.goto(kind === "stack" ? middleOf(label, header.slices) : frames[0]);
     else board?.reveal([label.id]);
   };
-  const { onRight, onCheck } = useRight(go, () => !!board?.takesEnter);
+  const { onRight, onCheck } = useRight(
+    (label) => label && go(label),
+    () => !!board?.takesEnter,
+  );
   const parts = ready && player ? { viewer: scan.viewer, player, follower: scan.follower } : null;
   const at = () => Math.max(0, player?.at ?? 0);
   const models = <Models finder={null} place={player ? () => ({ frame: player.at }) : undefined} />;
@@ -259,7 +262,7 @@ function Editor({ volume }: { volume: Volume }) {
           ? (openPanel) => (
               <WithActs parts={kind === "stack" ? parts : null}>
                 {(acts) => (
-                  <ThumbBar board={board} onDetails={openPanel} acts={acts} onRight={onRight}>
+                  <ThumbBar board={board} onDetails={openPanel} acts={acts}>
                     {models}
                   </ThumbBar>
                 )}
@@ -289,7 +292,7 @@ function Editor({ volume }: { volume: Volume }) {
       corner={board && <BoardCorner board={board}>{looks}</BoardCorner>}
       panel={
         <>
-          {small && <Suggestions onCheck={onCheck} />}
+          {small && <Suggestions {...{ onCheck, onRight }} />}
           {small && parts && <Details {...parts} beside={beside} />}
           <Compare />
           <Marks

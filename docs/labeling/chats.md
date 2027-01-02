@@ -49,7 +49,7 @@ every response. In the marked row an empty box shows the letter that presses it.
 When all of them meet a criterion, <kbd>1</kbd> says so and goes on. When none does, press
 <kbd>2</kbd>.
 
-- **Only what is true:** you can go through the list and press nothing but ticks. **No to the rest**
+- **Only what is true:** you can go through the list and press nothing but ticks. **No to all empty**
   below it (<kbd>Shift</kbd>+<kbd>Enter</kbd>) then gives all others a cross.
 - **Mistake**, or points below zero, stands at what a good answer does not do. A tick is red there.
 - **Suggestions of a model** are lighter. <kbd>Enter</kbd> says that those in the row are right, and

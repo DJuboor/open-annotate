@@ -592,8 +592,9 @@ export class Stage {
    * already, because the eye finds its way in a picture that stands still.
    *
    * @param covered How much of the lower edge something else lies on, in pixels of the screen.
+   * @param isClose Its edges are what is judged, so a few pixels have to be seen.
    */
-  bring(given: Bounds, covered = 0): void {
+  bring(given: Bounds, covered = 0, isClose = false): void {
     const part = this.upright(given);
     const { width } = this.size;
     const height = this.size.height - covered;
@@ -601,7 +602,11 @@ export class Stage {
     const { x, y } = this.view;
     let { scale } = this.view;
     const fits = Math.min((width - 2 * MARGIN) / w, (height - 2 * MARGIN) / h);
-    if (Math.max(w, h) * scale < 90) scale = Math.min(180 / Math.max(w, h), 12);
+    const [size, side] = [Math.max(w, h), Math.min(width, height)];
+    if (size * scale < 90) scale = Math.min(180 / size, 12);
+    // Nobody knows a thing again in pixels that are larger than this.
+    if (isClose && size * scale < side * 0.4)
+      scale = Math.max(scale, Math.min((side * 0.7) / size, 6));
     scale = Math.min(scale, fits);
     const into = (at: number, size: number, room: number) =>
       clamp(at, MARGIN, Math.max(MARGIN, room - MARGIN - size));

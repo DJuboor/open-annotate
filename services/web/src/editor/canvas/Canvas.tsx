@@ -19,6 +19,7 @@ import { Button, Checkbox, ContextMenu, Kbd, Slider } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { ToolButton, useSmall } from "../Frame";
 import { Hint } from "../Hint";
+import { useToCheck } from "../panels/toCheck";
 import { Corner } from "../WorkBar";
 import { Board, type BoardOptions, type BoardState, type Projection, type ToolName } from "./board";
 import type { Point } from "./geometry";
@@ -90,15 +91,19 @@ function WithMenu({ board, children }: { board: Board | null; children: ReactEle
   );
 }
 
-/** On a phone, over the picture. Elsewhere the bar below it says what comes next. */
+/**
+ * On a phone, over the picture. Elsewhere the bar below it says what comes next. As long as
+ * something is left to check, that is what comes next, and not drawing.
+ */
 function BoardHint({ board }: { board: Board }) {
   const text = useBoardState(board, (s) => s.hint);
   const busy = useBoardState(board, (s) => s.busy);
   // Here it names the point that is next, and does not explain how the tool works.
   const isNext = useBoardState(board, (s) => s.tool === "keypoints");
   const oneByOne = useEditor((s) => s.oneByOne);
+  const { hasPlaces } = useToCheck();
   if (!useSmall() || oneByOne) return null;
-  return <Hint text={text} busy={busy} once={!isNext} />;
+  return <Hint text={hasPlaces && !busy ? "" : text} busy={busy} once={!isNext} />;
 }
 
 const TOOLS: { name: ToolName; icon: LucideIcon; label: string; keys: string }[] = [

@@ -263,6 +263,16 @@ export class Review {
     return (joins.length ? joins : [ids]).flatMap((some) => this.versions.here(some, labels));
   }
 
+  /** What a relation goes from, and to, as it is here or as somebody marked it. */
+  endsOf({ joins }: Dispute): (Label | undefined)[] {
+    const { versions } = this;
+    return joins.map(
+      (some) =>
+        versions.here(some, this.session.state.labels)[0] ??
+        Object.keys(some).flatMap((who) => versions.theirs(some, who))[0],
+    );
+  }
+
   get sight(): Sight {
     return this.dispute ? this.sightOf(this.dispute) : { labels: [], range: null };
   }

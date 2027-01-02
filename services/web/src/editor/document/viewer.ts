@@ -167,10 +167,10 @@ export class Viewer {
     const { stage, session } = this.board;
     const to = Math.max(0, Math.min(page, this.pages.count - 1));
     if (to === this.page && stage.fitted) return;
-    // What is selected should not change by accident once it is out of sight.
+    // What is selected should not change by accident once all of it is out of sight.
     const { selected, labels } = session.state;
-    if ([...selected].some((id) => labels.has(id) && pageOf(labels.get(id)!) !== to))
-      session.select([]);
+    const isGone = (id: string) => labels.has(id) && pageOf(labels.get(id)!) !== to;
+    if (selected.size && [...selected].every(isGone)) session.select([]);
     if (this.drawing) this.board.tool.cancel();
     const whole = stage.fitted;
     const [width, height] = this.pages.sizes[to]!;

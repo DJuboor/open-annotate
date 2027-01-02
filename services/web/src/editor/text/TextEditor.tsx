@@ -65,7 +65,7 @@ export default function TextEditor() {
   const show = (label: Label) => reveal(session, label);
   useSight((sight) => sight?.labels[0] && show(sight.labels[0]));
   const { onRight, onCheck } = useRight(
-    show,
+    (label) => label && show(label),
     () => markingOf(session).getState().cursor !== null,
     inText,
   );
@@ -84,7 +84,7 @@ export default function TextEditor() {
       <EditorFrame
         peek={hasClasses ? 70 : undefined}
         thumb={(openPanel) => (
-          <ThumbBar onDetails={openPanel} onRight={onRight}>
+          <ThumbBar onDetails={openPanel}>
             <Find />
             <IconButton
               icon={AArrowDown}
@@ -115,7 +115,7 @@ export default function TextEditor() {
         }
         panel={
           <>
-            {small && <Suggestions onCheck={onCheck} />}
+            {small && <Suggestions {...{ onCheck, onRight }} />}
             {small && <Details />}
             <Compare />
             <Marks describe={quote} order={order} onPick={show} />

@@ -590,6 +590,7 @@ function Labels({
   const selected = useEditor((s) => s.selected);
   const hovered = useEditor((s) => s.hovered);
   const hidden = useEditor((s) => s.hidden);
+  const unchecked = useEditor((s) => s.unchecked);
   const numbers = useNumbers();
   const problems = useProblems();
   const wrong = useMemo(() => new Set(problems.map((p) => p.annotation_id)), [problems]);
@@ -644,7 +645,8 @@ function Labels({
         const off = hidden.has(label.id) || hidden.has(label.class_id);
         const isOn = selected.has(label.id);
         const number = numbers.get(label.id);
-        const open = isSuggestion(label);
+        const suggested = isSuggestion(label);
+        const open = suggested || unchecked?.has(label.id);
         return (
           <li
             key={key}
@@ -657,7 +659,7 @@ function Labels({
               aria-pressed={isOn}
               aria-label={`${owner.name} ${number}`}
               title={
-                open
+                suggested
                   ? `Suggested by ${session.suggestedBy(label.id) ?? "a model"}${label.confidence == null ? "" : `, ${percent(label.confidence)} sure`}`
                   : undefined
               }

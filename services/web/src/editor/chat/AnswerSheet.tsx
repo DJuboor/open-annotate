@@ -7,6 +7,7 @@
 import { ChevronDown, ChevronUp, List } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
+import { plural } from "@/lib/format";
 import { criteriaInWords } from "@/lib/labels";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
@@ -203,8 +204,11 @@ function useLed(sheet: React.RefObject<HTMLElement | null>) {
   const small = useSmall();
   const move = useFocus((f) => f.move);
   const write = useFocus((f) => f.write);
+  // The bar of a review has the question then, above the sheet.
+  const isInBar = useIsLed() && small;
   // biome-ignore lint/correctness/useExhaustiveDependencies: every move counts, also to the same place
   useEffect(() => {
+    if (isInBar) return;
     const key = flow.asked?.key;
     // Nothing is asked as long as answers are being written, and what comes is at the top.
     if (!key) {
@@ -227,7 +231,7 @@ function useLed(sheet: React.RefObject<HTMLElement | null>) {
       if (write === "note") (field as HTMLTextAreaElement).select();
     } else if (document.activeElement?.matches("textarea, input"))
       (document.activeElement as HTMLElement).blur();
-  }, [flow, move, write]);
+  }, [flow, move, write, isInBar]);
 }
 
 /** Measures the question that is asked now, or else the first, with what has to stay above it. */
@@ -962,9 +966,9 @@ function NoToRest({ rows }: { rows: Row[] }) {
   if (!left || readOnly) return null;
   return (
     <div className="px-2.5 pt-1.5 pb-1 text-right">
-      <Tooltip content={`${left} empty boxes`}>
+      <Tooltip content={plural(left, "empty box", "empty boxes")}>
         <Action keys="shift+enter" onClick={run}>
-          No to the rest
+          No to all empty
         </Action>
       </Tooltip>
     </div>

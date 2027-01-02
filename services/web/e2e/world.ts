@@ -79,7 +79,7 @@ export async function takeNext(page: Page, project: Project): Promise<string> {
   return new URL(page.url()).pathname.split("/").at(-1)!;
 }
 
-/** The instructions of the project: beside the work, and on a phone a sheet over it. */
+/** The instructions of the project: a dialog the first time and on a phone, or beside the work. */
 export const instructionsOn = (page: Page) =>
   page
     .getByRole("region", { name: "Instructions" })
@@ -87,13 +87,13 @@ export const instructionsOn = (page: Page) =>
 
 /** Waits for the editor and closes the instructions, which open by themselves the first time. */
 export async function ready(page: Page): Promise<void> {
-  await expect(
-    page.getByRole("button", { name: /^(Submit|Accept|\d+ more message)/ }),
-  ).toBeVisible();
+  const submit = page.getByRole("button", { name: /^(Submit|Accept|\d+ more message)/ });
   const sheet = instructionsOn(page);
+  await expect(submit.or(sheet).first()).toBeVisible();
   await sheet.waitFor({ timeout: 1_000 }).catch(() => {});
   if (await sheet.isVisible()) await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
+  await expect(submit).toBeVisible();
 }
 
 /** Where words of a text stand on the screen, to click on them as people do. */

@@ -77,8 +77,8 @@ test("a third person is asked before a reviewer, who sees every vote", async ({ 
   });
   await page.goto(`/projects/${project.id}/settings/work`);
   await page.getByRole("combobox", { name: "Who is asked when people disagree" }).click();
-  await page.getByRole("option", { name: "Ask 1 more person first" }).click();
-  await expect(page.getByText("1 more person is asked when people disagree")).toBeVisible();
+  await page.getByRole("option", { name: "Ask 1 more first" }).click();
+  await expect(page.getByText("1 more person is asked from now on")).toBeVisible();
 
   const says = async (name: string, letters: string) => {
     const person = await world.person(name, "annotator", project);
@@ -99,12 +99,15 @@ test("a third person is asked before a reviewer, who sees every vote", async ({ 
 
   const jiwoo = await world.person("Jiwoo", "reviewer", project);
   await take(jiwoo.page, { id });
-  const votes = jiwoo.page.getByRole("list", { name: "What people said" }).getByRole("button");
-  await expect(votes).toHaveText([/Anger.*2$/, /Fear.*1$/]);
-  await votes.nth(1).click();
-  await jiwoo.page.keyboard.press("Shift+M");
+  const said = jiwoo.page.getByRole("group", { name: "What people said differently" });
+  await expect(said.getByRole("button", { name: /^Anger/, pressed: true })).toBeVisible();
+  await said.getByRole("button", { name: /^Fear/, pressed: false }).click();
+  await expect(said).toContainText("1 settled");
+  await jiwoo.page.keyboard.press("ControlOrMeta+z"); // a step back asks again
+  await jiwoo.page.keyboard.press("Enter"); // what most of them said
+  await expect(said).toContainText("1 settled");
   await saved(jiwoo.page);
-  await jiwoo.page.getByRole("button", { name: "Accept" }).click();
+  await said.getByRole("button", { name: "Accept" }).click();
   await expect(jiwoo.page.getByText("Accepted", { exact: true })).toBeVisible();
   expect((await task()).annotations.map((a) => a.data)).toEqual([
     expect.objectContaining({ value: ["anger"] }),

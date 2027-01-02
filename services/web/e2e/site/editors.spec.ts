@@ -136,6 +136,26 @@ test("a reviewer sends labels back, takes that back and accepts them", async ({ 
   await expect(details.getByText(/sent it back/)).toHaveCount(0);
 });
 
+test("a reviewer decides one after the other what people said differently", async ({ page }) => {
+  await openProject(page, "Street and harbor");
+  await page.evaluate(() => {
+    window.location.hash += "/label?stage=review";
+  });
+  const item = await openItem(page);
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  const at = bar.getByRole("button", { name: /^\d+\/\d+$/ });
+  const settled = bar.getByText(/^\d+ settled$/);
+  for (let now = await at.innerText(); now; ) {
+    await page.keyboard.press("1"); // what most of them said, and the next one comes
+    await expect(at.filter({ hasText: now })).toHaveCount(0);
+    now = (await settled.isVisible()) ? "" : await at.innerText();
+  }
+  await bar.getByRole("button", { name: "Accept" }).click();
+  await page.getByRole("link", { name: "Street and harbor", exact: true }).first().click();
+  const details = await detailsOf(page, item);
+  await expect(details.getByText(/accepted it/)).toBeVisible();
+});
+
 test("somebody answers for a page of photos and takes all of it back", async ({ page }) => {
   await openProject(page, "Aerial photos");
   await page.locator("main").getByRole("link", { name: "Many at once" }).click();

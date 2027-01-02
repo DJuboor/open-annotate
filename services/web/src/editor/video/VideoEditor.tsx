@@ -161,7 +161,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
     if (frames) player.goto(frames[0]);
   };
   const { onRight, onCheck } = useRight(
-    show,
+    (label) => label && show(label),
     () => !!board?.takesEnter,
     (labels) => (player ? inTime(labels.values(), player) : labels.values()),
   );
@@ -202,7 +202,6 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
                     onDetails={openPanel}
                     look={<Light stage={board.stage} />}
                     acts={acts}
-                    onRight={onRight}
                     instead={
                       onlyMoments &&
                       !readOnly && (
@@ -257,7 +256,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
         player &&
         order && (
           <>
-            {small && <Suggestions finder={finder} onCheck={onCheck} />}
+            {small && <Suggestions {...{ finder, onCheck, onRight }} />}
             {small && <Details player={player} />}
             <Compare />
             <Marks

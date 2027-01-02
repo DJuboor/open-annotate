@@ -5,7 +5,6 @@
  */
 import {
   Brush,
-  Check,
   ChevronDown,
   ClipboardPaste,
   Copy,
@@ -50,12 +49,9 @@ export function ThumbBar({
   acts,
   instead,
   aside,
-  onRight,
   children,
 }: {
   board: Board;
-  /** Says that the selected suggestions are right. */
-  onRight?: () => void;
   /** What only this editor can do with the selected labels. */
   acts?: MenuEntry[];
   /** Takes the place of the tools, where drawing is not what comes next. */
@@ -69,7 +65,7 @@ export function ThumbBar({
   /** Tools that only this editor has. */
   children?: ReactNode;
 }) {
-  const now = useNow(board, { onDetails, acts, onRight }) ?? instead;
+  const now = useNow(board, { onDetails, acts }) ?? instead;
   const { stage } = board;
   const session = useSession();
   const tool = useBoardState(board, (s) => s.tool);
@@ -140,7 +136,6 @@ export function ThumbBar({
 interface ForSelected {
   onDetails?: () => void;
   acts?: MenuEntry[];
-  onRight?: () => void;
 }
 
 /** The buttons for the moment, or null while the tools are what matters. */
@@ -186,7 +181,7 @@ function useNow(board: Board, rest: ForSelected): ReactNode {
   return isSelected ? <SelectedShapes board={board} {...rest} /> : null;
 }
 
-function SelectedShapes({ board, onDetails, acts, onRight }: { board: Board } & ForSelected) {
+function SelectedShapes({ board, onDetails, acts }: { board: Board } & ForSelected) {
   const more = useLabelMenu(board);
   const findRest = useBoardState(board, (s) => s.findRest);
   const shapes = board.selected;
@@ -197,7 +192,6 @@ function SelectedShapes({ board, onDetails, acts, onRight }: { board: Board } & 
   return (
     <SelectedOnPhone
       onDetails={onDetails}
-      onRight={onRight}
       onDuplicate={board.selected.length ? duplicate : undefined}
       more={acts?.length ? [...acts, "line", ...more] : more}
     >
@@ -211,13 +205,10 @@ function SelectedShapes({ board, onDetails, acts, onRight }: { board: Board } & 
 /** What can be done with the selected labels. */
 export function SelectedOnPhone({
   onDetails,
-  onRight,
   onDuplicate,
   more,
   children,
 }: {
-  /** They are suggestions, and this says that they are right. */
-  onRight?: () => void;
   onDetails?: () => void;
   onDuplicate?: () => void;
   more: MenuEntry[];
@@ -234,6 +225,8 @@ export function SelectedOnPhone({
   const chosen = [...selected].flatMap((id) => labels.get(id) ?? []);
   const [first] = chosen;
   if (!first) return null;
+  // The sheet says that they are right, in its first row.
+  const isToCheck = chosen.some((l) => session.isToCheck(l));
   const owner = classes.get(first.class_id);
   const same = chosen.every((l) => l.class_id === first.class_id);
   const fitting = [...classes.values()].filter((c) =>
@@ -296,30 +289,16 @@ export function SelectedOnPhone({
           Details
         </Button>
       )}
-      {onRight &&
-        (hasDetails ? (
-          <IconButton
-            icon={Check}
-            label="This is right"
-            size="md"
-            variant="secondary"
-            onClick={onRight}
-          />
-        ) : (
-          <Button size="sm" icon={Check} onClick={onRight}>
-            This is right
-          </Button>
-        ))}
-      {!onRight && !hasDetails && onDuplicate && (
+      {!isToCheck && !hasDetails && onDuplicate && (
         <IconButton icon={Copy} label="Duplicate" size="md" onClick={onDuplicate} />
       )}
-      {!onRight &&
+      {!isToCheck &&
         (children ?? (
           <IconButton icon={EyeOff} label="Hide" size="md" onClick={() => session.hide(selected)} />
         ))}
       <IconButton
         icon={Trash2}
-        label="Delete"
+        label={isToCheck ? "Remove" : "Delete"}
         size="md"
         onClick={() => session.remove(chosen.map((l) => l.id))}
       />

@@ -114,7 +114,7 @@ export function useSightOn(
     board &&
       ((sight) => {
         if (board.tool.makes.length) board.pickTool("select");
-        if (sight) board.bring(sight.labels, go?.(sight));
+        if (sight) board.bring(sight.labels, go?.(sight), review?.dispute?.about === "place");
         else board.stage.showAll();
       }),
   );

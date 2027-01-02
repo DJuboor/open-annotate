@@ -2,7 +2,6 @@
 import {
   ArrowLeftToLine,
   ArrowRightToLine,
-  Check,
   Ellipsis,
   FoldVertical,
   FunnelX,
@@ -35,16 +34,7 @@ import { perMillivolt } from "./paper";
 import { ChannelList } from "./Tools";
 import { usePlot, usePlotState } from "./usePlot";
 
-export function ThumbBar({
-  cameras,
-  raise,
-  onRight,
-}: {
-  cameras: Cameras | null;
-  raise: () => void;
-  /** Says that the selected suggestions are right. */
-  onRight?: () => void;
-}) {
+export function ThumbBar({ cameras, raise }: { cameras: Cameras | null; raise: () => void }) {
   const plot = usePlot();
   const next = useNextBegins();
   const readOnly = useEditor((s) => s.readOnly);
@@ -83,11 +73,7 @@ export function ThumbBar({
         />
         {!readOnly && !parts && (
           <>
-            {onRight ? (
-              <Button variant="primary" icon={Check} onClick={onRight}>
-                Right
-              </Button>
-            ) : isStep && next && !isOpen ? (
+            {isStep && next && !isOpen ? (
               <Button icon={ListPlus} onClick={next}>
                 Next begins here
               </Button>

@@ -39,7 +39,8 @@ Versioning](https://semver.org).
   the place, what is in question, and a button for each version with the faces of those who said it:
   keep or remove, two classes, two outlines, two answers, the words that somebody heard. One click or
   digit decides, and the next one comes. What most people said is filled in, and a pink dot marks
-  what only the reviewer can decide. `GET /tasks/{id}/disputes` gives the same to programs.
+  what only the reviewer can decide. `GET /tasks/{id}/disputes` gives the same to programs. Where
+  one person labeled the item, <kbd>Enter</kbd> goes through their labels one by one.
 - **Buttons, menus and settings say it in one or two words**, on every page. What needs more stands
   behind a small **i** beside the name, and every button says its key when you point at it.
 - Suggestions and reviews use the same words everywhere: **Check**, **Keep**, **Remove**, **Keep

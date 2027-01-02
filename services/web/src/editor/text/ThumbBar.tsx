@@ -15,13 +15,10 @@ import { markingOf, useMarking } from "./marking";
 
 export function ThumbBar({
   onDetails,
-  onRight,
   children,
 }: {
   /** Opens the sheet, where the attributes of a label are. */
   onDetails: () => void;
-  /** Says that the selected suggestions are right and goes to the next one. Without it, none. */
-  onRight?: () => void;
   /** What there is to do while nothing is selected: search, the size of the text. */
   children?: ReactNode;
 }) {
@@ -39,7 +36,8 @@ export function ThumbBar({
     () => [...selected].flatMap((id) => labels.get(id) ?? []),
     [selected, labels],
   );
-  const open = chosen.filter(isSuggestion);
+  // Links are kept here, and words in the first row of the sheet.
+  const open = chosen.filter((l) => l.kind === "relation" && isSuggestion(l));
   const one = chosen.length === 1 ? (chosen[0] as Label) : undefined;
   const words =
     cursor && texts.get(cursor.part)?.passage.slice(cursor).replace(/\s+/g, " ").slice(0, 80);
@@ -69,15 +67,12 @@ export function ThumbBar({
           <Button
             size="sm"
             icon={Check}
-            onClick={
-              onRight ??
-              (() => {
-                session.confirm(open.map((l) => l.id));
-                session.select([]);
-              })
-            }
+            onClick={() => {
+              session.confirm(open.map((l) => l.id));
+              session.select([]);
+            }}
           >
-            Right
+            Keep
           </Button>
         )}
         <span className="flex-1" />

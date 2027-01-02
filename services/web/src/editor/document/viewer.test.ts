@@ -12,7 +12,7 @@ import { turnShape } from "./turn";
 import { Viewer } from "./viewer";
 import type { Word } from "./words";
 
-/** One page of 200 x 100 points. */
+/** Pages of 200 x 100 points. */
 vi.mock("./pdf", () => {
   const getViewport = ({ scale = 1, rotation = 0 }) =>
     rotation % 180
@@ -20,8 +20,11 @@ vi.mock("./pdf", () => {
       : { width: 200 * scale, height: 100 * scale };
   const render = () => ({ promise: Promise.resolve(), cancel: () => {} });
   const page = { rotate: 0, getViewport, render, cleanup: () => {} };
-  const ready = Promise.resolve({ numPages: 1, getPage: async () => page });
-  return { openPdf: () => ({ ready, close: () => {} }), pdfjs: {} };
+  const openPdf = (url: string) => ({
+    ready: Promise.resolve({ numPages: Number.parseInt(url, 10), getPage: async () => page }),
+    close: () => {},
+  });
+  return { openPdf, pdfjs: {} };
 });
 
 beforeEach(() => {
@@ -49,7 +52,7 @@ const label = (id: string, class_id: string, { x0, y0, x1, y1 }: Bounds, attribu
 /** The page says "Acme Inc." above "90 days.". */
 const COMPANY = { x0: 10, y0: 10, x1: 70, y1: 20 };
 const PERIOD = { x0: 10, y0: 40, x1: 60, y1: 50 };
-async function open(annotations: object[] = []) {
+async function open(annotations: object[] = [], count = 1) {
   const of = (id: string, ...attributes: Attribute[]) => ({
     ...{ id, name: id, color: "#D55E00", kinds: ["bbox"], attributes },
   });
@@ -84,7 +87,7 @@ async function open(annotations: object[] = []) {
   ];
   const reader = Pages.prototype as unknown as { findWords: () => Promise<Word[]> };
   vi.spyOn(reader, "findWords").mockResolvedValue(words);
-  const pages = await Pages.open("a.pdf", [200, 100], 1).pages;
+  const pages = await Pages.open(`${count}.pdf`, [200, 100], count).pages;
   await pages.wordsOf(0);
   const viewer = new Viewer(board, pages);
   onTestFinished(() => {
@@ -158,6 +161,24 @@ it("fills in tables that were drawn before the words of the page were there", as
   const [a, b] = ["a", "b"].map((id) => ({ ...board.shape(id)!.data, h: 48 }) as ShapeData);
   board.apply(new Map([["a", a!], ["b", b!]])); // biome-ignore format: two tables
   expect(all().map(textsOf)).toEqual([["Acme Inc.", "90 days."], ["Ours"]]);
+});
+
+/**
+ * Given two labels that are selected together on two pages, as both ends of what a review asks
+ * about, going to the page of one of them keeps them, and going on to where neither is does not.
+ */
+it("keeps what is selected as long as a part of it is on the page", async () => {
+  const far = label("b", "title", PERIOD);
+  const { session, viewer } = await open(
+    [label("a", "title", COMPANY), { ...far, data: { ...far.data, page: 1 } }],
+    2,
+  );
+  session.select(["a", "b"]);
+  viewer.goTo(1);
+  expect([...session.state.selected]).toEqual(["a", "b"]);
+  session.select(["b"]);
+  viewer.goTo(0);
+  expect([...session.state.selected]).toEqual([]);
 });
 
 /**

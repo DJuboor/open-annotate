@@ -10,6 +10,7 @@ import { cn } from "@/lib/cn";
 import { listed, percent } from "@/lib/format";
 import { Button, IconButton, Info, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
 import { useEditor, useSession } from "./context";
+import { useEditorActions, useSmall } from "./Frame";
 import { linkHint, Told, useHint } from "./Hint";
 import type { Finder } from "./panels/finder";
 import { useToCheck, useToCheckKeys } from "./panels/toCheck";
@@ -150,8 +151,9 @@ export function WorkBar({
   const isSelected = useEditor((s) => s.selected.size > 0);
   const isEmpty = useEditor((s) => ![...s.labels.values()].some((l) => l.kind !== "answer"));
   const isLinking = useEditor((s) => s.linkMode !== null);
+  const isReviewed = useEditor((s) => s.unchecked !== null);
   // Nobody has read what stood behind something else.
-  const isFree = !isLinking && !doing && !isSelected && !toCheck.hasPlaces;
+  const isFree = !isLinking && !doing && !isSelected && !toCheck.hasPlaces && !isReviewed;
   const said = useHint(isFree ? hint : "", false, true);
   if (isLinking)
     return (
@@ -171,6 +173,12 @@ export function WorkBar({
     return (
       <Bar label="What is left to check">
         <ToCheck {...toCheck} onCheck={onCheck} />
+      </Bar>
+    );
+  if (isReviewed)
+    return (
+      <Bar label="Review">
+        <Accept>Checked</Accept>
       </Bar>
     );
   if (finder && (isEmpty || finder.message))
@@ -222,7 +230,27 @@ function Linking() {
   );
 }
 
-/** How many suggestions are left. One after the other, or all at once. */
+/** A reviewer has looked at everything, so this is what comes next. */
+export function Accept({ children }: { children: ReactNode }) {
+  const { submit } = useEditorActions();
+  const small = useSmall(); // the button is right below then
+  return (
+    <>
+      <span role="status" className="mr-2 flex items-center gap-1.5 whitespace-nowrap text-ink-2">
+        <Check className="size-4 text-good" aria-hidden />
+        {children}
+      </span>
+      {!small && (
+        <Button size="sm" variant="primary" onClick={() => void submit()}>
+          Accept
+          <Kbd keys="mod+enter" inverted className="pointer-coarse:hidden" />
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** How many labels are left to check. One after the other, or all at once. */
 export function ToCheck({
   count,
   hasPlaces,
@@ -242,15 +270,18 @@ export function ToCheck({
       <span className="num mr-2 whitespace-nowrap text-ink-2">
         <b className="font-[640] text-ink">{count}</b> to check
       </span>
-      <Tooltip content="Remove all" keys={hasPlaces ? "shift+backspace" : undefined}>
-        <Button size={size} variant="ghost" className="ml-auto" onClick={removeAll}>
-          Remove all
-        </Button>
-      </Tooltip>
+      {removeAll && (
+        <Tooltip content="Remove all" keys={hasPlaces ? "shift+backspace" : undefined}>
+          <Button size={size} variant="ghost" className="ml-auto" onClick={removeAll}>
+            Remove all
+          </Button>
+        </Tooltip>
+      )}
       <Tooltip content="Keep all" keys={hasPlaces ? "shift+enter" : undefined}>
         <Button
           size={size}
           variant={onCheck || children ? "ghost" : "secondary"}
+          className={cn(!removeAll && "ml-auto")}
           onClick={confirmAll}
         >
           Keep all

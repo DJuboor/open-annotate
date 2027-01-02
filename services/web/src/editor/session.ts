@@ -63,6 +63,8 @@ export interface EditorState {
   answering: boolean;
   /** Ids of labels and of classes that are not drawn. */
   hidden: ReadonlySet<string>;
+  /** What one person marked and a reviewer has not looked at yet, or null without such a review. */
+  unchecked: ReadonlySet<string> | null;
   /** The label that gets linked to the next one somebody selects. */
   linking: string | null;
   /** What selecting labels does, see LinkMode. null is nothing but selecting them. */
@@ -249,6 +251,7 @@ export class EditorSession {
       oneByOne: false,
       answering: false,
       hidden: new Set(),
+      unchecked: null,
       linking: null,
       linkMode: null,
       asking: null,
@@ -440,14 +443,28 @@ export class EditorSession {
     }, merge);
   }
 
-  /** Marks suggestions as right the way they are, so they no longer count as "to check". */
+  /** Somebody reviews what one person marked: each label with a place waits for a look. */
+  lookThrough(): void {
+    const marked = [...this.state.labels.values()].filter(hasClass);
+    if (marked.length) this.set({ unchecked: new Set(marked.map((l) => l.id)) });
+  }
+
+  /** Whether somebody still has to say that a label is right: a suggestion, or one in review. */
+  isToCheck(label: Label): boolean {
+    return isSuggestion(label) || !!this.state.unchecked?.has(label.id);
+  }
+
+  /** Marks labels as right the way they are, so they no longer count as "to check". */
   confirm(ids: Iterable<string>): void {
+    const right = new Set(ids);
     this.change((draft) => {
-      for (const id of ids) {
+      for (const id of right) {
         const label = draft.get(id);
         if (label && isSuggestion(label)) draft.put({ ...label, edited: true });
       }
     });
+    const { unchecked } = this.state;
+    if (unchecked) this.set({ unchecked: new Set([...unchecked].filter((id) => !right.has(id))) });
   }
 
   /** Who suggested a label, when that is known: a model, an assistant or a file. */

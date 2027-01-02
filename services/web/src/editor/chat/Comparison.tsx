@@ -14,7 +14,7 @@ import { ShortReference } from "./Sources";
 /** Narrower than this, nobody reads two texts next to each other with pleasure. */
 const COLUMN = 340;
 /** Three or more are mostly short, and worth a little less room when all of them are in sight. */
-const OF_SEVERAL = 300;
+const OF_SEVERAL = 270;
 /** With more responses than fit, this much of the next one looks in from the side. */
 const NEXT = 80;
 /** Whether there is room for only one response at a time. */

@@ -4,12 +4,22 @@
  */
 import { cn } from "@/lib/cn";
 import { useEditor } from "../context";
-import { Finding, ToCheck } from "../WorkBar";
+import { Finding, Right, ToCheck } from "../WorkBar";
 import type { Finder } from "./finder";
 import { CARD } from "./Section";
 import { useToCheck, useToCheckKeys } from "./toCheck";
 
-export function Suggestions({ finder, onCheck }: { finder?: Finder | null; onCheck?: () => void }) {
+export function Suggestions({
+  finder,
+  onCheck,
+  onRight,
+}: {
+  finder?: Finder | null;
+  /** Goes to the first one that is left. */
+  onCheck?: () => void;
+  /** Says that what is selected is right, and goes on. Its button comes where the other one was. */
+  onRight?: () => void;
+}) {
   const readOnly = useEditor((s) => s.readOnly);
   const toCheck = useToCheck();
   useToCheckKeys(toCheck);
@@ -23,7 +33,13 @@ export function Suggestions({ finder, onCheck }: { finder?: Finder | null; onChe
         "shrink-0 flex-row items-center gap-1 px-3 py-1.5 in-data-[size=peek]:pt-0",
       )}
     >
-      {isFinding ? <Finding finder={finder} /> : <ToCheck {...toCheck} onCheck={onCheck} />}
+      {isFinding ? (
+        <Finding finder={finder} />
+      ) : (
+        <ToCheck {...toCheck} onCheck={onRight ? undefined : onCheck}>
+          {onRight && <Right onRight={onRight} />}
+        </ToCheck>
+      )}
     </div>
   );
 }

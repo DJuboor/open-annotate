@@ -85,7 +85,7 @@ export default function ChatEditor() {
 /** Nobody can judge the end of a line of code that is cut off at the edge of a column. */
 export const WRAPPED = "[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]";
 /** Pixels of a phone's sheet around the question that it shows. */
-export const AROUND = 36;
+export const AROUND = 30;
 /** With less room for the texts, the list of steps opens when somebody wants it. */
 const ROOM_FOR_LIST = 880;
 const LIST = 280; // pixels, as w-70 below
@@ -244,14 +244,14 @@ function GivenChat() {
                     <ReferenceBeside />
                   </Card>
                 )}
-                {!small && <Compare />}
+                {(!small || session.review) && <Compare />}
                 {marking && !small && <Marked flow={flow} digits={labeling} />}
                 <Questions>
                   {marking && <LabelDetails />}
                   <Asked onList={openList} onTall={small ? setTall : undefined} />
                 </Questions>
                 {small && <Suggestions />}
-                {small && <Compare />}
+                {small && !session.review && <Compare />}
                 {marking && small && <Marked flow={flow} digits={labeling} />}
               </>
             )

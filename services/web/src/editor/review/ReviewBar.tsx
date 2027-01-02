@@ -11,8 +11,8 @@ import { Avatar, Button, IconButton, Info, Kbd, Swatch, Tooltip } from "@/ui";
 import type { Author } from "../authors";
 import { difference } from "../chat/diff";
 import { useEditor, useSession } from "../context";
-import { useEditorActions, useSmall } from "../Frame";
-import { Bar } from "../WorkBar";
+import { useSmall } from "../Frame";
+import { Accept, Bar } from "../WorkBar";
 import { useCounts, useReview } from "./hooks";
 import { askedOf, standingOf } from "./review";
 import type { Dispute } from "./versions";
@@ -22,6 +22,8 @@ import { useWorded, type Version, withoutShared } from "./words";
 const SHORT = 24;
 /** So many buttons fit beside each other. */
 const BESIDE = 4;
+/** Without much room, what is asked stays longer than what it is asked about. */
+const THING = "min-w-12 shrink-[99] truncate text-ink-2";
 
 export function ReviewBar() {
   const review = useSession().review!;
@@ -35,7 +37,7 @@ function Question({ dispute }: { dispute: Dispute }) {
   const state = useReview((s) => s);
   const readOnly = useEditor((s) => s.readOnly);
   const small = useSmall();
-  const { title, help, thing, versions, own } = useWorded(review, dispute);
+  const { title, help, thing, to, versions, own } = useWorded(review, dispute);
   const asked = askedOf(review.disputes, state);
   const now = state.now.get(dispute.id);
   const standing = standingOf(dispute, state);
@@ -153,10 +155,16 @@ function Question({ dispute }: { dispute: Dispute }) {
         {thing && !(dispute.about === "class" && "color" in thing) && (
           <>
             {thing.color && <Swatch color={thing.color} />}
-            <span className="truncate text-ink-2">{thing.name}</span>
+            <span className={THING}>{thing.name}</span>
           </>
         )}
         {title && <b className="truncate font-[620]">{title}</b>}
+        {to && (
+          <>
+            {to.color && <Swatch color={to.color} />}
+            <span className={THING}>{to.name}</span>
+          </>
+        )}
         <Info>{help}</Info>
       </span>
       {!isLong && buttons}
@@ -270,7 +278,6 @@ export function Faces({ of }: { of: Author[] }) {
 /** Nothing is open: how much is left to decide, and then the way to accept. */
 function Overview() {
   const review = useSession().review!;
-  const { submit } = useEditorActions();
   const readOnly = useEditor((s) => s.readOnly);
   const { all, open, most } = useCounts();
   const left = readOnly ? all : open + most;
@@ -284,6 +291,12 @@ function Overview() {
     left > 0,
     true,
   );
+  if (!left && !readOnly)
+    return (
+      <Bar label="What people said differently">
+        <Accept>{all ? `${all} settled` : "All agree"}</Accept>
+      </Bar>
+    );
   return (
     <Bar label="What people said differently">
       <span role="status" className="mr-2 flex items-center gap-1.5 whitespace-nowrap text-ink-2">
@@ -301,7 +314,7 @@ function Overview() {
         ) : (
           <>
             <Check className="size-4 text-good" aria-hidden />
-            {all ? `${all} settled` : "All agree"}
+            All agree
           </>
         )}
       </span>
@@ -316,12 +329,6 @@ function Overview() {
         <Button size="sm" variant="primary" onClick={() => review.goOn()}>
           {readOnly ? "Look" : open ? "Decide" : "Check"}
           <Kbd keys="enter" inverted className="pointer-coarse:hidden" />
-        </Button>
-      )}
-      {!left && !readOnly && (
-        <Button size="sm" variant="primary" onClick={() => void submit()}>
-          Accept
-          <Kbd keys="mod+enter" inverted className="pointer-coarse:hidden" />
         </Button>
       )}
     </Bar>

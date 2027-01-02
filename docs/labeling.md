@@ -190,6 +190,10 @@ The card at the top right lists all differences in the work, and a click leads t
 that people answered differently have the same dot. A face shows everything that this person labeled,
 and **Use these** begins the review again with it.
 
+Where one person labeled the item, the bar says how many labels there are to check. <kbd>Enter</kbd>
+goes to the first one, zooms in when it is small, and with each press keeps one and goes to the next.
+Correct or remove what is wrong on the way. **Keep all** ends this at once.
+
 At the end choose **Accept**, or **Send back** and say what needs to change, and for whom if several
 people labeled the item. How reviews are set up is described in [Projects](projects.md#review).
 

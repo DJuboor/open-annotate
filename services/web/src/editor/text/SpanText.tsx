@@ -32,7 +32,7 @@ import { useFinds, useMarks } from "./marks";
 import { Palette } from "./Palette";
 import type { Passage, Range } from "./passage";
 import { measure, placeAt, placeOf } from "./pieces";
-import { edgeScroll, missing, scrollerOf } from "./scrolling";
+import { edgeScroll, missing, scrollerOf, toMiddle } from "./scrolling";
 
 const MANY = 8; // blocks; from here on only what is on screen is in the page
 const LEADING = 22; // room between two lines, for underlines and names
@@ -128,20 +128,21 @@ export function SpanText({
     [],
   );
   const reveal = useCallback(
-    (unit: number, tries = 0) => {
+    (unit: number, isLed = false, tries = 0) => {
       const index = passage.blockAt(unit);
       const block = elementOf(index);
       if (!block || !scroller) {
         if (!block && long && tries < 8) {
           virtual.scrollToIndex(index, { align: "center" });
-          requestAnimationFrame(() => reveal(unit, tries + 1));
+          requestAnimationFrame(() => reveal(unit, isLed, tries + 1));
         }
         return;
       }
       const [rect] = measure(block, { start: unit, end: unit + 1 });
       const view = scroller.getBoundingClientRect();
       const top = block.getBoundingClientRect().top + (rect?.y ?? 0) - view.top;
-      scroller.scrollBy({ top: missing(top, top + line, scroller.clientHeight) });
+      const way = isLed ? toMiddle : missing;
+      scroller.scrollBy({ top: way(top, top + line, scroller.clientHeight) });
     },
     [passage, elementOf, scroller, long, virtual, line],
   );

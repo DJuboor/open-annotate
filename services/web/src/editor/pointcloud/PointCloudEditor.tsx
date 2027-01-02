@@ -79,7 +79,10 @@ export default function PointCloudEditor() {
   };
   useSight(viewer && ((sight) => viewer.study(sight?.labels ?? [])));
   // Enter draws nothing here, so it also begins while the tool for boxes is in hand.
-  const { onRight, onCheck } = useRight(show, () => false);
+  const { onRight, onCheck } = useRight(
+    (label) => (label ? show(label) : viewer?.stage.showAll()),
+    () => false,
+  );
   const finder = useFinder();
   const models = <Models finder={finder} />;
 
@@ -88,7 +91,7 @@ export default function PointCloudEditor() {
       thumb={
         viewer
           ? (openPanel) => (
-              <ScanBar viewer={viewer} onDetails={openPanel} onRight={onRight}>
+              <ScanBar viewer={viewer} onDetails={openPanel}>
                 {models}
               </ScanBar>
             )
@@ -101,7 +104,7 @@ export default function PointCloudEditor() {
       corner={viewer && <ScanCorner viewer={viewer} />}
       panel={
         <>
-          {small && <Suggestions finder={finder} onCheck={onCheck} />}
+          {small && <Suggestions {...{ finder, onCheck, onRight }} />}
           {small && viewer && <Details viewer={viewer} />}
           <Compare />
           {viewer ? <Boxes viewer={viewer} onOpen={show} /> : <Marks />}

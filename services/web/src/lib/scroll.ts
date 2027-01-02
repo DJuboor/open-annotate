@@ -9,8 +9,9 @@ export function* panesAround(element: Element): Generator<HTMLElement> {
  * frames that cut off what does not fit, and nobody can move those back.
  */
 export function bringIntoSight(element: Element, block: "nearest" | "start" = "nearest"): void {
-  // The one line of a sheet that is down says what comes next, and stays there.
-  if (element.closest("[data-size=peek]")) return;
+  // The one line of a sheet that is down says what comes next, and stays there. What goes to the
+  // start of it is what comes next.
+  if (block === "nearest" && element.closest("[data-size=peek]")) return;
   const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(element);
   const above = Number.parseFloat(scrollMarginTop) || 0;
   const below = Number.parseFloat(scrollMarginBottom) || 0;

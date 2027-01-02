@@ -50,9 +50,7 @@ function Editor() {
         corner={tape && <Looking />}
         panel={
           <>
-            {small && (
-              <Suggestions onCheck={tape?.isMarked ? () => tape.check(false) : undefined} />
-            )}
+            {small && (tape?.isMarked ? <ToCheck /> : <Suggestions />)}
             <Compare />
             {small && tape && <Details />}
             <Marks listed={false} />
@@ -63,6 +61,20 @@ function Editor() {
         {tape && <Work />}
       </EditorFrame>
     </TapeContext>
+  );
+}
+
+/** The first row of the sheet of a phone: the next segment to check, and then that it is right. */
+function ToCheck() {
+  const tape = useTape();
+  const isOpen = useEditor((s) =>
+    [...s.selected].some((id) => s.labels.has(id) && tape.session.isToCheck(s.labels.get(id)!)),
+  );
+  return (
+    <Suggestions
+      onCheck={() => tape.check(false)}
+      onRight={isOpen ? () => tape.finish(false) : undefined}
+    />
   );
 }
 

@@ -223,7 +223,7 @@ export default function DocumentEditor() {
   };
 
   const { onRight, onCheck } = useRight(
-    (label) => viewer?.open(label),
+    (label) => label && viewer?.open(label),
     () => !!board?.takesEnter,
     asRead,
   );
@@ -350,7 +350,6 @@ export default function DocumentEditor() {
                   <ThumbBar
                     board={board}
                     onDetails={() => session.store.setState({ oneByOne: true })}
-                    onRight={onRight}
                     acts={toRead ? [toRead] : []}
                     look={turn}
                     aside={
@@ -458,7 +457,7 @@ export default function DocumentEditor() {
       }
       panel={
         <>
-          {small && <Suggestions finder={reader.finder} onCheck={onCheck} />}
+          {small && <Suggestions finder={reader.finder} {...{ onCheck, onRight }} />}
           <Compare />
           <Marks
             digits={!oneByOne}

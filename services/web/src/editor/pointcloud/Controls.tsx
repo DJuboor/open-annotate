@@ -233,12 +233,10 @@ function Looks({ viewer }: { viewer: Viewer }) {
 export function ScanBar({
   viewer,
   onDetails,
-  onRight,
   children,
 }: {
   viewer: Viewer;
   onDetails: () => void;
-  onRight?: () => void;
   children?: ReactNode;
 }) {
   const session = useSession();
@@ -256,7 +254,6 @@ export function ScanBar({
         {some && !readOnly ? (
           <SelectedOnPhone
             onDetails={onDetails}
-            onRight={onRight}
             more={[
               often !== fit && fit,
               {

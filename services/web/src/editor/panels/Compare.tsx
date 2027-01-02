@@ -4,7 +4,7 @@
  */
 import { Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
-import { http } from "@/api/client";
+import { http, type Schemas } from "@/api/client";
 import { duration, plural } from "@/lib/format";
 import { Avatar, confirm, Info, Menu, Swatch, TextButton, Tooltip, toastError } from "@/ui";
 import { type Author, whoMade } from "../authors";
@@ -34,18 +34,24 @@ export function Compare() {
   const listed = asked.filter((d) => d.about !== "answer");
   const chosen = others.find((s) => s.assignment_id === comparing);
   const [only] = others.length === 1 ? others : [];
-  const shown = chosen ?? only;
   const show = (id: string | null) => {
     review?.go(null);
     session.compare(id);
   };
-  const title = review
-    ? asked.length
-      ? plural(asked.length, "difference")
-      : "All agree"
-    : only
-      ? people.get(only.assignment_id)!.name
-      : "Labels of";
+  const title = review ? (
+    asked.length ? (
+      plural(asked.length, "difference")
+    ) : (
+      "All agree"
+    )
+  ) : only ? (
+    <>
+      {people.get(only.assignment_id)!.name}
+      <span className="num ml-2 font-normal text-ink-3">{amountOf(only)}</span>
+    </>
+  ) : (
+    "Labels of"
+  );
   return (
     <Card
       className="shrink-0"
@@ -84,15 +90,13 @@ export function Compare() {
         </span>
       }
     >
-      {shown && (
+      {chosen && (
         <p className="num flex items-baseline gap-3 px-3.5 pb-2.5 text-ink-2 text-small">
           <span className="min-w-0 flex-1 truncate">
-            {shown !== only && `${people.get(shown.assignment_id)!.short} · `}
-            {plural(shown.annotations.length, "label")}
-            {shown.active_ms > 0 && ` · ${duration(shown.active_ms)}`}
+            {!only && `${people.get(chosen.assignment_id)!.short} · ${amountOf(chosen)}`}
           </span>
-          {work?.stage === "review" && session.stage === "review" && shown.stage !== "review" && (
-            <UseThese id={shown.assignment_id} />
+          {work?.stage === "review" && session.stage === "review" && chosen.stage !== "review" && (
+            <UseThese id={chosen.assignment_id} />
           )}
         </p>
       )}
@@ -112,6 +116,12 @@ export function Compare() {
     </Card>
   );
 }
+
+/** How much somebody labeled, and in which time. */
+const amountOf = ({ annotations, active_ms }: Schemas["LabelSet"]): string =>
+  [plural(annotations.length, "label"), active_ms > 0 && duration(active_ms)]
+    .filter(Boolean)
+    .join(" · ");
 
 function Face({ author, isOn, onClick }: { author: Author; isOn: boolean; onClick: () => void }) {
   return (

@@ -16,8 +16,8 @@ export type Span = Extract<Label, { kind: "span" }>;
 export interface MountedText {
   element: HTMLElement;
   passage: Passage;
-  /** Scrolls a place into view. */
-  reveal: (unit: number) => void;
+  /** Scrolls a place into view, or with `isLed` to where somebody can read what is around it. */
+  reveal: (unit: number, isLed?: boolean) => void;
 }
 
 interface Marking {
@@ -71,11 +71,11 @@ export function setCursor(
 
 export const partOf = (span: Span): Part => span.data.target ?? "";
 
-/** Scrolls the words of a label into view. */
+/** Leads to the words of a label. */
 export function reveal(session: EditorSession, label: Label): void {
   if (label.kind !== "span") return;
   const text = markingOf(session).getState().texts.get(partOf(label));
-  text?.reveal(text.passage.unitsOf(label.data).start);
+  text?.reveal(text.passage.unitsOf(label.data).start, true);
 }
 
 /** The class that words get now, if it is one for words. */

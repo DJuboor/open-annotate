@@ -256,7 +256,11 @@ function OpenPage() {
           if (review) review.begin(answers);
           else session.startWith(answers);
         }
-        if (!session.state.readOnly) review?.goOn();
+        if (!session.state.readOnly && session.stage === "review") {
+          if (review) review.goOn();
+          // What is asked about a chat stands beside it, all of it in sight.
+          else if (workspace.item.modality !== "chat") session.lookThrough();
+        }
         // Who took the task back expects their changes in it.
         if (restored && !undone) toast(`${plural(restored, "unsaved change")} brought back`);
         if (current) setOpened({ workspace, session });

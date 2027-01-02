@@ -21,6 +21,7 @@ import {
   useFinder,
   useRight,
 } from "../panels";
+import { useToCheck } from "../panels/toCheck";
 import { useSight } from "../review/hooks";
 import type { Label, Labels } from "../types";
 import { CameraBand, useCameras } from "./Cameras";
@@ -52,7 +53,7 @@ export default function SeriesEditor() {
     plot && ((sight) => sight?.range && plot.study({ start: sight.range[0], end: sight.range[1] })),
   );
   const { onRight, onCheck } = useRight(
-    (label) => plot?.lookAt(label.id),
+    (label) => label && plot?.lookAt(label.id),
     () => !!plot?.isBusy,
     inTime,
   );
@@ -60,11 +61,7 @@ export default function SeriesEditor() {
     <PlotContext value={plot}>
       <EditorFrame
         peek={isMarked ? 66 : undefined}
-        thumb={
-          isMarked
-            ? (raise) => <ThumbBar cameras={cameras} raise={raise} onRight={onRight} />
-            : undefined
-        }
+        thumb={isMarked ? (raise) => <ThumbBar cameras={cameras} raise={raise} /> : undefined}
         bar={plot && <ChannelsButton />}
         tools={plot && isMarked && <SeriesTools finder={finder} />}
         play={plot && <Playing cameras={cameras} />}
@@ -80,7 +77,7 @@ export default function SeriesEditor() {
             <LanesPanel />
           ) : (
             <>
-              {small && <Suggestions finder={finder} onCheck={onCheck} />}
+              {small && <Suggestions {...{ finder, onCheck, onRight }} />}
               {small && plot && <Chosen />}
               <Compare />
               {isMarked && plot && <Marked />}
@@ -108,15 +105,20 @@ function SeriesTools({ finder }: { finder: ReturnType<typeof useFinder> }) {
   const lanes = usePlotState((s) => s.lanes.length);
   const helps = useSeriesHelps();
   useEditor((s) => s.activeClass);
+  // Whole parts, such as stages of sleep, need no tools. Where other classes do, the room for them
+  // stays, so that the recording does not move when somebody changes the class.
+  const hasOthers = plot.classes.some((c) => !plot.isInParts(c.id));
   return (
     <>
-      {lanes > 1 && !plot.inParts && (
+      {hasOthers && <span hidden />}
+      {lanes > 1 && hasOthers && (
         <>
           <ToolButton
             icon={SquareSplitVertical}
             label="Mark only the channel under the pointer"
             keys="o"
             active={alone}
+            disabled={!!plot.inParts}
             onClick={() => plot.set({ alone: !alone })}
           />
           <Divider />
@@ -225,6 +227,7 @@ function Work({ cameras }: { cameras: Cameras | null }) {
   const isNaming = usePlotState((s) => s.naming !== null);
   const item = useEditor((s) => s.workspace.item);
   const how = useHow(cameras, small);
+  const { hasPlaces } = useToCheck();
   useAskedTime();
   return (
     <div className="flex h-full flex-col bg-surface">
@@ -243,7 +246,7 @@ function Work({ cameras }: { cameras: Cameras | null }) {
         </div>
       )}
       {small && isNaming && <NameBar small />}
-      {small && <Hint text={how} busy={false} once />}
+      {small && <Hint text={hasPlaces ? "" : how} busy={false} once />}
       <Keys canvas={canvas} />
       {failed && item.state !== "failed" && (
         <NotLoaded retry={() => void plot.load()}>

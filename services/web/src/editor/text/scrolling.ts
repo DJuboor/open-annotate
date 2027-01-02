@@ -18,6 +18,10 @@ export function scrollerOf(element: HTMLElement): HTMLElement | null {
 export const missing = (top: number, bottom: number, height: number): number =>
   top < 0 ? top : Math.max(0, bottom - height);
 
+/** The same for what somebody is led to: near an edge it comes to the middle, with what is around. */
+export const toMiddle = (top: number, bottom: number, height: number): number =>
+  top < height / 5 || bottom > (height * 4) / 5 ? (top + bottom - height) / 2 : 0;
+
 export function edgeScroll(element: HTMLElement): { to: (y: number) => void; stop: () => void } {
   const scroller = scrollerOf(element);
   let speed = 0;

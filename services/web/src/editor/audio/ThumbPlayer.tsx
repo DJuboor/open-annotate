@@ -10,7 +10,6 @@ import {
   AudioLines,
   AudioWaveform,
   Captions,
-  Check,
   Ear,
   Ellipsis,
   Forward,
@@ -31,7 +30,6 @@ import { useState } from "react";
 import { Button, Dialog, IconButton, Menu } from "@/ui";
 import { useEditor } from "../context";
 import { ClassChips } from "../panels/ClassChips";
-import { isSuggestion } from "../types";
 import { LookFields } from "./LookFields";
 import { PlayButton, Speed, Written } from "./Transport";
 import { useTape, useTapeState } from "./useTape";
@@ -41,10 +39,6 @@ export function ThumbPlayer() {
   const readOnly = useEditor((s) => s.readOnly);
   const some = useEditor((s) => s.selected.size > 0);
   const recording = useTapeState((s) => s.draft !== null);
-  const isOpen = useEditor((s) => {
-    const chosen = [...s.selected].flatMap((id) => s.labels.get(id) ?? []);
-    return chosen.some(isSuggestion);
-  });
   const { parts } = tape;
   return (
     <div className="shrink-0">
@@ -53,14 +47,6 @@ export function ThumbPlayer() {
           <div className="min-w-0 flex-1">
             <ClassChips />
           </div>
-          {isOpen && (
-            <IconButton
-              icon={Check}
-              label="This is right"
-              size="md"
-              onClick={() => tape.finish()}
-            />
-          )}
           {some && (
             <IconButton icon={Trash2} label="Delete" size="md" onClick={() => tape.remove()} />
           )}
@@ -90,7 +76,7 @@ export function ThumbPlayer() {
         {!readOnly && !parts && (
           <Button
             aria-pressed={recording}
-            aria-label={recording ? "End it here" : "Mark a segment from here"}
+            aria-label={recording ? "End here" : "Start here"}
             className="w-16 px-0 aria-pressed:bg-accent aria-pressed:text-on-accent"
             onClick={() => (recording ? tape.end() : tape.begin())}
           >
