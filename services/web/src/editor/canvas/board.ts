@@ -27,6 +27,7 @@ import {
   drawMarked,
   drawName,
   drawShapes,
+  drawVersionNames,
   formOf,
   INK,
   inPicture,
@@ -1203,10 +1204,12 @@ export class Board implements Controls {
       const under = this.underDrawing();
       if (under && !marked.includes(under)) marked.push(under);
       const { tags } = this.session.state;
-      const named = [...marked, ...ghosts].map((s) =>
-        tags.has(s.id) ? ({ ...s, name: tags.get(s.id)! } as Shape) : s,
-      );
-      if (named.length <= 40) for (const shape of named) drawName(ctx, shape, view, size);
+      const named = [...ghosts, ...marked]; // where there is no room for all, those of others count
+      if (named.length <= 40) {
+        for (const shape of named) if (!tags.has(shape.id)) drawName(ctx, shape, view, size);
+        const versions = named.filter(({ id }) => tags.has(id));
+        drawVersionNames(ctx, versions.map((s) => ({ ...s, name: tags.get(s.id)! })), view, size); // biome-ignore format: one line
+      }
     }
     this.parts?.paint(ctx, view, size);
     if (!this.session.state.readOnly) {

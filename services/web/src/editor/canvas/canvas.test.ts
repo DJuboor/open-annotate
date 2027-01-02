@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { drawShapes } from "./draw";
+import { drawShapes, drawVersionNames } from "./draw";
 import {
   boxFrom,
   corners,
@@ -84,29 +84,47 @@ describe("masks", () => {
 });
 
 describe("names", () => {
-  it("leaves out a name that would cover another, until there is room for both", () => {
+  const size = { width: 900, height: 900, ratio: 1 };
+  const box = (name: string, [x, y, w, h]: [number, number, number, number]) =>
+    ({ id: name, name, kind: "bbox", data: { x, y, w, h }, color: "#0072b2" }) as Shape;
+  /** What is written, and where, by something that draws. */
+  const written = (draw: (ctx: CanvasRenderingContext2D) => void) => {
     // biome-ignore format: it only has to be there
     vi.stubGlobal("Path2D", class { rect() {} moveTo() {} lineTo() {} closePath() {} });
-    const line = (name: string, y: number) =>
-      ({ id: name, name, kind: "bbox", data: { x: 5, y, w: 80, h: 4 }, color: "#0072b2" }) as Shape;
-    const written = (scale: number) => {
-      const names: string[] = [];
-      const known = {
-        measureText: () => ({ width: 40 }),
-        fillText: (name: string) => names.push(name),
-      };
-      const ctx = new Proxy(known, {
+    const names: [name: string, x: number, y: number][] = [];
+    const known = {
+      measureText: () => ({ width: 40 }),
+      fillText: (name: string, x: number, y: number) => names.push([name, x, y]),
+    };
+    draw(
+      new Proxy(known, {
         get: (own, key) => own[key as keyof typeof own] ?? (() => {}),
         set: () => true,
-      }) as unknown as CanvasRenderingContext2D;
-      const size = { width: 900, height: 900, ratio: 1 };
-      const lines = [line("Title", 20), line("Text", 25)];
-      drawShapes(ctx, lines, { scale, x: 0, y: 0 }, size, { fill: 0.1, names: true });
-      return names;
-    };
-    expect(written(2)).toEqual(["Title"]);
-    expect(written(5)).toEqual(["Title", "Text"]);
+      }) as unknown as CanvasRenderingContext2D,
+    );
     vi.unstubAllGlobals();
+    return names;
+  };
+
+  it("leaves out a name that would cover another, until there is room for both", () => {
+    const lines = [box("Title", [5, 20, 80, 4]), box("Text", [5, 25, 80, 4])];
+    const at = (scale: number) =>
+      written((ctx) =>
+        drawShapes(ctx, lines, { scale, x: 0, y: 0 }, size, { fill: 0.1, names: true }),
+      ).map(([name]) => name);
+    expect(at(2)).toEqual(["Title"]);
+    expect(at(5)).toEqual(["Title", "Text"]);
+  });
+
+  it("puts the names of two versions where they differ", () => {
+    // Both begin at the same corner. Ann ends at the right of Bo, and as low as Bo.
+    const versions = [box("Ann", [100, 100, 300, 50]), box("Bo", [100, 100, 280, 50])];
+    const names = written((ctx) => drawVersionNames(ctx, versions, { scale: 1, x: 0, y: 0 }, size));
+    const [ann, bo] = names.map(([name, x, y]) => [name, x > 300, y > 150]);
+    expect([ann, bo]).toEqual([
+      ["Ann", true, false], // above its right end
+      ["Bo", true, true], // below it, as there is no room beside Ann's
+    ]);
   });
 });
 

@@ -1,5 +1,5 @@
 /** Draws boxes, handles and distances on top of the points. */
-import { ACTIVE, drawArrow, isDark } from "../canvas/draw";
+import { ACTIVE, drawArrow, drawVersionNames, isDark } from "../canvas/draw";
 import type { Cloud } from "./cloud";
 import { type Box, cornersOf, placeIn, pointOf, type Vec } from "./cuboid";
 import { boundsOf, type Lens, type Rect, type Seen, SIDE_NAMES, SIDES, type Side } from "./eye";
@@ -178,12 +178,23 @@ function drawMarks(
   for (const mark of strong)
     drawBox(ctx, mark, lens, selected.has(mark.id) ? "selected" : "hovered", !near);
   if (where) return;
+  const { tags } = viewer.session.state;
   const named = viewer.state.names ? viewer.marks : strong.length <= 40 ? strong : [];
   for (const mark of named) {
     // Its name would lie on the handle that turns it.
     const pulled = mark.id === viewer.current?.id && viewer.canPull("main");
-    if (mark.look !== "ghost" && !pulled) drawName(ctx, mark, lens);
+    if (mark.look !== "ghost" && !pulled && !tags.has(mark.id)) drawName(ctx, mark, lens);
   }
+  const versions = viewer.marks.flatMap(({ id, color, ...mark }) => {
+    const name = tags.get(id);
+    const seen = name && boundsOf(viewer.edits.get(id) ?? mark.box, lens);
+    if (!name || !seen) return [];
+    const { x, y, width: w, height: h } = seen;
+    return [{ kind: "bbox" as const, data: { x, y, w, h }, color, name }];
+  });
+  const { ratio } = viewer.stage.size;
+  const { width, height } = lens.rect; // it begins at the corner of the window
+  drawVersionNames(ctx, versions, { scale: 1, x: 0, y: 0 }, { width, height, ratio });
 }
 
 /** Whether a box is where the side view of another one shows points, not far before or behind. */

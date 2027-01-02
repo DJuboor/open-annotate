@@ -479,29 +479,44 @@ export function isDark(color: string): boolean {
   return known;
 }
 
+type Named = Pick<Shape, "kind" | "data" | "color" | "name">;
+interface Room {
+  width: number;
+  height: number;
+  ratio: number;
+}
+/** Where the name of a shape can stand: at its left or right end, and above or below it. */
+type Corner = readonly [isRight: boolean, isBelow: boolean];
+const CORNERS: readonly Corner[] = [[false, false], [true, false], [false, true], [true, true]]; // biome-ignore format: one line
+
 /**
  * The name of a shape, just above it or inside when there is no room above. With taken, where names
  * are already, one that would cover another is left out: closer up there is room for it.
+ *
+ * @returns Whether it is there now.
  */
 export function drawName(
   ctx: CanvasRenderingContext2D,
-  shape: Pick<Shape, "kind" | "data" | "color" | "name">,
+  shape: Named,
   view: View,
-  size: { width: number; height: number; ratio: number },
+  size: Room,
   taken?: Bounds[],
-): void {
+  [isRight, isBelow]: Corner = CORNERS[0]!,
+): boolean {
   const { bounds } = formOf(shape);
   const [x, top] = toScreen(view, [bounds.x0, bounds.y0]);
   const [right, bottom] = toScreen(view, [bounds.x1, bounds.y1]);
-  if (right < 0 || bottom < 0 || x > size.width || top > size.height) return;
+  if (right < 0 || bottom < 0 || x > size.width || top > size.height) return false;
   onScreen(ctx, size.ratio);
   ctx.font = '600 11px "Hanken Grotesk Variable", system-ui, sans-serif';
   ctx.textBaseline = "middle";
   const width = ctx.measureText(shape.name).width + 10;
-  const left = Math.max(0, Math.min(x - 1, size.width - width));
-  const y = top - 19 >= 0 ? top - 19 : Math.max(2, top + 2);
+  const left = Math.max(0, Math.min(isRight ? right + 1 - width : x - 1, size.width - width));
+  const above = top - 19 >= 0 ? top - 19 : Math.max(2, top + 2);
+  const below = bottom + 19 <= size.height ? bottom + 2 : Math.min(size.height, bottom) - 19;
+  const y = isBelow ? below : above;
   const place = { x0: left, y0: y, x1: left + width, y1: y + 17 };
-  if (taken?.some((other) => overlaps(other, place))) return;
+  if (taken?.some((other) => overlaps(other, place))) return false;
   taken?.push(place);
   ctx.fillStyle = shape.color;
   ctx.beginPath();
@@ -509,6 +524,34 @@ export function drawName(
   ctx.fill();
   ctx.fillStyle = isDark(shape.color) ? "#fff" : "#111";
   ctx.fillText(shape.name, left + 5, y + 9);
+  return true;
+}
+
+/**
+ * The names of versions of one thing. Each stands at the corner that is farthest from the same
+ * corner of the others, so that everybody sees which one is whose.
+ */
+export function drawVersionNames(
+  ctx: CanvasRenderingContext2D,
+  shapes: readonly Named[],
+  view: View,
+  size: Room,
+): void {
+  const taken: Bounds[] = [];
+  const at = (shape: Named, [isRight, isBelow]: Corner): Point => {
+    const { x0, y0, x1, y1 } = formOf(shape).bounds;
+    return [isRight ? x1 : x0, isBelow ? y1 : y0];
+  };
+  for (const shape of shapes) {
+    const apart = (corner: Corner) => {
+      const [x, y] = at(shape, corner);
+      const others = shapes.filter((other) => other !== shape).map((other) => at(other, corner));
+      return Math.min(...others.map((other) => Math.hypot(other[0] - x, other[1] - y)));
+    };
+    CORNERS.toSorted((a, b) => apart(b) - apart(a)).some((corner) =>
+      drawName(ctx, shape, view, size, taken, corner),
+    );
+  }
 }
 
 /** An arrow between two points of the screen, with a name when there is one to show. */
