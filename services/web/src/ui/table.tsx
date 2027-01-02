@@ -165,7 +165,12 @@ export function DataTable<Row>({
                 key={c.id}
                 role="columnheader"
                 aria-sort={active ? (sort.descending ? "descending" : "ascending") : undefined}
-                className={cn("min-w-0 truncate font-[540]", c.align === "right" && "text-right")}
+                className={cn(
+                  "min-w-0 font-[540]",
+                  // A sign that does not fit reaches into the gap instead of being cut off.
+                  c.about ? "flex items-center gap-0.5 whitespace-nowrap" : "truncate",
+                  c.align === "right" && "justify-end text-right",
+                )}
               >
                 {c.sortable && onSort ? (
                   <button
@@ -188,7 +193,7 @@ export function DataTable<Row>({
                 ) : (
                   c.header || <span className="sr-only">Actions</span>
                 )}
-                <Info className={cn("-top-0.5 -my-1", c.sortable && "ml-0.5")}>{c.about}</Info>
+                <Info className="-my-1">{c.about}</Info>
               </div>
             );
           })}

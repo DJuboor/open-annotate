@@ -474,7 +474,7 @@ const Tile = memo(function Tile({
         </button>
         {needs && (
           <span
-            title="Somebody has to decide about this one"
+            title="To decide"
             className="pointer-events-none absolute inset-0 rounded-[inherit] border-3 border-need"
           />
         )}

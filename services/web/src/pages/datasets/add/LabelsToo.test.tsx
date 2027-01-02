@@ -55,7 +55,7 @@ test("an archive with labels goes on into the project that uses the dataset", as
 test("without a project the same archive makes one", async () => {
   const zip = await exported();
   show([], zip);
-  fireEvent.click(await screen.findByText(/^Make a project/));
+  fireEvent.click(await screen.findByText(/^New project/));
   expect(moveIn).toHaveBeenCalledWith([zip]);
 });
 

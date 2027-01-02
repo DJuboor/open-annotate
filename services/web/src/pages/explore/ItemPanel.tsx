@@ -64,9 +64,7 @@ export function ItemPanel({
           <p className="mt-3 line-clamp-2 text-pretty text-small">{quoted(item.speech)}</p>
         )}
         {n === null && (
-          <p className="mt-3 text-ink-3 text-small">
-            It is not on this map. {onlyOn(map.status.way)}
-          </p>
+          <p className="mt-3 text-ink-3 text-small">Not on this map. {onlyOn(map.status.way)}</p>
         )}
         {item?.task && <Answers task={item.task} />}
         {item && (

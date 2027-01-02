@@ -13,9 +13,9 @@ import { PanelHead } from "./Panel";
 /** Why a group is here, when it is not that people gave different answers. */
 const WHY: Record<Doubt["kind"], string | null> = {
   differ: null,
-  unlike_neighbors: "What looks most like this has the other answer.",
-  model: "Nobody disagreed, but a model that is usually right does.",
-  unusual: "Nothing else in the data looks like this. Decide whether it belongs in it.",
+  unlike_neighbors: "What looks most like this has the other answer",
+  model: "Only a model disagrees, one that is usually right",
+  unusual: "Nothing else in the data looks like this",
 };
 
 /** From how many times on it is worth saying. Two answers that nothing links are at 1. */
@@ -24,8 +24,8 @@ const MANY = 1.75;
 /** The groups as a sentence: how many need a decision, and in how many groups. */
 export function inWords(found: Doubts, modality: Parameters<typeof items>[1]): string {
   const groups = found.doubts.filter((d) => d.open > 0).length;
-  if (!groups) return "Everything that people labeled differently is decided.";
-  return `${items(found.open, modality)} in ${plural(groups, "group")} ${found.open === 1 ? "needs" : "need"} somebody to decide.`;
+  if (!groups) return "All decided";
+  return `${items(found.open, modality)} in ${plural(groups, "group")} to decide`;
 }
 
 export function Needs({

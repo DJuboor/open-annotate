@@ -76,16 +76,15 @@ export function Start() {
               {isTouch ? "Begin with what you want to label" : "Drop what you want to label"}
             </h2>
             <p className="mt-3 max-w-[50ch] text-pretty text-ink-2 text-reading">
-              Images, videos, recordings, texts, Word files, tables, PDFs or point clouds
-              {!isTouch && ", also whole folders"}.
+              Images, videos, recordings, texts, documents, tables or point clouds
             </p>
             <FileButtons
               onFiles={take}
               className="mt-7 flex flex-wrap justify-center gap-2 max-sm:w-full max-sm:flex-col"
             />
             <div className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-body">
-              <Way to="/datasets?new=1">From a bucket or the web</Way>
-              <Way to="/projects/import">Bring a project from another tool</Way>
+              <Way to="/datasets?new=1">Bucket or web</Way>
+              <Way to="/projects/import">From another tool</Way>
             </div>
           </div>
         )}
@@ -97,7 +96,7 @@ export function Start() {
       )}
       {samples?.length !== 0 && (
         <Section
-          title="Or try it with samples first"
+          title="Samples"
           about={ABOUT_SAMPLES}
           actions={!phone && addSamples}
           className="mt-12"

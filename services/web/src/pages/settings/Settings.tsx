@@ -33,7 +33,7 @@ export default function Settings() {
   ) : (
     <Page title="Settings">
       <Empty icon={Lock} title="Your role does not open this page">
-        An owner or admin of the organization can give you a role that does.
+        Ask an owner or admin.
       </Empty>
     </Page>
   );

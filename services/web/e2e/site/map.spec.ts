@@ -31,7 +31,7 @@ test("somebody outlines photos on the map, moves the border and gives them one a
     .getByRole("button", { name: /\d %|\d%/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Check the border of the area first" }).click();
+  await page.getByRole("button", { name: "Check the border first" }).click();
   const cards = page.getByRole("button", { name: /^photo-.*: / });
   await expect(cards).toHaveCount(12);
   await cards.first().click();
@@ -114,7 +114,7 @@ test("somebody settles one group after the other until nothing is left", async (
   const sheet = page.getByRole("dialog");
   const save = sheet.getByRole("button", { name: /^(Settle|Skip) \d/ });
   const right = sheet.getByRole("button", { name: /^(Right as it is|Leave out)/, pressed: false });
-  const end = page.getByText("Everything that people labeled differently is decided.");
+  const end = page.getByText("All decided");
   await expect(sheet).toBeVisible();
   while (!(await end.isVisible())) {
     const title = await sheet.getByRole("heading").first().innerText();

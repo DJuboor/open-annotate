@@ -96,17 +96,15 @@ export const isStarting = (m: Pick<Model, "downloading" | "included" | "capabili
 export function starting({ downloading, kind }: Model): string {
   if (downloading) return downloads(downloading);
   return kind === "openai"
-    ? "It does not answer yet. The first start downloads several gigabytes, which can take a while. OpenAnnotate asks again every minute."
-    : "It does not answer yet. OpenAnnotate asks again every minute.";
+    ? "No answer yet. The first start downloads several gigabytes. Asks again every minute."
+    : "No answer yet. Asks again every minute.";
 }
 
 /** How far a model server is, and what keeps it. */
 export function downloads({ done_mb, total_mb, problem }: Schemas["Downloading"]): string {
   const gigabytes = (mb: number) => (mb / 1000).toFixed(1);
   const far = `${gigabytes(done_mb)} of ${gigabytes(total_mb)} GB.`;
-  return problem
-    ? `It has ${far} ${problem}. It tries again every minute.`
-    : `Downloading its models, ${far}`;
+  return problem ? `${far} ${problem}. Tries again every minute.` : `Downloading, ${far}`;
 }
 
 /** What a model server computes on, such as "NVIDIA GeForce RTX 4090, 24 GB". */
@@ -140,8 +138,8 @@ export const isBuiltIn = ({ kind }: { kind: string }): boolean => kind === "buil
 export function destination(url: string, things = "Items"): string {
   const host = hostOf(url);
   return isNearby(url)
-    ? `${things} are sent to ${host}, inside your network.`
-    : `${things} are sent to ${host}.`;
+    ? `${things} go to ${host}, inside your network.`
+    : `${things} go to ${host}.`;
 }
 
 /** Dollars for reading this many tokens, or null when nobody can say. 0 on an own machine. */

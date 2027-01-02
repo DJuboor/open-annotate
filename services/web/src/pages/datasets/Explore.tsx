@@ -57,7 +57,7 @@ export default function Explore() {
         <AddData dataset={dataset} way="files" onWay={(add) => set({ add }, { push: true })} />
       </Page>
     ) : (
-      <Empty title="Nothing here yet">Somebody who manages data has to add files or texts.</Empty>
+      <Empty title="Nothing here yet">Somebody who manages data can add some.</Empty>
     );
   }
   if (isPending) {

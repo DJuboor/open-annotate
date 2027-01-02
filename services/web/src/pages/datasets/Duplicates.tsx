@@ -17,6 +17,7 @@ import {
   confirm,
   Empty,
   IconButton,
+  Info,
   LoadError,
   Page,
   Segmented,
@@ -189,15 +190,17 @@ export default function Duplicates() {
                 {spare ? `${itemsOf(spare)} could go` : "Everything stays"}
               </h2>
               <p className="num mt-0.5 max-w-[66ch] text-pretty text-body text-ink-2">
-                {plural(all.group_count, "group")}. In each, one is chosen to stay: the one with
-                labels, else the largest, else the oldest.
-                {canWrite && " Choose another one with a click."}
+                {plural(all.group_count, "group")}{" "}
+                <Info>
+                  In each, one is chosen to stay: the one with labels, else the largest, else the
+                  oldest.{canWrite && " Choose another one with a click."}
+                </Info>
               </p>
             </>
           )}
           {since && (
             <p className="mt-0.5 text-body text-ink-2">
-              These are the groups with files of your upload.{" "}
+              Only groups with files of your upload.{" "}
               <TextButton onClick={() => set({ since: null })}>Show all groups</TextButton>
             </p>
           )}
@@ -244,9 +247,7 @@ export default function Duplicates() {
         </Waiting>
       ) : !groups.length ? (
         <Empty icon={Copy} title="No duplicates">
-          {kind === "alike"
-            ? "No two pictures look nearly the same, apart from groups that somebody kept."
-            : "Every file is here once, apart from groups that somebody kept. Files are compared by what is in them, and pictures also by how they look."}
+          {kind === "alike" ? "No two pictures look nearly the same." : "Every file is here once."}
         </Empty>
       ) : (
         <ul className="grid gap-x-8 gap-y-9 lg:grid-cols-2 min-[1800px]:grid-cols-3">

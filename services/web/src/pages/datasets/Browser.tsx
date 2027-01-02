@@ -285,12 +285,10 @@ export function Browser({
           icon={SearchX}
           title="No item matches"
           action={<Button onClick={() => set(NO_FILTER)}>Show all items</Button>}
-        >
-          Take away a filter or search for something else.
-        </Empty>
+        />
       ) : (
         <Empty icon={Images} title="Nothing here yet">
-          Somebody who manages data has to add files or texts first.
+          Somebody who manages data can add some.
         </Empty>
       )}
       {canWrite && (

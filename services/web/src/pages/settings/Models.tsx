@@ -4,7 +4,18 @@ import { api, type Schemas } from "@/api/client";
 import { useAddress } from "@/lib/address";
 import { listed, plural } from "@/lib/format";
 import { useOrg } from "@/shell/me";
-import { Ago, Badge, Button, Empty, LoadError, Meter, Section, Skeleton, Waiting } from "@/ui";
+import {
+  Ago,
+  Badge,
+  Button,
+  Empty,
+  Info,
+  LoadError,
+  Meter,
+  Section,
+  Skeleton,
+  Waiting,
+} from "@/ui";
 import { ModelSheet } from "./models/ModelSheet";
 import { hostOf, PRESETS } from "./models/presets";
 import {
@@ -25,23 +36,20 @@ function stateOf(models: Model[]): string {
   const getReady = models.filter(isStarting).map((m) => m.name);
   const broken = models.filter((m) => m.problem && !isStarting(m)).map((m) => m.name);
   const away = [...new Set(models.filter((m) => !isNearby(m.url)).map((m) => hostOf(m.url)))];
-  const count = `${plural(models.length, "model")} can suggest labels, and people decide.`;
-  if (broken.length) {
-    return `${listed(broken)} ${broken.length === 1 ? "does" : "do"} not work. Open it to see why.`;
-  }
-  if (getReady.length) {
-    return `${listed(getReady)} ${getReady.length === 1 ? "is" : "are"} getting ready. This page shows when.`;
-  }
+  if (broken.length) return `${listed(broken)} ${broken.length === 1 ? "does" : "do"} not work`;
+  if (getReady.length)
+    return `${listed(getReady)} ${getReady.length === 1 ? "is" : "are"} getting ready`;
+  const count = plural(models.length, "model");
   return away.length
-    ? `${count} Items they work on leave your network for ${listed(away)}.`
-    : `${count} All of them run inside your network.`;
+    ? `${count}. Items leave your network for ${listed(away)}.`
+    : `${count}, inside your network`;
 }
 
 /** What a model can do, or what it does before it can. */
 function whatOf(m: Model): string {
   if (isStarting(m)) return starting(m);
   if (m.downloading) return downloads(m.downloading);
-  return m.capabilities.length ? `${sentence(abilities(m))}.` : "What it can do is not known yet.";
+  return m.capabilities.length ? sentence(abilities(m)) : "Not known yet";
 }
 
 export default function Models() {
@@ -97,10 +105,9 @@ export default function Models() {
                       className="my-1.5 block w-full max-w-72"
                     />
                   )}
-                  {runsOn(m) && <span className="block">Runs on {runsOn(m)}</span>}
                   <span className="block" title={m.url}>
-                    At {hostOf(m.url)}
-                    {isNearby(m.url) && ", inside your network"}
+                    {hostOf(m.url)}
+                    {runsOn(m) && `, on ${runsOn(m)}`}
                   </span>
                 </>
               }
@@ -125,9 +132,11 @@ export default function Models() {
         </Rows>
       ) : (
         <Empty icon={Boxes} title="No model is connected" action={add}>
-          A model labels first, so that people only correct what it got wrong. Use a service with a
-          key, or a model on your own machine. Where OpenAnnotate was started with just,{" "}
-          <code className="font-mono">just up --models</code> starts models and connects them.
+          A model labels first, and people correct it.{" "}
+          <Info>
+            Use a service with a key, or a model on your own machine. Where OpenAnnotate was started
+            with just, “just up --models” starts models and connects them.
+          </Info>
         </Empty>
       )}
       {builtIn.length > 0 && <OnServer models={builtIn} />}
@@ -146,11 +155,17 @@ export default function Models() {
 }
 
 /** What the models do that came with the installation, by what they look at first. */
-const BUILT_IN: Record<string, string> = {
-  image:
-    "Finds 365 kinds of everyday things in pictures, such as people, vehicles, animals and furniture, and follows them through videos. Weak at small things, crowds and dancers.",
-  series:
-    "Finds the heartbeats in ECGs and marks their R peaks. What looks least like the other beats of a recording comes first. It does not say what kind of beat it is.",
+const BUILT_IN: Record<string, { note: string; about: string }> = {
+  image: {
+    note: "365 everyday things, in pictures and videos",
+    about:
+      "Such as people, vehicles, animals and furniture. Weak at small things, crowds and dancers.",
+  },
+  series: {
+    note: "Heartbeats in ECGs",
+    about:
+      "It marks their R peaks. What looks least like the other beats of a recording comes first. It does not say what kind of beat it is.",
+  },
 };
 
 /** The models that came with the installation. */
@@ -158,7 +173,7 @@ function OnServer({ models }: { models: Model[] }) {
   return (
     <Section
       title="On this server"
-      about="They came with OpenAnnotate. They need no key and no graphics card, and nothing is sent anywhere."
+      about="They need no key and no graphics card, and nothing is sent anywhere."
     >
       <Rows>
         {models.map(({ id, name, capabilities: [able] }) => (
@@ -166,7 +181,7 @@ function OnServer({ models }: { models: Model[] }) {
             key={id}
             picture={<Server className="size-5 shrink-0 self-start text-ink-3" aria-hidden />}
             title={name}
-            note={BUILT_IN[able?.modalities[0] ?? ""]}
+            note={<Does {...BUILT_IN[able?.modalities[0] ?? ""]} />}
             aside={able?.license && <span className="text-ink-3">{able.license} license</span>}
           />
         ))}
@@ -175,18 +190,26 @@ function OnServer({ models }: { models: Model[] }) {
   );
 }
 
-const KNOWN: Record<string, { title: string; note: string }> = {
+/** What a model does in a few words, and what else to know about it. */
+const Does = ({ note, about }: { note?: string; about?: string }) => (
+  <>
+    {note} <Info>{about}</Info>
+  </>
+);
+
+const KNOWN: Record<string, { title: string; note: string; about?: string }> = {
   edgetam: {
     title: "EdgeTAM",
-    note: "Outlines what you click on or draw a box around in pictures.",
+    note: "Outlines what people click on",
   },
   "grounding-dino": {
     title: "Grounding DINO tiny",
-    note: "Finds everything in a picture that looks like one label. Needs a graphics card that the browser can use, and downloads 151 MB the first time.",
+    note: "Finds the rest of a kind in a picture",
+    about: "Needs a graphics card that the browser can use, and downloads 151 MB the first time.",
   },
   uetrack: {
     title: "UETrack",
-    note: "Keeps what people draw in a video on its object in the frames that come.",
+    note: "Follows an object through a video",
   },
 };
 
@@ -208,7 +231,7 @@ function InBrowser() {
             key={m.id}
             picture={picture}
             title={KNOWN[m.id]?.title ?? m.id}
-            note={KNOWN[m.id]?.note}
+            note={<Does {...KNOWN[m.id]} />}
             aside={<span className="text-ink-3">{m.license} license</span>}
           />
         ))}
@@ -219,8 +242,7 @@ function InBrowser() {
             note={
               <>
                 Run <code className="font-mono">openannotate-server fetch-models</code> on the
-                server to install those that outline what people click on, find the rest and follow
-                objects in videos.
+                server to install them
               </>
             }
           />

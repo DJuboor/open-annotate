@@ -10,13 +10,16 @@ import { messageOf, Page, Spinner } from "@/ui";
 /** One section, which begins with how things stand. On a phone it leads back to the list. */
 export function SettingsPage({
   title,
+  about,
   state,
   back,
   actions,
   children,
 }: {
   title: string;
-  /** How things stand, in a sentence or two. */
+  /** What it is for, in a sentence, for who asks. */
+  about?: ReactNode;
+  /** How things stand, in a few words. */
   state?: ReactNode;
   /** From something inside of a section back to it. */
   back?: { to: string; label: string };
@@ -27,6 +30,7 @@ export function SettingsPage({
   return (
     <Page
       title={title}
+      about={about}
       description={state}
       back={back ?? (isPhone ? { to: "/settings", label: "Settings" } : undefined)}
       actions={actions}

@@ -31,7 +31,7 @@ export interface Preset {
 
 export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
   {
-    title: "Answer questions, and say how sure they are",
+    title: "Questions, with sureness",
     about:
       "Decision models weigh the answers to yes or no, choice and rating questions. Fast and cheap, and the only ones that may finish items by themselves once you have measured them.",
     presets: [
@@ -105,7 +105,7 @@ export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
     ],
   },
   {
-    title: "Answer any question, and mark words or boxes",
+    title: "Any question, words and boxes",
     about:
       "Language and vision models with the OpenAI chat API. They also write text and numbers, and mark words in texts and boxes in pictures. Slower and dearer.",
     presets: [
@@ -169,7 +169,7 @@ export const GROUPS: { title: string; about: string; presets: Preset[] }[] = [
     ],
   },
   {
-    title: "Outline and find objects, write down speech, read text",
+    title: "Objects, speech and text",
     about: "Models for pictures, video, audio and documents, on a server of yours.",
     presets: [
       {

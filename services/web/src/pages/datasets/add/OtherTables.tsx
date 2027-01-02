@@ -21,8 +21,7 @@ export function OtherTables({
     <>
       {about.length > 0 && (
         <p>
-          What {listed(about.map(nameOf))} {about.length === 1 ? "says" : "say"} about these files
-          comes in with them.
+          With what {listed(about.map(nameOf))} {about.length === 1 ? "says" : "say"} about them
         </p>
       )}
       {tables.slice(0, MOST).map((table) => {
@@ -30,9 +29,7 @@ export function OtherTables({
         const isArchive = /\.zip$/i.test(name);
         return (
           <p key={table.path}>
-            {isArchive
-              ? `${name} is an archive. What is in it can be items of its own.`
-              : `${name} is a table. Its rows can be items of their own.`}{" "}
+            {isArchive ? `${name} can be items of its own.` : `The rows of ${name} can be items.`}{" "}
             <TextButton aria-label={`Open ${name}`} onClick={() => onOpen(table)}>
               Open {isArchive ? "the archive" : "the table"}
             </TextButton>

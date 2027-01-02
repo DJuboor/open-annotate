@@ -67,7 +67,7 @@ export function LabelArea({ map, onBack }: { map: MapState; onBack: () => void }
               className="w-full"
               onClick={() => setChecking({ answers, name })}
             >
-              Check the border of the area first
+              Check the border first
             </Button>
           )}
         />
@@ -164,10 +164,10 @@ function Border({
       <div className="px-4 pb-4">
         <p className="text-pretty text-ink-2 text-small">
           {asked.length
-            ? "These are from the border. Tap those that are something else."
+            ? "From the border. Tap what is something else."
             : busy
-              ? "Finding the ones that are hardest to tell."
-              : "There is nothing left to ask about this area."}
+              ? "Finding the hardest"
+              : "Nothing left to check"}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-1.5" aria-busy={busy}>
           {busy && !asked.length
@@ -245,17 +245,17 @@ function Border({
           </p>
           <p className="num mt-0.5 text-pretty text-caption text-ink-2">
             {estimate
-              ? `Of ${count(estimate.checked)} drawn at random, ${count(estimate.right)} fit. So between ${percent(estimate.low)} and ${percent(estimate.high)} of the area are right.`
-              : "After a few more you see how much of the area is right."}
+              ? `${percent(estimate.low)} to ${percent(estimate.high)} right, from ${count(estimate.right)} of ${count(estimate.checked)} at random`
+              : "A few more for an estimate"}
           </p>
           {hasMarks && (
             <p className="mt-2 text-pretty text-caption text-ink-2">
-              People still mark the objects in them, so the answers are filled in for them to check.
+              Filled in for people to check, who still mark the objects
             </p>
           )}
           {!hasMarks && (
             <Checkbox className="mt-3" checked={!finish} onChange={(on) => setFinish(!on)}>
-              Have people confirm each one
+              People confirm each
             </Checkbox>
           )}
           {effect && (

@@ -157,11 +157,8 @@ export function Settle({
     >
       <div className="max-sm:flex max-sm:min-h-full max-sm:flex-col">
         {error && !tasks ? (
-          <Empty
-            title="This group is not there any more"
-            action={<Button onClick={onClose}>Close</Button>}
-          >
-            The labels have changed, and the groups with them.
+          <Empty title="This group is gone" action={<Button onClick={onClose}>Close</Button>}>
+            The labels have changed since.
           </Empty>
         ) : !tasks ? (
           <Waiting>

@@ -84,7 +84,7 @@ function Questions({ made, onMade }: { made?: Connection; onMade: (made: Connect
       <StepPage
         {...page}
         question="Where are your files?"
-        about="They stay there. OpenAnnotate only reads them."
+        about="OpenAnnotate only reads them."
         buttons={
           <Button size="lg" variant="primary" onClick={() => setAt(1)}>
             Continue
@@ -133,8 +133,8 @@ function Questions({ made, onMade }: { made?: Connection; onMade: (made: Connect
     return (
       <StepPage
         {...page}
-        question="Let OpenAnnotate in"
-        about="It needs to list and read files, and nothing else."
+        question="Access"
+        about="OpenAnnotate needs to list and read files, and nothing else."
         buttons={
           <Button size="lg" variant="primary" loading={form.isPending} onClick={connect}>
             Connect and check
@@ -156,10 +156,10 @@ function Questions({ made, onMade }: { made?: Connection; onMade: (made: Connect
       question={isFetching ? "Trying it" : works ? "It works" : "It does not work yet"}
       description={
         works
-          ? `${made?.name} can be chosen as the source of a dataset now.`
+          ? `${made?.name} can be the source of a dataset now.`
           : isFetching
             ? undefined
-            : "The connection is stored. Put right what is wrong below, or change what you entered."
+            : "The connection is stored. Correct it below."
       }
       buttons={
         works ? (

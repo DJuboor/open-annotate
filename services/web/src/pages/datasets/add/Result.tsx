@@ -114,9 +114,7 @@ export function ImportResult({
     return (
       <div className="max-w-2xl rounded-md bg-pressed/60 p-5">
         <JobProgress job={job} />
-        <p className="mt-2 text-ink-3 text-small">
-          This goes on when you leave the page. The ring in the sidebar shows how far it is.
-        </p>
+        <p className="mt-2 text-ink-3 text-small">Goes on when you leave the page</p>
       </div>
     );
   }
@@ -135,12 +133,11 @@ export function ImportResult({
       }
     >
       <ul className="num space-y-1 text-body text-ink-2">
-        {updated > 0 && !isAbout && <li>{itemsOf(updated)} here already, now up to date</li>}
+        {updated > 0 && !isAbout && <li>{itemsOf(updated)} updated</li>}
         {repeated > 0 && <li>{repeatsOf(repeated, unit.toLowerCase())}</li>}
         {sum(skipped) > 0 && (
           <li>
-            {plural(sum(skipped), "file")} left out, because this kind cannot be labeled:{" "}
-            {namesOf(skipped)}
+            {plural(sum(skipped), "file")} left out, not a kind to label: {namesOf(skipped)}
           </li>
         )}
         {failed > 0 && <li className="text-bad">{itemsOf(failed)} failed</li>}

@@ -98,7 +98,7 @@ export function useMemberActions() {
     const keys = data?.filter((k) => ids.has(k.created_by?.id ?? "") && !isPersonal(k));
     const names = listed(keys?.map((k) => k.name) ?? []);
     const about = !keys
-      ? ` API keys that ${who} made for programs go on working, until somebody who manages keys revokes them.`
+      ? ` API keys that ${who} made for programs go on working.`
       : keys.length
         ? keys.length === 1
           ? ` The key ${names} is for a program and would go on working.`
@@ -255,7 +255,7 @@ export function useMemberActions() {
     async turnOffTwoStep(m: Member) {
       const yes = await confirm({
         title: `Turn off two-step sign-in of ${m.user.name}?`,
-        body: "Do this when they lost their phone and their recovery codes. Their password alone signs them in then, so make sure that it is really them who asks. They can set it up again in their account.",
+        body: "Their password alone signs them in then, so make sure that it is really them who asks.",
         action: "Turn off",
         danger: true,
       });
@@ -272,7 +272,7 @@ export function useMemberActions() {
     async removeAll(members: Member[]): Promise<boolean> {
       const how = await mayRemove(members, "they", {
         title: `Remove ${plural(members.length, "person", "people")}?`,
-        body: "Their open tasks go back to the queue for others. Everything they labeled stays. Access ends at once, also for their personal API keys. To come back, they need a new invitation, or single sign-on that still lets them in.",
+        body: "Their open tasks go back to the queue. Everything they labeled stays. Access ends at once, also for their personal API keys, and coming back takes a new invitation or single sign-on.",
         action: "Remove",
       });
       if (!how) return false;

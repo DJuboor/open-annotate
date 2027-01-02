@@ -36,8 +36,7 @@ export function FromBucket({ dataset }: WayProps) {
   return (
     <div>
       <Intro title="A connected bucket">
-        Items point to the files in the bucket. Nothing is copied, and nothing there is ever
-        changed.
+        Items point to the files in the bucket. Nothing is copied or changed there.
       </Intro>
       {dataset.storage_connection_id ? (
         <Browse
@@ -79,7 +78,7 @@ function Connect({ dataset }: { dataset: Dataset }) {
         }
       >
         {canConnect
-          ? "Connect Amazon S3, Google Cloud Storage, Azure or any S3-compatible store in Settings, then come back."
+          ? "Connect one in Settings, then come back."
           : "Ask an administrator to connect one in Settings."}
       </Empty>
     );
@@ -183,8 +182,8 @@ function Browse({ dataset, storageId }: { dataset: Dataset; storageId: string })
               )}
               {listing.truncated && (
                 <p className="px-2 py-1.5 text-ink-3">
-                  The first {count(listing.files.length + listing.folders.length)} entries. All of
-                  them are imported.
+                  The first {count(listing.files.length + listing.folders.length)} shown, all
+                  imported
                 </p>
               )}
             </>
@@ -199,7 +198,7 @@ function Browse({ dataset, storageId }: { dataset: Dataset; storageId: string })
         }}
       >
         <Field
-          label="Only files that match"
+          label="Only files like"
           hint="*.jpg takes files in every folder. day/*/*.jpg takes those two folders down."
           className="flex-1"
         >
@@ -220,7 +219,7 @@ function Browse({ dataset, storageId }: { dataset: Dataset; storageId: string })
           <p className="font-[620] text-heading">
             {found.count
               ? `${found.more ? "More than " : ""}${kindsIn(found.kinds)} in ${parts.at(-1) ?? "the bucket"} and the folders below`
-              : "No file here can be labeled"}
+              : "Nothing here can be labeled"}
           </p>
           {left > 0 && (
             <p className="mt-0.5 mb-4 text-ink-2">
@@ -229,8 +228,8 @@ function Browse({ dataset, storageId }: { dataset: Dataset; storageId: string })
           )}
           {!!(found.kinds.volume || found.kinds.series) && (
             <p className="mb-4 max-w-[70ch] text-ink-2">
-              DICOM and EDF files in the bucket keep what they say about patients. Nobody sees it
-              here, and it is left out of exports.
+              DICOM and EDF files in the bucket keep the data of patients. It is not shown here, and
+              left out of exports.
             </p>
           )}
           <Problems errors={found.errors} failed={found.failed} notes={found.notes} />

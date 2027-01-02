@@ -91,9 +91,7 @@ export function Regions({
     <>
       <Photos items={items} points={some} onOpen={map.setOpen} className="mt-1 grid-cols-4" />
       {group.id === ODD && (
-        <p className="mt-2 text-caption text-ink-2">
-          Empty, broken or wrong files are often among these.
-        </p>
+        <p className="mt-2 text-caption text-ink-2">Often empty, broken or wrong files</p>
       )}
       <Button className="mt-2.5 w-full" onClick={() => bits && setArea(bits)}>
         Choose {these(group.size)}

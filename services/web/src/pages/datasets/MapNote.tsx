@@ -39,10 +39,10 @@ export function MapNote({ status }: { status: DatasetMapStatus }) {
         {job?.error
           ? `The ${which} could not be made: ${job.error}`
           : map
-            ? `${count(missing)} more could be on the ${which}. That takes ${long}.`
+            ? `${count(missing)} not on the ${which} yet, ${long}`
             : which === "map"
-              ? `A map puts similar items next to each other and finds what you describe. That takes ${long}.`
-              : `There is no ${which} yet. Making it takes ${long}.`}
+              ? `No map yet. It takes ${long}.`
+              : `No ${which} yet. It takes ${long}.`}
       </p>
       {canWrite && (
         <Button

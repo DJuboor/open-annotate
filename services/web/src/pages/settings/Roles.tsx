@@ -8,6 +8,7 @@ import {
   Button,
   ButtonLink,
   confirm,
+  Info,
   LoadError,
   Person,
   Segmented,
@@ -35,10 +36,8 @@ export default function Roles() {
   return (
     <SettingsPage
       title="Roles"
-      state={
-        data &&
-        `${own ? `${plural(own, "role")} of your own beside the seven built-in ones.` : "The seven built-in roles."} A role counts everywhere, and in a single project somebody can have another.`
-      }
+      about="A role counts everywhere, and in a single project somebody can have another."
+      state={data && `7 built in${own ? `, ${own} of your own` : ""}`}
       actions={
         <>
           <Segmented
@@ -142,7 +141,7 @@ function OneRole({
   async function askToDelete() {
     const yes = await confirm({
       title: `Delete the role ${role.name}?`,
-      body: "This works only while nobody has it, no invitation offers it and no project uses it.",
+      body: "It works only while no invitation offers it and no project uses it.",
       action: "Delete role",
       danger: true,
     });
@@ -157,7 +156,7 @@ function OneRole({
   }));
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()} title={role.name}>
-      <p className="text-pretty text-ink-2 text-reading">{aboutRole(role)}.</p>
+      <p className="text-pretty text-ink-2 text-reading">{aboutRole(role)}</p>
       <div className="mt-5 flex flex-wrap gap-2">
         {!role.built_in && (
           <Button icon={Pencil} variant="primary" disabled={!mayChange} onClick={onEdit}>
@@ -186,9 +185,7 @@ function OneRole({
                         )}
                         <span className={may ? undefined : "text-ink-2"}>
                           {right.name}
-                          {may && right.hint && (
-                            <span className="block text-ink-3 text-small">{right.hint}</span>
-                          )}
+                          {may && <Info className="ml-1.5">{right.hint}</Info>}
                         </span>
                       </li>
                     ))}
@@ -199,7 +196,7 @@ function OneRole({
           ),
       )}
       <section className="mt-9">
-        <h3 className="font-[620] text-heading">{holdersOf(role) || "Nobody has it yet"}</h3>
+        <h3 className="font-[620] text-heading">{holdersOf(role) || "Nobody has it"}</h3>
         <ul className="mt-3 space-y-2.5">
           {people.slice(0, 8).map((user) => (
             <li key={user.id} className="flex">
@@ -229,8 +226,8 @@ function OneRole({
           {holdersOf(role) && (
             <p className="mt-2 text-ink-3 text-small">
               {[
-                role.member_count > 0 && "Give the people who have it another role first.",
-                role.key_count > 0 && "Revoke the API keys that have it first.",
+                role.member_count > 0 && "Give these people another role first.",
+                role.key_count > 0 && "Revoke the API keys with it first.",
               ]
                 .filter(Boolean)
                 .join(" ")}

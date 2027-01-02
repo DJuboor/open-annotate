@@ -513,8 +513,7 @@ export function useMapState(
   ]);
 }
 
-const MADE_AGAIN =
-  "The map was made again, so what was chosen on the old one is not known any more. Here is everything.";
+const MADE_AGAIN = "The map was made again. What was chosen on the old one is gone.";
 
 /** What is chosen on a map: what somebody chose here, or before that what the address says. */
 function useArea(made: Made | null, shown: Bits | null, map: RefObject<MapHandle | null>) {

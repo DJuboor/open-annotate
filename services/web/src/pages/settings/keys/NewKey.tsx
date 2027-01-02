@@ -141,7 +141,7 @@ function NewSecret({ apiKey, onClose }: { apiKey: Key; onClose: () => void }) {
       stays={!copied}
       onOpenChange={(open) => !open && onClose()}
       title="Copy the key now"
-      description={`${apiKey.name} is ready. Its key is shown only this once: keep it where you keep passwords.`}
+      description={"It is shown only this once."}
       footer={
         <Button variant="primary" onClick={onClose}>
           Done

@@ -1,7 +1,6 @@
 import { Plus, Webhook as WebhookIcon } from "lucide-react";
 import { useState } from "react";
 import { api, type Schemas } from "@/api/client";
-import { plural } from "@/lib/format";
 import { useOrg } from "@/shell/me";
 import { Ago, Badge, Button, Empty, LoadError, Skeleton, Waiting } from "@/ui";
 import { Row, Rows, SettingsPage } from "./parts";
@@ -36,12 +35,7 @@ export default function Webhooks() {
   return (
     <SettingsPage
       title="Webhooks"
-      state={
-        !!data?.length &&
-        (on
-          ? `${plural(on, "address hears", "addresses hear")} about it when something happens here.`
-          : "All of them are off, so nothing is sent.")
-      }
+      state={!!data?.length && (on ? `${on} on` : "All off")}
       actions={!!data?.length && add}
     >
       {error && !data ? (
@@ -84,8 +78,7 @@ export default function Webhooks() {
         </Rows>
       ) : (
         <Empty icon={WebhookIcon} title="No webhooks yet" action={add}>
-          A webhook sends a signed message to an address of yours as soon as something happens, for
-          example to start training when an export is ready.
+          A webhook tells an address of yours when something happens.
         </Empty>
       )}
       {adding && <NewWebhook onClose={() => setAdding(false)} />}

@@ -43,7 +43,7 @@ export default function Reports() {
         <Work />
       ) : (
         <Empty icon={Lock} title="Your role does not open this page">
-          It shows the work and the hours of everybody. An owner can give you access.
+          Ask an owner for access.
         </Empty>
       )}
     </Page>
@@ -104,8 +104,8 @@ function Work() {
           >
             {(
               [
-                ["people", "A row for each person"],
-                ["days", "A row for each person, day and project"],
+                ["people", "By person"],
+                ["days", "By person, day and project"],
               ] as const
             ).map(([rows, label]) => (
               <DownloadLink
@@ -151,8 +151,7 @@ function Work() {
             )
           }
         >
-          Hours and tasks are counted when people label or review. Labels that came with an import
-          are nobody's work.
+          Imported labels do not count.
         </Empty>
       </>
     );
@@ -179,16 +178,6 @@ function Work() {
       </Answer>
       {!person && <People data={data} canGroup={!team && data.teams.length > 0} />}
       <Projects data={data} period={period} person={person} />
-      <p className="mt-6 max-w-[80ch] text-caption text-ink-3">
-        Hours are the time somebody was active in a task, without breaks. Work that was sent back
-        and done again counts again. Work that somebody takes back is subtracted on the day they
-        take it back, so earlier days stay as they were reported. A day is the one that it was where
-        they sat. Done and agreement are about the whole project as it is now. Time per task is the
-        time somebody labeled, divided by their tasks. Beside it stands how that compares with
-        everybody on as many tasks of the same projects, when it is clearly more or less.
-        {data.teams.length > 0 &&
-          " Hours stay with the team somebody was in when they worked. What they did in none counts for the team they are in now."}
-      </p>
     </>
   );
 }
@@ -218,11 +207,11 @@ function Summary({ data, period }: { data: Report; period: Period }) {
     <>
       <p>
         of work by {plural(data.people.length, "person", "people")} on{" "}
-        {plural(data.projects.length, "project")}.
+        {plural(data.projects.length, "project")}
       </p>
       <p className="mt-1 text-body text-ink-2">
         {periodInWords(period)}
-        {did.length > 0 && `: ${did.map(([n, what]) => `${count(n)} tasks ${what}`).join(", ")}`}.
+        {did.length > 0 && `: ${did.map(([n, what]) => `${count(n)} tasks ${what}`).join(", ")}`}
       </p>
     </>
   );
@@ -247,21 +236,34 @@ function workColumns<T extends ProjectWork | PersonWork | TeamWork>(
   const number = (
     id: string,
     header: string,
+    about: string | undefined,
     cell: (w: T) => ReactNode,
     phone?: Column<T>["phone"],
   ): Column<T> => ({
     phone,
     id,
     header,
-    width: "minmax(5rem,0.6fr)",
+    about,
+    width: about ? "minmax(6.5rem,0.6fr)" : "minmax(5rem,0.6fr)",
     align: "right",
     sortable: true,
     cell,
   });
   return [
-    number("hours", "Time", (w) => (w.active_ms ? workTime(w.active_ms) : amount(0)), "aside"),
-    number("labeled", "Labeled", (w) => amount(w.submitted)),
-    number("reviewed", "Reviewed", (w) => amount(w.reviewed)),
+    number(
+      "hours",
+      "Time",
+      "When somebody was active in a task, without breaks. A day is the one that it was where they sat.",
+      (w) => (w.active_ms ? workTime(w.active_ms) : amount(0)),
+      "aside",
+    ),
+    number(
+      "labeled",
+      "Labeled",
+      "Work that was sent back and done again counts again. What somebody takes back is subtracted on that day, so earlier days stay as they were reported.",
+      (w) => amount(w.submitted),
+    ),
+    number("reviewed", "Reviewed", undefined, (w) => amount(w.reviewed)),
     {
       id: "activity",
       header: "Each day",
@@ -353,6 +355,7 @@ function Projects({
             {
               id: "done",
               header: "Done",
+              about: "Done and agreement are those of the whole project as it is now.",
               width: "minmax(4rem,0.5fr)",
               align: "right",
               sortable: true,
@@ -426,6 +429,7 @@ function People({ data, canGroup }: { data: Report; canGroup: boolean }) {
           days={days}
           label="Teams"
           header="Team"
+          about="Hours stay with the team somebody was in when they worked. What they did in none counts for the team they are in now."
           nameOf={(t) => t.team ?? ""}
           cell={(t) => (
             <span className="min-w-0">
@@ -458,6 +462,7 @@ function PeopleTable<T extends PersonWork | TeamWork>({
   days,
   label,
   header,
+  about,
   nameOf,
   cell,
   onOpen,
@@ -466,6 +471,7 @@ function PeopleTable<T extends PersonWork | TeamWork>({
   days: string[];
   label: string;
   header: string;
+  about?: string;
   nameOf: (row: T) => string;
   cell: (row: T) => ReactNode;
   onOpen: (row: T) => void;
@@ -503,6 +509,7 @@ function PeopleTable<T extends PersonWork | TeamWork>({
             {
               id: "name",
               header,
+              about,
               width: "minmax(12rem,2fr)",
               sortable: true,
               cell,
@@ -513,7 +520,9 @@ function PeopleTable<T extends PersonWork | TeamWork>({
             {
               id: "each",
               header: "Time per task",
-              width: "minmax(7rem,0.7fr)",
+              about:
+                "The time somebody labeled, divided by their tasks. Below it, how that compares with everybody on as many tasks of the same projects, when it is clearly more or less.",
+              width: "minmax(8.5rem,0.7fr)",
               align: "right",
               sortable: true,
               cell: (p) =>

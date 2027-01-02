@@ -23,28 +23,28 @@ function about(p: Part): { title: string; note: string; to?: string } {
     case "exports":
       return {
         title: `Exports of ${p.name}`,
-        note: `${plural(p.files, "file")}. They stay until somebody deletes them`,
+        note: plural(p.files, "file"),
         to: `/projects/${p.id}/export`,
       };
     case "uploads":
       return {
-        title: "Files for imports and samples",
-        note: "What nothing uses is deleted after two days",
+        title: "Imports and samples",
+        note: "Deleted after two days without use",
       };
     case "other":
       return {
-        title: "Everything else",
-        note: "Pictures in instructions, projects that you cannot open, and what is being deleted",
+        title: "Other",
+        note: "Pictures in instructions, projects you cannot open, and what is being deleted",
       };
     case "models":
       return {
-        title: "Models that come with OpenAnnotate",
-        note: "They would be downloaded again",
+        title: "Included models",
+        note: "",
       };
     case "database":
       return {
         title: "Database",
-        note: "Labels, history and the maps of datasets, of all organizations on this server",
+        note: "Labels, history and maps, of all organizations on this server",
       };
   }
 }
@@ -64,7 +64,7 @@ export function Room() {
   const shown = all ? data.parts : data.parts.slice(0, SHOWN);
   return (
     <Section
-      title="What takes room"
+      title="Used space"
       about="Files in your buckets do not count."
       note={
         data.computed_at &&
@@ -83,7 +83,7 @@ export function Room() {
         )
       ) : (
         <>
-          <Rows label="What takes room">
+          <Rows label="Used space">
             {shown.map((p) => (
               <Row
                 key={`${p.kind} ${p.id}`}
@@ -100,13 +100,10 @@ export function Room() {
           <div className="mt-4 space-y-1 text-ink-3 text-small">
             {data.trained_models > 0 && (
               <p>
-                {plural(data.trained_models, "trained model")}{" "}
-                {data.trained_models === 1 ? "is" : "are"} kept on the model server and can be
-                deleted under{" "}
+                {plural(data.trained_models, "trained model")} on the model server, to delete under{" "}
                 <Link to="/settings/models" className="text-accent-ink underline">
                   Models
                 </Link>
-                .
               </p>
             )}
             <Counted of={data} />

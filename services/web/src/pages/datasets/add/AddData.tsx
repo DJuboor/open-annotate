@@ -10,7 +10,7 @@ import {
   Table2,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { FileDrop, type FoundFile, TextButton } from "@/ui";
+import { FileDrop, type FoundFile, Info, TextButton } from "@/ui";
 import type { Dataset } from "../words";
 import { FromAddresses } from "./FromAddresses";
 import { FromBucket } from "./FromBucket";
@@ -23,7 +23,7 @@ const OTHERS: { id: string; name: string; about: string; icon: LucideIcon }[] = 
   {
     id: "bucket",
     name: "Storage bucket",
-    about: "S3, Google Cloud, Azure. Files stay there",
+    about: "S3, Google Cloud, Azure",
     icon: Database,
   },
   {
@@ -32,7 +32,7 @@ const OTHERS: { id: string; name: string; about: string; icon: LucideIcon }[] = 
     about: "Excel, CSV, JSON lines, Parquet or ZIP",
     icon: Table2,
   },
-  { id: "addresses", name: "Web addresses", about: "One link to a file on each line", icon: Link2 },
+  { id: "addresses", name: "Web addresses", about: "One link per line", icon: Link2 },
   { id: "hub", name: "Hugging Face Hub", about: "Rows of a public dataset", icon: Rows3 },
   {
     id: "traces",
@@ -80,7 +80,7 @@ function OtherWay({ dataset, way, onWay }: WayProps & { way: string }) {
         className="mb-4 inline-flex items-center gap-1.5 text-body pointer-coarse:min-h-11"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        Other ways to add data
+        Add data
       </TextButton>
       {way === "table" && <FromTable {...props} kind="table" />}
       {way === "traces" && <FromTable {...props} kind="traces" />}
@@ -92,20 +92,19 @@ function OtherWay({ dataset, way, onWay }: WayProps & { way: string }) {
   );
 }
 
-/** The heading of a way, and what it is for. */
+/** The heading of a way, and what to know about it for who asks. */
 export function Intro({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="mb-6">
-      <h2 className="font-[620] text-heading">{title}</h2>
-      <p className="mt-1 max-w-[62ch] text-pretty text-body text-ink-2">{children}</p>
-    </div>
+    <h2 className="mb-6 font-[620] text-heading">
+      {title} <Info>{children}</Info>
+    </h2>
   );
 }
 
 function Others({ onWay }: { onWay: (way: string) => void }) {
   return (
     <>
-      <h2 className="mt-12 mb-3 font-[620] text-heading">Or bring them from somewhere else</h2>
+      <h2 className="mt-12 mb-3 font-[620] text-heading">Other sources</h2>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {OTHERS.map(({ id, name, about, icon: Icon }) => (
           <li key={id}>

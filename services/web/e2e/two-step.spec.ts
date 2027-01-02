@@ -48,7 +48,7 @@ test("everybody sets up two-step sign-in once the organization asks for it", asy
   // Lena loses her phone and her recovery codes. Mira lets her begin again.
   await mira.page.goto("/members");
   await mira.page.getByRole("main").getByText("Lena").first().click();
-  await mira.page.getByRole("button", { name: "Turn off two-step sign-in…" }).click();
+  await mira.page.getByRole("button", { name: "Turn off two-step…" }).click();
   await mira.page.getByRole("button", { name: "Turn off", exact: true }).click();
   await expect(mira.page.getByText("Lena signs in with a password only now")).toBeVisible();
   await lena.page.goto("/projects");

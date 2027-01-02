@@ -9,6 +9,7 @@ import {
   Checkbox,
   Field,
   type FoundFile,
+  Info,
   type ItemLook,
   LoadError,
   MODALITIES,
@@ -80,10 +81,12 @@ export function FromFiles({ dataset, onWay }: WayProps) {
           <h2 className="font-[640] text-title max-sm:text-heading pointer-coarse:hidden">
             Drop files or folders here
           </h2>
-          <p className="mt-2 max-w-[48ch] text-pretty text-body text-ink-2">
-            Images, videos, recordings, measurements over time, texts, Word files, mails, web pages,
-            tables, PDFs, point clouds and scans in DICOM or NIfTI. Folders stay part of the names,
-            so that items can be found by them.
+          <p className="mt-2 text-body text-ink-2">
+            Images, video, sound, texts, tables and scans{" "}
+            <Info>
+              Also measurements over time, Word files, mails, web pages, PDFs and point clouds.
+              Folders stay part of the names.
+            </Info>
           </p>
           <FileButtons
             primary={!uploads.length}
@@ -191,23 +194,23 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
     measured.length > 0 && (
       <>
         {measured.length === 1
-          ? `${measured[0]!.path} is one recording with a row for each moment.`
-          : `Each of the ${count(measured.length)} tables is one recording with a row for each moment.`}{" "}
+          ? `${measured[0]!.path} is one recording.`
+          : `Each of the ${count(measured.length)} tables is one recording.`}{" "}
         <TextButton
           onClick={async () => {
             drop(dataset.id, [await asOne(measured)], "rows");
             onWay("table");
           }}
         >
-          Import rows as items instead
+          One item per row
         </TextButton>
       </>
     ),
     !!kinds.volume &&
-      "Every series becomes one item. Names of patients, their numbers, dates and hospitals are taken out before anything is stored.",
+      "Every series becomes one item. Names of patients, numbers, dates and hospitals are taken out first.",
     hasEdf && <PatientNote dataset={dataset} />,
     by.changed.length > 0 &&
-      `${plural(by.changed.length, "file has", "files have")} the name of an item but another size, and will replace it. Labels stay.`,
+      `${plural(by.changed.length, "file replaces", "files replace")} an item of the same name. Labels stay.`,
     data.labels.length > 0 && (
       <>
         {withLabels(data.labels)}.{" "}
@@ -218,7 +221,7 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
               moveIn(dropped);
             }}
           >
-            Make a project with these files and their labels
+            New project with them
           </TextButton>
         )}
       </>
@@ -242,7 +245,7 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
           sent.length
             ? foundIn(kinds) || plural(number, "file")
             : by.same.length
-              ? "All of these files are here already"
+              ? "All here already"
               : "Nothing here can be labeled"
         }
         note={

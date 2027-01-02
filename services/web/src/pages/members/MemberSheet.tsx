@@ -138,14 +138,10 @@ export function MemberSheet({
       {(isMe || actions.canChange(member)) && (
         <div className="mt-10 flex flex-wrap gap-2">
           {actions.canGetPassword(member) && (
-            <Button onClick={() => actions.makePasswordLink(member)}>
-              Copy a link for a new password
-            </Button>
+            <Button onClick={() => actions.makePasswordLink(member)}>New password…</Button>
           )}
           {member.mfa_enabled && !isMe && (
-            <Button onClick={() => actions.turnOffTwoStep(member)}>
-              Turn off two-step sign-in…
-            </Button>
+            <Button onClick={() => actions.turnOffTwoStep(member)}>Turn off two-step…</Button>
           )}
           <Button className="text-bad" onClick={() => actions.remove(member)}>
             {isMe ? `Leave ${org.name}` : `Remove from ${org.name}`}
@@ -213,11 +209,7 @@ function Lately({ detail }: { detail: Detail }) {
   const reviewed = detail.days.reduce((all, d) => all + d.reviewed, 0);
   const open = detail.open_tasks > 0 && `${plural(detail.open_tasks, "task")} open now`;
   if (!labeled && !reviewed) {
-    return (
-      <p className="mt-8 text-body text-ink-2">
-        Nothing labeled or reviewed in the last four weeks. {open && `${open}.`}
-      </p>
-    );
+    return <p className="mt-8 text-body text-ink-2">No work in four weeks{open && `, ${open}`}</p>;
   }
   return (
     <>

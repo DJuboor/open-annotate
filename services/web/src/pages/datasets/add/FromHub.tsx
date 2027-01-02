@@ -57,8 +57,8 @@ export function FromHub({ dataset }: WayProps) {
   return (
     <div>
       <Intro title="Hugging Face Hub">
-        Copies rows of a public dataset. Pictures and sound are copied as well. A dataset of LeRobot
-        comes in as episodes, whose videos stay on the Hub.
+        Copies rows of a public dataset, with pictures and sound. The videos of LeRobot episodes
+        stay on the Hub.
       </Intro>
       <form
         className="flex max-w-xl items-end gap-2"
@@ -69,7 +69,7 @@ export function FromHub({ dataset }: WayProps) {
           setAsked({ repo: repoIn(typed), config: "default", split: "train" });
         }}
       >
-        <Field label="Name or address of the dataset" className="flex-1">
+        <Field label="Name or address" className="flex-1">
           <Input
             value={typed}
             onChange={(e) => setTyped(e.target.value)}

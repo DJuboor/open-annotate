@@ -75,7 +75,7 @@ test("a table about items that are here says so, and can be taken for items of i
   screen.getByRole("button", { name: "Add this to 2 items" });
   expect(screen.getByLabelText("What note becomes").textContent).toBe("Nothing");
   expect(screen.queryByText("Which column should people label?")).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Each row describes/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Rows describe/ }));
   await waitFor(() => expect(asked.at(-1)).toMatchObject({ rows_are: "items", columns: {} }));
 });
 

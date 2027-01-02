@@ -80,7 +80,7 @@ it("leaves out who is invited already, and keeps the new links in view", async (
   await screen.findByText("Their links would open on this computer only");
   const list = "ada@example.com, Bob@example.com, old@example.com";
   fireEvent.change(screen.getByLabelText("Email addresses"), { target: { value: list } });
-  await screen.findByText(/^Invited already, so left out: bob@example\.com\. New links/);
+  await screen.findByText(/^Invited already: bob@example\.com/);
   fireEvent.click(screen.getByRole("button", { name: "Invite 2 people" }));
   await screen.findByText("Send these links yourself");
   expect(sent?.emails).toEqual(["ada@example.com", "old@example.com"]);

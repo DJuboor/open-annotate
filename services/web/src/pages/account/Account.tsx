@@ -74,7 +74,7 @@ export default function Account() {
       {hasKeyboard && (
         <Section title="Keyboard">
           <Panel>
-            <Setting title="Shortcuts" about="On any page, ? shows the shortcuts that work there.">
+            <Setting title="Shortcuts" about="On any page, ? shows them.">
               <Button onClick={showShortcuts}>Show shortcuts</Button>
             </Setting>
           </Panel>
@@ -125,7 +125,7 @@ function Organizations() {
                 ? "Needs two-step sign-in"
                 : org.sign_in_url
                   ? "Needs single sign-on"
-                  : "Its single sign-on is broken. Ask an owner."
+                  : "Its single sign-on is broken, ask an owner"
             }
           >
             {org.sign_in_url && (

@@ -15,7 +15,7 @@ export function FromCode({ dataset }: WayProps) {
         <Step n={1} title="Install the package">
           <Code>pip install openannotate-sdk</Code>
         </Step>
-        <Step n={2} title="Say where this installation is and who you are">
+        <Step n={2} title="Set address and key">
           <Code>{`export OPENANNOTATE_URL=${window.location.origin}\nexport OPENANNOTATE_API_KEY=your-key`}</Code>
           <p className="mt-2 text-ink-2 text-small">
             {canMakeKeys ? (

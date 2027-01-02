@@ -41,7 +41,7 @@ export default function ApiKeys() {
   async function askToRevoke(key: Key) {
     const yes = await confirm({
       title: `Revoke ${key.name}?`,
-      body: `Programs that use this key stop working at once.${key.last_used_at ? "" : " Nothing has used it yet."} It cannot be brought back; you would create a new one.`,
+      body: `Programs that use this key stop working at once.${key.last_used_at ? "" : " Nothing has used it yet."} It cannot be brought back.`,
       action: "Revoke key",
       danger: true,
     });
@@ -58,12 +58,8 @@ export default function ApiKeys() {
   return (
     <SettingsPage
       title="API keys"
-      state={
-        count > 0 &&
-        (working.length
-          ? `${plural(working.length, "program")} can work here without a person. A key keeps working when whoever made it leaves, unless it is revoked with them.${working.some(isPersonal) ? " Personal keys end with the person." : ""}`
-          : "All of them have expired, so no program can work here without a person.")
-      }
+      about={`A key keeps working when whoever made it leaves, unless it is revoked with them.${working.some(isPersonal) ? " Personal keys end with the person." : ""}`}
+      state={count > 0 && (working.length ? `${working.length} in use` : "All expired")}
       actions={count > 0 && add}
     >
       {error && !data ? (
@@ -78,8 +74,7 @@ export default function ApiKeys() {
           rowHeight={60}
           empty={
             <Empty icon={KeyRound} title="No API keys yet" action={add}>
-              A program needs one to import data, start projects or fetch labels. It gets a role of
-              its own, as a person does.
+              Programs need one to import data or fetch labels.
             </Empty>
           }
           columns={[

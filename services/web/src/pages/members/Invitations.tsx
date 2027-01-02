@@ -93,7 +93,7 @@ export function Invitations({ waiting }: { waiting: Invitation[] }) {
               </p>
               {i.mail_problem && (
                 <p className="mt-0.5 text-pretty text-bad text-small [overflow-wrap:anywhere]">
-                  The email did not arrive. {i.mail_problem}. You can send a new link yourself.
+                  The email did not arrive. {i.mail_problem}. Send a new link yourself.
                 </p>
               )}
             </div>

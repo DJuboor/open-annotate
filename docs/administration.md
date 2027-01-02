@@ -100,10 +100,10 @@ does that. API keys keep working.
 
 | Somebody | Do |
 |---|---|
-| forgot their password | With mail, they choose **Forgot your password?** Without it, choose **Copy a link for a new password** in the menu beside their name in **Members**, and send them the link, which works once within an hour. Two-step sign-in stays on |
+| forgot their password | With mail, they choose **Forgot your password?** Without it, choose **New password…** in the menu beside their name in **Members**, and send them the link, which works once within an hour. Two-step sign-in stays on |
 | lost their phone, but has a recovery code | They enter it in place of the six digits |
-| lost both | Open them in **Members** and choose **Turn off two-step sign-in…** They then sign in with only the password, and set it up again |
-| has a new address | They choose **Your account**, **Change address**, and open the link that goes to the new one within an hour. Without mail, run `openannotate-server change-email OLD NEW` |
+| lost both | Open them in **Members** and choose **Turn off two-step…** They then sign in with only the password, and set it up again |
+| has a new address | They choose **Your account**, **Change…**, and open the link that goes to the new one within an hour. Without mail, run `openannotate-server change-email OLD NEW` |
 
 For somebody who also belongs to another organization, or whose role allows more than yours, both can
 only be done on the server: `openannotate-server reset-link EMAIL` prints a link for a new password,
@@ -117,7 +117,7 @@ People sign in with their company account, through OpenID Connect or SAML 2.0. O
 up. Set `OA_PUBLIC_URL` to the address people really use first, because the provider is given
 addresses made from it.
 
-1. Open **Settings**, **Sign-in**, **Set up single sign-on**. Choose your provider and a protocol.
+1. Open **Settings**, **Sign-in**, **Single sign-on**. Choose your provider and a protocol.
    OpenID Connect is the simpler one.
 2. The next page lists what to enter at the provider, with the addresses to copy, and has fields for
    what the provider gives you.
@@ -211,7 +211,7 @@ read. OpenAnnotate only reads there. [Data and labels](data.md) has the rules a 
 The list shows whether each bucket works, and when that was last checked: once a day for buckets that
 datasets read from, and again when an import cannot read one.
 
-**What takes room** on the same page adds up the files that are stored here: datasets, exports and
+**Used space** on the same page adds up the files that are stored here: datasets, exports and
 the rest, the biggest first, and how much of the disk is free. Each row leads to where it can be
 deleted. An export stays until somebody deletes it on the export page of its project.
 

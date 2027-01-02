@@ -65,8 +65,8 @@ function Secret({ webhook }: { webhook: Schemas["WebhookOut"] }) {
       size="md"
       stays={!copied}
       onOpenChange={(open) => !open && done()}
-      title="Copy the signing secret now"
-      description="Every message is signed with it, so your program can tell that a message is from here. It is shown only this once."
+      title="Copy the secret now"
+      description="It signs every message, and is shown only this once."
       footer={
         <Button variant="primary" onClick={done}>
           Done
@@ -80,7 +80,7 @@ function Secret({ webhook }: { webhook: Schemas["WebhookOut"] }) {
           onCopied={() => setCopied(true)}
         />
         <div>
-          <p className="mb-1.5 text-ink-2 text-small">Check each message like this, in Python:</p>
+          <p className="mb-1.5 text-ink-2 text-small">Check a message in Python</p>
           <Code>{VERIFY}</Code>
         </div>
       </div>

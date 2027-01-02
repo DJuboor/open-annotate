@@ -70,7 +70,7 @@ as metadata.
   too. Several can stand in one cell, with commas, `;` or `|` between them. A new project
   [begins with these tags](projects.md#label-schemas) as suggested answers.
 - **No names in the first row**, as in many public datasets: the columns get numbers, and the first
-  row is an item like the others. **The first row names the columns** says it otherwise.
+  row is an item like the others. **First row has names** says it otherwise.
 - **A message in each row**, with the id of its conversation and who says it: each conversation becomes
   a chat. Exports of support tools often are like this.
 - **What a good response does**, in a column called `rubric`, `rubrics` or `criteria`: every prompt
@@ -151,7 +151,7 @@ image_id,species,weather,lux
 ```
 
 Drop it on the dataset. The page says how many items the table is about, and for how many rows there
-is none. If the rows are items of their own, turn off **Each row describes an item that is here**.
+is none. If the rows are items of their own, turn off **Rows describe items here**.
 Import a corrected table again and the new values replace the old ones; tags are only added. When
 several rows are about one item, such as a row for each box, what differs between them is left out.
 
@@ -368,7 +368,7 @@ row an item, when you ask for it. Tables with fewer than 20 rows, and Excel file
   header is emptied in the way that EDF+ defines: the name, the number and the birth date of the
   patient, the hospital, the technician and the equipment. The day of the recording becomes January
   1, 1985, and the time of day stays. The version that came is deleted. To keep the days, press
-  **Keep the day** before you add the files, or switch on **Days of EDF recordings** in the settings
+  **Keep the day** before you add the files, or switch on **Keep EDF days** in the settings
   of the dataset. From code, that is `keep_dates` of a dataset. Files in
   [your own bucket](#use-files-in-a-bucket) are never changed, but nobody sees the original here, and
   exports with **Include files** have a cleaned copy. Names of files, annotations inside a file

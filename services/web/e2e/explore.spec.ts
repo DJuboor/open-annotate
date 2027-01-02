@@ -88,7 +88,7 @@ test("photos that two people see differently are decided as a group", async ({ w
   await expect(sheet).toBeHidden();
   // They need somebody again, and carry the frame that says so.
   await expect(page.getByText(/^\d+ images need somebody to decide/)).toBeVisible();
-  const inQuestion = page.getByTitle("Somebody has to decide about this one");
+  const inQuestion = page.getByTitle("To decide");
   await expect.poll(() => inQuestion.count()).toBeGreaterThanOrEqual(8);
 });
 

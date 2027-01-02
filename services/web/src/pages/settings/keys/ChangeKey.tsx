@@ -25,7 +25,6 @@ export function ChangeKey({
       open
       onOpenChange={(open) => !open && onClose()}
       title={`What ${apiKey.name} may do`}
-      description="The key itself stays the same, so programs need no new one."
       onSubmit={() =>
         change.mutate({
           params: { path: { api_key_id: apiKey.id } },

@@ -172,7 +172,7 @@ function Disconnect({ connection }: { connection: Connection }) {
     >
       {count
         ? `${plural(count, "dataset reads", "datasets read")} files from here. Delete ${count === 1 ? "it" : "them"} first.`
-        : "No dataset reads from it. The stored credentials are deleted, and the files in the bucket stay as they are."}
+        : "The stored credentials are deleted. The files stay."}
     </Danger>
   );
 }

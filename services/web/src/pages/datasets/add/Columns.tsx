@@ -99,8 +99,8 @@ export function Columns({
       {example && !given.conversation && !isAbout && (
         <p className="text-pretty text-body text-ink-2 [overflow-wrap:anywhere]">
           {named
-            ? `The column ${named} gives the items their names, such as “${example}”.`
-            : `No column gives the items their names, so the first one is called “${example}”. If a column has better ones, let it become “${NAMES.id}”.`}
+            ? `Names from ${named}, such as “${example}”`
+            : `No column with names, so the first item is “${example}”. Choose “${NAMES.id}” for a better one.`}
         </p>
       )}
     </>

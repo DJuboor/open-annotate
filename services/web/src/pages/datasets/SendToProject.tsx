@@ -193,25 +193,18 @@ export function SendToProject({
           <>
             {(already > 0 || others > 0) && (
               <ul className="space-y-1 text-ink-2 text-small">
-                {already > 0 && (
-                  <li>{itemsOf(already)} in this project already, so they are left out.</li>
-                )}
-                {others > 0 && (
-                  <li>
-                    {itemsOf(others)} left out, because they are of another kind or could not be
-                    opened.
-                  </li>
-                )}
+                {already > 0 && <li>{itemsOf(already)} left out, in this project already</li>}
+                {others > 0 && <li>{itemsOf(others)} left out, of another kind or not readable</li>}
               </ul>
             )}
-            <Field label="Name of the batch" hint="Tasks can be filtered and assigned by batch.">
+            <Field label="Batch" hint="Tasks can be filtered and assigned by batch.">
               <Input value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
             <Checkbox
               checked={sample !== null}
               onChange={(on) => setSample(on ? String(Math.min(100, most)) : null)}
             >
-              Only some of them, chosen at random
+              Only some, at random
             </Checkbox>
             {sample !== null && (
               <Field label="How many" note={`Up to ${count(most)}`}>
@@ -230,7 +223,7 @@ export function SendToProject({
         {needsTag && usage && (
           <>
             <Field
-              label="Tag for these items"
+              label="Tag"
               note={!strangers && plural(usage.items, "item")}
               hint="They get this tag, so that the project takes exactly them."
             >
@@ -238,7 +231,7 @@ export function SendToProject({
             </Field>
             {strangers > 0 && (
               <Notice tone="warn">
-                {`${plural(strangers, "other item has", "other items have")} this tag already. The project would take ${strangers === 1 ? "it" : "them"} too, ${itemsOf(usage.items + strangers)} in all. Another name keeps them apart.`}
+                {`${plural(strangers, "other item has", "other items have")} this tag already and would come along, ${itemsOf(usage.items + strangers)} in all.`}
               </Notice>
             )}
           </>

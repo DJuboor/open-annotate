@@ -123,8 +123,8 @@ function Bucket({ dataset }: { dataset: Dataset }) {
   });
   return (
     <Setting
-      title="Connected bucket"
-      about="Items can point to files there. They are read where they are, never copied or deleted."
+      title="Bucket"
+      about="Items can point to files there, which are never copied or deleted."
     >
       {buckets?.length ? (
         <Select
@@ -172,7 +172,7 @@ function Patients({ dataset }: { dataset: Dataset }) {
   });
   return (
     <Setting
-      title="Scans of one patient"
+      title="Scans of a patient"
       about="Shows the series of one study, or the channels of nnU-Net, beside each other. New data is joined by itself."
     >
       <Button
@@ -211,12 +211,12 @@ function SearchIndex({ dataset }: { dataset: Dataset }) {
   const state = !index
     ? "…"
     : !index.model
-      ? "Needs a model that makes embeddings. Install the built-in one with openannotate-server fetch-models, or connect one in Settings."
+      ? "Needs a model. Install the built-in one with openannotate-server fetch-models, or connect one in Settings."
       : !index.possible
-        ? `${index.model} cannot look at any item here.`
+        ? `${index.model} cannot read these items`
         : left > 0
-          ? `${count(index.indexed)} of ${count(index.possible)} items are indexed with ${index.model}.`
-          : `All ${count(index.possible)} items are indexed with ${index.model}.`;
+          ? `${count(index.indexed)} of ${count(index.possible)} items, by ${index.model}`
+          : `All ${count(index.possible)} items, by ${index.model}`;
   return (
     <Setting
       title="Search by meaning"
@@ -299,11 +299,11 @@ function Delete({ dataset }: { dataset: Dataset }) {
   return (
     <Panel>
       <Setting
-        title="Delete this dataset"
+        title="Delete dataset"
         about="With its items, tasks, labels and uploaded files. Files in a bucket stay."
       >
         <Button size="sm" className="text-bad" loading={isAsking} onClick={remove}>
-          Delete dataset
+          Delete…
         </Button>
       </Setting>
     </Panel>

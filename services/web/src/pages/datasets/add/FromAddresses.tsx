@@ -114,12 +114,12 @@ export function FromAddresses({ dataset }: WayProps) {
   return (
     <div className="max-w-2xl">
       <Intro title="Web addresses">
-        Files are shown from where they are and are not copied, so each address has to stay
-        reachable for the people who label and for this server.
+        Files are not copied, so each address has to stay reachable for the people who label and for
+        this server.
       </Intro>
       <div className="space-y-4">
         <Field
-          label="Addresses, one on each line"
+          label="Addresses, one per line"
           error={
             wrong.length
               ? `${plural(wrong.length, "line is", "lines are")} not an address of a file, the first is line ${count(wrong[0]!.row)}: ${wrong[0]!.key.slice(0, 80)}`

@@ -12,6 +12,7 @@ import {
   Button,
   CopyButton,
   Field,
+  Info,
   Input,
   Notice,
   Setting,
@@ -115,11 +116,12 @@ function TurnOn({
   return (
     <div className="max-w-lg space-y-5 px-4 pt-1 pb-5 sm:px-5">
       <p className="text-body text-ink-2">
-        Use an authenticator app, such as 1Password, Google Authenticator or Aegis.
+        Scan this with an authenticator app{" "}
+        <Info>Such as 1Password, Google Authenticator or Aegis.</Info>
       </p>
       <AppKey secret={secret} uri={uri} />
       <CodeForm
-        label="Code that the app shows"
+        label="Code from the app"
         hint="Turning it on signs you out on every other device."
         action="Turn on"
         error={enable.error}
@@ -152,7 +154,7 @@ export function AppKey({ secret, uri }: { secret: string; uri: string }) {
       )}
       {(!isTouch || isScanning) && <QrCode text={uri} />}
       <div className="min-w-44 flex-1">
-        <p className="mb-1 text-ink-3 text-small">Or type this key into the app</p>
+        <p className="mb-1 text-ink-3 text-small">Or type this key</p>
         <code className="mb-2 block select-all font-mono text-small leading-relaxed">
           {readable}
         </code>
@@ -172,7 +174,7 @@ function TurnOff({ requiredBy, onClose }: { requiredBy: string[]; onClose: () =>
   return (
     <div className="px-4 pt-1 pb-5 sm:px-5">
       <CodeForm
-        label="Code from your authenticator app"
+        label="Code from the app"
         hint={`Or one of your recovery codes. ${
           requiredBy.length
             ? `${listed(requiredBy)} ${requiredBy.length === 1 ? "requires it and closes" : "require it and close"} for you until you turn it on again.`

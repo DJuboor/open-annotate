@@ -120,15 +120,13 @@ export default function Audit() {
   return (
     <SettingsPage
       title="Audit log"
+      about="Every change to people, access, projects and data is here, and stays."
       state={
-        <>
-          {last && (
-            <>
-              Last entry <Ago value={last.created_at} />, by {actorName(last)}.{" "}
-            </>
-          )}
-          Every change to people, access, projects and data is here, and stays.
-        </>
+        last && (
+          <>
+            Last entry <Ago value={last.created_at} />, by {actorName(last)}
+          </>
+        )
       }
       actions={
         <Menu

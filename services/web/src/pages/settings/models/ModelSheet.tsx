@@ -10,6 +10,7 @@ import {
   Button,
   confirm,
   Field,
+  Info,
   Input,
   messageOf,
   Notice,
@@ -89,7 +90,6 @@ function Choice({
   return groups.map((group) => (
     <section key={group.title} className="mt-8 first:mt-0">
       <h3 className="font-[600] text-body">{group.title}</h3>
-      <p className="mt-0.5 mb-2 text-pretty text-ink-2 text-small">{group.about}</p>
       <ul className="-mx-2">
         {group.presets.map((p) => (
           <li key={p.id}>
@@ -114,8 +114,8 @@ function Choice({
       </ul>
       {group.presets.some((p) => p.price !== null) && (
         <p className="mt-1 text-caption text-ink-3">
-          Prices for a million tokens that the model reads, which is roughly 3,000 short messages
-          with a few questions. Read on {READ_ON}.
+          Prices of {READ_ON}, for a million tokens read{" "}
+          <Info>Roughly 3,000 short messages with a few questions.</Info>
         </p>
       )}
     </section>
@@ -186,15 +186,14 @@ function Connected({
           <Notice
             title={
               <span className="flex items-center gap-2">
-                Asking it a few questions <Spinner className="size-3.5 text-ink-3" />
+                Checking <Spinner className="size-3.5 text-ink-3" />
               </span>
             }
           >
-            This shows whether it answers and what it can do. When a server has to load the model
-            first, it can take a minute.
+            It can take a minute when the model has to load first.
           </Notice>
         ) : isStarting(model) ? (
-          <Notice title="It is getting ready">{starting(model)}</Notice>
+          <Notice title="Getting ready">{starting(model)}</Notice>
         ) : model.problem ? (
           <Notice
             tone="bad"
@@ -215,7 +214,7 @@ function Connected({
           </Notice>
         ) : (
           <div>
-            <h3 className="font-[620] text-heading">It works</h3>
+            <h3 className="font-[620] text-heading">Works</h3>
             <ul className="mt-2 space-y-2 text-body">
               {abilities(model).map((a) => (
                 <li key={a} className="flex gap-2.5">
@@ -227,18 +226,12 @@ function Connected({
             {model.kind === "decision" &&
               !model.capabilities.some((c) => c.modalities.includes("image")) && (
                 <p className="mt-2 text-ink-2 text-small">
-                  It did not recognize a test picture, so it is not offered for projects with
-                  pictures.
+                  Not for pictures: it did not recognize a test picture
                 </p>
               )}
           </div>
         )}
-        {runsOn(model) && (
-          <p className="mt-3 text-ink-2 text-small">
-            It runs on {runsOn(model)}.
-            {model.device === "cpu" && " A graphics card would be several times faster."}
-          </p>
-        )}
+        {runsOn(model) && <p className="mt-3 text-ink-2 text-small">Runs on {runsOn(model)}</p>}
         {!never && !check.isPending && (
           <p className="mt-3 flex items-center gap-1.5 text-ink-3 text-small">
             <span>
@@ -266,10 +259,7 @@ function Connected({
         <Button className="text-bad" onClick={disconnect}>
           {model.trained_here ? "Delete model…" : "Disconnect…"}
         </Button>
-        <p className="mt-2 text-ink-3 text-small">
-          Labels it suggested stay. {destination(model.url)}{" "}
-          {model.included && "The settings of this server connected it."}
-        </p>
+        <p className="mt-2 text-ink-3 text-small">{destination(model.url)}</p>
       </div>
     </>
   );
@@ -382,7 +372,7 @@ function ModelForm({
         autoComplete="off"
         autoFocus={isHosted}
         value={form.key}
-        placeholder={model?.has_api_key ? "Saved. Enter another one to replace it" : ""}
+        placeholder={model?.has_api_key ? "Saved" : ""}
         onChange={(e) => put({ key: e.target.value.trim() })}
       />
     </Field>
@@ -445,7 +435,7 @@ function ModelForm({
           <Field
             label="Name"
             error={wrong("name") ?? (isCode(error, "name_taken") ? messageOf(error) : undefined)}
-            hint="What people see next to its suggestions"
+            hint="People see it next to its suggestions."
           >
             <Input value={form.name} onChange={(e) => put({ name: e.target.value })} />
           </Field>
@@ -453,7 +443,7 @@ function ModelForm({
             <Field
               label="More instructions"
               optional
-              hint="It always gets the instructions of the project. This is added to them."
+              hint="Added to the instructions of the project, which it always gets."
             >
               <Textarea
                 rows={2}
@@ -466,10 +456,9 @@ function ModelForm({
       ) : (
         <p className="text-ink-2 text-small">
           {destination(form.url)}{" "}
-          {preset?.price != null &&
-            `It charges ${rate(preset.price)} for a million tokens it reads. `}
-          <TextButton onClick={() => setShowAll(true)}>
-            Change the name, address or model
+          {preset?.price != null && `${rate(preset.price)} for a million tokens. `}
+          <TextButton onClick={() => setShowAll(true)} title="Name, address and model">
+            Change
           </TextButton>
         </p>
       )}

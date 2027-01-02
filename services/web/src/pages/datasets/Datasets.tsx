@@ -84,7 +84,7 @@ export default function Datasets() {
   return (
     <Page
       title="Datasets"
-      about="The files and texts of your organization. Several projects can share them."
+      about="Several projects can share one."
       actions={
         canWrite && (
           <Button variant="primary" icon={Plus} onClick={create}>
@@ -130,7 +130,7 @@ export default function Datasets() {
             </div>
           }
         >
-          A dataset has no labels. They go into a project, together with the files they are about.
+          Labels go into a project, together with their files.
         </Notice>
       )}
       <FileDrop page disabled={!canWrite} hint="Drop to make a dataset" onFiles={receive}>
@@ -163,9 +163,8 @@ export default function Datasets() {
           >
             {canWrite ? (
               <>
-                They become a dataset. Images, video, audio, documents, texts, chats, agent traces
-                and point clouds can be mixed. For files in a bucket or on the web,{" "}
-                <TextButton onClick={create}>make an empty one</TextButton> first.
+                For files in a bucket or on the web,{" "}
+                <TextButton onClick={create}>make an empty dataset</TextButton>.
               </>
             ) : (
               "They appear here when somebody adds one."
@@ -206,7 +205,7 @@ export function NoAccess() {
   return (
     <Page title="Datasets">
       <Empty icon={Lock} title="Your role does not open this page">
-        You find what there is to label for you on the home page.
+        Your tasks are on the home page.
       </Empty>
     </Page>
   );
@@ -255,7 +254,6 @@ function NewDataset({ onClose }: { onClose: () => void }) {
       open
       onOpenChange={onClose}
       title="New dataset"
-      description="Or drop files on this page. They become one at once."
       onSubmit={() =>
         name.trim() &&
         create.mutate({
@@ -281,7 +279,7 @@ function NewDataset({ onClose }: { onClose: () => void }) {
         {!!buckets?.length && (
           <Field
             label="Files are in"
-            hint="Items point to files in a bucket. Nothing is copied from it."
+            hint="Items point to files in a bucket, and nothing is copied."
           >
             <Select
               value={bucket}

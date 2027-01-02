@@ -11,7 +11,7 @@ const WAYS: Record<
     name: "Voice",
     about: (items) => `Who speaks: ${items} of the same person lie together, whatever they say`,
     similar: "By the same voice",
-    only: "Only those in which somebody speaks are on this map.",
+    only: "Only those with a voice are on it.",
   },
   words: {
     name: "Words",
@@ -20,7 +20,7 @@ const WAYS: Record<
         ? "What is written: documents about the same thing lie together, whatever they look like"
         : `What is said: ${items} about the same thing lie together, whoever speaks`,
     similar: "With similar words",
-    only: "Only those with words are on this map.",
+    only: "Only those with words are on it.",
   },
   sound: {
     name: "Sound",

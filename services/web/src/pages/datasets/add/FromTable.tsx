@@ -44,14 +44,14 @@ const KINDS = {
   table: {
     title: "A table or archive",
     about:
-      "Each row of an Excel, CSV, JSON lines or Parquet file becomes an item: a text, a chat, responses to compare, or a file at an address. Each file in a ZIP becomes one too.",
+      "Each row becomes an item: a text, a chat, responses to compare, or a file at an address. So does each file in a ZIP.",
     accept: ".xlsx,.xls,.xlsb,.ods,.csv,.tsv,.jsonl,.ndjson,.json,.parquet,.zip,.gz,.tgz,.tar",
     unit: "Row",
   },
   traces: {
     title: "Agent traces",
     about:
-      "Each trace becomes a chat with its steps and tool calls. Export them from LangSmith, Langfuse or an OpenTelemetry collector, or take a log of OpenAI or Anthropic requests.",
+      "Each becomes a chat with its steps and tool calls. From LangSmith, Langfuse, OpenTelemetry, or a log of OpenAI or Anthropic requests.",
     accept: ".json,.jsonl,.ndjson,.gz",
     unit: "Trace",
   },
@@ -394,7 +394,7 @@ function Inside({
                 setFirstRow(on ? "names" : "data");
               }}
             >
-              The first row names the columns
+              First row has names
             </Checkbox>
           )}
           {(isAbout || rowsAre) && (
@@ -405,7 +405,7 @@ function Inside({
                 setRowsAre(on ? "descriptions" : "items");
               }}
             >
-              Each row describes an item that is here
+              Rows describe items here
             </Checkbox>
           )}
           {preview.columns.length > 0 && <Columns preview={preview} onChange={setColumns} />}

@@ -159,7 +159,7 @@ export function UploadPanel({ upload: u, onDone }: { upload: Progress; onDone: (
               : u.state === "waiting"
                 ? u.problem === NO_WAY
                   ? "Its bucket needs a CORS rule that allows PUT from this page, and an address that browsers reach. Or whoever runs this server turns on OA_STORAGE_PROXY. The upload goes on by itself then."
-                  : `This goes on by itself when ${u.problem ? "that is solved" : "it is back"}.`
+                  : `Goes on by itself when ${u.problem ? "that is solved" : "it is back"}`
                 : [
                     `${bytes(u.sentBytes)} of ${bytes(u.bytes)}`,
                     files > 0 &&
@@ -173,11 +173,7 @@ export function UploadPanel({ upload: u, onDone }: { upload: Progress; onDone: (
           {isOver && u.firstId && <HereBefore upload={u} since={u.firstId} />}
         </div>
       </div>
-      {!isOver && (
-        <p className="mt-3 text-ink-3 text-small">
-          You can use the rest of the app meanwhile. Closing this tab stops it.
-        </p>
-      )}
+      {!isOver && <p className="mt-3 text-ink-3 text-small">Closing this tab stops it</p>}
       {isOver && u.problem && (
         <Notice tone="bad" className="mt-4">
           {u.problem}

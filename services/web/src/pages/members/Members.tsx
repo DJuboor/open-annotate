@@ -182,9 +182,7 @@ export default function Members() {
                           icon={UserPlus}
                           title="Nobody is invited"
                           action={<Button onClick={() => setInviting(true)}>Invite people</Button>}
-                        >
-                          People you invite are listed here until they join.
-                        </Empty>
+                        />
                       )
                     ),
                   },
@@ -407,7 +405,7 @@ function People({
                   ...(actions.canGetPassword(m)
                     ? [
                         {
-                          label: "Copy a link for a new password",
+                          label: "New password…",
                           onSelect: () => void actions.makePasswordLink(m),
                         },
                       ]
@@ -561,11 +559,9 @@ function SetTeam({ teams, onPick }: { teams: Team[]; onPick: (team: string | nul
     >
       <OptionList
         className="max-h-80"
-        placeholder={
-          teams.length ? "Find a team or name a new one" : "Name a team, such as an office"
-        }
+        placeholder={teams.length ? "Find or name a team" : "Name a team"}
         options={teams.length ? teamOptions(teams) : []}
-        empty="Type the name of a team."
+        empty="Type the name of a team"
         onPick={pick}
         onCreate={pick}
         prefersNew

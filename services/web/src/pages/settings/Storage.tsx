@@ -23,10 +23,8 @@ export default function Storage() {
   return (
     <SettingsPage
       title="Storage"
-      state={
-        !!data?.length &&
-        `Files in ${plural(data.length, "bucket")} are labeled where they are. OpenAnnotate only reads them.`
-      }
+      about="Files in a bucket are labeled where they are. OpenAnnotate only reads them."
+      state={!!data?.length && plural(data.length, "bucket")}
       actions={!!data?.length && add}
     >
       {error && !data ? (
@@ -68,9 +66,7 @@ export default function Storage() {
                     {[b.bucket, b.prefix.replace(/\/$/, "")].filter(Boolean).join("/")},{" "}
                     {STORES[storeOf(b)].name}
                     <span className="block">
-                      {b.dataset_count
-                        ? plural(b.dataset_count, "dataset reads from it", "datasets read from it")
-                        : "No dataset reads from it yet"}
+                      {b.dataset_count ? plural(b.dataset_count, "dataset") : "No dataset yet"}
                     </span>
                     {b.problem && <span className="block text-bad">{b.problem}</span>}
                   </>
@@ -82,8 +78,7 @@ export default function Storage() {
         </Rows>
       ) : (
         <Empty icon={Cloud} title="No buckets connected" action={add}>
-          Connect Amazon S3, a compatible store, Google Cloud Storage or Azure, and label files
-          where they are. Without one, files that people upload are kept on this server.
+          Label files where they are, in Amazon S3, Google Cloud Storage or Azure.
         </Empty>
       )}
       {manages && <Room />}

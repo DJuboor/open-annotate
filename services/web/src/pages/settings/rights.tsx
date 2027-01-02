@@ -22,7 +22,7 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
       {
         id: "task.review",
         name: "Review what others labeled",
-        hint: "Accept it, correct it or send it back",
+        hint: "Accept it, correct it or send it back.",
       },
     ],
   },
@@ -32,18 +32,18 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
       {
         id: "project.read",
         name: "Look at all tasks of a project",
-        hint: "Without it, people see only the tasks they work on",
+        hint: "Without it, people see only the tasks they work on.",
       },
       {
         id: "projects.all",
         name: "Open every project",
-        hint: "Without it, only projects they were added to",
+        hint: "Without it, only projects they were added to.",
       },
       { id: "project.create", name: "Start new projects" },
       {
         id: "project.manage",
         name: "Run projects",
-        hint: "Their people, tasks, models and settings",
+        hint: "Their people, tasks, models and settings.",
       },
       { id: "analytics.read", name: "See quality and how much everybody did" },
     ],
@@ -54,7 +54,7 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
       { id: "data.read", name: "Look at datasets and their files" },
       { id: "data.write", name: "Add, change and delete data" },
       { id: "ontology.write", name: "Create and change label schemas" },
-      { id: "labels.export", name: "Export labels", hint: "Take the results out of OpenAnnotate" },
+      { id: "labels.export", name: "Export labels", hint: "Take the results out of OpenAnnotate." },
     ],
   },
   {
@@ -63,7 +63,7 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
       {
         id: "members.manage",
         name: "Invite and remove people, and give them roles",
-        hint: "Never a role that allows more than their own",
+        hint: "Never a role that allows more than their own.",
       },
       { id: "keys.manage", name: "Create API keys for programs" },
       { id: "integrations.manage", name: "Connect storage, models and webhooks" },

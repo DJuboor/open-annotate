@@ -63,12 +63,12 @@ export default function Webhook() {
 }
 
 function stateOf(hook: Hook): string {
-  if (!hook.enabled) return "Off. What happens in the meantime is not sent later either.";
-  if (!hook.last_delivery_at) return "On, and nothing was sent yet.";
+  if (!hook.enabled) return "Off. What happens meanwhile is not sent later.";
+  if (!hook.last_delivery_at) return "Nothing sent yet";
   const when = ago(hook.last_delivery_at);
-  if (arrived(hook)) return `On. The last message arrived ${when}.`;
+  if (arrived(hook)) return `Last message arrived ${when}`;
   const why = hook.last_status ? `was answered with ${hook.last_status}` : "got no answer";
-  return `On, but the last message ${why}, ${when}.`;
+  return `Last message ${why}, ${when}`;
 }
 
 function Opened({ hook }: { hook: Hook }) {
@@ -106,10 +106,10 @@ function Opened({ hook }: { hook: Hook }) {
       <Deliveries hook={hook} />
       <Edit hook={hook} />
       <Section
-        title="Check that a message is from here"
+        title="Signature"
         about="Compute the signature with the secret you copied, and ignore an id that you have seen: a message can arrive twice."
       >
-        <Guide title="Python for it" open={false}>
+        <Guide title="Check it in Python" open={false}>
           <Code className="max-w-3xl">{VERIFY}</Code>
         </Guide>
       </Section>
@@ -198,15 +198,13 @@ function Deliveries({ hook }: { hook: Hook }) {
           current={open?.id}
           empty={
             <Empty title="Nothing sent yet" action={testButton} className="py-10">
-              {hook.enabled
-                ? "Send a test to see whether your program gets it."
-                : "This webhook is off. Turn it on to send a test."}
+              {hook.enabled ? null : "Turn the webhook on to send a test."}
             </Empty>
           }
           columns={[
             {
               id: "event",
-              header: "What happened",
+              header: "Event",
               width: "minmax(14rem,1.4fr)",
               cell: (d) => <span className="truncate font-medium">{nameOf(d.event)}</span>,
             },
@@ -403,14 +401,14 @@ function Remove({ hook }: { hook: Hook }) {
   }
   return (
     <Danger
-      title="Delete this webhook"
+      title="Delete webhook"
       action={
         <Button className="text-bad" loading={remove.isPending} onClick={ask}>
-          Delete webhook…
+          Delete…
         </Button>
       }
     >
-      Nothing is sent there any more, and the list of deliveries goes with it.
+      With its list of deliveries
     </Danger>
   );
 }

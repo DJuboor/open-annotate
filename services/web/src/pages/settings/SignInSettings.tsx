@@ -42,20 +42,19 @@ export default function SignInSettings() {
   return (
     <SettingsPage
       title="Sign-in"
+      about="With single sign-on, people use the account they have at your company: Okta, Microsoft Entra ID, Google Workspace, Keycloak or any provider with OpenID Connect or SAML."
       state={
         state &&
         (data.some((c) => c.enabled)
           ? required
-            ? `People sign in with ${state.short}. A password opens the organization only for its owners.`
-            : `People sign in with ${state.short}, or with a password${policy?.two_step_required ? " and a code from their phone" : ""}.`
-          : policy?.two_step_required
-            ? "People sign in with their email address, a password and a code from their phone."
-            : "People sign in with their email address and a password.")
+            ? `${state.short}, and a password for owners`
+            : `${state.short}, or a password${policy?.two_step_required ? " and a code" : ""}`
+          : `Email address and password${policy?.two_step_required ? ", with a code" : ""}`)
       }
       actions={
         isOwner && (
           <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-            Set up single sign-on
+            Single sign-on
           </Button>
         )
       }
@@ -71,19 +70,15 @@ export default function SignInSettings() {
         </Waiting>
       ) : (
         <>
-          {!isOwner && (
-            <Notice className="mb-5">
-              Only owners change this, because whoever sets up a provider decides who gets in.
-            </Notice>
-          )}
+          {!isOwner && <Notice className="mb-5">Only owners can change this.</Notice>}
           <Rows label="Ways to sign in">
             <Row
               picture={<KeyRound className="size-5 shrink-0 text-ink-3" aria-hidden />}
               title="Password"
               note={
                 policy?.two_step_required
-                  ? "At least 10 characters, and a code from the phone."
-                  : "At least 10 characters. Everybody can add a code from their phone in their account."
+                  ? "At least 10 characters, and a code from the phone"
+                  : "At least 10 characters"
               }
               aside={
                 <Badge tone={required ? "neutral" : "good"}>
@@ -97,7 +92,7 @@ export default function SignInSettings() {
                 to={isOwner ? `/settings/sign-in/${c.id}` : undefined}
                 picture={<LogIn className="size-5 shrink-0 text-ink-3" aria-hidden />}
                 title={c.name}
-                note={`${PROTOCOLS[c.config.protocol ?? "oidc"]}, for ${c.domains.join(", ") || "every email address"}. ${c.default_role ? `New people become ${nameOf(c.default_role)}` : "Only people who were invited can join"}.`}
+                note={`${PROTOCOLS[c.config.protocol ?? "oidc"]}, for ${c.domains.join(", ") || "every email address"}. ${c.default_role ? `New people become ${nameOf(c.default_role)}` : "Only for invited people"}`}
                 aside={
                   c.enabled ? (
                     <Badge tone={c.tested_at ? "good" : "warn"}>
@@ -110,13 +105,6 @@ export default function SignInSettings() {
               />
             ))}
           </Rows>
-          {!data.length && (
-            <p className="mt-5 max-w-[66ch] text-pretty text-ink-2 text-small">
-              With single sign-on, people use the account they have at your company: Okta, Microsoft
-              Entra ID, Google Workspace, Keycloak or any provider with OpenID Connect or SAML. You
-              test it before anybody depends on it.
-            </p>
-          )}
           <Section title="Rules">
             {policy && (
               <div className="space-y-4">
@@ -168,7 +156,7 @@ function RequireSso({ isOn, providers }: { isOn: boolean; providers: Schemas["Ss
     <Panel>
       <Setting
         title="Require single sign-on"
-        about="A password then no longer opens this organization, except for its owners, so that somebody gets in when the provider fails."
+        about="A password then opens this organization only for its owners, so that somebody gets in when the provider fails."
         note={
           untested
             ? `Test ${untested.name} first`
@@ -291,8 +279,8 @@ function NewProvider({ taken, onClose }: { taken: string[]; onClose: () => void 
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title="Where do people have their accounts?"
-      description="The next page says step by step what to enter where. Nothing changes for anybody until you turn it on."
+      title="Single sign-on"
+      description="Nothing changes for anybody until you turn it on."
       onSubmit={() =>
         create.mutate({
           params: { path: { org_id: org.id } },

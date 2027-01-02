@@ -87,8 +87,8 @@ export function OneByOne({
     <section>
       <p className="mb-5 max-w-2xl text-pretty text-body text-ink-2">
         {isUnusual
-          ? "Nothing else in the data looks like these, and nobody has labeled them. Label them, or leave out those that do not belong."
-          : "Each shows the labels that stay when you say that it is right as it is. Open those that need a change."}
+          ? "Nothing else in the data looks like these. Label them, or leave them out."
+          : "Each with the labels that stay when it is right as it is"}
       </p>
       <ul ref={list} className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {tasks.map((task, i) => {

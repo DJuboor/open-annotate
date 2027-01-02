@@ -13,14 +13,14 @@ export function EmailSetting({ hasPassword }: { hasPassword: boolean }) {
   return (
     <div>
       <Setting
-        title="Email address"
+        title="Email"
         note={
           <span className="[overflow-wrap:anywhere]">
-            {hasPassword ? email : `${email}. To change it, set a password first`}
+            {hasPassword ? email : `${email}, to change with a password`}
           </span>
         }
       >
-        {!open && hasPassword && <Button onClick={() => setOpen(true)}>Change address</Button>}
+        {!open && hasPassword && <Button onClick={() => setOpen(true)}>Change…</Button>}
       </Setting>
       {asked && !open && asked !== email && (
         <Notice className="mx-5 mb-4" title={`Look into the mailbox of ${asked}`}>

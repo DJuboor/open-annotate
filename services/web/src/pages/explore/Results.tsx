@@ -88,9 +88,7 @@ export function Results({
           </div>
         </div>
       ) : (
-        <p className="px-4 pb-5 text-ink-2 text-small">
-          Nothing to compare. No item on this map matches the filters.
-        </p>
+        <p className="px-4 pb-5 text-ink-2 text-small">No item on this map matches the filters</p>
       )}
       {words && compared && scope.kind === "dataset" && (
         <InOtherWays map={map} words={words} compared={compared} />

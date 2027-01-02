@@ -93,9 +93,7 @@ it("gives open tasks to a colleague and says which ones cannot be", async () => 
   const deleted = show({ ...open, open_tasks: 200, projects: names }, work);
   fireEvent.click(await screen.findByLabelText("Their 200 open tasks"));
   fireEvent.click(await screen.findByRole("option", { name: /Esther Pinto/ }));
-  await screen.findByText(
-    "50 tasks in Harbors go back to the queue, because Esther cannot do them.",
-  );
+  await screen.findByText("50 tasks back to the queue");
   fireEvent.click(screen.getByRole("button", { name: "Remove" }));
   await vi.waitFor(() => expect(deleted).toEqual(["?revoke_keys=false&give_to=e"]));
 });
@@ -104,7 +102,7 @@ it("gives open tasks to a colleague and says which ones cannot be", async () => 
 it("says who can revoke the keys of others", async () => {
   mayManageKeys = false;
   const deleted = show();
-  await screen.findByText(/until somebody who manages keys revokes them/);
+  await screen.findByText(/made for programs go on working/);
   expect(screen.queryByRole("checkbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Remove" }));
   await vi.waitFor(() => expect(deleted).toEqual(["?revoke_keys=false"]));

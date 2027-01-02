@@ -2,7 +2,7 @@
 import { type ReactNode, useState } from "react";
 import { ApiError, api, refresh, type Schemas } from "@/api/client";
 import { useOrg } from "@/shell/me";
-import { Code, Field, Input, Switch, Textarea } from "@/ui";
+import { Code, Field, Info, Input, Switch, Textarea } from "@/ui";
 import { Guide, Steps } from "../parts";
 import {
   azureGrant,
@@ -227,7 +227,7 @@ function How({ connection, children }: { connection?: Connection; children: Reac
 
 export function AccessFields({ form }: { form: BucketForm }) {
   const { store, text, wrong, values, connection } = form;
-  const stored = connection?.has_credentials ? "Stored. Enter a new one to replace it" : undefined;
+  const stored = connection?.has_credentials ? "Stored" : undefined;
   if (store === "gcs") {
     return (
       <div className="space-y-5">
@@ -347,11 +347,11 @@ export function ProxySwitch({ form }: { form: BucketForm }) {
         onChange={(proxy) => form.set({ proxy })}
       />
       <div className="text-body">
-        Send files through this server
-        <p className="max-w-[62ch] text-pretty text-ink-3 text-small">
-          Browsers normally load files straight from the bucket, which is faster. Turn this on when
-          they cannot, for example because the store is inside your network.
-        </p>
+        Send files through this server{" "}
+        <Info>
+          Browsers load files straight from the bucket, which is faster. Turn this on when they
+          cannot, for example because the store is inside your network.
+        </Info>
       </div>
     </div>
   );

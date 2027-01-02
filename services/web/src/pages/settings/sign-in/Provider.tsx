@@ -12,6 +12,7 @@ import {
   confirm,
   Empty,
   Field,
+  Info,
   Input,
   LoadError,
   Notice,
@@ -136,12 +137,12 @@ function Setup({ connection: c }: { connection: Connection }) {
       back={{ to: "/settings/sign-in", label: "Sign-in" }}
       state={
         c.enabled && !c.tested_at
-          ? "On, but nobody has got through with its present settings yet. Test it, so that you know it works."
+          ? "On, not tested yet"
           : c.enabled
-            ? `On. ${domains.length ? `People with an address of ${domains.join(", ")}` : "Everybody the provider knows"} can sign in with it, over ${protocol}.`
+            ? `On, for ${domains.length ? domains.join(", ") : "everybody the provider knows"}, over ${protocol}`
             : isReady
-              ? "Off. Test it, then turn it on. Until then nothing changes for anybody."
-              : "Not finished. Register OpenAnnotate at the provider, then bring back what it shows you. Until you turn it on, nothing changes for anybody."
+              ? "Off"
+              : "Not finished"
       }
     >
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
@@ -159,8 +160,8 @@ function Setup({ connection: c }: { connection: Connection }) {
             <WhereItLeads link={c.callback_url} title="These addresses lead to this computer only">
               Then register the new ones.
             </WhereItLeads>
-            <Guide title="What to do there" open={!isReady}>
-              <Field label="Show instructions for" className="max-w-60">
+            <Guide title="How" open={!isReady}>
+              <Field label="Provider" className="max-w-60">
                 <Select
                   size="sm"
                   value={vendor}
@@ -178,7 +179,7 @@ function Setup({ connection: c }: { connection: Connection }) {
               </Steps>
             </Guide>
           </Stage>
-          <Stage number={2} title="Bring back what the provider shows you">
+          <Stage number={2} title="What the provider shows you">
             <ProviderFields
               connection={c}
               vendor={vendor}
@@ -187,7 +188,7 @@ function Setup({ connection: c }: { connection: Connection }) {
               problem={problem}
             />
           </Stage>
-          <Stage number={3} title="Decide who gets in">
+          <Stage number={3} title="Who gets in">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label="Email domains"
@@ -197,7 +198,7 @@ function Setup({ connection: c }: { connection: Connection }) {
                   problem?.field("domains") ??
                   (problem?.code === "domains_required" ? problem.message : null)
                 }
-                hint="Who enters an address of these is offered this provider first. Others are refused. Empty lets in everybody the provider knows, by the direct link."
+                hint="Only these addresses get in. Empty lets in everybody the provider knows, by the direct link."
               >
                 <Input
                   value={values.domains}
@@ -210,7 +211,7 @@ function Setup({ connection: c }: { connection: Connection }) {
                 <RoleSelect
                   value={values.role}
                   not={["owner"]}
-                  none={["Nobody new", "Only people who were invited can join"]}
+                  none={["Nobody new", "Only for invited people"]}
                   onChange={(role) => set({ role })}
                 />
               </Field>
@@ -256,12 +257,13 @@ function Setup({ connection: c }: { connection: Connection }) {
         >
           {one("result") && <Result connection={c} result={one("result")!} />}
           <section>
-            <h2 className="font-[620] text-heading">Test it</h2>
-            <p className="mt-1 text-pretty text-ink-2 text-small">
-              You sign in at the provider once and come back here. The test lets nobody in. Once it
-              worked, single sign-on can be required. If you do not come back but see an error
-              there, compare the address in step 1 with what you entered at the provider.
-            </p>
+            <h2 className="font-[620] text-heading">
+              Test{" "}
+              <Info>
+                You sign in at the provider once and come back here. If you see an error there,
+                compare the address in step 1 with what you entered at the provider.
+              </Info>
+            </h2>
             <Button
               className="mt-3"
               variant={(c.enabled && c.tested_at) || one("result") ? "secondary" : "primary"}
@@ -273,7 +275,7 @@ function Setup({ connection: c }: { connection: Connection }) {
             </Button>
           </section>
           <section className="space-y-4">
-            <h2 className="font-[620] text-heading">Turn it on</h2>
+            <h2 className="font-[620] text-heading">Turn on</h2>
             <TurnOn connection={c} unsaved={changed} />
             {c.enabled && (
               <Field
@@ -366,12 +368,12 @@ function TurnOn({ connection: c, unsaved }: { connection: Connection; unsaved: b
         Let people sign in with {c.name}
         <p className="text-ink-3 text-small">
           {c.enabled
-            ? (lastWayIn ?? "Passwords work as well, unless you require single sign-on.")
+            ? (lastWayIn ?? "Passwords work as well")
             : isReady
-              ? "Passwords keep working next to it."
+              ? "Passwords keep working"
               : unsaved
-                ? "Save your changes first."
-                : "Fill in what the provider shows you first."}
+                ? "Save your changes first"
+                : "Finish step 2 first"}
         </p>
       </div>
     </div>
@@ -454,8 +456,8 @@ function Result({ connection, result }: { connection: Connection; result: string
       <p className="mt-1 [overflow-wrap:anywhere]">
         {connection.name} says that you are {data.name} ({data.email}).{" "}
         {data.is_new
-          ? `With this address you would join as ${nameOf(data.role ?? "")}.`
-          : `That is a member already, with the role ${nameOf(data.role ?? "")}.`}
+          ? `You would join as ${nameOf(data.role ?? "")}.`
+          : `A member already, as ${nameOf(data.role ?? "")}.`}
       </p>
       {!connection.enabled && (
         <Button
@@ -484,7 +486,7 @@ function Remove({ connection: c }: { connection: Connection }) {
   });
   return (
     <Danger
-      title="Remove this provider"
+      title="Remove provider"
       action={
         <Button
           className="text-bad"
@@ -493,7 +495,7 @@ function Remove({ connection: c }: { connection: Connection }) {
           onClick={async () => {
             const yes = await confirm({
               title: `Remove ${c.name}?`,
-              body: "Everybody who signed in through it is signed out at once. Their accounts stay, but they need a password to come back, and get one with “Forgot your password?”. To use this provider again, you would start from the beginning.",
+              body: "Everybody who signed in through it is signed out at once. Their accounts stay, but they need a password to come back, and get one with “Forgot your password?”. The settings here are lost.",
               action: "Remove provider",
               danger: true,
               typed: c.enabled ? c.name : undefined,
@@ -505,8 +507,7 @@ function Remove({ connection: c }: { connection: Connection }) {
         </Button>
       }
     >
-      {lastWayIn ??
-        "Everybody who signed in through it is signed out and needs a password to come back. Their accounts and labels stay."}
+      {lastWayIn ?? "Everybody who signed in through it is signed out"}
     </Danger>
   );
 }

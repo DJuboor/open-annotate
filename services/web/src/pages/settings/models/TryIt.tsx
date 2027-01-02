@@ -10,6 +10,7 @@ import {
   Button,
   ClassName,
   Field,
+  Info,
   Input,
   messageOf,
   Notice,
@@ -49,10 +50,9 @@ export function TryIt({ model }: { model: Model }) {
   if (!project) return null;
   return (
     <section className="mt-9">
-      <h3 className="font-[620] text-heading">Try it</h3>
-      <p className="mt-0.5 mb-4 text-ink-2 text-small">
-        On an item of yours. Nothing is saved, and nobody else sees it.
-      </p>
+      <h3 className="mb-3 font-[620] text-heading">
+        Try it <Info>On an item of yours. Nothing is saved, and nobody else sees it.</Info>
+      </h3>
       <Field label="Items from">
         <Select
           value={project.id}
@@ -90,11 +90,7 @@ function OnProject({ model, project }: { model: Model; project: Schemas["Project
   if (!schema || !tasks.data) return <Skeleton className="mt-4 h-20 w-full" />;
   if (!task) return null;
   if (!ask) {
-    return (
-      <p className="mt-4 text-ink-2 text-small">
-        It can do nothing that the schema of this project asks for. Choose another project.
-      </p>
-    );
+    return <p className="mt-4 text-ink-2 text-small">Nothing it can do for this project</p>;
   }
   const run = () => {
     if (!canAsk) return;
@@ -166,7 +162,7 @@ function OnProject({ model, project }: { model: Model; project: Schemas["Project
         )}
         {predict.isPending && (
           <p className="flex items-center gap-2 text-ink-3 text-small">
-            <Spinner className="size-3.5" /> A model that has to load first can take a minute
+            <Spinner className="size-3.5" /> Can take a minute
           </p>
         )}
         {predict.data && (

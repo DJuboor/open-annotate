@@ -144,17 +144,14 @@ export function Invite({
                 </p>
               )}
               {already.length > 0 && (
-                <p>Here already, so left out: {already.map((a) => here.get(a)).join(", ")}</p>
+                <p>Here already: {already.map((a) => here.get(a)).join(", ")}</p>
               )}
               {waitingFor.length > 0 && (
-                <p className="[overflow-wrap:anywhere]">
-                  Invited already, so left out: {waitingFor.join(", ")}. New links for them are
-                  under <b className="font-[560]">Invited</b>.
-                </p>
+                <p className="[overflow-wrap:anywhere]">Invited already: {waitingFor.join(", ")}</p>
               )}
               {unclear.length > 0 && (
                 <p className="text-warn [overflow-wrap:anywhere]">
-                  Not an email address, so left out: {unclear.join(", ")}
+                  Not an address: {unclear.join(", ")}
                 </p>
               )}
             </div>
@@ -177,7 +174,7 @@ export function Invite({
               Projects <span className="ml-1 font-normal text-ink-3">optional</span>
             </h3>
             {opensAll ? (
-              <p className="text-ink-2 text-small">The role {role?.name} opens every project.</p>
+              <p className="text-ink-2 text-small">{role?.name} opens every project</p>
             ) : (
               <OptionList
                 autoFocus={false}
@@ -199,7 +196,7 @@ export function Invite({
             )}
             {!opensAll && !projects.length && (
               <p className="text-pretty text-ink-3 text-small">
-                Without a project they find no work here, until somebody adds them to one.
+                Without one, they find no work here
               </p>
             )}
           </div>
@@ -229,7 +226,7 @@ export function WhereItLeads({
         className="mb-5"
         title={`Links lead to ${host}, and you are at ${location.host}`}
       >
-        If {host} is not right, correct <code className="font-mono">OA_PUBLIC_URL</code> and start
+        If {host} is wrong, correct <code className="font-mono">OA_PUBLIC_URL</code> and start
         OpenAnnotate again. {children}
       </Notice>
     );
@@ -259,8 +256,8 @@ export function Links({ invited, onClose }: { invited: Invitation[]; onClose: ()
       title={emailed ? `${people} sent` : `Send ${one ? "this link" : "these links"} yourself`}
       description={
         emailed
-          ? "Each person gets an email with a link that works for 7 days."
-          : `This server does not send email. ${one ? "The link works" : "Each link works"} for 7 days and only for its address. You cannot see ${one ? "it" : "them"} again later, but make a new one.`
+          ? "The links work for 7 days."
+          : `${one ? "It works" : "Each works"} for 7 days and only for its address, and is shown only now.`
       }
       footer={
         <>
@@ -309,7 +306,7 @@ export function PasswordLink({
       stays={!copied}
       onOpenChange={(open) => !open && onClose()}
       title={`Send this link to ${name}`}
-      description="They choose a new password with it. It works once, for one hour, and whoever has it can use it. Two-step sign-in stays as it is."
+      description="It lets whoever has it choose a new password, once, within an hour."
       footer={
         <Button variant="primary" onClick={onClose}>
           Done

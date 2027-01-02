@@ -79,7 +79,7 @@ export default function Home() {
       {org.role === "owner" && <SpaceNotice />}
       {unsent > 0 && (
         <Notice className="mb-8" title={`${plural(unsent, "finished task")} not sent yet`}>
-          Your work is kept in this browser and is sent as soon as there is a connection.
+          Kept in this browser, and sent when there is a connection.
         </Notice>
       )}
       {children}
@@ -135,9 +135,7 @@ export default function Home() {
         {create ? (
           <Start />
         ) : (
-          <Empty title="No projects yet">
-            Projects appear here when somebody who runs them adds one.
-          </Empty>
+          <Empty title="No projects yet">They appear when somebody adds one.</Empty>
         )}
       </div>,
     );
@@ -186,16 +184,14 @@ function ForWorkers({
   if (!task && !answers.length && !ready.length && !open.length) {
     if (isFinished) {
       return (
-        <Empty title="Your projects are finished">
-          New tasks appear here when somebody adds you to another one.
-        </Empty>
+        <Empty title="Your projects are finished">New ones appear when somebody adds you.</Empty>
       );
     }
     return (
       <Empty title={projects.length ? "Nothing to do right now" : "You are in no project yet"}>
         {projects.length
-          ? "New tasks appear here when data is added or a reviewer sends something back."
-          : "Your tasks appear here once somebody who runs a project adds you to it."}
+          ? "New tasks appear here."
+          : "Your tasks appear when somebody adds you to one."}
       </Empty>
     );
   }

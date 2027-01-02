@@ -32,11 +32,7 @@ export function LabelsToo({ dataset, file }: { dataset: Dataset; file: FoundFile
               Bring them into {p.name}
             </TextButton>
           ))
-        : moveIn && (
-            <TextButton onClick={() => moveIn([file])}>
-              Make a project with these files and their labels
-            </TextButton>
-          )}
+        : moveIn && <TextButton onClick={() => moveIn([file])}>New project with them</TextButton>}
     </p>
   );
 }

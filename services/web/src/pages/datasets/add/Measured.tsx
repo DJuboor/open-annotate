@@ -21,7 +21,7 @@ export function RateField({
     <Field
       label="Samples a second"
       optional
-      hint="For tables without a column that says when the values were measured. Without this number, their rows are counted."
+      hint="For tables without a column of times. Without this number, their rows are counted."
       className={className}
     >
       <Input
@@ -77,9 +77,9 @@ export function NewFromMeasured({
         <h3 className="num font-[620] text-heading">{kindsIn({ series: files.length })}</h3>
         <p className="text-pretty text-body text-ink-2">
           {files.length === 1
-            ? `${first!.path}, ${bytes(first!.file.size)}. It is one recording with a row for each moment.`
-            : "Each file is one recording with a row for each moment."}{" "}
-          <TextButton onClick={onRows}>Import rows as items instead</TextButton>
+            ? `${first!.path}, ${bytes(first!.file.size)}, one recording.`
+            : "Each file is one recording."}{" "}
+          <TextButton onClick={onRows}>One item per row</TextButton>
         </p>
       </div>
       {!hasTime && <RateField value={rate} onChange={setRate} className="max-w-md" />}

@@ -39,5 +39,5 @@ it("says what is wrong with the place before it asks for keys", async () => {
   await screen.findByText(/not a complete address/);
   fireEvent.change(endpoint, { target: { value: "https://minio.example.com:9000" } });
   press("Continue");
-  await screen.findByText("Let OpenAnnotate in");
+  await screen.findByText("Access");
 });

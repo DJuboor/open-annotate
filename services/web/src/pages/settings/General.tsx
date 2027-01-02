@@ -40,8 +40,8 @@ function OfOrganization() {
       state={
         s ? (
           <>
-            {org.name} has {plural(s.members, "member")}, {plural(s.projects, "project")} and{" "}
-            {compact(s.annotations)} labels on {plural(s.items, "item")}.
+            {plural(s.members, "member")}, {plural(s.projects, "project")}, {compact(s.annotations)}{" "}
+            labels on {plural(s.items, "item")}
           </>
         ) : (
           "\u00a0"
@@ -51,7 +51,7 @@ function OfOrganization() {
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="space-y-10">
           <Field
-            label="Name of the organization"
+            label="Name"
             hint="People see it at the top left, in invitations and when they sign in."
             error={name.error}
           >
@@ -80,7 +80,7 @@ function OfOrganization() {
               title="Email"
               about={
                 status.data?.mail === false
-                  ? "No mail server is set up. Send people their links yourself."
+                  ? "No mail server is set up, so send people their links yourself."
                   : "Invitations and links for new passwords go out by email."
               }
             >
@@ -124,7 +124,7 @@ function Invited({
         </p>
       </div>
       <figcaption className="mt-3 flex min-h-5 items-center justify-between gap-4 text-ink-3 text-small">
-        What invited people see
+        Invitation
         <SavedMark state={saved} />
       </figcaption>
     </figure>
@@ -144,7 +144,7 @@ function DeleteOrganization() {
       if (!stats) return;
       const yes = await confirm({
         title: `Delete ${org.name}?`,
-        body: `This deletes ${plural(stats.projects, "project")} with ${plural(stats.annotations, "label")}, ${plural(stats.items, "item")} with uploaded files, and all exports, roles and connections. ${stats.members === 1 ? "You lose" : `All ${count(stats.members)} members lose`} access at once. Files in your own buckets stay. Nobody can bring any of it back.`,
+        body: `This deletes ${plural(stats.projects, "project")} with ${plural(stats.annotations, "label")}, ${plural(stats.items, "item")} with uploaded files, and all exports, roles and connections. ${stats.members === 1 ? "You lose" : `All ${count(stats.members)} members lose`} access at once. Files in your own buckets stay. This cannot be undone.`,
         action: "Delete organization",
         danger: true,
         typed: org.name,
@@ -163,15 +163,14 @@ function DeleteOrganization() {
 
   return (
     <Danger
-      title="Delete this organization"
+      title="Delete organization"
       action={
         <Button onClick={remove} loading={busy} className="text-bad">
           Delete…
         </Button>
       }
     >
-      Everything in it goes with it: projects, labels, datasets and members' access. Export what you
-      need first.
+      With all its projects, labels and datasets
     </Danger>
   );
 }

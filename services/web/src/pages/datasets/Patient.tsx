@@ -22,13 +22,10 @@ export function PatientNote({ dataset }: { dataset: Dataset }) {
   const days = useKeepDates(dataset);
   return (
     <>
-      EDF files lose the name of the patient, the birth date and the hospital as soon as they are
-      here.{" "}
-      {dataset.keep_dates
-        ? "The day and the time of the recording stay."
-        : "The day becomes January 1, 1985, and the time of day stays."}{" "}
+      EDF files lose the name of the patient, the birth date and the hospital.{" "}
+      {dataset.keep_dates ? "The day stays." : "The day becomes January 1, 1985."}{" "}
       <TextButton disabled={days.isPending} onClick={() => days.set(!dataset.keep_dates)}>
-        {dataset.keep_dates ? "Take out the day as well" : "Keep the day"}
+        {dataset.keep_dates ? "Remove the day too" : "Keep the day"}
       </TextButton>
     </>
   );
@@ -38,7 +35,7 @@ export function KeepDates({ dataset }: { dataset: Dataset }) {
   const days = useKeepDates(dataset);
   return (
     <Setting
-      title="Days of EDF recordings"
+      title="Keep EDF days"
       about="New EDF files lose the name, the birth date and the hospital, and the day becomes January 1, 1985. Files in a bucket are never changed."
     >
       <Switch
