@@ -9,7 +9,7 @@ import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Avatar, Button, IconButton, Info, Kbd, Swatch, Tooltip } from "@/ui";
 import type { Author } from "../authors";
-import { difference } from "../chat/diff";
+import { difference, share } from "../chat/diff";
 import { useEditor, useSession } from "../context";
 import { useSmall } from "../Frame";
 import { Accept, Bar } from "../WorkBar";
@@ -20,6 +20,8 @@ import { useWorded, type Version, withoutShared } from "./words";
 
 /** Letters that a button has room for. What is longer gets a line of its own, to be compared. */
 const SHORT = 24;
+/** So much of two texts differs when they say different things. */
+const MOSTLY = 0.8;
 /** Without much room, what is asked stays longer than what it is asked about. */
 const styleOf = ({ name }: { name: string }) =>
   cn("truncate text-ink-2", name.length > 7 ? "min-w-12 shrink-[99]" : "shrink-0");
@@ -36,7 +38,7 @@ function Question({ dispute }: { dispute: Dispute }) {
   const state = useReview((s) => s);
   const readOnly = useEditor((s) => s.readOnly);
   const small = useSmall();
-  const { title, help, thing, to, versions, own } = useWorded(review, dispute);
+  const { title, help, thing, to, versions, own, areWritten } = useWorded(review, dispute);
   const asked = askedOf(review.disputes, state);
   const now = state.now.get(dispute.id);
   const standing = standingOf(dispute, state);
@@ -122,7 +124,7 @@ function Question({ dispute }: { dispute: Dispute }) {
       keys={keyOf(i)}
       isChosen={i === chosen}
       isAbove={isAbove}
-      other={dispute.about === "words" ? texts[at ? 0 : 1] : null}
+      other={areWritten ? texts[at ? 0 : 1] : null}
       readOnly={readOnly}
       onPoint={(on) => review.point(on ? i : null)}
       onChoose={() => review.take(i)}
@@ -258,9 +260,12 @@ function Choice({
   );
 }
 
-/** A text, with the words marked that another one does not have. */
+/** A text, with the words marked that another one does not have, if they have much in common. */
 function Written({ text, other }: { text: string; other: string }) {
-  const ranges = useMemo(() => difference(other, text)[1], [other, text]);
+  const ranges = useMemo(() => {
+    const [theirs, own] = difference(other, text);
+    return share(other, theirs) > MOSTLY && share(text, own) > MOSTLY ? [] : own;
+  }, [other, text]);
   let last = 0;
   return (
     <>

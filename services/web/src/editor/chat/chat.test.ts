@@ -576,6 +576,16 @@ describe("words that differ", () => {
     expect(cut(b, added)).toEqual(["No, this is a risk"]);
   });
 
+  it("takes a command in a formula as one word, and minds no spaces", () => {
+    const [a, b] = [
+      String.raw`\pi_{\text{ref}} r(x, y)`,
+      String.raw`\pi_{\mathrm{ref}}r(x,y) \tag{4}`,
+    ];
+    const [gone, added] = difference(a, b);
+    expect(cut(a, gone)).toEqual([String.raw`\text`]);
+    expect(cut(b, added)).toEqual([String.raw`\mathrm`, String.raw`\tag{4}`]);
+  });
+
   it("stays exact in texts that are too long for a table", () => {
     const words = Array.from({ length: 9000 }, (_, i) => (i % 7 ? `w${i % 50}` : `once${i}`));
     const other = [...words];

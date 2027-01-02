@@ -324,9 +324,8 @@ export class Plot {
   }
 
   /** When something is, as lists and the bar say it: with the day where a recording is so long. */
-  timeOf(ms: number): string {
+  timeOf(ms: number, step = this.scale.axis.ms! / 100): string {
     const { scale } = this;
-    const step = scale.axis.ms! / 100;
     const isLong = scale.axis.kind === "date" && this.duration > 86_400_000;
     return isLong ? scale.onDay(ms, step) : scale.at(ms, step);
   }

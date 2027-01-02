@@ -55,7 +55,7 @@ function open(ann: Label[], bo: Label[], about: string, [first, second]: unknown
     { assignment_id: ANN, annotations: ann, stage: "annotate" },
     { assignment_id: BO, annotations: bo, stage: "annotate" },
   ];
-  const workspace = { label_schema: SCHEMA, others, annotations: ann, work: { based_on: ANN } };
+  const workspace = { label_schema: SCHEMA, others, annotations: ann, work: { based_on: ANN }, item: { frame_count: 100 } }; // biome-ignore format: one line
   const versions = new Versions(workspace as unknown as Workspace, null);
   const dispute = {
     about,
@@ -212,12 +212,43 @@ describe("what people said differently", () => {
       labels: { [ANN]: [a.id, b.id, c.id], [BO]: [a2.id, b2.id, c2.id] },
     });
     expect(now()).toBe(0);
-    // For Bo, c comes first and then a. The others only have another number because of that.
-    expect([...versions.steps(dispute, labels)]).toEqual([[a.id, [1, 2]], [c.id, [4, 1]]]); // biome-ignore format: one line
+    expect([...versions.steps(dispute, labels)]).toEqual([[a.id, [1, 2]], [b.id, [2, 3]], [c.id, [4, 1]], [mine.id, [3, 4]]]); // biome-ignore format: one line
     expect(linksIn(take(1)).sort()).toEqual(
       [[c, a], [a, b], [b, mine]].map(([x, y]) => `next ${x!.id} ${y!.id}`).sort(), // biome-ignore format: one line
     );
     expect(now()).toBe(1);
+  });
+
+  it("numbers of a long order only what follows something else", () => {
+    const here = Array.from({ length: 12 }, (_, at) => words("place", at * 10));
+    const there = here.map(({ data }) => made("place", "span", data));
+    const inRow = (all: Label[]) => all.slice(1).map((label, i) => link("next", all[i]!, label));
+    const moved = [...there.slice(1), there[0]!];
+    const { versions, dispute, labels } = open(
+      [...here, ...inRow(here)],
+      [...there, ...inRow(moved)],
+      "order",
+      [null, null],
+      {
+        // biome-ignore format: one line
+        class_id: "next",
+        labels: { [ANN]: here.map((l) => l.id), [BO]: there.map((l) => l.id) },
+      },
+    );
+    const steps = [...versions.steps(dispute, labels)];
+    expect(steps).toEqual([[here[0]!.id, [1, 12]], [here[1]!.id, [2, 1]]]); // biome-ignore format: one line
+  });
+
+  it("compares only the times of two tracks where these are what is asked", () => {
+    const followed = (x: number, end_frame: number) =>
+      made("place", "bbox", { keyframes: [{ frame: 5, shape: { x, y: 0, w: 10, h: 10 } }], end_frame }); // biome-ignore format: one line
+    const [mine, theirs] = [followed(0, 40), followed(1, 80)];
+    const { now, labels } = open([mine], [theirs], "place", [null, null], { name: "when", ...of(mine, theirs) }); // biome-ignore format: one line
+    expect(now()).toBe(0);
+    labels.set(mine.id, { ...mine, data: followed(3, 80).data } as Label);
+    expect(now()).toBe(1);
+    labels.set(mine.id, { ...mine, data: followed(3, 60).data } as Label);
+    expect(now()).toBe(-1);
   });
 
   it("paints a part of a recording", () => {

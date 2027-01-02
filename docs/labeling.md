@@ -171,8 +171,9 @@ Choose **Review** on **Home**. Where several people labeled the item, the bar be
 you through what they said differently. For each difference it shows the place, what is in question,
 and a button for each version with the faces of those who said it. That can be **Keep** or
 **Remove** for something that not everybody marked, two classes, two outlines, two stretches of
-time, two answers, or two orders of a page. Point at a version to see it in the work. When you
-choose one, the next difference comes.
+time, two answers, or two orders of a page. In texts and formulas, the words that differ are
+underlined. Point at a version to see it in the work. When you choose one, the next difference
+comes.
 
 ![A photo of a street in Taipei in a review. The view is close to a person whom only one of two people marked, and the bar below asks about it with the buttons Keep and Remove and the face of who said each. The card at the right lists the seven differences, each with a pink dot.](images/label-review.webp)
 

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TooltipProvider } from "@/ui";
@@ -35,8 +35,9 @@ beforeEach(() => {
 afterEach(() => session.close());
 
 /** A review of one turn that Ann gave to another speaker, and in which Bo heard another word. */
-function open(readOnly = false) {
+function open(readOnly = false, notes: string[] = []) {
   const turns = [turn(1, "s1", "I see it"), turn(2, "s2", "I sea it"), turn(3, "s2", "I see it")];
+  for (const [i, note] of notes.entries()) Object.assign(turns[i]!.attributes, { note });
   const id = (i: number) => `a000000${i}-0000-0000-0000-000000000000`;
   const workspace = {
     task: { id: "t", state: "review", round: 1 },
@@ -49,6 +50,7 @@ function open(readOnly = false) {
         id: `s${i + 1}`,
         name,
         kinds: ["segment"],
+        attributes: [{ id: "note", name: "Note", type: "text" }],
       })),
     },
     work: readOnly
@@ -85,6 +87,18 @@ function open(readOnly = false) {
       said: said([[0, 2], "I see it"], [[1], "I sea it"]),
       ...about,
     },
+    ...(notes.length
+      ? [
+          {
+            id: "note",
+            about: "attribute",
+            class_id: "s2",
+            name: "note",
+            said: notes.map((note, i) => ({ by: [id(i)], value: note })),
+            ...about,
+          },
+        ]
+      : []),
   ] as unknown as Dispute[]);
   session.review.begin([]);
   render(
@@ -120,6 +134,20 @@ it("leads from one difference to the next, and then to the end of the review", a
   expect(words()).toBe("2 settled");
   fireEvent.click(screen.getByRole("button", { name: /Accept/ }));
   expect(submit).toHaveBeenCalledOnce();
+});
+
+it("underlines the words that differ in what people wrote, unless most of them do", () => {
+  const marks = () => [...document.querySelectorAll("mark")].map((mark) => mark.textContent);
+  const walk = () =>
+    ["Enter", "Tab", "Tab"].map((key) => {
+      press(key);
+      return marks();
+    });
+  open(false, ["Invoice A-2041", "Invoice A-2014"]);
+  expect(walk()).toEqual([[], ["see", "sea"], ["2041", "2014"]]);
+  cleanup();
+  open(false, ["Too loud to hear", "She laughs"]);
+  expect(walk().at(-1)).toEqual([]);
 });
 
 it("shows who only looks the same walk, without anything to decide", () => {

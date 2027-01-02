@@ -1,6 +1,6 @@
 /** Labels in measurements over time: stretches and moments, on all channels or on some of them. */
 import { SquareSplitVertical } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from "react";
 import { Notice } from "@/ui";
 import { segmentsOf } from "../audio/segments";
 import { useClasses, useEditor, useSession } from "../context";
@@ -23,6 +23,7 @@ import {
 } from "../panels";
 import { useToCheck } from "../panels/toCheck";
 import { useByHand, useSight } from "../review/hooks";
+import { CALLS, CallsContext } from "../review/words";
 import type { Label, Labels } from "../types";
 import { CameraBand, useCameras } from "./Cameras";
 import type { Canvas } from "./canvas";
@@ -59,7 +60,7 @@ export default function SeriesEditor() {
     inTime,
   );
   return (
-    <PlotContext value={plot}>
+    <PlotProvider plot={plot}>
       <EditorFrame
         peek={isMarked ? 66 : undefined}
         thumb={isMarked ? (raise) => <ThumbBar cameras={cameras} raise={raise} /> : undefined}
@@ -89,6 +90,21 @@ export default function SeriesEditor() {
       >
         {plot && <Work cameras={cameras} />}
       </EditorFrame>
+    </PlotProvider>
+  );
+}
+
+/** Gives the editor its plot, and a review the way in which this recording writes a time. */
+function PlotProvider({ plot, children }: { plot: Plot | null; children: ReactNode }) {
+  const never = () => () => {};
+  const scale = useSyncExternalStore(plot?.store.subscribe ?? never, () => plot?.scale);
+  const calls = useMemo(() => {
+    const timeAt = (ms: number, step: number) => plot!.timeOf(ms, step);
+    return scale ? { ...CALLS, timeAt } : CALLS;
+  }, [plot, scale]);
+  return (
+    <PlotContext value={plot}>
+      <CallsContext value={calls}>{children}</CallsContext>
     </PlotContext>
   );
 }

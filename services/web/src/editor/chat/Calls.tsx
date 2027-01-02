@@ -1,6 +1,6 @@
 /** What a review calls the parts of a chat, its responses and the words in it. */
 import { type ReactNode, useMemo } from "react";
-import { CallsContext } from "../review/words";
+import { CALLS, CallsContext } from "../review/words";
 import { useChat } from "./context";
 import { useQuote } from "./keys";
 import { useWords } from "./words";
@@ -15,6 +15,7 @@ export function ChatCalls({ children }: { children: ReactNode }) {
     const partOf = (target: string) =>
       flow.parts.find((p) => target === p.id || target.startsWith(`${p.id}/`))?.name ?? "";
     return {
+      ...CALLS,
       partOf,
       letterOf,
       compared: compared ?? (["A", "B"] as const),

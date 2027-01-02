@@ -2,6 +2,7 @@
 import { createContext, use, useMemo } from "react";
 import { clock } from "@/lib/format";
 import { numberedClasses, partOf } from "@/lib/labels";
+import { wordsIn } from "../chat/diff";
 import { inWords } from "../chat/others";
 import { useEditor } from "../context";
 import { key } from "../required";
@@ -19,6 +20,8 @@ export interface Calls {
   quote: (label: Label) => string;
   /** What is asked, where the item brings its own words for it, such as criteria. */
   askedAs: (key: string) => string | undefined;
+  /** A time, exact enough to tell steps of a size apart. Both are in milliseconds. */
+  timeAt: (ms: number, step: number) => string;
 }
 export const CALLS: Calls = {
   partOf,
@@ -26,6 +29,7 @@ export const CALLS: Calls = {
   compared: ["A", "B"],
   quote: () => "",
   askedAs: () => undefined,
+  timeAt: (ms, step) => clock(ms + step / 2, Math.log10(1000 / step)),
 };
 export const CallsContext = createContext(CALLS);
 
@@ -53,6 +57,8 @@ export interface Worded {
   versions: Version[];
   /** What the labels have instead of any of them, or null. */
   own: Version | null;
+  /** They are something that people wrote, and the words that differ need to be marked. */
+  areWritten: boolean;
 }
 
 const PLACES: Partial<Record<Label["kind"], string>> = {
@@ -88,7 +94,7 @@ export function worded(
   const [first] = review.sightOf(dispute).labels;
 
   const { fps, frame_count } = review.session.state.workspace.item;
-  const isWhen = about === "place" && name === "when";
+  const isWhen = about === "place" && (name === "when" || first?.kind === "segment");
 
   const title = (): string => {
     switch (about) {
@@ -101,7 +107,7 @@ export function worded(
       case "words":
         return "Words";
       case "place":
-        if (isWhen) return fps ? "Time" : "Slices";
+        if (name === "when") return fps ? "Time" : "Slices";
         return (name && DETAILS[name]) || (first && PLACES[first.kind]) || "Outline";
       case "relation":
         return relation?.name ?? nameOf(class_id);
@@ -143,18 +149,22 @@ export function worded(
         return { text: null };
     }
   };
-  /** From when to when each of them has it, as exactly as tells them apart. */
-  const spans = (): Version[] => {
-    const ends = said.map((voice) => {
-      const data = review.versions.versionOf(dispute, voice)[0]?.data;
-      const parts = data && isTrack(data) ? partsOf(data, (frame_count ?? 1) - 1) : [];
+  /** From when to when each of them is, as exactly as tells them apart. */
+  const spans = (some: readonly (Label | undefined)[]): Version[] => {
+    const ends = some.map((label): [number, number] => {
+      if (label?.kind === "segment") return [label.data.start_ms, label.data.end_ms];
+      const parts = label && isTrack(label.data) ? partsOf(label.data, (frame_count ?? 1) - 1) : [];
       const seen = parts.filter((part) => !part.hidden);
-      return [seen[0]?.from ?? 0, (seen.at(-1)?.to ?? 0) + 1] as const;
+      const [from, to] = [seen[0]?.from ?? 0, seen.at(-1)?.to ?? 0];
+      return fps ? [msOf(from, fps), msOf(to + 1, fps)] : [from + 1, to + 1];
     });
-    for (const digits of fps ? [0, 1, 2] : [0]) {
-      const at = (frame: number) => clock(msOf(frame, fps!), digits);
-      const texts = ends.map(([from, to]) => (fps ? `${at(from)}–${at(to)}` : `${from + 1}–${to}`));
-      if (new Set(texts).size === texts.length) return texts.map((text) => ({ text }));
+    const isTime = fps || first?.kind === "segment";
+    for (const step of isTime ? [1000, 100, 10] : [1]) {
+      const at = (n: number) => (isTime ? calls.timeAt(n, step) : String(n));
+      const texts = ends.map(([from, to]) => [...new Set([at(from), at(to)])].join("–"));
+      const areStretches = !isTime || texts.every((text) => text.includes("–"));
+      if (areStretches && new Set(texts).size === texts.length)
+        return texts.map((text) => ({ text }));
     }
     return ends.map(() => ({ text: null }));
   };
@@ -176,14 +186,19 @@ export function worded(
     return { name: now.name, color: now.color };
   };
   const isOwn = review.state.now.get(dispute.id) === -1;
-  const own = isOwn ? textOf(review.versions.value(dispute, labels)) : null;
+  const theirs = said.map((voice) => review.versions.versionOf(dispute, voice)[0]);
+  const values = said.map((voice) => voice.value);
+  const versions = isWhen
+    ? spans(isOwn ? [...theirs, ...review.own(dispute)] : theirs)
+    : (isOwn ? [...values, review.versions.value(dispute, labels)] : values).map(textOf);
   return {
     title: title(),
     help: question?.help,
     thing: thing(),
     to: to ?? null,
-    versions: isWhen ? spans() : said.map((v) => textOf(v.value)),
-    own: own && about === "place" ? { text: null } : own,
+    versions: versions.slice(0, said.length),
+    own: versions[said.length] ?? null,
+    areWritten: about === "words" || (attribute ?? question)?.type === "text",
   };
 }
 
@@ -204,20 +219,28 @@ const AROUND = 5; // words that stay on each side of it
 
 /** Long texts without the words that all of them begin and end with, except for the nearest ones. */
 export function withoutShared(texts: readonly string[]): string[] {
-  const all = texts.map((text) => text.match(/\S+\s*/g) ?? []);
-  const shortest = Math.min(...all.map((words) => words.length));
-  if (all.length < 2 || !texts.some((text) => text.length > LONG)) return [...texts];
-  const isShared = (at: number) =>
-    all.every((words) => words.at(at)?.trim() === all[0]!.at(at)?.trim());
+  const all = texts.map(wordsIn);
+  const shortest = Math.min(...all.map(({ words }) => words.length));
+  const isShared = (i: number) => all.every(({ words }) => words.at(i) === all[0]!.words.at(i));
   let [head, tail] = [0, 0];
   while (head < shortest && isShared(head)) head++;
   while (tail < shortest - head && isShared(-1 - tail)) tail++;
-  const [from, to] = [Math.max(0, head - AROUND), Math.max(0, tail - AROUND)];
-  return all.map((words) => {
-    const text = words
-      .slice(from, words.length - to)
-      .join("")
-      .trim();
-    return `${from ? "… " : ""}${text}${to ? " …" : ""}`;
+  const isLong = texts.some((text) => text.length > LONG);
+  const isSame = all.every(({ words }) => words.length === head); // all but the spaces
+  if (all.length < 2 || !isLong || isSame) return [...texts];
+  return all.map(({ words, at }, i) => {
+    const [from, to] = [beyond(words, head, -1), beyond(words, words.length - 1 - tail, 1)];
+    const text = texts[i]!.slice(at[from] ?? 0, (at[to] ?? 0) + (words[to]?.length ?? 0));
+    return `${from > 0 ? "… " : ""}${text}${to < words.length - 1 ? " …" : ""}`;
   });
+}
+
+/** The place of the word that stands some words further on, not counting the signs between them. */
+function beyond(words: readonly string[], from: number, way: 1 | -1): number {
+  let [at, left] = [from, AROUND];
+  while (left && words[at + way] !== undefined) {
+    at += way;
+    if (/[\p{L}\p{N}]/u.test(words[at]!)) left--;
+  }
+  return at;
 }

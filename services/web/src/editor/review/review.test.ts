@@ -6,7 +6,7 @@ import { EditorSession } from "../session";
 import { type Label, type LabelSchema, newId, type Workspace } from "../types";
 import { askedOf, Review, standingOf } from "./review";
 import type { Dispute } from "./versions";
-import { CALLS, withoutShared, worded } from "./words";
+import { CALLS, type Version, withoutShared, worded } from "./words";
 
 const SCHEMA = {
   classes: [
@@ -318,9 +318,24 @@ it("says from when to when people followed a thing, as exactly as tells them apa
     const { title, versions } = worded(review, time, SCHEMA as LabelSchema, false, CALLS);
     return [title, ...versions.map((version) => version.text)];
   };
-  expect(asked(10, 39, 74)).toEqual(["Time", "0:00–0:04", "0:00–0:07"]);
+  expect(asked(10, 39, 74)).toEqual(["Time", "0:01–0:04", "0:01–0:08"]);
   expect(asked(10, 39, 41)).toEqual(["Time", "0:00.5–0:04.0", "0:00.5–0:04.2"]);
   expect(asked(null, 39, 74)).toEqual(["Slices", "6–40", "6–75"]);
+});
+
+it("says from when to when people heard something, and what somebody made of it by hand", () => {
+  const heard = (start_ms: number, end_ms: number) => label("car", "segment", { start_ms, end_ms });
+  const asked = (...times: [number, number][]) => {
+    const [a, b, mine] = times.map(([start, end]) => heard(start, end)) as [Label, Label, Label?];
+    const time = dispute("place", [[[ANN], null], [[BO], null]], { labels: idsOf({ [ANN]: a, [BO]: b }) }); // biome-ignore format: one line
+    const { session, review } = open([[ANN, [a]], [BO, [b]]], [time]); // biome-ignore format: one line
+    if (mine) session.change((draft) => draft.put({ ...a, data: mine.data } as Label));
+    const { title, versions, own } = worded(review, time, SCHEMA as LabelSchema, false, CALLS);
+    return [title, ...versions, ...(own ? [own] : [])].map((one) => (one as Version).text ?? one);
+  };
+  expect(asked([9052, 18583], [8950, 14450])).toEqual(["Time", "0:09–0:19", "0:09–0:14"]);
+  expect(asked([3644, 4521], [3769, 4209]), "not 0:04–0:04").toEqual(["Time", "0:03.6–0:04.5", "0:03.8–0:04.2"]); // biome-ignore format: one line
+  expect(asked([0, 9000], [0, 5000], [0, 7000])).toEqual(["Time", "0:00–0:09", "0:00–0:05", "0:00–0:07"]); // biome-ignore format: one line
 });
 
 it("shows of long texts only what is around the words that differ", () => {
@@ -330,4 +345,11 @@ it("shows of long texts only what is around the words that differ", () => {
     "… a wig in the other. He was very much confused …",
   ]);
   expect(withoutShared(["I see", "I sea"])).toEqual(["I see", "I sea"]);
+  const sum = String.raw`\mathcal{L}(\theta) = -\mathbb{E}_{(x, y) \sim \mathcal{D}} \left[\log \sigma(\beta \log \pi_{\theta}(y \mid x) - \beta \log \pi(y \mid x))\right].`; // biome-ignore format: one line
+  expect(withoutShared([`${sum} \\tag{7}`, sum.replaceAll(/ (?=[\\(=-])/g, "")])).toEqual([
+    String.raw`… \pi(y \mid x))\right]. \tag{7}`,
+    String.raw`… \pi(y\mid x))\right].`,
+  ]);
+  const spaced = `${before} ${before} ${after}`;
+  expect(withoutShared([spaced, spaced.replaceAll(", ", ",")])[0], "only spaces").toBe(spaced);
 });

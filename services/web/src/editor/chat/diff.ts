@@ -3,7 +3,8 @@
 /** A stretch of text as [start, end) in UTF-16 units, the way strings are cut. */
 export type Range = [start: number, end: number];
 
-const WORDS = /[\p{L}\p{M}\p{N}_]+|[^\s\p{L}\p{M}\p{N}_]/gu;
+// A command of a formula, such as \frac, is one word.
+const WORDS = /\\[a-zA-Z]+|[\p{L}\p{M}\p{N}_]+|[^\s\p{L}\p{M}\p{N}_]/gu;
 const SMALL = 400_000; // cells of the table that finds the longest common sequence
 
 interface Words {
@@ -12,7 +13,8 @@ interface Words {
   changed: Uint8Array;
 }
 
-function read(text: string): Words {
+/** The words of a text and its signs, and where each of them begins. */
+export function wordsIn(text: string): Words {
   const words: string[] = [];
   const at: number[] = [];
   for (const match of text.matchAll(WORDS)) {
@@ -24,7 +26,7 @@ function read(text: string): Words {
 
 /** Returns what is only in the first text, and what is only in the second. */
 export function difference(first: string, second: string): [Range[], Range[]] {
-  const [a, b] = [read(first), read(second)];
+  const [a, b] = [wordsIn(first), wordsIn(second)];
   compare(a, b, 0, a.words.length, 0, b.words.length);
   join(a, b);
   return [ranges(a, first), ranges(b, second)];

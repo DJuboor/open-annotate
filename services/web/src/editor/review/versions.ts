@@ -11,6 +11,7 @@ import { joining, linkOf, sameLinks, thingsIn } from "../same";
 import type { Draft } from "../session";
 import {
   type Attribute,
+  isTrack,
   type Label,
   type Labels,
   newId,
@@ -18,6 +19,7 @@ import {
   type Question,
   type Workspace,
 } from "../types";
+import { partsOf } from "../video/tracks";
 
 export type Dispute = Schemas["DisputeOut"];
 
@@ -56,6 +58,8 @@ function placeIn({ kind, data }: Label): string {
   }
   return `${kind} ${text}`;
 }
+
+const FEW = 8; // numbers that can be read at once
 
 export const wordsOf = (labels: readonly Label[]): string =>
   labels
@@ -169,9 +173,11 @@ export class Versions {
       }
       case "words":
         return one ? saidBy((who) => wordsOf(this.theirs(ids, who)) === wordsOf(mine)) : null;
-      case "place":
+      case "place": {
         if (!one || more) return null;
-        return saidBy((who) => this.theirs(ids, who).some((l) => placeIn(l) === placeIn(one)));
+        const read = name === "when" ? this.timesIn : placeIn;
+        return saidBy((who) => this.theirs(ids, who).some((l) => read(l) === read(one)));
+      }
       case "relation": {
         const [[a], [b]] = [this.here(joins[0]!, labels), this.here(joins[1]!, labels)];
         if (!a || !b) return null;
@@ -246,6 +252,12 @@ export class Versions {
         return null;
     }
   }
+
+  /** When a track is in view, as text to compare it. */
+  private timesIn = ({ data }: Label): string => {
+    const parts = isTrack(data) ? partsOf(data, (this.workspace.item.frame_count ?? 1) - 1) : [];
+    return parts.flatMap(({ hidden, from, to }) => (hidden ? [] : `${from}–${to}`)).join();
+  };
 
   private answers(who: string): Answers {
     return answersIn(this.sets.get(who) ?? new Map());
@@ -463,8 +475,9 @@ export class Versions {
   }
 
   /**
-   * The labels that come after another one in some version of an order, with the number that each
-   * version gives them. Those that only got another number by it are left out.
+   * The labels that have another number in some version of an order, with the number that each
+   * version gives them. Of many only those that also come after another label: the rest only moved
+   * up or down because of these.
    */
   steps(dispute: Dispute, labels: Labels): Map<string, (number | undefined)[]> {
     const versions = dispute.said.map((voice) => {
@@ -480,13 +493,11 @@ export class Versions {
         chains.flatMap((c) => c.map((id, i) => [id, { step: i + 1, after: c[i - 1] }] as const)),
       );
     });
-    const all = new Map<string, (number | undefined)[]>();
-    for (const id of labels.keys()) {
-      const places = versions.map((version) => version.get(id));
-      const [steps, after] = [places.map((p) => p?.step), places.map((p) => p?.after)];
-      if (new Set(steps).size > 1 && new Set(after).size > 1) all.set(id, steps);
-    }
-    return all;
+    const differIn = (what: "step" | "after") => (id: string) =>
+      new Set(versions.map((version) => version.get(id)?.[what])).size > 1;
+    const all = [...labels.keys()].filter(differIn("step"));
+    const shown = all.length > FEW ? all.filter(differIn("after")) : all;
+    return new Map(shown.map((id) => [id, versions.map((version) => version.get(id)?.step)]));
   }
 
   /** Gives an answer of theirs, and the ones to what is asked only because of it. */
