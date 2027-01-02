@@ -16,7 +16,8 @@ import { useWords } from "./words";
 
 /**
  * The steps from "A is much better" to "B is much better", as they stand on the screen: A at the
- * left, B at the right. The keys from 1 on are the same.
+ * left, B at the right. The keys from 1 on are the same. Below them stand the words of the two
+ * ends and of the middle, and then those of what was chosen.
  */
 export function Preference({
   question,
@@ -41,44 +42,49 @@ export function Preference({
     return <p className="text-ink-3">There is only one response, so nothing to compare.</p>;
   const sides = [...compared].sort() as [string, string];
   const chosen = typeof value === "number" ? turned(value, compared) : null;
+  const steps = comparisons(question);
+  const wordsOf = (step: number) => comparedInWords(question, step, sides);
+  const at = chosen === null ? -1 : steps.indexOf(chosen);
   return (
-    <Segments
-      choices={comparisons(question).map((step, i) => ({
-        key: String(i + 1),
-        value: step,
-        name: comparedInWords(question, step, sides),
-      }))}
-      value={chosen}
-      onPick={(step) => set(step === null ? null : turned(step as number, compared))}
-      labelOf={({ value, name }) => (
-        <span className="grid justify-items-center py-1.5">
-          <span className="sr-only">{name}</span>
-          <span aria-hidden className="font-[640] text-body leading-5">
-            {value ? sides[Number(value) < 0 ? 0 : 1] : "="}
-          </span>
-          <span aria-hidden className="text-micro leading-4">
-            {value ? name.split(" ")[2] : "equal"}
-          </span>
-        </span>
-      )}
-      said={said?.map((s) => ({ ...s, value: turned(s.value as number, compared) }))}
-      className="[&>button]:flex-1 [&>button]:px-0"
-      {...{ numbered, suggested, disabled }}
-    />
-  );
-}
-
-/**
- * What was chosen, in words. Its line is there before, so that nothing below it moves. A phone has
- * no room for a line that says what the pressed step says.
- */
-export function Verdict({ question, value }: { question: Question; value: unknown }) {
-  const { compared } = useWords();
-  if (!compared) return null;
-  return (
-    <p className="mt-1.5 min-h-5 text-center font-[580] max-md:hidden" aria-live="polite">
-      {typeof value === "number" && comparedInWords(question, value, compared)}
-    </p>
+    <div>
+      <Segments
+        choices={steps.map((step, i) => ({
+          key: String(i + 1),
+          value: step,
+          name: wordsOf(step),
+          title: wordsOf(step),
+        }))}
+        value={chosen}
+        onPick={(step) => set(step === null ? null : turned(step as number, compared))}
+        labelOf={({ name }) => <span className="sr-only">{name}</span>}
+        said={said?.map((s) => ({ ...s, value: turned(s.value as number, compared) }))}
+        className="num bg-transparent p-0 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:bg-pressed [&>button]:px-0"
+        {...{ numbered, suggested, disabled }}
+      />
+      {/* One line in both cases, so that nothing below it moves. */}
+      <p
+        aria-hidden
+        className={cn(
+          "mt-1 flex h-4.5 text-caption",
+          at < 0
+            ? "justify-between text-ink-3"
+            : [
+                "font-[580]",
+                at < (steps.length - 1) / 2
+                  ? "justify-start"
+                  : at > (steps.length - 1) / 2
+                    ? "justify-end"
+                    : "justify-center",
+              ],
+        )}
+      >
+        {at < 0
+          ? [steps[0]!, ...(steps.includes(0) ? [0] : []), steps.at(-1)!].map((step) => (
+              <span key={step}>{wordsOf(step)}</span>
+            ))
+          : wordsOf(chosen!)}
+      </p>
+    </div>
   );
 }
 

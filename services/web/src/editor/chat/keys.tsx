@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Asked } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useClasses, useEditor, useSession } from "../context";
-import { Inspector, toggled } from "../panels";
+import { Attributes, toggled, useChosen } from "../panels";
 import { valueOfKey } from "../panels/answerKeys";
 import { useClassRows } from "../panels/classList";
 import { isInSight, onButton, useReadingKeys } from "../reading";
@@ -290,14 +290,18 @@ export function LabelDetails() {
     ],
     labeling && !readOnly,
   );
-  const quote = useQuote();
+  const chosen = useChosen();
+  const owner = classes.get(chosen[0]?.class_id ?? "");
+  const isAlike = chosen.every((l) => l.class_id === owner?.id);
+  if (!owner || !isAlike || !shown(chosen[0]).length) return null;
   return (
-    <div ref={details} className="contents">
-      <Inspector
-        active={attribute?.id}
-        details={(l) => <p className="line-clamp-3 text-caption text-ink-3">{quote(l)}</p>}
-      />
-    </div>
+    <section
+      ref={details}
+      aria-label={`What is asked about ${owner.name}`}
+      className="border-b px-4 py-2.5"
+    >
+      <Attributes owner={owner} labels={chosen} active={attribute?.id} />
+    </section>
   );
 }
 

@@ -1,14 +1,14 @@
 /**
- * What people press to answer a question about a chat. Each question has one control instead of
- * loose buttons: a few short answers are a row, longer ones a list, and the same answers about
- * several responses are a table with a column for each of them.
+ * What people press to answer a question about a chat: a few short answers are one row, others are
+ * the same buttons as in every other editor, and what is asked about several responses alike has a
+ * box for each of them.
  */
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Tooltip } from "@/ui";
 import type { Choice } from "../panels/answerKeys";
-import type { Option } from "../panels/Choices";
+import { ChoiceButton, type Option } from "../panels/Choices";
 import { Faces, namesOf } from "./Faces";
 import { type Said, whoSaid } from "./others";
 
@@ -33,22 +33,6 @@ const about = (meaning: ReactNode, who: Said[]): ReactNode =>
     meaning || namesOf(who)
   );
 
-const FRAME = "rounded-[10px] border border-line-2 bg-surface";
-const PRESS =
-  "transition-colors outline-offset-[-2px] enabled:not-aria-pressed:hover:bg-hover disabled:cursor-default not-aria-pressed:disabled:text-ink-3";
-const SUGGESTED =
-  "aria-pressed:bg-accent-soft aria-pressed:text-accent-ink aria-pressed:shadow-[inset_0_0_0_1.5px_var(--accent)]";
-
-/** The key of an answer, small in its corner, so that nothing moves when it comes and goes. */
-const Corner = ({ children }: { children: ReactNode }) => (
-  <span
-    aria-hidden
-    className="num absolute top-0.5 left-1.5 text-[0.625rem] leading-3 opacity-60 pointer-coarse:hidden"
-  >
-    {children}
-  </span>
-);
-
 /** Short answers next to each other: yes and no, the steps of a scale, or a few words. */
 export function Segments({
   choices,
@@ -71,10 +55,12 @@ export function Segments({
   className?: string;
 }) {
   return (
-    <div className={cn(FRAME, "flex", className)}>
+    <div className={cn("flex gap-0.5 rounded-sm bg-pressed p-0.5", className)}>
       {choices.map((c) => {
         const pressed = value === c.value;
         const who = whoSaid(said, c.value);
+        // Its place stays free, so that nothing moves when the keys come and go.
+        const hasKey = numbered !== undefined && c.key && c.key !== c.name;
         return (
           <Tooltip key={c.name} content={about(c.title, who)}>
             <button
@@ -84,17 +70,29 @@ export function Segments({
               disabled={disabled}
               onClick={() => onPick(pressed ? null : c.value)}
               className={cn(
-                PRESS,
-                "relative flex min-h-8 min-w-0 flex-auto flex-col items-center justify-center not-first:border-line-2 not-first:border-l px-2 py-1 text-center font-[540] leading-tight first:rounded-l-[9px] last:rounded-r-[9px] pointer-coarse:min-h-11",
+                "flex min-h-7 min-w-9 flex-auto flex-col items-center justify-center rounded-[8px] px-2 text-center font-[540] leading-tight transition-colors disabled:cursor-default pointer-coarse:min-h-10",
+                "enabled:not-aria-pressed:hover:bg-line-2 not-aria-pressed:disabled:text-ink-3",
                 "aria-pressed:bg-accent aria-pressed:text-on-accent",
-                suggested && SUGGESTED,
+                suggested && "aria-pressed:bg-accent/22 aria-pressed:text-accent-ink",
               )}
             >
-              {numbered && c.key && c.key !== c.name && <Corner>{c.key}</Corner>}
-              {labelOf(c)}
+              <span className="flex items-center gap-1.5">
+                {hasKey && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "num text-caption opacity-60 pointer-coarse:hidden",
+                      !numbered && "invisible w-0 -mr-1.5",
+                    )}
+                  >
+                    {c.key}
+                  </span>
+                )}
+                {labelOf(c)}
+              </span>
               {/* As tall where nobody chose it, so that the answers stay on one line. */}
               {said && (
-                <span className="mt-1 h-4">
+                <span className="mb-0.5 h-4">
                   <Faces of={who} most={most} />
                 </span>
               )}
@@ -106,19 +104,28 @@ export function Segments({
   );
 }
 
+const BOX =
+  "grid size-7 place-items-center rounded-[8px] font-[620] text-caption transition-colors duration-100 pointer-coarse:size-9";
+const CHOSEN = {
+  sure: "bg-accent text-on-accent",
+  suggested: "bg-accent/22 text-accent-ink",
+  fault: "bg-bad-fill text-white",
+};
+
 /**
  * Whether one of several responses does something: a press says yes, and the next one no. Until
- * then it shows the letter of the response, which is its key as well.
+ * then the box is empty, and has the letter that presses it while the keys are here.
  */
 export function Tick({
   letter,
   value,
   onPress,
   isAgainst,
+  numbered,
   suggested,
   disabled,
   said,
-}: Omit<Look, "numbered"> & {
+}: Look & {
   letter: string;
   value: unknown;
   onPress: () => void;
@@ -127,6 +134,8 @@ export function Tick({
 }) {
   const sides = [true, false].map((v) => whoSaid(said, v));
   const differ = sides.every((who) => who.length > 0);
+  // Where everybody said what stands here, their faces would say nothing.
+  const isShown = (who: Said[], answer: boolean) => who.length > 0 && (differ || answer !== value);
   const names = ["Yes", "No"].flatMap((word, i) =>
     sides[i]!.length ? `${word}: ${namesOf(sides[i]!)}` : [],
   );
@@ -151,16 +160,15 @@ export function Tick({
         <span
           aria-hidden
           className={cn(
-            "grid size-7 place-items-center rounded-[8px] font-[620] text-caption transition-colors duration-100 pointer-coarse:size-9",
+            BOX,
             value === undefined &&
-              "text-ink-2 shadow-[inset_0_0_0_1.5px_var(--line-2)] group-enabled:group-hover:bg-hover",
-            value === false && "bg-pressed text-ink-3",
-            value === true && (isAgainst ? "bg-bad-fill text-white" : "bg-accent text-on-accent"),
-            suggested && "bg-accent-soft text-accent-ink shadow-[inset_0_0_0_1.5px_var(--accent)]",
+              "bg-pressed text-ink-2 group-enabled:group-hover:bg-line-2 group-enabled:group-hover:text-ink",
+            value === false && (suggested ? CHOSEN.suggested : "bg-pressed text-ink-3"),
+            value === true && CHOSEN[suggested ? "suggested" : isAgainst ? "fault" : "sure"],
           )}
         >
           {value === undefined ? (
-            letter
+            <span className={cn(!numbered && "pointer-fine:hidden")}>{letter}</span>
           ) : value ? (
             <Check className="size-4" strokeWidth={3} />
           ) : (
@@ -169,10 +177,10 @@ export function Tick({
         </span>
         {sides.map(
           (who, i) =>
-            who.length > 0 && (
+            isShown(who, !i) && (
               <span key={i} className="flex h-4 items-center gap-0.5 text-ink-3">
                 {differ && (i ? <X className="size-2.5" /> : <Check className="size-2.5" />)}
-                <Faces of={who} most={differ ? 1 : 2} />
+                <Faces of={who} most={1} />
               </span>
             ),
         )}
@@ -181,116 +189,66 @@ export function Tick({
   );
 }
 
-/** What stands in front of an option: whether it is chosen, and until then the key for it. */
-function Mark({ pressed, several, digit }: { pressed: boolean; several: boolean; digit?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "num grid size-4.5 shrink-0 place-items-center text-[0.65625rem] leading-none",
-        several ? "rounded-[5px]" : "rounded-full",
-        pressed
-          ? "bg-accent text-on-accent"
-          : "text-ink-3 shadow-[inset_0_0_0_1.5px_var(--line-2)]",
-      )}
-    >
-      {pressed ? (
-        <Check className="size-3" strokeWidth={3} />
-      ) : (
-        <span className="pointer-coarse:hidden">{digit}</span>
-      )}
-    </span>
-  );
-}
+const digitOf = (index: number): number | undefined => (index < 10 ? (index + 1) % 10 : undefined);
 
-const digitOf = (index: number): string | undefined =>
-  index < 10 ? String((index + 1) % 10) : undefined;
-
-/** Two columns of names, unless one of them is too long for that. */
-const SHORT = 19;
-/** In a long list names may take two lines, because all of it has to be seen at once. */
-const LONG_LIST = 5;
-const TWO_LINES = 48;
-
-/** All options of one question below each other, with what they mean when that is wanted. */
+/** All options of one question, with what they mean when that is wanted. */
 export function Options({
   options,
-  several,
   chosen,
   onPick,
   meant,
-  numbered,
+  numbered = false,
   suggested,
   disabled,
   said,
 }: Look & {
   options: Option[];
-  several: boolean;
   chosen: string[];
   onPick: (id: string) => void;
   /** Say below each name what it means. */
   meant: boolean;
 }) {
-  const most = options.length > LONG_LIST ? TWO_LINES : SHORT;
-  const isPaired = !meant && options.length > 3 && options.every((o) => o.name.length <= most);
   return (
-    <div
-      className={cn(
-        FRAME,
-        "grid gap-px overflow-clip bg-line",
-        isPaired && "grid-cols-2 [&>:last-child:nth-child(odd)]:col-span-2",
-      )}
-    >
+    <div className="flex flex-wrap gap-1.5">
       {options.map((option, i) => {
         const pressed = chosen.includes(option.id);
         const who = whoSaid(said, option.id);
         return (
-          <Tooltip key={option.id} content={about(meant ? null : option.description, who)}>
-            <button
-              type="button"
-              aria-pressed={pressed}
-              disabled={disabled}
-              onClick={() => onPick(option.id)}
-              className={cn(
-                PRESS,
-                "flex min-h-8.5 min-w-0 items-start gap-2.5 bg-surface bg-clip-padding px-2.5 py-1.75 text-left font-[540] leading-5 enabled:not-aria-pressed:hover:bg-canvas pointer-coarse:min-h-11 pointer-coarse:items-center",
-                "aria-pressed:bg-accent-soft aria-pressed:text-accent-ink",
-                suggested && "aria-pressed:shadow-[inset_0_0_0_1.5px_var(--accent)]",
+          <ChoiceButton
+            key={option.id}
+            pressed={pressed}
+            suggested={suggested}
+            disabled={disabled}
+            number={digitOf(i)}
+            isWaiting={!numbered}
+            title={[!meant && option.description, namesOf(who)].filter(Boolean).join(" ") || null}
+            onClick={() => onPick(option.id)}
+            className={cn("min-h-8", meant && "flex w-full items-baseline")}
+          >
+            <span className={cn(meant && "min-w-0 flex-1")}>
+              {option.name}
+              {meant && option.description && (
+                <span
+                  className={cn(
+                    "mt-0.5 block text-pretty font-[450] text-caption",
+                    !pressed && "text-ink-2",
+                  )}
+                >
+                  {option.description}
+                </span>
               )}
-            >
-              <span className="grid h-5 place-items-center">
-                <Mark
-                  pressed={pressed && !suggested}
-                  several={several}
-                  digit={numbered ? digitOf(i) : undefined}
-                />
-              </span>
-              <span className="min-w-0 flex-1 text-pretty">
-                {option.name}
-                {meant && option.description && (
-                  <span
-                    className={cn(
-                      "block text-pretty font-[450] text-caption",
-                      !pressed && "text-ink-2",
-                    )}
-                  >
-                    {option.description}
-                  </span>
-                )}
-              </span>
-              <Faces of={who} className="h-5" />
-            </button>
-          </Tooltip>
+            </span>
+            <Faces of={who} />
+          </ChoiceButton>
         );
       })}
     </div>
   );
 }
 
-/** The marks of one response in the table of options, one below the other. */
+/** The boxes of one response at all options, one below the other. */
 export function Marks({
   options,
-  several,
   chosen,
   onPick,
   name,
@@ -300,7 +258,6 @@ export function Marks({
   said,
 }: Look & {
   options: Option[];
-  several: boolean;
   chosen: string[];
   onPick: (id: string) => void;
   /** Whose column it is. */
@@ -317,14 +274,24 @@ export function Marks({
           aria-label={`${option.name}, ${name}`}
           disabled={disabled}
           onClick={() => onPick(option.id)}
-          className={cn(
-            PRESS,
-            "grid min-h-7.5 place-content-center place-items-center gap-1 border-line border-t pointer-coarse:min-h-11",
-            who.length > 0 && "py-1",
-            suggested && pressed && "bg-accent-soft",
-          )}
+          className="group grid min-h-8 place-content-center place-items-center gap-1 rounded-sm outline-offset-[-2px] pointer-coarse:min-h-11"
         >
-          <Mark pressed={pressed} several={several} digit={numbered ? digitOf(i) : undefined} />
+          <span
+            aria-hidden
+            className={cn(
+              BOX,
+              "num",
+              pressed
+                ? CHOSEN[suggested ? "suggested" : "sure"]
+                : "bg-pressed text-ink-3 group-enabled:group-hover:bg-line-2",
+            )}
+          >
+            {pressed ? (
+              <Check className="size-4" strokeWidth={3} />
+            ) : (
+              numbered && <span className="pointer-coarse:hidden">{digitOf(i)}</span>
+            )}
+          </span>
           <Faces of={who} most={3} />
         </button>
       </Tooltip>

@@ -116,7 +116,7 @@ interface Slots {
   peek?: number;
   /** What comes before submitting, in place of its button, such as the next message of a conversation. */
   first?: First;
-  /** The button that finishes the task stands at the foot of the panel, and not in the top bar. */
+  /** The panel has the button that finishes the task: a FinishHere, in place of the top bar. */
   finishesInPanel?: boolean;
   children: ReactNode;
 }
@@ -251,9 +251,9 @@ function Wide({
         {panel && (
           <SidePanel width={panelWidth}>
             {panel}
-            {isBelow && (
-              // In the same place for every task, however much is asked.
-              <div className="mt-auto shrink-0">
+            {/* Comments and history take the place of the card that has it. */}
+            {isBelow && aside && (
+              <div className={cn(CARD, "shrink-0 empty:hidden *:border-t-0")}>
                 <Finish wide first={first} />
               </div>
             )}
@@ -789,6 +789,12 @@ const BEFORE = "shift+mod+enter";
 /** Skips a task, or sends the labels of somebody back: both instead of Cmd+Enter, with a reason. */
 const INSTEAD = "shift+s";
 const FINISHED = { submitted: true, skipped: true };
+
+/** The same at the foot of a card with questions. A phone has it below its sheet. */
+export function FinishHere({ first }: { first?: First }) {
+  const { trial } = useEditorActions();
+  return useSmall() || trial ? null : <Finish wide first={first} />;
+}
 
 /** The one thing to do next: submit, accept, or take the task. */
 function Finish({ wide, first }: { wide?: boolean; first?: First }) {

@@ -1,6 +1,6 @@
 /**
  * Conversations, responses to compare or grade, and what agents did. The texts are for reading,
- * and everything that is asked about them stands on one sheet beside them.
+ * and everything that is asked about them stands on one card beside them.
  */
 import { Files } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,16 +11,16 @@ import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, loadMarkdown, Sheet, TextButton, Tooltip } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
-import { Classes, Compare, LabelList, Relations, Suggestions } from "../panels";
+import { Card, Compare, Marks, Suggestions } from "../panels";
 import { TalkEditor } from "../talk/TalkEditor";
 import { ThumbBar } from "../text/ThumbBar";
 import {
   AnswerSheet,
   COLUMNS,
+  Sheet as Questions,
   useBlocks,
-  WIDTH_TO_WRITE,
+  WIDTH_FOR_CRITERIA,
   WIDTHS,
-  WIDTHS_FOR_CRITERIA,
 } from "./AnswerSheet";
 import { ClipBar, ClipKeys, Clips } from "./Clips";
 import { Comparison, isNarrow } from "./Comparison";
@@ -30,6 +30,7 @@ import {
   clipsIn,
   comparedIn,
   documentsIn,
+  isShort,
   namesIn,
   needsList,
   partsOf,
@@ -41,7 +42,7 @@ import { Flow } from "./flow";
 import { Keys, LabelDetails, useQuote, useTextChanges } from "./keys";
 import { disputed, useOthers } from "./others";
 import { ReadingBar, TextMenu, TextSwitch } from "./ReadingBar";
-import { ShortReference, Sources } from "./Sources";
+import { ReferenceBeside, Sources } from "./Sources";
 import { StepList } from "./StepList";
 import { Together } from "./together";
 
@@ -84,6 +85,9 @@ export const WRAPPED = "[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywh
 export const AROUND = 36;
 /** With less room for the texts, the list of steps opens when somebody wants it. */
 const ROOM_FOR_LIST = 880;
+const LIST = 280; // pixels
+/** From here on a reference has its place beside the conversation. */
+const ROOM_FOR_REFERENCE = 840;
 
 /** A chat that is there already, to read and judge. */
 function GivenChat() {
@@ -193,17 +197,23 @@ function GivenChat() {
   const asks = (kind: string) =>
     flow.parts.filter((p) => p.id.startsWith(kind) && p.questions.length).length;
   const columns = [asks("responses/"), asks("context/")].filter((n) => n <= COLUMNS);
-  const widths = flow.parts.some((p) => p.questions.some((a) => a.criterion))
-    ? WIDTHS_FOR_CRITERIA
-    : WIDTHS;
-  const writes = schema.questions?.some((q) => q.type === "rubric");
+  const hasCriteria =
+    schema.questions?.some((q) => q.type === "rubric") ||
+    flow.parts.some((p) => p.questions.some((a) => a.criterion));
   const hasPanel = flow.parts.some((p) => p.questions.length) || marking || others.size > 0;
   const looks = {
     onFormatted: () => setFormatted(!formatted),
     comparing: compares ? comparing : undefined,
     onComparing: () => setComparing(!comparing),
   };
-  const first = small || !hasPanel; // the texts have what stands on the sheet elsewhere
+  const hasReference = isShort(content);
+  const isInline = small || !hasPanel; // the texts have what stands beside them elsewhere
+  const isBeside =
+    !isInline &&
+    hasReference &&
+    !compares &&
+    !clips &&
+    width - left - (isListed ? LIST : 0) >= ROOM_FOR_REFERENCE;
   const several = sets.filter((s) => s.stage === "annotate").length > 1;
   const agreement =
     differing.size > 0 ? (
@@ -217,7 +227,7 @@ function GivenChat() {
   return (
     <ChatProvider value={chat}>
       <EditorFrame
-        panelWidth={writes ? WIDTH_TO_WRITE : widths[Math.max(1, ...columns)]}
+        panelWidth={hasCriteria ? WIDTH_FOR_CRITERIA : WIDTHS[Math.max(1, ...columns)]}
         finishesInPanel
         peek={Math.min(tall + AROUND, window.innerHeight * 0.42)}
         thumb={(openPanel) =>
@@ -245,21 +255,22 @@ function GivenChat() {
         }
         panel={
           hasPanel && (
-            <div className="flex min-h-0 flex-col overflow-y-auto" data-chat>
-              {!small && <ShortReference inline className="border-b px-4 py-3" />}
-              {!small && <Suggestions />}
+            <>
+              {!small && hasReference && width > 0 && !isBeside && (
+                <Card className="shrink-0 px-4 py-2.5">
+                  <ReferenceBeside />
+                </Card>
+              )}
               {!small && <Compare actions={agreement} />}
-              {marking && <LabelDetails />}
-              <Asked onList={openList} onTall={small ? setTall : undefined} />
+              {marking && !small && <Marked flow={flow} digits={labeling} />}
+              <Questions>
+                {marking && <LabelDetails />}
+                <Asked onList={openList} onTall={small ? setTall : undefined} />
+              </Questions>
               {small && <Suggestions />}
               {small && <Compare actions={agreement} />}
-              {marking && (
-                <>
-                  {!small && <Classes digits={labeling} />}
-                  <Marked flow={flow} />
-                </>
-              )}
-            </div>
+              {marking && small && <Marked flow={flow} digits={labeling} />}
+            </>
           )
         }
       >
@@ -294,7 +305,9 @@ function GivenChat() {
                   <Sources className="flex-1" />
                 </div>
               )}
-              {isListed && <StepList className="w-70 shrink-0 border-r bg-surface" />}
+              {isListed && (
+                <StepList className="shrink-0 border-r bg-surface" style={{ width: LIST }} />
+              )}
               <div
                 className={cn(
                   "flex min-h-0 min-w-0 flex-1 flex-col",
@@ -304,17 +317,17 @@ function GivenChat() {
                 {!hasPanel && <Suggestions />}
                 {clips ? (
                   <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                    <Clips {...clips} narrow={narrow} reference={first} />
+                    <Clips {...clips} narrow={narrow} reference={isInline} />
                   </div>
                 ) : compares ? (
                   <Comparison
                     width={width - left}
                     isBeside={left > 0}
                     comparing={comparing}
-                    reference={first}
+                    reference={isInline}
                   />
                 ) : (
-                  <Conversation reference={first} />
+                  <Conversation reference={isInline ? "inline" : isBeside ? "beside" : null} />
                 )}
               </div>
             </>
@@ -339,25 +352,17 @@ function Asked({ onList, onTall }: { onList?: () => void; onTall?: (pixels: numb
 }
 
 /** The labels on words, and the links between them. */
-function Marked({ flow }: { flow: Flow }) {
+function Marked({ flow, digits }: { flow: Flow; digits: boolean }) {
   const quote = useQuote();
-  const small = useSmall();
   return (
-    <>
-      <Relations describe={quote} />
-      <LabelList
-        describe={quote}
-        onOpen={(label) => {
-          if (label.kind !== "span" || !label.data.target) return;
-          flow.goTo(label.data.target);
-          flow.session.select([label.id]);
-        }}
-        empty={
-          small
-            ? "Nothing is marked yet. Tap a word, then its class."
-            : "Nothing is marked yet. Select words, or press the right arrow and choose a class with its number."
-        }
-      />
-    </>
+    <Marks
+      digits={digits}
+      describe={quote}
+      onPick={(label) => {
+        if (label.kind !== "span" || !label.data.target) return;
+        flow.goTo(label.data.target);
+        flow.session.select([label.id]);
+      }}
+    />
   );
 }

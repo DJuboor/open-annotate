@@ -326,7 +326,7 @@ it("has a mark for each response at every criterion of the item", () => {
     screen.getAllByRole("button", { name: /^Response [AB]$/, pressed: undefined }).slice(2);
   const pressed = () => marks().map((m) => m.getAttribute("aria-pressed"));
   expect(screen.getByRole("heading", { name: "Met?" })).toBeTruthy();
-  expect(screen.getAllByText("Counts against it")).toHaveLength(1);
+  expect(screen.getAllByText("Mistake")).toHaveLength(1);
   expect(pressed()).toEqual(["mixed", "mixed", "mixed", "mixed"]);
   press("b");
   press("Enter");

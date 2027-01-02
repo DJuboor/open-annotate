@@ -5,7 +5,8 @@ import { isWriting } from "../turns";
 import type { Question, Turn } from "../types";
 
 const compares = ({ type }: Question): boolean => type === "preference" || type === "ranking";
-const isAboutAll = (q: Question): boolean => (q.scope ?? "item") === "item" && !compares(q);
+/** Whether it is asked once about the conversation, and not about each message. */
+export const isAboutAll = (q: Question): boolean => (q.scope ?? "item") === "item" && !compares(q);
 
 /**
  * What is asked about one turn: about each of its answers, and about all of them. Whichever the

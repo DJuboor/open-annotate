@@ -13,8 +13,10 @@ import { ShortReference } from "./Sources";
 
 /** Narrower than this, nobody reads two texts next to each other with pleasure. */
 const COLUMN = 340;
-/** With more responses than fit, the next one looks in from the side. */
-const ONE_OF_MANY = 400;
+/** Three or more are mostly short, and worth a little less room when all of them are in sight. */
+const OF_SEVERAL = 300;
+/** With more responses than fit, this much of the next one looks in from the side. */
+const NEXT = 80;
 /** Whether there is room for only one response at a time. */
 export const isNarrow = (width: number): boolean => width < COLUMN * 2;
 
@@ -50,7 +52,8 @@ export function Comparison({
   const ranges = useMemo(() => (comparing ? difference(a, b) : null), [comparing, a, b]);
   const isAlike = ranges && share(a, ranges[0]) < 0.8;
   const shown = narrow ? order.slice(Math.max(at, 0), Math.max(at, 0) + 1) : order;
-  const fits = width >= order.length * COLUMN;
+  const fits = width >= order.length * (order.length > 2 ? OF_SEVERAL : COLUMN);
+  const inSight = Math.max(1, Math.floor((width - NEXT) / COLUMN));
   return (
     <div
       ref={page}
@@ -82,7 +85,7 @@ export function Comparison({
           narrow || stacked
             ? undefined
             : {
-                width: fits ? "100%" : order.length * ONE_OF_MANY,
+                width: fits ? "100%" : (order.length * (width - NEXT)) / inSight,
                 gridTemplateColumns: `repeat(${order.length}, minmax(0, 1fr))`,
               }
         }

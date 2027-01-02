@@ -1,6 +1,6 @@
 /** The documents, the reference and the criteria of a conversation, to read beside it. */
 import { ExternalLink } from "lucide-react";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Reading } from "./Body";
 import { Criteria } from "./Criteria";
@@ -10,8 +10,8 @@ import { useLook } from "./page";
 import { Answered } from "./ReadingBar";
 
 /**
- * A reference of a line or two, next to what was asked: at the top of the panel, where it stays in
- * view, or in the text where no panel is open.
+ * A reference of a line or two, in the text below what was asked. Where the questions have a place
+ * of their own, it stands beside the conversation or above them: see ReferenceBeside.
  */
 export function ShortReference({ inline, className }: { inline: boolean; className?: string }) {
   const { content } = useChat();
@@ -20,6 +20,30 @@ export function ShortReference({ inline, className }: { inline: boolean; classNa
     <section aria-label="Reference answer" className={className}>
       <h2 className="font-[560] text-caption text-ink-3">Reference answer</h2>
       <Reading text={content.reference!} />
+    </section>
+  );
+}
+
+/** The same in small type, where it stays in sight while people read and answer. */
+export function ReferenceBeside({ className }: { className?: string }) {
+  const { content } = useChat();
+  const [isWhole, setWhole] = useState(false);
+  return (
+    <section aria-label="Reference answer" className={className}>
+      <h2 className="text-caption text-ink-3">Reference answer</h2>
+      <button
+        type="button"
+        aria-expanded={isWhole}
+        onClick={() => setWhole(!isWhole)}
+        translate="no"
+        className="mt-0.5 block w-full select-text rounded-xs text-left text-small"
+      >
+        <span
+          className={cn("whitespace-pre-line [overflow-wrap:anywhere]", !isWhole && "line-clamp-5")}
+        >
+          {content.reference}
+        </span>
+      </button>
     </section>
   );
 }

@@ -34,7 +34,7 @@ export interface Asked {
 const keyOf = ({ question, target }: Asked) => (target ? `${question.id}@${target}` : question.id);
 
 /** Who suggested the answer to a question, as far as that is known. */
-const useSuggester = ({ question, target }: Asked) => {
+export const useSuggester = ({ question, target }: Asked) => {
   const session = useSession();
   return useEditor(() => session.suggestedBy(session.answerTo(question.id, target)?.id));
 };

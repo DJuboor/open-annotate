@@ -1,6 +1,6 @@
 /**
  * Holding a conversation with one or more models. People write, the models answer next to each
- * other, people judge the answers on the sheet beside them, and the conversation goes on with the
+ * other, people judge the answers on the card beside them, and the conversation goes on with the
  * better one.
  */
 import { Undo2 } from "lucide-react";
@@ -11,7 +11,7 @@ import { plural } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, loadMarkdown, toast, toastError } from "@/ui";
-import { AnswerSheet, headOf, WIDTHS } from "../chat/AnswerSheet";
+import { AnswerSheet, headOf, Sheet, WIDTHS } from "../chat/AnswerSheet";
 import { AROUND, useKept, useWidth, WRAPPED } from "../chat/ChatEditor";
 import { StepRow } from "../chat/Conversation";
 import { type Criterion, readContent, stepsOf } from "../chat/content";
@@ -198,6 +198,8 @@ export function TalkEditor() {
   const hasPanel = questions.length > 0;
   const whole = flow.parts.find((p) => p.id === "item");
   const asksTurns = questions.length > (whole?.questions.length ?? 0);
+  // Nobody can say how all of it went before there is enough of it.
+  const asksWhole = !asksTurns || !talking || turns.length >= least;
   const columns = asksEach(questions) ? answering : 1;
   const looks = { onFormatted: () => setFormatted(!formatted) };
   // On a phone there is room for the questions about the last answers, or for what comes after them.
@@ -245,27 +247,29 @@ export function TalkEditor() {
         bar={!small && <TextMenu {...looks} />}
         panel={
           hasPanel && (
-            <div className="flex min-h-0 flex-col overflow-y-auto" data-chat>
+            <>
               {!small && <Compare />}
-              <AnswerSheet
-                blocks={
-                  whole
-                    ? [
-                        {
-                          id: "item",
-                          name: whole.name,
-                          ...headOf(whole, questions),
-                          parts: [whole],
-                        },
-                      ]
-                    : []
-                }
-                onTall={small ? setTall : undefined}
-              >
-                {asksTurns && <TurnQuestions turns={turns} answers={answering} />}
-              </AnswerSheet>
+              <Sheet first={first}>
+                <AnswerSheet
+                  blocks={
+                    whole && asksWhole
+                      ? [
+                          {
+                            id: "item",
+                            name: asksTurns ? whole.name : undefined,
+                            ...headOf(whole, questions),
+                            parts: [whole],
+                          },
+                        ]
+                      : []
+                  }
+                  onTall={small ? setTall : undefined}
+                >
+                  {asksTurns && <TurnQuestions turns={turns} />}
+                </AnswerSheet>
+              </Sheet>
               {small && <Compare />}
-            </div>
+            </>
           )
         }
       >

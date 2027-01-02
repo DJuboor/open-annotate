@@ -1,6 +1,7 @@
 /** What the responses to an item are judged by, to read where nobody is asked about it. */
+import { cn } from "@/lib/cn";
 import { byHeading, type Criterion } from "./content";
-import { weightText } from "./score";
+import { signed } from "./score";
 
 export function Criteria({
   rubric,
@@ -27,14 +28,14 @@ export function Criteria({
 
 /** What an answer of yes counts, or only that it counts against a response. */
 export const Counts = ({ points, isShown }: { points: number; isShown?: boolean }) =>
-  points < 0 ? (
-    <span className="num whitespace-nowrap font-[560] text-bad text-caption">
-      {isShown ? weightText(points) : "Counts against it"}
+  (points < 0 || isShown) && (
+    <span
+      title={points < 0 ? "Counts against the answer" : undefined}
+      className={cn(
+        "num whitespace-nowrap font-normal text-caption",
+        points < 0 ? "text-bad" : "text-ink-3",
+      )}
+    >
+      {isShown ? signed(points) : "Mistake"}
     </span>
-  ) : (
-    isShown && (
-      <span className="num whitespace-nowrap font-normal text-caption text-ink-3">
-        {weightText(points)}
-      </span>
-    )
   );

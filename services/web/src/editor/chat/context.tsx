@@ -48,6 +48,13 @@ export function useLabeling(): boolean {
 }
 
 /**
+ * Whether a key brought the focus there. What is pressed becomes active with the click, because
+ * rows grow and shrink then, and must not do so between the button going down and up.
+ */
+export const isByKey = (field: Element): boolean =>
+  field.matches(":focus-visible") && !field.matches(":active");
+
+/**
  * Brings the beginning of a part into view when a key took somebody there. What is in view already
  * stays where it is, so nothing moves under the eyes of a reader.
  */

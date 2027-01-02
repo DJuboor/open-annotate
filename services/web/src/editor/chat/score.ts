@@ -39,11 +39,13 @@ export function scoreOf(criteria: Asked[], answers: Answers): Score | null {
 }
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const signed = new Intl.NumberFormat("en-US", {
+const withSign = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
   signDisplay: "exceptZero",
 });
 const minus = (text: string) => text.replace("-", "−");
+/** +5, or −10. */
+export const signed = (n: number): string => minus(withSign.format(n));
 
 /** As the server counts: never below 0. Where there are only penalties, nothing can be reached. */
 export const scoreText = ({ reached, possible }: Score): string =>
@@ -52,7 +54,6 @@ export const scoreText = ({ reached, possible }: Score): string =>
     : minus(number.format(reached));
 const unit = (n: number) => (Math.abs(n) === 1 ? "point" : "points");
 /** What a question adds to the score at best, or takes from it: +5 points. */
-export const weightText = (weight: number): string =>
-  `${minus(signed.format(weight))} ${unit(weight)}`;
+export const weightText = (weight: number): string => `${signed(weight)} ${unit(weight)}`;
 /** 12 points, without a sign. */
 export const points = (n: number): string => `${number.format(n)} ${unit(n)}`;

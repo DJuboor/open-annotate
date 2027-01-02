@@ -1,31 +1,37 @@
 /**
- * Everything that is asked about a chat, on one sheet beside its texts, and nothing of it folded.
- * What is asked about several responses alike is one row, with a column for each of them.
+ * Everything that is asked about a chat, on one card beside its texts, and nothing of it folded.
+ * Each question is a row with its words and its answer. What helps to decide, and the keys, stand
+ * only at the one that has them now. What is asked about several responses alike is one row, with
+ * a column for each of them.
  */
 import { ChevronDown, ChevronUp, List } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
+import { criteriaInWords } from "@/lib/labels";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, IconButton, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
+import { IconButton, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
-import { PanelHint, useSmall } from "../Frame";
+import { FinishHere, type First, useSmall } from "../Frame";
 import { choicesOf } from "../panels/answerKeys";
 import { useMeant } from "../panels/Choices";
 import { isScale, toggled, ValueField } from "../panels/fields";
-import { Gone, Reason, Suggested } from "../panels/Questions";
+import { Gone, Reason, useSuggester } from "../panels/Questions";
+import { Card } from "../panels/Section";
+import { useToCheck, useToCheckKeys } from "../panels/toCheck";
 import { isSuggested } from "../required";
 import type { Question } from "../types";
+import { ToCheck } from "../WorkBar";
 import { Counts } from "./Criteria";
 import { type Asked, type Criterion, isAgainst, type Part } from "./content";
-import { useAnswers, useChat, useFocus, useLabeling } from "./context";
+import { isByKey, useAnswers, useChat, useFocus, useLabeling } from "./context";
 import { Marks, Options, Segments, Tick } from "./controls";
 import { Faces, namesOf } from "./Faces";
 import { isPressed } from "./flow";
 import { byAnswer, disputed, inWords, type Said, useOthers } from "./others";
 import { RubricWriter } from "./RubricWriter";
 import { isCounted, scoreOf, scoreText } from "./score";
-import { Preference, Ranking, Verdict } from "./Verdict";
+import { Preference, Ranking } from "./Verdict";
 import { useWords } from "./words";
 
 export interface Block {
@@ -43,17 +49,17 @@ export interface Block {
 
 /** More parts than this do not fit next to each other. */
 export const COLUMNS = 4;
-/** The width of the sheet by how many columns it has: a name for each answer, and room for two. */
-export const WIDTHS = [368, 368, 408, 472, 544];
-/** Criteria that come with an item are sentences, mostly two or three lines of this width. */
-export const WIDTHS_FOR_CRITERIA = [480, 480, 520, 560, 600];
-/** Somebody writes them there, with points and tags beside each. */
-export const WIDTH_TO_WRITE = 600;
+/** The width of the card by how many columns it has: a name for each answer, and room for two. */
+export const WIDTHS = [368, 368, 384, 432, 480];
+/** Criteria are sentences. Three answers beside them still fit next to each other. */
+export const WIDTH_FOR_CRITERIA = 480;
 const NAMES: Record<string, string> = {
   context: "Documents",
   responses: "Responses",
   item: "Overall",
 };
+/** Small, because the questions below it are what people read. */
+const HEADING = "px-2.5 py-1 text-caption text-ink-3";
 const kindOf = (part: Part): string => part.id.split("/", 1)[0]!;
 
 /**
@@ -101,6 +107,33 @@ export function useCells(parts: Part[]): string {
     : "[--cell:2.5rem] pointer-coarse:[--cell:3rem]";
 }
 
+/**
+ * The card with the questions: what is asked scrolls in it when it is long. At its foot stay how
+ * many suggestions are left, and the button that finishes the task.
+ */
+export function Sheet({ first, children }: { first?: First; children: ReactNode }) {
+  const small = useSmall();
+  const toCheck = useToCheck();
+  useToCheckKeys(toCheck);
+  return (
+    <Card label="Questions" className="shrink max-md:shrink-0">
+      <div data-chat className="min-h-0 overflow-y-auto max-md:overflow-visible">
+        {children}
+      </div>
+      {!small && (
+        <footer className="shrink-0 border-t empty:hidden *:border-t-0">
+          {toCheck.count > 0 && (
+            <div className="-mb-1.5 flex h-10 items-center pr-3 pl-4">
+              <ToCheck {...toCheck} size="xs" />
+            </div>
+          )}
+          <FinishHere first={first} />
+        </footer>
+      )}
+    </Card>
+  );
+}
+
 export function AnswerSheet({
   blocks,
   onTall,
@@ -123,7 +156,7 @@ export function AnswerSheet({
       ref={sheet}
       // The keys go on from here: Enter and Space do not press the same answer once more.
       onClick={(e) => e.detail > 0 && (e.target as Element).closest("button")?.blur()}
-      className={cn("divide-y text-small", className)}
+      className={cn("space-y-3 p-1.5 text-small", className)}
     >
       {children}
       {blocks.map((block) => (
@@ -212,28 +245,26 @@ function useRows(parts: Part[]): Row[] {
 }
 
 function BlockOf({ name, help, parts, of, onList }: Block) {
-  const small = useSmall(); // there the bar above the sheet says which step it is
+  const small = useSmall(); // there the bar above the sheet says which step or response it is
   const [part] = parts as [Part];
   const isEmpty = !useRows(parts).length;
   const cells = useCells(parts);
   if (isEmpty && !of) return null;
   return (
-    <section aria-label={name ?? part.name} className={cn(cells, "px-1.5 py-2.5")}>
+    <section aria-label={name ?? part.name} className={cells}>
       {of ? (
         <>
-          {!(small && kindOf(part) === "messages") && (
-            <OneOf part={part} all={of} onList={onList} />
-          )}
-          {name && <p className="px-2.5 pb-1 font-[560]">{name}</p>}
+          {!(small && kindOf(part) !== "context") && <OneOf part={part} all={of} onList={onList} />}
+          {name && <p className={HEADING}>{name}</p>}
         </>
       ) : parts.length > 1 ? (
         <Letters parts={parts} name={name} />
       ) : (
-        name && !small && <h2 className="px-2.5 py-1 font-[620]">{name}</h2>
+        name && !small && <h2 className={HEADING}>{name}</h2>
       )}
       {help && <p className="px-2.5 pb-1.5 text-pretty text-caption text-ink-3">{help}</p>}
       {isEmpty && <NothingAsked part={part} />}
-      <Rows parts={parts} isNamed={!!name && !(small && parts.length === 1)} />
+      <Rows parts={parts} isNamed={!!name && !(small && !of && parts.length === 1)} />
       {of && kindOf(part) === "messages" && <Rest />}
     </section>
   );
@@ -270,26 +301,16 @@ export function Rows({
         return (
           <div
             key={id}
-            className={cn(
-              i === 0 && isNamed && "[&>[data-row]]:scroll-mt-9",
-              begins && "mt-2 border-t pt-2",
-            )}
+            className={cn(i === 0 && isNamed && "[&>[data-row]]:scroll-mt-9", begins && "mt-3")}
           >
             {begins && criterion && (
-              <h2 className="px-2.5 pb-1 font-[620]">
-                {all.find((q) => q.scope === "criterion")!.title}
-              </h2>
+              <h2 className={HEADING}>{all.find((q) => q.scope === "criterion")!.title}</h2>
             )}
             {headed && group && group !== questions[i - 1]?.group && (
-              <div
-                className={cn(
-                  "flex flex-wrap items-baseline justify-end gap-x-3 px-2.5 pb-0.5",
-                  i > 0 && "pt-3",
-                )}
-              >
-                <h3 className="min-w-0 flex-[1_1_7rem] font-semibold">
+              <div className={cn(HEADING, "flex items-baseline gap-x-3", i > 0 && "mt-2")}>
+                <h3 className="min-w-0 flex-1">
                   {group}
-                  {allOptional && <span className="font-normal text-ink-3"> (optional)</span>}
+                  {allOptional && " (optional)"}
                 </h3>
                 <Scores rows={own.filter(isCounting)} />
               </div>
@@ -304,8 +325,8 @@ export function Rows({
       })}
       {parts.length > 1 && marked.length > 1 && <NoToRest rows={marked} />}
       {counted.length > 1 && (
-        <div className="mt-2 flex flex-wrap items-baseline justify-end gap-x-3 border-t px-2.5 pt-2 font-semibold">
-          <span className="min-w-0 flex-[1_1_7rem]">Points</span>
+        <div className={cn(HEADING, "mt-2 flex items-baseline gap-x-3 text-ink")}>
+          <span className="min-w-0 flex-1">Points</span>
           <Scores rows={counted} />
         </div>
       )}
@@ -318,7 +339,7 @@ export function OneOf({ part, all, onList }: { part: Part; all: Part[]; onList?:
   const { flow } = useChat();
   const kind = part.name.split(" ")[0]!.toLowerCase();
   return (
-    <header className="flex items-center gap-0.5 pb-1 pl-2.5">
+    <header className="flex h-8 items-center gap-0.5 pl-2.5">
       <h2 className="num flex-1 font-[620]">
         {part.name.length > 1 ? part.name : `Response ${part.name}`}
         {all.length > 1 && <span className="font-normal text-ink-3"> of {all.length}</span>}
@@ -351,7 +372,7 @@ function NothingAsked({ part }: { part: Part }) {
   const { flow } = useChat();
   const end = useAnswers(() => flow.endBefore(part));
   return (
-    <PanelHint>
+    <p className="px-2.5 pb-1.5 text-ink-3">
       {end ? (
         <>
           {end.name} ended it, so this one needs no answer.{" "}
@@ -360,7 +381,7 @@ function NothingAsked({ part }: { part: Part }) {
       ) : (
         "Nothing is asked about this one."
       )}
-    </PanelHint>
+    </p>
   );
 }
 
@@ -377,13 +398,23 @@ function Rest() {
   });
   if (!words || readOnly) return null;
   return (
-    <div className="px-2.5 pt-1 pb-0.5">
-      <Tooltip content="Everything that has no answer yet gets this one" keys="a">
-        <Button size="sm" className="w-full" onClick={() => flow.answerRest()}>
+    <div className="px-2.5 pt-0.5 pb-1">
+      <Tooltip content="Everything that has no answer yet gets this one">
+        <Action keys="a" onClick={() => flow.answerRest()}>
           {words}
-        </Button>
+        </Action>
       </Tooltip>
     </div>
+  );
+}
+
+/** What one press does, with its key. */
+function Action({ keys, children, ...props }: ComponentProps<"button"> & { keys: string }) {
+  return (
+    <TextButton {...props} className="inline-flex items-center gap-1 whitespace-nowrap">
+      {children}
+      <Kbd keys={keys} className="pointer-coarse:hidden" />
+    </TextButton>
   );
 }
 
@@ -392,8 +423,8 @@ export function Letters({ parts, name }: { parts: Part[]; name?: string }) {
   const { flow } = useChat();
   const at = useFocus((f) => (f.part === "item" ? "" : f.part));
   return (
-    <div className="-top-px sticky z-10 flex items-center justify-end bg-surface px-2.5 py-1 max-md:bg-raised">
-      <h2 className="min-w-0 flex-1 truncate font-[620]">{name}</h2>
+    <div className="sticky top-0 z-10 flex h-8 items-center justify-end bg-surface px-2.5 text-caption max-md:bg-raised pointer-coarse:h-11">
+      <h2 className="min-w-0 flex-1 truncate text-ink-3">{name}</h2>
       {parts.map((part) => (
         <span key={part.id} className="grid w-(--cell) place-items-center">
           <button
@@ -401,8 +432,8 @@ export function Letters({ parts, name }: { parts: Part[]; name?: string }) {
             onClick={() => flow.goTo(part.id)}
             aria-label={part.name.length > 1 ? part.name : `Response ${part.name}`}
             className={cn(
-              "grid h-6 min-w-7 place-items-center rounded-[7px] px-1.5 font-[640] transition-colors pointer-coarse:h-9 pointer-coarse:min-w-11",
-              at === part.id ? "bg-ink text-canvas" : "bg-pressed text-ink hover:bg-line-2",
+              "grid h-6 min-w-7 place-items-center rounded-[7px] px-1.5 font-[640] transition-colors hover:bg-hover pointer-coarse:h-9 pointer-coarse:min-w-11",
+              at === part.id ? "text-ink" : "text-ink-3",
             )}
           >
             {letterOf(part)}
@@ -430,10 +461,7 @@ function Scores({ rows }: { rows: Row[] }) {
   return texts.map((text, i) => (
     <span
       key={i}
-      className={cn(
-        "num font-normal text-caption text-ink-2",
-        columns.length > 1 && "w-(--cell) -ml-3 text-center",
-      )}
+      className={cn("num text-caption", columns.length > 1 && "w-(--cell) -ml-3 text-center")}
     >
       {text}
     </span>
@@ -460,24 +488,20 @@ function useTouch(part: Part, { key }: Asked) {
     "data-ask": key,
     // Not when the button goes down: another question would open, and this one would move away.
     onClickCapture: () => flow.touch(part.id, key),
-    onFocus: (e: React.FocusEvent) =>
-      e.target.matches(":focus-visible") && flow.touch(part.id, key),
+    onFocus: (e: React.FocusEvent) => isByKey(e.target) && flow.touch(part.id, key),
   };
 }
 
-const ROW = "rounded-md px-2.5 py-2 transition-colors duration-200";
-const HERE = "pointer-fine:bg-accent-soft/60";
+const ROW = "rounded-sm px-2.5 transition-colors duration-150";
+const HERE = "pointer-fine:bg-hover";
 
 /** Short enough to stand on the line of its question. */
-const isBrief = (question: Question): boolean =>
-  question.type === "boolean" || (isInARow(question) && lettersIn(question) <= 12);
-const lettersIn = ({ options }: Question): number =>
-  (options ?? []).reduce((sum, o) => sum + o.name.length, 0);
-/** A few short words are one row. */
-const isInARow = (question: Question): boolean => {
-  const count = question.options?.length ?? 0;
-  return question.type === "select" && count <= 4 && lettersIn(question) + count * 3 <= 46;
-};
+const isBrief = ({ type, options = [], min, max }: Question): boolean =>
+  type === "boolean" ||
+  (type === "rating" && (max ?? 5) - (min ?? 1) < 5) ||
+  (type === "select" &&
+    options.length <= 4 &&
+    options.reduce((sum, o) => sum + o.name.length, 0) <= 12);
 
 function Title({
   asked,
@@ -496,61 +520,84 @@ function Title({
   const wrong = useProblems().some((p) => asked.some((a) => a.key === p.field));
   const differ = disputed(useOthers(), asked).size > 0;
   return (
-    <div className={cn("min-w-0", className)}>
-      <p
-        className={cn(
-          "text-pretty",
-          // A page of sentences in bold would be hard to read. Some criteria are a page themselves.
-          criterion
-            ? "whitespace-pre-line leading-normal [overflow-wrap:anywhere]"
-            : "font-[560] leading-snug",
-          wrong && "text-bad",
-        )}
-      >
-        {question.title}
-        {!question.required && saysOptional && (
-          <span className="font-normal text-ink-3"> (optional)</span>
-        )}
-        {(criterion || question.weight != null) && (
-          <>
-            {" "}
-            <Counts
-              points={criterion?.points ?? question.weight!}
-              isShown={question.weight != null}
-            />
-          </>
-        )}
-        {differ && (
-          <span className="whitespace-nowrap font-[580] text-caption text-need-ink">
-            {" "}
-            People differ
-          </span>
-        )}
-        {children}
-      </p>
-      {question.help && (
-        <p className="mt-0.5 text-pretty text-caption text-ink-3">{question.help}</p>
+    <div
+      className={cn(
+        "min-w-0 text-pretty [overflow-wrap:anywhere]",
+        // A page of sentences in bold would be hard to read. Some criteria are a page themselves.
+        criterion ? "whitespace-pre-line" : question.weight == null && "font-[560]",
+        wrong && "text-bad",
+        className,
       )}
-      <Meanings question={question} />
+    >
+      {question.title}
+      {!question.required && saysOptional && (
+        <span className="font-normal text-ink-3"> (optional)</span>
+      )}
+      {(criterion || question.weight != null) && (
+        <>
+          {" "}
+          <Counts
+            points={criterion?.points ?? question.weight!}
+            isShown={question.weight != null}
+          />
+        </>
+      )}
+      {differ && (
+        <span className="whitespace-nowrap font-[580] text-caption text-need-ink">
+          {" "}
+          People differ
+        </span>
+      )}
+      {children}
     </div>
   );
 }
 
-/** Says what the options mean, or only their names. It stays so for all questions and tasks. */
-function Meanings({ question }: { question: Question }) {
-  const [meant, setMeant] = useMeant(question.options);
-  if (!question.options?.some((o) => o.description)) return null;
+/** What helps with the question that has the keys: what it means, and who suggested an answer. */
+function Helps({ asked }: { asked: Asked }) {
+  const { flow } = useChat();
+  const { question } = asked;
+  const { answer, suggested } = useAsked(asked);
+  const name = useSuggester(asked);
   return (
-    <TextButton className="text-caption" onClick={() => setMeant(!meant)}>
-      {meant ? "Show only the names" : "What they mean"}
+    <>
+      {question.help && <p className="text-pretty text-caption text-ink-3">{question.help}</p>}
+      {/* In a rubric, people take or remove each criterion. */}
+      {suggested && question.type !== "rubric" && (
+        <div className="flex flex-wrap items-center gap-x-3 text-caption text-ink-3">
+          {/* A reason without a field names them as well. */}
+          {(question.explain || !answer?.note) && <span>Suggested by {name ?? "a model"}</span>}
+          <Action keys="enter" onClick={() => flow.agree()}>
+            That is right
+          </Action>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Says below each option what it means, which those who know them do not need. */
+function Meanings({ question, isHere }: { question: Question; isHere: boolean }) {
+  const [meant, setMeant] = useMeant(question.options);
+  if (isBrief(question) || !question.options?.some((o) => o.description)) return null;
+  return (
+    <TextButton
+      onClick={() => setMeant(!meant)}
+      className={cn("shrink-0 text-caption", !isHere && "invisible")}
+    >
+      {meant ? "Only the names" : "What they mean"}
     </TextButton>
   );
 }
 
 function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOptional: boolean }) {
   const { question } = asked;
-  const { answer, suggested, active } = useAsked(asked);
+  const { answer, active } = useAsked(asked);
   const brief = isBrief(question);
+  const scale = isScale(question);
+  const control = (
+    <Control asked={asked} className={brief ? "ml-auto min-w-28 shrink-0" : undefined} />
+  );
   return (
     <fieldset
       aria-label={question.title}
@@ -558,25 +605,24 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
       data-active={active || undefined}
       {...useTouch(part, asked)}
       // In a rubric, the criterion is what the keys are for.
-      className={cn(ROW, active && question.type !== "rubric" && HERE)}
+      className={cn(ROW, brief ? "py-1" : "py-1.5", active && question.type !== "rubric" && HERE)}
     >
       <div
         className={cn(
-          brief && "flex flex-wrap items-start gap-x-3 gap-y-1.5",
-          isScale(question) && "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3",
+          scale || "flex items-baseline gap-x-3",
+          scale && "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3",
         )}
       >
         <Title
           asked={[asked]}
           saysOptional={saysOptional}
-          className={cn(brief ? "flex-[1_1_10rem] pt-1.5" : !isScale(question) && "mb-1.5")}
-        >
-          {suggested && <Suggested asked={asked} className="ml-2 align-middle" />}
-        </Title>
-        <Gone question={question} value={answer?.value} />
-        <Control asked={asked} className={brief ? "ml-auto min-w-27" : undefined} />
-        {question.type === "preference" && <Verdict question={question} value={answer?.value} />}
+          className={cn("flex-1", brief && "pt-1.5 pb-0.5")}
+        />
+        {brief || scale ? control : <Meanings question={question} isHere={active} />}
       </div>
+      {active && <Helps asked={asked} />}
+      <Gone question={question} value={answer?.value} />
+      {!brief && !scale && <div className="mt-1.5">{control}</div>}
       <Below asked={asked} />
     </fieldset>
   );
@@ -600,24 +646,14 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
   if (question.type === "rubric") return <RubricWriter asked={asked} />;
   if (question.type === "text")
     return <Text asked={asked} value={(value as string | undefined) ?? ""} />;
-  if (question.type === "boolean" || question.type === "rating")
-    return (
-      <Segments
-        choices={choicesOf(question)}
-        value={value}
-        onPick={set}
-        {...look}
-        className={cn("num", className)}
-      />
-    );
-  if (!meant && isInARow(question))
+  if (question.type === "boolean" || question.type === "rating" || (isBrief(question) && !meant))
     return (
       <Segments
         choices={choicesOf(question).map((c, i) => ({ ...c, title: options[i]?.description }))}
         value={value}
         onPick={set}
         {...look}
-        className={className}
+        className={cn("num", className)}
       />
     );
   if (isPressed(question)) {
@@ -625,7 +661,6 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
     return (
       <Options
         options={options}
-        several={several}
         chosen={chosen}
         onPick={(id) => set(several ? toggled(options, chosen, id) : id === value ? null : id)}
         meant={meant}
@@ -663,48 +698,34 @@ function AskEach({
   const { flow } = useChat();
   const labeling = useLabeling();
   const readOnly = useEditor((s) => s.readOnly);
-  const here = useFocus((f) => !f.isWriting && row.some((a) => a && flow.asked?.key === a.key));
-  const suggested = useEditor((s) =>
-    row.find((a) => a && isSuggested(flow.answers.get(a.key), s.labels)),
+  const now = useFocus((f) =>
+    f.isWriting ? undefined : row.find((a) => a && flow.asked?.key === a.key),
   );
+  const here = !labeling && !readOnly && now ? now : null;
   const [meant] = useMeant(question.options);
   const isTable = question.type === "select" || question.type === "multiselect";
-  const isMarks = flow.isTicked(row.find((a) => a !== null)!);
-  const isCells = question.type === "boolean" && !isMarks;
+  const isCells = question.type === "boolean";
   const options = question.options ?? [];
+  const asked = row.filter((a) => a !== null);
+  if (flow.isTicked(asked[0]!))
+    return <Marked parts={parts} row={row} saysOptional={saysOptional} isHere={!!here} />;
   const title = (
     <Title
-      asked={row.filter((a) => a !== null)}
+      asked={asked}
       saysOptional={saysOptional}
-      className={isMarks ? "flex-1 pt-1" : isCells ? "flex-[1_1_11rem] pt-1" : "mb-1"}
-    >
-      {suggested && <Suggested asked={suggested} className="ml-2 align-middle" />}
-    </Title>
+      className={cn("flex-1", isCells && "py-1.5")}
+    />
   );
-  if (isMarks)
-    return (
-      <Marked
-        parts={parts}
-        row={row}
-        name={question.title}
-        title={title}
-        isHere={here && !labeling && !readOnly}
-      />
-    );
   return (
     <div
       data-row
       // Below the letters, which stay at the top.
-      className={cn(
-        ROW,
-        "scroll-mt-9 pointer-coarse:scroll-mt-11",
-        here && !labeling && !readOnly && HERE,
-      )}
+      className={cn(ROW, "scroll-mt-9 py-1.5 pointer-coarse:scroll-mt-11", here && HERE)}
     >
       {isCells ? (
-        <div className="flex flex-wrap items-start gap-y-1">
+        <div className="flex items-start gap-x-2">
           {title}
-          <div className="ml-auto flex">
+          <div className="ml-auto flex shrink-0">
             {row.map((asked, i) =>
               asked ? (
                 <Cell key={asked.key} part={parts[i]!} asked={asked} />
@@ -714,48 +735,51 @@ function AskEach({
             )}
           </div>
         </div>
-      ) : isTable ? (
-        <>
-          {title}
-          <div
-            className="grid grid-flow-col"
-            style={{
-              gridTemplateColumns: `minmax(0, 1fr) repeat(${parts.length}, var(--cell))`,
-              gridTemplateRows: `repeat(${options.length}, auto)`,
-            }}
-          >
-            <ul className="row-span-full grid grid-rows-subgrid">
-              {options.map((o) => (
-                <li
-                  key={o.id}
-                  title={o.description ?? undefined}
-                  className="grid content-center border-line border-t py-1.25 pr-2 leading-snug"
-                >
-                  {o.name}
-                  {meant && (
-                    <span className="text-pretty text-caption text-ink-2">{o.description}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-            {row.map((asked, i) =>
-              asked ? (
-                <Column key={asked.key} part={parts[i]!} asked={asked} />
-              ) : (
-                <span key={parts[i]!.id} className="row-span-full" />
-              ),
-            )}
-          </div>
-        </>
       ) : (
-        <>
+        <div className="flex items-baseline gap-x-3">
           {title}
-          <div className="space-y-1.5">
+          <Meanings question={question} isHere={!!here} />
+        </div>
+      )}
+      {here && <Helps asked={here} />}
+      {isTable ? (
+        <div
+          className="mt-1 grid grid-flow-col"
+          style={{
+            gridTemplateColumns: `minmax(0, 1fr) repeat(${parts.length}, var(--cell))`,
+            gridTemplateRows: `repeat(${options.length}, auto)`,
+          }}
+        >
+          <ul className="row-span-full grid grid-rows-subgrid">
+            {options.map((o) => (
+              <li
+                key={o.id}
+                title={o.description ?? undefined}
+                className="grid content-center py-1 pr-2 leading-snug"
+              >
+                {o.name}
+                {meant && (
+                  <span className="text-pretty text-caption text-ink-2">{o.description}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {row.map((asked, i) =>
+            asked ? (
+              <Column key={asked.key} part={parts[i]!} asked={asked} />
+            ) : (
+              <span key={parts[i]!.id} className="row-span-full" />
+            ),
+          )}
+        </div>
+      ) : (
+        !isCells && (
+          <div className="mt-1.5 space-y-1.5">
             {row.map(
               (asked, i) => asked && <Line key={asked.key} part={parts[i]!} asked={asked} />,
             )}
           </div>
-        </>
+        )
       )}
       {row.map(
         (asked, i) =>
@@ -767,21 +791,21 @@ function AskEach({
   );
 }
 
-/** What is true of which of several responses: a mark for each of them. */
+/** What is true of which of several responses: a box for each of them. */
 function Marked({
   parts,
   row,
-  name,
-  title,
+  saysOptional,
   isHere,
 }: {
   parts: Part[];
   row: (Asked | null)[];
-  name: string;
-  title: ReactNode;
+  saysOptional: boolean;
   isHere: boolean;
 }) {
   const { flow } = useChat();
+  const asked = row.filter((a) => a !== null);
+  const { question } = asked[0]!;
   // The keys come to the row, and the response stays that somebody has in front of them.
   const touch = () => {
     const { part } = flow.store.getState();
@@ -791,37 +815,38 @@ function Marked({
   };
   return (
     <fieldset
-      aria-label={name}
+      aria-label={question.title}
       data-row
       data-active={isHere || undefined}
       onClickCapture={touch}
-      className={cn(ROW, "min-w-0 scroll-mt-9", isHere && HERE)}
+      className={cn(ROW, "min-w-0 scroll-mt-9 py-1", isHere && HERE)}
     >
       <div className="flex items-start gap-x-2.5">
-        {title}
+        <Title asked={asked} saysOptional={saysOptional} className="flex-1 text-wrap py-1">
+          {/* Wider than a word, and gone where the line breaks. */}
+          <span className="[word-spacing:0.6em]"> </span>
+          <RowActions row={asked} isHere={isHere} />
+        </Title>
         {/* They stay below the letters while somebody reads a long criterion. */}
-        <div className="sticky top-10 grid justify-items-end gap-1">
-          <div className="flex">
-            {row.map((asked, i) =>
-              asked ? (
-                <Mark key={asked.key} part={parts[i]!} asked={asked} />
-              ) : (
-                <span key={parts[i]!.id} className="w-(--cell)" />
-              ),
-            )}
-          </div>
-          {/* As tall in every row, so that nothing moves when the keys go to the next one. */}
-          <div className="flex h-5 items-center gap-3 pr-[calc((var(--cell)-1.75rem)/2)] text-caption">
-            {isHere && <RowActions row={row.filter((a) => a !== null)} />}
-          </div>
+        <div className="sticky top-10 flex">
+          {row.map((asked, i) =>
+            asked ? (
+              <Mark key={asked.key} part={parts[i]!} asked={asked} isHere={isHere} />
+            ) : (
+              <span key={parts[i]!.id} className="w-(--cell)" />
+            ),
+          )}
         </div>
       </div>
-      {row.map((asked) => asked && <Reason key={asked.key} asked={asked} />)}
+      {isHere && question.help && (
+        <p className="text-pretty text-caption text-ink-3">{question.help}</p>
+      )}
+      {isHere && asked.map((a) => <Reason key={a.key} asked={a} />)}
     </fieldset>
   );
 }
 
-function Mark({ part, asked }: { part: Part; asked: Asked }) {
+function Mark({ part, asked, isHere }: { part: Part; asked: Asked; isHere: boolean }) {
   const { flow } = useChat();
   const { answer, suggested, disabled, said } = useAsked(asked);
   return (
@@ -831,6 +856,7 @@ function Mark({ part, asked }: { part: Part; asked: Asked }) {
         value={answer?.value}
         onPress={() => flow.tick(asked)}
         isAgainst={isAgainst(asked)}
+        numbered={isHere}
         suggested={suggested}
         disabled={disabled}
         said={said}
@@ -839,29 +865,43 @@ function Mark({ part, asked }: { part: Part; asked: Asked }) {
   );
 }
 
-/** What one press does for the whole row that has the keys. */
-function RowActions({ row }: { row: Asked[] }) {
+/**
+ * What one press does for the whole row that has the keys. It has its place in every row: what
+ * somebody is about to press must not move when the keys come to another one.
+ */
+function RowActions({ row, isHere }: { row: Asked[]; isHere: boolean }) {
   const { flow } = useChat();
+  const suggested = row.find((a) => flow.suggested(a));
+  const name = useSuggester(suggested ?? row[0]!);
+  const readOnly = useEditor((s) => s.readOnly);
   const state = useAnswers((answers) => {
     if (row.some((a) => flow.suggested(a))) return "suggested";
     const left = row.filter((a) => !answers.has(a.key)).length;
     return left === row.length ? "open" : left ? "begun" : "done";
   });
-  const action = (words: string, keys: string, run: () => void) => (
-    <TextButton onClick={run} className="inline-flex items-center gap-1">
-      {words}
-      <Kbd keys={keys} className="pointer-coarse:hidden" />
-    </TextButton>
-  );
-  if (state === "suggested") return action("That is right", "enter", () => flow.agree());
-  if (state === "begun") return action("No to the rest", "enter", () => flow.agree());
+  if (state === "done" || readOnly) return null;
   return (
-    state === "open" && (
-      <>
-        {action("All", "1", () => flow.tickRow(row, true))}
-        {action("None", "2", () => flow.tickRow(row, false))}
-      </>
-    )
+    <span
+      inert={!isHere}
+      className={cn("whitespace-nowrap font-normal text-caption", !isHere && "invisible")}
+    >
+      {state === "open" ? (
+        <span className="inline-flex gap-2.5">
+          <Action keys="1" onClick={() => flow.tickRow(row, true)}>
+            All
+          </Action>
+          <Action keys="2" onClick={() => flow.tickRow(row, false)}>
+            None
+          </Action>
+        </span>
+      ) : (
+        <Tooltip content={state === "suggested" && `Suggested by ${name ?? "a model"}`}>
+          <Action keys="enter" onClick={() => flow.agree()}>
+            {state === "suggested" ? "That is right" : "No to the rest"}
+          </Action>
+        </Tooltip>
+      )}
+    </span>
   );
 }
 
@@ -879,11 +919,11 @@ function NoToRest({ rows }: { rows: Row[] }) {
   );
   if (!left || readOnly) return null;
   return (
-    <div className="px-2.5 pt-1 pb-0.5">
-      <Tooltip content="Every mark that still shows a letter becomes a no" keys="shift+enter">
-        <Button size="sm" className="w-full" onClick={run}>
+    <div className="px-2.5 pt-1.5 pb-1 text-right">
+      <Tooltip content="Every box that is empty becomes a no">
+        <Action keys="shift+enter" onClick={run}>
           No to the {left} that are left
-        </Button>
+        </Action>
       </Tooltip>
     </div>
   );
@@ -910,8 +950,9 @@ function Cell({ part, asked }: { part: Part; asked: Asked }) {
         said={said}
         most={2}
         className={cn(
-          "[&>button]:min-h-7.5 [&>button]:flex-1 [&>button]:px-0 pointer-coarse:[&>button]:min-h-11",
-          active && "shadow-[0_0_0_3px_var(--accent-soft)] border-accent/50",
+          "[&>button]:min-w-0 [&>button]:flex-1 [&>button]:px-0",
+          // Two answers share the row, and the digits are for one of them.
+          active && "outline-1 outline-ink-4",
         )}
       />
     </fieldset>
@@ -934,12 +975,11 @@ function Column({ part, asked }: { part: Part; asked: Asked }) {
       aria-label={`${question.title} ${part.name}`}
       data-active={active || undefined}
       {...useTouch(part, asked)}
-      className={cn("row-span-full grid grid-rows-subgrid", active && "bg-surface/70")}
+      className="row-span-full grid grid-rows-subgrid"
     >
       <Marks
         name={part.name}
         options={options}
-        several={several}
         chosen={chosen}
         onPick={(id) =>
           flow.answer(asked, several ? toggled(options, chosen, id) : id === value ? null : id)
@@ -979,29 +1019,44 @@ function Below({ asked, letter, part }: { asked: Asked; letter?: string; part?: 
   const { flow } = useChat();
   const session = useSession();
   const { question, key, target } = asked;
-  const { answer, disabled, said } = useAsked(asked);
+  const { answer, active, disabled, said } = useAsked(asked);
   const why = answer && question.explain;
   return (
     <>
       {letter && part && <Gone question={question} value={answer?.value} />}
-      <Reason asked={asked} />
+      {(active || disabled) && <Reason asked={asked} />}
       {why && (
-        <div data-note={key} className="mt-2 flex items-start gap-2.5">
-          {letter && <span className="w-3.5 shrink-0 pt-1.5 font-[640] text-ink-2">{letter}</span>}
-          <Textarea
-            rows={1}
-            aria-label={`Reason for ${question.title}${letter ? ` ${letter}` : ""}`}
-            placeholder="Why?"
-            disabled={disabled}
-            value={answer.note ?? ""}
-            onChange={(e) => session.explain(question.id, e.target.value, target)}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey) return;
-              e.preventDefault();
-              if (answer.note) flow.advance();
-            }}
-            className="scroll-my-2 px-2.5 py-1.5 text-small"
-          />
+        <div data-note={key} className="mb-0.5 flex items-start gap-2.5">
+          {letter && (
+            <span className={cn("w-3.5 shrink-0 font-[640] text-ink-2", active && "pt-2.5")}>
+              {letter}
+            </span>
+          )}
+          {active ? (
+            <Textarea
+              rows={1}
+              aria-label={`Reason for ${question.title}${letter ? ` ${letter}` : ""}`}
+              placeholder="Why?"
+              value={answer.note ?? ""}
+              onChange={(e) => session.explain(question.id, e.target.value, target)}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey) return;
+                e.preventDefault();
+                if (answer.note) flow.advance();
+              }}
+              className="mt-1 mb-1 scroll-my-2 px-2.5 py-1.5 text-small"
+            />
+          ) : (
+            // One line of it is enough until somebody comes to the question.
+            <p
+              className={cn(
+                "mt-1 min-w-0 flex-1 text-caption text-ink-3",
+                disabled ? "whitespace-pre-wrap text-pretty" : "truncate",
+              )}
+            >
+              {answer.note || "Why?"}
+            </p>
+          )}
         </div>
       )}
       {said && <SaidByOthers asked={asked} said={said} letter={why && letter ? "" : letter} />}
@@ -1074,17 +1129,22 @@ function SaidByOthers({
       }));
   // The reason in the field above is not said once more, unless somebody looks at one person.
   const own = useAnswers((a) => a.get(asked.key)?.note);
+  // Neither is a rubric that is the one above, word for word.
+  const rubric = useAnswers((a) => a.get(asked.key)?.value);
+  const isSame = asked.question.type === "rubric" && Array.isArray(rubric);
+  const words = isSame ? criteriaInWords(rubric) : null;
   const reasons = reasonsOf(shown)
     .filter(([note]) => chosen || note !== own)
     .map(([note, said]) => ({ text: `“${note}”`, said }));
-  if (!answers.length && !reasons.length) return null;
+  const items = [...answers.filter((a) => a.text !== words), ...reasons];
+  if (!items.length) return null;
   return (
     <div className="mt-2 flex gap-2.5 text-caption">
       {letter !== undefined && (
         <span className="w-3.5 shrink-0 font-[640] text-ink-2">{letter}</span>
       )}
       <ul className="min-w-0 flex-1 space-y-1">
-        {[...answers, ...reasons].map(({ text, said }) => (
+        {items.map(({ text, said }) => (
           <li key={text} className="flex items-start gap-1.5" title={namesOf(said)}>
             <Faces of={said} className="mt-0.5" />
             <span className="min-w-0 flex-1 whitespace-pre-wrap text-pretty text-ink-2">

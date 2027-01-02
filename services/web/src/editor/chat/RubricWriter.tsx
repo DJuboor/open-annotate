@@ -1,14 +1,14 @@
 /**
  * Writing the criteria that responses to this item are graded by. Each is a row with its words, its
- * points and its tags, and everything that is done to it has a key. A model may draft them: then
- * somebody takes or removes each one. It also says which of the responses at hand do what a
+ * points, and looks like text until somebody writes in it. Its tags and what can be done with it
+ * stand only at the one that has the keys. A model may draft them: then somebody takes or removes
+ * each one. It also says which of the responses at hand do what a
  * criterion says, because one that all of them meet, or none, does not tell them apart.
  */
 import { ArrowDown, ArrowUp, Check, Diff, Plus, Sparkles, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, http, type Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
-import { plural } from "@/lib/format";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useProjectQuery } from "@/shell/project";
@@ -26,11 +26,12 @@ import {
 } from "@/ui";
 import { useEditorActions } from "../actions";
 import { useEditor, useSession } from "../context";
+import { useSuggester } from "../panels/Questions";
 import { onButton } from "../reading";
 import { isSuggestion, type Label } from "../types";
 import { Criteria } from "./Criteria";
 import { type Asked, letter } from "./content";
-import { useChat, useFocus, useLabeling } from "./context";
+import { isByKey, useChat, useFocus, useLabeling } from "./context";
 import {
   added,
   changed,
@@ -59,6 +60,7 @@ export function RubricWriter({ asked }: { asked: Asked }) {
   const { flow, order } = useChat();
   const session = useSession();
   const { id: question, title } = asked.question;
+  const by = useSuggester(asked);
   const readOnly = useEditor((s) => s.readOnly);
   const labeling = useLabeling();
   const label = useEditor(() => session.answerTo(question));
@@ -316,61 +318,13 @@ export function RubricWriter({ asked }: { asked: Asked }) {
 
   if (readOnly) return <Criteria rubric={rubric} points />;
   return (
-    <div ref={list} className="space-y-2">
-      {model && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Tooltip content={`${model.name} reads the prompt and suggests criteria`} keys="shift+g">
-            <Button size="xs" icon={Sparkles} loading={busy === "draft"} onClick={draft}>
-              {rubric.length ? "Draft more" : "Draft criteria"}
-            </Button>
-          </Tooltip>
-          {canMeet && unasked.length > 0 && (
-            <Tooltip
-              content="A criterion that all responses meet, or none, does not tell them apart"
-              keys="m"
-            >
-              <Button size="xs" loading={busy === "met"} onClick={() => void meet()}>
-                Which responses meet them
-              </Button>
-            </Tooltip>
-          )}
-          {models.length > 1 && (
-            <Select
-              aria-label="Model"
-              size="xs"
-              className="ml-auto max-w-40"
-              value={model.id}
-              onChange={setChosen}
-              options={models.map((m) => ({ value: m.id, label: m.name }))}
-            />
-          )}
-        </div>
-      )}
-      {problem && <Notice tone="bad">{problem}</Notice>}
-      {open.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="num min-w-0 flex-1 text-ink-2">{open.length} suggested</span>
-          <Tooltip content="Every criterion that is left counts" keys="shift+enter">
-            <Button size="xs" onClick={takeAll}>
-              Take {open.length > 1 ? `all ${open.length}` : "it"}
-            </Button>
-          </Tooltip>
-          <Button size="xs" onClick={removeAll}>
-            Remove {open.length > 1 ? "them" : "it"}
-          </Button>
-        </div>
-      )}
-      {!rubric.length && (
-        <p className="text-pretty text-ink-2">
-          Write what a good answer to this prompt has to do, one thing in each criterion, and which
-          mistakes cost points. Others grade by it without asking you.
-        </p>
-      )}
-      <ol aria-label={title} className="-mx-1.5 space-y-1">
+    <div ref={list}>
+      <ol aria-label={title} className="-mx-2.5">
         {rubric.map((c, i) => (
           <Row
             key={c.id}
             criterion={c}
+            by={by}
             number={i + 1}
             isHere={isHere && c === here}
             isLast={i === rubric.length - 1}
@@ -389,18 +343,83 @@ export function RubricWriter({ asked }: { asked: Asked }) {
           />
         ))}
       </ol>
-      <div className="flex flex-wrap items-center gap-2">
+      {!rubric.length && (
+        <p className="pb-1.5 text-pretty text-ink-3">
+          One thing in each criterion. Mistakes count below zero.
+        </p>
+      )}
+      <div className="-mx-2.5 mt-1 flex flex-wrap items-center gap-0.5">
         <Tooltip content="New criterion" keys="c">
-          <Button size="sm" icon={Plus} onClick={() => add(null)}>
+          <Button size="sm" variant="ghost" icon={Plus} className="px-2" onClick={() => add(null)}>
             Add a criterion
           </Button>
         </Tooltip>
+        {model && (
+          <Tooltip content={`${model.name} reads the prompt and suggests criteria`} keys="shift+g">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Sparkles}
+              className="px-2"
+              loading={busy === "draft"}
+              onClick={draft}
+            >
+              {rubric.length ? "Draft more" : "Draft criteria"}
+            </Button>
+          </Tooltip>
+        )}
+        {canMeet && unasked.length > 0 && (
+          <Tooltip
+            content="A criterion that all responses meet, or none, does not tell them apart"
+            keys="m"
+          >
+            <Button
+              size="sm"
+              variant="ghost"
+              className="px-2"
+              loading={busy === "met"}
+              onClick={() => void meet()}
+            >
+              Which responses meet them
+            </Button>
+          </Tooltip>
+        )}
+        {models.length > 1 && (
+          <Select
+            aria-label="Model"
+            size="xs"
+            className="max-w-36"
+            value={model!.id}
+            onChange={setChosen}
+            options={models.map((m) => ({ value: m.id, label: m.name }))}
+          />
+        )}
         {rubric.length > 0 && (
-          <span className="num ml-auto text-ink-2">
-            {plural(rubric.length, "criterion", "criteria")}, {inPoints(reachable(rubric))} to reach
+          <span className="num ml-auto pr-2.5 text-caption text-ink-3">
+            {inPoints(reachable(rubric))} to reach
           </span>
         )}
       </div>
+      {problem && (
+        <Notice tone="bad" className="mt-1.5">
+          {problem}
+        </Notice>
+      )}
+      {open.length > 0 && (
+        <div className="-bottom-1.5 -mx-4 -mb-3 max-md:bottom-0 max-md:mb-0 sticky mt-1 flex h-10 items-center bg-surface pr-3 pl-4 max-md:bg-raised">
+          <span className="num min-w-0 flex-1 text-ink-2">
+            <b className="font-[640] text-ink">{open.length}</b> suggested
+          </span>
+          <Button size="xs" variant="ghost" onClick={removeAll}>
+            Remove {open.length > 1 ? "them" : "it"}
+          </Button>
+          <Tooltip content="Every criterion that is left counts" keys="shift+enter">
+            <Button size="xs" onClick={takeAll}>
+              Take {open.length > 1 ? "all" : "it"}
+            </Button>
+          </Tooltip>
+        </div>
+      )}
     </div>
   );
 }
@@ -426,6 +445,7 @@ function useJudges(): Schemas["ModelOut"][] {
 
 function Row({
   criterion: c,
+  by,
   number,
   isHere,
   isLast,
@@ -439,6 +459,8 @@ function Row({
   onMove,
 }: {
   criterion: Written;
+  /** Who suggested it. */
+  by: string | null;
   number: number;
   /** The keys belong to it. */
   isHere: boolean;
@@ -464,29 +486,30 @@ function Row({
     e.preventDefault();
     onFinish();
   };
+  const { order } = useChat();
+  const nothing = tellsNothing(c, order.length);
   return (
     <li
       data-criterion={c.id}
       data-active={isHere || undefined}
-      onFocus={onHere}
-      onPointerDown={onHere}
+      onFocus={(e) => isByKey(e.target) && onHere()}
+      onClickCapture={onHere}
       className={cn(
-        "rounded-md p-1.5 transition-colors duration-200",
-        isHere && "pointer-fine:bg-accent-soft/60",
+        "rounded-sm px-2.5 py-0.5 transition-colors duration-150",
+        isHere && "pointer-fine:bg-hover",
       )}
     >
-      <div className="flex items-start gap-1.5">
-        <span className="num w-5 shrink-0 pt-1.5 text-center text-caption text-ink-3">
-          {c.suggested ? (
-            <Sparkles className="inline size-3.5 text-accent-ink" aria-label="Suggested" />
-          ) : (
-            number
-          )}
-        </span>
+      <div className="flex items-start gap-1">
+        {c.suggested && (
+          <span
+            title={`Suggested by ${by ?? "a model"}`}
+            className="mt-3.25 mr-1 size-1.5 shrink-0 rounded-full bg-accent"
+          />
+        )}
         <Textarea
           name="criterion"
           rows={1}
-          aria-label={`Criterion ${number}`}
+          aria-label={`Criterion ${number}${c.suggested ? ", suggested" : ""}`}
           placeholder="One thing that a good answer does, or a mistake"
           value={c.criterion}
           onChange={(e) => onChange({ criterion: e.target.value }, "words")}
@@ -498,11 +521,13 @@ function Row({
           }}
           onKeyDown={onKeyDown}
           onBlur={onLeave}
-          className={cn(
-            "scroll-my-2 px-2.5 py-1.5 text-small",
-            c.suggested && "border-accent/50 bg-accent-soft/50",
-          )}
+          className={cn(PLAIN, "scroll-my-2 px-1.5 py-1.5 -ml-1.5 text-small")}
         />
+        {nothing && !isHere && (
+          <span title={nothing} className="shrink-0 pt-2 text-caption text-ink-3">
+            {nothing.split(",", 1)[0]}
+          </span>
+        )}
         <Points
           value={c.points}
           onChange={(points) => onChange({ points }, "points")}
@@ -510,62 +535,66 @@ function Row({
           label={`Points of criterion ${number}`}
         />
       </div>
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 pl-6.5">
-        <MetBy criterion={c} />
-        <Tags
-          tags={c.tags}
-          onChange={(tags) => onChange({ tags }, "tags")}
-          onKeyDown={onKeyDown}
-          label={`Tags of criterion ${number}`}
-        />
-        {c.suggested ? (
-          <span className="ml-auto flex items-center gap-1">
-            <Button size="xs" icon={Check} onClick={onTake} className="bg-accent-soft">
-              Take it
-              {isHere && <Kbd keys="enter" className="pointer-coarse:hidden" />}
-            </Button>
+      {isHere && (
+        <div className={cn("flex min-h-8 flex-wrap items-center gap-x-2", c.suggested && "pl-3.5")}>
+          <MetBy criterion={c} nothing={nothing} />
+          <Tags
+            tags={c.tags}
+            onChange={(tags) => onChange({ tags }, "tags")}
+            onKeyDown={onKeyDown}
+            label={`Tags of criterion ${number}`}
+          />
+          <span className="ml-auto flex items-center">
+            {c.suggested ? (
+              <Button size="xs" icon={Check} onClick={onTake}>
+                Take it
+                <Kbd keys="enter" className="pointer-coarse:hidden" />
+              </Button>
+            ) : (
+              <>
+                <IconButton
+                  size="xs"
+                  icon={Diff}
+                  label={
+                    c.points < 0 ? "Count it for the response" : "Count it against the response"
+                  }
+                  keys="-"
+                  onClick={() => onChange({ points: 0 - c.points })}
+                />
+                <IconButton
+                  size="xs"
+                  icon={ArrowUp}
+                  label="Move up"
+                  keys="alt+arrowup"
+                  disabled={number === 1}
+                  onClick={() => onMove(-1)}
+                />
+                <IconButton
+                  size="xs"
+                  icon={ArrowDown}
+                  label="Move down"
+                  keys="alt+arrowdown"
+                  disabled={isLast}
+                  onClick={() => onMove(1)}
+                />
+              </>
+            )}
             <IconButton size="xs" icon={X} label="Remove" keys="backspace" onClick={onRemove} />
           </span>
-        ) : (
-          // They keep their room, so that nothing moves when the keys go to the next one.
-          <span className={cn("ml-auto flex items-center", !isHere && "pointer-fine:invisible")}>
-            <IconButton
-              size="xs"
-              icon={Diff}
-              label={c.points < 0 ? "Count it for the response" : "Count it against the response"}
-              keys="-"
-              onClick={() => onChange({ points: 0 - c.points })}
-            />
-            <IconButton
-              size="xs"
-              icon={ArrowUp}
-              label="Move up"
-              keys="alt+arrowup"
-              disabled={number === 1}
-              onClick={() => onMove(-1)}
-            />
-            <IconButton
-              size="xs"
-              icon={ArrowDown}
-              label="Move down"
-              keys="alt+arrowdown"
-              disabled={isLast}
-              onClick={() => onMove(1)}
-            />
-            <IconButton size="xs" icon={X} label="Remove" keys="backspace" onClick={onRemove} />
-          </span>
-        )}
-      </div>
+        </div>
+      )}
     </li>
   );
 }
 
+/** A field that looks like text until the caret is in it. */
+const PLAIN = "not-focus:border-transparent not-focus:bg-transparent not-focus:hover:bg-hover";
+
 /** Which of the responses at hand do what a criterion says, by their letters. */
-function MetBy({ criterion }: { criterion: Written }) {
+function MetBy({ criterion, nothing }: { criterion: Written; nothing: string | null }) {
   const { order } = useChat();
   const { met_by } = criterion;
   if (!met_by || !order.length) return null;
-  const nothing = tellsNothing(criterion, order.length);
   const names = order.flatMap((r, i) => (met_by.includes(r.id) ? [letter(i)] : []));
   return (
     <p className="flex items-center gap-1.5 text-caption text-ink-2">
@@ -622,8 +651,9 @@ function Points({
       onBlur={() => setTyped(null)}
       onKeyDown={onKeyDown}
       className={cn(
-        "num h-8 w-12 shrink-0 px-1 text-center font-[560] pointer-coarse:h-9",
-        value < 0 && "text-bad",
+        PLAIN,
+        "num mt-0.5 -mr-1.5 w-10 shrink-0 px-1.5 text-right",
+        value < 0 ? "text-bad" : "text-ink-2",
       )}
     />
   );
@@ -678,7 +708,7 @@ function Tags({
           if (tag) setMark([text.length, text.length + tag.length - begun.length]);
         }}
         onKeyDown={onKeyDown}
-        className="border-transparent bg-transparent px-1.5 text-caption text-ink-2"
+        className={cn(PLAIN, "-ml-1.5 px-1.5 text-caption text-ink-2")}
       />
       {offered.length > 0 && (
         <p className="flex flex-wrap gap-x-2.5 gap-y-1 px-1.5 pt-0.5 text-caption">

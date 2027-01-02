@@ -21,10 +21,15 @@ import { flagOf, isOpen } from "./flow";
 import { Opening } from "./Opening";
 import { found } from "./others";
 import { useLook, useOpensAt } from "./page";
-import { ShortReference } from "./Sources";
+import { ReferenceBeside, ShortReference } from "./Sources";
 import { Speaker } from "./Speaker";
 
-export function Conversation({ reference }: { reference: boolean }) {
+export function Conversation({
+  reference,
+}: {
+  /** Where the reference stands: in the text, beside it, or elsewhere. */
+  reference: "inline" | "beside" | null;
+}) {
   const { content, order, flow } = useChat();
   const page = useRef<HTMLDivElement>(null);
   const topic = openTopicOf(content);
@@ -38,19 +43,28 @@ export function Conversation({ reference }: { reference: boolean }) {
   useLook(page, "message");
   return (
     <div ref={page} className="h-full overflow-y-auto" data-scroll>
-      <div className="mx-auto max-w-[50rem] px-3 pt-4 pb-24 md:px-6">
-        {topic && <Opening title={topic}>Nothing was said yet.</Opening>}
-        <Steps reference={reference} />
-        {order.map((response) => (
-          <section
-            key={response.id}
-            data-part={`responses/${response.id}`}
-            className="px-2 py-4 md:px-3"
-          >
-            <p className={cn(NAME, "mb-1")}>Response</p>
-            <ResponseBody response={response} />
-          </section>
-        ))}
+      <div
+        className={cn(
+          "mx-auto max-w-[50rem] px-3 pt-4 pb-24 md:px-6",
+          reference === "beside" &&
+            "grid max-w-[66rem] grid-cols-[minmax(0,1fr)_15rem] items-start gap-x-6",
+        )}
+      >
+        <div className="min-w-0">
+          {topic && <Opening title={topic}>Nothing was said yet.</Opening>}
+          <Steps reference={reference === "inline"} />
+          {order.map((response) => (
+            <section
+              key={response.id}
+              data-part={`responses/${response.id}`}
+              className="px-2 py-4 md:px-3"
+            >
+              <p className={cn(NAME, "mb-1")}>Response</p>
+              <ResponseBody response={response} />
+            </section>
+          ))}
+        </div>
+        {reference === "beside" && <ReferenceBeside className="sticky top-4 py-3" />}
       </div>
     </div>
   );
