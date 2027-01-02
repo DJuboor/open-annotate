@@ -493,6 +493,9 @@ async def test_demo(empty_installation: None, app, monkeypatch):
         assert preferred["questions"][0]["compared"] == 26 and preferred["computed_at"]
         projects.remove(talks)
         assert len(projects) == len(samples.IDS)
+        to_review = {p["name"] for p in projects if p["progress"]["review"]}
+        for sample_id in ("street", "news", "agent-traces", "papers", "lidar", "robot"):
+            assert samples.sample(sample_id).name in to_review, "where a visitor can try it"
         for project in projects:
             path = f"/projects/{project['id']}"
             stats = await owner.get(f"{path}/stats")

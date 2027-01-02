@@ -7,7 +7,7 @@ import { Button, Cover, Section } from "@/ui";
 /** What somebody does there, in which project of the invented work, and where. */
 const TO_TRY: [title: string, project: string, page: string][] = [
   ["See which photos are alike", "Aerial photos", "tasks?view=map"],
-  ["Answer for 24 photos at once", "Aerial photos", "grid"],
+  ["Decide where two people differ", "Street and harbor", "label?stage=review"],
   ["Check what a model found", "Wildlife cameras", "objects"],
   ["Follow traffic through a video", "Traffic and ships", "label"],
   ["Outline organs in a CT scan", "Organs in CT scans", "label"],
@@ -25,12 +25,11 @@ const TO_TRY: [title: string, project: string, page: string][] = [
 export function ToTry() {
   const { id: org_id } = useOrg();
   const { data } = api.useQuery("get", "/orgs/{org_id}/projects", { params: { path: { org_id } } });
-  const tiles = TO_TRY.flatMap(([title, name, page], i) => {
+  const tiles = TO_TRY.flatMap(([title, name, page]) => {
     const project = data?.find((p) => p.name === name);
     if (!project) return [];
-    const isSecond = TO_TRY.slice(0, i).some(([, other]) => other === name);
-    const looks = project.covers.slice(isSecond ? 1 : 0);
-    return [{ title, to: `/projects/${project.id}/${page}`, looks, modality: project.modality }];
+    const { id, covers: looks, modality } = project;
+    return [{ title, to: `/projects/${id}/${page}`, looks, modality }];
   });
   return (
     <div className="border-line border-b bg-accent-soft/45">

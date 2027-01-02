@@ -137,10 +137,8 @@ test("a reviewer sends labels back, takes that back and accepts them", async ({ 
 });
 
 test("a reviewer decides one after the other what people said differently", async ({ page }) => {
-  await openProject(page, "Street and harbor");
-  await page.evaluate(() => {
-    window.location.hash += "/label?stage=review";
-  });
+  await page.goto("demo.html");
+  await page.getByRole("link", { name: "Decide where two people differ" }).click();
   const item = await openItem(page);
   const bar = page.getByRole("group", { name: "What people said differently" });
   const at = bar.getByRole("button", { name: /^\d+\/\d+$/ });
