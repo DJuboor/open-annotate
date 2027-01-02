@@ -153,6 +153,7 @@ export function useSightOn(
       ((sight) => {
         if (board.tool.makes.length) board.pickTool("select");
         if (!sight) return board.stage.showAll();
+        board.stage.measure(); // on a phone the question takes its room from the work
         const isClose = board.stage.scrolls || review!.dispute?.about === "place";
         const covered = coveredOf(board.stage.host, review!.bar);
         board.bring(sight.labels, go?.(sight), isClose, covered);

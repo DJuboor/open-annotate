@@ -154,7 +154,7 @@ test("what two people wrote does not lie on what they read", async ({ world }) =
     await api.call("POST", `/tasks/${task.id}/claim`, {});
     const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
     const text = `${name} read that people work less when they are warm.`;
-    const parts = places.map((place) => box("text", place));
+    const parts = places.slice(name === "Tom" ? 1 : 0).map((place) => box("text", place));
     await api.call("POST", `/tasks/${task.id}/submit`, {
       base_version: 0,
       deletes: annotations.map((a) => a.id), // what a model suggested
@@ -163,13 +163,18 @@ test("what two people wrote does not lie on what they read", async ({ world }) =
   }
 
   await take(page, task);
-  const bar = page.getByRole("group", { name: "What people said differently" });
-  await expect(bar).toContainText("1/2"); // the upper one
-  await page.keyboard.press("Tab"); // brings up the lower one, and no more of the page than that
-  await expect(bar).toContainText("Tom read");
-  await expect(bar).toContainText("2/2");
-  const [, bottom] = (await pictureOn(page))([60, 660]);
-  expect(bottom).toBeLessThan((await bar.boundingBox())!.y);
+  const { page: phone } = await world.phone(); // there the bar takes its room from the page
+  await phone.goto(`/tasks/${task.id}?stage=review`);
+  await ready(phone);
+  for (const screen of [page, phone]) {
+    const bar = screen.getByRole("group", { name: "What people said differently" });
+    await expect(bar).toContainText("1/2"); // the upper one, which only Lena marked
+    await bar.getByRole("button", { name: "Next" }).click(); // brings up the lower one, and no more
+    await expect(bar).toContainText("Tom read");
+    await expect(bar).toContainText("2/2");
+    const [, bottom] = (await pictureOn(screen))([60, 660]);
+    expect(bottom).toBeLessThan((await bar.boundingBox())!.y);
+  }
 });
 
 test("a reviewer types what neither of two people heard", async ({ world }) => {
