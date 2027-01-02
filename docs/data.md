@@ -121,7 +121,7 @@ same first tag stand together. Below zero, a criterion counts against a response
 
 Choose the template **Rubric of each prompt** for the project. People see which criteria count against
 a response, but not how many points each is worth, so that points do not steer them. In the designer,
-**Show what each one counts, and the score** shows them. In other projects with such data, the
+**Show points and score** shows them. In other projects with such data, the
 criteria stand beside the conversation to read.
 
 When nobody has written such criteria yet, people can do it here, see
@@ -332,7 +332,7 @@ What this cannot do:
   emptied. Their file names stay as they are.
 
 Files in [your own bucket](#use-files-in-a-bucket) are never changed. The server reads them, shows
-people a copy without any of this, and never the file itself. An export with **Include the files**
+people a copy without any of this, and never the file itself. An export with **Include files**
 has the cleaned ones, also from a bucket.
 
 Metadata you can filter by: the kind of scan, body part, view, series, maker, model, voltage or field
@@ -371,7 +371,7 @@ row an item, when you ask for it. Tables with fewer than 20 rows, and Excel file
   **Keep the day** before you add the files, or switch on **Days of EDF recordings** in the settings
   of the dataset. From code, that is `keep_dates` of a dataset. Files in
   [your own bucket](#use-files-in-a-bucket) are never changed, but nobody sees the original here, and
-  exports with **Include the files** have a cleaned copy. Names of files, annotations inside a file
+  exports with **Include files** have a cleaned copy. Names of files, annotations inside a file
   and the headers of PhysioNet records stay as they are, so look at those yourself.
 
 A file may have up to 2,000 channels and be as large as the server allows, which is 2 GB unless
@@ -629,9 +629,9 @@ go, see [Moving in](moving.md).
 | Use as | Then |
 |---|---|
 | **Suggestions** | People see and correct them. Give the name of the model; the same name replaces its earlier ones |
-| **Finished labels** | The tasks are done |
+| **Final labels** | The tasks are done |
 | **Everybody's labels** | What each person said is kept apart, and tasks go on as if these people had labeled here: finished, to review, or waiting for more people |
-| **Known answers** | The tasks become gold tasks, see [Projects](projects.md#known-answers-gold-tasks) |
+| **Gold tasks** | The tasks become gold tasks, see [Projects](projects.md#known-answers-gold-tasks) |
 
 3. Check which name in the file belongs to which class or answer here. Names that need a decision
    come first. With **Everybody's labels**, you can also say under **Who labeled** which member
@@ -646,7 +646,7 @@ an item fit, its task stays as it was, and the page says so.
 
 **Labels that reach beyond the edge of their picture** are cut there, and the page says how many.
 Those with nothing in the picture are left out. Boxes that are turned stay whole. To keep all of
-them as they are, turn on **Can go beyond the edge of the picture** for the class before you import.
+them as they are, turn on **Beyond the edge** for the class before you import.
 When a whole project moves in, this is turned on for the classes that need it.
 
 **Tracks with a box in every frame** are hard to correct by hand. Choose how many pixels a box may
@@ -662,7 +662,7 @@ a `data.yaml` are the ones of our own YOLO export. The page says which, and you 
 answers to a question that it does not have go to its only question. The page says that this is a
 guess. With several, you choose.
 
-A file with labels of people and results of a model brings in both with **Finished labels**: the
+A file with labels of people and results of a model brings in both with **Final labels**: the
 results become suggestions.
 
 **Captions in the layout of COCO** are answers to a text question. All captions of a picture go into
@@ -829,7 +829,7 @@ Open the project, **Export**, and choose a format. They are grouped by what you 
 labels. Beside them you see how many items, marks and answers you get, what the format has no place
 for, and how the files begin. Then click **Export …**.
 
-To hand answers to somebody who works in Excel, choose **Get the answers as a table** and give them
+To hand answers to somebody who works in Excel, choose **Answers as table** and give them
 `answers.xlsx` from the ZIP file. Its first sheet has a row for each item: the answers about the
 whole item in words, the texts of its labels in a column for each class, such as the total of an
 invoice, its tags, and the columns the item came with. The second sheet has a row for each answer
@@ -837,18 +837,18 @@ about a message or another part, and for each value, marked name and transcript,
 
 ![The export page with formats grouped by purpose and YOLO chosen. Beside it the number of images and labels, the button to export, what changes in this format, and the first lines of a file.](images/data-export.webp)
 
-- **Tasks**: only finished ones, unless you choose otherwise. **Finished on certain days** takes those
+- **Tasks**: only finished ones, unless you choose otherwise. **Certain days** takes those
   from one day to another. **Changed since** an earlier export takes only the tasks whose final labels
   are newer than it. `README.txt` says which.
 - **Classes**: all, or only those that you tick. The others are not in the file and not in its list of
   classes, and neither are relations to them. Items that have none of the ticked ones stay as empty
   ones, because models learn from them too. The page says how many they are.
-- **Labels**: the final ones. **What every person and model said** exists in OpenAnnotate JSON Lines
+- **Labels**: the final ones. **Everybody’s labels** exists in OpenAnnotate JSON Lines
   and for Label Studio. With it, **All tasks** has the skipped ones too, with who skipped them.
 - **Split for training**: choose shares, or drag the borders in the bar. An item always lands in the
   same part, also in later exports. With few items the parts are therefore not exactly as large as
   you asked, or even empty. The page shows how many items each one gets.
-- **Include the files**: otherwise you get only names and addresses. This is on at first for formats
+- **Include files**: otherwise you get only names and addresses. This is on at first for formats
   that programs train with, such as COCO and YOLO, when this installation stores the files and they
   have at most 1 GB together. HEIC photos come out as JPEG, because few programs that train a model
   can open them.
@@ -1002,7 +1002,7 @@ is in the file counts as none.
 **Pairs for training.** Each row of **TRL preference** says how many people preferred the chosen
 answer (`votes_chosen`), the other one (`votes_rejected`) or neither (`votes_tie`), and how strongly
 on average (`mean_strength`, below 0 when they lean to the rejected one). `decided_by` is `person`,
-`reviewer` or `model`. Models are not among the votes. Under **Which labels?** you can leave out pairs
+`reviewer` or `model`. Models are not among the votes. Under **Contents** you can leave out pairs
 on which too few people agree, and those where the answer to a yes or no question, such as “Are both
 too bad to use?”, is yes. Chats with pictures have a column `images`: as files beside the rows in
 `jsonl/`, and inside of the Parquet files. The RewardTrainer of TRL reads only text. Its PRMTrainer,
@@ -1051,7 +1051,7 @@ the days since the first scan, the class, the reader, the slice, both diameters,
 mean, lowest and highest value inside. `suv_mean`, `suv_lowest` and `suv_highest` are the uptake by
 body weight, also for a lesion that was outlined on the CT with a PET beside it.
 
-Choose **What every person and model said** to get a row for each reader. When at least two readers
+Choose **Everybody’s labels** to get a row for each reader. When at least two readers
 measured the same three things, `agreement.csv` says how far they agree, and the page of the export
 shows it: the intraclass correlation with a range, ICC(2,1) where all readers measured everything and
 ICC(1,1) otherwise, and for each two readers the mean difference with the limits of agreement after

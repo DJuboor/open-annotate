@@ -25,9 +25,6 @@ export function Result({
     return (
       <div className="max-w-2xl rounded-lg bg-surface px-5 py-5 shadow-card">
         <JobProgress job={job} />
-        <p className="mt-2 text-ink-3 text-small">
-          This goes on when you leave the page. The ring in the navigation shows how far it is.
-        </p>
       </div>
     );
   }
@@ -61,17 +58,14 @@ export function Result({
           {
             {
               everybody: known
-                ? `${fresh ? "The other" : "All"} ${count(known)} in the file ${known === 1 ? "was" : "were"} here already${wrong.length ? ", except for what is named below" : ""}.`
-                : "Each person’s labels count as if they had been made here.",
-              suggestions: `People see them as suggestions of ${origin} and correct them.`,
-              final: suggested_items
-                ? `Those of people are finished. Those of ${origin} are suggestions.`
-                : "Their tasks are finished.",
-              gold: "They are the known answers of gold tasks now.",
+                ? `${count(known)} in the file ${known === 1 ? "was" : "were"} here already`
+                : "Kept apart by person",
+              suggestions: `Suggestions of ${origin}`,
+              final: suggested_items ? `Finished, with suggestions of ${origin}` : "Finished",
+              gold: "Gold tasks",
             }[useAs]
           }
-          {elsewhere > 0 &&
-            ` ${plural(elsewhere, "item")} of the file ${elsewhere === 1 ? "is" : "are"} not in this project.`}
+          {elsewhere > 0 && `, ${plural(elsewhere, "item")} not in this project`}
         </p>
       )}
       {job.state === "succeeded" && isAboutPeople && report && (
@@ -93,7 +87,7 @@ export function Result({
             {useAs === "suggestions"
               ? "Compare with people"
               : isAboutPeople
-                ? "See where people disagree"
+                ? "Show agreement"
                 : "Show tasks"}
           </ButtonLink>
         )}
@@ -104,7 +98,7 @@ export function Result({
 }
 
 export const Problems = ({ problems, className }: { problems: string[]; className?: string }) => (
-  <Notice tone="warn" title="What is changed or left out" className={className}>
+  <Notice tone="warn" title="Changed or left out" className={className}>
     <ul className="mt-1 max-h-64 space-y-0.5 overflow-auto [overflow-wrap:anywhere]">
       {problems.map((problem) => (
         <li key={problem}>{problem}</li>

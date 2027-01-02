@@ -80,7 +80,7 @@ export function History({ formats }: { formats: Format[] }) {
   const repeat = (e: Export) =>
     make.mutate(
       { ...params, body: { name: e.name, format: e.format, options: e.options } },
-      { onSuccess: () => toast("Making it again with today's labels") },
+      { onSuccess: () => toast("Making it again") },
     );
   const ask = async (e: Export) => {
     const yes = await confirm({
@@ -245,7 +245,7 @@ function Details({ of: e, format, children }: { of: Export; format: string; chil
         ))}
       </dl>
       {e.warnings.length > 0 && (
-        <Notice tone="warn" title="What changed in this format">
+        <Notice tone="warn" title="Changes">
           <ul className="mt-1 space-y-0.5">
             {e.warnings.map((w) => (
               <li key={w}>{w}</li>
@@ -255,12 +255,12 @@ function Details({ of: e, format, children }: { of: Export; format: string; chil
       )}
       {code && (
         <div>
-          <p className="mb-1.5 text-ink-2 text-small">Unpacked into a folder called labels</p>
+          <p className="mb-1.5 text-ink-2 text-small">Unpacked into “labels”</p>
           <Code>{code}</Code>
         </div>
       )}
-      {e.canary && <Fact label="The string in every record" value={e.canary} />}
-      {e.checksum && <Fact label="SHA-256 of the file" value={e.checksum} />}
+      {e.canary && <Fact label="Mark in every record" value={e.canary} />}
+      {e.checksum && <Fact label="SHA-256" value={e.checksum} />}
     </div>
   );
 }

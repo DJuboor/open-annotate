@@ -4,7 +4,7 @@ import { useState } from "react";
 import { http, type Schemas } from "@/api/client";
 import { plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
-import { Select } from "@/ui";
+import { Info, Select } from "@/ui";
 import { Chart, Plot, ticksBetween } from "@/ui/chart";
 import type { Options } from "./formats";
 
@@ -38,22 +38,16 @@ export function Readers({ options }: { options: Options }) {
   if (!data) return null;
   const measures = data.measures.filter((m) => m.pairs.length);
   if (!measures.length)
-    return (
-      <p className="text-pretty text-ink-2 text-small">
-        Once two people have measured the same scans, this also says how far they agree.
-        {(project.workflow.labels_per_item ?? 1) < 2 &&
-          " In the settings of the project you can have several people label each item."}
-      </p>
-    );
+    return <p className="text-ink-2 text-small">Nothing measured by two people yet</p>;
   const nameOf = (id: string) => project.label_schema.classes?.find((c) => c.id === id)?.name ?? id;
   return (
     <section className="space-y-8">
-      <div>
-        <h2 className="font-[640] text-title">How far do readers agree?</h2>
-        <p className="mt-1 text-pretty text-ink-2 text-small">
+      <div className="flex items-center gap-2">
+        <h2 className="font-[640] text-title">Readers</h2>
+        <Info>
           Each point is something that two people measured. Up and down is how far they are apart,
           to the right it is larger. 95 of 100 differences are expected in the band.
-        </p>
+        </Info>
       </div>
       {measures.map((m) => (
         <Agreement key={`${m.class_id} ${m.measure}`} of={m} owner={nameOf(m.class_id)} />
@@ -77,20 +71,20 @@ function Agreement({ of, owner }: { of: Measure; owner: string }) {
   const y: [number, number] = [-most, most];
   const known =
     of.correlation === null
-      ? "All are of one size, so there is no correlation."
+      ? "All of one size, no correlation"
       : `Intraclass correlation ${of.correlation.toFixed(2)}${
           of.low !== null && of.high !== null
-            ? `, probably between ${of.low.toFixed(2)} and ${of.high.toFixed(2)}`
+            ? ` (${of.low.toFixed(2)} to ${of.high.toFixed(2)})`
             : ""
-        }.`;
+        }`;
   const title = `${owner}, ${NAMES[of.measure] ?? of.measure}`;
   return (
     <Chart
       title={title}
       note={
         <>
-          <span title={of.same_readers ? "ICC(2,1)" : "ICC(1,1)"}>{known}</span>{" "}
-          {plural(of.things, "measurement")} by {plural(of.readers, "reader")}.
+          <span title={of.same_readers ? "ICC(2,1)" : "ICC(1,1)"}>{known}</span>,{" "}
+          {plural(of.things, "measurement")} by {plural(of.readers, "reader")}
         </>
       }
       table={{

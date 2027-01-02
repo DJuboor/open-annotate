@@ -272,38 +272,38 @@ export function rank(formats: Format[], project: Project) {
 /** What people want to do with labels. Every format is for one of these. */
 const PURPOSES: { name: string; formats: string[] }[] = [
   {
-    name: "Tune a language model",
+    name: "Fine-tuning",
     formats: ["trl_preference", "trl_kto", "trl_process", "trl_sft"],
   },
-  { name: "Grade answers", formats: ["rubric", "healthbench"] },
-  { name: "Train with rubrics", formats: ["verl", "rubrics_as_rewards"] },
-  { name: "Train a detector", formats: ["coco", "yolo", "nuscenes", "kitti", "voc", "csv"] },
-  { name: "Get the tables", formats: ["html_tables"] },
-  { name: "Train a model that reads tables", formats: ["pubtables"] },
-  { name: "Segment scans", formats: ["nifti"] },
-  { name: "Send back to the hospital", formats: ["dicom_seg"] },
-  { name: "Outline every pixel", formats: ["masks", "coco_panoptic"] },
-  { name: "Open on a map or a slide", formats: ["geojson"] },
-  { name: "Follow objects", formats: ["mot", "davis"] },
-  { name: "Teach a robot", formats: ["lerobot"] },
+  { name: "Grades", formats: ["rubric", "healthbench"] },
+  { name: "Rubric rewards", formats: ["verl", "rubrics_as_rewards"] },
+  { name: "Detector", formats: ["coco", "yolo", "nuscenes", "kitti", "voc", "csv"] },
+  { name: "Tables", formats: ["html_tables"] },
+  { name: "Table detector", formats: ["pubtables"] },
+  { name: "Organs in scans", formats: ["nifti"] },
+  { name: "Hospital systems", formats: ["dicom_seg"] },
+  { name: "Every pixel", formats: ["masks", "coco_panoptic"] },
+  { name: "Maps and slides", formats: ["geojson"] },
+  { name: "Tracking", formats: ["mot", "davis"] },
+  { name: "Robots", formats: ["lerobot"] },
   {
-    name: "Find what happens when",
+    name: "Events in time",
     formats: ["events", "parts", "rows", "activitynet", "wfdb", "edf"],
   },
-  { name: "Get sizes and values as a table", formats: ["measurements"] },
-  { name: "Get the answers as a table", formats: ["classification"] },
-  { name: "Train a classifier", formats: ["class_folders", "imagefolder"] },
+  { name: "Sizes and values", formats: ["measurements"] },
+  { name: "Answers as table", formats: ["classification"] },
+  { name: "Classifier", formats: ["class_folders", "imagefolder"] },
   {
-    name: "Read or search the text",
+    name: "Text",
     formats: ["document_markdown", "document_html", "document_json"],
   },
-  { name: "Find names in text", formats: ["spacy", "conll", "ner_jsonl"] },
-  { name: "Recognize speech", formats: ["nemo", "whisper", "ctm"] },
-  { name: "Describe a language", formats: ["elan", "textgrid"] },
-  { name: "Tell speakers apart", formats: ["rttm"] },
-  { name: "Detect sounds", formats: ["sound_events"] },
-  { name: "Show subtitles", formats: ["webvtt", "srt"] },
-  { name: "Keep everything", formats: ["openannotate"] },
+  { name: "Names in text", formats: ["spacy", "conll", "ner_jsonl"] },
+  { name: "Speech", formats: ["nemo", "whisper", "ctm"] },
+  { name: "Linguistics", formats: ["elan", "textgrid"] },
+  { name: "Speakers", formats: ["rttm"] },
+  { name: "Sounds", formats: ["sound_events"] },
+  { name: "Subtitles", formats: ["webvtt", "srt"] },
+  { name: "Everything", formats: ["openannotate"] },
 ];
 /** What trains with these reads the labels and the files from one folder. */
 const BESIDE = [
@@ -325,7 +325,7 @@ const BESIDE = [
 ];
 export const needsFiles = (format: Format): boolean => BESIDE.includes(format.id);
 
-const ELSEWHERE = "Go on in another tool";
+const ELSEWHERE = "Other tools";
 const purposeOf = (format: Format) =>
   PURPOSES.find((p) => p.formats.includes(format.id))?.name ?? ELSEWHERE;
 

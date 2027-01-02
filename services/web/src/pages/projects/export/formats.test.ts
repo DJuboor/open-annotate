@@ -46,9 +46,9 @@ test("formats are grouped by what they are for, the best first and other tools l
   const { fitting, empty } = rank(formats, boxes);
   const groups = byPurpose(fitting).map((g) => [g.name, g.formats.map((f) => f.format.id)]);
   expect(groups).toEqual([
-    ["Train a detector", ["coco", "yolo"]],
-    ["Keep everything", ["openannotate"]],
-    ["Go on in another tool", ["cvat"]],
+    ["Detector", ["coco", "yolo"]],
+    ["Everything", ["openannotate"]],
+    ["Other tools", ["cvat"]],
   ]);
   expect(empty.map((f) => f.id)).toEqual(["classification"]);
 });
@@ -97,9 +97,9 @@ test("tables come as tables before they come as boxes, and everything says what 
   ];
   const { fitting, empty } = rank(formats, project);
   expect(byPurpose(fitting).map((g) => [g.name, g.formats.map((f) => f.format.id)])).toEqual([
-    ["Get the tables", ["html_tables"]],
-    ["Train a model that reads tables", ["pubtables"]],
-    ["Train a detector", ["coco"]],
+    ["Tables", ["html_tables"]],
+    ["Table detector", ["pubtables"]],
+    ["Detector", ["coco"]],
   ]);
   expect(empty.map((f) => f.id)).toEqual(["csv_boxes"]);
 });

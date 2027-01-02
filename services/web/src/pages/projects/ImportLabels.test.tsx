@@ -48,9 +48,9 @@ test("a file with labels of people and results of a model brings in both as what
     { wrapper: MemoryRouter },
   );
   fireEvent.click(screen.getByText("Drop"));
-  await screen.findByText("3 tasks become finished, and 2 tasks get these suggestions.");
-  expect(screen.getByRole("radio", { name: /^Finished labels/ })).toHaveProperty("checked", true);
-  expect(screen.queryByLabelText(/^Name of the model/)).not.toBeNull();
+  await screen.findByText("3 tasks become finished, and 2 tasks get these suggestions");
+  expect(screen.getByRole("radio", { name: /^Final labels/ })).toHaveProperty("checked", true);
+  expect(screen.queryByLabelText(/^Model/)).not.toBeNull();
   expect(screen.queryByText("Import labels for 5 tasks")).not.toBeNull();
 });
 
@@ -74,7 +74,7 @@ test("the preview is asked for exactly what the import will do", async () => {
     { wrapper: MemoryRouter },
   );
   fireEvent.click(screen.getByText("Drop"));
-  fireEvent.click(await screen.findByLabelText(/^Finished labels/));
+  fireEvent.click(await screen.findByLabelText(/^Final labels/));
   await screen.findByText(/^1 task becomes finished/);
   fireEvent.click(screen.getByRole("checkbox"));
   await screen.findByText(/^4 tasks become finished/);

@@ -9,12 +9,14 @@ import {
   Checkbox,
   DaysFields,
   Field,
+  Info,
   Input,
   type Modality,
   MultiCombobox,
   Notice,
   Segmented,
   Select,
+  Tooltip,
 } from "@/ui";
 import { Disclosure } from "../Disclosure";
 import { KeepTogether } from "../KeepTogether";
@@ -46,9 +48,7 @@ export function Formats({
   const chosen = ranked.fitting.find((f) => f.format.id === value)!;
   return (
     <fieldset>
-      <legend className="mb-1 font-[640] text-title">
-        What do you want to do with the labels?
-      </legend>
+      <legend className="mb-1 font-[640] text-title">Format</legend>
       <div className="divide-y divide-line">
         {byPurpose(ranked.fitting).map(({ name, formats }) => {
           const isHere = formats.includes(chosen);
@@ -63,32 +63,29 @@ export function Formats({
               <div className="min-w-0">
                 <div className="flex flex-wrap gap-1.5">
                   {formats.map(({ format }) => (
-                    <label
-                      key={format.id}
-                      title={readBy(format)}
-                      className={cn(
-                        "inline-flex h-8.5 items-center rounded-sm px-3 font-[560] text-small transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent has-focus-visible:outline-offset-2 pointer-coarse:h-11 pointer-coarse:px-4",
-                        format.id === value
-                          ? "bg-accent text-on-accent"
-                          : "bg-pressed text-ink hover:bg-line-2",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name="format"
-                        checked={format.id === value}
-                        onChange={() => onChange(format.id)}
-                        className="sr-only"
-                      />
-                      {format.name}
-                    </label>
+                    <Tooltip key={format.id} content={readBy(format)}>
+                      <label
+                        className={cn(
+                          "inline-flex h-8.5 items-center rounded-sm px-3 font-[560] text-small transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent has-focus-visible:outline-offset-2 pointer-coarse:h-11 pointer-coarse:px-4",
+                          format.id === value
+                            ? "bg-accent text-on-accent"
+                            : "bg-pressed text-ink hover:bg-line-2",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="format"
+                          checked={format.id === value}
+                          onChange={() => onChange(format.id)}
+                          className="sr-only"
+                        />
+                        {format.name}
+                      </label>
+                    </Tooltip>
                   ))}
                 </div>
-                {isHere && (
-                  <p className="mt-2.5 text-pretty text-ink-2 text-small">
-                    {readBy(chosen.format)}
-                    {chosen.fit === "some" && " It holds only a part of these labels."}
-                  </p>
+                {isHere && chosen.fit === "some" && (
+                  <p className="mt-2.5 text-ink-2 text-small">Holds only a part of these labels</p>
                 )}
               </div>
             </div>
@@ -97,7 +94,7 @@ export function Formats({
       </div>
       {ranked.empty.length > 0 && (
         <p className="pt-3 text-ink-3 text-small">
-          No place for the labels of this project: {ranked.empty.map((f) => f.name).join(", ")}
+          Not for these labels: {ranked.empty.map((f) => f.name).join(", ")}
         </p>
       )}
     </fieldset>
@@ -252,9 +249,9 @@ export function IncludeFiles({
     <Checkbox
       checked={isOn}
       onChange={(media) => onChange({ media })}
-      hint="Without them the export has only their names and addresses, and is small."
+      hint="Without them the export has only their names and addresses."
     >
-      Include the files
+      Include files
       {size && (
         <span className="num text-ink-3">
           {" "}
@@ -301,13 +298,13 @@ export function Contents({
   return (
     <div className="space-y-12">
       <section>
-        <h2 className="font-[640] text-title">Which labels?</h2>
+        <h2 className="font-[640] text-title">Contents</h2>
         <div className="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2">
           <Field
             label="Tasks"
             note={
               format.counts_votes && wanted.which === "done" && project.progress.review && several
-                ? "Tasks that people disagree about can still be in review. Without them the votes look more certain than they are."
+                ? `${count(project.progress.review)} in review are left out, where people disagree`
                 : undefined
             }
           >
@@ -322,8 +319,8 @@ export function Contents({
                 });
               }}
               options={[
-                { value: "done", label: "Finished tasks" },
-                { value: DAYS, label: "Finished on certain days" },
+                { value: "done", label: "Finished" },
+                { value: DAYS, label: "Certain days" },
                 { value: "review", label: "Finished and in review" },
                 {
                   value: "all",
@@ -373,7 +370,7 @@ export function Contents({
             label="Labels"
             note={
               wanted.labels === "suggestions" && wanted.which !== "all"
-                ? "Tasks that nobody labeled are not finished. Choose all tasks above to get them."
+                ? "Suggestions need all tasks above"
                 : undefined
             }
           >
@@ -386,11 +383,11 @@ export function Contents({
                 { value: "final", label: "Final labels" },
                 {
                   value: "suggestions",
-                  label: "Final labels, or suggestions where nobody labeled",
+                  label: "Final or suggested",
                 },
                 {
                   value: "everybody",
-                  label: "What every person and model said",
+                  label: "Everybody’s labels",
                   description: format.holds_everybody
                     ? undefined
                     : "Only in OpenAnnotate JSON Lines and Label Studio",
@@ -400,7 +397,7 @@ export function Contents({
             />
           </Field>
           {hasPairs(format) && several && (
-            <Field label="Pairs that people disagree about">
+            <Field label="Disputed pairs">
               <Select
                 value={String(wanted.votes)}
                 onChange={(votes) => onChange({ votes: Number(votes) })}
@@ -408,14 +405,14 @@ export function Contents({
                   { value: "0", label: "Keep all" },
                   ...Array.from({ length: people - 1 }, (_, i) => i + 2).map((n) => ({
                     value: String(n),
-                    label: `Only if at least ${n} of ${people} people agree`,
+                    label: `From ${n} of ${people} votes on`,
                   })),
                 ]}
               />
             </Field>
           )}
           {hasPairs(format) && neither.length > 0 && (
-            <Field label="Pairs of which neither is good enough">
+            <Field label="Bad pairs" hint="Pairs of which neither response is good enough.">
               <Select
                 value={wanted.unless ?? KEEP_ALL}
                 onChange={(id) => onChange({ unless: id === KEEP_ALL ? null : id })}
@@ -423,14 +420,14 @@ export function Contents({
                   { value: KEEP_ALL, label: "Keep all" },
                   ...neither.map((q) => ({
                     value: q.id,
-                    label: `Leave out if “${q.title}” is yes`,
+                    label: `Without “${q.title}”: yes`,
                   })),
                 ]}
               />
             </Field>
           )}
           {hasEpisodes(format) && neither.length > 0 && (
-            <Field label="Episodes that are no good example">
+            <Field label="Bad episodes" hint="Episodes that are no good example.">
               <Select
                 value={wanted.onlyIf ?? KEEP_ALL}
                 onChange={(id) => onChange({ onlyIf: id === KEEP_ALL ? null : id })}
@@ -438,7 +435,7 @@ export function Contents({
                   { value: KEEP_ALL, label: "Keep all" },
                   ...neither.map((q) => ({
                     value: q.id,
-                    label: `Leave out if “${q.title}” is no`,
+                    label: `Without “${q.title}”: no`,
                   })),
                 ]}
               />
@@ -455,33 +452,33 @@ export function Contents({
             <Checkbox
               checked={wanted.edges}
               onChange={(edges) => onChange({ edges })}
-              hint="What stands between the end of one page and the start of the next."
+              hint="Also page numbers, and whatever else repeats on every page."
             >
-              Include headers, footers and page numbers
+              Include headers and footers
             </Checkbox>
           </div>
         )}
-        <Disclosure title="Gold tasks and leak detection" className="mt-4">
+        <Disclosure title="More" className="mt-4">
           <div className="space-y-3">
             <Checkbox
               checked={wanted.gold}
               onChange={(gold) => onChange({ gold })}
-              hint="Tasks with a known answer that check people. Keep the list away from them."
+              hint="Those still in use. They check people, so keep the list away from them."
             >
-              Include gold tasks that are still in use
+              Include gold tasks
             </Checkbox>
             <Checkbox
               checked={wanted.canary}
               onChange={(canary) => onChange({ canary })}
-              hint="A string that is nowhere else. Search for it later to find out whether a model or a public dataset contains this data."
+              hint="With a string that is nowhere else. Search for it later to see whether a model or a dataset contains this data."
             >
-              Mark the records
+              Mark records
             </Checkbox>
           </div>
         </Disclosure>
       </section>
       <section>
-        <h2 className="mb-4 font-[640] text-title">Split for training?</h2>
+        <h2 className="mb-4 font-[640] text-title">Split</h2>
         <Segmented
           aria-label="Split for training"
           value={split}
@@ -519,15 +516,17 @@ export function Contents({
             ))}
           </div>
         )}
-        {split !== "none" && (
-          <p className={cn("mt-3 text-small", isWrong ? "text-bad" : "text-ink-3")}>
-            {isWrong
-              ? "The three shares have to add up to 100."
-              : isOff && by
-                ? "What is kept together stays whole, so the parts are as close to these shares as they can be."
-                : isOff
-                  ? "An item stays in its part when more are added, so few items do not divide exactly."
-                  : "An item is in the same part every time, also when more are added."}
+        {split !== "none" && isWrong && (
+          <p className="mt-3 text-bad text-small">The shares have to add up to 100</p>
+        )}
+        {split !== "none" && !isWrong && isOff && (
+          <p className="mt-3 text-ink-3 text-small">
+            As close as possible{" "}
+            <Info>
+              {by
+                ? "What is kept together stays whole."
+                : "An item stays in its part when more are added, so few items do not divide exactly."}
+            </Info>
           </p>
         )}
         {isDivided && (
@@ -602,7 +601,7 @@ function emptyInWords({ empty, checked, items: all }: Files, modality: Modality)
     checked < all
       ? `${count(empty)} of the first ${items(checked, modality)}`
       : items(empty, modality);
-  return `${of} ${empty === 1 && checked === all ? "has" : "have"} no labels of these classes. They stay in the export, because models learn from them too.`;
+  return `${of} without these classes, kept as they are`;
 }
 
 /** The choices of an earlier export in a few words. */

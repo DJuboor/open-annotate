@@ -139,13 +139,11 @@ export function Preview({
   if (!data.items) {
     return (
       <div>
-        <h3 className="font-[620] text-heading">Nothing to export yet</h3>
-        <p className="mt-1 max-w-[52ch] text-body text-ink-2">
-          No task matches. Finish some, or choose tasks in other states.
-        </p>
+        <h3 className="font-[620] text-heading">Nothing to export</h3>
+        <p className="mt-1 max-w-[52ch] text-body text-ink-2">No task matches</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {onSuggestions && <Button onClick={onSuggestions}>Export suggestions</Button>}
-          <ButtonLink to={`/projects/${project.id}/tasks`}>Explore the data</ButtonLink>
+          <ButtonLink to={`/projects/${project.id}/tasks`}>Show tasks</ButtonLink>
         </div>
       </div>
     );
@@ -159,7 +157,7 @@ export function Preview({
         <section className="flex gap-2.5 text-body">
           <TriangleAlert className="mt-0.5 size-4.5 shrink-0 text-warn" aria-hidden />
           <div className="min-w-0">
-            <h3 className="font-[600]">What changes in {format.name}</h3>
+            <h3 className="font-[600]">Changes in {format.name}</h3>
             <ul className="mt-1 space-y-1 text-ink-2">
               {data.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
@@ -171,14 +169,14 @@ export function Preview({
         <p className="flex gap-2.5 text-body text-ink-2">
           <CircleCheck className="mt-0.5 size-4.5 shrink-0 text-good" aria-hidden />
           {data.checked < data.items
-            ? `Every label of the first ${count(data.checked)} items has a place in this format.`
-            : "Every label has a place in this format."}
+            ? `All labels fit, in the first ${count(data.checked)} items`
+            : "All labels fit"}
         </p>
       )}
       {file && (
         <section>
           <div className="mb-2 flex items-center gap-3">
-            <h3 className="min-w-0 flex-1 font-[600] text-body">How it begins</h3>
+            <h3 className="min-w-0 flex-1 font-[600] text-body">Preview</h3>
             <Select
               size="sm"
               aria-label="File to show"

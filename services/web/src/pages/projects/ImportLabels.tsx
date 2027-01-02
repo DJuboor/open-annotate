@@ -15,6 +15,7 @@ import {
   Empty,
   Field,
   type FoundFile,
+  Info,
   Input,
   Meter,
   messageOf,
@@ -50,9 +51,7 @@ export default function ImportLabels() {
       {canImport ? (
         <Importer />
       ) : (
-        <Empty title="You cannot import labels into this project">
-          A manager can do it for you, or change your role.
-        </Empty>
+        <Empty title="You cannot import here">Ask somebody who manages this project.</Empty>
       )}
     </Page>
   );
@@ -68,7 +67,7 @@ function Importer() {
   async function take(files: FoundFile[]): Promise<void> {
     try {
       const { labels } = await sort(files, { areLabels: true });
-      if (!labels) throw new Error("There are no labels in these files, only pictures or the like");
+      if (!labels) throw new Error("No labels in these files");
       const { name, blob } = labels;
       setSending({ name, size: blob.size, sent: 0 });
       const uri = await send(org.id, name, blob, {
@@ -91,11 +90,8 @@ function Importer() {
     <>
       <div className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
         <div>
-          <h2 className="text-balance font-[680] text-display">Bring labels that exist already</h2>
-          <p className="mt-4 max-w-[46ch] text-pretty text-body text-ink-2">
-            Predictions of a model, or labels made elsewhere for items that are in this project. You
-            see what is in the file, and what it would change, before anything happens.
-          </p>
+          <h2 className="text-balance font-[680] text-display">Import labels</h2>
+          <p className="mt-4 text-body text-ink-2">For items of this project</p>
         </div>
         {sending ? (
           <div role="status" className="num rounded-lg bg-surface px-6 py-16 shadow-card">
@@ -106,7 +102,7 @@ function Importer() {
             </p>
           </div>
         ) : (
-          <DropZone title="Add a file with labels" onFiles={(files) => void take(files)}>
+          <DropZone title="Add a file" onFiles={(files) => void take(files)}>
             {readable.length > 0 &&
               `Reads ${listed(readable.map((f) => f.name.replace(/ \(.*\)/, "")))}.`}
           </DropZone>
@@ -120,11 +116,8 @@ function Importer() {
 function FromCode() {
   const project = useProject();
   return (
-    <Disclosure title="Do this from code" className="mt-12 max-w-3xl">
-      <p className="mb-3 text-ink-2 text-small">
-        Send the predictions of a model each time it was trained. Newer ones replace those of the
-        same name.
-      </p>
+    <Disclosure title="From code" className="mt-12 max-w-3xl">
+      <p className="mb-3 text-ink-2 text-small">New predictions replace those of the same name</p>
       <Code>
         {`import openannotate as oa\n\nproject = oa.Client().projects.get("${project.id}")\nproject.import_labels("predictions.json", source="my-model-v3", format="coco")`}
       </Code>
@@ -136,22 +129,22 @@ const USES: { value: UseAs; label: string; hint: string }[] = [
   {
     value: "everybody",
     label: "Everybody’s labels",
-    hint: "What each person said is kept apart. Tasks finish, go to review or wait for more people, as if they had labeled here.",
+    hint: "As if each person had labeled here. Tasks finish, go to review or wait for more people.",
   },
   {
     value: "suggestions",
     label: "Suggestions",
-    hint: "People see them in their tasks and correct them. Nothing counts as finished.",
+    hint: "People see them in their tasks and correct them.",
   },
   {
     value: "final",
-    label: "Finished labels",
+    label: "Final labels",
     hint: "The tasks are done, as if somebody had labeled them here.",
   },
   {
     value: "gold",
-    label: "Known answers",
-    hint: "The tasks become gold tasks: people label them like any other, and are compared with these.",
+    label: "Gold tasks",
+    hint: "The tasks become gold tasks, which check people.",
   },
 ];
 
@@ -187,8 +180,8 @@ function Uses({
               className="size-4 accent-accent outline-none"
             />
             {use.label}
+            <Info>{use.hint}</Info>
           </span>
-          <span className="mt-1.5 block text-pretty text-ink-2 text-small">{use.hint}</span>
         </label>
       ))}
     </fieldset>
@@ -215,11 +208,13 @@ function Positions({
   const [all, kept] = [found.positions!, found.kept_positions!];
   return (
     <section>
-      <h3 className="font-[640] text-title">How exact do tracks have to be?</h3>
-      <p className="mt-1.5 max-w-[58ch] text-pretty text-body text-ink-2">
-        With fewer positions, one correction moves the frames around it too. Boxes in between are
-        worked out.
-      </p>
+      <h3 className="flex items-center gap-2 font-[640] text-title">
+        Tracks
+        <Info>
+          How far a box may be off. With fewer positions, one correction moves the frames around it
+          too.
+        </Info>
+      </h3>
       <Segmented
         aria-label="How far a box may be off"
         className="mt-4"
@@ -359,8 +354,7 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
           </h3>
           <p className="mt-3 text-pretty text-body">{messageOf(error)}</p>
           <p className="mt-2 text-pretty text-body text-ink-2">
-            Choose its format above if you know it, or take another file. Nothing in the project
-            changed.
+            Choose its format above, or take another file.
           </p>
         </div>
       </>
@@ -393,12 +387,12 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
       <div className="flex flex-col gap-x-16 gap-y-10 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
         <div className="space-y-12 max-lg:order-1">
           <section>
-            <h3 className="mb-4 font-[640] text-title">What are these labels?</h3>
+            <h3 className="mb-4 font-[640] text-title">Use as</h3>
             <Uses value={useAs} hasPeople={!!data.people_count} onChange={setPicked} />
             {(useAs === "suggestions" || (useAs !== "everybody" && data.suggested_items! > 0)) && (
               <Field
-                label="Name of the model"
-                hint="Suggestions of the same name are replaced. Compare models by it later."
+                label="Model"
+                hint="Suggestions of the same name are replaced."
                 className="mt-5 max-w-sm"
               >
                 <Input value={origin} onChange={(e) => setOrigin(e.target.value)} maxLength={200} />
@@ -411,8 +405,7 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
                 className="mt-5"
                 hint="Otherwise they stay as they are."
               >
-                {plural(data.empty_items, "item")} without labels in the file: there is nothing to
-                label in them
+                {plural(data.empty_items, "item")} without labels: nothing to label
               </Checkbox>
             )}
           </section>
@@ -429,7 +422,7 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
           )}
           {data.names.length > 0 && (
             <section>
-              <h3 className="mb-3 font-[640] text-title">Do the names mean the same?</h3>
+              <h3 className="mb-3 font-[640] text-title">Names</h3>
               {data.numbers_from && (
                 <p className="mb-3 text-pretty text-body text-ink-2">{data.numbers_from}.</p>
               )}
@@ -445,9 +438,9 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
                   checked={isAdding}
                   onChange={setAdding}
                   className="mt-4"
-                  hint="This makes a new version of the label schema for this project."
+                  hint="Makes a new version of the label schema."
                 >
-                  Add classes that this project does not have
+                  Add new classes
                 </Checkbox>
               )}
             </section>
@@ -465,18 +458,18 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
               {isAboutPeople
                 ? inAnswers(data, part)
                 : isNowhere
-                  ? "labels. Choose a picture that gets them"
+                  ? "labels. Choose a picture"
                   : !data.labels
-                    ? `labels${part}. ${data.problems.length ? "What is left out, and why, is below" : "The file says only which items there are"}`
+                    ? `labels${part}`
                     : data.annotations === data.labels
-                      ? `${data.labels === 1 ? "label" : "labels"}${part}. ${data.labels === 1 ? "It fits" : "All of them fit"}`
+                      ? `${data.labels === 1 ? "label fits" : "labels fit"}${part}`
                       : `of ${plural(data.labels, "label")}${part} fit`}
             </span>
             {!isNowhere && (
               <span className="mt-1 block text-body text-ink-2">
                 {missing
-                  ? `${count(data.matched_items)} of ${plural(data.rows, "item")} are in this project`
-                  : `${data.rows === 1 ? "The item is" : `All ${count(data.rows)} items are`} in this project`}
+                  ? `${count(data.matched_items)} of ${plural(data.rows, "item")} in this project`
+                  : plural(data.rows, "item")}
               </span>
             )}
           </p>
@@ -521,12 +514,11 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
             )}
             {!isAboutPeople && data.changes != null && data.matched_items > 0 && (
               <div className="text-pretty text-body">
-                <h3 className="font-[600]">What changes</h3>
+                <h3 className="font-[600]">Changes</h3>
                 <p className="num mt-1 text-ink-2">
                   {changes(data, found.usedAs as keyof typeof CHANGES)}
-                  {!data.complete && " in this part of the file"}.
-                  {kept > 0 &&
-                    ` ${count(kept)} ${kept === 1 ? "stays as it is" : "stay as they are"}.`}
+                  {!data.complete && " in this part of the file"}
+                  {kept > 0 && `, ${count(kept)} unchanged`}
                 </p>
                 {!!data.first_keys?.length && (
                   <p className="num mt-1 text-ink-2 [overflow-wrap:anywhere]">

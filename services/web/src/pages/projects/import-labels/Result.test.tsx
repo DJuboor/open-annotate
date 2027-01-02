@@ -23,7 +23,7 @@ it("tells what is new in a file from what was here already", () => {
   const left = "Left 1 answer unchanged: already accepted by a reviewer, for example 0001.jpg";
   const heading = show({ ...file, changed_answers: 28, problems: [left] });
   expect(heading.textContent).toBe("28answers imported");
-  screen.getByText("The other 80 in the file were here already, except for what is named below.");
+  screen.getByText("80 in the file were here already");
   cleanup();
   const first = show({ ...file, changed_answers: 108 });
   expect(first.textContent).toBe("108answers of 3 people imported for 60 items");

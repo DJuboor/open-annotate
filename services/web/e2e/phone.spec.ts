@@ -93,7 +93,7 @@ test("the last line of a long page stays clear of the bar at the lower edge", as
   const project = await world.sample("street");
   const { page } = await world.phone();
   await page.goto(`/projects/${project.id}/export`);
-  const last = page.getByText("Do this from code");
+  const last = page.getByText("From code");
   await expect(last).toBeVisible();
   await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight));
   const { y, height } = (await last.boundingBox())!;

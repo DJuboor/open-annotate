@@ -42,7 +42,7 @@ export function Who({
       <div className="flex gap-4 border-line border-b pb-2 text-ink-3 text-small max-sm:hidden">
         <span className="flex-1">Name in the file</span>
         <span>Items</span>
-        <span className="w-56">Who is this?</span>
+        <span className="w-56">Member</span>
       </div>
       <ul className="divide-y divide-line">
         {few.map(({ name, items, user }) => {

@@ -94,7 +94,7 @@ async function drop() {
 test.each([
   ["2 without labels", { empty: "todo", labeled: "done" }],
   ["Nothing", { empty: "done", labeled: "done" }],
-  ["All, starting from these labels", { empty: "todo", labeled: "todo" }],
+  ["All, from these labels", { empty: "todo", labeled: "todo" }],
 ])("a file dropped on the first step is read, and %s is still to label", async (name, choices) => {
   await drop();
   expect(screen.getByRole("radio", { name: "2 without labels" }).ariaChecked).toBe("true");
@@ -159,6 +159,6 @@ test("files whose labels nobody can read go on without them", async () => {
   carry(files);
   open("/projects/import?from=folder");
   expect((await screen.findByRole("alert")).textContent).toContain(refusal);
-  fireEvent.click(screen.getByRole("button", { name: "Go on without the labels" }));
+  fireEvent.click(screen.getByRole("button", { name: "Without labels" }));
   expect(take).toHaveBeenCalledWith(files, true);
 });

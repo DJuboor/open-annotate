@@ -33,9 +33,7 @@ export default function Export() {
   return (
     <Page title="Export" tabs={<ExchangeTabs />}>
       {!canExport ? (
-        <Empty title="You cannot export labels of this project">
-          A manager can do it for you, or change your role.
-        </Empty>
+        <Empty title="You cannot export here">Ask somebody who manages this project.</Empty>
       ) : error && !data ? (
         <LoadError error={error} retry={refetch} />
       ) : (
@@ -105,7 +103,7 @@ function Maker({ formats }: { formats: Format[] }) {
                       params: { path: { project_id: project.id } },
                       body: { name: format.name, format: format.id, options },
                     },
-                    { onSuccess: () => toast("Making the export. You can go on working") },
+                    { onSuccess: () => toast("Making the export") },
                   )
                 }
               >
@@ -132,14 +130,11 @@ function Maker({ formats }: { formats: Format[] }) {
         </section>
       </div>
       <History formats={formats} />
-      <Disclosure title="Do this from code" className="mt-10 max-w-3xl">
-        <p className="mb-3 text-ink-2 text-small">
-          The same export from a program, for example every night before training.
-        </p>
+      <Disclosure title="From code" className="mt-10 max-w-3xl">
         <Code>{exportCode(project, format.id, options)}</Code>
         {load && (
           <>
-            <p className="mt-4 mb-1.5 text-ink-2 text-small">Then open it</p>
+            <p className="mt-4 mb-1.5 text-ink-2 text-small">Open it</p>
             <Code>{load}</Code>
           </>
         )}

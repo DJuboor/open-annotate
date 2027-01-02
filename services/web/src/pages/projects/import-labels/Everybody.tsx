@@ -19,25 +19,17 @@ export function Outcome({ found }: { found: Partial<Found> }) {
     complete = true,
   } = found;
   if (changed_answers === 0) {
-    return (
-      <Notice title="Everything in this file is here already">
-        A corrected file replaces what the same people said before.
-      </Notice>
-    );
+    return <Notice title="Everything in this file is here already" />;
   }
   const rows = [
-    { state: "done", n: finished, why: "Enough people, and they agree" },
-    { state: "review", n: to_review, why: "Somebody has to look at them" },
-    { state: "todo", n: left_open, why: "They still need more people" },
-    ...(skipped
-      ? [{ state: "skipped", n: skipped, why: "Nobody who opened them labeled them" } as const]
-      : []),
+    { state: "done", n: finished, why: "Enough people agree" },
+    { state: "review", n: to_review, why: "For a reviewer" },
+    { state: "todo", n: left_open, why: "Need more people" },
+    ...(skipped ? [{ state: "skipped", n: skipped, why: "Labeled by nobody" } as const] : []),
   ] as const;
   return (
     <div>
-      <h3 className="font-[600] text-body">
-        What becomes of the tasks{!complete && " in this part of the file"}
-      </h3>
+      <h3 className="font-[600] text-body">Tasks{!complete && " in this part of the file"}</h3>
       <dl className="mt-1 divide-y divide-line text-body">
         {rows.map(({ state, n, why }) => (
           <div key={state} className="flex min-h-12 items-center gap-4 py-1.5">

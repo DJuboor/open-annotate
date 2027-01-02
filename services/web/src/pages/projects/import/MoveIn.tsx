@@ -47,7 +47,7 @@ interface Result {
   problems: string[];
 }
 
-const TITLE = "Bring a project from another tool";
+const TITLE = "Move a project in";
 const PROJECTS = { to: "/projects", label: "Projects" };
 const STEPS = ["Tool", "Export", "Check"];
 
@@ -55,7 +55,7 @@ export default function MoveIn() {
   if (useMoveIn()) return <Mover />;
   return (
     <Page title={TITLE} back={PROJECTS}>
-      <Empty title="You cannot create projects">An administrator can change your role.</Empty>
+      <Empty title="You cannot create projects">Ask an administrator.</Empty>
     </Page>
   );
 }
@@ -80,7 +80,7 @@ function Mover() {
     const made = ended.result as Result | null;
     if (made && !made.problems.length) go(`/projects/${made.project_id}`, { replace: true });
   });
-  useLeaving(isSending ? "The files are still being sent. Leaving stops it." : null);
+  useLeaving(isSending ? "Files are still being sent, and leaving stops it." : null);
 
   const again = () => {
     files.current = [];
@@ -105,7 +105,7 @@ function Mover() {
       const { labels } = dropped;
       if (!labels) {
         setProblem(
-          "These are only pictures or the like. Add the file with the labels as well. If they are masks, add the photos that they belong to.",
+          "No labels in these files. Add the file with the labels too, or the photos that masks belong to.",
         );
         return;
       }
@@ -166,9 +166,7 @@ function Mover() {
       loading={beginning.isTaking}
       onClick={() => void beginning.take(plain, true)}
     >
-      {plain.every((f) => PICTURE.test(f.path))
-        ? "Take only the pictures"
-        : "Go on without the labels"}
+      {plain.every((f) => PICTURE.test(f.path)) ? "Only the pictures" : "Without labels"}
     </Button>
   );
   const page = { title: TITLE, back: PROJECTS, actions: !problem && goPlain };
@@ -207,8 +205,8 @@ function Mover() {
           again();
           if (step === 0) set({ from: null }, { push: true });
         }}
-        question="Which one comes first?"
-        about="Each becomes a project of its own. Drop the files again for the next one."
+        question="Which one first?"
+        about="Each becomes a project of its own."
       >
         <ul className="grid gap-2">
           {exports.map((e) => (
@@ -235,12 +233,12 @@ function Mover() {
       <StepPage
         {...page}
         steps={STEPS}
-        question="Where are your labels now?"
-        about="One export becomes a project, with its items, its label schema and the labels people made."
+        question="Where are your labels?"
+        about="Items, label schema and labels come along."
       >
         <FileDrop
           page
-          hint="Drop to look inside"
+          hint="Drop to open"
           onFiles={(dropped) => {
             set({ from: "folder" }, { push: true });
             void look(dropped);
@@ -300,8 +298,7 @@ function Mover() {
             </Notice>
           )}
           <DropZone title="Add the export" onFiles={(dropped) => void look(dropped)}>
-            Files, folders and ZIP archives, several at once. You see what they become before
-            anything is made.
+            Files, folders and ZIP archives
           </DropZone>
         </>
       )}
@@ -337,11 +334,7 @@ function Outcome({ job, onAgain }: { job: Job; onAgain: () => void }) {
   const page = { title: TITLE, back: PROJECTS };
   if (isRunning(job)) {
     return (
-      <StepPage
-        {...page}
-        question="Your project is on its way"
-        about="This goes on when you leave the page."
-      >
+      <StepPage {...page} question="Moving in">
         <div className="max-w-xl">
           <JobProgress job={job} />
         </div>
@@ -375,7 +368,7 @@ function Outcome({ job, onAgain }: { job: Job; onAgain: () => void }) {
         .filter(Boolean)
         .join(", ")}
     >
-      <Notice tone="warn" title="What is changed or left out">
+      <Notice tone="warn" title="Changed or left out">
         <ul className="mt-1 max-h-72 space-y-0.5 overflow-auto [overflow-wrap:anywhere]">
           {made.problems.map((problem) => (
             <li key={problem}>{problem}</li>

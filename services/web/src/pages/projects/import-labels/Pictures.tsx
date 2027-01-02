@@ -22,7 +22,7 @@ export function Pictures({
   const hidden = all.length - shown.length;
   return (
     <section>
-      <h3 className="mb-3 font-[640] text-title">Which pictures get them?</h3>
+      <h3 className="mb-3 font-[640] text-title">Pictures</h3>
       <ul className="space-y-3">
         {shown.map((p) => (
           <li key={p.task_id}>

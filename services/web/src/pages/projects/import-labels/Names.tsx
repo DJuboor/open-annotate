@@ -13,8 +13,8 @@ export interface Maps {
 }
 const LEAVE = "\u0000";
 const GUESS: Record<NameMatch["what"], string> = {
-  class: "The file names no class, and this project has only one",
-  question: "The file does not name the question. These answers fit this one",
+  class: "The only class here",
+  question: "Found by its answers",
   relation: "",
 };
 
@@ -70,9 +70,7 @@ export function Names({
               <Combobox
                 aria-label={`What ${n.called ?? n.name} is in this project`}
                 value={n.left_out ? LEAVE : n.id}
-                placeholder={
-                  isNew ? "Becomes a new class" : `Choose a ${n.what}, or it is left out`
-                }
+                placeholder={isNew ? "Becomes a new class" : `Left out: choose a ${n.what}`}
                 onChange={(to) => rename(n.name, to)}
                 options={[...options[n.what], { value: LEAVE, text: "Leave out" }]}
               />
@@ -88,7 +86,7 @@ export function Names({
                       <Combobox
                         aria-label={`What the answer ${v.value} is in this project`}
                         value={v.id}
-                        placeholder="Choose an answer, or it is left out"
+                        placeholder="Left out: choose an answer"
                         onChange={(to) => answer(n.name, v.value, to)}
                         options={ours.map((o) => ({ value: o.id, text: o.name }))}
                       />

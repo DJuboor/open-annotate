@@ -73,10 +73,9 @@ export function Found({
   const isAsked = unknown > 0 || (found.finished > 0 && !found.has_talk);
   const parts = [
     found.finished && `${count(found.finished)} labeled by people`,
-    found.checked && `${count(found.checked)} with nothing in them`,
-    found.suggested && `${count(found.suggested)} with suggestions of a model`,
-    found.at_places &&
-      `${plural(found.at_places, "label")} for the pictures that show their places`,
+    found.checked && `${count(found.checked)} empty`,
+    found.suggested && `${count(found.suggested)} with suggestions`,
+    found.at_places && `${plural(found.at_places, "label")} with places on the earth`,
     found.skipped && `${count(found.skipped)} skipped`,
     unknown && !found.at_places && `${count(unknown)} without labels`,
   ].filter(Boolean);
@@ -109,14 +108,14 @@ export function Found({
       at={2}
       onStep={onStep}
       question={`${plural(found.items, "item")} and ${plural(found.labels, "label")}${found.complete ? "" : ", so far"}`}
-      description={`From ${inSentence(found.format_name)}${parts.length ? `: ${parts.join(", ")}` : ""}.${found.complete ? "" : " The file is large. This is what its first part has."}`}
+      description={`From ${inSentence(found.format_name)}${parts.length ? `: ${parts.join(", ")}` : ""}${found.complete ? "" : ", from the first part of a large file"}`}
       preview={found.items > 0 && <Examples found={found} dropped={dropped} />}
       previewTitle="The first items"
       note={
         size > 0
-          ? `${bytes(size)} of files are sent first.`
+          ? `Sends ${bytes(size)} of files`
           : found.addresses > 0
-            ? "Files stay at their addresses."
+            ? "Files stay at their addresses"
             : null
       }
       buttons={
@@ -154,9 +153,9 @@ export function Found({
             title={`${plural(found.missing, "file")} missing`}
             action={more}
           >
-            The labels are about {found.missing_examples.join(", ")}
-            {found.missing > found.missing_examples.length && " and others"}. Without the file, an
-            item and its labels are left out.
+            {found.missing_examples.join(", ")}
+            {found.missing > found.missing_examples.length && " and others"} are left out with their
+            labels.
           </Notice>
         )}
         {found.buckets
@@ -168,27 +167,26 @@ export function Found({
               title={`${b.address} is not connected`}
               action={more}
             >
-              {plural(b.count, "item is", "items are")} in this bucket. Connect it in Settings,
-              Storage, first, or add the files here. Otherwise they cannot be opened.
+              Connect it in Settings, Storage, or add its {plural(b.count, "file")} here. Otherwise
+              they cannot be opened.
             </Notice>
           ))}
         {onWeb > 0 && (
           <Notice title={`${plural(onWeb, "file")} on the web`} action={more}>
-            They stay at their addresses. If those open only for people who are signed in, as in
-            many exports of Labelbox, add the files here.
+            If they open only for people who are signed in, add them here.
           </Notice>
         )}
       </div>
       {found.items > 0 && (
         <>
-          <Field label="Name of the project" className="mt-8 max-w-md first:mt-0">
+          <Field label="Name" className="mt-8 max-w-md first:mt-0">
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
           </Field>
           {isAsked && (
             <div className="mt-6">
-              <p className="mb-1.5 font-[560] text-small">What is still to label?</p>
+              <p className="mb-1.5 font-[560] text-small">Still to label</p>
               <Segmented
-                aria-label="What is still to label?"
+                aria-label="Still to label"
                 value={unknown || open === "all" ? open : "none"}
                 onChange={setOpen}
                 className="max-sm:flex max-sm:flex-col max-sm:[&>button]:flex-none"
@@ -205,7 +203,7 @@ export function Found({
                     : []),
                   { value: "none", label: "Nothing" },
                   ...((found.finished || found.at_places) && !found.has_talk
-                    ? [{ value: "all" as const, label: "All, starting from these labels" }]
+                    ? [{ value: "all" as const, label: "All, from these labels" }]
                     : []),
                 ]}
               />
@@ -214,7 +212,7 @@ export function Found({
           {found.people.length > 0 && (
             <Section
               title="Who labeled"
-              about="Labels of a member count as theirs, in later files too. Everybody else stays a name."
+              about="Labels of a member count as theirs, in later files too."
               className="mt-10"
             >
               <Who
@@ -228,7 +226,7 @@ export function Found({
           <Section
             title="Label schema"
             about={
-              found.has_own_schema ? undefined : "The file has no setup, so its labels were read."
+              found.has_own_schema ? undefined : "Read from the labels, as the file has no setup."
             }
             className="mt-10"
           >
@@ -241,7 +239,7 @@ export function Found({
             />
           </Section>
           {found.problems.length > 0 && (
-            <Section title="What is changed or left out" className="mt-10">
+            <Section title="Changed or left out" className="mt-10">
               <ul className="space-y-1 text-body text-ink-2 [overflow-wrap:anywhere]">
                 {found.problems.map((problem) => (
                   <li key={problem}>{problem}</li>

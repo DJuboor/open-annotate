@@ -27,17 +27,15 @@ export const TOOLS: Tool[] = [
     steps: [
       <>
         Open the project, click <B>Export</B>, choose <B>JSON</B>, and click <B>Export</B> again.
-        Not JSON-MIN, which leaves out how labels belong together.
+        Not JSON-MIN.
       </>,
       <>
         Open <B>Settings</B>, <B>Labeling Interface</B>, <B>Code</B>, and copy the configuration.
-        Paste it below. It has the names and colors of all labels.
+        Paste it below.
       </>,
       <>
-        The JSON has no pictures or other files. Files in a bucket or on the web stay where they
-        are. If they were uploaded, get their folder from the data directory of Label Studio (its
-        option <code className="whitespace-nowrap font-mono text-small">--data-dir</code>) and add
-        it too.
+        If files were uploaded, add their folder too. It is in the data directory of Label Studio (
+        <code className="whitespace-nowrap font-mono text-small">--data-dir</code>).
       </>,
     ],
   },
@@ -54,7 +52,7 @@ export const TOOLS: Tool[] = [
           }
         </Code>
       </>,
-      <>Add argilla-export.zip here. Questions, guidelines, answers and suggestions are in it.</>,
+      <>Add argilla-export.zip here.</>,
     ],
   },
   {
@@ -112,7 +110,7 @@ export const TOOLS: Tool[] = [
       </>,
       <>
         Add the file here, together with the folder of your pictures, recordings or texts. The
-        export has only their addresses, and those in Labelbox itself open for nobody else.
+        export does not have them.
       </>,
     ],
   },
@@ -127,55 +125,47 @@ export const TOOLS: Tool[] = [
         it is that of the last one.
       </>,
       <>
-        Add the file here, together with the folder of your pictures. Without them, connect the
-        bucket they are in first. Texts are often in the file itself.
+        Add the file here, together with the folder of your pictures, or connect their bucket first.
       </>,
     ],
   },
   {
     id: "elan",
     name: "ELAN and Praat",
-    question: "Add the recordings with their .eaf or TextGrid files",
-    takes: ".eaf and TextGrid files, with their recordings",
+    question: "Add recordings with their files",
+    takes: ".eaf and TextGrid",
     steps: [
       <>
         Add the folder with the recordings and the files beside them. A file belongs to the
         recording with the same name, and an .eaf file also to the one that it mentions.
       </>,
-      <>
-        Each tier becomes a class, and lies in another as its tier does: words in sentences, sounds
-        in words. Translations and glosses are texts of what they belong to, lists of values are
-        choices, and points of Praat are moments.
-      </>,
-      <>You can export the project as .eaf files and as TextGrids, with the same tiers.</>,
+      <>Each tier becomes a class, and lies in another as its tier does.</>,
     ],
   },
   {
     id: "folder",
     name: "COCO, YOLO, VOC",
-    question: "Add the folder with your labels",
-    takes:
-      "Labels and what they are about, also of VIA, brat, Whisper and OpenAnnotate, a table, or a folder for each class",
+    question: "Add your folder",
+    takes: "Also VIA, brat, Whisper, OpenAnnotate, tables",
     steps: [
       <>
-        Add the whole folder, with labels and pictures in it. For YOLO, data.yaml has the names of
-        the classes. Pascal VOC, LabelMe, VIA, CSV and Excel files of boxes, image folders of
-        Hugging Face, GeoJSON, RTTM, TextGrid, WebVTT and SRT work the same way, and so do masks: a
-        picture for each photo whose colors or numbers are classes.
+        <B>Pictures</B> with COCO, YOLO (and its data.yaml), Pascal VOC, LabelMe, VIA, GeoJSON, CSV
+        or Excel files, or with a mask for each photo.
       </>,
       <>
-        For recordings, add them with their subtitles, the .eaf files of ELAN, the JSON of Whisper,
-        Hugging Face, Amazon Transcribe, Deepgram or AssemblyAI, or a table with a file on each line
-        and its transcript, or a start, an end and a label.
+        <B>Recordings</B> with subtitles, RTTM, TextGrid, .eaf files, the JSON of Whisper, Hugging
+        Face, Amazon Transcribe, Deepgram or AssemblyAI, or a table with a file on each line.
       </>,
       <>
-        Texts with names marked in them go in here too: the .txt and .ann files of brat, and JSON or
-        Parquet from spaCy, NER Annotator, GLiNER, Hugging Face or a program of your own.
+        <B>Texts</B> from brat (.txt and .ann), or as JSON or Parquet from spaCy, NER Annotator,
+        GLiNER or Hugging Face.
       </>,
       <>
-        A folder for each class, as in cats/1.jpg, needs no other file: the folders are the labels.
+        <B>A folder for each class</B>, as in cats/1.jpg, without any other file.
       </>,
-      <>Exports of OpenAnnotate go in here as well, also those of another installation.</>,
+      <>
+        <B>Exports of OpenAnnotate</B>, also from another installation.
+      </>,
     ],
   },
 ];

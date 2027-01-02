@@ -34,7 +34,7 @@ In the preview you can:
   labels, while others have some, was checked and is finished otherwise.
 - Say **who labeled**. Each person in the file has a choice beside their name: a member, or **Not a
   member**. Members who labeled are added to the project.
-- Read **What is changed or left out**. It lists what has no place here, and which keys choose the
+- Read **Changed or left out**. It lists what has no place here, and which keys choose the
   classes now.
 
 To add labels to items that are here already, use [Import labels](data.md#import-labels) instead.
@@ -266,7 +266,7 @@ Texts whose labels all have a score come from a model, so their labels become su
 
 ## From another OpenAnnotate
 
-Export the project as **OpenAnnotate JSON Lines** with **Include the files**. Then drop the ZIP
+Export the project as **OpenAnnotate JSON Lines** with **Include files**. Then drop the ZIP
 under **COCO, YOLO, VOC**. The label schema and all final labels come along.
 
 ## Going back
@@ -274,7 +274,7 @@ under **COCO, YOLO, VOC**. The label schema and all final labels come along.
 You can leave as you came: [Formats](data.md#formats) lists what each tool can read again.
 **OpenAnnotate JSON Lines** keeps everything.
 
-For Label Studio, choose **All tasks** and **What every person and model said**: the JSON then has an
+For Label Studio, choose **All tasks** and **Everybody’s labels**: the JSON then has an
 annotation for each person. Invite these people there before you import it, because Label Studio
 refuses a file that names somebody who is not a member.
 

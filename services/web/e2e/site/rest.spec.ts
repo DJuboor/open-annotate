@@ -84,7 +84,7 @@ test("somebody sees how an export begins and how it is split, and that making it
 }) => {
   await openProject(page, "Street and harbor", "Export");
   const result = page.getByRole("region", { name: "What you will get" });
-  await expect(result.getByRole("heading", { name: "How it begins" })).toBeVisible();
+  await expect(result.getByRole("heading", { name: "Preview" })).toBeVisible();
   await page.getByText("YOLO", { exact: true }).click();
   await expect(result.getByRole("combobox", { name: "File to show" })).toContainText(".txt");
   await page.getByText("80 / 10 / 10").click();

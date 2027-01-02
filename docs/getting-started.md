@@ -69,8 +69,8 @@ A dataset can also be filled from a table, a bucket, the Hugging Face Hub or a p
 A project is the work on some of your data: what to label, who does it, and how it is checked. Each
 question has an answer already, so **Create project** works from the first one on.
 
-1. Under **What do you want to label?**, your files are chosen. Choose **Continue**.
-2. Under **What should people say about it?**, keep the template **Object detection**.
+1. Under **What to label?**, your files are chosen. Choose **Continue**.
+2. Under **With which labels?**, keep the template **Object detection**.
 3. Choose **Remove all** to drop its classes, type `car, bus, person` into the field for classes,
    and press <kbd>Enter</kbd>.
 4. Choose **Continue** and call the project `Street photos`. "One person labels each image. A
@@ -117,8 +117,8 @@ link in a private window. To let others in, see [Running OpenAnnotate](../infras
 ## 7. Export
 
 1. Open the project and choose **Export**.
-2. Choose **COCO JSON** and the split **80 / 20**. The photos come along with **Include the files**.
-3. Look at the numbers and at **How it begins**: you see the size of the export, what changes in
+2. Choose **COCO JSON** and the split **80 / 20**. The photos come along with **Include files**.
+3. Look at the numbers and at **Preview**: you see the size of the export, what changes in
    this format, and the beginning of each file.
 4. Click **Export COCO JSON**. The button to download the file appears next to it, and stays in the
    list **Earlier exports**.
