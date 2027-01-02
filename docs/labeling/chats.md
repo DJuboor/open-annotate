@@ -14,9 +14,10 @@ on, <kbd>Enter</kbd> makes the line, and <kbd>Tab</kbd> goes on.
 - **Optional questions** are passed over. When nothing else is left, <kbd>Enter</kbd> goes to them,
   and <kbd>Tab</kbd> does so at any time.
 - **What helps to decide** stands at the marked question: its explanation, and who suggested the
-  answer. Where the answers have explanations too, **What they mean** shows them.
-- **A suggested answer** is lighter until you confirm it with <kbd>Enter</kbd> or choose another
-  one. At the foot, **All are right** confirms all that are left.
+  answer. Where the answers have explanations too, the small book shows them.
+- **A suggested answer** is lighter until you confirm it or choose another one. The foot says how many
+  are left: **Keep** (<kbd>Enter</kbd>) confirms the marked one and goes to the next, and **Keep all**
+  confirms all of them.
 - **Submit** is always at the foot of the questions, and says how many answers are missing.
 
 ## Which answer is better
@@ -48,8 +49,8 @@ every response. In the marked row an empty box shows the letter that presses it.
 When all of them meet a criterion, <kbd>1</kbd> says so and goes on. When none does, press
 <kbd>2</kbd>.
 
-- **Only what is true:** you can go through the list and press nothing but ticks. **No to the 12 that
-  are left** below it (<kbd>Shift</kbd>+<kbd>Enter</kbd>) then gives all others a cross.
+- **Only what is true:** you can go through the list and press nothing but ticks. **No to the rest**
+  below it (<kbd>Shift</kbd>+<kbd>Enter</kbd>) then gives all others a cross.
 - **Mistake**, or points below zero, stands at what a good answer does not do. A tick is red there.
 - **Suggestions of a model** are lighter. <kbd>Enter</kbd> says that those in the row are right, and
   a press on one that is wrong changes it.
@@ -93,9 +94,9 @@ top.
 1. Write a message and press <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd> makes a new line.
    On a phone, tap the arrow.
 2. The answers appear while they are being written. Read them. When they are complete, answer the
-   marked question beside them. The conversation goes on with the better answer. To go on with the other one, choose **Go on
-   with this one** above it.
-3. If no answer is good, choose **Write a better answer** (<kbd>E</kbd>) and change the text. The
+   marked question beside them. The conversation goes on with the better answer. To go on with the
+   other one, press **Choose** above it.
+3. If no answer is good, choose **Better answer** (<kbd>E</kbd>) and change the text. The
    conversation goes on as if the model had said that.
 4. Write the next message. The caret is in the field already.
 5. When you have what you wanted, or it is clear that you will not get it, answer the questions under

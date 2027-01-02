@@ -51,8 +51,8 @@ Imaging Archive, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Laid over each other**, a PET is in colors over the CT. The slider says how much of it is seen.
 - When there are more than four, the name of a scan is a menu that puts another one in its place.
 
-Which scan is labeled is chosen when a project is made, under **Which scan of each patient is
-labeled?** The others are no tasks of their own.
+Which scan is labeled is chosen when a project is made, under **Scan to label**. The others are no tasks
+of their own.
 
 **When the files do not say where the scans lie to each other**, as for some MR of different devices,
 each scrolls by itself at first. Scroll both to the same place, move one with <kbd>Space</kbd> held if
@@ -102,8 +102,8 @@ running into its neighbor.
 A [model](../models.md#organs-before-anybody-opens-the-scan) can outline organs before you open the
 scan. Its outlines are dashed, and the slices that it made are hollow in the bar beside the picture.
 Go through them, and choose the brush or the eraser where one is wrong: your correction changes this
-slice and leaves the others. <kbd>Enter</kbd> says that an organ is right and leads to the next one,
-and **All are right** says it of all.
+slice and leaves the others. <kbd>Enter</kbd> keeps an organ and leads to the next one, and **Keep all**
+keeps them all.
 
 Exports say which slices a model made: `computed` is `model` in OpenAnnotate JSON Lines. In DICOM SEG
 an organ is `AUTOMATIC` when nobody touched it, `SEMIAUTOMATIC` when somebody took or corrected it,

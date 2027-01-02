@@ -37,11 +37,9 @@ export function NeedsLine({
   return (
     <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-need-soft py-2 pr-2 pl-4 text-need-ink">
       <p className="num min-w-0 flex-1 py-1 font-[600] text-small">
-        {items(data.open, project.modality)} {isOne ? "needs" : "need"} somebody to decide
+        {items(data.open, project.modality)} to decide
         {reviews && decided > 0 && (
-          <span className="block font-normal">
-            You have decided {count(decided)} and not settled {decided === 1 ? "it" : "them"} yet
-          </span>
+          <span className="block font-normal">{count(decided)} decided, not settled</span>
         )}
       </p>
       {reviews && (

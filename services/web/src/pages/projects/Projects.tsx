@@ -282,7 +282,7 @@ export default function Projects() {
                 },
                 {
                   id: "archived",
-                  name: "Archived",
+                  name: "State",
                   value: archived ? "Archived" : null,
                   onClear: () => set({ archived: null }),
                   choices: {

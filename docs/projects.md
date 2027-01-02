@@ -46,7 +46,7 @@ as text. A picture looks like this in the text:
   `Wrong:`, the picture gets a sign for it.
 - Pictures without an empty line between them stand side by side.
 - **Take one from your work:** open a task with a hard case, open the menu at the top right, and
-  choose **Add to the instructions**. The picture shows the labels as they are on the screen. This
+  choose **Add to instructions**. The picture shows the labels as they are on the screen. This
   works for images, video and documents.
 
 ## Label schemas
@@ -194,7 +194,7 @@ this bridge. An expert writes them, a second one checks them, and then others, o
    one. Without one, people write everything themselves.
 3. Each rubric gets a review. The reviewer changes it in the same place, or sends it back with a
    comment.
-4. On the **Overview**, click **Grade by these rubrics**. This makes a dataset of all prompts whose
+4. On the **Overview**, click **Grade with these**. This makes a dataset of all prompts whose
    rubric is finished, and opens a new project for it with the template **Rubric of each prompt**.
 
 The new dataset holds a copy. Changing a rubric later in the first project changes nothing for those
@@ -214,8 +214,8 @@ priority. Nobody gets a task twice, and two people never get the last place on a
 - **Add people:** **Settings**, **People**. Somebody can have another role in one project than in
   the organization. Owners, admins, managers and viewers are in every project already.
 - **Give tasks to somebody:** tick them in the list under **Explore**, then **Assign**. They are
-  spread evenly over the people you choose. **Give to somebody else** does the same with tasks that
-  somebody has already, for example when they are ill. What was labeled is kept.
+  spread evenly over the people you choose. **Reassign** does the same with tasks that somebody has
+  already, for example when they are ill. What was labeled is kept.
 - **Order:** every time you add data, you get a *batch*. At the end of the overview, a
   batch can get a priority and a due date. The highest priority comes first, inside a project and
   among the projects on **Home**, and after that what is due first. The list of projects and **Home**
@@ -303,8 +303,8 @@ decide. Then:
 
 You can also decide about many tasks at once. Tick them in the list under **Explore** and choose
 **More** to accept them without review, send all or some of the finished ones to review, send those
-in review back with one reason, skip them or remove them. **Open again** gives finished tasks back to
-the people who labeled them. What you write under **What needs to change?** stands above the work and
+in review back with one reason, skip them or remove them. **Reopen** gives finished tasks back to the
+people who labeled them. What you write under **What needs to change?** stands above the work and
 in the history of the task.
 
 To correct many wrong labels, select the photos, the rows of the list or an area of the map
@@ -312,8 +312,8 @@ To correct many wrong labels, select the photos, the rows of the list or an area
 confirm, it says how many get their first answer and how many are corrected. What somebody works on
 right now stays as it is, and **Undo** takes it back.
 
-To correct one finished task, open it in **Explore** and press **Change it again**. It begins with
-the final labels, and what you accept is final in their place.
+To correct one finished task, open it in **Explore** and press **Change**. It begins with the final
+labels, and what you accept is final in their place.
 
 ## Known answers (gold tasks)
 
@@ -322,8 +322,7 @@ told. The result says how often somebody is right, which agreement cannot: two p
 both be wrong.
 
 1. Finish some tasks and make sure that they are right.
-2. **Quality**, **Gold tasks**, **Add gold tasks**: choose them by their pictures and press **Use as
-   gold**.
+2. **Quality**, **Gold tasks**, **Add gold tasks**: choose them by their pictures and press **Add**.
 3. Set the share under **Settings**, **Workflow**, **Gold tasks**.
 
 Nobody gets the same one twice, so with 20 gold tasks and a share of 10% a person runs out of them
@@ -384,7 +383,7 @@ all groups:
 When nothing needs checking, the panel shows the groups of similar items instead. Click one to see
 where it lies.
 
-Choose **Settle them** above the photos, or **Settle these …** beside the map. Each item lies where
+Choose **Settle them** above the photos, or **Settle …** beside the map. Each item lies where
 most people put it: on one of two sides, or in the pile of its answer. Click one to move it to the
 other side, or to decide it again. What similar items or a model say stands above a pile, and one
 click takes it for all of them. Items without a majority come first, large and with everything
@@ -392,7 +391,7 @@ that people said about them. They stay open until you decide. Then settle all. T
 answers final, as a review does.
 
 Where people differ about boxes, text or several questions, each item shows the labels that stay
-when you choose **Right as it is** (<kbd>1</kbd>). **Open** (<kbd>O</kbd>) those that need a change.
+when you choose **Right** (<kbd>1</kbd>). **Open** (<kbd>O</kbd>) those that need a change.
 
 You can leave in the middle. What you decided stays in this browser until you settle the group, and
 **Start over** forgets it.
@@ -438,8 +437,8 @@ the progress, and the results on gold tasks and of the model.
   person who understands the task differently. One strong cell is two people to bring together. Open
   two people for their number in each question, which is Cohen's kappa.
 
-Each item weighs the same, however many people labeled it. With **Ask more people first** only those count
-who were asked first, because the others see nothing but the hardest items.
+Each item weighs the same, however many people labeled it. With **Ask … more first** only those count who
+were asked first, because the others see nothing but the hardest items.
 
 **Download** gives a ZIP file with every number and its range (`agreement.csv`), what
 each person answered (`ratings.csv`, where people are numbers and not names), and a text to start

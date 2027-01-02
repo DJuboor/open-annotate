@@ -35,8 +35,8 @@ A drive is one item with a time line. How to add one is described in [Data](../d
 3. Press <kbd>H</kbd> where the object is hidden, and <kbd>W</kbd> where it is gone.
 
 An object has one size: changing it in one scan changes it in all. <kbd>G</kbd> fits the box to the
-points of all scans in which it was placed. Under **How things look**, below at the right, **Scans
-around** draws up to ten neighbors on each side as well, when the positions of the sensor are known. Those between two
+points of all scans in which it was placed. Under **View**, below at the right, **Scans around**
+draws up to ten neighbors on each side as well, when the positions of the sensor are known. Those between two
 labeled scans, such as the sweeps of nuScenes, count too.
 
 Attributes can change along the way, such as whether a car moves. The first value you choose holds in

@@ -28,7 +28,7 @@ test("work goes back with a reason, is corrected, and is accepted", async ({ wor
 
   await take(jiwoo.page, { id });
   await jiwoo.page.getByRole("button", { name: "Send back" }).click();
-  const why = jiwoo.page.getByRole("dialog", { name: "Send this back" });
+  const why = jiwoo.page.getByRole("dialog", { name: "Send back" });
   await why.getByRole("textbox").fill("The first word is not a name.");
   await why.getByRole("button", { name: "Send back" }).click();
   await expect(why).toBeHidden();

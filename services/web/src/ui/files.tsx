@@ -182,7 +182,7 @@ export function FileDrop({
             ) : (
               <Upload className="size-5 shrink-0" aria-hidden />
             )}
-            {state === "reading" ? "Looking at the files" : hint}
+            {state === "reading" ? "Reading files" : hint}
           </p>
         </div>
       )}

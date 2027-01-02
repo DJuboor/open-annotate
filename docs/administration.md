@@ -51,29 +51,29 @@ remove them, the app names that provider, so that you can take them out there as
 | In the role editor | Right | Owner | Admin | Manager | Reviewer | Annotator | Viewer | Guest |
 |---|---|---|---|---|---|---|---|---|
 | Label tasks | `task.annotate` | ✓ | ✓ | ✓ | ✓ | ✓ | | |
-| Review what others labeled | `task.review` | ✓ | ✓ | ✓ | ✓ | | | |
-| Look at all tasks of a project | `project.read` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ |
+| Review | `task.review` | ✓ | ✓ | ✓ | ✓ | | | |
+| See all tasks | `project.read` | ✓ | ✓ | ✓ | ✓ | | ✓ | ✓ |
 | Open every project | `projects.all` | ✓ | ✓ | ✓ | | | ✓ | |
-| Start new projects | `project.create` | ✓ | ✓ | ✓ | | | | |
+| Create projects | `project.create` | ✓ | ✓ | ✓ | | | | |
 | Run projects | `project.manage` | ✓ | ✓ | ✓ | | | | |
-| See quality and how much everybody did | `analytics.read` | ✓ | ✓ | ✓ | | | ✓ | |
-| Look at datasets and their files | `data.read` | ✓ | ✓ | ✓ | | | ✓ | |
-| Add, change and delete data | `data.write` | ✓ | ✓ | ✓ | | | | |
-| Create and change label schemas | `ontology.write` | ✓ | ✓ | ✓ | | | | |
+| See quality, and how much everybody did | `analytics.read` | ✓ | ✓ | ✓ | | | ✓ | |
+| See data | `data.read` | ✓ | ✓ | ✓ | | | ✓ | |
+| Change data | `data.write` | ✓ | ✓ | ✓ | | | | |
+| Change label schemas | `ontology.write` | ✓ | ✓ | ✓ | | | | |
 | Export labels | `labels.export` | ✓ | ✓ | ✓ | | | | |
-| Invite and remove people, and give them roles | `members.manage` | ✓ | ✓ | | | | | |
-| Create API keys for programs | `keys.manage` | ✓ | ✓ | | | | | |
-| Connect storage, models and webhooks | `integrations.manage` | ✓ | ✓ | | | | | |
+| Manage members | `members.manage` | ✓ | ✓ | | | | | |
+| Create API keys | `keys.manage` | ✓ | ✓ | | | | | |
+| Manage connections: storage, models and webhooks | `integrations.manage` | ✓ | ✓ | | | | | |
 | Read the audit log | `audit.read` | ✓ | ✓ | | | | | |
-| Set up single sign-on, rename or delete the organization | `org.manage` | ✓ | | | | | | |
+| Manage the organization: its name, single sign-on, and deleting it | `org.manage` | ✓ | | | | | | |
 
 - **Projects:** without "Open every project", people see only projects they were added to.
   Annotators see only the tasks they work on.
 - **A customer** who follows one project gets the role **Guest** and that project in the invitation.
   They see how far it is and every item with its labels, and can comment. They see no other project,
   and not who labeled, also not in comments. **Members** shows them only who may open every project.
-  To let them download the labels too, make a role of your own with "Look at all tasks of a project"
-  and "Export labels". The files then say who labeled.
+  To let them download the labels too, make a role of your own with "See all tasks" and "Export
+  labels". The files then say who labeled.
 - **Another role in one project:** add somebody to a project with a role for that project. It
   replaces their usual one there and changes nothing elsewhere. It has no effect on people who may
   open every project.

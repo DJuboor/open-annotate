@@ -17,9 +17,9 @@ test("everything in a video is found, followed, and checked with one key each", 
   const project = await world.sample("crossing");
   const [task] = await world.open(project);
   await take(page, task!);
-  await page.getByRole("button", { name: "Find and follow everything" }).click();
-  const right = page.getByRole("button", { name: /^Right/ });
-  await expect(right).toBeVisible({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Find everything" }).click();
+  const keep = page.getByRole("button", { name: "Keep", exact: true });
+  await expect(keep).toBeVisible({ timeout: 120_000 });
   const suggested = async () =>
     (await stored(world.owner, task!)).filter((t) => t.source === "model" && !t.edited).length;
   await expect.poll(suggested).toBeGreaterThan(3);
@@ -29,7 +29,7 @@ test("everything in a video is found, followed, and checked with one key each", 
   await expect.poll(suggested).toBe(count - 1);
   await page.keyboard.press("Backspace");
   await expect.poll(suggested).toBe(count - 2);
-  await expect(right).toBeVisible();
+  await expect(keep).toBeVisible();
 
   const tracks = await stored(world.owner, task!);
   expect(tracks).toHaveLength(count - 1);

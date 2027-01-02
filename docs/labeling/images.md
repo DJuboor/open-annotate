@@ -34,8 +34,8 @@ other.
 
 **Find everything** (<kbd>Shift</kbd>+<kbd>G</kbd>) puts boxes around the everyday things that your
 classes name. It is in the bar below while nothing is marked, and always under the sparkle among the
-tools. <kbd>Enter</kbd> says that one is right, <kbd>Backspace</kbd> removes it, and both go to the
-next. See [what it is good at](../models.md#find-everything-with-the-built-in-finder).
+tools. <kbd>Enter</kbd> keeps what was found, <kbd>Backspace</kbd> removes it, and both go to the next
+one. See [what it is good at](../models.md#find-everything-with-the-built-in-finder).
 
 ## Mark one, get the others
 

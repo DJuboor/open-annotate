@@ -15,7 +15,7 @@ test("a sentence is divided into words and sounds with one key, and goes to ELAN
   const task = (await world.open(project)).find((t) => t.item_key === "ride-dude-home.flac")!;
   await take(page, task);
   await page.getByRole("button", { name: "Remove all" }).click();
-  await expect(page.getByRole("button", { name: /^\d+ sounds? without a label/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^\d+ unlabeled/ })).toBeVisible();
 
   await page.keyboard.press("1");
   await page.keyboard.press("h");

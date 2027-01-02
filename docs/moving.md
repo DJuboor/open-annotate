@@ -28,10 +28,10 @@ In the preview you can:
   colors, or leave some out.
 - **Add files** that are missing. The labels often name pictures that are not in the export. An item
   whose file does not come along is left out, with its labels.
-- Say **what is still to label**: the items without labels, nothing, or all items. With **All,
-  starting from these labels**, nothing is finished, and people correct what is there. This is chosen
-  at first when the labels are a layer of a map. A picture that COCO, YOLO or VOC files list with no
-  labels, while others have some, was checked and is finished otherwise.
+- Under **Still to label**, choose the items without labels, nothing, or all items. With **All, from
+  these labels**, nothing is finished, and people correct what is there. This is chosen at first when
+  the labels are a layer of a map. A picture that COCO, YOLO or VOC files list with no labels, while
+  others have some, was checked and is finished otherwise.
 - Say **who labeled**. Each person in the file has a choice beside their name: a member, or **Not a
   member**. Members who labeled are added to the project.
 - Read **Changed or left out**. It lists what has no place here, and which keys choose the

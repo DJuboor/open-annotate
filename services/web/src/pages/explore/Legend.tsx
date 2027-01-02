@@ -2,7 +2,7 @@
 import { ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
-import { count, percent, these } from "@/lib/format";
+import { count, percent } from "@/lib/format";
 import { useIsDark } from "@/lib/theme";
 import { countBits } from "@/map/bits";
 import { Button, Menu, type MenuEntry, OptionList, Popover, Swatch } from "@/ui";
@@ -122,7 +122,7 @@ function Values({ map, isWhole }: { map: MapState; isWhole?: boolean }) {
               setPicked(new Set());
             }}
           >
-            Choose {these(singled)}
+            Choose {count(singled)}
           </Button>
         </div>
       )}

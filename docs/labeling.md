@@ -37,7 +37,7 @@ What is the same everywhere is on this page: [where things are](#where-things-ar
 [keys](#keys-in-every-editor),
 [questions](#questions), [links between labels](#links-between-labels),
 [suggestions](#suggestions), [reviewing](#reviewing), [phones](#on-a-phone-or-tablet) and
-[answering many at a time](#many-at-a-time).
+[answering many at once](#many-at-once).
 
 ## Where things are
 
@@ -47,8 +47,11 @@ What is the same everywhere is on this page: [where things are](#where-things-ar
   asked about it, how many suggestions are left to check, or a model that can begin.
 - **Classes and questions** are at the right. What you labeled stands below its class, and a click on
   the number of a class lists all of it.
-- **Zoom and how things look**, such as light and contrast, are at the lower right. Where something
-  plays, its buttons are at the lower left.
+- **Zoom and view**, such as light and contrast, are at the lower right. Where something plays, its
+  buttons are at the lower left.
+
+Names are short. Point at a button to read what it does and which key does the same. A small **i**
+beside a name explains it: point at it, or tap it.
 
 Chats and agent runs have no bar: you read at the left and answer at the right.
 
@@ -88,8 +91,8 @@ to the first open question. After submitting, the next task opens, and **Undo** 
 one before back until you change something. You can submit without a connection, too: it is sent
 when the connection is back, or the next time you open OpenAnnotate in this browser.
 
-**Skipping.** **Skip this task** asks why it cannot be labeled. A click on a reason
-skips it. The button is only there if the project allows skipping.
+**Skipping.** **Skip** asks why the task cannot be labeled. A click on a reason skips it. The button
+is only there if the project allows skipping.
 
 **Comments.** Open **Comments**, write, and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>. Select a label
 first to comment on that label. The answer appears on **Home**.
@@ -143,15 +146,24 @@ click its other end.
 ## Suggestions
 
 Labels that a model, an assistant or a file suggested are dashed, and the bar below the work says
-how many are left to check. <kbd>Enter</kbd> or **Check** goes to the first one and shows how sure
-the model was. <kbd>Enter</kbd> or **Right** keeps it, <kbd>Backspace</kbd> removes it, and both go
-to the next one. Suggested answers have a sign next to their question: press <kbd>Enter</kbd> when
-one is right, or choose it again. If a reason came with an answer, it stands below. It does not
-become yours when you submit, unless the question asks for a reason. In a document that asks for
-texts, <kbd>A</kbd> goes through the texts. Change one and it becomes yours, and delete what is
-wrong. Links that a model suggested have a sign in the list below the classes: click it when the
-link is right. You can submit at any time, and what you leave alone is submitted as it is. **All are
-right** keeps every suggestion that is left, and **Remove all** deletes them.
+how many are left to check.
+
+| | Keys |
+|---|---|
+| **Check** goes to the first one, and shows how sure the model was | <kbd>Enter</kbd> |
+| **Keep** makes it yours, and the next one comes | <kbd>Enter</kbd> |
+| **Remove** deletes it, and the next one comes | <kbd>Backspace</kbd> |
+| **Keep all** and **Remove all** decide about everything that is left | <kbd>Shift</kbd>+<kbd>Enter</kbd>, <kbd>Shift</kbd>+<kbd>Backspace</kbd> |
+
+- **Change one** and it becomes yours.
+- **Suggested answers** have a sign next to their question. Press <kbd>Enter</kbd> when one is right,
+  or choose it again. If a reason came with an answer, it stands below. It does not become yours when
+  you submit, unless the question asks for a reason.
+- **Texts in a document:** <kbd>A</kbd> goes through them, one by one.
+- **Links** that a model suggested have a sign in the list below the classes. Click it when the link
+  is right.
+
+You can submit at any time, and what you leave alone is submitted as it is.
 
 ## Reviewing
 
@@ -189,15 +201,13 @@ Everything can be labeled with fingers.
 
 The data fills the screen. Classes and tools are at the lower edge, and below them a sheet with the
 questions and the list of labels: pull it up, or tap its handle. When a label is selected, its
-class, **Hide**, **Delete** and **More for this label** take the place of the tools. **More** at the
-top has the instructions and the comments. If you hold the phone sideways, the tools are beside the
-picture.
+class, **Hide**, **Delete** and **⋯** take the place of the tools. **⋯** at the top has the
+instructions and the comments. If you hold the phone sideways, the tools are beside the picture.
 
 - **Images, video, documents and point clouds:** one finger draws with the chosen tool, or selects
   with **Select**. Two fingers always move and zoom. While you place a point, a circle above your
   finger shows what is under it.
-- **Outlines:** to add a hole, select the outline, open **More for this label** and choose
-  **Add a part or a hole**.
+- **Outlines:** to add a hole, select the outline, open **⋯** and choose **Part or hole**.
 - **Video:** drag along the strip to move through the video. It shows the keyframes of the selected
   label. With nothing selected and many labels, it shows for each class where something changes.
   Swipe up on it for the full timeline.
@@ -220,9 +230,9 @@ picture.
 - **Measurements over time:** drag with one finger to go through the recording, and rest it first to
   mark. Then tap **Find the rest**.
 
-## Many at a time
+## Many at once
 
-**Many at a time** on **Home** and on the overview of a project fills the window with images or
+**Many at once** on **Home** and on the overview of a project fills the window with images or
 texts. The slider at the top makes them larger or smaller. It is there if the project has only
 questions with fixed answers.
 

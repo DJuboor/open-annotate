@@ -31,11 +31,23 @@ Versioning](https://semver.org).
 
 ### The labeling pages
 
+- **One bar below the work shows what comes next**: what you selected with everything that is asked
+  about it, how many suggestions are left to check, or a model that can begin. The right side has
+  the classes and the questions, and fits on a laptop without scrolling. What you labeled stands
+  behind the number of its class.
 - **A review leads from one difference between people to the next**, in every kind of data. It shows
   the place, what is in question, and a button for each version with the faces of those who said it:
   keep or remove, two classes, two outlines, two answers, the words that somebody heard. One click or
   digit decides, and the next one comes. What most people said is filled in, and a pink dot marks
   what only the reviewer can decide. `GET /tasks/{id}/disputes` gives the same to programs.
+- **Buttons, menus and settings say it in one or two words**, on every page. What needs more stands
+  behind a small **i** beside the name, and every button says its key when you point at it.
+- Suggestions and reviews use the same words everywhere: **Check**, **Keep**, **Remove**, **Keep
+  all**. Some names of 1.1 are shorter: **Many at a time** is **Many at once**, **Change it again**
+  is **Change**, and **Give to somebody else** is **Reassign**.
+- In chats, everything that is asked about the answers is one card with **Submit** at its foot, and
+  each criterion is one row. Suggested answers are kept one after the other with a button that stays
+  under the pointer.
 
 ### Models that label first
 
@@ -74,9 +86,9 @@ Versioning](https://semver.org).
   editor, **Ask a model** looks through the whole video, or only this frame.
 - Long recordings and documents finish: the time limit grows with their length, and they are sent two
   at a time.
-- Suggestions are checked with one key each. <kbd>Enter</kbd> says that one is right,
-  <kbd>Backspace</kbd> removes it, and both go to the next. **All are right** keeps the rest, also
-  with <kbd>Shift</kbd>+<kbd>Enter</kbd>, and <kbd>Shift</kbd>+<kbd>Backspace</kbd> removes it.
+- Suggestions are checked with one key each. <kbd>Enter</kbd> keeps one, <kbd>Backspace</kbd>
+  removes it, and both go to the next. **Keep all** keeps the rest, also with
+  <kbd>Shift</kbd>+<kbd>Enter</kbd>, and <kbd>Shift</kbd>+<kbd>Backspace</kbd> removes it.
 - Models suggest less often what is labeled already: an overlap of half is enough, where it took 80%.
 - A function of your own can label recordings over time and medical images as well: `oa.serve` with
   `takes="series"` or `"volume"`. It gets them, and point clouds, as arrays of numpy. A function that
@@ -370,7 +382,7 @@ Versioning](https://semver.org).
 - While files are processed, pages load and answers are saved several times as fast:
   `openannotate-server up` runs background jobs in a process of their own. One that takes up all
   memory does not end the app any more.
-- A page of answers of **Many at a time** is stored in a few statements however many items are on it:
+- A page of answers of **Many at once** is stored in a few statements however many items are on it:
   100 answers in about a tenth of a second instead of a second. Two people who send the same tasks at
   the same moment cannot wait for each other in a circle any more.
 - Files of your own come before the files of samples. Whoever added the samples first waited for all of

@@ -78,7 +78,7 @@ const PICTURES = [
     page: "/tasks/{Street and}/winter-square.jpg",
     size: windowOf(1120, 800), // so that the list of labels is in it
     async steps({ page }) {
-      await page.getByRole("button", { name: "Label this" }).click();
+      await page.getByRole("button", { name: "Label", exact: true }).click();
       await page.getByRole("button", { name: "Submit" }).waitFor();
       await settled(page);
       await page.keyboard.press("Escape"); // closes the instructions
@@ -161,7 +161,7 @@ const PICTURES = [
     page: "/tasks/{Heartbeats}/ecg-233.hea",
     dark: true,
     async steps({ page }) {
-      await page.getByRole("button", { name: "Label this" }).click();
+      await page.getByRole("button", { name: "Label", exact: true }).click();
       await page.getByRole("button", { name: "Submit" }).waitFor();
       await settled(page);
       await page.keyboard.press("Escape"); // closes the instructions
@@ -170,7 +170,7 @@ const PICTURES = [
       await settled(page);
       await page.mouse.click(334, 250); // a normal beat, whose peak is right there
       await page.keyboard.press("Shift+J");
-      await page.getByText("look like this one").waitFor();
+      await page.getByText(/^\d+ alike$/).waitFor();
       await page.mouse.move(530, 28); // away from the recording
       for (let i = 0; i < 2; i++) await page.keyboard.press("-");
     },
@@ -244,7 +244,7 @@ const PICTURES = [
     name: "data-search",
     page: "/datasets/[Aerial]",
     async steps({ page }) {
-      await page.getByPlaceholder("Describe it, or type its name").fill("boats in the water");
+      await page.getByPlaceholder("Describe or name it").fill("boats in the water");
     },
   },
   {
@@ -283,7 +283,7 @@ const PICTURES = [
 
 /** Cuts an episode where its subtasks begin, and stops before the last one has a name. */
 async function cutEpisode({ page }) {
-  await page.getByRole("button", { name: "Label this" }).click();
+  await page.getByRole("button", { name: "Label", exact: true }).click();
   await page.getByRole("button", { name: "Submit" }).waitFor();
   await settled(page);
   await page.keyboard.press("Escape"); // closes the instructions
@@ -327,7 +327,7 @@ async function findTheRest({ page, api }) {
   const [batch] = await (await api.get(`/api/v1/projects/${project.id}/batches`)).json();
   await finished(api, batch.job);
   await page.goto(await addressOf(api, "/tasks/{Cars}/motorway-groningen.jpg"));
-  await page.getByRole("button", { name: "Label this" }).click();
+  await page.getByRole("button", { name: "Label", exact: true }).click();
   await page.getByRole("button", { name: "Submit" }).waitFor();
   await settled(page);
   await page.keyboard.press("Escape"); // closes the instructions
@@ -349,7 +349,7 @@ async function findTheRest({ page, api }) {
 }
 
 async function labelIt({ page }) {
-  await page.getByRole("button", { name: "Label this" }).click();
+  await page.getByRole("button", { name: "Label", exact: true }).click();
   await page.getByRole("button", { name: /^Submit/ }).waitFor();
   await settled(page);
   await page.keyboard.press("Escape"); // closes the instructions
@@ -367,7 +367,7 @@ async function fitWidth({ page }) {
 }
 
 async function settle({ page }) {
-  await page.getByRole("button", { name: /^Settle these/ }).click();
+  await page.getByRole("button", { name: /^Settle \d/ }).click();
 }
 
 async function settleOverpasses({ page }) {

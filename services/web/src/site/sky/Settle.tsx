@@ -3,7 +3,7 @@
  * the others the answer that most people gave is proposed for all at once.
  */
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { these } from "@/lib/format";
+import { count } from "@/lib/format";
 import { ANSWERS, type Galaxies, type Spot } from "./galaxies";
 
 export const titleOf = ({ sides: [a, b] }: Spot) => `${ANSWERS[a]!.name} ${ANSWERS[b]!.or}`;
@@ -199,7 +199,7 @@ export function Settle({
             ))}
           </p>
           <button type="button" className="button need mt-4 w-full" onClick={settleAll}>
-            Settle {these(clear.length)}
+            Settle {count(clear.length)}
           </button>
         </>
       )}

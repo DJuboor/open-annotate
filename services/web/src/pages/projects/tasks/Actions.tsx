@@ -550,14 +550,14 @@ function Reopen({
     <Dialog
       open
       onOpenChange={(on) => !on && onClose()}
-      title={`Open ${plural(total, "task")} again`}
+      title={`Reopen ${plural(total, "task")}`}
       description={description}
       onSubmit={send}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary">
-            Open again
+            Reopen
           </Button>
         </>
       }

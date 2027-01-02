@@ -56,7 +56,7 @@ test("one stretch of a recording is marked, and everything like it is found and 
   await page.keyboard.press("2"); // Running
   await drag(page, [place(SHAKES[0]!), height], [place(SHAKES[0]! + LONG), height]);
   await page.keyboard.press("Shift+J");
-  await expect(page.getByText("9 more look like this one")).toBeVisible();
+  await expect(page.getByText("9 alike")).toBeVisible();
   await page.keyboard.press("Enter");
   await saved(page);
   const id = new URL(page.url()).pathname.split("/").at(-1)!;
@@ -140,7 +140,7 @@ test("a night is scored in half minutes, with what happens in between", async ({
   await over(0.5);
   await page.keyboard.press("6");
   await page.keyboard.press("3");
-  await expect(page.getByText("7 parts without a label")).toBeVisible();
+  await expect(page.getByText("7 unlabeled")).toBeVisible();
   await saved(page);
   const id = new URL(page.url()).pathname.split("/").at(-1)!;
   const { annotations, project } = await api.call<Workspace>("GET", `/tasks/${id}`);

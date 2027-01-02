@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { http, type Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
-import { count, percent, plural, these } from "@/lib/format";
+import { count, percent, plural } from "@/lib/format";
 import { type Project, useProject } from "@/shell/project";
 import {
   Button,
@@ -133,7 +133,7 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
                 className="text-small"
                 onClick={() => setChosen(isAll ? new Set() : new Set(rows.map((t) => t.id)))}
               >
-                {isAll ? "Choose none" : `Choose ${these(rows.length)}`}
+                {isAll ? "Choose none" : `Choose ${count(rows.length)}`}
               </TextButton>
             )}
           </div>

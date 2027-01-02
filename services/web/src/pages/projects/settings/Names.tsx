@@ -78,7 +78,7 @@ function Ask({ name, projectId, onClose }: { name: Name; projectId: string; onCl
         <>
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" loading={put.isPending} disabled={!chosen}>
-            Give them the labels
+            Link
           </Button>
         </>
       }

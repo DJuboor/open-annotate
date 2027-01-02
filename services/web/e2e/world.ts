@@ -67,7 +67,7 @@ export interface Person {
 /** Opens a task and starts to work on it, as managers and reviewers do. Others take the next one. */
 export async function take(page: Page, task: { id: string }): Promise<void> {
   await page.goto(`/tasks/${task.id}`);
-  await page.getByRole("button", { name: /^(Label this|Review)$/ }).click();
+  await page.getByRole("button", { name: /^(Label|Review)$/ }).click();
   await ready(page);
 }
 

@@ -271,7 +271,8 @@ export function OptionList({
       </TextButton>
       {several && alone.length > 0 && (
         <p className="mt-1 ml-5 text-ink-3 text-small">
-          {listed(alone.map((o) => `“${o.name}”`))} excludes the others
+          {listed(alone.map((o) => `“${o.name}”`))} {alone.length === 1 ? "excludes" : "exclude"}{" "}
+          the others
         </p>
       )}
       {problem && (

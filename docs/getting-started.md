@@ -93,7 +93,7 @@ Choose **Label** at the top right.
 
 ![A photo of a winter street in the editor, with boxes around people and cars. The tools are on the left, the classes with their keys and labels on the right, and what is selected is in the bar below the photo.](images/label-image.webp)
 
-Every change is saved by itself. When nothing is left, the page says **Nothing is left to label**.
+Every change is saved by itself. When nothing is left, the page says **Nothing to label**.
 Tools and keys of every editor are in [Labeling](labeling.md).
 
 About one task in ten waits for a review now, picked at random, so with ten photos it can be none.

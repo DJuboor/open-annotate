@@ -41,7 +41,7 @@ test("what a visitor draws in the video on the first page is followed", async ({
   await page.goto("");
   await page.getByRole("tab", { name: "Follow in a video" }).click();
   const editor = page.frameLocator("iframe");
-  await expect(editor.getByRole("switch", { name: "Follow what I draw" })).toBeVisible();
+  await expect(editor.getByRole("switch", { name: "Follow" })).toBeVisible();
   const picture = editor.getByRole("application");
   await picture.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await picture.boundingBox())!;

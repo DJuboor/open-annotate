@@ -42,7 +42,7 @@ export function LabelArea({ map, onBack }: { map: MapState; onBack: () => void }
     return <Border map={map} {...checking} onBack={() => setChecking(null)} onDone={done} />;
   return (
     <>
-      <PanelHead title="Give them one answer" onBack={onBack} />
+      <PanelHead title="Label all" onBack={onBack} />
       <div className="px-4 pb-4">
         <OneAnswer
           chosen={chosen}

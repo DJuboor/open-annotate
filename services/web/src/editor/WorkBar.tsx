@@ -76,7 +76,7 @@ export function Corner({
             <Button
               variant="ghost"
               size="sm"
-              aria-label={shown ? "Zoom, and how things look" : "How things look"}
+              aria-label={shown ? `View, ${shown}` : "View"}
               className="num gap-1.5 px-2 font-normal"
             >
               {shown}

@@ -135,7 +135,7 @@ test("a box placed once goes with its car through a drive", async ({ world }) =>
   await height.fill("8");
   await height.press("Enter");
   await page.getByRole("button", { name: "Submit", exact: true }).click();
-  const question = page.getByRole("dialog", { name: "Car has no points in it" });
+  const question = page.getByRole("dialog", { name: "Car is empty" });
   await question.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: /^Undo/ }).click();
 
@@ -145,7 +145,7 @@ test("a box placed once goes with its car through a drive", async ({ world }) =>
   await page.keyboard.press("End");
   await page.getByRole("button", { name: "Size and position" }).click();
   await expect(page.getByText("Frames 0 to 7, 1 keyframe")).toBeVisible();
-  await expect(page.getByText("As in keyframe 0")).toBeVisible();
+  await expect(page.getByText("As in 0")).toBeVisible();
   // The sensor went 8.4 m further, so the car is now behind it. It is still full of points.
   await expect(page.getByLabel("X, m")).toHaveValue(/^-1\.[1-4]/);
   await expect(page.getByText(/^\d,\d{3} points, \d/)).toBeVisible();
@@ -196,7 +196,7 @@ test("a turn of a speaker is stored with its times and its words", async ({ worl
   await take(page, task);
   await page.getByRole("button", { name: "Remove all" }).click();
   // Edges snap to sounds, which are known once the waveform is there.
-  await expect(page.getByRole("button", { name: /^\d+ sounds without a label/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^\d+ unlabeled/ })).toBeVisible();
   const { item } = await owner.api.call<Workspace>("GET", `/tasks/${task.id}`);
   const wave = (await page.getByRole("application", { name: /^Waveform/ }).boundingBox())!;
   const names = 120; // pixels at the left, for the names of the classes
@@ -333,8 +333,8 @@ test("eight photos are answered with the keyboard and submitted together", async
 const KEYS: [sample: string, page: "task" | "grid", keys: string[]][] = [
   ["street", "task", ["Box", "Brush", "Car", "Undo", "Redo"]],
   ["crossing", "task", ["Next frame, hold to go on", "10 frames further", "10 frames back"]],
-  ["invoices", "task", ["Next page", "Invoice number", "Go through the labels one by one"]],
-  ["lidar", "task", ["Go to the selected box", "Turn left by 1°, with Shift by 10°"]],
+  ["invoices", "task", ["Next page", "Invoice number", "One by one"]],
+  ["lidar", "task", ["Go to the box", "Turn left by 1°, with Shift by 10°"]],
   [
     "voices",
     "task",
@@ -343,7 +343,7 @@ const KEYS: [sample: string, page: "task" | "grid", keys: string[]][] = [
   ["agent-traces", "task", ["First answer", "Next question", "Smaller text"]],
   ["rubric", "task", ["First answer", "Next question"]],
   ["news", "task", ["Person", "Undo"]],
-  ["animals", "grid", ["Bison", "Next question", "Submit what is answered"]],
+  ["animals", "grid", ["Bison", "Next question", "Submit"]],
 ];
 
 test("every editor fits on a small screen and lists its keys", async ({ world }) => {
@@ -442,17 +442,17 @@ test("who speaks over somebody else is found on their own microphone", async ({ 
   const [task] = await world.open(project);
   await take(page, task!);
 
-  await expect(page.getByRole("button", { name: "2 sounds without a label" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "2 unlabeled" })).toBeVisible();
   await page.keyboard.press("h");
   await page.keyboard.type("So we went home. [la");
   await page.getByRole("option", { name: "[laughter]" }).click();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "1 sound without a label" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 unlabeled" })).toBeVisible();
   await page.keyboard.press("g");
   await page.keyboard.press("h");
   await page.keyboard.type("Mm-hm.");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: /without a label/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: /unlabeled/ })).toBeHidden();
 
   const labels = await stored(world.owner, task!);
   const said = labels.map(({ class_id, data }) => [class_id, (data as Schemas["Segment"]).text]);

@@ -135,9 +135,9 @@ test("people talk with two models, and what they prefer and correct trains the n
   expect(JSON.stringify(await ann.api.call("GET", `/tasks/${task}`))).not.toMatch(/Tuned|Base/);
 
   // They write what it should have said, and the conversation survives a reload.
-  await ann.page.getByRole("button", { name: /Write a better/ }).click();
+  await ann.page.getByRole("button", { name: "Better answer" }).click();
   await ann.page.getByLabel("Better answer").fill("Dear team, I am ill and cannot come.");
-  await ann.page.getByRole("button", { name: "Save this answer" }).click();
+  await ann.page.getByRole("button", { name: "Save" }).click();
   await expect(ann.page.getByRole("textbox", { name: "Better answer" })).toBeHidden(); // stored
   await saved(ann.page);
   await ann.page.reload();

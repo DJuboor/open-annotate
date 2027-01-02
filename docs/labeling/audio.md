@@ -7,16 +7,16 @@
 3. Press <kbd>Enter</kbd> when you are done. The next segment opens and plays.
 
 You can also drag in the wave. The segment plays, and you can type at once. <kbd>Esc</kbd> leaves the
-text, and the next digit is for the next segment. Edges snap to sounds. **How things look**, below
-at the right, also chooses the classes that have a text.
+text, and the next digit is for the next segment. Edges snap to sounds. **View**, below at the right,
+also chooses the classes that have a text.
 
 - **Who speaks:** <kbd>1</kbd> to <kbd>8</kbd> choose the speakers that are there, and <kbd>N</kbd>
   takes the next one. For others press <kbd>C</kbd>, type the number and press <kbd>Enter</kbd>.
 - **A microphone for each person:** every channel has its own wave. Drag on one to mark whoever
   speaks there. <kbd>E</kbd> plays the next channel alone, <kbd>Shift</kbd>+<kbd>E</kbd> all of
   them. Somebody who speaks over others counts as a sound without a label.
-- **One recording for all:** when no sound is left, choose **Listen for people who speak over
-  others**.
+- **One recording for all:** when no sound is left, **Check overlaps** goes to the places where people
+  speak over others.
 - **Correct a transcript:** let it play and press <kbd>W</kbd> when you hear a wrong word. The word
   is selected. Use <kbd>←</kbd> and <kbd>→</kbd> if it was the one beside it, type the right word,
   and press <kbd>Enter</kbd> to go on.
@@ -68,7 +68,7 @@ The same with keys: <kbd>A</kbd> and <kbd>D</kbd> begin and end a box at the pla
 frequencies of the last one. <kbd>U</kbd>, <kbd>Y</kbd>, <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>V</kbd> and
 <kbd>B</kbd> move its edges. Classes that are no boxes stay stretches below the spectrogram.
 
-**How things look**, below at the right, has the spectrogram. Choose what you listen to, or your own
+**View**, below at the right, has the spectrogram. Choose what you listen to, or your own
 window, frequencies and contrast. Your browser remembers it for the project. Drag the lower edge to make it
 higher.
 
@@ -135,9 +135,9 @@ then <kbd>Enter</kbd> to write one. <kbd>Esc</kbd> brings you back to the text.
 **Pitch, formants and loudness.** <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>O</kbd> and
 <kbd>Shift</kbd>+<kbd>L</kbd> draw them over the spectrogram, with their values at the playhead. Your
 browser remembers for each project which are on. They are calculated as in Praat: pitch from 75 to
-500 Hz, and five formants below 5,000 Hz. While they are drawn, **How things look** changes both, such as
+500 Hz, and five formants below 5,000 Hz. While they are drawn, **View** changes both, such as
 5,500 Hz for most women. Below the recording stand the mean pitch of what you select, the formants in
-its middle and its loudness. **Save as a table** writes these for all of its class into a CSV file, each
+its middle and its loudness. **Save table** writes these for all of its class into a CSV file, each
 with the word and the sentence that it lies in.
 
 **Take it with you.** [Export](../data.md#export-labels) as **ELAN** for an `.eaf` file with the tiers that

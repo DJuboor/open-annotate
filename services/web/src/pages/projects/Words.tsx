@@ -427,9 +427,9 @@ function Standing({
     <div className="mt-3">
       {total ? (
         <p className="num text-title">
-          <span className="font-[680]">{Math.round(total.work)}</span>{" "}
+          <span className="font-[680]">{Math.round(total.work)}%</span>{" "}
           <span className="text-body text-ink-2">
-            % of the work left
+            of the work left
             {total.range && ` (${Math.round(total.range[0])} to ${Math.round(total.range[1])})`}
           </span>{" "}
           <Info>

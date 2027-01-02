@@ -186,7 +186,7 @@ export function Settle({
           <div className="space-y-8">
             {before > 0 && (
               <p className="num mb-3 text-ink-2 text-small">
-                You had decided {count(before)} of these.{" "}
+                {count(before)} decided before{" "}
                 <TextButton onClick={startOver}>Start over</TextButton>
               </p>
             )}

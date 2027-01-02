@@ -66,7 +66,7 @@ function Mover() {
   const { one, set } = useAddress();
   const files = useRef<FoundFile[]>([]);
   const [config, setConfig] = useState("");
-  const [busy, setBusy] = useState<string | null>(isCarrying() ? "Looking at the files" : null);
+  const [busy, setBusy] = useState<string | null>(isCarrying() ? "Reading files" : null);
   // Files that were dropped on another page, where people may have meant them without their labels.
   const [plain, setPlain] = useState<FoundFile[]>([]);
   // Several exports were dropped at once, and each becomes a project of its own.
@@ -96,7 +96,7 @@ function Mover() {
     const names = new Set(more.map((f) => f.path));
     files.current = [...files.current.filter((f) => !names.has(f.path)), ...more];
     setProblem(null);
-    setBusy("Looking at the files");
+    setBusy("Reading files");
     try {
       const several = await exportsAmong(files.current);
       setExports(several);

@@ -15,8 +15,8 @@ below the text.
   thing, they are joined as well.
 - **Many classes in groups:** press <kbd>Shift</kbd> and a digit for the group, then the digit of
   the class. <kbd>C</kbd> finds a class by its name, right at the words.
-- **Suggestions:** <kbd>Enter</kbd> goes to the first one, then says that it is right and goes on.
-  <kbd>Shift</kbd>+<kbd>Enter</kbd> says so of all that are left. A model on your own machine [can make
+- **Suggestions:** <kbd>Enter</kbd> goes to the first one, then keeps it and goes on.
+  <kbd>Shift</kbd>+<kbd>Enter</kbd> keeps all that are left. A model on your own machine [can make
   them](../models.md#mark-names-in-texts-before-anybody-reads-them).
 - **Who is meant, and who belongs to whom:** see [Links between
   labels](../labeling.md#links-between-labels). When the other end of a link is out of sight, its
@@ -31,7 +31,7 @@ below the text.
 | <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>←</kbd> | Move the end of the selection |
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Move its start |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Move the end by one letter, with <kbd>Alt</kbd> as well the start |
-| <kbd>Enter</kbd> | Label these words with the current class, or say that a suggestion is right and go to the next one |
+| <kbd>Enter</kbd> | Label these words with the current class, or keep a suggestion and go to the next one |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd>, <kbd>Shift</kbd>+<kbd>Backspace</kbd> | Keep, remove all suggestions that are left |
 | <kbd>A</kbd> | Label the same words everywhere |
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label |

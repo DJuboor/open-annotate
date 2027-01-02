@@ -37,11 +37,11 @@ test("somebody labels a photo, changes it again and finds it in the list", async
   await page.mouse.up();
   await expect(page.getByRole("button", { name: "1 label of Car" })).toBeVisible();
   await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByRole("heading", { name: "Nothing is left to label" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing to label" })).toBeVisible();
 
   await page.getByRole("link", { name: /^1 task of Street/ }).click();
   await page.locator("main").getByRole("link", { name: item }).click();
-  await page.getByRole("button", { name: "Change it again" }).click();
+  await page.getByRole("button", { name: "Change" }).click();
   await page.getByRole("button", { name: "1 label of Car" }).click();
   await page.getByRole("button", { name: "Car 1" }).click();
   await page.keyboard.press("3");
@@ -101,18 +101,18 @@ test("what somebody draws in a video follows its object", async ({ page }) => {
     await route.continue();
   });
   await openItem(page);
-  await expect(page.getByRole("switch", { name: "Follow what I draw" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Follow" })).toBeVisible();
   await page.mouse.move(490, 388); // the rickshaw in the middle
   await page.mouse.down();
   await page.mouse.move(722, 545, { steps: 5 });
   await page.mouse.up();
   draw();
-  const following = page.getByRole("button", { name: /^Stop, and keep what was followed/ });
+  const following = page.getByRole("button", { name: "Stop", exact: true });
   await expect(following).toBeVisible();
   await expect(following).toBeHidden({ timeout: 120_000 });
   await page.keyboard.press("Shift+ArrowRight");
   await page.getByRole("button", { name: /^Where it is/ }).click();
-  await expect(page.getByText(/^Followed from keyframe/)).toBeVisible();
+  await expect(page.getByText(/^Followed from/)).toBeVisible();
 });
 
 test("a reviewer sends labels back, takes that back and accepts them", async ({ page }) => {
@@ -125,7 +125,7 @@ test("a reviewer sends labels back, takes that back and accepts them", async ({ 
   const why = page.getByRole("dialog");
   await why.getByRole("textbox").fill("Which answer has the wrong price?");
   await why.getByRole("button", { name: "Send back" }).click();
-  await expect(page.getByRole("heading", { name: "Nothing is waiting for review" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing to review" })).toBeVisible();
 
   await page.getByRole("button", { name: /^Undo: Sent back/ }).click();
   await page.getByRole("button", { name: "Accept" }).click();
@@ -138,7 +138,7 @@ test("a reviewer sends labels back, takes that back and accepts them", async ({ 
 
 test("somebody answers for a page of photos and takes all of it back", async ({ page }) => {
   await openProject(page, "Aerial photos");
-  await page.locator("main").getByRole("link", { name: "Many at a time" }).click();
+  await page.locator("main").getByRole("link", { name: "Many at once" }).click();
   await expect(page.getByText(/^0 of \d+ answered/)).toBeVisible();
   await page.keyboard.press("Shift+A");
   await expect(page.getByText(/^[1-9]\d* of \d+ answered/)).toBeVisible();
@@ -156,7 +156,7 @@ test("somebody chooses the channels of ECGs for everybody, and finds them in the
   const channels = page.getByRole("application", { name: /^Channels/ });
   await expect(channels.getByText("V1")).toBeVisible();
   await page.getByRole("button", { name: "2 channels" }).click();
-  await page.getByRole("button", { name: "Set up for everybody" }).click();
+  await page.getByRole("button", { name: "For everybody" }).click();
   const all = page.getByRole("region", { name: "Channels for everybody" });
   await all.getByRole("button", { name: /^Every channel as it is/ }).click();
   await all.getByRole("button", { name: /^V1/ }).click();
@@ -167,7 +167,7 @@ test("somebody chooses the channels of ECGs for everybody, and finds them in the
   await page.getByRole("button", { name: "Submit" }).click();
   await page.getByRole("link", { name: /tasks? of Heartbeats/ }).click();
   const other = await detailsOf(page, new RegExp(`^ecg-(?!${item.match(/\d+/)})`));
-  await other.getByRole("link", { name: /^(Review|Look at the labels)$/ }).click();
+  await other.getByRole("link", { name: /^(Review|Open)$/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: item })).toBeHidden();
   await expect(channels.getByText("MLII")).toBeVisible();
   await expect(channels.getByText("V1")).toBeHidden();

@@ -53,7 +53,7 @@ in [Terraform](../infrastructure/terraform/README.md).
 | People, companies, drugs and other names marked in texts and chats | The [model server](#mark-names-in-texts-before-anybody-reads-them) | A machine. It needs no graphics card |
 | Everyday things in a picture, or followed through a video | [The built-in finder](#find-everything-with-the-built-in-finder) | Nothing, it runs on the server |
 | The heartbeats of ECGs | [The heartbeat finder](#find-the-heartbeats-of-ecgs) | Nothing, it runs on the server |
-| What looks like one label, in all recordings | [Find it in all recordings](#find-what-looks-like-one-label-in-all-recordings) | Nothing, it runs on the server |
+| What looks like one label, in all recordings | [In all recordings](#find-what-looks-like-one-label-in-all-recordings) | Nothing, it runs on the server |
 | What you drew in a video kept on its object | [Following](#follow-in-videos) | Nothing, it runs in the browser |
 | An outline from a click | **Smart select** | Nothing, it runs in the browser |
 | Everything that looks like one label | **Find the rest** | A graphics card in the computer of whoever labels, or the model server |
@@ -100,13 +100,13 @@ openannotate-server fetch-models
 
 ## Find everything with the built-in finder
 
-In a picture or a video, click **Find everything** or **Find and follow everything**
-(<kbd>Shift</kbd> <kbd>G</kbd>). A picture is answered at once. A video of ten seconds took 6 to 9
-seconds on a laptop, and a minute in Full HD 42. You can label meanwhile.
+In a picture or a video, click **Find everything** (<kbd>Shift</kbd> <kbd>G</kbd>). In a video it is
+followed too. A picture is answered at once. A video of ten seconds took 6 to 9 seconds on a laptop,
+and a minute in Full HD 42. You can label meanwhile.
 
-Then check what it found. <kbd>Enter</kbd> says that the selected one is right,
-<kbd>Backspace</kbd> removes it, and both go to the next one. **All are right** (<kbd>Shift</kbd>
-<kbd>Enter</kbd>) keeps the others together. What you labeled before is not suggested again.
+Then check what it found. <kbd>Enter</kbd> keeps the selected one, <kbd>Backspace</kbd> removes it,
+and both go to the next one. **Keep all** (<kbd>Shift</kbd> <kbd>Enter</kbd>) keeps the others
+together. What you labeled before is not suggested again.
 
 It knows 365 everyday things, such as people, cars, buses, boats, dogs, chairs, cups and traffic
 signs. It understands the names of your classes in about 15 languages, also wide ones such as
@@ -134,8 +134,8 @@ machine with 10 processors, the server took about 800 MB more memory, however lo
 
 ## Find the heartbeats of ECGs
 
-Open an ECG and click **Find the heartbeats** (<kbd>Shift</kbd> <kbd>G</kbd>). For all recordings of
-a project, open **Models**, choose **Heartbeat finder** and run it. It needs a class that marks
+Open an ECG and click **Find heartbeats** (<kbd>Shift</kbd> <kbd>G</kbd>). For all recordings of a
+project, open **Models**, choose **Heartbeat finder** and run it. It needs a class that marks
 moments and is called Normal beat, Normal, Heartbeat, Beat, QRS or R peak, in the label schema. Every
 beat gets that class.
 
@@ -364,7 +364,7 @@ a project with pictures, texts or chats, open **Models** and click **Words and l
 2. Type another wording below a class. Each has its own color. Point at one to see only what it
    finds. A class can have five.
 3. Move the slider of a class to say how sure the model has to be. The pictures change at once.
-4. Click **Run it on … pictures**. The run uses exactly these words and limits, and so do the
+4. Click **Run on … pictures**. The run uses exactly these words and limits, and so do the
    editor and every later run of this model. **Only keep** stores them without a run.
 
 **Which wording is better** you see from 10 finished pictures on: how many things it found, how many
@@ -542,7 +542,8 @@ enough that objects as sure as those that are left reach the goal, or that none 
 - Pictures that somebody works on stay open, and so do those where an object lacks an attribute that
   it needs.
 - Such pictures say in their history and details that nobody opened them. The list of tasks finds them
-  with **Finished by a model**, and the OpenAnnotate JSON Lines export has `finished_by` for each item.
+  with the filter **Finished by**, **By a model**, and the OpenAnnotate JSON Lines export has
+  `finished_by` for each item.
 - **Undo** takes it back for all of them. What was decided about single objects stays.
 
 It is not there in projects where every picture needs a person: with a required question or relation, or
@@ -906,8 +907,8 @@ vertebrae, ribs, muscles and teeth.
    Classes that it does not know, such as a lesion, stay for people.
 2. Press the button that labels all scans. The run goes on in the background, one scan at a time,
    and leaves out what somebody works on or has finished.
-3. People open a scan with the outlines already in it and go through the slices. <kbd>Enter</kbd> or
-   the button **All are right** takes them, and a correction on one slice changes that slice only.
+3. People open a scan with the outlines already in it and go through the slices. <kbd>Enter</kbd>
+   keeps one, **Keep all** keeps them all, and a correction on one slice changes that slice only.
    Slices that the model made are hollow in the bar beside the picture.
 
 The first scan waits for the download of the model, 135 MB, or 1.2 GB for the finer one.
@@ -967,7 +968,7 @@ runs on your own [model server](#run-the-model-server), and nothing leaves your 
    and keep** ends it sooner.
 3. Read the result: how many of the objects it finds in pictures it has not seen, and how often it
    is right, for each class. **Mistakes** opens them next to your labels.
-4. Click **Label the other pictures**. The model marks everything nobody has started. People
+4. Click **Label the other … pictures**. The model marks everything nobody has started. People
    correct that, and get the pictures it is least sure of first.
 5. When there are more finished pictures, click **Train again**. The page shows what they were
    worth, or that the model was checked on too few objects to tell.

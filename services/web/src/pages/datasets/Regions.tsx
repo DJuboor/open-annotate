@@ -4,7 +4,7 @@
  */
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { count, these } from "@/lib/format";
+import { count } from "@/lib/format";
 import { DOCKED, useMedia } from "@/lib/media";
 import { useIsDark } from "@/lib/theme";
 import { listBits } from "@/map/bits";
@@ -94,7 +94,7 @@ export function Regions({
         <p className="mt-2 text-caption text-ink-2">Often empty, broken or wrong files</p>
       )}
       <Button className="mt-2.5 w-full" onClick={() => bits && setArea(bits)}>
-        Choose {these(group.size)}
+        Choose {count(group.size)}
       </Button>
     </>
   );

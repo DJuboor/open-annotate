@@ -26,7 +26,7 @@ test("somebody outlines photos on the map, moves the border and gives them one a
 }) => {
   await explore(page, "Aerial photos", "Map");
   await drawAround(page, 890, 495, 90);
-  await page.getByRole("button", { name: "Give them one answer" }).click();
+  await page.getByRole("button", { name: "Label all" }).click();
   await page
     .getByRole("button", { name: /\d %|\d%/ })
     .first()
@@ -37,7 +37,7 @@ test("somebody outlines photos on the map, moves the border and gives them one a
   await cards.first().click();
   await expect(cards.first()).toHaveAccessibleName(/something else/);
   await page.getByRole("button", { name: "Move the border" }).click();
-  await expect(page.getByRole("button", { name: "All of these fit" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "All fit" })).toBeEnabled();
   await page.getByRole("button", { name: /^(Label|Correct) \d/ }).click();
   await expect(page.getByText(/^(Labeled|Corrected) \d+ image/)).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
@@ -47,7 +47,7 @@ test("somebody finds barking dogs on the map of sounds, and what sounds like one
   page,
 }) => {
   await explore(page, "Everyday sounds", "Map");
-  await page.getByRole("searchbox", { name: "Describe it" }).fill("barking");
+  await page.getByRole("searchbox", { name: "Describe or name it" }).fill("barking");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Like “barking”" })).toBeVisible();
   const found = page.getByRole("button", { name: /^sound-/ });
@@ -94,7 +94,7 @@ test.describe("on a phone", () => {
   test("the likely answers for an area are in sight at once", async ({ page }) => {
     await explore(page, "Aerial photos", "Map");
     await drawAround(page, 282, 262, 32);
-    await page.getByRole("button", { name: "Give them one answer" }).click();
+    await page.getByRole("button", { name: "Label all" }).click();
     const likely = page.getByRole("button", { name: /\d %|\d%/ }).first();
     const isInSight = () =>
       likely.evaluate((button) => {
@@ -113,7 +113,7 @@ test("somebody settles one group after the other until nothing is left", async (
     .click();
   const sheet = page.getByRole("dialog");
   const save = sheet.getByRole("button", { name: /^(Settle|Skip) \d/ });
-  const right = sheet.getByRole("button", { name: /^(Right as it is|Leave out)/, pressed: false });
+  const right = sheet.getByRole("button", { name: /^(Right|Leave out)/, pressed: false });
   const end = page.getByText("All decided");
   await expect(sheet).toBeVisible();
   while (!(await end.isVisible())) {
@@ -146,8 +146,8 @@ test("somebody skips tasks and opens them again, and reads why removing them nee
   await page.getByLabel("Reason").fill("Too dark");
   await page.getByRole("button", { name: "Skip 2 tasks" }).click();
   await expect(row).toContainText("Skipped");
-  await choose(/^Open 2 again/);
-  await page.getByRole("button", { name: "Open again" }).click();
+  await choose(/^Reopen 2/);
+  await page.getByRole("button", { name: "Reopen", exact: true }).click();
   await expect(row).toContainText("To label");
   await choose(/^Remove 2/);
   await page.getByRole("button", { name: "Remove", exact: true }).click();

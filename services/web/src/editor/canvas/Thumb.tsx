@@ -125,7 +125,7 @@ export function ThumbBar({
             <Popover
               align="end"
               className="w-72 space-y-4"
-              trigger={<IconButton icon={SlidersHorizontal} label="How things look" size="md" />}
+              trigger={<IconButton icon={SlidersHorizontal} label="View" size="md" />}
             >
               <Looks board={board} />
               {look}

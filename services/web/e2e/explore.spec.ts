@@ -44,7 +44,7 @@ test("photos that two people see differently are decided as a group", async ({ w
 
   await page.goto(`/projects/${project.id}/tasks`);
   // So few photos open themselves, below a line about what needs somebody.
-  await expect(page.getByText(/^\d+ images need somebody to decide/)).toBeVisible({
+  await expect(page.getByText(/^\d+ images to decide/)).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("button", { name: "Settle them" }).click();
@@ -55,14 +55,14 @@ test("photos that two people see differently are decided as a group", async ({ w
   // Nothing is lost by leaving: what is decided is there when somebody comes back.
   await page.goBack();
   await expect(sheet).toBeHidden();
-  await expect(page.getByText("You have decided 3 and not settled them yet")).toBeVisible();
+  await expect(page.getByText("3 decided, not settled")).toBeVisible();
   await page.goForward();
   await page.reload();
-  await expect(sheet.getByText("You had decided 3 of these.")).toBeVisible();
+  await expect(sheet.getByText("3 decided before")).toBeVisible();
   await expect(sheet.getByText("5 to decide")).toBeVisible();
   for (let left = 5; left > 0; left--) await page.keyboard.press("8");
   await page.keyboard.press("Backspace"); // the last one again
-  await expect(sheet.getByText("The last one to decide")).toBeVisible();
+  await expect(sheet.getByText("Last one")).toBeVisible();
   await page.keyboard.press("9");
   await sheet.getByRole("button", { name: "Settle 8" }).click();
   // The next group is there at once, while these are saved.
@@ -87,7 +87,7 @@ test("photos that two people see differently are decided as a group", async ({ w
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   // They need somebody again, and carry the frame that says so.
-  await expect(page.getByText(/^\d+ images need somebody to decide/)).toBeVisible();
+  await expect(page.getByText(/^\d+ images to decide/)).toBeVisible();
   const inQuestion = page.getByTitle("To decide");
   await expect.poll(() => inQuestion.count()).toBeGreaterThanOrEqual(8);
 });
@@ -145,7 +145,7 @@ test("an open photo that is tagged leaves the list when it is closed, and comes 
   await expect(photo.getByText("1 of 24")).toBeVisible();
   await photo.getByRole("button", { name: "Add tag" }).waitFor();
   await page.keyboard.press("t");
-  const list = page.getByPlaceholder("Find or type a tag");
+  const list = page.getByPlaceholder("Find or add");
   await list.fill("unusable");
   await page.keyboard.press("Enter");
   await expect(list).toBeHidden();

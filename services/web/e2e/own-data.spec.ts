@@ -43,9 +43,9 @@ test("a table becomes a project, and an answer is corrected after it was submitt
   await press("Submit");
   await expect(page).not.toHaveURL(new RegExp(id));
 
-  await press("Go back to the one before");
+  await press("Previous task");
   await expect(page).toHaveURL(new RegExp(id));
-  await press("Change it again");
+  await press("Change");
   await press(/Negative$/);
   await press("Submit");
   await expect(page).not.toHaveURL(new RegExp(id));

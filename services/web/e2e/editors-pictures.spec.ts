@@ -285,7 +285,7 @@ test("a box stays on its car, and one step back takes all of it away", async ({ 
   };
   const car = known.toSorted((a, b) => size(b) - size(a))[0]!;
   await page.getByRole("button", { name: "Remove all" }).click();
-  await expect(page.getByRole("switch", { name: "Follow what I draw" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Follow" })).toBeChecked();
 
   await page.keyboard.press("g");
   await page.keyboard.type("250");
@@ -295,7 +295,7 @@ test("a box stays on its car, and one step back takes all of it away", async ({ 
   const at = await pictureOn(page);
   const { x, y, w, h } = boxAt(car, 250)!;
   await drag(page, at([x, y]), at([x + w, y + h]));
-  const following = page.getByRole("button", { name: /^Stop, and keep what was followed/ });
+  const following = page.getByRole("button", { name: "Stop", exact: true });
   await expect(following).toBeVisible();
   await expect(following).toBeHidden({ timeout: 90_000 });
 
@@ -322,10 +322,10 @@ test("what is on the screen becomes an example that everybody sees before they g
   const at = await pictureOn(page);
   await drag(page, at([106, 399]), at([212, 474]));
   await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: "Add to the instructions" }).click();
-  await page.getByLabel("What does it show?").fill("the box ends where the car does");
-  await page.getByRole("button", { name: "Add the example" }).click();
-  await expect(page.getByText("It is in the instructions now")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Add to instructions" }).click();
+  await page.getByLabel("Note").fill("the box ends where the car does");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByText("Added to the instructions")).toBeVisible();
 
   const lena = await world.person("Lena", "annotator", project);
   await lena.page.goto(`/projects/${project.id}/label`);

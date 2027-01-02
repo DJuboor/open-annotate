@@ -70,14 +70,14 @@ as metadata.
   too. Several can stand in one cell, with commas, `;` or `|` between them. A new project
   [begins with these tags](projects.md#label-schemas) as suggested answers.
 - **No names in the first row**, as in many public datasets: the columns get numbers, and the first
-  row is an item like the others. **First row has names** says it otherwise.
+  row is an item like the others. **Header row** says it otherwise.
 - **A message in each row**, with the id of its conversation and who says it: each conversation becomes
   a chat. Exports of support tools often are like this.
 - **What a good response does**, in a column called `rubric`, `rubrics` or `criteria`: every prompt
   brings a list of its own, and people [judge each response by it](labeling/chats.md#what-an-answer-has-to-do),
   see [below](#criteria-for-each-prompt).
-- **A text file** (`.txt`) without empty lines: each line is an item. **This is one text** makes one
-  of the whole file.
+- **A text file** (`.txt`) without empty lines: each line is an item. **One text** makes one of the
+  whole file.
 - **A list of words** in `tokens`, `words` or `tokenized_text` becomes a text with a space between them.
 
 A row with an `id` can be sent again to change it, and the `id` is the name of the item. Any other
@@ -121,8 +121,8 @@ same first tag stand together. Below zero, a criterion counts against a response
 
 Choose the template **Rubric of each prompt** for the project. People see which criteria count against
 a response, but not how many points each is worth, so that points do not steer them. In the designer,
-**Show points and score** shows them. In other projects with such data, the
-criteria stand beside the conversation to read.
+**Show points** shows them. In other projects with such data, the criteria stand beside the
+conversation to read.
 
 When nobody has written such criteria yet, people can do it here, see
 [Rubrics for your prompts](projects.md#rubrics-for-your-prompts). Once somebody has graded an item by
@@ -151,7 +151,7 @@ image_id,species,weather,lux
 ```
 
 Drop it on the dataset. The page says how many items the table is about, and for how many rows there
-is none. If the rows are items of their own, turn off **Rows describe items here**.
+is none. If the rows are items of their own, turn off **Adds to items here**.
 Import a corrected table again and the new values replace the old ones; tags are only added. When
 several rows are about one item, such as a row for each box, what differs between them is left out.
 
@@ -187,8 +187,8 @@ file.
 Bring outlines that you have, and take the labels to QGIS or QuPath, as [GeoJSON](#formats).
 
 One picture is one task. **To share it among several people**, or to train a model with pictures of a
-usual size, cut it into pieces: select it in **Explore**, choose **More**, then **Cut into pieces**,
-and about how many pixels a side of a piece has. Each piece is a picture of its own in the same
+usual size, cut it into pieces: select it in **Explore**, choose **More**, then **Cut up**, and about
+how many pixels a side of a piece has. Each piece is a picture of its own in the same
 dataset, with a task of its own.
 
 - Labels go along and are cut at the edges, also when you bring them with the picture. Pieces of a
@@ -291,7 +291,7 @@ is left out, and you see how much that was.
 numbered as channels for nnU-Net, such as `case_0000.nii.gz` and `case_0001.nii.gz`, lie
 [beside each other](labeling/medical-images.md#several-scans-of-a-patient) when one of them is
 labeled. Each gets the name of what it is, such as FLAIR or PET, in the metadata as `series_name`.
-For data that was added before, press **Find them again** in the settings of the dataset.
+For data that was added before, press **Find again** in the settings of the dataset.
 
 #### What happens to the patient's data
 
@@ -346,7 +346,7 @@ A table with a row for each moment is one recording, and each column of numbers 
 OpenAnnotate recognizes such tables when you add files, says so, and takes them the other way, each
 row an item, when you ask for it. Tables with fewer than 20 rows, and Excel files of more than 8 MB
 (16 MB in a ZIP or a bucket), are taken as lists of items. Of a file that has nothing else to label,
-**These are measurements over time** makes a recording.
+**Time series** makes a recording.
 
 - **Time** is a column with dates, or with numbers that rise. Seconds, milliseconds, microseconds,
   nanoseconds or seconds since 1970 are told apart by the name of the column, as in `time (ms)`, or
@@ -545,9 +545,9 @@ map and see on the next whether it holds there too. What you chose, opened, sear
 stays. Recordings in which nobody speaks are not on the maps of voices and words, and the page says
 how many those have. The address says which map it is, so you can send it to somebody.
 
-- **Click a group** to see its pictures, and **Choose these** to do something with all of them. The
-  group stays open while you draw around a part of it and tag that, then the next part.
-  <kbd>Esc</kbd> lets go of what you chose first, then closes the group.
+- **Click a group** to see its pictures, and **Choose 40**, or however many they are, to do something
+  with all of them. The group stays open while you draw around a part of it and tag that, then the
+  next part. <kbd>Esc</kbd> lets go of what you chose first, then closes the group.
 - **Like nothing else**, at the end of the list, has the items that are least like any other. Empty,
   broken or wrong files are often among them.
 - **Describe what to look for**, such as "a street at night", and what fits best lights up. Open an
@@ -557,7 +557,7 @@ how many those have. The address says which map it is, so you can send it to som
   fits by another way.
   This compares meanings. To find a word or an amount in texts, chats and PDFs, use the search field
   of the list. A scan without text is found by its name only.
-- **Hear what you point at** (<kbd>H</kbd>) plays a recording while the pointer rests on its point,
+- **Play on hover** (<kbd>H</kbd>) plays a recording while the pointer rests on its point,
   and stops when it leaves. Your browser remembers that you switched it on. On a phone, tap a point.
 - **Color by** paints the map with what you know about the items: folder, tag, metadata, or what was
   measured in the file, such as brightness. An item with several tags has the color of the rarest
@@ -589,11 +589,11 @@ Select what you found (<kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>A</kbd> takes all in 
 items by a tag, which is one that no other item has. If you type one that others have, you see how
 many the project would take too.
 
-**Save the list as CSV**, above the list and under **More** for what you selected, gives you a file
-for Excel with the names, tags, sizes and metadata.
+**Download CSV**, above the list and under **More** for what you selected, gives you a file for Excel
+with the names, tags, sizes and metadata.
 
 Datasets of up to 20,000 items get their map by themselves, about a minute after you add items. For
-larger ones, click **Make a map**. Small models that come with OpenAnnotate compare the items; the
+larger ones, click **Make the map**. Small models that come with OpenAnnotate compare the items; the
 ones for pictures, words and sounds understand English best. In the **Settings** of a dataset,
 **Search by meaning** says for each way how many items it has and which model reads them. For
 pictures, the one of the [model server](models.md#run-the-model-server) is better, and is used
@@ -638,7 +638,7 @@ go, see [Moving in](moving.md).
    somebody in the file is. It is remembered for later files, see
    [Moving in](moving.md#what-comes-along).
 4. Look at **What changes** and **On your data**, which shows some items with these labels on them.
-   Then click **Import … labels**.
+   Then click **Import for … tasks**.
 
 Labels find their item by its key, else its address, else its file name. Texts are also found by
 what they say, whatever their spaces are. When none of the labels for

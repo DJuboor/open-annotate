@@ -15,11 +15,11 @@ test("somebody tags photos, finds them by the tag, and takes it back", async ({ 
   await select.nth(0).click();
   await select.nth(0).click(); // the first one says something else now
   await page.getByRole("button", { name: /^Add tag/ }).click();
-  await page.getByPlaceholder("Find or type a tag").fill("roofs");
+  await page.getByPlaceholder("Find or add").fill("roofs");
   await page.keyboard.press("Enter");
   await expect(page.getByText("2 items tagged roofs")).toBeVisible();
   // The list of tags fades out, and until then there are two options of that name.
-  await expect(page.getByPlaceholder("Find or type a tag")).toBeHidden();
+  await expect(page.getByPlaceholder("Find or add")).toBeHidden();
 
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   await page.getByRole("option", { name: "Tag", exact: true }).click();
@@ -35,7 +35,7 @@ test("somebody opens a photo, describes it, and looks at what is like it", async
   // Not just any dialog: the list of tags is one too, and fades out for a moment.
   const item = page.getByRole("dialog", { name: /^photo-/ });
   await item.getByRole("button", { name: /^Add tag/ }).click();
-  await page.getByPlaceholder(/type a tag/).fill("pretty");
+  await page.getByPlaceholder("Find or add").fill("pretty");
   await page.keyboard.press("Enter");
   await expect(item.getByRole("button", { name: "Take off pretty" })).toBeVisible();
   await expect(item.getByRole("button", { name: /^Open photo-/ })).toHaveCount(9);
@@ -47,7 +47,7 @@ test("somebody opens a photo, describes it, and looks at what is like it", async
 test("somebody chooses which of two copies stays, and keeps both", async ({ page }) => {
   await openDataset(page, "Animals");
   await page.getByRole("link", { name: "Duplicates" }).click();
-  const groups = page.getByRole("listitem").filter({ hasText: "The same file 2 times" });
+  const groups = page.getByRole("listitem").filter({ hasText: "2 copies" });
   const [first, copy] = [0, 1].map((n) =>
     groups
       .first()
@@ -70,8 +70,8 @@ test("somebody who adds files or deletes a photo reads that this needs a server"
 }) => {
   await openDataset(page, "Animals", "List");
   await page.getByRole("gridcell").first().click();
-  await page.getByRole("button", { name: "More for this item" }).click();
-  await page.getByRole("menuitem", { name: "Delete this item" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete 1 item" }).click();
   await expect(page.getByText(NO_SERVER)).toBeVisible();
 

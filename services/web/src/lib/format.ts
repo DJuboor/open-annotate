@@ -27,9 +27,6 @@ export const compact = (n: number): string => (n < 10_000 ? whole.format(n) : sh
 export const plural = (n: number, one: string, many = `${one}s`): string =>
   `${count(n)} ${n === 1 ? one : many}`;
 
-/** What a button does it to: 1 → this one; 5 → these 5 */
-export const these = (n: number): string => (n === 1 ? "this one" : `these ${count(n)}`);
-
 /** ["a", "b", "c"] → a, b and c */
 export const listed = (names: string[]): string =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;

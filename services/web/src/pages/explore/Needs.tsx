@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { count, percent, plural, these } from "@/lib/format";
+import { count, percent, plural } from "@/lib/format";
 import { useCanInProject, useProject } from "@/shell/project";
 import { Button, Info, LoadError, Skeleton, Swatch, Thumb, Waiting } from "@/ui";
 import { items } from "../projects/workflow";
@@ -212,7 +212,7 @@ function Group({
           )}
           {reviews && (
             <Button variant="need" className="mt-2.5 w-full" onClick={onSettle}>
-              {doubt.kind === "unusual" ? "Look at" : "Settle"} {these(doubt.open)}
+              {doubt.kind === "unusual" ? "Look at" : "Settle"} {count(doubt.open)}
             </Button>
           )}
         </div>

@@ -14,8 +14,8 @@ All channels lie below each other with the same time, and the strip at the top s
 recording. A label is about all channels. To label only one, press <kbd>O</kbd> and mark on it, or
 click the time of a label in the bar below the channels and choose them there.
 
-- **Heartbeats:** in an ECG, **Find the heartbeats** (<kbd>Shift</kbd>+<kbd>G</kbd>) marks them all, and
-  you change those of another kind. See [what it is good
+- **Heartbeats:** in an ECG, **Find heartbeats** (<kbd>Shift</kbd>+<kbd>G</kbd>) marks them all, and you
+  change those of another kind. See [what it is good
   at](../models.md#find-the-heartbeats-of-ecgs).
 - **Correct one:** the next digit is for the next label. Click a label first to change its class.
 - **Label everything:** <kbd>G</kbd> goes to the next part without a label, and <kbd>H</kbd> labels
@@ -60,7 +60,7 @@ A project can say which channels people see, in which order, and with which filt
 labels in it then sees the same, and labels keep the names of the channels in the file.
 
 1. Open a recording of the project. At the top, open the list of channels, such as **2 channels**, and
-   choose **Set up for everybody**. You see this if you can manage the project.
+   choose **For everybody**. You see this if you can manage the project.
 2. Begin with a set: a night of sleep by the rules of the AASM, an EEG from front to back or against
    the common average, an ECG with 12 leads, or every channel as it is.
 3. Click a channel to change it. The recording follows at once.

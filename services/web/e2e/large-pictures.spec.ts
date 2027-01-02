@@ -33,7 +33,7 @@ test("a mosaic from a drone is labeled like a map and opens in the right place",
   const { width, height } = (await whole.boundingBox())!;
   const [column, row] = [RED[0] + 0.5, RED[1] + 0.5];
   await whole.click({ position: { x: (column / ACROSS) * width, y: (row / DOWN) * height } });
-  await expect(page.getByRole("status").filter({ hasText: /^[1-9]\d?% looked at/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^[1-9]\d?% seen/ })).toBeVisible();
   const at = await pictureOn(page);
   const corners = [RED, [RED[0] + 1, RED[1] + 1]].map(([x, y]) => at([x! * TILE, y! * TILE]));
   await page.keyboard.press("r");
@@ -46,7 +46,7 @@ test("a mosaic from a drone is labeled like a map and opens in the right place",
   await page.keyboard.press("Shift+Y");
   await expect.poll(place).not.toBe(before);
   await press("Submit");
-  await expect(page.getByText(/% of this picture was not looked at closely/)).toBeVisible();
+  await expect(page.getByText(/% of this picture was not seen up close/)).toBeVisible();
   await press("Submit anyway");
   await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
 
