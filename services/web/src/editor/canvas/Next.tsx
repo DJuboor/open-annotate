@@ -5,8 +5,8 @@
 import { Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, IconButton, Kbd, type MenuEntry, Segmented, Slider, Tooltip } from "@/ui";
-import { useEditor, useSession } from "../context";
-import { linkHint, useHint } from "../Hint";
+import { useEditor } from "../context";
+import { useHint } from "../Hint";
 import type { AttributeStore } from "../panels/Attributes";
 import type { Finder } from "../panels/finder";
 import { Selected } from "../panels/Selected";
@@ -43,7 +43,6 @@ export function BoardNext({
 }) {
   const { finder, onCheck, above, ...selected } = rest;
   const readOnly = useEditor((s) => s.readOnly);
-  const isLinking = useEditor((s) => s.linkMode !== null);
   const isSelected = useEditor((s) => s.selected.size > 0);
   const busy = useBoardState(board, (s) => s.busy);
   const alt = useBoardState(board, (s) => s.alt);
@@ -60,7 +59,6 @@ export function BoardNext({
   const how = useHint(tool === "select" && !touch ? hint : "", false, true);
   let doing: ReactNode;
   if (readOnly) doing = null;
-  else if (isLinking) doing = <Linking />;
   else if (isDrawing) doing = <Drawing board={board} />;
   else if (paints && !isSelected) doing = <Painting board={board} />;
   return (
@@ -184,23 +182,6 @@ export function Painting({ board }: { board: Board }) {
           <Kbd keys="enter" className="pointer-coarse:hidden" />
         </Button>
       )}
-    </>
-  );
-}
-
-/** Labels are being linked: what to click next, and the way out. */
-export function Linking() {
-  const session = useSession();
-  const mode = useEditor((s) => s.linkMode);
-  const begun = useEditor((s) => s.linking !== null);
-  if (!mode) return null;
-  return (
-    <>
-      <span className="mr-2 text-ink-2">{linkHint(mode, begun, "Click")}</span>
-      <Button size="sm" variant="ghost" onClick={() => session.stopLink()}>
-        Stop
-        <Kbd keys="escape" className="pointer-coarse:hidden" />
-      </Button>
     </>
   );
 }

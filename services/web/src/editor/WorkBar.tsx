@@ -4,13 +4,13 @@
  * to check, or a model that can begin. It has a row of its own, so it covers nothing, and grows
  * over the work only where much is asked about a label.
  */
-import { Check, Sparkles, X } from "lucide-react";
+import { Check, Maximize, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { listed, percent } from "@/lib/format";
-import { Button, IconButton, Kbd, Meter, Spinner, Tooltip } from "@/ui";
-import { useEditor } from "./context";
-import { useHint } from "./Hint";
+import { Button, IconButton, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
+import { useEditor, useSession } from "./context";
+import { linkHint, useHint } from "./Hint";
 import type { Finder } from "./panels/finder";
 import { useToCheck, useToCheckKeys } from "./panels/toCheck";
 
@@ -21,6 +21,61 @@ export function Strip({ corner, children }: { corner?: ReactNode; children?: Rea
       <div className="flex h-11 items-center">{corner}</div>
       <div className="flex min-w-0 justify-center">{children}</div>
     </div>
+  );
+}
+
+/**
+ * What is at the left end of that row in every editor: all of it at once, zoom, and how things
+ * look. With `shown`, such as "77%", the zoom is behind that, together with the looks.
+ */
+export function Corner({
+  whole,
+  zoom,
+  between,
+  shown,
+  children,
+}: {
+  /** Says what F shows, such as "Show the whole picture". */
+  whole?: string;
+  zoom: { all: () => void; in: () => void; out: () => void };
+  /** Another way to zoom, between the two. */
+  between?: ReactNode;
+  shown?: string;
+  /** How things look. */
+  children?: ReactNode;
+}) {
+  const ways = (
+    <>
+      <IconButton icon={Minus} label="Zoom out" keys="-" onClick={zoom.out} />
+      {between}
+      <IconButton icon={Plus} label="Zoom in" keys="+" onClick={zoom.in} />
+    </>
+  );
+  return (
+    <>
+      {whole && <IconButton icon={Maximize} label={whole} keys="f" onClick={zoom.all} />}
+      {!shown && ways}
+      {(shown || children) && (
+        <Popover
+          side="top"
+          className="max-h-[70vh] w-68 space-y-4 overflow-y-auto"
+          trigger={
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={shown ? "Zoom, and how things look" : "How things look"}
+              className="num gap-1.5 px-2 font-normal"
+            >
+              {shown}
+              <SlidersHorizontal aria-hidden className={shown ? "size-3.5!" : "size-4"} />
+            </Button>
+          }
+        >
+          {shown && <div className="-mx-1.5 -mt-1.5 flex items-center gap-1">{ways}</div>}
+          {children}
+        </Popover>
+      )}
+    </>
   );
 }
 
@@ -76,7 +131,14 @@ export function WorkBar({
   useToCheckKeys(toCheck);
   const isSelected = useEditor((s) => s.selected.size > 0);
   const isEmpty = useEditor((s) => ![...s.labels.values()].some((l) => l.kind !== "answer"));
+  const isLinking = useEditor((s) => s.linkMode !== null);
   const said = useHint(hint, false, true);
+  if (isLinking)
+    return (
+      <Bar label="What you are doing">
+        <Linking />
+      </Bar>
+    );
   if (doing) return <Bar label="What you are doing">{doing}</Bar>;
   if (isSelected && selected) return selected;
   if (finder?.progress != null)
@@ -104,6 +166,33 @@ export function WorkBar({
     <div className="flex h-11 min-w-0 items-center text-ink-2">
       {said ? <p className="truncate">{said}</p> : otherwise}
     </div>
+  );
+}
+
+/** Labels are being linked: what to click next, and the way out. */
+function Linking() {
+  const session = useSession();
+  const mode = useEditor((s) => s.linkMode);
+  const begun = useEditor((s) => s.linking !== null);
+  if (!mode) return null;
+  return (
+    <>
+      <span className="mr-2 text-ink-2">{linkHint(mode, begun, "Click")}</span>
+      {mode !== "pairs" && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => (mode === "same" ? session.startSame() : session.startLink())}
+        >
+          {mode === "same" ? "Begin another" : "One after the other"}
+          <Kbd keys={mode === "same" ? "shift+r" : "r"} className="pointer-coarse:hidden" />
+        </Button>
+      )}
+      <Button size="sm" variant="ghost" onClick={() => session.stopLink()}>
+        Stop
+        <Kbd keys="escape" className="pointer-coarse:hidden" />
+      </Button>
+    </>
   );
 }
 

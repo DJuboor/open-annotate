@@ -8,7 +8,17 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, Kbd, type Option, OptionList, Popover, Swatch, TextButton, toast } from "@/ui";
+import {
+  IconButton,
+  Kbd,
+  type MenuEntry,
+  type Option,
+  OptionList,
+  Popover,
+  Swatch,
+  TextButton,
+  toast,
+} from "@/ui";
 import { useClasses, useEditor, useMissing, useNumbers, useSession, useWritten } from "../context";
 import { type Link, sameLinks, thingsIn } from "../same";
 import { isSuggestion, type Label } from "../types";
@@ -152,7 +162,7 @@ export function Relations({
 }
 
 /** Starts a relation from the selected label, or pair after pair with none selected. */
-export function LinkButton({ size }: { size: "xs" | "md" }) {
+export function LinkButton({ size }: { size?: "xs" | "md" }) {
   const session = useSession();
   const on = useEditor((s) => s.linkMode === "once" || s.linkMode === "pairs");
   if (!useLinking().links) return null;
@@ -169,7 +179,7 @@ export function LinkButton({ size }: { size: "xs" | "md" }) {
 }
 
 /** Joins the selected labels, or whatever is selected from now on, as one thing. */
-export function SameButton({ size }: { size: "xs" | "md" }) {
+export function SameButton({ size }: { size?: "xs" | "md" }) {
   const session = useSession();
   const on = useEditor((s) => s.linkMode === "same");
   if (!useLinking().same) return null;
@@ -183,6 +193,27 @@ export function SameButton({ size }: { size: "xs" | "md" }) {
       onClick={() => (on ? session.stopLink() : session.startSame())}
     />
   );
+}
+
+/** The same as entries of a menu, for the selected label. */
+export function useLinkEntries(): MenuEntry[] {
+  const session = useSession();
+  const { links, same } = useLinking();
+  return [
+    links && {
+      label: "Link to another label",
+      icon: Link2,
+      keys: "r",
+      onSelect: () => session.startLink(),
+    },
+    same && {
+      label: "These are the same thing",
+      icon: Equal,
+      keys: "shift+r",
+      onSelect: () => session.startSame(),
+    },
+    (links || same) && "line",
+  ];
 }
 
 /** Labels that need a relation and have none yet. A click begins it. */
@@ -313,6 +344,8 @@ function LinkRow({
   const on = useEditor((s) => s.selected.has(source) && s.selected.has(target));
   const types = useEditor((s) => s.workspace.label_schema.relations) ?? [];
   const name = types.find((t) => t.id === link.class_id)?.name ?? link.class_id;
+  // With only one kind of relation, the arrow says it.
+  const isOnly = types.filter((t) => (t.means ?? "link") === "link").length < 2;
   const canChange =
     !readOnly &&
     session.relationsBetween(source, target).filter((r) => r.means !== "same").length > 1;
@@ -326,10 +359,13 @@ function LinkRow({
           className="grid min-h-6 w-full min-w-0 grid-cols-[fit-content(60%)_auto_minmax(0,1fr)] items-center gap-1.5 text-left pointer-coarse:min-h-8"
         >
           <End id={source} describe={describe} />
-          <ArrowRight className="size-3 shrink-0 text-ink-3" aria-hidden />
+          <span title={name} className="grid">
+            <ArrowRight className="size-3 text-ink-3" aria-hidden />
+            {isOnly && <span className="sr-only">{name}</span>}
+          </span>
           <End id={target} describe={describe} />
         </button>
-        {canChange ? (
+        {isOnly ? null : canChange ? (
           <button
             type="button"
             title="Choose another relation"

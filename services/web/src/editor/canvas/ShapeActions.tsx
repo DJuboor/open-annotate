@@ -27,6 +27,7 @@ import { CROWD } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, type MenuEntry, Swatch, toast } from "@/ui";
 import { useClasses, useEditor, useNumbers } from "../context";
+import { useLinkEntries } from "../panels/Relations";
 import type { EditorSession } from "../session";
 import { isTrack, type Label, type ObjectClass, type ShapeKind } from "../types";
 import type { Board } from "./board";
@@ -269,6 +270,7 @@ export function useLabelMenu(board: Board | null): MenuEntry[] {
   const readOnly = useEditor((s) => s.readOnly);
   const classes = useClasses();
   const numbers = useNumbers();
+  const links = useLinkEntries();
   if (!board || readOnly || !selected.size) return [];
   const { session } = board;
   const { touch } = board.state;
@@ -317,6 +319,7 @@ export function useLabelMenu(board: Board | null): MenuEntry[] {
       })),
     },
     fitting.length > 1 && "line",
+    ...links,
     !!board.state.findRest &&
       hasLikes(chosen) && {
         label: "Find the rest",

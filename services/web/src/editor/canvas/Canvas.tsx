@@ -4,13 +4,9 @@ import {
   Contrast,
   Hand,
   type LucideIcon,
-  Maximize,
-  Minus,
   MousePointer2,
   PenTool,
   PersonStanding,
-  Plus,
-  SlidersHorizontal,
   Spline,
   Square,
   SquareDashedMousePointer,
@@ -19,10 +15,11 @@ import {
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { type Shortcut, useShortcuts } from "@/lib/shortcuts";
-import { Button, Checkbox, ContextMenu, IconButton, Kbd, Popover, Slider } from "@/ui";
+import { Button, Checkbox, ContextMenu, Kbd, Slider } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { ToolButton, useSmall } from "../Frame";
 import { Hint } from "../Hint";
+import { Corner } from "../WorkBar";
 import { Board, type BoardOptions, type BoardState, type Projection, type ToolName } from "./board";
 import type { Point } from "./geometry";
 import { useLabelMenu } from "./ShapeActions";
@@ -340,46 +337,30 @@ export function BoardTools({
 export function BoardCorner({ board, children }: { board: Board; children?: ReactNode }) {
   const scale = useBoardState(board, (s) => s.scale);
   const { stage } = board;
+  const ratio = window.devicePixelRatio || 1;
   return (
-    <>
-      <IconButton
-        icon={Maximize}
-        label="Show the whole picture"
-        keys="f"
-        side="top"
-        onClick={() => stage.showAll()}
-      />
-      <Popover
-        side="top"
-        className="w-64 space-y-4"
-        trigger={
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Zoom, and how things look"
-            className="num gap-1.5 px-2 font-normal"
-          >
-            {percentOf(scale * (window.devicePixelRatio || 1))}
-            <SlidersHorizontal aria-hidden className="size-3.5!" />
-          </Button>
-        }
-      >
-        <div className="-mx-1.5 -mt-1.5 flex items-center gap-1">
-          <IconButton icon={Minus} label="Zoom out" keys="-" onClick={() => stage.zoom(0.8)} />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="num flex-1"
-            onClick={() => stage.zoomTo(1 / (window.devicePixelRatio || 1))}
-          >
-            Real size
-          </Button>
-          <IconButton icon={Plus} label="Zoom in" keys="+" onClick={() => stage.zoom(1.25)} />
-        </div>
-        <Looks board={board} />
-        {children}
-      </Popover>
-    </>
+    <Corner
+      whole="Show the whole picture"
+      zoom={{
+        all: () => stage.showAll(),
+        in: () => stage.zoom(1.25),
+        out: () => stage.zoom(0.8),
+      }}
+      between={
+        <Button
+          variant="ghost"
+          size="sm"
+          className="num flex-1"
+          onClick={() => stage.zoomTo(1 / ratio)}
+        >
+          Real size
+        </Button>
+      }
+      shown={percentOf(scale * ratio)}
+    >
+      <Looks board={board} />
+      {children}
+    </Corner>
   );
 }
 
@@ -435,7 +416,7 @@ export const Key = ({ keys }: { keys: string }) => (
 
 const percentOf = (share: number) => `${Math.round(share * 100)}%`;
 
-/** A setting with its value, in the popover of BoardCorner. */
+/** A setting with its value, in the popover of a Corner. */
 export function Adjust({
   label,
   value,

@@ -18,6 +18,7 @@ import { isSuggestion, type Label } from "../types";
 import { Bar, Right } from "../WorkBar";
 import { type AttributeStore, Attributes, inLine, useChosen } from "./Attributes";
 import { SEARCH_FROM, useClassOptions } from "./ClassChips";
+import { LinkButton, SameButton } from "./Relations";
 
 export function Selected({
   attributes: store,
@@ -82,7 +83,7 @@ export function Selected({
       }
     >
       <ClassOf labels={chosen} />
-      {note && <span className="num shrink-0 whitespace-nowrap text-ink-3">{note}</span>}
+      {note && <span className="num flex shrink-0 whitespace-nowrap text-ink-3">{note}</span>}
       {isShort && shown.length > 0 && (
         <span className="ml-1 flex min-w-0 items-center gap-1.5">
           <Attributes {...fields} only={shown} />
@@ -90,6 +91,12 @@ export function Selected({
       )}
       <span className="min-w-2 flex-1" />
       {actions}
+      {!readOnly && (
+        <>
+          <SameButton />
+          <LinkButton />
+        </>
+      )}
       {!readOnly && (
         <IconButton
           icon={Trash2}
@@ -107,6 +114,37 @@ export function Selected({
       )}
       {onRight && <Right onRight={onRight} keys={rightKeys} />}
     </Bar>
+  );
+}
+
+/** A few words about a label, such as when it begins, and the fields for exactly that behind them. */
+export function Exact({
+  label,
+  shown,
+  children,
+}: {
+  /** What the fields are, such as "Start and end". */
+  label: string;
+  shown: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Popover
+      side="top"
+      className="w-72 space-y-3"
+      trigger={
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={label}
+          className="num shrink-0 px-1.5 font-normal text-ink-2"
+        >
+          {shown}
+        </Button>
+      }
+    >
+      {children}
+    </Popover>
   );
 }
 

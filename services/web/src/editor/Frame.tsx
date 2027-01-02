@@ -98,7 +98,7 @@ export interface First {
 interface Slots {
   /** The column at the left: what people draw with, and below that the button for models. */
   tools?: ReactNode;
-  /** The middle of the top bar: what people need all the time while they look, such as a window. */
+  /** In the top bar: what people need all the time while they look, such as the window of a scan. */
   bar?: ReactNode;
   /** The left end of the row below the work: zoom, and how things look. */
   corner?: ReactNode;
@@ -678,8 +678,7 @@ function TopBar({
           )}
         </div>
       </div>
-      {bar && <div className="flex items-center gap-1">{bar}</div>}
-      <div className="flex items-center justify-end gap-1 md:flex-1">
+      <div className="flex shrink-0 items-center justify-end gap-1">
         {!readOnly && (
           <>
             <IconButton
@@ -701,6 +700,7 @@ function TopBar({
             />
           </>
         )}
+        {bar}
         {isWide && (
           <>
             {project.instructions && (
