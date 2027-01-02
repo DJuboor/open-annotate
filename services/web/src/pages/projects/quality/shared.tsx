@@ -53,12 +53,11 @@ export function Counted({ of }: { of: Computed }) {
       {of.refreshing && <Spinner className="size-3" />}
       <span>
         Counted <Ago value={of.computed_at} />
-        {of.refreshing && ", counting again now"}
-        {of.sampled && ". Estimated from a random part of the tasks"}
+        {of.sampled && ", from a random part of the tasks"}
       </span>
       {of.refresh_error && (
         <Tooltip content={of.refresh_error}>
-          <span className="text-bad">Counting again did not work</span>
+          <span className="text-bad">Counting failed</span>
         </Tooltip>
       )}
     </p>
@@ -69,7 +68,7 @@ export function Counted({ of }: { of: Computed }) {
 export function NotCounted({ of }: { of: Computed }) {
   if (of.refresh_error)
     return (
-      <Notice tone="bad" title="Counting did not work">
+      <Notice tone="bad" title="Counting failed">
         {of.refresh_error}. It is tried again in a few minutes.
       </Notice>
     );
@@ -77,8 +76,7 @@ export function NotCounted({ of }: { of: Computed }) {
     <div>
       <p className="mb-6 flex items-center gap-2 text-ink-2 text-body">
         <Spinner className="size-4 text-ink-3" />
-        Counting for the first time. In a large project this takes a minute; you can leave this
-        page.
+        Counting for the first time
       </p>
       <Rows />
     </div>

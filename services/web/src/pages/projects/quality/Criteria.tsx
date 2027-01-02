@@ -1,6 +1,6 @@
 /** Criteria that came with single items, and that people read differently. */
 import type { Schemas } from "@/api/client";
-import { plural } from "@/lib/format";
+import { count, firstName, plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
 import { Section } from "@/ui";
 import { answerText } from "../tasks/words";
@@ -12,9 +12,9 @@ export function DisputedCriteria({ of: { compared, differ, worst } }: { of: Read
   const { few, more } = useFew(worst);
   return (
     <Section
-      title="Criteria that people read differently"
-      about="Words that two people take differently are worth writing anew."
-      note={`${differ} of ${plural(compared, "criterion", "criteria")}`}
+      title="Disputed criteria"
+      about="People read these differently, so they are worth writing anew."
+      note={`${count(differ)} of ${count(compared)}`}
     >
       <ul className="divide-y divide-line border-t">
         {few.map((c) => (
@@ -36,7 +36,8 @@ function Disputed({ of: c }: { of: Schemas["DisputedCriterion"] }) {
           {c.criterion}
         </p>
         <p className="num mt-1 text-ink-3 text-small">
-          Different {c.differ} of {plural(c.pairs, "time")}, in {plural(c.items, "item")}
+          {c.differ} of {plural(c.pairs, "time")}
+          {c.items > 1 && `, ${plural(c.items, "item")}`}
         </p>
       </div>
       <ul className="space-y-1.5 text-small">
@@ -47,7 +48,10 @@ function Disputed({ of: c }: { of: Schemas["DisputedCriterion"] }) {
               {e.response && `, ${e.response}`}
               {": "}
               {e.said
-                .map((s) => `${s.user?.name ?? "Somebody"} ${answerText(question, s.value)}`)
+                .map(
+                  (s) =>
+                    `${s.user ? firstName(s.user.name) : "Somebody"} ${answerText(question, s.value)}`,
+                )
                 .join(", ")}
             </span>
           </li>

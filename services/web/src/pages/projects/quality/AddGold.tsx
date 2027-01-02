@@ -9,6 +9,7 @@ import { type Project, useProject } from "@/shell/project";
 import {
   Button,
   Empty,
+  Info,
   ItemName,
   LoadError,
   SearchInput,
@@ -84,7 +85,7 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
     setBusy(false);
     if (!done) return;
     close();
-    toast(`${plural(ids.length, "gold task")} added`, {
+    toast(`${plural(ids.length, "gold task")} added, which no longer count as progress`, {
       label: "Undo",
       run: () => void change(ids, "DELETE"),
     });
@@ -106,16 +107,19 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
     <Sheet
       open={open}
       onOpenChange={(on) => !on && close()}
-      title="Add gold tasks"
+      title={
+        <span className="flex items-center gap-1.5">
+          Add gold tasks
+          <Info>
+            Choose finished tasks that are surely right. People get them as a check, without being
+            told.
+          </Info>
+        </span>
+      }
       className="w-[min(46rem,100vw)] [&>div:last-child]:p-0"
     >
       <div className="flex h-full flex-col">
         <div className="space-y-3 px-5 pb-4">
-          <p className="max-w-[66ch] text-pretty text-body text-ink-2">
-            Choose finished tasks that are surely right. Their final labels become the known answer.
-            They leave the progress and the export, and people get them as a check without being
-            told.
-          </p>
           <div className="flex items-center gap-3">
             <SearchInput
               autoFocus
@@ -138,9 +142,9 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
           {error ? (
             <LoadError error={error} retry={refetch} />
           ) : data && !rows.length ? (
-            <Empty title={q ? `No finished task contains “${q}”` : "No task is finished yet"}>
-              {!q && "Gold tasks are made from tasks that have final labels."}
-            </Empty>
+            <Empty
+              title={q ? `No finished task contains “${q}”` : "No task is finished yet"}
+            ></Empty>
           ) : (
             <ul className="grid grid-cols-2 gap-x-3.5 gap-y-5 pt-1 sm:grid-cols-4">
               {!data && <PictureSkeletons n={12} />}
@@ -171,7 +175,7 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
                         {answerOf(t, project)}
                       </span>
                       <span className="num block text-caption text-ink-3">
-                        {t.agreement !== null && `People agreed ${percent(t.agreement)}`}
+                        {t.agreement !== null && `${percent(t.agreement)} agreement`}
                       </span>
                     </button>
                   </li>

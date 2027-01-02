@@ -14,16 +14,17 @@ export function SurenessChart({ curve }: { curve: Curve }) {
   const total = steps.reduce((all, s) => all + s.count, 0);
   const verdict =
     total < SEVERAL
-      ? `From only ${plural(total, "suggestion")}, too few to say much.`
+      ? `${plural(total, "suggestion")}, too few to say`
       : Math.abs(gap) < CLOSE
-        ? "It is about as sure as it is right, so its confidence can be trusted."
+        ? "As sure as it is right"
         : gap < 0
-          ? "It is more sure than it is right. Do not read its confidence as a chance of being right."
-          : "It is right more often than it is sure.";
+          ? "More sure than right"
+          : "More often right than sure";
   const range = (s: { from: number; to: number }) => `${percent(s.from)} to ${percent(s.to)} sure`;
   return (
     <Chart
-      title="How often it is right when it is that sure"
+      title="Sureness"
+      about="How often it is right when it is that sure. Along the dots both are the same."
       note={verdict}
       table={{
         head: ["Confidence", "Right", "Suggestions"],
@@ -79,9 +80,6 @@ export function SurenessChart({ curve }: { curve: Curve }) {
                 className={color}
               />
             ))}
-            <text x={x(0.02)} y={y(0.9)} className="fill-ink-2 text-caption">
-              Dots: as sure as it is right
-            </text>
           </>
         )}
       </Plot>

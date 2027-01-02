@@ -10,6 +10,7 @@ import {
   type Column,
   DataTable,
   DownloadLink,
+  Info,
   LoadError,
   Meter,
   Popover,
@@ -20,6 +21,7 @@ import {
   Swatch,
   TextButton,
   Thumb,
+  Tooltip,
   ticksBetween,
 } from "@/ui";
 import { tasksAt } from "../parts";
@@ -36,7 +38,6 @@ import {
   Answer,
   Counted,
   IN_SHEET,
-  Named,
   NamedLink,
   NotCounted,
   PICTURES,
@@ -111,13 +112,9 @@ function Head({
   data: Quality;
   differences: Schemas["Differences"] | undefined;
 }) {
-  const { id, label_schema: schema, progress } = useProject();
+  const { id, progress } = useProject();
   const canReview = useCanInProject("task.review");
   const canExport = useCanInProject("labels.export");
-  const { openPanel } = useAddress();
-  const worst = differences?.mixups[0];
-  const several = (schema.questions?.length ?? 0) > 1;
-  const asked = several && worst?.question;
   const waiting = progress.review ?? 0;
   return (
     <Answer
@@ -130,66 +127,38 @@ function Head({
             </ButtonLink>
           )}
           {canExport && data.beyond_chance && data.agreement !== null && (
-            <DownloadLink path={`/projects/${id}/quality/paper.zip`} query={{}} size="md">
-              Download for a paper
-            </DownloadLink>
+            <Tooltip content="Every number with its range, for a paper">
+              <span>
+                <DownloadLink path={`/projects/${id}/quality/paper.zip`} query={{}} size="md">
+                  Download
+                </DownloadLink>
+              </span>
+            </Tooltip>
           )}
         </>
       }
       below={
-        <>
+        <div className="flex flex-wrap items-center gap-x-3">
           <Counted of={data} />
           <HowCounted measures={data.measures} />
-        </>
+        </div>
       }
       chart={differences && <Spread classes={data.classes} uses={differences.uses} />}
     >
       <p>
-        is how much people agree on the{" "}
+        agreement on{" "}
         <NamedLink to={tasksAt(id, { state: ["done", "review"], agreement: "1" })}>
           {plural(data.compared_items, "task")}
-        </NamedLink>{" "}
-        that several of them labeled.
-        {worst ? (
-          <>
-            {" "}
-            Mixed up most:{" "}
-            <Named
-              end={asked ? "," : "."}
-              onClick={() => openPanel({ ...CLOSED, mix: keyOf(worst) })}
-            >
-              <MixupName of={worst} />
-            </Named>
-            {asked && ` in “${asked}”.`}
-          </>
-        ) : (
-          differences &&
+        </NamedLink>
+        {differences &&
+          !differences.mixups.length &&
           (differences.examples.some((e) => e.differences.some((d) => d.value_count))
-            ? " They marked the same things, but wrote different values."
-            : " Nothing was mixed up.")
-        )}
+            ? ", only values differ"
+            : ", nothing mixed up")}
       </p>
       <BeyondChance data={data} />
     </Answer>
   );
-}
-
-function MixupName({ of: m }: { of: Mixup }) {
-  const { label_schema: schema } = useProject();
-  const question = schema.questions?.find((q) => q.id === m.question_id);
-  if (m.a_name !== null && m.b_name !== null)
-    return (
-      <>
-        {m.a_name} and {m.b_name}
-      </>
-    );
-  const name = m.a_name ?? m.b_name;
-  // Of several answers one can be left out. Where there is only one, all of it is missing.
-  if (question)
-    return (
-      <>{question.type === "multiselect" ? `${name} and not ${name}` : `${name} and no answer`}</>
-    );
-  return <>{name}, which one of them did not mark</>;
 }
 
 /**
@@ -228,10 +197,15 @@ function Spread({ classes, uses }: { classes: ClassAgreement[]; uses: Use[] }) {
   const low = Math.max(0, Math.floor(lowest * 20 - 0.5) / 20);
   return (
     <figure>
-      <figcaption>
-        <h2 className="font-[600] text-body">
-          {isSingle ? "How often others give the same answer" : "How much people agree about each"}
-        </h2>
+      <figcaption className="flex items-center gap-1.5">
+        <h2 className="font-[600] text-body">{isSingle ? "By answer" : "By class"}</h2>
+        <Info>
+          {isSingle
+            ? "How often others give the same answer."
+            : "How much people agree about each."}
+          {points.some((p) => p.isFaint) &&
+            ` A ring stands for fewer than ${ENOUGH} ${isSingle ? "times" : "tasks"}.`}
+        </Info>
       </figcaption>
       <Strip
         className="mt-1"
@@ -242,11 +216,6 @@ function Spread({ classes, uses }: { classes: ClassAgreement[]; uses: Use[] }) {
         format={(v) => percent(v)}
         onSelect={(id) => openPanel({ ...CLOSED, [isSingle ? "answer" : "class"]: id })}
       />
-      {points.some((p) => p.isFaint) && (
-        <p className="mt-1 text-caption text-ink-3">
-          A ring stands for fewer than {ENOUGH} {isSingle ? "times" : "tasks"}, too few to say much.
-        </p>
-      )}
     </figure>
   );
 }
@@ -256,7 +225,7 @@ function HowCounted({ measures }: { measures: Quality["measures"] }) {
   return (
     <Popover
       className="w-96 max-w-[90vw] text-small"
-      trigger={<TextButton className="mt-1">How this is counted</TextButton>}
+      trigger={<TextButton>How it counts</TextButton>}
     >
       <p className="text-pretty">{howCounted(label_schema, measures)}</p>
       <p className="mt-3 text-pretty">
@@ -267,9 +236,9 @@ function HowCounted({ measures }: { measures: Quality["measures"] }) {
         same, because then there is nothing to measure.
       </p>
       <p className="mt-3 text-pretty">
-        <strong className="font-semibold">Surely</strong> means with a certainty of 95%, if these
-        tasks are a fair sample of all. Each task weighs the same. Who was asked because the first
-        people disagreed does not count, as they see the hardest tasks only.
+        <strong className="font-semibold">In brackets</strong> is where the number surely lies, with
+        a certainty of 95%, if these tasks are a fair sample of all. Each task weighs the same. Who
+        was asked because the first people disagreed does not count.
       </p>
     </Popover>
   );
@@ -277,7 +246,7 @@ function HowCounted({ measures }: { measures: Quality["measures"] }) {
 
 /** What the drawing of a range says. */
 const BAND =
-  "The band shows where the number beyond chance surely lies: the thin line is guessing, and the right end is perfect.";
+  "The band shows where the number beyond chance surely lies. At the thin line people only guess.";
 
 function Classes({ classes }: { classes: ClassAgreement[] }) {
   const { one, openPanel } = useAddress();
@@ -354,11 +323,9 @@ function Classes({ classes }: { classes: ClassAgreement[] }) {
   ];
   return (
     <Section
-      title={classes.length > 1 ? "Classes and questions" : "In numbers"}
+      title={classes.length > 1 ? "Classes and questions" : "Details"}
       about={
-        classes.length > 1
-          ? `Those that people agree least about may need a better definition. ${BAND}`
-          : BAND
+        classes.length > 1 ? `Where people agree least, a better definition helps. ${BAND}` : BAND
       }
     >
       <SortBy
@@ -398,10 +365,7 @@ function Rubrics({
   const { openPanel } = useAddress();
   const criteria = new Map(classes.map((c) => [c.class_id, c]));
   return (
-    <Section
-      title="Rubrics"
-      about="How close the weighted scores of two people are, and the criteria behind them."
-    >
+    <Section title="Rubrics" about="How close the weighted scores of two people are.">
       <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2">
         {rubrics.map((r) => (
           <div key={r.group}>
@@ -442,10 +406,10 @@ function Hardest({ examples }: { examples: Schemas["ExampleOut"][] }) {
   if (!examples.length) return null;
   return (
     <Section
-      title="Tasks people agree least about"
+      title="Least agreement"
       actions={
         <ButtonLink size="sm" variant="ghost" to={tasksAt(id, { agreement: "0.99" })}>
-          All of them
+          Show all
         </ButtonLink>
       }
     >
@@ -495,28 +459,28 @@ function MixupSheet({ of: m, uses }: { of: Mixup | undefined; uses: Use[] }) {
       {m && (
         <>
           {m.question && <p className="mb-2 text-ink-2 text-small">{m.question}</p>}
-          <p className="text-pretty text-heading">
-            Two people differed about this{" "}
-            <strong className="num font-[620]">{plural(m.count, "time")}</strong>, in{" "}
-            {plural(m.tasks, "task")}.
+          <p className="text-heading">
+            <strong className="num font-[620]">{plural(m.count, "time")}</strong> in{" "}
+            {plural(m.tasks, "task")}
           </p>
-          <ul className="mt-2 space-y-0.5 text-body text-ink-2">
+          <ul className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-0.5 text-body text-ink-2">
             {parts.map((u) => (
               <li key={u.id}>
-                When one says <Said name={u.name} color={u.color} />, another does too in{" "}
-                <span className="num text-ink">{percent(sharedOf(u))}</span>.
+                <Said name={u.name} color={u.color} />{" "}
+                <span className="num text-ink">{percent(sharedOf(u))}</span> shared
               </li>
             ))}
+            {parts.length > 0 && <Info>How often another person says it too.</Info>}
           </ul>
           <div className="mt-4 flex flex-wrap gap-2.5">
             {open && (
               <ButtonLink variant="need" size="sm" to={tasksAt(id, { doubt: open.id })}>
-                Settle the {plural(open.open, "open task")}
+                Settle {plural(open.open, "task")}
               </ButtonLink>
             )}
             {manage && (
               <ButtonLink size="sm" to={`/schemas/${ontology.ontology_id}`}>
-                Improve the definition
+                Open schema
               </ButtonLink>
             )}
           </div>
@@ -548,11 +512,11 @@ function AnswerSheet({ of }: { of: Schemas["Differences"] }) {
             <p className="mb-2 text-ink-2 text-small">{titlesOf(schema).get(u.question_id)}</p>
           )}
           <p className="text-pretty text-heading">
-            When one says <Said name={u.name} color={u.color} />, another does too in{" "}
-            <strong className="num font-[620]">{percent(sharedOf(u))}</strong>.
+            <strong className="num font-[620]">{percent(sharedOf(u))}</strong> shared{" "}
+            <Info>How often another person says it too.</Info>
           </p>
           <p className="mt-1 text-body text-ink-2">
-            Given {plural(timesOf(u), "time")}, {count(u.both)} by both.
+            Given {plural(timesOf(u), "time")}, {count(u.both)} by both
           </p>
           {mixups.length > 0 ? (
             <Part title="Mixed up with">
@@ -568,7 +532,7 @@ function AnswerSheet({ of }: { of: Schemas["Differences"] }) {
               </ul>
             </Part>
           ) : (
-            <p className="mt-4 text-body">It was never mixed up with anything.</p>
+            <p className="mt-4 text-body">Never mixed up</p>
           )}
           {u.looks.length > 0 && (
             <Part title={`Both say ${u.name}`}>
@@ -585,7 +549,7 @@ function AnswerSheet({ of }: { of: Schemas["Differences"] }) {
             </Part>
           )}
           <ButtonLink size="sm" className="mt-7" to={tasksAt(id, { class: u.question_id ?? u.id })}>
-            {u.question_id ? "Tasks with an answer to this question" : `Tasks with ${u.name}`}
+            Show tasks
           </ButtonLink>
         </>
       )}
@@ -611,8 +575,8 @@ function Details({ of: { classes, pairs, measures } }: { of: Quality }) {
       {pair && names ? (
         <>
           <p className="mb-1 text-heading">
-            They agree <strong className="num font-[620]">{percent(pair.agreement)}</strong> on the{" "}
-            {plural(pair.item_count, "task")} both labeled.
+            <strong className="num font-[620]">{percent(pair.agreement)}</strong> agreement on{" "}
+            {plural(pair.item_count, "task")}
           </p>
           <p className="text-body text-ink-2">
             <BeyondSaid of={{ ...pair, value: pair.kappa }} />
@@ -624,8 +588,8 @@ function Details({ of: { classes, pairs, measures } }: { of: Quality }) {
         chosen && (
           <>
             <p className="mb-1 text-heading">
-              People agree <strong className="num font-[620]">{percent(chosen.agreement)}</strong>{" "}
-              about this on {plural(chosen.item_count, "task")}.
+              <strong className="num font-[620]">{percent(chosen.agreement)}</strong> agreement on{" "}
+              {plural(chosen.item_count, "task")}
             </p>
             <AboutClass of={chosen} measures={measures} />
             <DifferenceList of={{ class_id: chosen.class_id }} sides={TWO_PEOPLE} />

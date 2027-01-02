@@ -2,7 +2,7 @@ import type { Schemas } from "@/api/client";
 import { count, date, duration, percent, plural } from "@/lib/format";
 import { dayHere, usePeriod } from "@/lib/period";
 import { useProject } from "@/shell/project";
-import { DailyColumns, DownloadLink, LoadError, PeriodPicker, Section, StateBar } from "@/ui";
+import { DailyColumns, DownloadLink, Info, LoadError, PeriodPicker, Section, StateBar } from "@/ui";
 import { tasksAt } from "../parts";
 import { paceInWords } from "../workflow";
 import { DoneOverTime } from "./DoneOverTime";
@@ -59,14 +59,14 @@ export default function Progress() {
           <div className="grid gap-x-12 gap-y-10 lg:grid-cols-3">
             <DailyColumns
               title="Finished"
-              note={`${plural(sum(data, "completed"), "task")} got final labels`}
+              note={plural(sum(data, "completed"), "task")}
               days={days}
               height={170}
               series={[{ name: "Finished", values: data.days.map((d) => d.completed) }]}
             />
             <DailyColumns
               title="Labeled and reviewed"
-              note={`${count(sum(data, "submitted"))} labeled, ${count(reviewed.reduce((a, b) => a + b, 0))} reviewed. Each person counts`}
+              note={`${count(sum(data, "submitted"))} labeled, ${count(reviewed.reduce((a, b) => a + b, 0))} reviewed`}
               days={days}
               height={170}
               series={[
@@ -76,7 +76,7 @@ export default function Progress() {
             />
             <DailyColumns
               title={time.unit}
-              note={`${duration(sum(data, "active_ms"))} of active work, without breaks`}
+              note={`${duration(sum(data, "active_ms"))} without breaks`}
               days={days}
               height={170}
               series={[{ name: time.unit, values: time.values }]}
@@ -99,22 +99,20 @@ function Summary({ data }: { data: Stats }) {
   const link = (state: string, text: string) => (
     <NamedLink to={tasksAt(id, { state })}>{text}</NamedLink>
   );
-  if (!total) return <p>done, because there is no task yet.</p>;
+  if (!total) return <p>No tasks yet</p>;
   return (
     <>
       <p>
-        done: {link("done", `${count(done)} of ${plural(total, "task")}`)}
-        {review > 0 && (
-          <>, {link("review", plural(review, "waits for review", "wait for review"))}</>
-        )}
-        {todo > 0 && <>, {link("todo", plural(todo, "is to label", "are to label"))}</>}
-        {skipped > 0 && <>, {link("skipped", plural(skipped, "was skipped", "were skipped"))}</>}.
+        done, {link("done", `${count(done)} of ${plural(total, "task")}`)}
+        {review > 0 && <>, {link("review", `${count(review)} in review`)}</>}
+        {todo > 0 && <>, {link("todo", `${count(todo)} to label`)}</>}
+        {skipped > 0 && <>, {link("skipped", `${count(skipped)} skipped`)}</>}
       </p>
       <StateBar progress={{ total, done, review, skipped }} className="mt-4 max-w-md" />
       {f.done_on && (
         <p className="mt-4 text-body text-ink-2">
-          {paceInWords(f.per_day)}. If that goes on, the rest is done around{" "}
-          {date(`${f.done_on}T12:00:00`)}.
+          {paceInWords(f.per_day)}, done around {date(`${f.done_on}T12:00:00`)}{" "}
+          <Info>If it goes on as on the last days with work.</Info>
         </p>
       )}
     </>

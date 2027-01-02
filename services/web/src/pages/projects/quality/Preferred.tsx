@@ -11,6 +11,7 @@ import {
   type Column,
   DataTable,
   Empty,
+  Info,
   LoadError,
   Section,
   Select,
@@ -50,7 +51,7 @@ const alikeWith = ([best, ...others]: Model[]): Model[] =>
   others.filter((m) => m.compared_in === best!.compared_in && m.strength.high > best!.strength.low);
 
 const between = ({ low, high }: Pick<Strength, "low" | "high">) =>
-  `between ${percent(low)} and ${percent(high)}`;
+  `${percent(low)} to ${percent(high)}`;
 
 /** The result in a few words and one picture, for the overview. */
 export function PreferredInBrief() {
@@ -75,17 +76,17 @@ export function PreferredInBrief() {
       </h2>
       <p className="mt-1.5 mb-6 text-body text-ink-2">
         {isPair
-          ? `${best.model} was better in ${count(best.preferred)} of ${plural(best.compared, "comparison")}, ${giveOrTake(best)}.`
-          : `${best.model} would be preferred to an average one of the others ${percent(best.strength.share)} of the time, ${between(best.strength)}.`}
+          ? `${count(best.preferred)} of ${plural(best.compared, "comparison")} ${giveOrTake(best)}`
+          : `${percent(best.strength.share)} against an average one (${between(best.strength)})`}
         {compared.length > 1 && (
           <>
             {" "}
-            This is about “{asked.title}”.{" "}
+            · {asked.title} ·{" "}
             <Link
               to={`/projects/${id}/quality/preferred`}
               className="text-accent-ink hover:underline"
             >
-              See the other {count(compared.length - 1)}
+              {count(compared.length - 1)} more
             </Link>
           </>
         )}
@@ -108,9 +109,7 @@ export default function Preferred() {
   const { data, error, refetch } = usePreferred();
   if (!useMaySee())
     return (
-      <Empty title="You judge the answers here">
-        So you cannot see which model wrote them. A manager of the project can.
-      </Empty>
+      <Empty title="You judge the answers here">Only managers see which model wrote them.</Empty>
     );
   if (error && !data) return <LoadError error={error} retry={refetch} />;
   if (!data) return <Rows />;
@@ -148,27 +147,16 @@ function Nothing({ by }: { by: Asked["by_models"] }) {
   const { id, workflow } = useProject();
   const { talk } = workflow;
   if (talk?.answers === 1)
-    return (
-      <Empty title="One model answers here, so there is nothing to compare">
-        How people rated it is on the overview. A project in which two models answer shows which of
-        them people prefer.
-      </Empty>
-    );
-  if (by.length)
-    return (
-      <Empty title="No person has compared these models yet">
-        {answeredByModels(by)} A model that judges has preferences of its own, so this page counts
-        only what people said.
-      </Empty>
-    );
+    return <Empty title="Nothing to compare">Only one model answers here.</Empty>;
+  if (by.length) return <Empty title="Nobody has compared them yet">{answeredByModels(by)}</Empty>;
   return (
     <Empty
-      title="No comparison is finished yet"
-      action={talk && <ButtonLink to={`/projects/${id}/label`}>Talk with the models</ButtonLink>}
+      title="Nothing compared yet"
+      action={talk && <ButtonLink to={`/projects/${id}/label`}>Talk</ButtonLink>}
     >
       {talk
-        ? "When a conversation is done, this page shows which model people prefer and how sure that is."
-        : "This page counts finished comparisons of responses that name their model. Put the name of the model into the field “model” of every response."}
+        ? "The first finished conversation shows here."
+        : "Put the name of the model into the field “model” of every response."}
     </Empty>
   );
 }
@@ -177,7 +165,7 @@ function Nothing({ by }: { by: Asked["by_models"] }) {
 const giveOrTake = (m: Pick<Model, "preferred" | "compared" | "low" | "high">) => {
   const share = m.preferred / m.compared;
   const points = Math.max(1, Math.round(Math.max(m.high - share, share - m.low) * 100));
-  return `give or take ${plural(points, "percentage point")}`;
+  return `± ${points}%`;
 };
 
 /** "900 comparisons that Judge answered are not counted here." */
@@ -190,35 +178,30 @@ function Whose({ asked }: { asked: Asked }) {
   return (
     <>
       {plural(compared, "comparison")}
-      {people > 0 && ` by ${plural(people, "person", "people")}`}.
-      {brought > 0 && ` ${brought === compared ? "All" : count(brought)} came in a file.`}
-      {by.length > 0 && ` ${answeredByModels(by, " more")}`}
+      {people > 0 && ` by ${plural(people, "person", "people")}`}
+      {brought > 0 && `, ${brought === compared ? "all" : count(brought)} from a file`}
+      {by.length > 0 && (
+        <>
+          {" "}
+          <Info>{answeredByModels(by, " more")}</Info>
+        </>
+      )}
     </>
   );
 }
 
 /** What people judged and is in no number here, because it is not final. */
 function NotYet({ of }: { of: Schemas["PreferredModels"] }) {
-  const { id, workflow } = useProject();
+  const { id } = useProject();
   const { in_review: review, to_judge: more } = of;
   if (!review && !more) return null;
   const at = `/projects/${id}/tasks`;
-  const judged = workflow.talk ? "judged conversation" : "judged comparison";
   return (
     <p className="mt-2 text-body text-ink-2">
       Not counted yet:{" "}
-      {review > 0 && (
-        <NamedLink to={`${at}?state=review`}>
-          {plural(review, judged)} that {review === 1 ? "waits" : "wait"} for a review
-        </NamedLink>
-      )}
-      {review > 0 && more > 0 && ", and "}
-      {more > 0 && (
-        <NamedLink to={`${at}?state=todo`}>
-          {plural(more, judged)} that {more === 1 ? "waits" : "wait"} for more people
-        </NamedLink>
-      )}
-      .
+      {review > 0 && <NamedLink to={`${at}?state=review`}>{count(review)} in review</NamedLink>}
+      {review > 0 && more > 0 && ", "}
+      {more > 0 && <NamedLink to={`${at}?state=todo`}>{count(more)} for more people</NamedLink>}
     </p>
   );
 }
@@ -250,25 +233,26 @@ function Head({
     >
       {isPair ? (
         <p>
-          <strong className="font-[620]">{best.model}</strong> is preferred in{" "}
-          {count(best.preferred)} of {plural(best.compared, "comparison")} with {other.model},{" "}
-          {giveOrTake(best)}.
+          prefer <strong className="font-[620]">{best.model}</strong> to {other.model}, in{" "}
+          {count(best.preferred)} of {count(best.compared)}
         </p>
       ) : (
         <p>
-          <strong className="font-[620]">{best.model}</strong> comes first
-          {areApart && " in the group of models with the most comparisons"}. It would be preferred
-          to an average one of the models it was compared with {percent(best.strength.share)} of the
-          time, {between(best.strength)}.
+          prefer <strong className="font-[620]">{best.model}</strong>{" "}
+          <span className="num">({between(best.strength)})</span>{" "}
+          <Info>
+            To an average one of the models it was compared with.
+            {areApart && " This is the group of models with the most comparisons."}
+          </Info>
         </p>
       )}
       <p className="mt-2 text-body text-ink-2">
+        {isPair && `${giveOrTake(best)}, `}
         {alike.length
-          ? `It cannot be told apart from ${namesOf(alike)} yet: the difference could still be chance.`
-          : "That is more than chance."}
-        {isPair &&
-          best.equal > 0 &&
-          ` ${best.equal === 1 ? "Once" : `${count(best.equal)} times`} both were equally good.`}{" "}
+          ? `too close to ${isPair ? "call" : `${namesOf(alike)} to call`}`
+          : "more than chance"}
+      </p>
+      <p className="mt-1 text-body text-ink-2">
         <Whose asked={asked} />
       </p>
       <Longer asked={asked} />
@@ -286,11 +270,18 @@ function Longer({ asked: { longer, models } }: { asked: Asked }) {
   const [best] = models as [Model];
   const alike = models.length === 2 ? best.at_equal_length : null;
   return (
-    <p className="mt-2 text-body text-ink-2">
-      The longer answer was preferred {percent(longer.preferred / longer.compared)} of the time,{" "}
-      {between(longer)}.
-      {alike &&
-        ` Among answers of equal length, ${best.model} would be preferred ${percent(alike.share)} of the time, ${between(alike)}, instead of ${percent(best.strength.share)}. Here equally good counts as half.`}
+    <p className="mt-1 text-body text-ink-2">
+      Longer answer preferred: {percent(longer.preferred / longer.compared)} ({between(longer)})
+      {alike && (
+        <>
+          <br />
+          At equal length: {percent(alike.share)} ({between(alike)}){" "}
+          <Info>
+            How often {best.model} would be preferred if both answers were equally long, instead of{" "}
+            {percent(best.strength.share)}. Equally good counts as half.
+          </Info>
+        </>
+      )}
     </p>
   );
 }
@@ -307,8 +298,13 @@ function Order({ models }: { models: Model[] }) {
   return (
     <figure>
       <figcaption className="mb-3 flex items-end gap-3 text-body">
-        <span className="min-w-0 flex-1 text-balance font-[600]">
-          How often each would be preferred to an average one of the others
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 font-[600]">
+          Strength
+          <Info>
+            How often each would be preferred to an average one of the others, from all comparisons
+            together. The line shows where the true share lies, with a certainty of 95%.
+            {hasLength && " “Equally long” is how it would be if all answers had the same length."}
+          </Info>
         </span>
         {hasLength && (
           <>
@@ -320,8 +316,7 @@ function Order({ models }: { models: Model[] }) {
       {sets.length > 1 && (
         <p className="mb-4 text-pretty text-body text-ink-2">
           {namesIn(sets[0]!)} {sets[0]!.length === 1 ? "was" : "were"} never compared with{" "}
-          {sets.slice(1).map(namesIn).join(" or with ")}, not even through others. So each group has
-          an order of its own.
+          {sets.slice(1).map(namesIn).join(" or with ")}, so each group has an order of its own.
         </p>
       )}
       <div className="space-y-7">
@@ -346,21 +341,13 @@ function Order({ models }: { models: Model[] }) {
           </ol>
         ))}
       </div>
-      <p className="mt-3 text-pretty text-caption text-ink-3">
-        From all comparisons together, so it does not matter whom a model met. An average model is
-        at 50%, and equally good counts as half. The line shows where the true share lies, with a
-        certainty of 95%.
-        {hasLength && " “Equally long” is how it would be if all answers had the same length."}
-      </p>
     </figure>
   );
 }
 
 function Range({ of: { share, low, high }, compared }: { of: Strength; compared: number }) {
   return (
-    <Tooltip
-      content={`${between({ low, high }).replace("b", "B")}, with a certainty of 95%. From ${plural(compared, "comparison")}`}
-    >
+    <Tooltip content={`${between({ low, high })}, from ${plural(compared, "comparison")}`}>
       <div className="relative h-4 rounded-[4px] bg-sunken">
         <div
           className="absolute inset-y-0 left-0 rounded-[4px] bg-accent"
@@ -384,7 +371,7 @@ function EachOther({ asked }: { asked: Asked }) {
       .map((over) => ({ model: m.model, over })),
   );
   return (
-    <Section title="Each one against each other">
+    <Section title="In pairs">
       <ul className="grid gap-x-14 gap-y-8 lg:grid-cols-2">
         {pairs.map(({ model, over }) => (
           <li key={`${model}|${over.model}`}>
@@ -434,7 +421,7 @@ function InGroups({ asked, splits }: { asked: Asked; splits: Schemas["SplitChoic
   ];
   return (
     <Section
-      title="Where each one is preferred"
+      title="By group"
       about="How often each would be preferred to an average one of the others. Bold is better by more than chance."
       actions={
         splits.length > 1 && (
@@ -455,11 +442,11 @@ function InGroups({ asked, splits }: { asked: Asked; splits: Schemas["SplitChoic
         <NotCounted of={data} />
       ) : (
         <DataTable
-          label="Where each one is preferred"
+          label="By group"
           rows={groups}
           rowKey={(g) => g.name}
           columns={columns}
-          empty={<Empty title="No comparison is in one of these groups" />}
+          empty={<Empty title="No comparison here" />}
         />
       )}
     </Section>
@@ -470,9 +457,7 @@ function Won({ of }: { of: Group["models"][number] | undefined }) {
   if (!of?.compared) return <span className="text-ink-3">–</span>;
   const { share, low, high } = of.strength;
   return (
-    <Tooltip
-      content={`${between({ low, high }).replace("b", "B")}, from ${plural(of.compared, "comparison")}`}
-    >
+    <Tooltip content={`${between({ low, high })}, from ${plural(of.compared, "comparison")}`}>
       <span className={cn("num", low > 0.5 ? "font-[700]" : "text-ink-2")}>{percent(share)}</span>
     </Tooltip>
   );

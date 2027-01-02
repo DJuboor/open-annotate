@@ -37,7 +37,7 @@ export function DoneOverTime({
   const ticks = niceTicks(total, 4, true).filter((t) => t <= total);
   return (
     <Chart
-      title="Done at the end of each day"
+      title="Done"
       table={{
         head: ["Day", "Done"],
         body: days.map((d, i) => [date(`${d}T12:00:00`), done[i]!]),

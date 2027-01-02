@@ -13,6 +13,7 @@ import {
   DailyColumns,
   DataTable,
   Empty,
+  Info,
   LoadError,
   PeriodPicker,
   Person,
@@ -89,6 +90,8 @@ function columnsFor(by: Measure | null, together: Together): Column<PersonStats>
   const share = (id: Measure): Column<PersonStats> => ({
     id,
     header: MEASURES[id].name,
+    about:
+      id === "agreement" && "With everybody who labeled the same tasks, over the whole project.",
     width: id === "accepted" ? "minmax(7.5rem,0.7fr)" : "minmax(5.5rem,0.7fr)",
     align: "right",
     sortable: true,
@@ -106,6 +109,7 @@ function columnsFor(by: Measure | null, together: Together): Column<PersonStats>
     {
       id: "labeled",
       header: "Labeled",
+      about: "Work that was sent back and done again counts again.",
       width: "minmax(4.5rem,0.6fr)",
       align: "right",
       sortable: true,
@@ -122,6 +126,7 @@ function columnsFor(by: Measure | null, together: Together): Column<PersonStats>
     {
       id: "time",
       header: "Usual time",
+      about: "The median of the last 200 tasks.",
       width: "minmax(5.5rem,0.7fr)",
       align: "right",
       sortable: true,
@@ -141,7 +146,8 @@ function columnsFor(by: Measure | null, together: Together): Column<PersonStats>
       ? [
           {
             id: "together",
-            header: "As all say",
+            header: "Combined",
+            about: "How often their answer is the one that everybody together gives.",
             width: "minmax(5.5rem,0.7fr)",
             align: "right",
             sortable: true,
@@ -158,7 +164,7 @@ function columnsFor(by: Measure | null, together: Together): Column<PersonStats>
       : []),
     {
       id: "activity",
-      header: "Tasks each day",
+      header: "Each day",
       width: "10.5rem",
       phone: "hidden",
       cell: (p) => (
@@ -232,18 +238,15 @@ export default function People() {
             title="Nobody has worked here yet"
             action={
               (workflow.labels_per_item ?? 1) > 1 && (
-                <ButtonLink to={`/projects/${id}/quality`}>
-                  See how much the labels agree
-                </ButtonLink>
+                <ButtonLink to={`/projects/${id}/quality`}>Show agreement</ButtonLink>
               )
             }
           >
-            The labels were imported, or given to many tasks at once. This page is about work that
-            people do task by task.
+            The labels were imported, or given to many tasks at once.
           </Empty>
         ) : (
           <Empty title="Nobody worked in this period" action={picker}>
-            {periodInWords(period)}. Choose other days, or come back when somebody has labeled.
+            {periodInWords(period)}
           </Empty>
         )}
         <TooAlike />
@@ -273,7 +276,7 @@ export default function People() {
             <SpeedAndResult people={people} by={by} chosen={one("person")} onOpen={open} />
           ) : (
             <DailyColumns
-              title="Labeled each day"
+              title="Labeled"
               days={days}
               series={[{ name: "Labeled", values: data.days.map((d) => d.submitted) }]}
             />
@@ -319,14 +322,6 @@ export default function People() {
             }
           />
         </div>
-        <p className="mt-4 max-w-[80ch] text-caption text-ink-3">
-          Work that was sent back and done again counts again. Usual time is the median of the last
-          200 tasks. Agreement is with everybody who labeled the same tasks, over the whole project;
-          {together.size > 0 &&
-            " as all say is how often their answer is the one that everybody together gives, over the whole project;"}{" "}
-          the other numbers are about these days. Gray numbers come from fewer than {ENOUGH} tasks
-          and say little.
-        </p>
       </Section>
       <PersonSheet
         person={people.find((p) => p.user.id === one("person"))}
@@ -349,8 +344,8 @@ function TooAlike() {
   if (!found.length) return null;
   return (
     <Section
-      title="Far more alike than others"
-      about="They may copy from each other, or be one person with two names. If so, have somebody else label their tasks."
+      title="Very alike"
+      about="They may copy from each other, or be one person with two names."
       note={`Others agree ${percent(found[0]!.usual)}`}
     >
       <ul className="divide-y divide-line">
@@ -364,7 +359,7 @@ function TooAlike() {
               <Person user={p.b} />
             </span>
             <span className="num max-sm:flex-1">
-              agree <strong className="font-[620]">{percent(p.agreement)}</strong> on{" "}
+              <strong className="font-[620]">{percent(p.agreement)}</strong> on{" "}
               {plural(p.item_count, "task")}
             </span>
             <ButtonLink size="sm" to={`/projects/${id}/quality?a=${p.a.id}&b=${p.b.id}`}>
@@ -401,11 +396,14 @@ function Head({
   const low = quantile(results, 0.25);
   const high = quantile(results, 0.75);
   const did = [
-    labeled && `labeled ${plural(labeled, "task")}`,
-    reviewed && `reviewed ${count(reviewed)}`,
+    time !== null && `${duration(time)} per task`,
+    plural(people.length, "person", "people"),
+    labeled && by && `${count(labeled)} labeled`,
+    reviewed && labeled && `${count(reviewed)} reviewed`,
+    duration(sum("active_ms")),
   ]
     .filter(Boolean)
-    .join(" and ");
+    .join(" · ");
   return (
     <Answer
       value={by ? percent(median(results)) : count(labeled || reviewed)}
@@ -414,25 +412,28 @@ function Head({
     >
       {by ? (
         <p>
-          {MEASURES[by].usually}
-          {results.length >= 5 &&
-            ` The middle half of the team is between ${percent(low)} and ${percent(high)}.`}
-          {time !== null && ` A task usually takes ${duration(time)}.`}
+          {MEASURES[by].usually}{" "}
+          <Info>
+            The usual result.
+            {results.length >= 5 &&
+              ` The middle half of the team is between ${percent(low)} and ${percent(high)}.`}
+          </Info>
         </p>
       ) : (
         <p>
-          {labeled ? "tasks labeled" : "tasks reviewed"}. How good the work is shows after {ENOUGH}{" "}
-          gold tasks, reviews, or tasks that others labeled too.
+          {labeled ? "tasks labeled" : "tasks reviewed"}{" "}
+          <Info>
+            How good the work is shows after {ENOUGH} gold tasks, reviews, or tasks that others
+            labeled too.
+          </Info>
         </p>
       )}
-      <p className="mt-2 text-body text-ink-2">
-        {plural(people.length, "person", "people")} {did} in {duration(sum("active_ms"))}.
-      </p>
+      <p className="num mt-2 text-body text-ink-2">{did}</p>
       {noticed.map(({ person: p, others }) => (
         <p key={p.user.id} className="mt-2 text-body text-ink-2">
-          <Named onClick={() => onOpen(p.user.id)}>{p.user.name}</Named> is faster than most (
-          {duration(p.median_task_ms!)} for a task, others {duration(others)}) and less often right
-          ({percent(p.gold_score)} on gold tasks).
+          <Named onClick={() => onOpen(p.user.id)}>{p.user.name}</Named>: fast and often wrong,{" "}
+          {duration(p.median_task_ms!)} per task (others {duration(others)}) and{" "}
+          {percent(p.gold_score)} on gold tasks
         </p>
       ))}
     </Answer>

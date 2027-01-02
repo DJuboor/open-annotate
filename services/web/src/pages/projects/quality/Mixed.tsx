@@ -286,7 +286,7 @@ export function MixedUp({
           )}
           {others.length > shown.length && (
             <TextButton className="mt-6 text-small" onClick={() => set({ all: "mix" })}>
-              Show {count(others.length - shown.length)} more that happened less often
+              Show {count(others.length - shown.length)} more
             </TextButton>
           )}
         </>
@@ -409,9 +409,7 @@ function OneMatrix({
             : null;
         }}
         describe={say}
-        hint={`How often each two are said for the same thing. Pink is where ${
-          isSymmetric ? "people differ" : "the two differ"
-        }.`}
+        hint="Pink: they differ"
         onOpen={(i, j) => {
           const m = cells.get(`${axis[i]!.id}|${axis[j]!.id}`);
           const u = useOf.get(axis[i]!.id);
@@ -422,13 +420,13 @@ function OneMatrix({
       {never.length > 0 && (
         <p className="mt-1 max-w-[66ch] text-ink-3 text-small">
           {all
-            ? "All of them are in the matrix. "
+            ? ""
             : `Never mixed up: ${never
                 .slice(0, 6)
                 .map((u) => u.name)
                 .join(", ")}${never.length > 6 ? ` and ${never.length - 6} more` : ""}. `}
           <TextButton onClick={() => setAll(!all)}>
-            {all ? "Show only what is mixed up" : "Show them too"}
+            {all ? "Show mixed up only" : "Show all"}
           </TextButton>
         </p>
       )}

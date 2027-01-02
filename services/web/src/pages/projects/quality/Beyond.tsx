@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { count, percent, plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
-import { Interval, Section } from "@/ui";
+import { Info, Interval, Section } from "@/ui";
 import { isFor, MEASURES } from "./measures";
 import {
   beyondChance,
@@ -13,6 +13,7 @@ import {
   ENOUGH,
   howComputed,
   isRough,
+  rareIn,
   rareSays,
 } from "./words";
 
@@ -29,87 +30,90 @@ interface Shown {
 /** Who labels a task, for what more of them would take. */
 const PEOPLE = ["", "one person", "two people", "three people", "four people", "five people"];
 
-/** What stands under the large number: what of it is luck, and how sure it is. */
+/** What stands under the large number: what of it is luck, and where it is another one. */
 export function BeyondChance({ data }: { data: Quality }) {
   const { workflow } = useProject();
   const { beyond_chance: all, suggestions } = data;
   if (!all?.coefficient) return null;
-  const each = workflow.labels_per_item ?? 2;
+  const each = Math.max(workflow.labels_per_item ?? 2, 2);
   const used = data.classes.filter((c) => c.agreement !== null);
-  const only = used.length === 1 ? used[0]! : undefined;
+  const rare = used.length === 1 ? used[0]!.rare : null;
   const isPart = all.agreement != null && percent(all.agreement) !== percent(data.agreement);
+  const more =
+    isRough(all) &&
+    all.more_items != null &&
+    `About ${plural(all.more_items, "more task", "more tasks")} by ${
+      PEOPLE[each] ?? `${each} people`
+    } would make it sure.`;
   return (
-    <div className="mt-4 space-y-2.5 text-body text-ink-2">
+    <ul className="mt-3 space-y-1 text-body text-ink-2">
+      <li>
+        <Said of={all} />{" "}
+        <Info>
+          How much of it is more than luck, and in brackets where that surely lies. {byChance(all)}{" "}
+          {more}
+        </Info>
+      </li>
       {isPart && (
-        <p>
-          On the {plural(all.item_count, "task")} where somebody marked something, it is{" "}
-          <span className="num text-ink">{percent(all.agreement)}</span>.
-        </p>
+        <li>
+          <Share of={all.agreement} /> on {plural(all.item_count, "task")} with labels
+        </li>
       )}
-      <p>
-        <Said of={all} /> {byChance(all)}{" "}
-        {isRough(all) &&
-          all.more_items != null &&
-          `About ${plural(all.more_items, "more task", "more tasks")} labeled by ${
-            PEOPLE[Math.max(each, 2)] ?? `${each} people`
-          } would settle it to within 0.10.`}
-      </p>
-      {only?.rare && <p>{rareSays(only)}</p>}
-      {suggestions && (
-        <p>
-          {suggestions.agreement === null ? (
-            "On all of these tasks somebody started from suggestions of a model, so nobody can say how much people agree by themselves."
-          ) : (
-            <>
-              On {count(data.suggested_items)} of these tasks somebody started from suggestions of a
-              model. On the{" "}
-              {suggestions.item_count === 1
-                ? "other one"
-                : `other ${count(suggestions.item_count)}`}
-              , people agree <span className="num text-ink">{percent(suggestions.agreement)}</span>.
+      {rare && (
+        <li>
+          <Share of={rare.agreement} /> on {plural(rare.item_count, "task")} with {rareIn(rare)}{" "}
+          <Info>How often a second person says so too, when one does.</Info>
+        </li>
+      )}
+      {suggestions &&
+        (suggestions.agreement === null ? (
+          <li>
+            All from suggestions{" "}
+            <Info>
+              Somebody started each of these tasks from what a model suggested, so nobody can say
+              how much people agree by themselves.
+            </Info>
+          </li>
+        ) : (
+          <li>
+            <Share of={suggestions.agreement} /> on {plural(suggestions.item_count, "task")} without
+            suggestions{" "}
+            <Info>
+              On the other {count(data.suggested_items)} somebody started from what a model
+              suggested, and people tend to agree with what is there.
               {suggestions.beyond_chance.value != null && (
                 <>
                   {" "}
-                  That is <Said of={suggestions.beyond_chance} />
+                  Without: <Said of={suggestions.beyond_chance} />.
                 </>
               )}
-            </>
-          )}
-        </p>
-      )}
-    </div>
+            </Info>
+          </li>
+        ))}
+    </ul>
   );
 }
 
-/** A number beyond chance with its range, as a sentence. */
+const Share = ({ of }: { of: number | null | undefined }) => (
+  <strong className="num font-[620] text-ink">{percent(of)}</strong>
+);
+
+/** A number beyond chance with its range. */
 function Said({ of }: { of: Shown }) {
-  if (of.value == null && of.item_count === 1)
-    return "One task is too few to tell agreement from luck.";
   if (of.value == null)
-    return "Everybody always said the same, so nobody can say what of it is luck.";
-  const number = <strong className="num font-[620] text-ink">{beyondChance(of.value)}</strong>;
-  if (of.low == null || of.high == null)
-    return <>{number} beyond chance, from so few tasks that it says little.</>;
-  const range = (
-    <span className="num">
-      {beyondChance(of.low)} and {beyondChance(of.high)}
-    </span>
-  );
-  if (of.item_count != null && of.item_count < ENOUGH)
-    return (
-      <>
-        {number} beyond chance, perhaps between {range}: {of.item_count} tasks are too few to say.
-      </>
-    );
-  if (isRough(of))
-    return (
-      <>
-        {number} beyond chance, but it may lie anywhere between {range}: too few tasks to say.
-      </>
-    );
+    return of.item_count === 1 ? "Only one task" : "Everybody always said the same";
+  const isFew =
+    of.low == null || of.high == null || isRough(of) || (of.item_count ?? ENOUGH) < ENOUGH;
   return (
     <>
-      {number} beyond chance, surely between {range}.
+      <strong className="num font-[620] text-ink">{beyondChance(of.value)}</strong> beyond chance
+      {of.low != null && of.high != null && (
+        <span className="num">
+          {" "}
+          ({beyondChance(of.low)} to {beyondChance(of.high)})
+        </span>
+      )}
+      {isFew && ", too few tasks"}
     </>
   );
 }
@@ -141,14 +145,14 @@ export function AboutClass({ of: c, measures }: { of: Class; measures: Quality["
   const numbers: [string, Shown | null | undefined][] = [
     [c.gwet ? `Gwet's ${c.gwet.name}` : "", c.gwet],
     ["ICC(A,1)", c.icc],
-    ["Alpha of whether a task has one", c.presence],
+    ["Alpha of presence", c.presence],
   ];
   const known = numbers.filter(([, n]) => n);
   return (
     <div className="mb-5 space-y-2 text-body text-ink-2">
       {c.coefficient && (
         <p>
-          <Said of={{ ...c, value: c.alpha }} /> {byChance(c)}
+          <Said of={{ ...c, value: c.alpha }} /> <Info>{byChance(c)}</Info>
         </p>
       )}
       {c.rare && <p>{rareSays(c)}</p>}
@@ -157,7 +161,7 @@ export function AboutClass({ of: c, measures }: { of: Class; measures: Quality["
           {MEASURES[m.measure]!.says(m.value)}{" "}
           {m.low != null && m.high != null && (
             <span className="num text-ink-3">
-              Surely between {percent(m.low)} and {percent(m.high)}.
+              ({percent(m.low)} to {percent(m.high)})
             </span>
           )}
         </p>
@@ -209,8 +213,8 @@ export function Reported({ measures }: { measures: Quality["measures"] }) {
   if (!rows.length) return null;
   return (
     <Section
-      title="What papers report"
-      about="The usual measures for this kind of data. The band shows where each one surely lies."
+      title="Usual measures"
+      about="What papers report about this kind of data. The band shows where each one surely lies."
     >
       <ul className="divide-y divide-line border-y">
         {rows.map((m) => {
@@ -221,9 +225,8 @@ export function Reported({ measures }: { measures: Quality["measures"] }) {
               className="grid items-center gap-x-8 gap-y-1 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]"
             >
               <p className="min-w-0 text-body">
-                <span className="font-[560]">{about.title}</span>{" "}
+                <span className="font-[560]">{about.title}</span> <Info>{about.says(m.value)}</Info>{" "}
                 <span className="text-ink-3 text-small">{about.paper}</span>
-                <span className="block text-ink-2 text-small">{about.says(m.value)}</span>
               </p>
               <Ranged {...m} domain={[0, 1]} text={percent(m.value)} />
             </li>

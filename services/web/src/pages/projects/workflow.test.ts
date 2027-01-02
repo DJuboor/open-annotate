@@ -18,9 +18,9 @@ test("a plan says how much work it is", () => {
 
 test("a small project goes on slower than one a day", () => {
   expect([49.2, 1.5, 0.9, 0.3].map(paceInWords)).toEqual([
-    "About 49 are finished on a day with work",
-    "About 2 are finished on a day with work",
-    "About one is finished on a day with work",
-    "About one is finished in 3 days with work",
+    "About 49 a day",
+    "About 2 a day",
+    "About one a day",
+    "About one in 3 days",
   ]);
 });

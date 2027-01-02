@@ -53,10 +53,10 @@ export function SpeedAndResult({
   const showNames = !isPhone && points.length <= 12;
   return (
     <Chart
-      title="Time for a task, and how good the result is"
-      note={[
+      title="Speed and result"
+      about={[
         points.length >= 5 && "The shaded field holds the middle half of the team.",
-        !isDense && "A line shows how far a result may still move, after so few tasks.",
+        !isDense && "The lines show how far a result may still move.",
       ]
         .filter(Boolean)
         .join(" ")}

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { useAddress } from "@/lib/address";
-import { count, duration, firstName, percent, plural } from "@/lib/format";
+import { count, duration, percent, plural } from "@/lib/format";
 import type { Period } from "@/lib/period";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useProject } from "@/shell/project";
@@ -118,7 +118,6 @@ function Details({ p, days, period }: { p: PersonStats; days: string[]; period: 
     (["gold", "final", "people"] as const).find((x) => x === one("part")) ??
     (p.gold_count ? "gold" : p.decided_count ? "final" : "people");
   const { since, until } = period;
-  const first = firstName(p.user.name);
   const by = measuresFor([p]).best;
   const { sides, other, strengths } = COMPARED[part];
   return (
@@ -137,31 +136,29 @@ function Details({ p, days, period }: { p: PersonStats; days: string[]; period: 
         ]
           .filter(Boolean)
           .join(", ")}{" "}
-        in {duration(p.active_ms)}. {periodInWords(period)}.
+        in {duration(p.active_ms)} · {periodInWords(period)}
       </p>
       <dl className="num mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-body">
-        {p.median_task_ms != null && (
-          <Fact name="Usual time for a task">{duration(p.median_task_ms)}</Fact>
-        )}
+        {p.median_task_ms != null && <Fact name="Usual time">{duration(p.median_task_ms)}</Fact>}
         {labels && (
           <>
             {by !== "accepted" && (
-              <Fact name="Accepted as submitted">
+              <Fact name="Accepted at once">
                 <Share value={p.accepted_first_time} of={p.decided_count} />
               </Fact>
             )}
             {by !== "agreement" && (
-              <Fact name="Agreement with others">
+              <Fact name="Agreement">
                 <Share value={p.agreement} of={p.agreement_count} />
               </Fact>
             )}
             {by !== "gold" && (
-              <Fact name="Result on gold tasks">
+              <Fact name="Gold tasks">
                 <Share value={p.gold_score} of={p.gold_count} />
               </Fact>
             )}
             {together && (
-              <Fact name="Answers as everybody together says">
+              <Fact name="Combined">
                 <Share value={together.share} of={together.count} unit="answer" />
               </Fact>
             )}
@@ -172,9 +169,8 @@ function Details({ p, days, period }: { p: PersonStats; days: string[]; period: 
         <ul className="mt-3 space-y-1 text-pretty text-body text-ink-2">
           {together.mixups.map((m) => (
             <li key={`${m.title}${m.text}${m.said}`}>
-              Where everybody together says “{m.text}”, {first} said “{m.said}” {count(m.count)} of{" "}
-              {plural(m.of, "time")}
-              {several && ` in “${m.title}”`}.
+              “{m.said}” instead of “{m.text}”, {count(m.count)} of {plural(m.of, "time")}
+              {several && `, ${m.title}`}
             </li>
           ))}
         </ul>
@@ -184,7 +180,7 @@ function Details({ p, days, period }: { p: PersonStats; days: string[]; period: 
         className="mt-5"
         to={tasksAt(id, { assignee: p.user.id, done: `${since}..${until}` })}
       >
-        See their tasks
+        Show tasks
       </ButtonLink>
       <DailyColumns
         className="mt-8"
@@ -198,16 +194,16 @@ function Details({ p, days, period }: { p: PersonStats; days: string[]; period: 
       />
       {labels && (
         <>
-          <Part title={`${first} compared with`}>
+          <Part title="Compared with">
             <Segmented<Against>
               aria-label="Compare with"
               className="mb-4 flex max-w-md"
               value={part}
               onChange={(next) => set({ part: next, mix: null, all: null })}
               options={[
-                { value: "gold", label: "Known answers" },
+                { value: "gold", label: "Gold tasks" },
                 { value: "final", label: "Final labels" },
-                { value: "people", label: "Other people" },
+                { value: "people", label: "Others" },
               ]}
             />
             <DifferenceList
@@ -245,7 +241,7 @@ function Returns({ userId, since, until }: { userId: string; since: string; unti
   });
   if (!data?.length) return null;
   return (
-    <Part title="What reviewers sent back">
+    <Part title="Sent back">
       <ul className="-mx-2 divide-y divide-line text-small">
         {data.map((r) => (
           <li key={r.task_id + r.created_at} className="relative px-2 py-3 hover:bg-hover">

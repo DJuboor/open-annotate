@@ -12,6 +12,7 @@ import {
   ButtonLink,
   confirm,
   Empty,
+  Info,
   ItemName,
   LoadError,
   Person,
@@ -43,9 +44,9 @@ export const refreshGold = () =>
   );
 
 const ORDERS = [
-  { value: "score.up", label: "Lowest result first" },
-  { value: "score.down", label: "Highest result first" },
-  { value: "missed.down", label: "Missed most often first" },
+  { value: "score.up", label: "Lowest first" },
+  { value: "score.down", label: "Highest first" },
+  { value: "missed.down", label: "Most missed" },
   { value: "item.up", label: "By name" },
 ];
 
@@ -86,15 +87,14 @@ export default function Gold() {
     <>
       {data.length === 0 ? (
         <Empty title="No gold tasks yet" action={add}>
-          Gold tasks have a known answer. People get them between their other tasks without being
-          told, and the result shows how often somebody is right.
+          A gold task has a known answer, and shows how often people are right.
         </Empty>
       ) : (
         <>
           <Head tasks={data} add={add} />
           <Section
             title={plural(data.length, "gold task")}
-            about="They count in no progress. Missed means a result below 70%."
+            about="They do not count as progress. A result below 70% is a miss."
           >
             {data.length > 1 && (
               <div className="mb-5 flex gap-2.5">
@@ -109,7 +109,7 @@ export default function Gold() {
                 <Select
                   aria-label="Order"
                   size="sm"
-                  className="w-52 max-sm:w-44"
+                  className="w-40"
                   value={`${sort.column}.${sort.descending ? "down" : "up"}`}
                   onChange={(next) => set({ sort: next === ORDERS[0]!.value ? null : next })}
                   options={ORDERS}
@@ -168,7 +168,7 @@ function Head({ tasks, add }: { tasks: GoldTask[]; add: React.ReactNode }) {
       chart={
         people.length > 1 && (
           <figure>
-            <figcaption className="mb-2 font-[600] text-body">Result of each person</figcaption>
+            <figcaption className="mb-2 font-[600] text-body">By person</figcaption>
             <RankedBars
               label="Result of each person on gold tasks"
               className="-mx-2"
@@ -178,12 +178,7 @@ function Head({ tasks, add }: { tasks: GoldTask[]; add: React.ReactNode }) {
                 id: p.user.id,
                 name: <Person user={p.user} />,
                 value: p.mean,
-                note: (
-                  <span className="max-sm:hidden">
-                    {p.scores.length < ENOUGH && "only "}
-                    {plural(p.scores.length, "task")}
-                  </span>
-                ),
+                note: <span className="max-sm:hidden">{plural(p.scores.length, "task")}</span>,
                 to: `/projects/${id}/quality/people?person=${p.user.id}&part=gold&by=gold`,
               }))}
             />
@@ -194,12 +189,12 @@ function Head({ tasks, add }: { tasks: GoldTask[]; add: React.ReactNode }) {
       <p>
         {scores.length > 0 ? (
           <>
-            right on tasks with a known answer, in {plural(scores.length, "try", "tries")} by{" "}
+            right, in {plural(scores.length, "try", "tries")} by{" "}
             {plural(people.length, "person", "people")}
-            {scores.length < ENOUGH && ", too few to say much"}.
+            {scores.length < ENOUGH && ", too few to say"}
           </>
         ) : (
-          <>{tasks.length === 1 ? "gold task" : "gold tasks"}. Nobody did one yet.</>
+          <>{tasks.length === 1 ? "gold task" : "gold tasks"}, not tried yet</>
         )}
       </p>
       {doubtful.length > 0 && (
@@ -215,21 +210,18 @@ function Head({ tasks, add }: { tasks: GoldTask[]; add: React.ReactNode }) {
             </button>
           ) : (
             `${count(doubtful.length)} of them`
-          )}
-          . When nobody gets a task right, its known answer is probably wrong.
+          )}{" "}
+          <Info>When nobody gets a task right, its known answer is probably wrong.</Info>
         </p>
       )}
       <p className="mt-2 text-body text-ink-2">
-        {share > 0 ? (
-          `About ${share}% of the tasks somebody gets are gold.`
+        Share{" "}
+        {manage ? (
+          <NamedLink to={`/projects/${id}/settings/work`}>{share}%</NamedLink>
         ) : (
-          <>
-            Nobody gets them now, because their share is 0%.{" "}
-            {manage && (
-              <NamedLink to={`/projects/${id}/settings`}>Change it in the settings</NamedLink>
-            )}
-          </>
-        )}
+          `${share}%`
+        )}{" "}
+        <Info>How many of the tasks that somebody gets are gold.</Info>
       </p>
     </Answer>
   );
@@ -270,7 +262,7 @@ function GoldTile({ gold: g, onOpen }: { gold: GoldTask; onOpen: () => void }) {
           {g.is_doubtful ? (
             <Badge tone="need">Check the answer</Badge>
           ) : !g.people.length ? (
-            "Nobody did it yet"
+            "Not tried"
           ) : g.missed ? (
             `Missed by ${count(g.missed)} of ${count(g.people.length)}`
           ) : (
@@ -335,17 +327,16 @@ function GoldSheet({ gold: g, manage }: { gold: GoldTask | undefined; manage: bo
             item={{ ...g.task, modality: project.modality }}
             className="aspect-[2/1] w-full rounded-md"
           />
-          <h3 className="mt-5 font-[620] text-heading">The known answer</h3>
+          <h3 className="mt-5 font-[620] text-heading">Answer</h3>
           <div className="mt-1.5">
             <Known gold={g} most={12} />
           </div>
           {g.is_doubtful && (
             <p className="mt-3 rounded-md bg-need-soft px-4 py-3 text-body text-need-ink">
-              Everybody said something else, so it is probably the answer that is wrong. Open the
-              task to compare and correct it.
+              Probably wrong: everybody said something else
             </p>
           )}
-          <h3 className="mt-7 font-[620] text-heading">What people said</h3>
+          <h3 className="mt-7 font-[620] text-heading">People</h3>
           <ul className="-mx-2 mt-1 divide-y divide-line">
             {g.people.map((p) => {
               const example = data?.examples.find((e) => e.a.assignment_id === p.assignment_id);
@@ -368,19 +359,17 @@ function GoldSheet({ gold: g, manage }: { gold: GoldTask | undefined; manage: bo
                   ) : (
                     data &&
                     p.score < 1 && (
-                      <p className="mt-1 text-ink-3 text-small">No difference worth a look</p>
+                      <p className="mt-1 text-ink-3 text-small">Hardly any difference</p>
                     )
                   )}
                 </li>
               );
             })}
-            {!g.people.length && (
-              <li className="px-2 py-3 text-body text-ink-2">Nobody did this task yet.</li>
-            )}
+            {!g.people.length && <li className="px-2 py-3 text-body text-ink-2">Not tried</li>}
           </ul>
           {manage && (
             <TextButton className="mt-6 text-bad text-small" onClick={() => void remove(g)}>
-              Stop using it as a gold task
+              Stop using it
             </TextButton>
           )}
         </>

@@ -9,6 +9,7 @@ import {
   ButtonLink,
   Combobox,
   Empty,
+  Info,
   LoadError,
   Section,
   Select,
@@ -55,8 +56,7 @@ export default function Model() {
           manage && <ButtonLink to={`/projects/${project.id}/models`}>Go to models</ButtonLink>
         }
       >
-        When a model or an import has suggested labels here, this page compares them with what
-        people made final.
+        Once a model has suggested labels, they are compared with the final ones here.
       </Empty>
     );
   // The one with the most tasks says the most.
@@ -118,15 +118,12 @@ function Measured({ origin, origins }: { origin: string; origins: Schemas["Origi
         <Select
           aria-label="Overlap that is needed"
           size="sm"
-          className="w-60"
+          className="w-40"
           value={iou}
           onChange={(overlap) => set({ overlap: overlap === "0.5" ? null : overlap })}
           options={overlaps.map((o) => ({
             value: o,
-            label:
-              o === EXACT
-                ? "Found when exactly the same"
-                : `Found when ${Math.round(Number(o) * 100)}% overlaps`,
+            label: o === EXACT ? "Exactly the same" : `${Math.round(Number(o) * 100)}% overlap`,
           }))}
         />
       )}
@@ -139,8 +136,8 @@ function Measured({ origin, origins }: { origin: string; origins: Schemas["Origi
       <>
         <div className="flex flex-wrap gap-2.5">{controls}</div>
         <Empty title="No task is finished yet">
-          {plural(origins.find((o) => o.origin === origin)!.task_count, "task")} have suggestions of{" "}
-          {origin}. As soon as people finish some of them, this page shows how good they were.
+          {plural(origins.find((o) => o.origin === origin)!.task_count, "task")} with suggestions of{" "}
+          {origin} are still open.
         </Empty>
       </>
     );
@@ -210,17 +207,13 @@ function Results({
         below={
           <>
             <Counted of={data} />
-            {whenSame(project.label_schema) && (
-              <p className="mt-1.5 max-w-[60ch] text-pretty">{whenSame(project.label_schema)}</p>
-            )}
             {seen > 0 && (
-              <p className="mt-1.5 max-w-[60ch] text-pretty">
-                In {count(seen)} of the {plural(data.total_tasks, "task")} people started from
-                suggestions, which makes a model look better than it is.{" "}
-                <NamedLink to={`/projects/${project.id}/settings`}>
-                  Have some tasks labeled without them
-                </NamedLink>{" "}
-                to measure it fairly.
+              <p className="mt-1.5">
+                {count(seen)} of {plural(data.total_tasks, "task")} began with suggestions{" "}
+                <Info>
+                  That makes a model look better than it is. Have some tasks labeled without them.
+                </Info>{" "}
+                <NamedLink to={`/projects/${project.id}/settings/work`}>Change</NamedLink>
               </p>
             )}
           </>
@@ -251,7 +244,7 @@ function Results({
       </Answer>
       {data.mixups.length > 0 ? (
         <MixedUp
-          title="Where it differs from people"
+          title="Differences"
           mixups={data.mixups}
           uses={data.uses}
           sides={MODEL}
@@ -259,10 +252,8 @@ function Results({
           onUse={(key) => open(`${key}|${key.split("|")[1]}`)}
         />
       ) : (
-        <Section title="Where it differs from people">
-          <p className="text-body text-ink-2">
-            Nowhere. It says the same as people{settled > 0 && " at this confidence"}.
-          </p>
+        <Section title="Differences">
+          <p className="text-body text-ink-2">None{settled > 0 && " at this confidence"}</p>
         </Section>
       )}
       {curve && (
@@ -282,7 +273,7 @@ function Results({
           actions={
             chosen && (
               <TextButton className="text-small" onClick={() => set({ class: null })}>
-                Show all classes in the curve
+                Show all
               </TextButton>
             )
           }
@@ -315,10 +306,7 @@ function Results({
         </Section>
       )}
       {data.worst.length > 0 && (
-        <Section
-          title="Tasks where it was worst"
-          about="Each opens with the final labels, and the suggestions on top."
-        >
+        <Section title="Worst tasks" about="Opens the final labels, with the suggestions on top.">
           <ul className={PICTURES}>
             {data.worst.map((t) => (
               <PictureLink key={t.id} task={t} to={modelLink(t, data.origin, settled)} />
@@ -343,8 +331,8 @@ function Papers({ measures, of }: { measures: Schemas["ModelMeasure"][]; of?: st
   if (!shown.length) return null;
   return (
     <Section
-      title={`As papers report it${of ? `: ${of}` : ""}`}
-      about="The model and the final labels, compared in the same way as two people."
+      title={`Usual measures${of ? `: ${of}` : ""}`}
+      about="What papers report about this kind of data, compared with the final labels."
     >
       <ul className="divide-y divide-line">
         {shown.map((name) => {
@@ -352,9 +340,9 @@ function Papers({ measures, of }: { measures: Schemas["ModelMeasure"][]; of?: st
           return (
             <li key={name} className="flex items-baseline gap-x-6 py-3">
               <div className="min-w-0 flex-1">
-                <p className="font-[560] text-body">{title}</p>
-                <p className="mt-0.5 max-w-[65ch] text-ink-3 text-small">
-                  {says(value.get(name)!)}
+                <p className="flex items-center gap-1.5 font-[560] text-body">
+                  {title}
+                  <Info>{says(value.get(name)!)}</Info>
                 </p>
               </div>
               <div className="shrink-0 text-right">
@@ -387,7 +375,7 @@ function RightAbout({ uses, onOpen }: { uses: Use[]; onOpen: (cell: string) => v
   return (
     <figure>
       <figcaption>
-        <h2 className="font-[600] text-body">How often it says the same as people about each</h2>
+        <h2 className="font-[600] text-body">Right by answer</h2>
       </figcaption>
       <Strip
         className="mt-1"
@@ -427,32 +415,38 @@ function Verdict({
   confidence: number;
   name: string | undefined;
 }) {
+  const { label_schema: schema } = useProject();
   const on = `on ${plural(data.total_tasks, "finished task")}`;
-  const least = confidence > 0 && ` with a confidence of ${confidence.toFixed(2)} or more`;
+  const least = confidence > 0 && `, from ${confidence.toFixed(2)} on`;
+  const same = whenSame(schema);
   if (!curve)
     return data.accuracy == null ? (
       <p>
-        The suggestions of {data.origin} are compared with final labels below, {on}.
+        {data.origin}, {on}
       </p>
     ) : (
-      <p>
-        of the answers of {data.origin} are right, {on}.
-      </p>
+      <p>right, {on}</p>
     );
   const { recall } = scoresAt(curve, confidence);
   if (isAnswers)
     return (
       <p>
-        of its answers{least} are right, {on}. That is the right answer to{" "}
-        <strong className="num font-[620]">{percent(recall)}</strong> of all questions.
+        of its answers right{least}, {on} {same && <Info>{same}</Info>}
+        <br />
+        <strong className="num font-[620]">{percent(recall)}</strong> of all questions
       </p>
     );
   return (
     <p>
-      of what it suggests{name && ` as ${name}`}
-      {least} is right, {on}. It finds <strong className="num font-[620]">{percent(recall)}</strong>{" "}
-      of {name ? `every ${name}` : "what people labeled"}.
-      {data.accuracy != null && <> Of its answers, {percent(data.accuracy)} are right.</>}
+      {name ? `of “${name}” right` : "of suggestions right"}
+      {least}, {on}
+      <br />
+      <strong className="num font-[620]">{percent(recall)}</strong> found
+      {data.accuracy != null && (
+        <>
+          , <strong className="num font-[620]">{percent(data.accuracy)}</strong> of answers right
+        </>
+      )}
     </p>
   );
 }
@@ -478,16 +472,16 @@ function Proposals({
   return (
     <ul className="mt-4 space-y-1.5 text-ink-2 text-small">
       <li>
-        Best balance (F1):{" "}
+        Best balance{" "}
         <TextButton onClick={() => onUse(balance)}>from {balance.toFixed(2)}</TextButton>,{" "}
         {said(balance)}
       </li>
       <li>
         {sure === null ? (
-          `Never ${percent(GOAL)} right, whatever the confidence`
+          `Never ${percent(GOAL)} right`
         ) : (
           <>
-            At least {percent(GOAL)} right:{" "}
+            {percent(GOAL)} right{" "}
             <TextButton onClick={() => onUse(sure)}>from {sure.toFixed(2)}</TextButton>,{" "}
             {said(sure)}
           </>

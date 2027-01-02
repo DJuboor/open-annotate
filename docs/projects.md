@@ -171,7 +171,7 @@ same person, who may have a taste of their own.
   length.
 
 The same page counts comparisons of finished responses that name their model in the field `model`.
-**Where each one is preferred** splits them by the groups of the map, or by a column that your items
+**By group** splits them by the groups of the map, or by a column that your items
 came with, such as the category of a prompt. The map of such a project has a color for each model.
 
 One conversation belongs to one person, so these projects have no several people per item and no
@@ -202,8 +202,8 @@ The new dataset holds a copy. Changing a rubric later in the first project chang
 who grade. For training, both projects export prompts with their rubrics, for
 [verl, HealthBench or Rubrics as Rewards](data.md#formats).
 
-**Quality** in the grading project counts all criteria of all prompts as one question. **Criteria that
-people read differently** lists those on which they disagree most, with who said what. The words are
+**Quality** in the grading project counts all criteria of all prompts as one question. **Disputed
+criteria** lists those on which they disagree most, with who said what. The words are
 often the reason, so write them anew before you blame the people.
 
 ## Who gets which task
@@ -425,15 +425,15 @@ the progress, and the results on gold tasks and of the model.
   than luck. 1 is perfect and 0 is guessing. Two people who always answer "no" agree 100% and have
   proven nothing. For questions it is Krippendorff's alpha. For what people mark, luck is how much
   labels of different items of about the same size are alike.
-- **Where it surely lies:** each number comes with a range that holds the true one with a certainty
-  of 95%. In the table it is a band, so you see which classes really differ. When it is too wide to
-  say anything, the page tells how many more items would settle it. Ranges say nothing about items
-  that you did not choose at random.
+- **In brackets** is the range that holds the true number with a certainty of 95%. In the table it is
+  a band, so you see which classes really differ. When it is too wide to say anything, the page says
+  **too few tasks**, and the sign beside it how many more would settle it. Ranges say nothing about
+  items that you did not choose at random.
 - **Classes and questions:** open a row to read how its number is computed, with the coefficient,
   the level and the distance that a paper has to name.
 - **Suggestions:** people who start from the same suggestions of a model agree more. The page says
   how many items that is about, and how much people agree about the others.
-- **Tasks people agree least about** open with the labels of both people on top of each other.
+- **Least agreement:** these tasks open with the labels of both people on top of each other.
   Where they marked the same place and wrote something else, both texts stand there with names.
 - **Pairs of people:** the stronger the pink, the less two people agree. A whole strong row is a
   person who understands the task differently. One strong cell is two people to bring together. Open
@@ -442,7 +442,7 @@ the progress, and the results on gold tasks and of the model.
 Each item weighs the same, however many people labeled it. With **Ask more people first** only those count
 who were asked first, because the others see nothing but the hardest items.
 
-**Download for a paper** gives a ZIP file with every number and its range (`agreement.csv`), what
+**Download** gives a ZIP file with every number and its range (`agreement.csv`), what
 each person answered (`ratings.csv`, where people are numbers and not names), and a text to start
 from with how each number is computed (`README.md`). With `ratings.csv` anybody can compute them
 again in Python or R. It is there for people who may export labels.
@@ -454,12 +454,12 @@ After you have changed the instructions, open the affected tasks again.
 When a task is finished without a reviewer, the labels of the person who agrees most with the others
 become final, all of them. So an answer can be final that four of five people rejected.
 
-**Everybody's answers together**, on **Quality**, **Agreement**, decides each question by itself.
+**Combined answers**, on **Quality**, **Agreement**, decides each question by itself.
 Whoever is more often right about an answer counts more. The page says how many final answers that
 would change, and how many of the tasks that wait for a review it would settle. Some of these tasks
 stand below it, with what everybody said, what they say together, and how sure that is.
 
-Nothing changes before a manager presses **Make them final**. Choose next to it how sure answers
+Nothing changes before a manager presses **Make final**. Choose next to it how sure answers
 have to be; 95% is the usual. Each task that changes counts as reviewed by you, and its history says
 that it came from everybody's answers. **Undo** makes all of these tasks what they were before,
 except those that somebody went on with. What a reviewer decided is never changed.
@@ -487,7 +487,7 @@ result may still move: after 15 gold tasks, 93% and 100% can be the same. Open a
 they are good at, what they mix up, and examples. Gray numbers come from fewer than 10 tasks and say
 little.
 
-**Far more alike than others** names two people whose answers are the same much more often than
+**Very alike** names two people whose answers are the same much more often than
 usual. They may have worked together, one may have copied, or it is one person with two names.
 **Compare** shows their answers side by side.
 

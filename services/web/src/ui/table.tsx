@@ -10,10 +10,13 @@ import { cn } from "@/lib/cn";
 import { PHONE, useMedia, usePrinting } from "@/lib/media";
 import { Skeleton } from "./feedback";
 import { Checkbox } from "./field";
+import { Info } from "./info";
 
 export interface Column<Row> {
   id: string;
   header: ReactNode;
+  /** Explains the heading to whoever points at the sign after it. */
+  about?: ReactNode;
   /** A CSS grid track, such as "minmax(12rem,2fr)" or "7rem". */
   width: string;
   align?: "right";
@@ -185,6 +188,7 @@ export function DataTable<Row>({
                 ) : (
                   c.header || <span className="sr-only">Actions</span>
                 )}
+                <Info className={cn("-top-0.5 -my-1", c.sortable && "ml-0.5")}>{c.about}</Info>
               </div>
             );
           })}

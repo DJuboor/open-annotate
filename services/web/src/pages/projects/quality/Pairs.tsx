@@ -54,7 +54,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
   return (
     <Section
       title="Pairs of people"
-      about="Open two people to see what they do differently."
+      about="Open two people to see where they differ."
       className="min-w-0"
       actions={
         sorted.length > SEARCHED && (
@@ -68,7 +68,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
             label="Agreement of each two people, in percent"
             rows={people}
             columns={people}
-            open="Compare them"
+            open="Compare"
             cell={(i, j) => {
               const pair = at(i, j);
               if (!pair) return null;
@@ -86,7 +86,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
               const few = pair.item_count < ENOUGH ? ", too few to say much" : "";
               return `${names} agree ${percent(pair.agreement)} on ${plural(pair.item_count, "task")}${few}.`;
             }}
-            hint="In percent. The stronger the pink, the less they agree."
+            hint="In percent. Pink: less agreement"
             onOpen={(i, j) => open(people[i]!.id, people[j]!.id)}
           />
         )}
@@ -126,26 +126,21 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
             ))}
           </ul>
           {!found.length && (
-            <p className="px-2 py-3 text-body text-ink-2">
-              No two people called “{query}” labeled the same tasks.
-            </p>
+            <p className="px-2 py-3 text-body text-ink-2">No pair matches “{query}”</p>
           )}
           {more}
           {manages && people.some((p) => !p.has_account) && (
             <p className="mt-3 px-2 text-caption text-ink-3">
-              Some are only names from imported labels.{" "}
               <Link
                 to={`/projects/${project.id}/settings/people`}
                 className="text-accent-ink underline-offset-3 hover:underline"
               >
-                Say which members they are
+                Link imported names to members
               </Link>
             </p>
           )}
           {known.length > 0 && known.length < pairs.length && (
-            <p className="mt-3 px-2 text-caption text-ink-3">
-              Only pairs with {ENOUGH} tasks or more in common.
-            </p>
+            <p className="mt-3 px-2 text-caption text-ink-3">From {ENOUGH} tasks in common</p>
           )}
         </div>
       </div>

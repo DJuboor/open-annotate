@@ -62,7 +62,7 @@ export function CellSheet({
         <Said name={name(said)} color={find(said)?.color} />. Each task opens with both.
       </p>
       {error && <LoadError error={error} retry={refetch} />}
-      {data?.length === 0 && <p className="text-body">This does not happen at this confidence.</p>}
+      {data?.length === 0 && <p className="text-body">Not at this confidence</p>}
       <ul className={IN_SHEET}>
         {!data && !error && <PictureSkeletons />}
         {data?.map(({ task, count: n }) => (

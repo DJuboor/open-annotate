@@ -81,7 +81,7 @@ it("reports what papers do for this kind of data, and only that", async () => {
     </QueryClientProvider>,
   );
   const row = (await findByText("IDF1")).closest("li")!;
-  expect(row.textContent).toContain("In 91% of the frames they follow the same object as one.");
+  expect(row.textContent).toContain("Same object throughout");
   expect(row.textContent).toContain("91.2%");
   expect(container.textContent).not.toMatch(/Dice|Mean overlap|40/);
 });

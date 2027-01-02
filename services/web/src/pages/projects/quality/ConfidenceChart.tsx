@@ -30,12 +30,8 @@ export function ConfidenceChart({
   };
   return (
     <Chart
-      title="From which confidence on are suggestions good enough?"
-      note={
-        isAnswers
-          ? "Drag the line. To the right fewer answers are left."
-          : "Drag the line. To the right fewer suggestions are left."
-      }
+      title="Confidence"
+      about="Drag the line to where suggestions are good enough. To the right fewer are left."
       legend={[
         { name: "Right (precision)", mark: RIGHT },
         { name: isAnswers ? "Of all questions" : "Found (recall)", mark: FOUND },

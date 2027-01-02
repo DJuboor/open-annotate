@@ -18,6 +18,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { IconButton } from "../button";
+import { Info } from "../info";
 import { linear, nearest, withRoom } from "./scale";
 
 /** What is known about one position: values first, because people look for the number. */
@@ -38,6 +39,7 @@ export interface Scales {
 /** A chart with its title, its legend, and the same numbers as a table. */
 export function Chart({
   title,
+  about,
   note,
   legend,
   table,
@@ -45,6 +47,8 @@ export function Chart({
   className,
 }: {
   title: string;
+  /** Explains the title to whoever points at the sign after it. */
+  about?: ReactNode;
   note?: ReactNode;
   /** Only for two series or more. */
   legend?: { name: string; mark: ReactNode }[];
@@ -57,7 +61,10 @@ export function Chart({
     <figure className={cn("min-w-0", className)}>
       <figcaption className="mb-3 flex flex-wrap items-start gap-x-3 gap-y-1">
         <div className="min-w-60 flex-1">
-          <h2 className="font-[640] text-heading">{title}</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="font-[640] text-heading">{title}</h2>
+            <Info>{about}</Info>
+          </div>
           {note && <p className="mt-0.5 text-ink-3 text-small">{note}</p>}
         </div>
         {legend && !asTable && (

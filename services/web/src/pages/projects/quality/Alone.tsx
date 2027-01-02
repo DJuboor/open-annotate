@@ -4,7 +4,7 @@ import { api, type Schemas } from "@/api/client";
 import { percent, plural } from "@/lib/format";
 import { useDoubts } from "@/pages/explore/doubts";
 import { useCanInProject, useProject } from "@/shell/project";
-import { ButtonLink, StateBar } from "@/ui";
+import { ButtonLink, Info, StateBar } from "@/ui";
 import { tasksAt } from "../parts";
 import { items } from "../workflow";
 import { curveOf, scoresAt } from "./confidence";
@@ -36,23 +36,24 @@ export function Alone() {
     <>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <p className="min-w-0 flex-1 basis-72 text-pretty text-heading">
-          <strong className="font-[620]">Nothing to compare{!isWritten && " yet"}.</strong>{" "}
-          <span className="text-ink-2">
+          <strong className="font-[620]">Nothing to compare{!isWritten && " yet"}</strong>{" "}
+          <Info>
             {isWritten
               ? "People answer in their own words here, and two people never write the same."
               : several
                 ? `Agreement appears when ${workflow.labels_per_item} people have labeled the same task.`
                 : "Each task is labeled by one person."}
-          </span>
+          </Info>
         </p>
         {!isWritten && !several && manage && (
-          <ButtonLink to={`${at}/settings`}>Have tasks labeled twice</ButtonLink>
+          <ButtonLink to={`${at}/settings/work`}>Label twice</ButtonLink>
         )}
       </div>
       <ul className="mt-9 grid gap-x-14 border-t sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
         {!!doubts?.computed_at && (
           <Sign
-            title="Labels that look wrong"
+            title="Doubtful labels"
+            about="They stand out from what is similar, or people answered differently."
             value={wrong ? items(wrong, project.modality) : "None"}
             action={
               wrong > 0 && (
@@ -60,41 +61,36 @@ export function Alone() {
                   variant={reviews ? "need" : "secondary"}
                   to={tasksAt(project.id, { view: "map" })}
                 >
-                  {`${reviews ? "Check" : "Look at"} ${wrong === 1 ? "it" : "them"}`}
+                  {reviews ? "Check" : "Show"}
                 </ButtonLink>
               )
             }
-          >
-            {wrong
-              ? `${wrong === 1 ? "stands" : "stand"} out from what is similar, or people answered differently.`
-              : "No label differs from those of similar items."}
-          </Sign>
+          />
         )}
         <Sign
           title="Progress"
           value={percent(total ? progress.done / total : 0)}
-          action={<ButtonLink to={`${at}/quality/progress`}>See each day</ButtonLink>}
+          action={<ButtonLink to={`${at}/quality/progress`}>Show progress</ButtonLink>}
         >
-          of {plural(total, "task")} have final labels.
+          of {plural(total, "task")}
           <StateBar progress={progress} className="mt-3 max-w-xs" />
         </Sign>
         {gold.data && (
           <Sign
             title="Gold tasks"
+            about="They have a known answer, and show how often people are right."
             value={scores.length ? percent(mean(scores)) : gold.data.length ? "Not tried" : "None"}
             action={
               gold.data.length > 0 ? (
-                <ButtonLink to={`${at}/quality/gold`}>Open gold tasks</ButtonLink>
+                <ButtonLink to={`${at}/quality/gold`}>Show gold tasks</ButtonLink>
               ) : (
                 manage && <ButtonLink to={`${at}/quality/gold?add=1`}>Add gold tasks</ButtonLink>
               )
             }
           >
             {scores.length
-              ? `right on tasks with a known answer, in ${plural(scores.length, "try", "tries")}.`
-              : gold.data.length
-                ? `${plural(gold.data.length, "task has", "tasks have")} a known answer. Nobody got one yet.`
-                : "With a few known answers you see how often people are right, also when each works alone."}
+              ? `right, in ${plural(scores.length, "try", "tries")}`
+              : gold.data.length > 0 && plural(gold.data.length, "task")}
           </Sign>
         )}
         {model && <Suggested origin={model} />}
@@ -122,27 +118,33 @@ function Suggested({ origin }: { origin: Schemas["Origin"] }) {
     <Sign
       title={origin.origin}
       value={percent(right)}
-      action={<ButtonLink to={`/projects/${id}/quality/model`}>See where it is wrong</ButtonLink>}
+      action={<ButtonLink to={`/projects/${id}/quality/model`}>Show differences</ButtonLink>}
     >
-      of what it suggested is right, compared with {plural(data.task_count, "finished task")}.
+      right, on {plural(data.task_count, "finished task")}
     </Sign>
   );
 }
 
 function Sign({
   title,
+  about,
   value,
   action,
   children,
 }: {
   title: string;
+  /** Explains the title to whoever points at the sign after it. */
+  about?: string;
   value: string;
   action: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <li className="flex min-w-0 flex-col items-start border-b py-7">
-      <h2 className="font-[600] text-body">{title}</h2>
+      <div className="flex items-center gap-1.5">
+        <h2 className="font-[600] text-body">{title}</h2>
+        <Info>{about}</Info>
+      </div>
       <p className="num mt-3 font-[620] text-[2.25rem] leading-none tracking-[-0.03em]">{value}</p>
       <div className="mt-2.5 mb-5 w-full max-w-[44ch] text-pretty text-body text-ink-2">
         {children}

@@ -66,23 +66,18 @@ function show(more: object) {
   return render(<Combined />, { wrapper: MemoryRouter }).container;
 }
 
-it("says what would change, with everybody's answers side by side, and what stays", () => {
+it("says what would change, with everybody's answers side by side", () => {
   const text = show({}).textContent;
-  expect(text).toContain(
-    "It would change 212 of 4,310 final answers, and settle 140 of the 190 tasks that wait for a review.",
-  );
+  expect(text).toContain("Changes 212 of 4,310 final answers, settles 140 of 190 waiting");
   expect(text).toContain("River99% sure, final now: Forest");
   expect(text).toContain("ChloéForest");
-  expect(text).toContain("What people mark and written answers are not combined");
 });
 
 it("says what was done, and offers to take it back", () => {
   const nothing = { ...LEVEL, answers: 0, changed: 0, settled: 0, examples: [] };
   const used = { changed: 200, settled: 140, at: "2027-01-01T00:00:00Z", user: { name: "Boss" } };
   const page = show({ levels: [nothing], used });
-  expect(page.textContent).toContain(
-    "Everybody's answers changed 200 finished tasks and settled 140 tasks that waited for a review. Used by Boss",
-  );
+  expect(page.textContent).toContain("Changed 200 finished tasks, settled 140 waiting · Boss");
   const [use, undo] = [...page.querySelectorAll("button")].filter((b) =>
     /final|Undo/.test(b.textContent ?? ""),
   );

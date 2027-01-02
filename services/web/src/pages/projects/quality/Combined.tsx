@@ -51,7 +51,7 @@ export function Combined() {
   const undo = api.useMutation("post", "/projects/{project_id}/combined/undo", changed);
   const followed = useJob(data?.job?.id, (ended) => {
     const left = Number(ended.result?.left ?? 0);
-    if (left) toast(`${plural(left, "task")} stayed as before: something else is missing there.`);
+    if (left) toast(`${plural(left, "task")} stayed: something else is missing there`);
     if (ended.state === "failed")
       toast(ended.error ?? "That did not work. Try it again.", undefined, "bad");
     refresh(...CHANGED);
@@ -65,45 +65,53 @@ export function Combined() {
   const isCounting = !data.computed_at;
   return (
     <Section
-      title="Everybody's answers together"
-      about="Decided by all who answered. Whoever is more often right about an answer counts more."
-    >
-      {isCounting ? (
-        <Skeleton className="h-6 w-full max-w-xl" />
-      ) : (
-        level && (
-          <p className="max-w-[60ch] text-pretty text-heading">
-            <Effect level={level} answers={data.answers} waiting={data.waiting} />
-          </p>
+      title="Combined answers"
+      about={
+        <>
+          Everybody votes, and whoever is right more often counts more. What a reviewer decided
+          stays. <Stays />
+        </>
+      }
+      note={
+        isCounting ? (
+          <Skeleton className="h-5 w-64" />
+        ) : (
+          level && <Effect level={level} answers={data.answers} waiting={data.waiting} />
         )
-      )}
-      {canManage && level && data.tasks > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-3 text-body">
-          <span>Answers that are at least</span>
-          <Select
-            aria-label="How sure answers have to be"
-            className="w-28"
-            value={String(sure)}
-            onChange={(v) => setSure(Number(v))}
-            options={data.levels.map((l) => ({
-              value: String(l.sure),
-              label: `${Math.round(l.sure * 100)}% sure`,
-            }))}
-          />
-          <Button
-            variant="primary"
-            loading={use.isPending}
-            disabled={isBusy || isCounting || data.refreshing || !(level.changed + level.settled)}
-            onClick={() => use.mutate({ params, body: { sure: sure as Schemas["UseIn"]["sure"] } })}
-          >
-            Make them final
-          </Button>
-        </div>
-      )}
-      {isRunning(job) && job && <JobProgress job={job} className="mt-5 max-w-md" />}
+      }
+      actions={
+        canManage &&
+        level &&
+        data.tasks > 0 && (
+          <>
+            <Select
+              aria-label="How sure answers have to be"
+              className="w-28"
+              value={String(sure)}
+              onChange={(v) => setSure(Number(v))}
+              options={data.levels.map((l) => ({
+                value: String(l.sure),
+                label: `${Math.round(l.sure * 100)}% sure`,
+              }))}
+            />
+            <Button
+              variant="primary"
+              loading={use.isPending}
+              disabled={isBusy || isCounting || data.refreshing || !(level.changed + level.settled)}
+              onClick={() =>
+                use.mutate({ params, body: { sure: sure as Schemas["UseIn"]["sure"] } })
+              }
+            >
+              Make final
+            </Button>
+          </>
+        )
+      }
+    >
+      {isRunning(job) && job && <JobProgress job={job} className="max-w-md" />}
       {data.used && !isRunning(job) && (
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-body">
-          <p className="text-pretty">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-body">
+          <p>
             <WasUsed of={data.used} />
           </p>
           {canManage && (
@@ -119,62 +127,43 @@ export function Combined() {
         </div>
       )}
       {!!examples?.length && (
-        <ul className="-mx-3 mt-5 grid gap-x-8 lg:grid-cols-2">
+        <ul className="-mx-3 mt-1 grid gap-x-8 lg:grid-cols-2">
           {examples.map((e) => (
             <Example key={e.task.id} of={e} sure={sure} />
           ))}
         </ul>
       )}
-      <p className="mt-4 max-w-[80ch] text-pretty text-caption text-ink-3">
-        What a reviewer decided stays. <Stays />
-      </p>
     </Section>
   );
 }
 
-/** What using a level does, in one sentence. */
+/** What using a level does, in numbers. */
 function Effect({ level, answers, waiting }: { level: Level; answers: number; waiting: number }) {
-  const Amount = ({ children }: { children: string }) => (
-    <strong className="num font-[620]">{children}</strong>
-  );
-  const settles = waiting > 0 && (
-    <>
-      <Amount>{count(level.settled)}</Amount> of the {plural(waiting, "task")} that{" "}
-      {waiting === 1 ? "waits" : "wait"} for a review
-    </>
-  );
-  if (!level.changed && !level.settled)
-    return (
-      <>
-        Nothing would change: what people disagree about is not {Math.round(level.sure * 100)}%
-        sure.
-      </>
-    );
-  if (!answers) return <>It would settle {settles}.</>;
+  const does = [
+    answers > 0 && `Changes ${count(level.answers)} of ${plural(answers, "final answer")}`,
+    waiting > 0 &&
+      `${answers > 0 ? "settles" : "Settles"} ${count(level.settled)} of ${count(waiting)} waiting`,
+  ].filter(Boolean);
   return (
-    <>
-      It would change{" "}
-      {level.answers ? (
-        <>
-          <Amount>{count(level.answers)}</Amount> of {plural(answers, "final answer")}
-        </>
-      ) : (
-        "no final answer"
-      )}
-      {settles && <>, and settle {settles}</>}.
-    </>
+    <span className="num">
+      {level.changed || level.settled
+        ? does.join(", ")
+        : `Nothing is ${Math.round(level.sure * 100)}% sure`}
+    </span>
   );
 }
 
 function WasUsed({ of: u }: { of: Used }) {
   const did = [
     u.changed && `changed ${plural(u.changed, "finished task")}`,
-    u.settled && `settled ${plural(u.settled, "task")} that waited for a review`,
-  ].filter(Boolean);
+    u.settled && `settled ${count(u.settled)} waiting`,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <>
-      Everybody's answers {did.join(" and ")}. Used by {u.user?.name ?? "somebody who has left"}{" "}
-      <Ago value={u.at} />.
+      {did.charAt(0).toUpperCase() + did.slice(1)} · {u.user?.name ?? "Somebody"},{" "}
+      <Ago value={u.at} />
     </>
   );
 }
@@ -193,10 +182,8 @@ function Stays() {
   const all = new Intl.ListFormat("en").format(kinds);
   return (
     <>
-      {all[0]!.toUpperCase() + all.slice(1)} are not combined: these stay as the one person gave
-      them who agrees most with the others.
-      {(kinds.length > 1 || !types.has("text")) &&
-        ` Where people disagree about ${types.has("text") ? "more than written answers" : "them"}, the task goes on waiting for a review.`}
+      {all[0]!.toUpperCase() + all.slice(1)} are not combined, but taken from who agrees most with
+      the others.
     </>
   );
 }

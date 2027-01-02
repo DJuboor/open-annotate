@@ -68,8 +68,7 @@ export function DifferenceList({
       </Waiting>
     );
   const { mixups, compared, alike, total, examined } = data;
-  if (!compared)
-    return <p className="text-body text-ink-2">There is nothing to compare in this period.</p>;
+  if (!compared) return <p className="text-body text-ink-2">Nothing to compare in this period</p>;
   const chosen = mixups.find((m) => keyOf(m) === one("mix"));
   if (chosen)
     return (
@@ -96,10 +95,9 @@ export function DifferenceList({
     <>
       <p className="text-body text-ink-2">
         {alike === compared
-          ? `No difference in ${plural(compared, "comparison")}.`
-          : `Something differs in ${count(compared - alike)} of ${plural(compared, "comparison")}.`}
-        {examined < total &&
-          ` Looked at ${count(examined)} of ${count(total)} tasks, chosen at random.`}
+          ? `No difference in ${plural(compared, "comparison")}`
+          : `${count(compared - alike)} of ${plural(compared, "comparison")} differ`}
+        {examined < total && `, in ${count(examined)} of ${count(total)} tasks picked at random`}
       </p>
       {strengths && <Strengths of={data} intro={strengths} />}
       {shown.length > 0 && (
@@ -203,7 +201,7 @@ export function Where({
         ))}
       </ul>
       {data?.examples.length === 60 && (
-        <p className="mt-4 text-caption text-ink-3">The 60 clearest of them.</p>
+        <p className="mt-4 text-caption text-ink-3">The 60 clearest</p>
       )}
     </>
   );

@@ -160,7 +160,7 @@ test("people talk with two models, and what they prefer and correct trains the n
   await page.getByRole("button", { name: "Accept" }).click();
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
   await page.goto(`/projects/${id}/quality/preferred`);
-  await expect(page.getByText("is preferred in 2 of 2 comparisons with Base")).toBeVisible();
+  await expect(page.getByText("to Base, in 2 of 2")).toBeVisible();
 
   const rows = (format: string) =>
     world.exported(project, format, (archive) =>

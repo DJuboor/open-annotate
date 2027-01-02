@@ -23,27 +23,23 @@ function said(more: object): string {
   return render(<BeyondChance data={data} />).container.textContent ?? "";
 }
 
-it("says how much of the agreement is more than luck, also with one question", () => {
-  expect(said({ beyond_chance: SURE })).toBe(
-    "0.94 beyond chance, surely between 0.92 and 0.96. Two people who guess would agree 6% of the time. ",
-  );
+it("says how much of the agreement is more than luck, and where the number surely lies", () => {
+  expect(said({ beyond_chance: SURE })).toBe("0.94 beyond chance (0.92 to 0.96) ");
 });
 
-it("says that it is too early to say, and how many tasks more it takes", () => {
+it("says that it is too early to say", () => {
   const wide = { ...SURE, value: 0.6, low: 0.37, high: 0.81, more_items: 770 };
-  expect(said({ beyond_chance: wide })).toContain(
-    "may lie anywhere between 0.37 and 0.81: too few tasks to say.",
-  );
-  expect(said({ beyond_chance: wide })).toContain(
-    "About 770 more tasks labeled by two people would settle it to within 0.10.",
-  );
-  expect(said({ beyond_chance: { ...SURE, item_count: 6 } })).toContain("6 tasks are too few");
+  expect(said({ beyond_chance: wide })).toContain("(0.37 to 0.81), too few tasks");
+  expect(said({ beyond_chance: { ...SURE, item_count: 6 } })).toContain("too few tasks");
 });
 
-it("sets apart the tasks for which somebody saw suggestions", () => {
+it("sets apart rare answers, and the tasks without suggestions", () => {
+  const rare = { usual: "No", other: "Yes", item_count: 9, agreement: 0.5 };
+  const classes = [{ class_id: "q", agreement: 0.95, item_count: 400, rare }];
+  expect(said({ beyond_chance: SURE, classes })).toContain("50% on 9 tasks with “Yes”");
   const alone = { ...SURE, value: 0.9, low: 0.85, high: 0.94 };
   const suggestions = { item_count: 122, agreement: 0.91, beyond_chance: alone };
   expect(said({ beyond_chance: SURE, suggestions, suggested_items: 805 })).toContain(
-    "On 805 of these tasks somebody started from suggestions of a model. On the other 122, people agree 91%. That is 0.90 beyond chance",
+    "91% on 122 tasks without suggestions",
   );
 });

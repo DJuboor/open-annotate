@@ -82,6 +82,10 @@ export function byChance({ by_chance: share, level }: Chance): string {
     : `Two people who guess would come to ${percent(share)}.`;
 }
 
+/** What a rare answer is, after "tasks with". */
+export const rareIn = ({ other, usual }: NonNullable<Schemas["ClassAgreement"]["rare"]>): string =>
+  other ? `“${other}”` : usual === null ? "anything ticked" : `another answer than “${usual}”`;
+
 /** How often a rare answer is given, and how often by both. Nearly everybody says the other one. */
 export function rareSays({
   rare,
@@ -157,21 +161,21 @@ export const MEASURES = {
   gold: {
     name: "Gold tasks",
     says: "right on gold tasks",
-    usually: "is the usual result on gold tasks.",
+    usually: "on gold tasks",
     value: (p: Person) => p.gold_score,
     of: (p: Person) => p.gold_count,
   },
   accepted: {
     name: "Accepted at once",
     says: "of tasks accepted as submitted",
-    usually: "of somebody's tasks are usually accepted as submitted.",
+    usually: "accepted at once",
     value: (p: Person) => p.accepted_first_time,
     of: (p: Person) => p.decided_count,
   },
   agreement: {
     name: "Agreement",
     says: "agreement with others",
-    usually: "is how much people usually agree with the others.",
+    usually: "agreement",
     value: (p: Person) => p.agreement,
     of: (p: Person) => p.agreement_count,
   },

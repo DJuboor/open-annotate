@@ -52,9 +52,9 @@ export const items = (n: number, modality: Modality): string => plural(n, ...NOU
 
 /** How fast a project goes, which is less than one a day in a small one. */
 export function paceInWords(perDay: number): string {
-  if (perDay >= 1.5) return `About ${count(perDay)} are finished on a day with work`;
+  if (perDay >= 1.5) return `About ${count(perDay)} a day`;
   const days = Math.round(1 / perDay);
-  return `About one is finished ${days > 1 ? `in ${days} days` : "on a day"} with work`;
+  return `About one ${days > 1 ? `in ${days} days` : "a day"}`;
 }
 
 /** 2, "image" → images */
