@@ -27,7 +27,7 @@ import {
 } from "../panels";
 import { TableDock, useTable } from "../table/TableDock";
 import type { Label, Payloads } from "../types";
-import { RestCard, useFindRest, useIsFinding, useRestHelp } from "./FindRest";
+import { FindByName, RestCard, useFindRest, useIsFinding, useRestHelp } from "./FindRest";
 import { GapsLeft, GapsSwitch } from "./GapsSwitch";
 import { subjectIn, useLevels } from "./large";
 import { Overview } from "./Overview";
@@ -148,7 +148,11 @@ export default function ImageEditor() {
             keys="alt"
             note={isOne && realSize(one, ruler)}
             more={isOne ? [{ heading: placeOf(one) }] : []}
-            otherwise={<GoThrough steps={steps} />}
+            otherwise={
+              <FindByName tool={rest}>
+                <GoThrough steps={steps} />
+              </FindByName>
+            }
           />
         ))
       }

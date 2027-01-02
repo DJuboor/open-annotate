@@ -22,7 +22,7 @@ const CARS = [
   [41, 687, 127, 68],
 ] as const;
 
-test("one key marks the other cars on a motorway", async ({ world }) => {
+test("one click after the first car marks the others on a motorway", async ({ world }) => {
   const { page, api } = world.owner;
   const models = await api.call<Schemas["BrowserModel"][]>("GET", "/browser-models");
   test.skip(
@@ -44,7 +44,7 @@ test("one key marks the other cars on a motorway", async ({ world }) => {
   await page.keyboard.press("1");
   const at = await pictureOn(page);
   await drag(page, at([106, 399]), at([212, 474]));
-  await page.keyboard.press("Shift+J");
+  await page.getByRole("button", { name: "Find the rest" }).click();
   const card = page.getByRole("group", { name: "Find the rest" });
   await card.getByRole("button", { name: /^Keep [1-9]/ }).click({ timeout: 120_000 });
   await expect(card).toBeHidden();

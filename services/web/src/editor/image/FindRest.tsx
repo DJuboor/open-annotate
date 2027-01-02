@@ -114,13 +114,30 @@ export const useIsFinding = (tool: RestTool | null): boolean => {
   return isOpen;
 };
 
-/** For the button of everything that models can do: also without a label, by the class alone. */
-export function useRestHelp(tool: RestTool | null): Help | null {
-  const isOpen = useIsFinding(tool);
-  const byName = useEditor(({ labels, selected, activeClass, workspace }) => {
+/** The chosen class, while nothing is marked with it: then its name says what to find. */
+const useByName = (): string | null =>
+  useEditor(({ labels, selected, activeClass, workspace }) => {
     if (selected.size || [...labels.values()].some((l) => l.class_id === activeClass)) return null;
     return workspace.label_schema.classes?.find((c) => c.id === activeClass)?.name ?? null;
   });
+
+/** Offers that in the bar, or else what stands there otherwise. */
+export function FindByName({ tool, children }: { tool: RestTool | null; children: ReactNode }) {
+  const name = useByName();
+  if (!tool || !name) return children;
+  return (
+    <Tooltip content="A model goes by the name of the class" keys="shift+j">
+      <Button size="sm" variant="ghost" icon={ScanSearch} onClick={() => void tool.start()}>
+        Find every {name}
+      </Button>
+    </Tooltip>
+  );
+}
+
+/** For the button of everything that models can do: also without a label, by the class alone. */
+export function useRestHelp(tool: RestTool | null): Help | null {
+  const isOpen = useIsFinding(tool);
+  const byName = useByName();
   if (!tool) return null;
   return {
     icon: ScanSearch,

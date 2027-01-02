@@ -25,11 +25,11 @@ import { useStore } from "zustand";
 import { plural } from "@/lib/format";
 import { CROWD } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, type MenuEntry, Swatch, toast } from "@/ui";
+import { Button, IconButton, type MenuEntry, Swatch, Tooltip, toast } from "@/ui";
 import { useClasses, useEditor, useNumbers } from "../context";
 import { useLinkEntries } from "../panels/Relations";
 import type { EditorSession } from "../session";
-import { isTrack, type Label, type ObjectClass, type ShapeKind } from "../types";
+import { isSuggestion, isTrack, type Label, type ObjectClass, type ShapeKind } from "../types";
 import type { Board } from "./board";
 import { cutOut, fewerPoints, isArea, join, toBox, toMask, toPolygon } from "./convert";
 import { round, type Shape, type ShapeData } from "./geometry";
@@ -216,14 +216,22 @@ export function ShapeActions({ board }: { board: Board }) {
   );
   return (
     <>
-      {hasRest && (
-        <IconButton
-          icon={ScanSearch}
-          label="Find everything that looks like it"
-          keys="shift+j"
-          onClick={findRest}
-        />
-      )}
+      {/* Whoever drew one wants the others next. Of a suggestion they say first whether it is right. */}
+      {hasRest &&
+        (chosen.some((c) => isSuggestion(c.label)) ? (
+          <IconButton
+            icon={ScanSearch}
+            label="Find everything that looks like it"
+            keys="shift+j"
+            onClick={findRest}
+          />
+        ) : (
+          <Tooltip content="Everything that looks like it" keys="shift+j">
+            <Button size="sm" variant="ghost" icon={ScanSearch} onClick={findRest}>
+              Find the rest
+            </Button>
+          </Tooltip>
+        ))}
       {actions
         .filter((a) => a.isNext)
         .map(({ label, icon, keys, run }) => (
