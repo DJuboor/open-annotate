@@ -66,7 +66,7 @@ export function Sessions() {
                     {deviceName(s.user_agent)} {s.current && <Badge>This browser</Badge>}
                   </span>
                 }
-                description={
+                note={
                   <>
                     {s.ip && `${s.ip} · `}
                     {s.current ? (

@@ -34,7 +34,7 @@ test("on a phone, the first page of the site shows the way to the demo at once",
   const demo = page.getByRole("link", { name: "Open the demo" });
   await expect(demo).toBeInViewport({ ratio: 1 });
   await demo.click();
-  await expect(page.getByText("This is a demo. Try anything")).toBeVisible();
+  await expect(page.getByText("Demo. Try anything")).toBeVisible();
 });
 
 test("what a visitor draws in the video on the first page is followed", async ({ page }) => {

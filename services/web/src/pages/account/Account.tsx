@@ -8,7 +8,7 @@ import { useMemberActions } from "@/pages/members/actions";
 import { SavedMark, useSavedText } from "@/pages/settings/parts";
 import { switchOrg, useMe, useOrg } from "@/shell/me";
 import { showShortcuts } from "@/shell/ShortcutHelp";
-import { Avatar, Button, Field, Input, Kbd, Notice, Page, Panel, Section, Setting } from "@/ui";
+import { Avatar, Button, Field, Input, Notice, Page, Panel, Section, Setting } from "@/ui";
 import { Appearance } from "./Appearance";
 import { EmailSetting } from "./Email";
 import { PasswordSetting } from "./Password";
@@ -55,7 +55,7 @@ export default function Account() {
           </Field>
         )}
       </Section>
-      <Section title="Appearance" description="On this browser.">
+      <Section title="Appearance" about="Only in this browser.">
         <Appearance />
       </Section>
       {!me.account_locked && (
@@ -74,14 +74,7 @@ export default function Account() {
       {hasKeyboard && (
         <Section title="Keyboard">
           <Panel>
-            <Setting
-              title="Shortcuts"
-              description={
-                <>
-                  Press <Kbd keys="?" /> on any page to see the ones that work there.
-                </>
-              }
-            >
+            <Setting title="Shortcuts" about="On any page, ? shows the shortcuts that work there.">
               <Button onClick={showShortcuts}>Show shortcuts</Button>
             </Setting>
           </Panel>
@@ -104,7 +97,7 @@ function Organizations() {
           <Setting
             key={org.id}
             title={org.name}
-            description={org.id === current.id ? `${org.role_name}, open now` : org.role_name}
+            note={org.id === current.id ? `${org.role_name}, open now` : org.role_name}
           >
             {org.id === current.id ? (
               <Button size="sm" onClick={() => remove({ user: me })}>
@@ -127,12 +120,12 @@ function Organizations() {
           <Setting
             key={org.id}
             title={org.name}
-            description={
+            note={
               org.needs === "two_step"
-                ? "Opens only with two-step sign-in. Turn it on above."
+                ? "Needs two-step sign-in"
                 : org.sign_in_url
-                  ? "Opens only with single sign-on"
-                  : "Opens only with single sign-on, which is not working. Ask one of its owners."
+                  ? "Needs single sign-on"
+                  : "Its single sign-on is broken. Ask an owner."
             }
           >
             {org.sign_in_url && (

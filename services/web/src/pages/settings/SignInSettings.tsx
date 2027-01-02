@@ -168,12 +168,13 @@ function RequireSso({ isOn, providers }: { isOn: boolean; providers: Schemas["Ss
     <Panel>
       <Setting
         title="Require single sign-on"
-        description={
+        about="A password then no longer opens this organization, except for its owners, so that somebody gets in when the provider fails."
+        note={
           untested
-            ? `Test ${untested.name} first: nobody has got through with its present settings yet. If they are wrong, only owners with a password could get in.`
+            ? `Test ${untested.name} first`
             : !isOn && !on.length
-              ? "Turn on a provider first. A password then no longer opens this organization, except for its owners."
-              : "A password then no longer opens this organization. Owners can still use theirs, so that somebody gets in when the provider fails: at least one owner needs a password."
+              ? "Turn on a provider first"
+              : undefined
         }
       >
         {untested && isOwner ? (
@@ -231,11 +232,8 @@ function RequireTwoStep({ policy }: { policy: Schemas["SignInPolicy"] }) {
     <Panel>
       <Setting
         title="Require two-step sign-in"
-        description={
-          needsOwn
-            ? "Turn it on for your own account first, or you could not get in any more."
-            : "A password then opens this organization only together with a code from the phone. Identity providers ask for a second step themselves."
-        }
+        about="A password then opens this organization only with a code from the phone. Identity providers ask for a second step themselves."
+        note={needsOwn ? "Turn it on for yourself first" : undefined}
       >
         {needsOwn ? (
           <ButtonLink to="/account">Your account</ButtonLink>

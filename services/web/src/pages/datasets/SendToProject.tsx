@@ -214,7 +214,7 @@ export function SendToProject({
               Only some of them, chosen at random
             </Checkbox>
             {sample !== null && (
-              <Field label="How many" hint={`Up to ${count(most)}`}>
+              <Field label="How many" note={`Up to ${count(most)}`}>
                 <Input
                   type="number"
                   min={1}
@@ -231,10 +231,8 @@ export function SendToProject({
           <>
             <Field
               label="Tag for these items"
-              hint={
-                !strangers &&
-                `${plural(usage.items, "item gets", "items get")} this tag, so that the project takes exactly them.`
-              }
+              note={!strangers && plural(usage.items, "item")}
+              hint="They get this tag, so that the project takes exactly them."
             >
               <Input value={tag} onChange={(e) => setTypedTag(e.target.value)} />
             </Field>

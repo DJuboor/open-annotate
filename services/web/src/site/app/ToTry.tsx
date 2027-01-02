@@ -36,8 +36,8 @@ export function ToTry() {
     <div className="border-line border-b bg-accent-soft/45">
       <div className="mx-auto w-full max-w-[max(84rem,66vw)] px-4 pt-5 pb-5 sm:px-8 sm:pt-7 lg:px-10">
         <Section
-          title="This is a demo. Try anything"
-          description="The team and its work are invented. What you change stays in this tab, and is gone when you load the page again."
+          title="Demo. Try anything"
+          about="The team and its work are invented. What you change stays in this tab, and is gone when you load the page again."
           actions={
             <Button size="sm" onClick={() => window.location.assign("./#install")}>
               Run it yourself

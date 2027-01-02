@@ -4,11 +4,13 @@ import {
   Select as RadixSelect,
   Slider as RadixSlider,
   Switch as RadixSwitch,
+  Tooltip as RadixTooltip,
   ToggleGroup,
 } from "radix-ui";
 import {
   type ComponentProps,
   createContext,
+  type ReactElement,
   type ReactNode,
   use,
   useId,
@@ -17,6 +19,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { backToWork } from "@/lib/shortcuts";
+import { Info } from "./info";
 
 interface FieldState {
   id: string;
@@ -35,39 +38,52 @@ export function useFieldProps(id?: string) {
   };
 }
 
-/** A label, its control, and below it a hint or what is wrong. */
+/** A label of one or two words, its control, and below it what is wrong. */
 export function Field({
   label,
   hint,
+  note,
   error,
   optional = false,
   children,
   className,
 }: {
   label: ReactNode;
+  /** Explains the label to whoever points at the sign after it. */
   hint?: ReactNode;
+  /** What is true right now, such as how many it will be. Everybody sees it. */
+  note?: ReactNode;
   error?: string | null;
   optional?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   const id = useId();
-  const note = error || hint;
+  const below = error || note;
+  const described = [hint && `${id}-hint`, below && `${id}-note`].filter(Boolean).join(" ");
   return (
-    <FieldContext value={{ id, describedBy: note ? `${id}-note` : undefined, invalid: !!error }}>
+    <FieldContext value={{ id, describedBy: described || undefined, invalid: !!error }}>
       <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-        <label htmlFor={id} className="font-[560] text-small">
-          {label}
-          {optional && <span className="ml-1.5 font-normal text-ink-3">optional</span>}
-        </label>
+        <div className="flex items-center gap-1">
+          <label htmlFor={id} className="font-[560] text-small">
+            {label}
+            {optional && <span className="ml-1.5 font-normal text-ink-3">optional</span>}
+          </label>
+          <Info>{hint}</Info>
+        </div>
+        {hint && (
+          <span id={`${id}-hint`} hidden>
+            {hint}
+          </span>
+        )}
         {children}
-        {note && (
+        {below && (
           <p
             id={`${id}-note`}
             role={error ? "alert" : undefined}
             className={cn("text-small", error ? "text-bad" : "text-ink-3")}
           >
-            {note}
+            {below}
           </p>
         )}
       </div>
@@ -193,7 +209,7 @@ export function SearchInput({
 export interface Choice<T extends string = string> {
   value: T;
   label: ReactNode;
-  /** A second line that explains the choice. */
+  /** Explains the choice while somebody points at it, and below it where nobody can point. */
   description?: string;
   disabled?: boolean;
 }
@@ -252,27 +268,52 @@ export function Select<T extends string>({
         >
           <RadixSelect.Viewport className="p-1.5">
             {options.map((c) => (
-              <RadixSelect.Item
-                key={c.value}
-                value={c.value}
-                disabled={c.disabled}
-                className="relative flex cursor-pointer select-none items-start gap-2 rounded-sm py-2 pr-3.5 pl-8 text-small outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-hover data-[disabled]:text-ink-4 pointer-coarse:py-3"
-              >
-                <RadixSelect.ItemIndicator className="absolute top-2.5 left-2.5 pointer-coarse:top-3.5">
-                  <Check className="size-4 text-accent-ink" aria-hidden />
-                </RadixSelect.ItemIndicator>
-                <span>
-                  <RadixSelect.ItemText>{c.label}</RadixSelect.ItemText>
-                  {c.description && (
-                    <span className="mt-0.5 block text-caption text-ink-3">{c.description}</span>
-                  )}
-                </span>
-              </RadixSelect.Item>
+              <Explained key={c.value} by={c.description}>
+                <RadixSelect.Item
+                  value={c.value}
+                  disabled={c.disabled}
+                  className="relative flex cursor-pointer select-none items-start gap-2 rounded-sm py-2 pr-3.5 pl-8 text-small outline-none data-[disabled]:pointer-events-none data-[highlighted]:bg-hover data-[disabled]:text-ink-4 pointer-coarse:py-3"
+                >
+                  <RadixSelect.ItemIndicator className="absolute top-2.5 left-2.5 pointer-coarse:top-3.5">
+                    <Check className="size-4 text-accent-ink" aria-hidden />
+                  </RadixSelect.ItemIndicator>
+                  <span>
+                    <RadixSelect.ItemText>{c.label}</RadixSelect.ItemText>
+                    {c.description && (
+                      <span className="mt-0.5 block text-caption text-ink-3 pointer-fine:hidden">
+                        {c.description}
+                      </span>
+                    )}
+                  </span>
+                </RadixSelect.Item>
+              </Explained>
             ))}
           </RadixSelect.Viewport>
         </RadixSelect.Content>
       </RadixSelect.Portal>
     </RadixSelect.Root>
+  );
+}
+
+/** Explains an option of a menu beside it, while the pointer or the arrow keys are on it. */
+function Explained({ by, children }: { by: string | undefined; children: ReactElement }) {
+  if (!by) return children;
+  return (
+    <RadixTooltip.Provider delayDuration={80}>
+      <RadixTooltip.Root>
+        <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
+        <RadixTooltip.Portal>
+          <RadixTooltip.Content
+            side="right"
+            sideOffset={12}
+            collisionPadding={8}
+            className="z-80 max-w-64 animate-fade text-pretty rounded-[9px] bg-ink px-3 py-2 font-[520] text-canvas text-caption pointer-coarse:hidden"
+          >
+            {by}
+          </RadixTooltip.Content>
+        </RadixTooltip.Portal>
+      </RadixTooltip.Root>
+    </RadixTooltip.Provider>
   );
 }
 
@@ -332,6 +373,7 @@ export function Checkbox({
   onChange,
   children,
   hint,
+  note,
   disabled,
   className,
   "aria-label": ariaLabel,
@@ -339,7 +381,10 @@ export function Checkbox({
   checked: boolean | "indeterminate";
   onChange: (checked: boolean) => void;
   children?: ReactNode;
+  /** Explains the text to whoever points at the sign after it. */
   hint?: ReactNode;
+  /** What is true right now. Everybody sees it. */
+  note?: ReactNode;
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
@@ -376,13 +421,14 @@ export function Checkbox({
         <label
           htmlFor={id}
           className={cn(
-            "text-body pointer-coarse:-my-2.5 pointer-coarse:block pointer-coarse:py-2.5",
+            "text-body pointer-coarse:-my-2.5 pointer-coarse:inline-block pointer-coarse:py-2.5",
             !disabled && "cursor-pointer",
           )}
         >
           {children}
         </label>
-        {hint && <p className="text-ink-3 text-small">{hint}</p>}
+        <Info className="ml-1">{hint}</Info>
+        {note && <p className="text-ink-3 text-small">{note}</p>}
       </div>
     </div>
   );

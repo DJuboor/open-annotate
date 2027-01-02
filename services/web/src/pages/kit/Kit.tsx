@@ -88,7 +88,7 @@ export default function Kit() {
     <div data-scroll className="h-dvh overflow-auto">
       <Page
         title="Component kit"
-        description="What every page is made of. Class colors are the only colors, apart from the accent and errors."
+        about="What every page is made of. Class colors are the only colors, apart from the accent and errors."
         actions={
           <Segmented
             aria-label="Theme"
@@ -266,10 +266,10 @@ export default function Kit() {
             </Row>
             <CopyField value="uv run openannotate login" />
             <Panel className="max-w-3xl">
-              <Setting title="Review" description="A second person checks every task">
+              <Setting title="Review" about="A second person checks every task">
                 <Switch checked={on} onChange={setOn} aria-label="Review" />
               </Setting>
-              <Setting title="People per task" description="How many label each item independently">
+              <Setting title="People per task" about="How many label each item independently">
                 <Input defaultValue="2" className="w-20" />
               </Setting>
             </Panel>

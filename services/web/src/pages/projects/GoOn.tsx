@@ -49,10 +49,8 @@ function GoOn({
   return (
     <Field
       label={`Their ${plural(total, "open task")}`}
-      hint={
-        rest > 0 &&
-        `${plural(rest, "task")} in ${where} ${rest === 1 ? "goes" : "go"} back to the queue, because ${firstName(chosen!.user.name)} cannot do ${rest === 1 ? "it" : "them"}.`
-      }
+      note={rest > 0 && `${plural(rest, "task")} back to the queue`}
+      hint={rest > 0 && `${firstName(chosen!.user.name)} cannot do those in ${where}.`}
     >
       <Combobox
         value={to}

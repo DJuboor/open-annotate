@@ -214,7 +214,7 @@ export function Found({
           {found.people.length > 0 && (
             <Section
               title="Who labeled"
-              description="What a member labeled counts as theirs, in later files too, and they are added to the project. Everybody else stays a name, which takes no seat. You can also say this later, in the settings of the project under People."
+              about="Labels of a member count as theirs, in later files too. Everybody else stays a name."
               className="mt-10"
             >
               <Who
@@ -227,10 +227,8 @@ export function Found({
           )}
           <Section
             title="Label schema"
-            description={
-              found.has_own_schema
-                ? undefined
-                : "The file has no setup, so this is what its labels say. Correct what is wrong."
+            about={
+              found.has_own_schema ? undefined : "The file has no setup, so its labels were read."
             }
             className="mt-10"
           >

@@ -43,7 +43,7 @@ export function WebhookFields({
             <Checkbox
               key={t.name}
               checked={values.events.includes(t.name)}
-              hint={<code className="font-mono text-caption">{t.name}</code>}
+              note={<code className="font-mono text-caption">{t.name}</code>}
               onChange={(on) =>
                 onChange({
                   ...values,

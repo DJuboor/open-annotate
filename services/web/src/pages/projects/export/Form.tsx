@@ -252,11 +252,7 @@ export function IncludeFiles({
     <Checkbox
       checked={isOn}
       onChange={(media) => onChange({ media })}
-      hint={
-        isOn && needsFiles(format)
-          ? undefined
-          : "Otherwise the export has only their names and addresses, and is small."
-      }
+      hint="Without them the export has only their names and addresses, and is small."
     >
       Include the files
       {size && (
@@ -309,7 +305,7 @@ export function Contents({
         <div className="mt-4 grid gap-x-6 gap-y-5 sm:grid-cols-2">
           <Field
             label="Tasks"
-            hint={
+            note={
               format.counts_votes && wanted.which === "done" && project.progress.review && several
                 ? "Tasks that people disagree about can still be in review. Without them the votes look more certain than they are."
                 : undefined
@@ -350,7 +346,7 @@ export function Contents({
             <Field
               label="Classes"
               error={wanted.classes?.length === 0 ? "Tick at least one class." : undefined}
-              hint={wanted.classes && files && files.empty > 0 && emptyInWords(files, modality)}
+              note={wanted.classes && files && files.empty > 0 && emptyInWords(files, modality)}
             >
               <MultiCombobox
                 value={wanted.classes ?? classes.map((c) => c.id)}
@@ -375,7 +371,7 @@ export function Contents({
           )}
           <Field
             label="Labels"
-            hint={
+            note={
               wanted.labels === "suggestions" && wanted.which !== "all"
                 ? "Tasks that nobody labeled are not finished. Choose all tasks above to get them."
                 : undefined
@@ -459,7 +455,7 @@ export function Contents({
             <Checkbox
               checked={wanted.edges}
               onChange={(edges) => onChange({ edges })}
-              hint="They stand between the end of one page and the start of the next, so a text reads better without them."
+              hint="What stands between the end of one page and the start of the next."
             >
               Include headers, footers and page numbers
             </Checkbox>
@@ -470,14 +466,14 @@ export function Contents({
             <Checkbox
               checked={wanted.gold}
               onChange={(gold) => onChange({ gold })}
-              hint="Tasks with a known answer that check people's work. Keep the list away from them."
+              hint="Tasks with a known answer that check people. Keep the list away from them."
             >
               Include gold tasks that are still in use
             </Checkbox>
             <Checkbox
               checked={wanted.canary}
               onChange={(canary) => onChange({ canary })}
-              hint="Every record gets a string that is nowhere else. Search for it later to find out whether a model or a public dataset contains this data."
+              hint="A string that is nowhere else. Search for it later to find out whether a model or a public dataset contains this data."
             >
               Mark the records
             </Checkbox>

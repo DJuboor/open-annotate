@@ -121,17 +121,17 @@ function Ending() {
       {canAudit && (
         <Setting
           title="What changed here"
-          description="Who changed the settings, the people and the work of this project, and when."
+          about="Who changed the settings, the people and the work, and when."
         >
           <ButtonLink to={`/settings/audit?project=${project.id}`}>Open the audit log</ButtonLink>
         </Setting>
       )}
       <Setting
         title={archived ? "This project is archived" : "Archive this project"}
-        description={
+        about={
           archived
             ? "It gives out no tasks. Its labels can still be looked at and exported."
-            : "It gives out no more tasks and leaves the list of projects. Labels stay, can be exported, and you can bring it back at any time."
+            : "It gives out no more tasks and leaves the list. You can bring it back at any time."
         }
       >
         <Button
@@ -151,10 +151,10 @@ function Ending() {
       </Setting>
       <Setting
         title="Delete this project"
-        description={
+        about={
           project.is_sample
-            ? "This sample goes with its data and its label schema."
-            : "Its tasks, everything people labeled and its exports go with it, for good. The data stays in its datasets, unless you choose otherwise."
+            ? "With its data and its label schema."
+            : "With its tasks, labels and exports, for good. The data stays, unless you choose otherwise."
         }
       >
         <Button

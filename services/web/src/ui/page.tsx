@@ -14,6 +14,7 @@ import { Link, NavLink, useLocation } from "react-router";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton } from "./button";
+import { Info } from "./info";
 
 /** True below a bar that says already where somebody is, as in a project. Pages repeat no title. */
 export const NamedAbove = createContext(false);
@@ -39,6 +40,7 @@ export function Heading({ className, ...props }: ComponentProps<"h1">) {
 /** The frame of every page that is not an editor: title, what you can do, content. */
 export function Page({
   title,
+  about,
   description,
   back,
   actions,
@@ -47,6 +49,9 @@ export function Page({
   width = "wide",
 }: {
   title: ReactNode;
+  /** Explains the title to whoever points at the sign after it. */
+  about?: ReactNode;
+  /** What somebody wrote about it, or how things stand. Everybody sees it. */
   description?: ReactNode;
   back?: { to: string; label: string };
   actions?: ReactNode;
@@ -91,9 +96,12 @@ export function Page({
             </Link>
           )}
           <div className="flex min-h-9.5 flex-wrap items-center gap-x-4 gap-y-3">
-            <Heading className="min-w-0 flex-1 truncate font-[640] text-title max-sm:flex-auto max-sm:whitespace-normal max-sm:text-[1.625rem] max-sm:text-balance">
-              {title}
-            </Heading>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 max-sm:flex-auto">
+              <Heading className="min-w-0 truncate font-[640] text-title max-sm:whitespace-normal max-sm:text-[1.625rem] max-sm:text-balance">
+                {title}
+              </Heading>
+              <Info>{about}</Info>
+            </div>
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </div>
           {description && (
@@ -156,13 +164,17 @@ export function useTitle(title: string | undefined): void {
 /** A part of a page with its own heading. */
 export function Section({
   title,
-  description,
+  about,
+  note,
   actions,
   children,
   className,
 }: {
   title?: ReactNode;
-  description?: ReactNode;
+  /** Explains the title to whoever points at the sign after it. */
+  about?: ReactNode;
+  /** How things stand. Everybody sees it. */
+  note?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -173,19 +185,20 @@ export function Section({
         <div
           className={cn(
             "mb-4 flex min-h-8 flex-wrap gap-x-4 gap-y-2",
-            description ? "items-end" : "items-center",
+            note ? "items-end" : "items-center",
           )}
         >
           <div
             className={cn(
               "flex-1",
-              actions ? (description ? "min-w-[min(100%,16rem)]" : "min-w-32") : "min-w-0",
+              actions ? (note ? "min-w-[min(100%,16rem)]" : "min-w-32") : "min-w-0",
             )}
           >
-            <h2 className="font-[620] text-heading">{title}</h2>
-            {description && (
-              <p className="mt-0.5 max-w-[66ch] text-body text-ink-2">{description}</p>
-            )}
+            <div className="flex items-center gap-1.5">
+              <h2 className="font-[620] text-heading">{title}</h2>
+              <Info>{about}</Info>
+            </div>
+            {note && <p className="mt-0.5 max-w-[66ch] text-body text-ink-2">{note}</p>}
           </div>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
@@ -212,18 +225,25 @@ export function Panel({ children, className }: { children: ReactNode; className?
 /** One setting: what it is on the left, its control on the right. */
 export function Setting({
   title,
-  description,
+  about,
+  note,
   children,
 }: {
   title: ReactNode;
-  description?: ReactNode;
+  /** Explains the title to whoever points at the sign after it. */
+  about?: ReactNode;
+  /** How things stand, such as an address or when it was used. Everybody sees it. */
+  note?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-8 gap-y-3 px-4 py-4 sm:px-5">
-      <div className="min-w-56 flex-1">
-        <p className="font-[560] text-body">{title}</p>
-        {description && <p className="mt-0.5 max-w-[62ch] text-ink-3 text-small">{description}</p>}
+    <div className="flex flex-wrap items-center gap-x-8 gap-y-3 px-4 py-3.5 sm:px-5">
+      <div className="min-w-44 flex-1">
+        <p className="flex items-center gap-1.5 font-[560] text-body">
+          {title}
+          <Info>{about}</Info>
+        </p>
+        {note && <p className="mt-0.5 max-w-[62ch] text-ink-3 text-small">{note}</p>}
       </div>
       <div className="flex min-w-0 items-center gap-2">{children}</div>
     </div>

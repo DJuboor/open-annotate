@@ -58,32 +58,29 @@ function OfOrganization() {
             <Input size="lg" maxLength={200} autoComplete="off" {...name.field} />
           </Field>
           <Panel>
-            <Setting title="Organization ID" description={<Breaking>{org.id}</Breaking>}>
+            <Setting title="Organization ID" note={<Breaking>{org.id}</Breaking>}>
               <CopyButton text={org.id} />
             </Setting>
             <Setting
               title="Version"
-              description={
-                <>
-                  Of this installation of OpenAnnotate.{" "}
-                  <a
-                    href="/licenses.txt"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-accent-ink hover:underline"
-                  >
-                    What it is made of
-                  </a>
-                </>
+              note={
+                <a
+                  href="/licenses.txt"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-accent-ink hover:underline"
+                >
+                  Licenses
+                </a>
               }
             >
               <span className="num text-body">{status.data?.version}</span>
             </Setting>
             <Setting
               title="Email"
-              description={
+              about={
                 status.data?.mail === false
-                  ? "No mail server is set up. Send people their invitation links yourself."
+                  ? "No mail server is set up. Send people their links yourself."
                   : "Invitations and links for new passwords go out by email."
               }
             >

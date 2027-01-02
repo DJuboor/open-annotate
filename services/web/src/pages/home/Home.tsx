@@ -249,7 +249,6 @@ function ForReaders({ projects }: { projects: Project[] }) {
   return (
     <Section
       title={readsReports ? "Reports" : "Your projects"}
-      description={readsReports && "How much was done, by whom, and how much people agree."}
       actions={
         readsReports && (
           <ButtonLink to="/reports" variant="primary" icon={ChartColumn}>

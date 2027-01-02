@@ -51,7 +51,7 @@ export default function Conversations() {
         <Panel>
           <Setting
             title="Answers to each message"
-            description={
+            about={
               models.length > answers
                 ? `Each conversation draws ${answers} of the ${models.length} models and keeps them to its end.`
                 : "With several, people see them side by side and say which is better."
@@ -69,7 +69,7 @@ export default function Conversations() {
           </Setting>
           <Setting
             title="Messages of the person"
-            description="From the first number on they may submit it. At the second it ends."
+            about="From the first number on they may submit it. At the second it ends."
           >
             <Amount
               live
@@ -93,7 +93,7 @@ export default function Conversations() {
           </Setting>
           <Setting
             title="Better answers"
-            description="People may write what a model should have said, and the conversation goes on with it."
+            about="People write what a model should have said, and the conversation goes on with it."
           >
             <Switch
               aria-label="Better answers"
@@ -103,7 +103,7 @@ export default function Conversations() {
           </Setting>
           <Setting
             title="Longest answer"
-            description="A model is stopped there, and what it thinks before it answers counts too. 8,192 tokens are about 6,000 English words."
+            about="A model is stopped there. 8,192 tokens are about 6,000 English words, with what it thinks."
           >
             <Amount
               live

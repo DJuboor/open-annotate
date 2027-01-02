@@ -24,10 +24,10 @@ export function ForPeople() {
       <Panel>
         <Setting
           title="Show people what the model said"
-          description={
+          about={
             isShown
-              ? "This is about all suggestions, also those of an assistant or a file. It is faster, but people tend to agree with what is there, so these items do not count when the model is measured."
-              : "Off for all suggestions, also those of an assistant or a file. Every item that people finish shows how good the model is."
+              ? "Faster, but people tend to agree with what is there, so these items do not measure the model."
+              : "Every item that people finish shows how good the model is."
           }
         >
           <Switch
@@ -40,7 +40,7 @@ export function ForPeople() {
         {isShown && (
           <Setting
             title="Keep some items without it"
-            description="People do not know which these are. They show whether the model is still as good as you measured."
+            about="Nobody knows which these are. They show whether the model is still as good."
           >
             <Select
               aria-label="Items without the model’s answers"

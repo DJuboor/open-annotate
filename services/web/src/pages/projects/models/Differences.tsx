@@ -12,10 +12,10 @@ export function Differences({ found }: { found: FirstPass }) {
   return (
     <Section
       title="What it mixes up"
-      description={
-        isOne
-          ? `It was right about ${count(first.agreed)} of all ${count(first.compared)} that were compared, however sure it was${first.left_open ? `, and left ${count(first.left_open)} open` : ""}`
-          : "In all that was compared, however sure it was"
+      about="In all that was compared, however sure it was."
+      note={
+        isOne &&
+        `${count(first.agreed)} of ${count(first.compared)} right${first.left_open ? `, ${count(first.left_open)} open` : ""}`
       }
     >
       <RankedBars

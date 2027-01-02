@@ -66,7 +66,7 @@ export function Combined() {
   return (
     <Section
       title="Everybody's answers together"
-      description="Each question decided by all who answered it. Whoever is more often right about an answer counts more, which follows from the answers of everybody and from gold tasks."
+      about="Decided by all who answered. Whoever is more often right about an answer counts more."
     >
       {isCounting ? (
         <Skeleton className="h-6 w-full max-w-xl" />

@@ -84,7 +84,7 @@ export default function Datasets() {
   return (
     <Page
       title="Datasets"
-      description="The files and texts of your organization. Projects label items from here, and several can share them."
+      about="The files and texts of your organization. Several projects can share them."
       actions={
         canWrite && (
           <Button variant="primary" icon={Plus} onClick={create}>
@@ -281,9 +281,7 @@ function NewDataset({ onClose }: { onClose: () => void }) {
         {!!buckets?.length && (
           <Field
             label="Files are in"
-            hint={
-              bucket !== "none" && "Items point to files in this bucket. Nothing is copied from it."
-            }
+            hint="Items point to files in a bucket. Nothing is copied from it."
           >
             <Select
               value={bucket}

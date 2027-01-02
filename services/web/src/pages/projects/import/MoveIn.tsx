@@ -208,7 +208,7 @@ function Mover() {
           if (step === 0) set({ from: null }, { push: true });
         }}
         question="Which one comes first?"
-        description={`These are ${count(exports.length)} exports, and each becomes a project of its own. Drop the files again for the next one.`}
+        about="Each becomes a project of its own. Drop the files again for the next one."
       >
         <ul className="grid gap-2">
           {exports.map((e) => (
@@ -236,7 +236,7 @@ function Mover() {
         {...page}
         steps={STEPS}
         question="Where are your labels now?"
-        description="One export becomes a project here, with its items, its label schema and the labels people made."
+        about="One export becomes a project, with its items, its label schema and the labels people made."
       >
         <FileDrop
           page
@@ -340,7 +340,7 @@ function Outcome({ job, onAgain }: { job: Job; onAgain: () => void }) {
       <StepPage
         {...page}
         question="Your project is on its way"
-        description="It opens when it is ready. This goes on when you leave the page."
+        about="This goes on when you leave the page."
       >
         <div className="max-w-xl">
           <JobProgress job={job} />

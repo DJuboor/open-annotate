@@ -173,7 +173,7 @@ export function Trained({ found, newest }: { found: Training; newest: Model }) {
       {found.worst.length > 0 && (
         <Section
           title="What it got wrong"
-          description="Sometimes the label was wrong, and not the model. Each opens with both."
+          about="Sometimes the label was wrong, and not the model."
           actions={
             maySeeQuality && quality && <ButtonLink to={quality}>See every mistake</ButtonLink>
           }
@@ -276,7 +276,7 @@ export function OneModel({ model }: { model: Model }) {
   return (
     <Setting
       title={model.name}
-      description={`${date(model.created_at)}, from ${plural(model.pictures, "picture")}`}
+      note={`${date(model.created_at)}, from ${plural(model.pictures, "picture")}`}
     >
       <span className="num mr-3 text-body text-ink-2">{inShares(model)}</span>
       <TakeAlong model={model} />
@@ -291,14 +291,14 @@ function Use({ model }: { model: Model }) {
       <Panel>
         <Setting
           title="Take it with you"
-          description="A ZIP with the model as ONNX, its classes, and a short Python program that runs it on any computer."
+          about="A ZIP with the model as ONNX, its classes and a short Python program that runs it."
         >
           <TakeAlong model={model} />
         </Setting>
         <div>
           <Setting
             title="Ask it from your own program"
-            description="Send a picture to its address, and get the boxes back."
+            about="Send a picture to its address, and get the boxes back."
           >
             <Button aria-expanded={open} icon={ChevronDown} onClick={() => setOpen(!open)}>
               {open ? "Hide the code" : "Show the code"}
@@ -326,11 +326,12 @@ function Again({ found }: { found: Training }) {
       <Panel>
         <Setting
           title="Train again"
-          description={
+          about={
             fresh > 0
-              ? `${plural(fresh, "more picture")} to learn from since the last time. The new model is checked on the same pictures, so you see what they were worth.`
-              : "No new pictures since the last time. It is worth it when labels were corrected, or when the last training was stopped early."
+              ? "The new model is checked on the same pictures, so you see what the new ones were worth."
+              : "Worth it when labels were corrected, or when the last training was stopped early."
           }
+          note={fresh > 0 ? plural(fresh, "new picture") : "No new pictures"}
         >
           {found.servers.length > 0 && (
             <Button loading={train.isPending} onClick={() => train.start()}>

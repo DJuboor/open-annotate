@@ -47,16 +47,13 @@ export function TwoStepSetting({
             Two-step sign-in {isOn && <Badge tone="good">On</Badge>}
           </span>
         }
-        description={[
-          "A code from an app on your phone, asked for after your password",
-          closed.length &&
-            `${listed(closed)} ${closed.length === 1 ? "opens" : "open"} only with it`,
-          isOn &&
-            !codes &&
-            `You have ${plural(left, "recovery code")} left${left < 4 ? ". Turn it off and on again for new ones" : ""}`,
+        about="A code from an app on your phone, asked for after your password."
+        note={[
+          closed.length && `Needed for ${listed(closed)}`,
+          isOn && !codes && `${plural(left, "recovery code")} left`,
         ]
           .filter(Boolean)
-          .join(". ")}
+          .join(" · ")}
       >
         {!open && !codes && (
           <Button

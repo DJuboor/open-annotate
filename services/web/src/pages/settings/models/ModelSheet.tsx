@@ -368,13 +368,12 @@ function ModelForm({
       label="API key"
       optional={!isHosted && !model?.has_api_key}
       error={wrong("api_key") ?? (isCode(error, "key_needed") ? messageOf(error) : undefined)}
-      hint={
-        keyPage ? (
+      hint="Stored encrypted, and never shown again."
+      note={
+        keyPage && (
           <>
-            Make one at <Away to={keyPage} />. It is stored encrypted and never shown again.
+            Make one at <Away to={keyPage} />
           </>
-        ) : (
-          "Only if the server asks for one. It is stored encrypted and never shown again."
         )
       }
     >
@@ -404,7 +403,7 @@ function ModelForm({
             error={
               wrong("url") ?? (isCode(error, "blocked_address") ? messageOf(error) : undefined)
             }
-            hint={
+            note={
               <>
                 {form.url
                   ? destination(form.url)
@@ -431,7 +430,7 @@ function ModelForm({
               hint={
                 kind === "decision"
                   ? "A fixed version keeps what you measured true. A name like “latest” changes without notice."
-                  : "The name the server knows it by"
+                  : "The name the server knows it by."
               }
             >
               <Input

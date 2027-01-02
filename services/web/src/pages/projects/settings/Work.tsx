@@ -8,7 +8,7 @@ import { plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
 import { MultiCombobox, Panel, Section, Select, Setting, Switch, toast, toastError } from "@/ui";
 import { Amount, tasksAt } from "../parts";
-import { items, type Workflow, wayInWords, workflowOf } from "../workflow";
+import { type Workflow, wayInWords, workflowOf } from "../workflow";
 import { useSaveProject } from "./save";
 import { TheWay } from "./Way";
 
@@ -66,7 +66,7 @@ export default function Work() {
         <Panel>
           <Setting
             title="Time until others get a task"
-            description="When somebody opens a task and does nothing for this long, it goes back to everybody. What they labeled is kept for them. Tasks that are open now keep the time they got, until their next change. Tasks you assigned do not run out."
+            about="A task that somebody opened and left goes back to everybody after this. What they labeled is kept for them."
           >
             <Select
               aria-label="Time until others get a task"
@@ -80,7 +80,7 @@ export default function Work() {
           </Setting>
           <Setting
             title="Skipping"
-            description="People can skip a task and say why. Without it, they can only label a task or leave it. Tasks that were skipped before stay skipped."
+            about="People can skip a task and say why. Without it, they can only label a task or leave it."
           >
             <Switch
               aria-label="Skipping"
@@ -90,7 +90,7 @@ export default function Work() {
           </Setting>
           <Setting
             title="Shown beside the item"
-            description={`Metadata that people see while they label, such as the prompt a video was made from. Annotators and reviewers get nothing else of the metadata, because it could tell them the answer.`}
+            about="Metadata that people see while they label. They see nothing else of it, because it could tell them the answer."
           >
             <MultiCombobox
               aria-label="Shown beside the item"
@@ -107,7 +107,7 @@ export default function Work() {
           </Setting>
           <Setting
             title="Hide names from reviewers"
-            description="Reviewers do not see who made the labels, in the editor and in the list of tasks. It applies at once, also to tasks in review."
+            about="They do not see who made the labels. It applies at once."
           >
             <Switch
               aria-label="Hide names from reviewers"
@@ -122,32 +122,25 @@ export default function Work() {
           <Panel>
             <Setting
               title="Measure people with known answers"
-              description={
-                <>
-                  This share of what each person gets has a known answer, to see how well they
-                  label. They cannot tell which.{" "}
-                  {known?.gold === 0 ? (
-                    <>
-                      There are none yet: select finished tasks in the{" "}
-                      <Link
-                        className="underline underline-offset-3"
-                        to={tasksAt(project.id, { state: "done" })}
-                      >
-                        list of tasks
-                      </Link>{" "}
-                      and choose More, then Measure people.
-                    </>
-                  ) : (
-                    known && (
-                      <Link
-                        className="underline underline-offset-3"
-                        to={tasksAt(project.id, { gold: "1" })}
-                      >
-                        {plural(known.gold, "task has", "tasks have")} one.
-                      </Link>
-                    )
-                  )}
-                </>
+              about="This share of what each person gets has a known answer. They cannot tell which."
+              note={
+                known?.gold === 0 ? (
+                  <Link
+                    className="underline underline-offset-3"
+                    to={tasksAt(project.id, { state: "done" })}
+                  >
+                    None yet. Choose some
+                  </Link>
+                ) : (
+                  known && (
+                    <Link
+                      className="underline underline-offset-3"
+                      to={tasksAt(project.id, { gold: "1" })}
+                    >
+                      {plural(known.gold, "gold task")}
+                    </Link>
+                  )
+                )
               }
             >
               <Amount
@@ -161,7 +154,7 @@ export default function Work() {
             </Setting>
             <Setting
               title="Label without suggestions"
-              description={`On this share of ${items(2, project.modality).slice(2)}, people do not see what a model suggested. That shows how good the model is, and whether people only agree with it. It applies to tasks that nobody has opened yet.`}
+              about="On this share, nobody sees what a model suggested. That shows how good the model is, and whether people only agree with it."
             >
               <Amount
                 aria-label="Share labeled without suggestions, in percent"

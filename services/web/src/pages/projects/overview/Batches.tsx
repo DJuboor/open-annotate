@@ -336,11 +336,8 @@ export function BatchFields({
         <Field
           label="Priority"
           error={errorOf("priority")}
-          hint={
-            others
-              ? `People get the highest first, also among projects. The highest of the others is ${highest}.`
-              : "Normal is 0. People get projects with a higher one first."
-          }
+          hint="People get the highest first, also among projects. Normal is 0."
+          note={others ? `Highest of the others: ${highest}` : undefined}
         >
           <Input
             type="number"

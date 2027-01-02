@@ -1,6 +1,5 @@
 /** What the blocks that a model finds on pages become here. Guessed by their names, until somebody decides. */
 import { api, refresh } from "@/api/client";
-import { plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
 import { Button, Section, Select, toastError } from "@/ui";
 
@@ -42,11 +41,8 @@ export function Blocks() {
   return (
     <Section
       title="What is found on pages"
-      description={
-        guessed.length
-          ? "Which class each block becomes was guessed by the names. Look whether it is right."
-          : `Which class each block becomes. ${left ? `${plural(left, "kind")} of blocks ${left === 1 ? "is" : "are"} left out.` : ""}`
-      }
+      about="Which class each block becomes."
+      note={guessed.length ? "Guessed by name" : left ? `${left} left out` : undefined}
       actions={
         guessed.length > 0 && (
           <Button size="sm" loading={save.isPending} onClick={() => keep()}>

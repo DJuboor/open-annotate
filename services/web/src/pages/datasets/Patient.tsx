@@ -39,7 +39,7 @@ export function KeepDates({ dataset }: { dataset: Dataset }) {
   return (
     <Setting
       title="Days of EDF recordings"
-      description="Uploaded EDF files lose the name of the patient, the birth date and the hospital. Without this, the day becomes January 1, 1985. It counts for files that are added from now on. Files in a connected bucket are never changed."
+      about="New EDF files lose the name, the birth date and the hospital, and the day becomes January 1, 1985. Files in a bucket are never changed."
     >
       <Switch
         aria-label="Keep the days of EDF recordings"

@@ -101,13 +101,7 @@ export function NewKey({ onClose }: { onClose: () => void }) {
         <Field
           label="Expires"
           error={isPast ? "Choose a day that is not over" : null}
-          hint={
-            ends
-              ? `It stops working on ${date(ends)}.`
-              : life === "never"
-                ? "Revoke it when nothing uses it any more."
-                : undefined
-          }
+          note={ends ? `Until ${date(ends)}` : undefined}
         >
           <Select
             value={life}

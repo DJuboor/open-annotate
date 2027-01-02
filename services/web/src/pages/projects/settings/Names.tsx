@@ -21,7 +21,7 @@ export function Names() {
   return (
     <Section
       title="Names from imported labels"
-      description="They labeled for this project in another tool, and nobody said yet which members they are. When somebody joins with the address that is a name here, that happens by itself."
+      about="They labeled in another tool, and nobody said yet which members they are. Who joins with the address that is a name here is found by itself."
     >
       <ul className="divide-y divide-line">
         {few.map((name) => (

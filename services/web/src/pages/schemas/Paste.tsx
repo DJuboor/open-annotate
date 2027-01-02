@@ -74,7 +74,7 @@ export function Paste() {
       <div>
         <Field
           label="Class names, a configuration or a schema"
-          hint="One class in each line, indented below its parent. Also reads a COCO or YOLO file, a Label Studio configuration, and a label schema as YAML or JSON."
+          hint="One class in each line, indented below its parent. Also reads COCO, YOLO, Label Studio, YAML and JSON."
           error={error ? messageOf(error) : null}
         >
           <Textarea

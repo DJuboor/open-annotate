@@ -197,7 +197,7 @@ function Setup({ connection: c }: { connection: Connection }) {
                   problem?.field("domains") ??
                   (problem?.code === "domains_required" ? problem.message : null)
                 }
-                hint="People who enter an address of these on the sign-in page are offered this provider first. Addresses of other domains are refused. Empty lets in everybody the provider knows, by the direct link."
+                hint="Who enters an address of these is offered this provider first. Others are refused. Empty lets in everybody the provider knows, by the direct link."
               >
                 <Input
                   value={values.domains}
@@ -206,10 +206,7 @@ function Setup({ connection: c }: { connection: Connection }) {
                   onChange={(e) => set({ domains: e.target.value })}
                 />
               </Field>
-              <Field
-                label="Role for new people"
-                hint="For those who were not invited. An invitation decides for the others."
-              >
+              <Field label="Role for new people" hint="For those who were not invited.">
                 <RoleSelect
                   value={values.role}
                   not={["owner"]}

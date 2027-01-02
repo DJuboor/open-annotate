@@ -158,7 +158,7 @@ function OnServer({ models }: { models: Model[] }) {
   return (
     <Section
       title="On this server"
-      description="These came with OpenAnnotate and are always there. Nothing is sent anywhere, and they need no key and no graphics card."
+      about="They came with OpenAnnotate. They need no key and no graphics card, and nothing is sent anywhere."
     >
       <Rows>
         {models.map(({ id, name, capabilities: [able] }) => (
@@ -200,7 +200,7 @@ function InBrowser() {
   return (
     <Section
       title="In the browser"
-      description="These run on the computer of whoever is labeling. Nothing is sent anywhere, and they need no key."
+      about="They run on the computer of whoever is labeling. Nothing is sent anywhere."
     >
       <Rows>
         {data.map((m) => (

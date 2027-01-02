@@ -107,7 +107,7 @@ function Opened({ hook }: { hook: Hook }) {
       <Edit hook={hook} />
       <Section
         title="Check that a message is from here"
-        description="Compute the signature with the secret you copied, and ignore an id that you have seen: a message can arrive twice."
+        about="Compute the signature with the secret you copied, and ignore an id that you have seen: a message can arrive twice."
       >
         <Guide title="Python for it" open={false}>
           <Code className="max-w-3xl">{VERIFY}</Code>
@@ -184,7 +184,7 @@ function Deliveries({ hook }: { hook: Hook }) {
   return (
     <Section
       title="Deliveries"
-      description="The last 30 days. What does not arrive is tried again for about a day, less and less often."
+      about="What does not arrive is tried again for about a day."
       actions={rows.length > 0 && testButton}
     >
       <div className="-mx-3">

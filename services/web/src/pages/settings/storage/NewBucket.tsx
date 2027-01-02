@@ -84,7 +84,7 @@ function Questions({ made, onMade }: { made?: Connection; onMade: (made: Connect
       <StepPage
         {...page}
         question="Where are your files?"
-        description="They stay there. OpenAnnotate only reads them, and never copies, changes or deletes what is in your bucket."
+        about="They stay there. OpenAnnotate only reads them."
         buttons={
           <Button size="lg" variant="primary" onClick={() => setAt(1)}>
             Continue
@@ -134,7 +134,7 @@ function Questions({ made, onMade }: { made?: Connection; onMade: (made: Connect
       <StepPage
         {...page}
         question="Let OpenAnnotate in"
-        description="It needs to list and read files, and nothing else."
+        about="It needs to list and read files, and nothing else."
         buttons={
           <Button size="lg" variant="primary" loading={form.isPending} onClick={connect}>
             Connect and check

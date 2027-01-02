@@ -31,7 +31,7 @@ export function Pictures({
               onChange={(on) =>
                 onChange(on ? [...picked, p.task_id] : picked.filter((id) => id !== p.task_id))
               }
-              hint={`${plural(p.labels, "label")}${p.state === "done" ? ", the picture is finished" : ""}`}
+              note={`${plural(p.labels, "label")}${p.state === "done" ? ", the picture is finished" : ""}`}
             >
               <span className="[overflow-wrap:anywhere]">{p.key}</span>
             </Checkbox>

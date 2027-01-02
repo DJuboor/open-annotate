@@ -14,7 +14,7 @@ export function EmailSetting({ hasPassword }: { hasPassword: boolean }) {
     <div>
       <Setting
         title="Email address"
-        description={
+        note={
           <span className="[overflow-wrap:anywhere]">
             {hasPassword ? email : `${email}. To change it, set a password first`}
           </span>

@@ -7,7 +7,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 
 import { Link } from "react-router";
 import { cn } from "@/lib/cn";
 import { useMedia } from "@/lib/media";
-import { Button, Dialog, Heading, useTitle } from "@/ui";
+import { Button, Dialog, Heading, Info, useTitle } from "@/ui";
 
 const WIDE = "(min-width: 1024px)";
 
@@ -19,6 +19,7 @@ export function StepPage({
   at = 0,
   onStep,
   question,
+  about,
   description,
   children,
   preview,
@@ -35,6 +36,9 @@ export function StepPage({
   at?: number;
   onStep?: (step: number) => void;
   question: string;
+  /** Explains the question to whoever points at the sign after it. */
+  about?: ReactNode;
+  /** How things stand. Everybody sees it. */
   description?: ReactNode;
   children?: ReactNode;
   /** What will come of it. */
@@ -82,9 +86,12 @@ export function StepPage({
             </header>
             {steps && <Steps names={steps} at={at} onStep={onStep} />}
             <div key={question} className="animate-rise">
-              <Heading className="mt-5 text-balance font-[640] text-title max-sm:text-[1.625rem] sm:mt-7 xl:text-display">
-                {question}
-              </Heading>
+              <div className="mt-5 flex items-center gap-2 sm:mt-7">
+                <Heading className="text-balance font-[640] text-title max-sm:text-[1.625rem] xl:text-display">
+                  {question}
+                </Heading>
+                <Info>{about}</Info>
+              </div>
               {description && (
                 <p className="mt-2.5 max-w-[58ch] text-pretty text-body text-ink-2">
                   {description}

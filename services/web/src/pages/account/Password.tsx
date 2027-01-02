@@ -9,10 +9,7 @@ export function PasswordSetting({ hasPassword }: { hasPassword: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
-      <Setting
-        title="Password"
-        description={hasPassword ? undefined : "You have none yet and sign in with single sign-on"}
-      >
+      <Setting title="Password" note={hasPassword ? undefined : "None yet"}>
         {!open && (
           <Button onClick={() => setOpen(true)}>
             {hasPassword ? "Change password" : "Set a password"}
@@ -61,7 +58,7 @@ function PasswordForm({ hasPassword, onClose }: { hasPassword: boolean; onClose:
       )}
       <Field
         label="New password"
-        hint="At least 10 characters. Other browsers will be signed out."
+        hint="At least 10 characters. Other browsers are signed out."
         error={fieldError(error, "new")}
       >
         <Input

@@ -355,7 +355,7 @@ function Classes({ classes }: { classes: ClassAgreement[] }) {
   return (
     <Section
       title={classes.length > 1 ? "Classes and questions" : "In numbers"}
-      description={
+      about={
         classes.length > 1
           ? `Those that people agree least about may need a better definition. ${BAND}`
           : BAND
@@ -400,7 +400,7 @@ function Rubrics({
   return (
     <Section
       title="Rubrics"
-      description="How close the weighted scores of two people are, and the criteria behind them."
+      about="How close the weighted scores of two people are, and the criteria behind them."
     >
       <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2">
         {rubrics.map((r) => (

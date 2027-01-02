@@ -94,7 +94,7 @@ export default function Gold() {
           <Head tasks={data} add={add} />
           <Section
             title={plural(data.length, "gold task")}
-            description="Gold tasks count in no progress. Missed means a result below 70%."
+            about="They count in no progress. Missed means a result below 70%."
           >
             {data.length > 1 && (
               <div className="mb-5 flex gap-2.5">

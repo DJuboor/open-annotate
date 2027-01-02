@@ -167,7 +167,7 @@ function Wishes({
         </h2>
         <Field
           label="Model"
-          hint={
+          note={
             mayConnect && (
               <Link to="/settings/models?model=new" className="text-accent-ink hover:underline">
                 Connect another model
@@ -261,7 +261,7 @@ function Wishes({
         {there > 0 ? (
           <Field
             label="How many"
-            hint={
+            note={
               asksQuestions &&
               (items <= 10
                 ? "Enough to look at what it says. To know how good it is, you need at least 100."

@@ -124,7 +124,7 @@ function Bucket({ dataset }: { dataset: Dataset }) {
   return (
     <Setting
       title="Connected bucket"
-      description="Items can point to files there, which are read where they are and never copied or deleted."
+      about="Items can point to files there. They are read where they are, never copied or deleted."
     >
       {buckets?.length ? (
         <Select
@@ -173,7 +173,7 @@ function Patients({ dataset }: { dataset: Dataset }) {
   return (
     <Setting
       title="Scans of one patient"
-      description="Series of one study, the sequences of one MR, and the channels of nnU-Net are shown beside each other when one of them is labeled. For new data this happens by itself."
+      about="Shows the series of one study, or the channels of nnU-Net, beside each other. New data is joined by itself."
     >
       <Button
         size="sm"
@@ -220,28 +220,28 @@ function SearchIndex({ dataset }: { dataset: Dataset }) {
   return (
     <Setting
       title="Search by meaning"
-      description={
-        <>
-          Finds items by a description, and items like another one. {!ways && state}
-          {ways && (
-            <span className="mt-2 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-1">
-              {ways.map(({ way, model, indexed, possible }) => {
-                const points = found?.find((one) => one.way === way)?.points;
-                return (
-                  <Fragment key={way}>
-                    <span className="text-ink">{nameOfWay(way)}</span>
-                    <span className="num">
-                      {indexed < possible || points == null
-                        ? `${count(indexed)} of ${count(possible)} read`
-                        : nounOf(dataset, points)}
-                    </span>
-                    <span>with {model}</span>
-                  </Fragment>
-                );
-              })}
-            </span>
-          )}
-        </>
+      about="Finds items by a description, and items like another one."
+      note={
+        ways ? (
+          <span className="mt-2 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+            {ways.map(({ way, model, indexed, possible }) => {
+              const points = found?.find((one) => one.way === way)?.points;
+              return (
+                <Fragment key={way}>
+                  <span className="text-ink">{nameOfWay(way)}</span>
+                  <span className="num">
+                    {indexed < possible || points == null
+                      ? `${count(indexed)} of ${count(possible)} read`
+                      : nounOf(dataset, points)}
+                  </span>
+                  <span>with {model}</span>
+                </Fragment>
+              );
+            })}
+          </span>
+        ) : (
+          state
+        )
       }
     >
       {job ? (
@@ -300,7 +300,7 @@ function Delete({ dataset }: { dataset: Dataset }) {
     <Panel>
       <Setting
         title="Delete this dataset"
-        description="With its items, their tasks and labels in every project, and uploaded files. Files in a connected bucket stay."
+        about="With its items, tasks, labels and uploaded files. Files in a bucket stay."
       >
         <Button size="sm" className="text-bad" loading={isAsking} onClick={remove}>
           Delete dataset

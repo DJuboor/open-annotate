@@ -322,12 +322,7 @@ function Projects({
     data.days.map((d) => d.day),
   );
   return (
-    <Section
-      title="Projects"
-      description={
-        deep ? "Open one to see how good the work was." : "Open one to see only the work on it."
-      }
-    >
+    <Section title="Projects">
       <SortBy
         sort={sort}
         onSort={onSort}
@@ -410,9 +405,6 @@ function People({ data, canGroup }: { data: Report; canGroup: boolean }) {
   return (
     <Section
       title={byTeam ? "Teams" : "People"}
-      description={
-        byTeam ? "Open one to see only the work of its people." : "Open one to see only their work."
-      }
       actions={
         canGroup && (
           <Segmented

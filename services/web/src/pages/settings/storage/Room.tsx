@@ -65,16 +65,10 @@ export function Room() {
   return (
     <Section
       title="What takes room"
-      description={
-        data.computed_at && (
-          <>
-            {bytes(data.bytes)} of files are stored here
-            {data.free != null &&
-              data.total != null &&
-              `, and ${bytes(data.free)} of ${bytes(data.total)} are free on the disk`}
-            . Files in your buckets do not count.
-          </>
-        )
+      about="Files in your buckets do not count."
+      note={
+        data.computed_at &&
+        `${bytes(data.bytes)}${data.free != null && data.total != null ? ` · ${bytes(data.free)} of ${bytes(data.total)} free` : ""}`
       }
     >
       {!data.computed_at ? (

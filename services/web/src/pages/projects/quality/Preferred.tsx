@@ -435,7 +435,7 @@ function InGroups({ asked, splits }: { asked: Asked; splits: Schemas["SplitChoic
   return (
     <Section
       title="Where each one is preferred"
-      description="How often each would be preferred to an average one of the others. In bold where it is better by more than chance."
+      about="How often each would be preferred to an average one of the others. Bold is better by more than chance."
       actions={
         splits.length > 1 && (
           <Select

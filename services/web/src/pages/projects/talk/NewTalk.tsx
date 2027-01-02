@@ -162,7 +162,7 @@ function Form({ templates }: { templates: Template[] }) {
       at={at}
       onStep={onStep}
       question={QUESTIONS[at]!}
-      description={at === 0 && template.description}
+      about={at === 0 && template.description}
       preview={
         !table && (
           <TalkPreview

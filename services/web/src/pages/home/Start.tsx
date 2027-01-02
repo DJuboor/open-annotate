@@ -98,7 +98,7 @@ export function Start() {
       {samples?.length !== 0 && (
         <Section
           title="Or try it with samples first"
-          description={ABOUT_SAMPLES}
+          about={ABOUT_SAMPLES}
           actions={!phone && addSamples}
           className="mt-12"
         >

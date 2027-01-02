@@ -40,7 +40,7 @@ export default function NewOrganization() {
     <StepPage
       {...PAGE}
       question="What is the new organization called?"
-      description="It has its own projects, data and members. Nothing is shared with your other organizations."
+      about="It has its own projects, data and members. Nothing is shared with your other ones."
     >
       <form onSubmit={submit} noValidate className="max-w-md space-y-5">
         <Field label="Name" error={fieldError(create.error, "name")}>

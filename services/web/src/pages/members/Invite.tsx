@@ -118,13 +118,8 @@ export function Invite({
         <div className="space-y-5">
           <Field
             label="Email addresses"
-            hint={
-              !text
-                ? "Paste as many as you like, from a spreadsheet or an email."
-                : found.length + unclear.length
-                  ? undefined
-                  : "There is no email address in this yet."
-            }
+            hint="As many as you like, from a spreadsheet or an email."
+            note={text && !(found.length + unclear.length) ? "No address yet" : undefined}
             error={fresh.length > MOST ? `Invite at most ${MOST} people at once` : null}
           >
             <Textarea

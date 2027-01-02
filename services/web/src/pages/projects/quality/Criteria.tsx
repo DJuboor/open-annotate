@@ -13,7 +13,8 @@ export function DisputedCriteria({ of: { compared, differ, worst } }: { of: Read
   return (
     <Section
       title="Criteria that people read differently"
-      description={`${differ} of ${plural(compared, "criterion", "criteria")} that several people answered. Words that two people take differently are worth writing anew.`}
+      about="Words that two people take differently are worth writing anew."
+      note={`${differ} of ${plural(compared, "criterion", "criteria")}`}
     >
       <ul className="divide-y divide-line border-t">
         {few.map((c) => (

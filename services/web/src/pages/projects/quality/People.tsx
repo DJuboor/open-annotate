@@ -350,7 +350,8 @@ function TooAlike() {
   return (
     <Section
       title="Far more alike than others"
-      description={`Any two people usually agree ${percent(found[0]!.usual)}. These may copy from each other, or be one person with two names. Compare their labels, and if so, have somebody else label their tasks.`}
+      about="They may copy from each other, or be one person with two names. If so, have somebody else label their tasks."
+      note={`Others agree ${percent(found[0]!.usual)}`}
     >
       <ul className="divide-y divide-line">
         {few.map(({ pair: p }) => (

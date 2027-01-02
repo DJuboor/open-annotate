@@ -273,11 +273,12 @@ function Results({
       {data.classes.length > 0 && (
         <Section
           title="Classes"
-          description={
+          about={
             ofClasses
-              ? `Choose one to see its curve above.${outside.length ? ` Not in the curve: ${outside.join(", ")}.` : ""}`
+              ? "Choose one to see its curve above."
               : "These suggestions come without a confidence, so all of them count."
           }
+          note={ofClasses && outside.length > 0 && `Not in the curve: ${outside.join(", ")}`}
           actions={
             chosen && (
               <TextButton className="text-small" onClick={() => set({ class: null })}>
@@ -316,7 +317,7 @@ function Results({
       {data.worst.length > 0 && (
         <Section
           title="Tasks where it was worst"
-          description="Each opens with the final labels, and the suggestions on top."
+          about="Each opens with the final labels, and the suggestions on top."
         >
           <ul className={PICTURES}>
             {data.worst.map((t) => (
@@ -343,7 +344,7 @@ function Papers({ measures, of }: { measures: Schemas["ModelMeasure"][]; of?: st
   return (
     <Section
       title={`As papers report it${of ? `: ${of}` : ""}`}
-      description="The model and the people who made the labels final, compared in the same way as two people."
+      about="The model and the final labels, compared in the same way as two people."
     >
       <ul className="divide-y divide-line">
         {shown.map((name) => {

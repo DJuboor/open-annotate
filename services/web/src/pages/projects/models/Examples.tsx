@@ -20,7 +20,7 @@ export function Examples({ found, threshold }: { found: FirstPass; threshold: nu
       {wrong.length > 0 ? (
         <Row
           title={`Wrong at this setting${share === undefined ? "" : `: ${percent(1 - share)}`}`}
-          description="People said something else. Sometimes they were the ones who were wrong, so open some."
+          about="People said something else. Sometimes they were the ones who were wrong."
           examples={wrong}
           origin={found.origin}
           show="wrong"
@@ -46,13 +46,13 @@ export function Examples({ found, threshold }: { found: FirstPass; threshold: nu
 
 function Row({
   title,
-  description,
+  about,
   examples,
   origin,
   show,
 }: {
   title: string;
-  description?: string;
+  about?: string;
   examples: Example[];
   origin: string;
   show: "right" | "wrong";
@@ -61,7 +61,7 @@ function Row({
   return (
     <Section
       title={title}
-      description={description}
+      about={about}
       actions={
         <ButtonLink
           size="sm"

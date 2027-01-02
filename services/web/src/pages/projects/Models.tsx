@@ -246,10 +246,10 @@ function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTak
       <Panel>
         <Setting
           title="A model that already knows the answers"
-          description={
+          about={
             isConnected || mayConnect
-              ? `It can answer before people have done anything. You see how ${hasObjects(project) ? "good it is" : "often it is right before it finishes an item"}.`
-              : "It can answer before people have done anything. An owner of your organization can connect one."
+              ? "It can answer before people have done anything."
+              : "It can answer before people have done anything. An owner can connect one."
           }
         >
           {isConnected ? (
@@ -263,7 +263,7 @@ function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTak
         {canTakeWords && (
           <Setting
             title="Words that a model looks for"
-            description="Type names, see what it finds in 50 items, and let it run with those that work."
+            about="Type names, see what it finds in 50 items, and let it run with those that work."
           >
             <ButtonLink icon={Type} to={`/projects/${project.id}/models/words`}>
               Try words
@@ -272,7 +272,7 @@ function OtherWays({ isConnected, canTakeWords }: { isConnected: boolean; canTak
         )}
         <Setting
           title="Predictions in a file"
-          description="What your own model said somewhere else is compared with people in the same way."
+          about="Compares what your own model said with people."
         >
           <ButtonLink to={`/projects/${project.id}/export/import`}>Bring in a file</ButtonLink>
         </Setting>

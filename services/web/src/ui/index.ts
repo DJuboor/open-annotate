@@ -7,6 +7,7 @@ export * from "./feedback";
 export * from "./field";
 export * from "./files";
 export * from "./filters";
+export * from "./info";
 export * from "./marks";
 export * from "./overlay";
 export * from "./page";

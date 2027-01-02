@@ -206,10 +206,7 @@ export default function People() {
         />
       )}
       {invited.length > 0 && (
-        <Section
-          title="Invited"
-          description="They are in this project as soon as they open their link."
-        >
+        <Section title="Invited" about="They are in this project as soon as they open their link.">
           <Invitations waiting={invited} />
         </Section>
       )}
@@ -217,7 +214,7 @@ export default function People() {
       {everywhere.length > 0 && (
         <Section
           title="In every project"
-          description="Their role in the organization opens every project. It can be changed under Members."
+          about="Their role in the organization opens every project."
         >
           <ul className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
             {everywhere.map((p) => (
@@ -310,10 +307,7 @@ function Add({
           options={options}
           onQuery={setQuery}
         />
-        <Field
-          label="Role here"
-          hint="A role for this project counts only here. Elsewhere they keep the one they have."
-        >
+        <Field label="Role here" hint="It counts only in this project.">
           <Select
             value={role}
             onChange={setRole}

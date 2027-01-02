@@ -207,7 +207,7 @@ function Chosen({
                 onChange={(e) => onChange({ name: e.target.value })}
               />
             </Field>
-            <Field label="Temperature" optional hint="0 to 2">
+            <Field label="Temperature" optional note="0 to 2">
               <Input
                 type="number"
                 inputMode="decimal"

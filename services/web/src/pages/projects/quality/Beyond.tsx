@@ -210,7 +210,7 @@ export function Reported({ measures }: { measures: Quality["measures"] }) {
   return (
     <Section
       title="What papers report"
-      description="The usual measures for this kind of data. The band shows where each one surely lies."
+      about="The usual measures for this kind of data. The band shows where each one surely lies."
     >
       <ul className="divide-y divide-line border-y">
         {rows.map((m) => {

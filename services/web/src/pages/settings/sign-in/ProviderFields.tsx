@@ -152,7 +152,8 @@ function Metadata({ hint, onRead }: { hint: string; onRead: (part: Partial<Value
         label="Metadata of the provider"
         optional
         error={read.error?.message}
-        hint={read.isSuccess ? "Read. The three fields below are filled in; save them." : hint}
+        hint={hint}
+        note={read.isSuccess ? "Read. Save the three fields below." : undefined}
       >
         <div className="flex gap-2">
           <Input

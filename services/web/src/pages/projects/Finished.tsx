@@ -36,10 +36,7 @@ export default function Finished() {
   );
   const found = tasks.data?.pages.flatMap((p) => p.items);
   return (
-    <Page
-      title="What you finished"
-      description={!projectId && "Open one to look at it or to correct it."}
-    >
+    <Page title="What you finished">
       {tasks.error && !found ? (
         <LoadError error={tasks.error} retry={() => void tasks.refetch()} />
       ) : !found ? (
@@ -55,10 +52,7 @@ export default function Finished() {
           What you submit appears here, so that you can look at it again and correct it.
         </Empty>
       ) : (
-        <Section
-          title={projectId && "What you finished"}
-          description={projectId && "Open one to look at it or to correct it."}
-        >
+        <Section title={projectId && "What you finished"}>
           <ul className={TILES}>
             {found.map((task) => (
               <li key={task.id} className="group relative min-w-0">

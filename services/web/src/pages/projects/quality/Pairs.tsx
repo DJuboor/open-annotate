@@ -54,7 +54,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
   return (
     <Section
       title="Pairs of people"
-      description="Open two people to see what they do differently."
+      about="Open two people to see what they do differently."
       className="min-w-0"
       actions={
         sorted.length > SEARCHED && (
