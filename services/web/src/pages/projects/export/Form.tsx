@@ -55,7 +55,7 @@ export function Formats({
           return (
             <div
               key={name}
-              className="grid gap-x-6 gap-y-2.5 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start"
+              className="grid gap-x-6 gap-y-2.5 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start lg:max-xl:grid-cols-1"
             >
               <p className={cn("font-[600] text-body sm:pt-1.5", !isHere && "text-ink-2")}>
                 {name}
