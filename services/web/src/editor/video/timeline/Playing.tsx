@@ -10,6 +10,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/cn";
 import { clock } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton, Menu, Tooltip } from "@/ui";
@@ -19,7 +20,6 @@ import { type Playback, RATES } from "../player";
 
 export function Playing({ player }: { player: Playback }) {
   const playing = usePlayer(player, (s) => s.playing);
-  const isLooping = usePlayer(player, (s) => s.loop?.about != null);
   return (
     <>
       <IconButton
@@ -42,15 +42,6 @@ export function Playing({ player }: { player: Playback }) {
       />
       <FrameNumber player={player} />
       <Speed player={player} />
-      {isLooping && (
-        <IconButton
-          icon={Repeat}
-          label="Stop repeating"
-          keys="shift+space"
-          pressed
-          onClick={() => player.loopAround?.()}
-        />
-      )}
     </>
   );
 }
@@ -153,11 +144,15 @@ function Speed({ player }: { player: Playback }) {
           <Button
             size="sm"
             variant="ghost"
-            aria-label={`Speed ${rate}x`}
-            className="num gap-1 px-2 font-normal"
+            aria-label={`Speed ${rate}x${isLooping ? ", repeating" : ""}`}
+            className={cn("num gap-1 px-2 font-normal", isLooping && "text-accent-ink")}
           >
             {rate}x
-            <ChevronDown className="size-3! text-ink-3" aria-hidden />
+            {isLooping ? (
+              <Repeat className="size-3!" aria-hidden />
+            ) : (
+              <ChevronDown className="size-3! text-ink-3" aria-hidden />
+            )}
           </Button>
         }
         items={[

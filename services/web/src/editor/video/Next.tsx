@@ -92,6 +92,7 @@ export function VideoNext({
   follower,
   acts,
   onlyMoments,
+  finder,
   ...rest
 }: {
   player: Player;
@@ -118,11 +119,13 @@ export function VideoNext({
   if (!doing && isOpen) doing = <MomentBar player={player} />;
 
   // A suggestion is right or not. What else can be done with it is in the menu.
-  const often = stretch || following || rest.onRight ? [] : isMoment ? ["t"] : OFTEN;
+  const often = stretch || following || rest.onRight || isMoment ? [] : OFTEN;
   const shown = often.flatMap((key) => acts.find(({ keys }) => keys === key) ?? []).slice(0, 3);
   return (
     <BoardNext
       {...rest}
+      // It finds objects, and no moments.
+      finder={onlyMoments && !finder?.isBusy && !finder?.message ? null : finder}
       attributes={attributes}
       doing={doing}
       hint={
@@ -162,7 +165,7 @@ function Where({ label, player }: { label: Label; player: Playback }) {
     return (
       <span className="flex items-center gap-2">
         {clock(start_ms, 2)} – {clock(end_ms, 2)}
-        <MomentText label={label} className="w-36" />
+        <MomentText label={label} className="w-36 max-[1365px]:w-24" />
       </span>
     );
   }
