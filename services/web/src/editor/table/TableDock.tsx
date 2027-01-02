@@ -79,7 +79,7 @@ export function CellsNext({ cells, children }: { cells: CellTool; children: Reac
       : `${plural(range!.toRow - range!.row + 1, "row")}, ${plural(range!.toColumn - range!.column + 1, "column")}`;
   const buttons = (
     <>
-      <span className="num mr-2 whitespace-nowrap text-ink-2">{what}</span>
+      <span className="num mr-2 whitespace-nowrap text-ink-2 max-md:hidden">{what}</span>
       <span className="flex-1" />
       {range && isMany(range) && (
         <Tooltip content={cells.splits ? "Split this cell" : "Merge these cells"} keys="hold+m">
