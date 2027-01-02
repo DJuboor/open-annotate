@@ -827,6 +827,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
   const missing = useMissing().length;
   const session = useSession();
   const small = useSmall();
+  const isByHand = useReview((s) => s.editing);
   const { open, most } = useCounts();
   const { hasPlaces } = useToCheck();
   const unchecked = useEditor(
@@ -982,6 +983,14 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
       );
     }
     return again && row(again);
+  }
+
+  if (small && isByHand) {
+    return row(
+      <Button {...look} variant="primary" icon={Check} onClick={() => session.review!.done()}>
+        Done
+      </Button>,
+    );
   }
 
   return row(

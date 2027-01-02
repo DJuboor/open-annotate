@@ -62,7 +62,12 @@ test("a reviewer is led from one difference to the next, and decides with one ke
   await expect(bar).toContainText("2/2");
   await isInSight(person!);
   await expect(bar.getByRole("button", { name: /^Keep/ })).toBeVisible();
-  await page.keyboard.press("2");
+  await expect(bar.getByRole("button", { name: /^Remove/ })).toBeVisible();
+  await page.keyboard.press("e"); // neither of them: it is there, but a little further right
+  const selected = page.getByRole("group", { name: "What is selected" });
+  await expect(selected.getByRole("button", { name: /^Done/ })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
   await expect(bar).toContainText("2 settled");
 
   await saved(page);
@@ -70,9 +75,11 @@ test("a reviewer is led from one difference to the next, and decides with one ke
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
   const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
   const places = new Map(annotations.map(({ class_id, data }) => [class_id, data]));
-  expect(places.size).toBe(2);
+  expect(places.size).toBe(3);
   expect(places.get("car")).toMatchObject(box("car", car!).data);
   expect(places.get("two_wheeler")).toMatchObject(box("two_wheeler", thing!).data);
+  const { x, y } = places.get("person") as { x: number; y: number };
+  expect([x > person![0], y]).toEqual([true, person![1]]);
 });
 
 test("a reviewer goes through what one person marked, and corrects it on the way", async ({

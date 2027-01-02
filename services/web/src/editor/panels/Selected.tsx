@@ -3,6 +3,7 @@ import { ChevronDown, Ellipsis, Trash2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
 import { percent, plural } from "@/lib/format";
+import { useShortcuts } from "@/lib/shortcuts";
 import {
   Button,
   IconButton,
@@ -15,6 +16,7 @@ import {
 } from "@/ui";
 import { useClasses, useEditor, useNumbers, useOutdated, useSession } from "../context";
 import { needsSpeaker, shownAttributes } from "../required";
+import { useReview } from "../review/hooks";
 import { type Attribute, isSuggestion, type Label } from "../types";
 import { Bar, Right } from "../WorkBar";
 import { type AttributeStore, Attributes, inLine, useChosen } from "./Attributes";
@@ -67,6 +69,9 @@ export function Selected({
   const readOnly = useEditor((s) => s.readOnly);
   const chosen = useChosen();
   const [first] = chosen;
+  const isByHand = useReview((s) => s.editing) && !!first;
+  const done = () => session.review!.done();
+  useShortcuts([{ keys: "enter", label: "Done", group: "Review", run: done }], isByHand);
   if (!first) return null;
   const owner = classes.get(first.class_id);
   const isAlike = chosen.every((l) => l.class_id === first.class_id);
@@ -121,7 +126,11 @@ export function Selected({
       {more.some(Boolean) && (
         <Menu side="top" trigger={<IconButton icon={Ellipsis} label="More" />} items={more} />
       )}
-      {onRight && <Right onRight={onRight} keys={rightKeys} />}
+      {isByHand ? (
+        <Right onRight={done}>Done</Right>
+      ) : (
+        onRight && <Right onRight={onRight} keys={rightKeys} />
+      )}
     </Bar>
   );
 }

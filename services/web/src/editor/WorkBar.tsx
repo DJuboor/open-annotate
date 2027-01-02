@@ -337,10 +337,18 @@ function Find({ finder }: { finder: Finder }) {
 }
 
 /** Says that what is selected is right, and goes on. */
-export function Right({ onRight, keys = "enter" }: { onRight: () => void; keys?: string | null }) {
+export function Right({
+  onRight,
+  keys = "enter",
+  children = "Keep",
+}: {
+  onRight: () => void;
+  keys?: string | null;
+  children?: string;
+}) {
   return (
     <Button size="sm" variant="primary" icon={Check} className="ml-1" onClick={onRight}>
-      Keep
+      {children}
       {keys && <Kbd keys={keys} inverted className="pointer-coarse:hidden" />}
     </Button>
   );

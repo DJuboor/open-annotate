@@ -947,6 +947,8 @@ export class Tape {
    * suggestion that is the next one to check, and behind the last of all nothing is selected.
    */
   finish(type = !!this.typing): void {
+    const { review } = this.session;
+    if (review?.state.editing) return review.done();
     const { selected } = this;
     const isChecking = selected.some((s) => this.session.isToCheck(s.label));
     if (!this.session.state.readOnly) this.confirm(selected);

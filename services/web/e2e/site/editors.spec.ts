@@ -156,6 +156,20 @@ test("a reviewer decides one after the other what people said differently", asyn
   await expect(details.getByText(/accepted it/)).toBeVisible();
 });
 
+test("a review leads to the words in question, also on a small screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openProject(page, "News");
+  await page.evaluate(() => {
+    window.location.hash += "/label?stage=review";
+  });
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  await expect(bar.getByText(/^“.+”$/)).toBeVisible();
+  const [start] = await page.locator("[data-handle=start]").all(); // of the words that are chosen
+  await expect(start!).toBeInViewport();
+  const { y } = (await start!.boundingBox())!;
+  expect(y).toBeLessThan((await bar.boundingBox())!.y);
+});
+
 test("somebody answers for a page of photos and takes all of it back", async ({ page }) => {
   await openProject(page, "Aerial photos");
   await page.locator("main").getByRole("link", { name: "Many at once" }).click();

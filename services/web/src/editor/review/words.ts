@@ -155,17 +155,15 @@ export function worded(
     const now = about === "there" ? owner : (classes.get(first?.class_id ?? "") ?? owner);
     return { name: now.name, color: now.color };
   };
-  const value = review.versions.value(dispute, labels);
   const isOwn = review.state.now.get(dispute.id) === -1;
-  const isEmpty = (about === "answer" || about === "attribute") && value === null;
+  const own = isOwn ? textOf(review.versions.value(dispute, labels)) : null;
   return {
     title: title(),
     help: question?.help,
     thing: thing(),
     to: to ?? null,
     versions: said.map((v) => textOf(v.value)),
-    // Nobody has answered yet where as many said something else.
-    own: isOwn && !isEmpty ? { ...textOf(value), ...(about === "place" && { text: null }) } : null,
+    own: own && about === "place" ? { text: null } : own,
   };
 }
 

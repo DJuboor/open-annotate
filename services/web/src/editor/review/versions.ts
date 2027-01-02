@@ -20,6 +20,9 @@ import {
 } from "../types";
 
 export type Dispute = Schemas["DisputeOut"];
+
+/** Instead of a version: people answered differently, and the labels here have no answer yet. */
+export const UNSAID = -2;
 export type Voice = Schemas["VoiceOut"];
 /** Labels that are one thing, by whose they are. */
 type Ids = Readonly<Record<string, readonly string[]>>;
@@ -140,8 +143,9 @@ export class Versions {
   // --- What the labels say now ---------------------------------------------------------------
 
   /**
-   * Which version the labels have: its place in `said`, or -1 for one that nobody said. null where
-   * the question does not come up, such as what is written on a thing that is not there.
+   * Which version the labels have: its place in `said`, -1 for one that nobody said, or UNSAID as
+   * long as there is no answer. null where the question does not come up, such as what is written on
+   * a thing that is not there.
    */
   now(dispute: Dispute, labels: Labels): number | null {
     const { about, said, labels: ids, class_id, name, joins, time_ms } = dispute;
@@ -160,7 +164,8 @@ export class Versions {
         if (!one || one.class_id !== class_id || !asked) return null;
         if (!isShown(asked.show_if, (id) => one.attributes[id])) return null;
         const value = (l: Label | undefined) => plain(asked, l?.attributes[name!]);
-        return saidBy((who) => value(this.theirs(ids, who)[0]) === value(one));
+        const at = saidBy((who) => value(this.theirs(ids, who)[0]) === value(one));
+        return at < 0 && one.attributes[name!] == null ? UNSAID : at;
       }
       case "words":
         return one ? saidBy((who) => wordsOf(this.theirs(ids, who)) === wordsOf(mine)) : null;
@@ -207,7 +212,8 @@ export class Versions {
           const given = answerIn(all, asked.id, target)?.value;
           return given == null ? "" : plain(asked, given); // no answer is no "no"
         };
-        return saidBy((who) => value(this.answers(who)) === value(answers));
+        const at = saidBy((who) => value(this.answers(who)) === value(answers));
+        return at < 0 && !value(answers) ? UNSAID : at;
       }
     }
   }

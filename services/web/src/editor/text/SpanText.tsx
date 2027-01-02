@@ -131,20 +131,22 @@ export function SpanText({
     (unit: number, isLed = false, tries = 0) => {
       const index = passage.blockAt(unit);
       const block = elementOf(index);
-      if (!block || !scroller) {
-        if (!block && long && tries < 8) {
-          virtual.scrollToIndex(index, { align: "center" });
-          requestAnimationFrame(() => reveal(unit, isLed, tries + 1));
-        }
+      if (!block) {
+        if (!long || tries >= 8) return;
+        virtual.scrollToIndex(index, { align: "center" });
+        requestAnimationFrame(() => reveal(unit, isLed, tries + 1));
         return;
       }
+      // Looked up here, because a review leads to its first word as soon as the text is there.
+      const pane = scrollerOf(block);
+      if (!pane) return;
       const [rect] = measure(block, { start: unit, end: unit + 1 });
-      const view = scroller.getBoundingClientRect();
+      const view = pane.getBoundingClientRect();
       const top = block.getBoundingClientRect().top + (rect?.y ?? 0) - view.top;
       const way = isLed ? toMiddle : missing;
-      scroller.scrollBy({ top: way(top, top + line, scroller.clientHeight) });
+      pane.scrollBy({ top: way(top, top + line, pane.clientHeight) });
     },
-    [passage, elementOf, scroller, long, virtual, line],
+    [passage, elementOf, long, virtual, line],
   );
   useEffect(() => {
     const { texts } = markingOf(session).getState();

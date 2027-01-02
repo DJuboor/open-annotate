@@ -22,6 +22,12 @@ const SCHEMA = {
   questions: [
     { id: "night", title: "Night?", type: "boolean" },
     { id: "why", title: "Why?", type: "text" },
+    {
+      id: "sky",
+      title: "Sky?",
+      type: "select",
+      options: ["clear", "cloudy", "stars"].map((id) => ({ id, name: id })),
+    },
   ],
 };
 const [ANN, BO, CY] = [newId(), newId(), newId()];
@@ -219,6 +225,27 @@ describe("a review of several people", () => {
     expect(review.state.open).toBe("why");
     session.answer("why", "it is dark, with stars");
     expect([review.state.open, standings()]).toEqual(["why", ["settled", "settled"]]);
+  });
+
+  it("takes an answer that nobody else gave, and no answer for nothing decided", () => {
+    const disputes = [
+      dispute("answer", [[[ANN], "clear"], [[BO], "cloudy"]], { class_id: "sky" }), // biome-ignore format: one line
+    ];
+    const sets: [string, Label[]][] = [
+      [ANN, [says("sky", "clear")]],
+      [BO, [says("sky", "cloudy")]],
+    ];
+    const { session, review, standings } = open(sets, disputes);
+    review.begin(startOf(session.state.workspace));
+    review.goOn();
+    review.edit();
+    review.done();
+    expect([review.state.editing, standings()]).toEqual([false, ["open"]]);
+    review.edit();
+    session.answer("sky", "stars");
+    expect([review.state.open, standings()]).toEqual([null, ["settled"]]);
+    session.undo();
+    expect([review.state.open, standings()]).toEqual([disputes[0]!.id, ["open"]]);
   });
 
   it("remembers what was decided, and lets go of it when somebody selects something else", () => {

@@ -13,7 +13,7 @@ import { EditorActionsProvider } from "../actions";
 import { weightText } from "../chat/score";
 import { useEditor, useOutdated, useProblems, useSession } from "../context";
 import { answerIn, answersIn, goneOptions, isAsked, isSuggested, stillAsked } from "../required";
-import { useAnswerAsked, useIsLed } from "../review/hooks";
+import { useAnswerAsked, useIsLed, useReview } from "../review/hooks";
 import { ASKED, SignAt } from "../review/Sign";
 import { contentOf } from "../turns";
 import type { Labels, Question } from "../types";
@@ -93,6 +93,7 @@ export function Gone({ question, value }: { question: Question; value: unknown }
 
 const FIELD = "textarea, input:not([type=range])";
 const LAST = Number.MAX_SAFE_INTEGER; // the end of a text
+const isCoarse = () => !!window.matchMedia?.("(pointer: coarse)").matches;
 /** Whether something can be written: an answer, a reason, or the name of one of many answers. */
 const canWrite = ({ type, options, explain }: Question) =>
   explain || type === "text" || type === "number" || (options?.length ?? 0) > FEW;
@@ -130,6 +131,7 @@ export function Questions({
     asked.filter(({ question, target }) => isAsked(question, given, target));
   const shown = shownWith(answers);
   const reminded = useEditor((s) => s.reminded);
+  const askedAbout = useAnswerAsked();
   const [active, setActive] = useState<string | null>(null);
   const at = Math.max(
     0,
@@ -237,6 +239,14 @@ export function Questions({
     };
   }, []);
 
+  // Who changes an answer by hand in a review writes it at once. Enter then says that it is done.
+  const isByHand = useReview((s) => s.editing);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when somebody begins with it
+  useEffect(() => {
+    const asked = shown.find((a) => keyOf(a) === askedAbout);
+    if (isByHand && asked && canWrite(asked.question) && !isCoarse()) write(asked);
+  }, [isByHand]);
+
   // Where people only write, they begin at once. A phone would cover the work with its keyboard.
   const { isOpen: isReading } = useInstructions();
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the task opens, and when the instructions are read
@@ -244,7 +254,7 @@ export function Questions({
     const { classes, relations } = workspace.label_schema;
     const [first] = shown;
     if (readOnly || classes?.length || relations?.length || first?.question.type !== "text") return;
-    if (!window.matchMedia?.("(pointer: coarse)").matches) write(first);
+    if (!isCoarse()) write(first);
   }, [isReading]);
 
   // Submitting goes to the question that its message names. Labels that no longer fit come first.
@@ -267,7 +277,6 @@ export function Questions({
   }, [reminded]);
 
   const likely = useLikely();
-  const askedAbout = useAnswerAsked();
 
   // Alone, a question needs no mark that says where the keys go.
   const isOnly = shown.length === 1;
@@ -299,7 +308,7 @@ export function Questions({
     [
       // The minus is a step of some scales. On others it zooms out, as always.
       ...(shown[at] && valueOfKey(shown[at].question, "-") !== undefined ? [choose("-")] : []),
-      ...(shown.some((a) => isLeft(a) || canWrite(a.question))
+      ...(!isByHand && shown.some((a) => isLeft(a) || canWrite(a.question))
         ? [
             {
               keys: "enter",

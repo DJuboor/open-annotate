@@ -10,7 +10,7 @@ import type { Start } from "../panels/votes";
 import { key } from "../required";
 import type { EditorSession, EditorState } from "../session";
 import type { Label, Labels } from "../types";
-import { type Dispute, Versions } from "./versions";
+import { type Dispute, UNSAID, Versions } from "./versions";
 
 export interface ReviewState {
   /** The question on the screen, or null while nothing but the labels is. */
@@ -127,9 +127,10 @@ export class Review {
     if (this.isMoving) return;
     const { replaying, goingOn } = this.session;
     if (replaying && changed[0]) return this.go(changed[0].id);
-    if (!replaying && !goingOn) this.settle(changed);
+    const decided = changed.filter((d) => now.get(d.id) !== UNSAID);
+    if (!replaying && !goingOn) this.settle(decided);
     const { dispute } = this;
-    const question = dispute && changed.includes(dispute) && this.versions.question(dispute);
+    const question = dispute && decided.includes(dispute) && this.versions.question(dispute);
     // One choice is the whole answer to these.
     const isDone = question && ONE_CHOICE.includes(question.type) && !question.explain;
     if (isDone || (dispute && now.get(dispute.id) === null)) return this.goOn();
@@ -204,6 +205,14 @@ export class Review {
     if (dispute.about !== "answer") return;
     this.session.store.setState({ answering: true });
     this.turnToQuestion(dispute);
+  }
+
+  /** Somebody is done with changing it. Where nobody answered yet, that decides nothing. */
+  done(): void {
+    const { dispute } = this;
+    if (!dispute) return;
+    if (this.state.now.get(dispute.id) === UNSAID) this.go(dispute.id);
+    else this.take(-1);
   }
 
   // --- Deciding ------------------------------------------------------------------------------
