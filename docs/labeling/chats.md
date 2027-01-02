@@ -13,19 +13,23 @@ on, <kbd>Enter</kbd> makes the line, and <kbd>Tab</kbd> goes on.
   "No harm", which goes together with nothing, the next question comes by itself.
 - **Optional questions** are passed over. When nothing else is left, <kbd>Enter</kbd> goes to them,
   and <kbd>Tab</kbd> does so at any time.
+- **What helps to decide** stands at the marked question: its explanation, and who suggested the
+  answer. Where the answers have explanations too, **What they mean** shows them.
+- **A suggested answer** is lighter until you confirm it with <kbd>Enter</kbd> or choose another
+  one. At the foot, **All are right** confirms all that are left.
 - **Submit** is always at the foot of the questions, and says how many answers are missing.
 
 ## Which answer is better
 
-![Two answers of an assistant side by side. Each was judged on its own first, then a row of seven buttons says how much better one is.](../images/label-answers.webp)
+![Two answers of an assistant side by side. Each was judged on its own first, then one line of seven steps says how much better one is.](../images/label-answers.webp)
 
 The responses are in random order, and the order is the same for everybody. What is asked about each
 of them has a column for A, for B and so on. Click a letter to read that response. When documents
 stand beside them and the window has no room for columns, the responses are below each other.
 
-- **Compare two:** the digits count the buttons from left to right. With seven buttons, <kbd>1</kbd>
-  means that A is much better, <kbd>4</kbd> that they are equal, and <kbd>7</kbd> that B is much
-  better. A project can have fewer steps, or leave out "equal".
+- **Compare two:** the line goes from "A is much better" to "B is much better", and the digits count
+  its steps from left to right. With seven steps, <kbd>4</kbd> means that they are equal. Point at a
+  step to read what it means. A project can have fewer steps, or leave out "equal".
 - **Ranking:** press the number of the best response, then of the second best. <kbd>1</kbd> is
   response A. The ranking is saved when every response has a place.
 - **Videos** stand side by side and play as one. The keys are [below](#responses-that-are-videos).
@@ -34,8 +38,8 @@ stand beside them and the window has no room for columns, the responses are belo
 
 ![A question about the tax on a laptop and two of three answers side by side. Beside them, five criteria that came with the question, each with a tick or a cross for the answers A, B and C.](../images/label-criteria.webp)
 
-Some prompts bring their own list of what a good answer does. Each criterion is a row with a mark for
-every response, which shows its letter until you press it.
+Some prompts bring their own list of what a good answer does. Each criterion is a row with a box for
+every response. In the marked row an empty box shows the letter that presses it.
 
 1. Press the responses that meet the criterion, or their letters on the keyboard. They get a tick.
    Press once more if one does not: then it shows a cross.
@@ -46,8 +50,8 @@ When all of them meet a criterion, <kbd>1</kbd> says so and goes on. When none d
 
 - **Only what is true:** you can go through the list and press nothing but ticks. **No to the 12 that
   are left** below it (<kbd>Shift</kbd>+<kbd>Enter</kbd>) then gives all others a cross.
-- **Counts against it** stands at what a good answer does not do. A tick is red there.
-- **Suggestions of a model** have a frame. <kbd>Enter</kbd> says that those in the row are right, and
+- **Mistake**, or points below zero, stands at what a good answer does not do. A tick is red there.
+- **Suggestions of a model** are lighter. <kbd>Enter</kbd> says that those in the row are right, and
   a press on one that is wrong changes it.
 - **On a phone**, and where there is one response, each criterion has **Yes** and **No**. On a phone
   you go through the list for A first, and then for B.
@@ -71,9 +75,9 @@ first ones, from the question, the reference and the answers. Nothing of it coun
 <kbd>Enter</kbd> on those that are right, <kbd>Backspace</kbd> on the others, and change the words of
 any. You submit when none is left unchecked.
 
-Beside each criterion stand the letters of the answers that meet it, as the same model sees them.
-A criterion that all of them meet, or none, does not tell them apart: make it stricter, or take it
-out. After you change the words, the model looks again. <kbd>M</kbd> asks it about criteria that
+Below the marked criterion stand the letters of the answers that meet it, as the same model sees
+them. Where all of them do, or none, the criterion does not tell them apart and says so: make it
+stricter, or take it out. After you change the words, the model looks again. <kbd>M</kbd> asks it about criteria that
 you wrote.
 
 You can also paste a list, with one criterion on each line. Points at the beginning or the end, such as
@@ -88,8 +92,8 @@ top.
 
 1. Write a message and press <kbd>Enter</kbd>. <kbd>Shift</kbd>+<kbd>Enter</kbd> makes a new line.
    On a phone, tap the arrow.
-2. The answers appear while they are being written. Read them, and answer the marked question beside
-   them. The conversation goes on with the better answer. To go on with the other one, choose **Go on
+2. The answers appear while they are being written. Read them. When they are complete, answer the
+   marked question beside them. The conversation goes on with the better answer. To go on with the other one, choose **Go on
    with this one** above it.
 3. If no answer is good, choose **Write a better answer** (<kbd>E</kbd>) and change the text. The
    conversation goes on as if the model had said that.
@@ -120,7 +124,7 @@ top.
 - **Grades:** press the number of the grade. On a scale below zero, <kbd>-</kbd> is the lowest one.
 - **Many steps:** the questions are about the step that you are reading, so scroll on or click a step
   in the list.
-- **Most steps are right:** mark the wrong ones, then press <kbd>A</kbd> or the button below the
+- **Most steps are right:** mark the wrong ones, then press <kbd>A</kbd> or the line below the
   question. All steps without an answer get the usual one.
 - **Solutions:** if a project stops at the first mistake, the steps after it need no answer. You can
   still read them, and they are asked again when you change the answer.
@@ -131,7 +135,8 @@ top.
 
 If the project has classes, select words and choose their class. On a phone, tap a word, or rest a
 finger on it and drag. Headings, lists and tables stay as they are, and each label is saved with its
-place in the original text. Point at a label to see its name.
+place in the original text. Point at a label to see its name. The list of classes has every label,
+and what is asked about the one you selected stands above the questions.
 
 - **With the keys:** <kbd>→</kbd> starts in the text. From then on the keys for
   [text](text.md#keys) work, except <kbd>Ctrl</kbd>+<kbd>F</kbd>, and <kbd>Enter</kbd> fills in the
@@ -149,8 +154,8 @@ place in the original text. Point at a label to see its name.
 | <kbd>1</kbd> to <kbd>9</kbd>, <kbd>0</kbd> | First answer, second answer, and so on |
 | <kbd>Tab</kbd> or <kbd>↓</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> or <kbd>↑</kbd> | Next, previous question |
 | <kbd>A</kbd> | The usual answer for all steps that have none |
-| <kbd>A</kbd> to <kbd>D</kbd> | In a row of marks: tick that response, or say no to it |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd> | No to all marks that are left |
+| <kbd>A</kbd> to <kbd>D</kbd> | In a row of boxes: tick that response, or say no to it |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | No to all boxes that are empty |
 | <kbd>N</kbd> | Next question without an answer |
 | <kbd>W</kbd> | Next part where something was found |
 | <kbd>Shift</kbd>+<kbd>N</kbd> | Next question people disagree on, in a review |

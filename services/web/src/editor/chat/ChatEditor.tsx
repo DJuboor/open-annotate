@@ -85,7 +85,7 @@ export const WRAPPED = "[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywh
 export const AROUND = 36;
 /** With less room for the texts, the list of steps opens when somebody wants it. */
 const ROOM_FOR_LIST = 880;
-const LIST = 280; // pixels
+const LIST = 280; // pixels, as w-70 below
 /** From here on a reference has its place beside the conversation. */
 const ROOM_FOR_REFERENCE = 840;
 
@@ -305,9 +305,7 @@ function GivenChat() {
                   <Sources className="flex-1" />
                 </div>
               )}
-              {isListed && (
-                <StepList className="shrink-0 border-r bg-surface" style={{ width: LIST }} />
-              )}
+              {isListed && <StepList className="w-70 shrink-0 border-r bg-surface" />}
               <div
                 className={cn(
                   "flex min-h-0 min-w-0 flex-1 flex-col",

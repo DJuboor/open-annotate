@@ -1,7 +1,7 @@
 /** All steps of a long run at the left: what each does, what was found in it, and the way there. */
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MessageSquare, Settings2, User, Wrench } from "lucide-react";
-import { type ComponentProps, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { compact } from "@/lib/format";
 import { useMedia } from "@/lib/media";
@@ -15,7 +15,7 @@ import { Speaker } from "./Speaker";
 const ROW = 32;
 const TALL = 44;
 
-export function StepList({ className, style }: Pick<ComponentProps<"nav">, "className" | "style">) {
+export function StepList({ className }: { className?: string }) {
   const { content, names } = useChat();
   const steps = useMemo(() => stepsOf(content.messages), [content]);
   const at = useFocus((f) => steps.findIndex((s) => `messages/${s.index}` === f.message));
@@ -34,11 +34,7 @@ export function StepList({ className, style }: Pick<ComponentProps<"nav">, "clas
     if (at >= 0) virtual.scrollToIndex(at, { align: "auto" });
   }, [at]);
   return (
-    <nav
-      aria-label="Steps"
-      className={cn("@container flex flex-col text-small", className)}
-      style={style}
-    >
+    <nav aria-label="Steps" className={cn("@container flex flex-col text-small", className)}>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-1.5">
         <div className="relative" style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map(({ index, start }) => (
