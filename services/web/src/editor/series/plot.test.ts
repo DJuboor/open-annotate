@@ -290,6 +290,20 @@ it("cuts a recording into steps with one key each, without gaps", async () => {
   expect(said()).toEqual(["wake 0-3", "wake 3-5", "wake 5-10"]);
 });
 
+it("offers to split and to join only where that does something", async () => {
+  const { session, plot, drag } = await open();
+  session.pickClass("rem");
+  await drag(100, 300);
+  await drag(500, 600);
+  expect(plot.joined).toEqual([]); // it is the last of its class
+  const first = plot.segments[0]!.id;
+  session.select([first]);
+  plot.lookAt(first);
+  expect([plot.now, plot.canSplit, plot.joined.length]).toEqual([1000, false, 2]);
+  plot.now = 2000;
+  expect(plot.canSplit).toBe(true);
+});
+
 it("moves the edge that two stretches share as one, and only one of them with Alt", async () => {
   const { session, plot, drag, said } = await open();
   await drag(100, 200);

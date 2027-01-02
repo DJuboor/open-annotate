@@ -150,7 +150,9 @@ export function WorkBar({
   const isSelected = useEditor((s) => s.selected.size > 0);
   const isEmpty = useEditor((s) => ![...s.labels.values()].some((l) => l.kind !== "answer"));
   const isLinking = useEditor((s) => s.linkMode !== null);
-  const said = useHint(hint, false, true);
+  // Nobody has read what stood behind something else.
+  const isFree = !isLinking && !doing && !isSelected && !toCheck.hasPlaces;
+  const said = useHint(isFree ? hint : "", false, true);
   if (isLinking)
     return (
       <Bar label="What you are doing">

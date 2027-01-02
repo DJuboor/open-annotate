@@ -971,7 +971,7 @@ export class Plot {
     const [segment, more] = this.selected;
     const { copy } = this;
     if (!copy || this.readOnly) return;
-    if (!segment || more) return void toast("Select one label first. Then its like is looked for");
+    if (!segment || more) return void toast("Select one label first, to find what looks like it");
     const about = channelsOf(segment.label);
     const shown = this.state.lanes.flatMap((l) => l.channels);
     const lit = about && this.litBy(about);

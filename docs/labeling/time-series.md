@@ -12,7 +12,7 @@ For sensors, machines, ECGs, sleep recordings, and everything else with a value 
 
 All channels lie below each other with the same time, and the strip at the top shows the whole
 recording. A label is about all channels. To label only one, press <kbd>O</kbd> and mark on it, or
-choose the channels of a label at the right.
+click the time of a label in the bar below the channels and choose them there.
 
 - **Heartbeats:** in an ECG, **Find the heartbeats** (<kbd>Shift</kbd>+<kbd>G</kbd>) marks them all, and
   you change those of another kind. See [what it is good
@@ -59,8 +59,8 @@ schema](../projects.md#label-schemas).
 A project can say which channels people see, in which order, and with which filters. Everybody who
 labels in it then sees the same, and labels keep the names of the channels in the file.
 
-1. Open a recording of the project. At the top, choose **Channels** and **Set up for everybody**. You
-   see this if you can manage the project.
+1. Open a recording of the project. At the top, open the list of channels, such as **2 channels**, and
+   choose **Set up for everybody**. You see this if you can manage the project.
 2. Begin with a set: a night of sleep by the rules of the AASM, an EEG from front to back or against
    the common average, an ECG with 12 leads, or every channel as it is.
 3. Click a channel to change it. The recording follows at once.
@@ -157,7 +157,7 @@ These are for the channel under the pointer:
 | <kbd>E</kbd>, <kbd>Shift</kbd>+<kbd>E</kbd> | Higher, lower |
 | <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Move it up, down |
 | <kbd>Shift</kbd>+<kbd>O</kbd> | Lay it over the one above, or take them apart |
-| <kbd>Shift</kbd>+<kbd>H</kbd> | Hide it. **Channels** at the top brings it back |
+| <kbd>Shift</kbd>+<kbd>H</kbd> | Hide it. The list of channels at the top brings it back |
 
 **With the mouse:** the wheel moves through time, or through the channels when there are more than
 fit. Hold <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac) to zoom at the pointer. A double click on a label
