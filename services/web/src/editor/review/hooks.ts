@@ -123,7 +123,8 @@ export function useSight(show: ((sight: Sight | null) => void) | null | undefine
 }
 
 /**
- * The same on a picture, where everything else steps back.
+ * The same on a picture, where everything else steps back. What is on a page comes as close as it
+ * takes to read it, and in a picture what people outlined differently does.
  *
  * @param go Turns to the page, frame or slice, and returns how labels are read there.
  */
@@ -137,7 +138,8 @@ export function useSightOn(
     board &&
       ((sight) => {
         if (board.tool.makes.length) board.pickTool("select");
-        if (sight) board.bring(sight.labels, go?.(sight), review?.dispute?.about === "place");
+        const isClose = board.stage.scrolls || review?.dispute?.about === "place";
+        if (sight) board.bring(sight.labels, go?.(sight), isClose);
         else board.stage.showAll();
       }),
   );

@@ -592,7 +592,7 @@ export class Stage {
    * already, because the eye finds its way in a picture that stands still.
    *
    * @param covered How much of the lower edge something else lies on, in pixels of the screen.
-   * @param isClose Its edges are what is judged, so a few pixels have to be seen.
+   * @param isClose Its edges or its words are what is judged.
    */
   bring(given: Bounds, covered = 0, isClose = false): void {
     const part = this.upright(given);
@@ -602,11 +602,12 @@ export class Stage {
     const { x, y } = this.view;
     let { scale } = this.view;
     const fits = Math.min((width - 2 * MARGIN) / w, (height - 2 * MARGIN) / h);
-    const [size, side] = [Math.max(w, h), Math.min(width, height)];
+    const size = Math.max(w, h);
     if (size * scale < 90) scale = Math.min(180 / size, 12);
-    // Nobody knows a thing again in pixels that are larger than this.
-    if (isClose && size * scale < side * 0.4)
-      scale = Math.max(scale, Math.min((side * 0.7) / size, 6));
+    // Words are read a little larger than printed. A thing in a picture is known by what is around
+    // it, and nobody knows it again in pixels that are larger than six.
+    const close = this.scrolls ? Math.min(fits, 1.5) : Math.min(fits * 0.7, 6);
+    if (isClose && scale < close * 0.8) scale = close;
     scale = Math.min(scale, fits);
     const into = (at: number, size: number, room: number) =>
       clamp(at, MARGIN, Math.max(MARGIN, room - MARGIN - size));
