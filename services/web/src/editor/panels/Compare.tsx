@@ -1,118 +1,197 @@
-/** For reviewers: what each person or model labeled, to compare and to choose from. */
+/**
+ * For reviewers: what people said differently, and who they are. A difference leads to its place,
+ * where it is decided, see review/ReviewBar.tsx. A face shows everything that this person labeled.
+ */
 import { Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { http } from "@/api/client";
 import { duration, plural } from "@/lib/format";
-import { Avatar, confirm, TextButton, Tooltip, toastError } from "@/ui";
+import { Avatar, confirm, Info, Menu, Swatch, TextButton, Tooltip, toastError } from "@/ui";
+import { type Author, whoMade } from "../authors";
 import { useEditor, useSession, useUndecided } from "../context";
 import { useEditorActions } from "../Frame";
 import { handOver } from "../queue";
+import { useReview } from "../review/hooks";
+import { askedOf, type Standing, standingOf } from "../review/review";
+import { Sign } from "../review/Sign";
+import type { Dispute } from "../review/versions";
+import { useWorded } from "../review/words";
 import { Card } from "./Section";
-import { isCounted } from "./votes";
 
-export function Compare({ actions }: { actions?: ReactNode }) {
+const FACES = 5; // so many fit beside the title
+
+export function Compare() {
   const session = useSession();
-  const { reload } = useEditorActions();
-  const space = useEditor((s) => s.workspace);
-  const { others, work, task, item, label_schema: schema } = space;
+  const { review } = session;
+  const { others, work } = useEditor((s) => s.workspace);
   const comparing = useEditor((s) => s.comparing);
   const undecided = useUndecided();
+  const state = useReview((s) => s);
   if (!others.length) return null;
-  const reviewing = work?.stage === "review" && session.stage === "review";
-  // The questions themselves show who said what, when there is nothing but answers to count. Those
-  // of a chat show only faces, so the names stand here.
-  const { classes = [], questions = [] } = schema;
-  const people = others.filter((s) => s.stage === "annotate");
-  const isBetween = (reviewing || !!undecided) && item.modality !== "chat";
-  if (isBetween && !classes.length && people.length > 1 && questions.every(isCounted)) return null;
-  const shown = session.shown ?? (others.length > 1 ? space.shown : null);
-  const nameOf = (set: (typeof others)[number]) =>
-    set.user?.name ?? set.origin ?? `Person ${others.indexOf(set) + 1}`;
+  const people = whoMade(others);
+  const all = [...people.values()];
+  const asked = askedOf(review?.disputes ?? [], state);
+  const listed = asked.filter((d) => d.about !== "answer");
+  const chosen = others.find((s) => s.assignment_id === comparing);
+  const [only] = others.length === 1 ? others : [];
+  const shown = chosen ?? only;
+  const show = (id: string | null) => {
+    review?.go(null);
+    session.compare(id);
+  };
+  const title = review
+    ? asked.length
+      ? plural(asked.length, "difference")
+      : "All agree"
+    : only
+      ? people.get(only.assignment_id)!.name
+      : "Labels of";
+  return (
+    <Card
+      className="shrink-0"
+      title={
+        undecided && !work ? (
+          <span className="flex items-center gap-1.5">
+            {title}
+            <Info>{`Nobody has decided yet. These are the labels of ${people.get(undecided.assignment_id)!.name}.`}</Info>
+          </span>
+        ) : (
+          title
+        )
+      }
+      actions={
+        <span className="flex gap-0.5 pr-1">
+          {all.slice(0, all.length > FACES ? FACES - 1 : FACES).map((author) => (
+            <Face
+              key={author.id}
+              author={author}
+              isOn={author.id === comparing}
+              onClick={() => show(author.id === comparing ? null : author.id)}
+            />
+          ))}
+          {all.length > FACES && (
+            <Menu
+              trigger={
+                <TextButton className="num px-1" aria-label="More people">
+                  +{all.length - FACES + 1}
+                </TextButton>
+              }
+              items={all
+                .slice(FACES - 1)
+                .map(({ id, name }) => ({ label: name, onSelect: () => show(id) }))}
+            />
+          )}
+        </span>
+      }
+    >
+      {shown && (
+        <p className="num flex items-baseline gap-3 px-3.5 pb-2.5 text-ink-2 text-small">
+          <span className="min-w-0 flex-1 truncate">
+            {shown !== only && `${people.get(shown.assignment_id)!.short} · `}
+            {plural(shown.annotations.length, "label")}
+            {shown.active_ms > 0 && ` · ${duration(shown.active_ms)}`}
+          </span>
+          {work?.stage === "review" && session.stage === "review" && shown.stage !== "review" && (
+            <UseThese id={shown.assignment_id} />
+          )}
+        </p>
+      )}
+      {/* A single one is in the bar already, and answers have a sign where they are given. */}
+      {asked.length > 1 && listed.length > 0 && !chosen && (
+        <ul className="max-h-68 space-y-px overflow-y-auto px-1.5 pb-1.5">
+          {listed.map((dispute) => (
+            <Row
+              key={dispute.id}
+              dispute={dispute}
+              standing={standingOf(dispute, state)}
+              isOpen={dispute.id === state.open}
+            />
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
 
-  const start = async (assignmentId: string) => {
+function Face({ author, isOn, onClick }: { author: Author; isOn: boolean; onClick: () => void }) {
+  return (
+    <Tooltip content={isOn ? `Hide ${author.short}` : `Show ${author.name}`}>
+      <button
+        type="button"
+        aria-pressed={isOn}
+        aria-label={`Labels of ${author.name}`}
+        onClick={onClick}
+        className="grid size-7 place-items-center rounded-full outline-offset-0 ring-accent ring-inset transition-shadow hover:bg-hover aria-pressed:ring-2 pointer-coarse:size-11"
+      >
+        {author.isModel ? (
+          <Sparkles className="size-3.5 text-ink-3" aria-hidden />
+        ) : (
+          <Avatar name={author.name} size="sm" isOnlyName={author.isOnlyName} />
+        )}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** Begins the review again, with the labels of one person. */
+function UseThese({ id }: { id: string }): ReactNode {
+  const session = useSession();
+  const { reload } = useEditorActions();
+  const taskId = useEditor((s) => s.workspace.task.id);
+  const start = async () => {
     if (session.state.canUndo) {
       const sure = await confirm({
-        title: "Start again from these labels?",
-        body: "The changes you made while reviewing are discarded.",
-        action: "Start again",
+        title: "Use these labels?",
+        body: "What you changed in this review is discarded.",
+        action: "Use these",
       });
       if (!sure) return;
     }
     await session.flush();
     const { data } = await http.POST("/tasks/{task_id}/base/{assignment_id}", {
-      params: { path: { task_id: task.id, assignment_id: assignmentId } },
+      params: { path: { task_id: taskId, assignment_id: id } },
     });
     handOver(data!, true);
     reload();
   };
-
-  const chosen = others.find((s) => s.assignment_id === comparing);
-  const names = shortNames(others.map((s) => s.user?.name));
   return (
-    <Card
-      className="shrink-0"
-      title={reviewing ? "Labels to review" : "Who labeled this"}
-      actions={actions}
-    >
-      <div className="space-y-2 px-3.5 pb-3 text-small">
-        {undecided && (
-          <p className="-mt-1 text-pretty text-ink-2">
-            Nobody has decided yet. You see the labels of {nameOf(undecided)}.
-          </p>
-        )}
-        <div className="-mx-1 flex max-h-40 flex-wrap gap-1 overflow-y-auto p-1">
-          {others.map((set, i) => {
-            const on = set === chosen;
-            return (
-              <Tooltip
-                key={set.assignment_id}
-                content={on ? "Stop showing them" : `Show the labels of ${nameOf(set)}`}
-              >
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => session.compare(on ? null : set.assignment_id)}
-                  className="flex h-7.5 max-w-full items-center gap-1.5 rounded-full border border-line-2 bg-surface pr-3 pl-1 font-[540] transition-colors hover:bg-hover aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent-ink pointer-coarse:h-11 pointer-coarse:pl-2"
-                >
-                  {set.origin && !set.user ? (
-                    <Sparkles className="ml-1 size-3.5 shrink-0 text-ink-3" aria-hidden />
-                  ) : (
-                    <Avatar
-                      name={nameOf(set)}
-                      size="sm"
-                      isOnlyName={set.user?.has_account === false}
-                    />
-                  )}
-                  <span className="truncate">{names[i] ?? nameOf(set)}</span>
-                </button>
-              </Tooltip>
-            );
-          })}
-        </div>
-        {chosen && (
-          <p className="flex flex-wrap items-baseline gap-x-3 text-ink-2">
-            <span className="flex-1">
-              {plural(chosen.annotations.length, "label")}
-              {chosen.active_ms > 0 && ` in ${duration(chosen.active_ms)}`}
-              {chosen.is_final && ", final"}
-              {chosen.assignment_id === shown && ", shown"}
-            </span>
-            {reviewing && chosen.stage !== "review" && (
-              <TextButton onClick={() => start(chosen.assignment_id).catch(toastError)}>
-                Start from these
-              </TextButton>
-            )}
-          </p>
-        )}
-      </div>
-    </Card>
+    <Tooltip content="Start the review from these labels">
+      <TextButton onClick={() => void start().catch(toastError)}>Use these</TextButton>
+    </Tooltip>
   );
 }
 
-/** First names, where they are enough to tell people apart. */
-function shortNames(people: (string | undefined)[]): (string | undefined)[] {
-  const first = people.map((name) => name?.split(" ")[0]);
-  return people.map((name, i) =>
-    first.filter((other) => other === first[i]).length > 1 ? name : first[i],
+function Row({
+  dispute,
+  standing,
+  isOpen,
+}: {
+  dispute: Dispute;
+  standing: Standing;
+  isOpen: boolean;
+}) {
+  const { review } = useSession();
+  const { title, thing } = useWorded(review!, dispute);
+  const marked = dispute.said.find((v) => v.value !== null)?.by ?? [];
+  const isThere = dispute.about === "there";
+  const only = isThere
+    ? marked.length > 1
+      ? `${marked.length} of ${dispute.said.flatMap((v) => v.by).length}`
+      : `Only ${review!.namesOf(marked)}`
+    : null;
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={isOpen || undefined}
+        onClick={() => review!.go(isOpen ? null : dispute.id)}
+        className="flex min-h-8 w-full items-center gap-2 rounded-sm px-2 text-left transition-colors hover:bg-hover aria-[current]:bg-accent-soft pointer-coarse:min-h-11"
+      >
+        <Sign standing={standing} />
+        {thing?.color && <Swatch color={thing.color} />}
+        <span className="min-w-0 flex-1 truncate">{thing?.name ?? title}</span>
+        {thing && <span className="shrink-0 text-ink-2">{only ?? title}</span>}
+      </button>
+    </li>
   );
 }

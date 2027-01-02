@@ -194,9 +194,9 @@ export class Canvas {
 
   private layOut(): void {
     const { plot, box, small } = this;
-    const { hidden, comparing } = plot.session.state;
+    const { hidden, ghosts } = plot.session.state;
     const { paper } = plot.state;
-    const wanted = [plot.segments, hidden, comparing, plot.state.lanes, box.clientHeight, paper];
+    const wanted = [plot.segments, hidden, ghosts, plot.state.lanes, box.clientHeight, paper];
     if (wanted.every((w, i) => w === this.stripsFor[i])) return;
     this.stripsFor = wanted;
     const theirs = plot.compared();

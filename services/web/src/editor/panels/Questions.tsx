@@ -2,18 +2,19 @@
  * Questions and their answers, made for the keyboard: one question is active, digits choose an
  * option (for ratings the step itself), and answering moves on to the next open question.
  */
-import { Check, Sparkles, TriangleAlert } from "lucide-react";
+import { Sparkles, TriangleAlert } from "lucide-react";
 import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { plural } from "@/lib/format";
 import { classLists } from "@/lib/labels";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, Kbd, Meter, TextButton, toastError } from "@/ui";
+import { Meter, TextButton, toastError } from "@/ui";
 import { EditorActionsProvider } from "../actions";
 import { weightText } from "../chat/score";
-import { useEditor, useOutdated, useProblems, useSession, useUndecided } from "../context";
+import { useEditor, useOutdated, useProblems, useSession } from "../context";
 import { answerIn, answersIn, goneOptions, isAsked, isSuggested, stillAsked } from "../required";
+import { useAnswerAsked, useIsLed } from "../review/hooks";
+import { ASKED, SignAt } from "../review/Sign";
 import { contentOf } from "../turns";
 import type { Labels, Question } from "../types";
 import { ToCheck } from "../WorkBar";
@@ -24,7 +25,6 @@ import { useInstructions } from "./Instructions";
 import { useLikely } from "./likely";
 import { Card } from "./Section";
 import { useToCheck } from "./toCheck";
-import { mostSaid, type Votes, votesOn } from "./votes";
 
 /** A question about one part of the item, or about all of it. */
 export interface Asked {
@@ -267,13 +267,7 @@ export function Questions({
   }, [reminded]);
 
   const likely = useLikely();
-  const undecided = !!useUndecided();
-  const { votes, most } = useVotes(shown, undecided);
-  const isMost =
-    most.length === votes.size && most.every(({ of, value }) => isSame(current(of), value));
-  const takeMost = () => {
-    for (const { of, value } of most) session.answer(of.question.id, value, of.target);
-  };
+  const askedAbout = useAnswerAsked();
 
   // Alone, a question needs no mark that says where the keys go.
   const isOnly = shown.length === 1;
@@ -371,37 +365,8 @@ export function Questions({
     true,
   );
 
-  useShortcuts(
-    [{ keys: "shift+m", label: "Take what most people said", group: "Questions", run: takeMost }],
-    !readOnly && most.length > 0,
-  );
-
   return (
     <div ref={list} className={cn("space-y-0.5", className)}>
-      {votes.size > 0 && (!readOnly || undecided) && (
-        <div className="flex min-h-9 items-center gap-2 px-3 text-ink-2">
-          <span className="num flex-1">
-            {plural(Math.max(...[...votes.values()].map((v) => v.people)), "vote")}
-          </span>
-          {undecided ? (
-            <span className="text-ink-3">Nobody has decided yet</span>
-          ) : most.length === 0 ? (
-            <span className="text-ink-3">No answer has most votes</span>
-          ) : (
-            <Button
-              size="sm"
-              aria-pressed={isMost}
-              icon={isMost ? Check : undefined}
-              onClick={takeMost}
-            >
-              What most said
-              <span className="pointer-coarse:hidden">
-                <Kbd keys="shift+m" />
-              </span>
-            </Button>
-          )}
-        </div>
-      )}
       {shown.length > LONG && (
         <p className="-mx-1.5 -top-1.5 sticky z-10 flex min-h-10 items-center gap-3 bg-surface px-4 text-ink-2 max-md:top-0 max-md:bg-raised">
           <Meter value={answered / shown.length} />
@@ -418,9 +383,7 @@ export function Questions({
       {shown.map((a, i) => {
         const { question, target } = a;
         const key = keyOf(a);
-        // While nobody has decided, one of several answers is not that of the task.
-        const isOpen = undecided && votes.has(key);
-        const answer = isOpen ? undefined : answerIn(answers, question.id, target);
+        const answer = answerIn(answers, question.id, target);
         const isActive = enabled && !readOnly && i === at;
         const suggested = isSuggested(answer, labels);
         const wrong = problems.some((p) => p.field === key);
@@ -441,7 +404,10 @@ export function Questions({
                 isPressed.current = true;
               }}
               // Before the answer that is clicked, which may lead to the next question.
-              onClickCapture={() => setActive(key)}
+              onClickCapture={() => {
+                setActive(key);
+                session.review?.comeTo(key);
+              }}
               onFocus={() => {
                 if (isPressed.current) return;
                 setActive(key);
@@ -450,7 +416,7 @@ export function Questions({
               className={cn(
                 "rounded-sm px-2.5 transition-colors",
                 scale ? "py-1" : "py-2",
-                isActive && !isOnly && "bg-hover",
+                key === askedAbout ? ASKED : isActive && !isOnly && "bg-hover",
                 wrong && "bg-bad-soft",
               )}
             >
@@ -459,6 +425,7 @@ export function Questions({
                   <span className="min-w-0 flex-1 text-pretty font-[580] leading-snug">
                     {question.title}
                     {question.required && <span className="font-normal text-ink-3"> *</span>}
+                    <SignAt keys={[key]} className="ml-1 inline-grid align-baseline" />
                     {question.explain && !answer && (
                       <span className="font-normal text-ink-3"> (with a reason)</span>
                     )}
@@ -484,7 +451,6 @@ export function Questions({
                     disabled={readOnly}
                     numbered={readOnly ? undefined : isActive}
                     suggested={suggested}
-                    votes={votes.get(key)}
                     likely={target ? undefined : likely.options[question.id]}
                     onChange={change}
                   />
@@ -515,26 +481,6 @@ function besideClasses(schema: Parameters<typeof classLists>[0]): ReadonlySet<st
   return new Set(lists.filter((q) => !q.required && !q.explain).map((q) => q.id));
 }
 
-const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-
-/** How many people gave each answer, and the answers that most gave, until that is decided. */
-function useVotes(shown: Asked[], undecided: boolean) {
-  const others = useEditor((s) => s.workspace.others);
-  const isReview = useSession().stage === "review" || undecided;
-  return useMemo(() => {
-    const votes = new Map<string, Votes>();
-    const most: { of: Asked; value: unknown }[] = [];
-    for (const of of isReview ? shown : []) {
-      const found = votesOn(others, of.question, of.target);
-      if (!found) continue;
-      votes.set(keyOf(of), found);
-      const value = mostSaid(of.question, found);
-      if (value !== null) most.push({ of, value });
-    }
-    return { votes, most };
-  }, [others, shown, isReview]);
-}
-
 /** The questions about the item as a whole, for editors where they stand next to classes. */
 export function ItemQuestions() {
   const schema = useEditor((s) => s.workspace.label_schema);
@@ -548,7 +494,8 @@ export function ItemQuestions() {
   const hasClasses = !!schema.classes?.length;
   const answering = useEditor((s) => s.answering);
   const setAnswering = (on: boolean) => session.store.setState({ answering: on });
-  const focused = answering || !hasClasses;
+  const isLed = useIsLed();
+  const focused = (answering || !hasClasses) && !isLed;
   useShortcuts(
     [
       {

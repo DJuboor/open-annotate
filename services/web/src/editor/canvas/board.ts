@@ -26,6 +26,7 @@ import {
   drawArrow,
   drawMarked,
   drawName,
+  drawShapes,
   formOf,
   INK,
   inPicture,
@@ -418,7 +419,7 @@ export class Board implements Controls {
     if (
       state.labels !== before.labels ||
       state.hidden !== before.hidden ||
-      state.comparing !== before.comparing
+      state.ghosts !== before.ghosts
     ) {
       this.refresh();
     } else if (state.selected !== before.selected || state.hovered !== before.hovered) {
@@ -459,7 +460,7 @@ export class Board implements Controls {
 
   /** The shapes in a picture, which need not be the one that is shown now. */
   shapesIn(projection: Projection): Shape[] {
-    const { labels, hidden, comparing, workspace } = this.session.state;
+    const { labels, hidden, comparing, ghosts } = this.session.state;
     const shapes: Shape[] = [];
     const add = (label: Label, look: Shape["look"]) => {
       if (hidden.has(label.id) || hidden.has(label.class_id)) return;
@@ -468,8 +469,8 @@ export class Board implements Controls {
     };
     if (!this.state.peeking) {
       for (const label of labels.values()) add(label, isSuggestion(label) ? "dashed" : undefined);
-      const other = workspace.others.find((o) => o.assignment_id === comparing);
-      for (const label of (other?.annotations ?? []) as Label[]) add(label, "ghost");
+      // Those of a review lie on top of everything, see paintGhosts.
+      if (comparing) for (const label of ghosts) add(label, "ghost");
     }
     return shapes;
   }
@@ -1144,6 +1145,22 @@ export class Board implements Controls {
     if (bounds) this.stage.reveal(bounds);
   }
 
+  /**
+   * Shows labels large enough to judge them, also those that are not among the ones here.
+   *
+   * @param at How they are read on the picture that is about to come.
+   */
+  bring(labels: Iterable<Label>, at: Projection = this.projection): void {
+    let all: Bounds | null = null;
+    for (const label of labels) {
+      const data = at.read(label);
+      if (!data) continue;
+      const { bounds } = formOf({ kind: label.kind, data } as Shape);
+      all = all ? union(all, bounds) : bounds;
+    }
+    if (all) this.stage.bring(all);
+  }
+
   fitSelection(): void {
     const bounds = this.boundsOf(this.session.state.selected);
     if (bounds) this.stage.zoomInto(bounds);
@@ -1179,11 +1196,16 @@ export class Board implements Controls {
       if (!selected.has(id)) show(id, false);
     if (hovered && !selected.has(hovered) && !this.tool.busy) show(hovered, false);
     for (const id of this.sameAs(marked)) show(id, false);
+    const ghosts = this.paintGhosts(ctx, view, size);
     if (!this.shift && !this.edits.size) this.paintLinks(ctx, view, size);
     if (!this.shift && !this.edits.size && !this.state.look.names) {
       const under = this.underDrawing();
       if (under && !marked.includes(under)) marked.push(under);
-      if (marked.length <= 40) for (const shape of marked) drawName(ctx, shape, view, size);
+      const { tags } = this.session.state;
+      const named = [...marked, ...ghosts].map((s) =>
+        tags.has(s.id) ? ({ ...s, name: tags.get(s.id)! } as Shape) : s,
+      );
+      if (named.length <= 40) for (const shape of named) drawName(ctx, shape, view, size);
     }
     this.parts?.paint(ctx, view, size);
     if (!this.session.state.readOnly) {
@@ -1192,6 +1214,15 @@ export class Board implements Controls {
       this.select.paint(ctx, view, size);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** What people said otherwise about what is under review. It is as strong as what is selected. */
+  private paintGhosts(ctx: CanvasRenderingContext2D, view: View, size: StageSize): Shape[] {
+    const { ghosts, comparing } = this.session.state;
+    if (comparing || this.state.peeking) return [];
+    const shapes = ghosts.flatMap((l) => this.shapeOf(this.projection, l, "ghost") ?? []);
+    if (shapes.length) drawShapes(ctx, shapes, view, size, { fill: 0, names: false });
+    return shapes;
   }
 
   /** With a tool in hand that draws, what is under the pointer says its class, but is not marked. */

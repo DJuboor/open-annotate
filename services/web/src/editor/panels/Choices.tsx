@@ -17,11 +17,10 @@ import { create } from "zustand";
 import { cn } from "@/lib/cn";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { AlsoCalled, Avatar, IconButton, Kbd, search, Tooltip } from "@/ui";
+import { AlsoCalled, IconButton, Kbd, search, Tooltip } from "@/ui";
 import type { Attribute } from "../types";
 import { FEW } from "./attributeKeys";
 import { LIKELY } from "./likely";
-import type { Votes } from "./votes";
 
 export type Option = NonNullable<Attribute["options"]>[number];
 
@@ -62,7 +61,6 @@ export function ChoiceButton({
   number,
   keys,
   isWaiting = false,
-  votes,
   title,
   className,
   children,
@@ -78,8 +76,6 @@ export function ChoiceButton({
   keys?: string;
   /** Its key does something else now. The button stays as wide, so that none moves under the mouse. */
   isWaiting?: boolean;
-  /** How many people said this, for whoever decides between them. */
-  votes?: number;
   title?: string | null;
   className?: string;
   children: ReactNode;
@@ -118,24 +114,10 @@ export function ChoiceButton({
         )}
         {/* Always the same element, because one that is replaced during a click loses the click. */}
         <span className={shift ?? "contents"}>{children}</span>
-        {!!votes && (
-          <span
-            title={`${votes} of the people who labeled it said this`}
-            className={cn(
-              "num -mr-1.5 min-w-5.5 rounded-full px-1.5 text-center font-[640] text-caption",
-              pressed ? "bg-on-accent/20" : "bg-surface text-ink",
-            )}
-          >
-            {votes}
-          </span>
-        )}
       </button>
     </Tooltip>
   );
 }
-
-const countOf = (votes: Votes | null | undefined, value: unknown) =>
-  votes?.given.find((v) => v.value === value)?.count;
 
 interface ChoicesProps {
   options: Option[];
@@ -154,8 +136,6 @@ interface ChoicesProps {
   /** The key of an option, where several fields share the digits. */
   keysOf?: (option: string) => string | undefined;
   suggested?: boolean;
-  /** What others said, while somebody decides between them. */
-  votes?: Votes | null;
   /** Those that the item probably has, the likeliest first. */
   likely?: string[];
   "aria-label"?: string;
@@ -177,7 +157,6 @@ function Buttons({
   active,
   keysOf,
   suggested,
-  votes,
   digits = false,
 }: ChoicesProps & { digits?: boolean }) {
   const [isRow] = useMeant(options);
@@ -195,7 +174,6 @@ function Buttons({
         number={String(digit) === option.name ? undefined : digit}
         isWaiting={active === false}
         keys={digits ? keysOf?.(option.id) : undefined}
-        votes={countOf(votes, option.id)}
         onClick={() => onPick(option.id)}
         className={cn(
           !digits && ["min-h-8 px-2.5 py-1 pointer-coarse:px-3", LISTED],
@@ -339,7 +317,7 @@ export function useFinding(options: Option[], onPick: (id: string) => void, acti
 }
 
 function Many(props: ChoicesProps) {
-  const { options, chosen, onPick, disabled, active = false, suggested, votes } = props;
+  const { options, chosen, onPick, disabled, active = false, suggested } = props;
   const remove = props.onRemove ?? onPick;
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
@@ -373,7 +351,6 @@ function Many(props: ChoicesProps) {
   // One answer in a list that is all in sight is marked there.
   const inField = props.several || options.length > IN_FULL ? names : [];
   if (disabled) {
-    if (votes) return <Given {...props} votes={votes} />;
     if (!names.length) return <p className="text-ink-3">No answer</p>;
     return (
       <div className="flex flex-wrap gap-1.5">
@@ -502,11 +479,7 @@ function Many(props: ChoicesProps) {
         </div>
       ) : (
         <>
-          {votes ? (
-            <Given {...props} votes={votes} />
-          ) : (
-            !!props.likely?.length && <Likely {...props} likely={props.likely} />
-          )}
+          {!!props.likely?.length && <Likely {...props} likely={props.likely} />}
           {open && (
             <div
               className={cn(
@@ -514,7 +487,7 @@ function Many(props: ChoicesProps) {
                 options.length > IN_FULL && "max-h-[34rem] overflow-y-auto",
               )}
             >
-              {!votes && !!props.likely?.length && (
+              {!!props.likely?.length && (
                 <p className="mb-1.5 text-caption text-ink-3">All others</p>
               )}
               <Buttons {...props} />
@@ -553,72 +526,5 @@ function Likely({ options, chosen, onPick, active, likely }: ChoicesProps & { li
         ))}
       </div>
     </div>
-  );
-}
-
-/** What people said, on top of a long list that would hide it, with a digit for each. */
-function Given({
-  options,
-  chosen,
-  onPick,
-  disabled,
-  active,
-  votes,
-}: ChoicesProps & { votes: Votes }) {
-  const given = votes.given.flatMap((v) => {
-    const option = options.find((o) => o.id === v.value);
-    return option ? [{ ...v, option }] : [];
-  });
-  useShortcuts(
-    given.slice(0, 9).map(({ option }, i) => ({
-      keys: String(i + 1),
-      run: () => onPick(option.id),
-    })),
-    !!active,
-    true,
-  );
-  return (
-    <ul aria-label="What people said" className="mt-2.5 space-y-0.5">
-      {given.map(({ option, count, who, notes }, i) => {
-        const pressed = chosen.includes(option.id);
-        return (
-          <li key={option.id}>
-            <button
-              type="button"
-              aria-pressed={pressed}
-              disabled={disabled}
-              title={who.map((p) => p.name).join(", ")}
-              onClick={() => onPick(option.id)}
-              className="flex min-h-9 w-full items-center gap-2 rounded-sm px-2.5 py-1 text-left transition-colors enabled:hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-ink pointer-coarse:min-h-11"
-            >
-              {active !== undefined && i < 9 && (
-                <span
-                  className={cn(
-                    "num text-caption opacity-60 pointer-coarse:hidden",
-                    !active && "invisible",
-                  )}
-                >
-                  {i + 1}
-                </span>
-              )}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-[560]">{option.name}</span>
-                {notes.length > 0 && (
-                  <span className="block text-pretty text-caption text-ink-2">
-                    {notes.join(" · ")}
-                  </span>
-                )}
-              </span>
-              <span className="flex shrink-0 gap-0.5">
-                {who.slice(0, 5).map((p) => (
-                  <Avatar key={p.id} name={p.name} size="sm" isOnlyName={!p.has_account} />
-                ))}
-              </span>
-              <span className="num w-5 shrink-0 text-right font-[640]">{count}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

@@ -289,11 +289,9 @@ A reviewer checks a share of the labeled tasks, picked at random. You set it und
 **How work goes**. Reviewers find the tasks on **Home**. Nobody reviews their own labels, except
 people who manage the project.
 
-The reviewer starts from the best set of labels. **Labels to review** names everybody who labeled
-the item: a click on a name shows that person's labels, and **Start from these** continues from
-them. The answers that most people gave are filled in, and a question without a majority stays open.
-The number beside each answer says how many people chose it, and **What most said**
-(<kbd>Shift</kbd>+<kbd>M</kbd>) goes back to the answers with the most votes. Then:
+The reviewer starts with what most people said, and is led from one difference between them to the
+next, see [Reviewing](labeling.md#reviewing). Where nobody has a majority, the reviewer has to
+decide. Then:
 
 - **Accept** makes the labels final, with whatever the reviewer corrected.
 - **Send back** asks **What needs to change?** The task returns to the person who labeled it, on top

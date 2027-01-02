@@ -57,6 +57,7 @@ import {
   wordsIn,
 } from "./words";
 
+const STUDIED = 90; // pixels that a part has at least, to be judged
 const OPENING = 30_000; // ms of a long recording that are in sight at first, and with words in sentences:
 const CLOSE_OPENING = 10_000;
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -742,6 +743,15 @@ export class Tape {
     const span = this.width / scale;
     if (start >= from && (end <= from + span || start <= from + span * 0.5)) return;
     this.show(start - span * 0.1, scale);
+  }
+
+  /** Shows a part large enough to judge it, with what is around it, and puts the playhead there. */
+  study(range: Range): void {
+    const { start, end } = range;
+    const length = Math.max(end - start, 50);
+    if (length * this.view.scale < STUDIED) this.show(start - length, this.width / (length * 3));
+    else this.reveal(range);
+    this.player.seek(start);
   }
 
   // --- Playing -------------------------------------------------------------------------------
@@ -1643,13 +1653,11 @@ export class Tape {
     return label.data.voice == null ? NOBODY.name : `Voice ${label.data.voice}`;
   }
 
-  /** What the person or model that somebody compares with has marked. */
+  /** What others have marked, while somebody compares with it. */
   compared(): { name: string; segments: Segment[] } | null {
-    const { comparing, workspace } = this.session.state;
-    const set = workspace.others.find((o) => o.assignment_id === comparing);
-    if (!set) return null;
-    const name = set.user?.name ?? set.origin ?? `Person ${workspace.others.indexOf(set) + 1}`;
-    return { name, segments: this.withMyNumbers(segmentsIn(set.annotations as SegmentLabel[])) };
+    const { ghosts, ghostsOf: name } = this.session.state;
+    if (!ghosts.length) return null;
+    return { name, segments: this.withMyNumbers(segmentsIn(ghosts as SegmentLabel[])) };
   }
 
   /** Calls their Speaker 1 what I call the same voice, so that both are in the same color. */

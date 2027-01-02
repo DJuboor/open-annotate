@@ -64,7 +64,7 @@ function linkedTo(
  * track, and at the end the labels of somebody else who is compared.
  */
 export function rowsOf(
-  { labels, workspace, comparing, activeClass }: EditorState,
+  { labels, workspace, ghosts, activeClass }: EditorState,
   numbers: ReadonlyMap<string, number>,
   nameOf: (id: string) => string,
   fps: number,
@@ -102,8 +102,7 @@ export function rowsOf(
     rows.push(...tracks);
   };
   add(labels.values(), false);
-  const other = workspace.others.find((o) => o.assignment_id === comparing);
-  if (other) add(other.annotations as Label[], true);
+  add(ghosts, true);
   return rows;
 }
 

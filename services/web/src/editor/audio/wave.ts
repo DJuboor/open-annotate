@@ -245,11 +245,11 @@ export class Wave {
 
   private layOut(): void {
     const { tape } = this;
-    const { hidden, comparing } = tape.session.state;
+    const { hidden, ghosts } = tape.session.state;
     const { segments, activeClass } = tape;
     const spectrum = tape.showsSpectrum;
     const { channels, tall, signs } = tape.state;
-    const wanted = [segments, hidden, comparing, spectrum, activeClass, channels, tall, this.room, signs > 0]; // biome-ignore format: one list
+    const wanted = [segments, hidden, ghosts, spectrum, activeClass, channels, tall, this.room, signs > 0]; // biome-ignore format: one list
     if (wanted.every((w, i) => w === this.lanesFor[i])) return;
     this.lanesFor = wanted;
     const few = tape.classes.length <= FEW;
@@ -305,16 +305,17 @@ export class Wave {
     let end = top + this.heightOf(lanes);
     const theirs = tape.compared();
     if (theirs) {
-      const title = { classId: null, color: "", segments: [], rows: [], theirs: true };
-      lanes.push({ ...title, name: theirs.name, top: end, height: ROW + 4 });
       if (boxes.length)
         this.boxed.push(...lanesOf(theirs.segments, boxes, isShown, top, { theirs: true }));
       const other = lanesOf(theirs.segments, others, isShown, end + ROW + 4, {
         ...shape,
         theirs: true,
       });
-      end += ROW + 4 + this.heightOf(other);
-      lanes.push(...other);
+      if (other.length) {
+        const title = { classId: null, color: "", segments: [], rows: [], theirs: true };
+        lanes.push({ ...title, name: theirs.name, top: end, height: ROW + 4 }, ...other);
+        end += ROW + 4 + this.heightOf(other);
+      }
     }
     this.lanes = lanes;
     this.height = end + 4;

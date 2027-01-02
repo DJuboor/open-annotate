@@ -1,0 +1,285 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Schemas } from "@/api/client";
+import { MemoryServer } from "../memory";
+import { startOf } from "../panels/votes";
+import { EditorSession } from "../session";
+import { type Label, newId, type Workspace } from "../types";
+import { askedOf, Review, standingOf } from "./review";
+import type { Dispute } from "./versions";
+import { withoutShared } from "./words";
+
+const SCHEMA = {
+  classes: [
+    {
+      id: "car",
+      name: "Car",
+      kinds: ["bbox"],
+      attributes: [{ id: "parked", name: "Parked", type: "boolean" }],
+    },
+    { id: "truck", name: "Truck", kinds: ["bbox"] },
+  ],
+  relations: [{ id: "tows", name: "tows" }],
+  questions: [
+    { id: "night", title: "Night?", type: "boolean" },
+    { id: "why", title: "Why?", type: "text" },
+  ],
+};
+const [ANN, BO, CY] = [newId(), newId(), newId()];
+
+const label = (class_id: string, kind: string, data: object, attributes = {}): Label =>
+  ({ id: newId(), class_id, kind, data, attributes, source: "human", edited: false }) as never;
+const box = (class_id: string, x: number, attributes = {}) =>
+  label(class_id, "bbox", { x, y: 0, w: 10, h: 10 }, attributes);
+const says = (question: string, value: unknown) => label(question, "answer", { value });
+
+const dispute = (about: string, said: [string[], unknown][], more: Partial<Dispute> = {}) =>
+  ({
+    id: `${about} ${more.name ?? more.class_id ?? ""}`,
+    about,
+    said: said.map(([by, value]) => ({ by, value })),
+    class_id: "car",
+    name: null,
+    target: null,
+    labels: {},
+    joins: [],
+    links: [],
+    time_ms: null,
+    ...more,
+  }) as Dispute;
+const idsOf = (by: Record<string, Label>) =>
+  Object.fromEntries(Object.entries(by).map(([who, { id }]) => [who, [id]]));
+
+let sessions: EditorSession[];
+beforeEach(() => {
+  sessions = [];
+  localStorage.clear();
+});
+afterEach(async () => {
+  for (const session of sessions) await session.close();
+});
+
+/** A review of what Ann, Bo and Cy labeled, which starts from the labels of Ann. */
+function open(sets: [string, Label[]][], disputes: Dispute[], readOnly = false) {
+  const workspace = {
+    task: { id: "t", state: "review", round: 1 },
+    project: { id: "p", name: "Cars", instructions: "", workflow: {} },
+    item: { id: "i", key: "a.jpg", modality: "image", content: null },
+    response_order: [],
+    former_parts: [],
+    label_schema: SCHEMA,
+    work: readOnly
+      ? null
+      : { id: "r", stage: "review", state: "active", version: 0, active_ms: 0, based_on: ANN },
+    annotations: sets[0]![1],
+    shown: ANN,
+    others: sets.map(([assignment_id, annotations], i) => ({
+      assignment_id,
+      user: { id: `u${i}`, name: ["Ann Lee", "Bo Ray", "Cy Fox"][i], has_account: true },
+      stage: "annotate",
+      state: "submitted",
+      annotations,
+    })),
+    comments: [],
+  } as unknown as Workspace;
+  const task = new MemoryServer().add({ id: "p" } as Schemas["ProjectDetail"], workspace);
+  const session = new EditorSession(task.workspace());
+  sessions.push(session);
+  const review = new Review(session, disputes);
+  session.review = review;
+  const standings = () => disputes.map((d) => standingOf(d, review.state));
+  const now = () => [...session.state.labels.values()];
+  return { session, review, standings, now };
+}
+
+describe("a review of several people", () => {
+  it("starts with what most of them said, and leaves to a person where that is tied", () => {
+    const [a, b, c] = [box("car", 0), box("truck", 1), box("truck", 2)];
+    const answers = [says("night", true), says("night", false)];
+    const disputes = [
+      dispute("class", [[[BO, CY], "truck"], [[ANN], "car"]], { labels: idsOf({ [ANN]: a, [BO]: b, [CY]: c }) }), // biome-ignore format: one line
+      dispute("answer", [[[ANN], true], [[BO], false]], { class_id: "night" }), // biome-ignore format: one line
+    ];
+    const sets: [string, Label[]][] = [
+      [ANN, [a, answers[0]!]],
+      [BO, [b, answers[1]!]],
+      [CY, [c]],
+    ];
+    const { session, review, standings, now } = open(sets, disputes);
+    review.begin(startOf(session.state.workspace));
+    expect(now()).toMatchObject([{ id: a.id, class_id: "truck" }]);
+    expect(standings()).toEqual(["most", "open"]);
+    expect(session.state.canUndo, "nobody has done anything yet").toBe(false);
+    expect(review.undecided).toEqual([disputes[1]]);
+  });
+
+  it("goes on with every decision, and a step back opens the question again", () => {
+    const [a, b] = [box("car", 0), box("truck", 1)];
+    const [only, other] = [box("car", 50), box("car", 90)];
+    const disputes = [
+      dispute(
+        "class",
+        [
+          [[ANN], "car"],
+          [[BO], "truck"],
+        ],
+        { labels: idsOf({ [ANN]: a, [BO]: b }) },
+      ),
+      dispute(
+        "there",
+        [
+          [[BO], "car"],
+          [[ANN], null],
+        ],
+        { labels: idsOf({ [BO]: only }) },
+      ),
+    ];
+    const { session, review, standings, now } = open([[ANN, [a, other]], [BO, [b, only]]], disputes); // biome-ignore format: one line
+    review.goOn();
+    expect(review.state.open).toBe(disputes[0]!.id);
+    expect([...session.state.selected]).toEqual([a.id]);
+    review.take(1);
+    expect(now()[0]).toMatchObject({ id: a.id, class_id: "truck" });
+    expect(review.state.open).toBe(disputes[1]!.id);
+    expect(session.state.ghosts, "what only one of them marked can be seen").toMatchObject([
+      { class_id: "car", data: { x: 50 } },
+    ]);
+    review.take(0);
+    expect(now().map((l) => "x" in l.data && l.data.x)).toEqual([0, 90, 50]);
+    expect([review.state.open, standings()]).toEqual([null, ["settled", "settled"]]);
+    session.undo();
+    expect([review.state.open, now().length]).toEqual([disputes[1]!.id, 2]);
+    expect(standings()).toEqual(["settled", "open"]);
+  });
+
+  it("takes what somebody does by hand as decided, and not what follows from it", () => {
+    const [a, b] = [box("car", 0, { parked: true }), box("car", 3)];
+    const labels = idsOf({ [ANN]: a, [BO]: b });
+    const disputes = [
+      dispute("place", [[[ANN], null], [[BO], null]], { labels }), // biome-ignore format: one line
+      dispute(
+        "attribute",
+        [
+          [[ANN], true],
+          [[BO], null],
+        ],
+        { name: "parked", labels },
+      ),
+    ];
+    const { session, review, standings } = open(
+      [
+        [ANN, [a]],
+        [BO, [b]],
+      ],
+      disputes,
+    );
+    review.goOn();
+    expect(session.state.ghosts).toMatchObject([{ data: { x: 3 } }]);
+    expect([...session.state.tags.values()]).toEqual(["Ann", "Bo"]);
+    review.edit();
+    session.update(a.id, { data: { x: 1, y: 0, w: 10, h: 10 } });
+    expect(review.state.now.get(disputes[0]!.id), "like nobody had it").toBe(-1);
+    expect(standings()).toEqual(["settled", "open"]);
+    session.select([]);
+    expect(review.state, "comes back to the question").toMatchObject({
+      open: disputes[0]!.id,
+      editing: false,
+    });
+    session.reclass([a.id], "truck");
+    expect(askedOf(disputes, review.state), "trucks are not asked whether they are parked").toEqual(
+      [disputes[0]],
+    );
+  });
+
+  it("goes on after one choice at the questions, and stays where words are written", () => {
+    const disputes = [
+      dispute(
+        "answer",
+        [
+          [[ANN], true],
+          [[BO], false],
+        ],
+        { class_id: "night" },
+      ),
+      dispute(
+        "answer",
+        [
+          [[ANN], "dark"],
+          [[BO], "stars"],
+        ],
+        { class_id: "why", id: "why" },
+      ),
+    ];
+    const sets: [string, Label[]][] = [
+      [ANN, [says("night", true), says("why", "dark")]],
+      [BO, [says("night", false), says("why", "stars")]],
+    ];
+    const { session, review, standings } = open(sets, disputes);
+    review.goOn();
+    session.answer("night", false);
+    expect(review.state.open).toBe("why");
+    session.answer("why", "it is dark, with stars");
+    expect([review.state.open, standings()]).toEqual(["why", ["settled", "settled"]]);
+  });
+
+  it("remembers what was decided, and lets go of it when somebody selects something else", () => {
+    const [a, b, c] = [box("car", 0), box("truck", 1), box("car", 50)];
+    const disputes = [
+      dispute(
+        "class",
+        [
+          [[ANN], "car"],
+          [[BO], "truck"],
+        ],
+        { labels: idsOf({ [ANN]: a, [BO]: b }) },
+      ),
+    ];
+    const sets: [string, Label[]][] = [
+      [ANN, [a, c]],
+      [BO, [b, c]],
+    ];
+    const first = open(sets, disputes);
+    first.review.goOn();
+    first.review.take(0);
+    const { session, review, standings } = open(sets, disputes);
+    expect(standings()).toEqual(["settled"]);
+    review.go(disputes[0]!.id);
+    session.select([c.id]);
+    expect(review.state.open).toBeNull();
+    expect([...session.state.selected]).toEqual([c.id]);
+  });
+
+  it("changes nothing for somebody who only looks", () => {
+    const [a, b] = [box("car", 0), box("truck", 1)];
+    const disputes = [
+      dispute(
+        "class",
+        [
+          [[ANN], "car"],
+          [[BO], "truck"],
+        ],
+        { labels: idsOf({ [ANN]: a, [BO]: b }) },
+      ),
+    ];
+    const { review, now } = open(
+      [
+        [ANN, [a]],
+        [BO, [b]],
+      ],
+      disputes,
+      true,
+    );
+    review.goOn();
+    review.take(1);
+    expect(now()).toMatchObject([{ class_id: "car" }]);
+    expect(review.state.open).toBe(disputes[0]!.id);
+  });
+});
+
+it("shows of long texts only what is around the words that differ", () => {
+  const [before, after] = ["He held a razor in one hand, and a wig in the other.", "He was very much confused by the collision, and began to mutter."]; // biome-ignore format: one line
+  expect(withoutShared([`${before} It was him. ${after}`, `${before} ${after}`])).toEqual([
+    "… a wig in the other. It was him. He was very much confused …",
+    "… a wig in the other. He was very much confused …",
+  ]);
+  expect(withoutShared(["I see", "I sea"])).toEqual(["I see", "I sea"]);
+});

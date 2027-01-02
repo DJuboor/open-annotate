@@ -4,8 +4,10 @@
  */
 import { createStore } from "zustand/vanilla";
 import { http, offline, refresh } from "@/api/client";
+import { authorsIn } from "./authors";
 import { loadPicture } from "./canvas/picture";
 import { sendLeftBehind, waiting } from "./later";
+import type { Dispute } from "./review/versions";
 import type { Stage, Workspace } from "./types";
 
 interface Ahead {
@@ -58,9 +60,25 @@ async function take(
   return data ?? null;
 }
 
+const asked = new WeakMap<Workspace, Promise<Dispute[]>>();
+/** What several people said differently about a task, or null where they are not compared. */
+export function disputesOf(workspace: Workspace): Promise<Dispute[] | null> {
+  const { task, work, others } = workspace;
+  if (work?.stage === "annotate" || authorsIn(others).length < 2) return Promise.resolve(null);
+  let found = asked.get(workspace);
+  if (!found) {
+    const path = { params: { path: { task_id: task.id } } };
+    found = http.GET("/tasks/{task_id}/disputes", path).then(({ data }) => data!);
+    asked.set(workspace, found);
+  }
+  return found;
+}
+
 /** Loads the file of a task before somebody opens it, so that it is there at once. */
-async function warm({ item }: Workspace): Promise<void> {
+async function warm(workspace: Workspace): Promise<void> {
+  const { item } = workspace;
   const { url, thumb_url, modality } = item;
+  void disputesOf(workspace).catch(() => {});
   if (!url) return;
   if (thumb_url) void loadPicture(thumb_url).catch(() => {});
   if (modality === "image") await loadPicture(url);

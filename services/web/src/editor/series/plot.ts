@@ -458,6 +458,18 @@ export class Plot {
     this.wake();
   }
 
+  /** Shows a part large enough to judge it, with what is around it. */
+  study(range: Range): void {
+    const { start, end } = range;
+    const { scale } = this.view;
+    this.now = start;
+    if (end <= start) this.show(start - this.span / 2, scale);
+    else if ((end - start) * scale < SEEN)
+      this.show(start - (end - start), this.width / ((end - start) * 3));
+    else this.reveal(range);
+    this.wake();
+  }
+
   /** Moves a part of the recording into sight when it is not. */
   reveal({ start, end }: Range): void {
     const { from, scale } = this.view;
@@ -955,13 +967,11 @@ export class Plot {
     this.session.remove(selected.map((s) => s.id));
   }
 
-  /** What the person or model that somebody compares with has marked. */
+  /** What others have marked, while somebody compares with it. */
   compared(): { name: string; segments: Segment[] } | null {
-    const { comparing, workspace } = this.session.state;
-    const set = workspace.others.find((o) => o.assignment_id === comparing);
-    if (!set) return null;
-    const name = set.user?.name ?? set.origin ?? `Person ${workspace.others.indexOf(set) + 1}`;
-    return { name, segments: segmentsIn(set.annotations as SegmentLabel[]) };
+    const { ghosts, ghostsOf: name } = this.session.state;
+    if (!ghosts.length) return null;
+    return { name, segments: segmentsIn(ghosts as SegmentLabel[]) };
   }
 
   // --- Finding the rest ----------------------------------------------------------------------

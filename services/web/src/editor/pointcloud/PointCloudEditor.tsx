@@ -12,6 +12,7 @@ import { EditorFrame, useSmall } from "../Frame";
 import { Hint } from "../Hint";
 import { NotLoaded } from "../NotLoaded";
 import { Compare, ItemQuestions, Marks, Models, Suggestions, useFinder, useRight } from "../panels";
+import { useSight } from "../review/hooks";
 import type { Label } from "../types";
 import { framesOf } from "../video/acts";
 import { useFrameOfAddress, useWhereSelected } from "../video/context";
@@ -77,6 +78,7 @@ export default function PointCloudEditor() {
     if (!viewer?.boxOf(label) && frames) player.goto(frames[0]);
     viewer?.goTo(label.id);
   };
+  useSight(viewer && ((sight) => viewer.study(sight?.labels ?? [])));
   // Enter draws nothing here, so it also begins while the tool for boxes is in hand.
   const { onRight, onCheck } = useRight(show, () => false);
   const finder = useFinder();

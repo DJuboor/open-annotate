@@ -18,6 +18,8 @@ import {
 } from "../panels";
 import { Selected } from "../panels/Selected";
 import { useReadingKeys } from "../reading";
+import { useSight } from "../review/hooks";
+import { CALLS, CallsContext } from "../review/words";
 import type { Label, Labels } from "../types";
 import { Corner, WorkBar } from "../WorkBar";
 import { Find } from "./Find";
@@ -61,6 +63,7 @@ export default function TextEditor() {
   const labels = useEditor((s) => s.labels);
   const order = useMemo(() => inText(labels), [labels]);
   const show = (label: Label) => reveal(session, label);
+  useSight((sight) => sight?.labels[0] && show(sight.labels[0]));
   const { onRight, onCheck } = useRight(
     show,
     () => markingOf(session).getState().cursor !== null,
@@ -75,61 +78,64 @@ export default function TextEditor() {
   const near = useMarking((s) => s.near);
   // The classes stand above the words, so that they hide nothing people have not read yet.
   const isLarge = useEditor((s) => (s.workspace.label_schema.classes?.length ?? 0) > 10);
+  const calls = useMemo(() => ({ ...CALLS, quote }), [quote]);
   return (
-    <EditorFrame
-      peek={hasClasses ? 70 : undefined}
-      thumb={(openPanel) => (
-        <ThumbBar onDetails={openPanel} onRight={onRight}>
-          <Find />
-          <IconButton
-            icon={AArrowDown}
-            label="Smaller text"
-            disabled={!canChangeSize(size, -1)}
-            onClick={() => change(-1)}
+    <CallsContext value={calls}>
+      <EditorFrame
+        peek={hasClasses ? 70 : undefined}
+        thumb={(openPanel) => (
+          <ThumbBar onDetails={openPanel} onRight={onRight}>
+            <Find />
+            <IconButton
+              icon={AArrowDown}
+              label="Smaller text"
+              disabled={!canChangeSize(size, -1)}
+              onClick={() => change(-1)}
+            />
+            <IconButton
+              icon={AArrowUp}
+              label="Larger text"
+              disabled={!canChangeSize(size, 1)}
+              onClick={() => change(1)}
+            />
+          </ThumbBar>
+        )}
+        bar={<Find isOnlyKey={text.length < SCREEN} />}
+        corner={<Corner zoom={{ in: () => change(1), out: () => change(-1) }} />}
+        next={
+          // Nothing else comes next while the classes stand at the words.
+          !(cursor && near) && (
+            <WorkBar
+              doing={cursor && <Words passage={passage} range={cursor} />}
+              selected={<Selected actions={<Everywhere passage={passage} />} onRight={onRight} />}
+              onCheck={onCheck}
+              hint={hasClasses ? "Select words" : ""}
+            />
+          )
+        }
+        panel={
+          <>
+            {small && <Suggestions onCheck={onCheck} />}
+            {small && <Details />}
+            <Compare />
+            <Marks describe={quote} order={order} onPick={show} />
+            <ItemQuestions />
+          </>
+        }
+      >
+        <div ref={page} data-page className="h-full overflow-y-auto bg-surface">
+          <Legend />
+          <SpanText
+            passage={passage}
+            className={cn(
+              "mx-auto box-content px-10 pb-[40vh] max-md:px-6 max-md:pt-14",
+              isLarge ? "pt-32" : "pt-18",
+            )}
           />
-          <IconButton
-            icon={AArrowUp}
-            label="Larger text"
-            disabled={!canChangeSize(size, 1)}
-            onClick={() => change(1)}
-          />
-        </ThumbBar>
-      )}
-      bar={<Find isOnlyKey={text.length < SCREEN} />}
-      corner={<Corner zoom={{ in: () => change(1), out: () => change(-1) }} />}
-      next={
-        // Nothing else comes next while the classes stand at the words.
-        !(cursor && near) && (
-          <WorkBar
-            doing={cursor && <Words passage={passage} range={cursor} />}
-            selected={<Selected actions={<Everywhere passage={passage} />} onRight={onRight} />}
-            onCheck={onCheck}
-            hint={hasClasses ? "Select words" : ""}
-          />
-        )
-      }
-      panel={
-        <>
-          {small && <Suggestions onCheck={onCheck} />}
-          {small && <Details />}
-          <Compare />
-          <Marks describe={quote} order={order} onPick={show} />
-          <ItemQuestions />
-        </>
-      }
-    >
-      <div ref={page} data-page className="h-full overflow-y-auto bg-surface">
-        <Legend />
-        <SpanText
-          passage={passage}
-          className={cn(
-            "mx-auto box-content px-10 pb-[40vh] max-md:px-6 max-md:pt-14",
-            isLarge ? "pt-32" : "pt-18",
-          )}
-        />
-        {!text && <p className="pt-24 text-center text-ink-3">This text is empty.</p>}
-      </div>
-    </EditorFrame>
+          {!text && <p className="pt-24 text-center text-ink-3">This text is empty.</p>}
+        </div>
+      </EditorFrame>
+    </CallsContext>
   );
 }
 

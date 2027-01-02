@@ -8,6 +8,7 @@ import { valueOfKey } from "../panels/answerKeys";
 import { useClassRows } from "../panels/classList";
 import { isInSight, onButton, useReadingKeys } from "../reading";
 import { shownAttributes } from "../required";
+import { useIsLed } from "../review/hooks";
 import { markingOf, setCursor, useMarking } from "../text/marking";
 import { Passage } from "../text/passage";
 import { quoted } from "../text/TextEditor";
@@ -34,11 +35,12 @@ export function useTextChanges(): number {
   return useMemo(() => ++changes.current, [texts]);
 }
 
-export function Keys({ differing }: { differing: ReadonlySet<string> }) {
+export function Keys() {
   const { flow } = useChat();
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
   const labeling = useLabeling();
+  const isElsewhere = useIsLed() || labeling;
   const hasMinus = (question?: Asked): boolean =>
     question?.type === "rating" && valueOfKey(question, "-") !== undefined;
   // Elsewhere the minus makes the text smaller, and the list of shortcuts says so.
@@ -78,7 +80,7 @@ export function Keys({ differing }: { differing: ReadonlySet<string> }) {
         else flow.show();
       },
     })),
-    !readOnly && !labeling,
+    !readOnly && !isElsewhere,
   );
   // They come before other letters, such as the D that marks what differs between two responses.
   const letters = flow.ticks ? flow.parts.filter((p) => p.id.includes("responses/")).length : 0;
@@ -95,7 +97,7 @@ export function Keys({ differing }: { differing: ReadonlySet<string> }) {
         else flow.show();
       },
     })),
-    !readOnly && !labeling,
+    !readOnly && !isElsewhere,
     true,
   );
   const markOf = (name: string) => {
@@ -135,7 +137,7 @@ export function Keys({ differing }: { differing: ReadonlySet<string> }) {
         },
       },
     ],
-    !labeling,
+    !isElsewhere,
   );
   const textInFocus = () => {
     const { texts } = markingOf(session).getState();
@@ -186,7 +188,7 @@ export function Keys({ differing }: { differing: ReadonlySet<string> }) {
         run: () => flow.answerRest(),
       },
     ],
-    !readOnly && !labeling,
+    !readOnly && !isElsewhere,
   );
   useShortcuts(
     [
@@ -205,18 +207,7 @@ export function Keys({ differing }: { differing: ReadonlySet<string> }) {
         },
       },
     ],
-    !readOnly && !labeling,
-  );
-  useShortcuts(
-    [
-      {
-        keys: "shift+n",
-        label: "Next question people disagree on",
-        group: "Questions",
-        run: () => void flow.nextOf(differing),
-      },
-    ],
-    differing.size > 0,
+    !readOnly && !isElsewhere,
   );
   return null;
 }
@@ -234,6 +225,7 @@ export function LabelDetails() {
     s.selected.size === 1 ? s.labels.get([...s.selected][0]!) : undefined,
   );
   const labeling = useLabeling();
+  const isLed = useIsLed();
   const [filling, setFilling] = useState<{ label: string; attribute: string } | null>(null);
   const shown = (l: Label | undefined): Attribute[] =>
     l ? shownAttributes(classes.get(l.class_id)?.attributes, l) : [];
@@ -288,7 +280,7 @@ export function LabelDetails() {
       },
       { keys: "escape", when: () => !!attribute, run: () => setFilling(null) },
     ],
-    labeling && !readOnly,
+    labeling && !readOnly && !isLed,
   );
   const chosen = useChosen();
   const owner = classes.get(chosen[0]?.class_id ?? "");
@@ -308,19 +300,20 @@ export function LabelDetails() {
 /** The words of a label, also of one in a part that is not on screen. */
 export function useQuote(): (label: Label) => string {
   const { content, formatted } = useChat();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: formatted text has other words
-  const passages = useMemo(() => new Map<string, Passage>(), [formatted]);
-  return (label) => {
-    if (label.kind !== "span") return "";
-    const target = label.data.target ?? "";
-    let passage = passages.get(target);
-    if (!passage) {
-      const text = textAt(content, target);
-      const isResult = content.messages[Number(target.split("/")[1])]?.role === "tool";
-      const isPlain = !formatted || (isResult && target.startsWith("messages/"));
-      passage = isPlain ? new Passage(text) : formattedText(text);
-      passages.set(target, passage);
-    }
-    return quoted(passage, label.data);
-  };
+  return useMemo(() => {
+    const passages = new Map<string, Passage>();
+    return (label) => {
+      if (label.kind !== "span") return "";
+      const target = label.data.target ?? "";
+      let passage = passages.get(target);
+      if (!passage) {
+        const text = textAt(content, target);
+        const isResult = content.messages[Number(target.split("/")[1])]?.role === "tool";
+        const isPlain = !formatted || (isResult && target.startsWith("messages/"));
+        passage = isPlain ? new Passage(text) : formattedText(text);
+        passages.set(target, passage);
+      }
+      return quoted(passage, label.data);
+    };
+  }, [content, formatted]);
 }

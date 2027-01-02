@@ -442,17 +442,6 @@ describe("the way through the questions with the keys", () => {
       expect(asked()).toBe("met@responses/b/criteria/two");
     });
 
-    it("goes from row to row through what people said differently", () => {
-      const { flow, asked } = open();
-      const differing = new Set(
-        ["b/criteria/one", "a/criteria/two"].map((k) => `met@responses/${k}`),
-      );
-      flow.nextOf(differing);
-      expect(asked(), "the first row has the keys already").toBe("met@responses/a/criteria/two");
-      flow.nextOf(differing);
-      expect(asked()).toBe("met@responses/b/criteria/one");
-    });
-
     it("says no to everything that is left at once", () => {
       const { flow, said, mark, asked } = open();
       const marks = flow.parts.flatMap((p) => p.questions).filter((a) => flow.isTicked(a));

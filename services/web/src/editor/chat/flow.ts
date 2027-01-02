@@ -459,9 +459,6 @@ export class Flow {
       return part.id !== "item" && found?.asked.key === asked.key;
     });
   }
-  nextOf(keys: ReadonlySet<string>): boolean {
-    return this.find((a) => keys.has(a.key));
-  }
 
   /** Puts the caret into the field of a question. */
   edit(asked: Asked | undefined = this.asked): void {

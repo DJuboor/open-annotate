@@ -28,8 +28,7 @@ const same = (a: Mark[] | undefined, b: Mark[]): boolean =>
 export function useMarks(passage: Passage, part: Part): Marks {
   const labels = useEditor((s) => s.labels);
   const hidden = useEditor((s) => s.hidden);
-  const comparing = useEditor((s) => s.comparing);
-  const others = useEditor((s) => s.workspace.others);
+  const ghosts = useEditor((s) => s.ghosts);
   const schema = useEditor((s) => s.workspace.label_schema);
   const unlinked = useUnlinked();
   const before = useRef<Mark[][]>([]);
@@ -42,9 +41,8 @@ export function useMarks(passage: Passage, part: Part): Marks {
       );
     const place = (l: Span) => `${l.class_id} ${l.data.start} ${l.data.end}`;
     const mine = spans(labels.values());
-    const other = others.find((o) => o.assignment_id === comparing);
-    const theirs = other ? spans(other.annotations) : [];
-    const [ours, their] = [new Set(other && mine.map(place)), new Set(theirs.map(place))];
+    const theirs = spans(ghosts);
+    const [ours, their] = [new Set(ghosts.length ? mine.map(place) : []), new Set(theirs.map(place))]; // biome-ignore format: one line
 
     const things = thingsIn(labels, schema);
     const marks = [...mine, ...theirs].map((label, i): Mark => {
@@ -77,7 +75,7 @@ export function useMarks(passage: Passage, part: Part): Marks {
     });
     before.current = byBlock;
     return { byBlock, byId: new Map(own.map((m) => [m.label.id, m])) };
-  }, [passage, part, labels, schema, unlinked, hidden, comparing, others]);
+  }, [passage, part, labels, schema, unlinked, hidden, ghosts]);
 }
 
 export type Find = Range & { current: boolean };

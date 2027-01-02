@@ -29,6 +29,14 @@ Versioning](https://semver.org).
   and words without a speaker get the class `speech` instead of `word`.
 - A TextGrid that you export has a tier for each attribute.
 
+### The labeling pages
+
+- **A review leads from one difference between people to the next**, in every kind of data. It shows
+  the place, what is in question, and a button for each version with the faces of those who said it:
+  keep or remove, two classes, two outlines, two answers, the words that somebody heard. One click or
+  digit decides, and the next one comes. What most people said is filled in, and a pink dot marks
+  what only the reviewer can decide. `GET /tasks/{id}/disputes` gives the same to programs.
+
 ### Models that label first
 
 - **`just up --models` starts OpenAnnotate together with its models and connects them**: on an NVIDIA
@@ -198,9 +206,6 @@ Versioning](https://semver.org).
   can be exported for DPO, KTO and SFT, with the pictures as files.
 - Words in chats are labeled in the formatted text, with its headings, lists, tables and formulas.
   Before, projects with classes for words showed the Markdown itself, and half of it was space.
-- A review names everybody who labeled the item in one line, and a click shows the labels of one of
-  them. In chats, small faces at each answer show who chose it, and **Go to what differs** leads to
-  the next question that people answered differently.
 - In a dataset and under **Explore**, a chat with responses opens at the question that they answer,
   with everything before it above, and the calls of an agent show without a click.
 - **Submit** stays at the foot of the panel, long lists of options have two columns, and code in chats

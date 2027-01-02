@@ -1,4 +1,4 @@
-/** What the people who labeled an item said, for the reviewer who decides when they differ. */
+/** What most of the people who labeled an item answered, which is what a review of them starts with. */
 import type { Schemas } from "@/api/client";
 import { authorsIn } from "../authors";
 import type { Payloads, Question, Workspace } from "../types";
@@ -8,9 +8,6 @@ type LabelSet = Schemas["LabelSet"];
 export interface Vote {
   value: string | boolean | number;
   count: number;
-  who: Schemas["UserRef"][];
-  /** The reasons they wrote. */
-  notes: string[];
 }
 
 export interface Votes {
@@ -41,11 +38,7 @@ export function votesOn(sets: LabelSet[], question: Question, target?: string): 
     if (!values.length) continue;
     people += 1;
     for (const value of values) {
-      const vote = given.get(value) ?? { value, count: 0, who: [], notes: [] };
-      vote.count += 1;
-      if (set.user) vote.who.push(set.user);
-      if (answer?.note) vote.notes.push(answer.note);
-      given.set(value, vote);
+      given.set(value, { value, count: (given.get(value)?.count ?? 0) + 1 });
     }
   }
   if (people < 2) return null;
@@ -119,15 +112,20 @@ export interface Start {
   note?: string;
 }
 
+/** Whether nobody has decided anything yet in a review of the work of several people. */
+export function isFreshReview({ others, work }: Workspace): boolean {
+  if (work?.stage !== "review" || work.version || authorsIn(others).length < 2) return false;
+  return !others.some((s) => s.stage === "review" && s.state === "submitted");
+}
+
 /**
- * Where a review of the work of several people starts differently from the labels it was given,
- * which are those of one of them: with what most of them said, and nothing where that is tied.
+ * Where such a review starts differently from the labels it was given, which are those of one of
+ * them: with what most of them answered, and nothing where that is tied.
  */
-export function startOf({ others, annotations, label_schema: schema, work }: Workspace): Start[] {
+export function startOf(workspace: Workspace): Start[] {
+  const { others, annotations, label_schema: schema } = workspace;
+  if (!isFreshReview(workspace)) return [];
   const authors = authorsIn(others);
-  const isBegun =
-    work?.version || others.some((s) => s.stage === "review" && s.state === "submitted");
-  if (work?.stage !== "review" || isBegun || authors.length < 2) return [];
   return [...countedAnswers(authors, schema.questions)].flatMap((counted) => {
     const { question, target, given, same, most } = counted;
     const now = answerTo(counted, annotations);

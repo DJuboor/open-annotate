@@ -119,7 +119,7 @@ export class TimelineView {
   private readonly follow = (state: EditorState, before: EditorState): void => {
     if (
       state.labels !== before.labels ||
-      state.comparing !== before.comparing ||
+      state.ghosts !== before.ghosts ||
       state.activeClass !== before.activeClass
     )
       this.rebuild();

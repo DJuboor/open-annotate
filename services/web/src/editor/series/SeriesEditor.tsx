@@ -21,6 +21,7 @@ import {
   useFinder,
   useRight,
 } from "../panels";
+import { useSight } from "../review/hooks";
 import type { Label, Labels } from "../types";
 import { CameraBand, useCameras } from "./Cameras";
 import type { Canvas } from "./canvas";
@@ -47,6 +48,9 @@ export default function SeriesEditor() {
   const isMarked = !!plot?.classes.length;
   const isArranging = useArranging(plot);
   const finder = useFinder();
+  useSight(
+    plot && ((sight) => sight?.range && plot.study({ start: sight.range[0], end: sight.range[1] })),
+  );
   const { onRight, onCheck } = useRight(
     (label) => plot?.lookAt(label.id),
     () => !!plot?.isBusy,

@@ -155,15 +155,31 @@ right** keeps every suggestion that is left, and **Remove all** deletes them.
 
 ## Reviewing
 
-Choose **Review** on **Home**. **Labels to review** names everybody who labeled the item. Click a
-name to see what that person did, and **Start from these** to continue from it. The number beside
-each answer says how many people chose it, and **What most said** takes the one with the most votes.
+Choose **Review** on **Home**. Where several people labeled the item, the bar below the work leads
+you through what they said differently. <kbd>Enter</kbd> shows the first difference: its place, what
+is in question, and a button for each version with the faces of those who said it. That can be
+**Keep** or **Remove** for something that not everybody marked, two classes, two outlines or two
+answers. Point at a version to see it in the work. When you choose one, the next difference comes.
 
-In a chat, small faces stand at the answer that each person chose. **Go to what differs**
-(<kbd>Shift</kbd>+<kbd>N</kbd>) leads from one question that people answered differently to the next.
+What most people said is filled in, and its button is dark. A difference without a majority has a
+pink dot, and waits for you. **Keep all** confirms everything that is left.
 
-Then choose **Accept**, or **Send back** and say what needs to change, and for whom if several people
-labeled the item. How reviews are set up is described in [Projects](projects.md#review).
+| Keys | What they do |
+|---|---|
+| <kbd>1</kbd> to <kbd>9</kbd> | Choose a version |
+| <kbd>Enter</kbd> | Keep the dark one |
+| <kbd>E</kbd> | Change it by hand. <kbd>Esc</kbd> goes back to the versions |
+| <kbd>Backspace</kbd> | Remove it |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous difference |
+| <kbd>Esc</kbd> | Show everything |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Keep all |
+
+The card at the top right lists all differences in the work, and a click leads to one. Questions
+that people answered differently have the same dot. A face shows everything that this person labeled,
+and **Use these** begins the review again with it.
+
+At the end choose **Accept**, or **Send back** and say what needs to change, and for whom if several
+people labeled the item. How reviews are set up is described in [Projects](projects.md#review).
 
 ## On a phone or tablet
 

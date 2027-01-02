@@ -12,9 +12,11 @@
 import { createStore } from "zustand/vanilla";
 import { ApiError, http, isAway } from "@/api/client";
 import { Activity } from "./activity";
+import { whoMade } from "./authors";
 import { type Changes, type Finish, Journal } from "./journal";
 import type { Start } from "./panels/votes";
 import { hasClass, key, missing, outdated } from "./required";
+import type { Review } from "./review/review";
 import { bridges, closing, joining, type Link, sameLinks, thingsIn } from "./same";
 import { contentOf } from "./turns";
 import {
@@ -67,8 +69,14 @@ export interface EditorState {
   linkMode: LinkMode | null;
   /** Two labels that several relations could join, or none. People choose, see Relations.tsx. */
   asking: { source: string; target: string } | null;
-  /** Whose labels a reviewer sees on top of the current ones: the id of an assignment. */
+  /** Whose labels are seen on top of the current ones: the id of an assignment. */
   comparing: string | null;
+  /** What is drawn on top of them: these, or what people said otherwise, see review/review.ts. */
+  ghosts: readonly Label[];
+  /** Whose they are, in words. */
+  ghostsOf: string;
+  /** What stands at a label or a ghost in place of its class. */
+  tags: ReadonlyMap<string, string>;
   canUndo: boolean;
   canRedo: boolean;
   save: SaveState;
@@ -160,6 +168,8 @@ export class EditorSession {
   beforeSubmit: (() => Promise<LabelProblem[] | undefined> | undefined) | null = null;
   /** Returns what is on the screen: the file with its labels, as large as it is seen now. */
   picture: (() => Promise<Blob>) | null = null;
+  /** Leads a reviewer through what several people said differently. */
+  review: Review | null = null;
   /** Hears of every step that somebody makes, and not of steps back and forward. */
   onStep: ((step: Step) => void) | null = null;
   /** Labels change because somebody takes a step back or forward, and nothing follows from that. */
@@ -243,6 +253,9 @@ export class EditorSession {
       linkMode: null,
       asking: null,
       comparing: null,
+      ghosts: [],
+      ghostsOf: "",
+      tags: new Map(),
       canUndo: false,
       canRedo: false,
       save: "saved",
@@ -534,8 +547,8 @@ export class EditorSession {
     );
   }
 
-  /** Begins with these answers, which nobody has given yet, so there is no step back. */
-  startWith(answers: Start[]): void {
+  /** Begins with these answers, and with more that nobody has decided yet: there is no step back. */
+  startWith(answers: Start[], more?: () => void): void {
     for (const { question, value, target, note } of answers) {
       const existing = this.answerTo(question, target);
       if (existing) this.remove([existing.id]);
@@ -543,6 +556,7 @@ export class EditorSession {
       this.answer(question, value, target);
       if (note) this.explain(question, note, target);
     }
+    more?.();
     this.undoSteps = [];
     this.lastMerge = null;
     this.set({ canUndo: false, selected: new Set() });
@@ -891,7 +905,11 @@ export class EditorSession {
 
   /** Shows the labels of somebody else on top, to compare. */
   compare(assignmentId: string | null): void {
-    this.set({ comparing: assignmentId });
+    const { others } = this.state.workspace;
+    const set = others.find((o) => o.assignment_id === assignmentId);
+    const ghosts = (set?.annotations ?? []) as Label[];
+    const ghostsOf = whoMade(others).get(assignmentId ?? "")?.name ?? "";
+    this.set({ comparing: assignmentId, ghosts, ghostsOf });
   }
 
   // --- Saving --------------------------------------------------------------------------------

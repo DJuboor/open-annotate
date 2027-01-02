@@ -164,3 +164,22 @@ export const criteriaInWords = (value: unknown): string =>
   (value as Criterion[])
     .map((c) => `${String(c.points ?? 1).replace("-", "−")}: ${c.criterion}`)
     .join("\n");
+
+const PARTS: Record<string, string> = {
+  messages: "message",
+  responses: "response",
+  context: "document",
+  turns: "turn",
+};
+/** messages/2 → message 3, responses/a → response A, responses/a/criteria/c3 → response A, criterion c3 */
+export function partOf(target: string): string {
+  const pairs = target.match(/[^/]+\/[^/]+/g) ?? [target];
+  return pairs
+    .map((pair) => {
+      const [part = "", which = ""] = pair.split("/");
+      if (part === "criteria") return `criterion ${which}`;
+      const name = /^\d+$/.test(which) ? Number(which) + 1 : which.toUpperCase();
+      return `${PARTS[part] ?? part} ${name}`;
+    })
+    .join(", ");
+}

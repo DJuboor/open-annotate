@@ -25,6 +25,7 @@ import {
   useFinder,
   useRight,
 } from "../panels";
+import { useSightOn } from "../review/hooks";
 import { CellsNext, sizeOfTable, TableDock, useTable } from "../table/TableDock";
 import type { Label, Payloads } from "../types";
 import { FindByName, RestCard, useFindRest, useIsFinding, useRestHelp } from "./FindRest";
@@ -75,6 +76,8 @@ export default function ImageEditor() {
     if (board && width && height)
       board.stage.setPicture(levels?.paint ?? (small ?? preview)?.image ?? null, width, height);
   }, [board, levels, small, preview, width, height]);
+
+  useSightOn(width && height ? board : null);
 
   const written = useWritten();
   const reveal = (label: Label) => board?.reveal([label.id]);

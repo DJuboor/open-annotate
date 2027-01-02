@@ -8,11 +8,13 @@ import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, loadMarkdown, Sheet, TextButton, Tooltip } from "@/ui";
+import { IconButton, loadMarkdown, Sheet } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Card, Compare, Marks, Suggestions } from "../panels";
+import { useSight } from "../review/hooks";
 import { TalkEditor } from "../talk/TalkEditor";
+import { reveal } from "../text/marking";
 import { ThumbBar } from "../text/ThumbBar";
 import {
   AnswerSheet,
@@ -22,6 +24,7 @@ import {
   WIDTH_FOR_CRITERIA,
   WIDTHS,
 } from "./AnswerSheet";
+import { ChatCalls } from "./Calls";
 import { ClipBar, ClipKeys, Clips } from "./Clips";
 import { Comparison, isNarrow } from "./Comparison";
 import { Conversation } from "./Conversation";
@@ -40,7 +43,7 @@ import {
 import { type Chat, ChatProvider, useLabeling } from "./context";
 import { Flow } from "./flow";
 import { Keys, LabelDetails, useQuote, useTextChanges } from "./keys";
-import { disputed, useOthers } from "./others";
+import { useOthers } from "./others";
 import { ReadingBar, TextMenu, TextSwitch } from "./ReadingBar";
 import { ReferenceBeside, Sources } from "./Sources";
 import { StepList } from "./StepList";
@@ -92,12 +95,7 @@ const ROOM_FOR_REFERENCE = 840;
 /** A chat that is there already, to read and judge. */
 function GivenChat() {
   const session = useSession();
-  const {
-    item,
-    response_order,
-    label_schema: schema,
-    others: sets,
-  } = useEditor((s) => s.workspace);
+  const { item, response_order, label_schema: schema } = useEditor((s) => s.workspace);
   const marking = !!schema.classes?.length;
   const small = useSmall();
   const [base, clips] = useMemo(() => {
@@ -139,14 +137,7 @@ function GivenChat() {
   const labeling = useLabeling();
 
   const others = useOthers();
-  const differing = useMemo(
-    () =>
-      disputed(
-        others,
-        flow.parts.flatMap((p) => p.questions),
-      ),
-    [others, flow],
-  );
+  useSight((sight) => sight?.labels[0] && reveal(session, sight.labels[0]));
   // Somebody who goes to a document wants to see it.
   useEffect(
     () =>
@@ -214,133 +205,126 @@ function GivenChat() {
     !compares &&
     !clips &&
     width - left - (isListed ? LIST : 0) >= ROOM_FOR_REFERENCE;
-  const several = sets.filter((s) => s.stage === "annotate").length > 1;
-  const agreement =
-    differing.size > 0 ? (
-      <Tooltip content="Next question people disagree on" keys="shift+n">
-        <TextButton onClick={() => flow.nextOf(differing)}>Go to what differs</TextButton>
-      </Tooltip>
-    ) : (
-      several && !marking && <span className="text-ink-3 text-small">They agree</span>
-    );
 
   return (
     <ChatProvider value={chat}>
-      <EditorFrame
-        panelWidth={hasCriteria ? WIDTH_FOR_CRITERIA : WIDTHS[Math.max(1, ...columns)]}
-        finishesInPanel
-        peek={Math.min(tall + AROUND, window.innerHeight * 0.42)}
-        thumb={(openPanel) =>
-          marking && labeling ? (
-            <ThumbBar onDetails={openPanel} />
-          ) : clips ? (
-            <ClipBar {...clips} small />
-          ) : (
-            <ReadingBar steps={asks("messages/") > 0} onList={openList} {...looks} />
-          )
-        }
-        bar={
-          <>
-            {sources > 0 && !narrow && (
-              <IconButton
-                icon={Files}
-                label={beside ? "Hide the documents" : "Show the documents"}
-                keys="o"
-                pressed={beside}
-                onClick={() => setBeside(!beside)}
-              />
-            )}
-            {!clips && !small && <TextMenu {...looks} />}
-          </>
-        }
-        panel={
-          hasPanel && (
+      <ChatCalls>
+        <EditorFrame
+          panelWidth={hasCriteria ? WIDTH_FOR_CRITERIA : WIDTHS[Math.max(1, ...columns)]}
+          finishesInPanel
+          peek={Math.min(tall + AROUND, window.innerHeight * 0.42)}
+          thumb={(openPanel) =>
+            marking && labeling ? (
+              <ThumbBar onDetails={openPanel} />
+            ) : clips ? (
+              <ClipBar {...clips} small />
+            ) : (
+              <ReadingBar steps={asks("messages/") > 0} onList={openList} {...looks} />
+            )
+          }
+          bar={
             <>
-              {!small && hasReference && width > 0 && !isBeside && (
-                <Card className="shrink-0 px-4 py-2.5">
-                  <ReferenceBeside />
-                </Card>
+              {sources > 0 && !narrow && (
+                <IconButton
+                  icon={Files}
+                  label={beside ? "Hide the documents" : "Show the documents"}
+                  keys="o"
+                  pressed={beside}
+                  onClick={() => setBeside(!beside)}
+                />
               )}
-              {!small && <Compare actions={agreement} />}
-              {marking && !small && <Marked flow={flow} digits={labeling} />}
-              <Questions>
-                {marking && <LabelDetails />}
-                <Asked onList={openList} onTall={small ? setTall : undefined} />
-              </Questions>
-              {small && <Suggestions />}
-              {small && <Compare actions={agreement} />}
-              {marking && small && <Marked flow={flow} digits={labeling} />}
+              {!clips && !small && <TextMenu {...looks} />}
             </>
-          )
-        }
-      >
-        <Keys key={changes} differing={differing} />
-        {clips && <ClipKeys key={`clips ${changes}`} {...clips} />}
-        <div
-          ref={ref}
-          data-chat
-          className={cn(
-            // Exact characters: no joined "==" and no "x" that turns into a times sign.
-            "flex h-full bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]",
-            WRAPPED,
-            !wide && "flex-col",
-          )}
-          data-layout={clips ? "clips" : compares ? "responses" : "conversation"}
+          }
+          panel={
+            hasPanel && (
+              <>
+                {!small && hasReference && width > 0 && !isBeside && (
+                  <Card className="shrink-0 px-4 py-2.5">
+                    <ReferenceBeside />
+                  </Card>
+                )}
+                {!small && <Compare />}
+                {marking && !small && <Marked flow={flow} digits={labeling} />}
+                <Questions>
+                  {marking && <LabelDetails />}
+                  <Asked onList={openList} onTall={small ? setTall : undefined} />
+                </Questions>
+                {small && <Suggestions />}
+                {small && <Compare />}
+                {marking && small && <Marked flow={flow} digits={labeling} />}
+              </>
+            )
+          }
         >
-          {width > 0 && (
-            <>
-              {narrow && !small && (compares || sources > 0) && (
-                <div className="flex shrink-0 justify-center border-b px-4 py-2">
-                  <TextSwitch />
-                </div>
-              )}
-              {documents && (
+          <Keys key={changes} />
+          {clips && <ClipKeys key={`clips ${changes}`} {...clips} />}
+          <div
+            ref={ref}
+            data-chat
+            className={cn(
+              // Exact characters: no joined "==" and no "x" that turns into a times sign.
+              "flex h-full bg-canvas [font-feature-settings:'calt'_0] [font-variant-ligatures:none]",
+              WRAPPED,
+              !wide && "flex-col",
+            )}
+            data-layout={clips ? "clips" : compares ? "responses" : "conversation"}
+          >
+            {width > 0 && (
+              <>
+                {narrow && !small && (compares || sources > 0) && (
+                  <div className="flex shrink-0 justify-center border-b px-4 py-2">
+                    <TextSwitch />
+                  </div>
+                )}
+                {documents && (
+                  <div
+                    className={cn(
+                      "flex shrink-0",
+                      narrow ? "min-h-0 flex-1" : wide ? "border-r" : "h-[42%] border-b",
+                    )}
+                    style={left ? { width: left } : undefined}
+                  >
+                    <Sources className="flex-1" />
+                  </div>
+                )}
+                {isListed && <StepList className="w-70 shrink-0 border-r bg-surface" />}
                 <div
                   className={cn(
-                    "flex shrink-0",
-                    narrow ? "min-h-0 flex-1" : wide ? "border-r" : "h-[42%] border-b",
+                    "flex min-h-0 min-w-0 flex-1 flex-col",
+                    narrow && documents && "hidden",
                   )}
-                  style={left ? { width: left } : undefined}
                 >
-                  <Sources className="flex-1" />
+                  {!hasPanel && <Suggestions />}
+                  {clips ? (
+                    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                      <Clips {...clips} narrow={narrow} reference={isInline} />
+                    </div>
+                  ) : compares ? (
+                    <Comparison
+                      width={width - left}
+                      isBeside={left > 0}
+                      comparing={comparing}
+                      reference={isInline}
+                    />
+                  ) : (
+                    <Conversation reference={isInline ? "inline" : isBeside ? "beside" : null} />
+                  )}
                 </div>
-              )}
-              {isListed && <StepList className="w-70 shrink-0 border-r bg-surface" />}
-              <div
-                className={cn(
-                  "flex min-h-0 min-w-0 flex-1 flex-col",
-                  narrow && documents && "hidden",
-                )}
-              >
-                {!hasPanel && <Suggestions />}
-                {clips ? (
-                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                    <Clips {...clips} narrow={narrow} reference={isInline} />
-                  </div>
-                ) : compares ? (
-                  <Comparison
-                    width={width - left}
-                    isBeside={left > 0}
-                    comparing={comparing}
-                    reference={isInline}
-                  />
-                ) : (
-                  <Conversation reference={isInline ? "inline" : isBeside ? "beside" : null} />
-                )}
-              </div>
-            </>
+              </>
+            )}
+          </div>
+          {isLong && (
+            <Sheet
+              open={listing}
+              onOpenChange={setListing}
+              title={plural(stepsOf(content.messages).length, "step")}
+            >
+              <StepList className="h-full" />
+            </Sheet>
           )}
-        </div>
-        {isLong && (
-          <Sheet
-            open={listing}
-            onOpenChange={setListing}
-            title={plural(stepsOf(content.messages).length, "step")}
-          >
-            <StepList className="h-full" />
-          </Sheet>
-        )}
-      </EditorFrame>
+        </EditorFrame>
+      </ChatCalls>
     </ChatProvider>
   );
 }

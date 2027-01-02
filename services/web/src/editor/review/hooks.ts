@@ -1,0 +1,126 @@
+/** What the editors need to know about a review. */
+import { useEffect, useRef } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import type { Board, Projection } from "../canvas/board";
+import { useEditor, useSession } from "../context";
+import { useToCheck } from "../panels/toCheck";
+import {
+  answerOf,
+  askedOf,
+  type ReviewState,
+  type Sight,
+  type Standing,
+  standingOf,
+} from "./review";
+
+const NOTHING = createStore<ReviewState>()(() => ({
+  open: null,
+  editing: false,
+  now: new Map(),
+  settled: new Map(),
+  pointed: null,
+}));
+
+/** Part of the state of the review, which is empty where nobody reviews several people. */
+export function useReview<T>(select: (state: ReviewState) => T): T {
+  return useStore(useSession().review?.store ?? NOTHING, select);
+}
+
+/** How many questions there are, and how many of them nobody has decided or looked at yet. */
+export function useCounts(): { all: number; open: number; most: number } {
+  const { review } = useSession();
+  const state = useReview((s) => s);
+  const asked = askedOf(review?.disputes ?? [], state);
+  const standings = asked.map((d) => standingOf(d, state));
+  const of = (standing: string) => standings.filter((s) => s === standing).length;
+  return { all: asked.length, open: of("open"), most: of("most") };
+}
+
+const FURTHEST: Standing[] = ["open", "most", "settled"];
+/** How far answers are that people gave differently, by their keys: what is left to do for any. */
+export function useStanding(keys: readonly string[]): Standing | null {
+  const { review } = useSession();
+  return useReview((s) => {
+    const asked = askedOf(review?.disputes ?? [], s).filter((d) => keys.includes(answerOf(d)));
+    const standings = asked.map((d) => standingOf(d, s));
+    return FURTHEST.find((standing) => standings.includes(standing)) ?? null;
+  });
+}
+
+/** The key of the answer that the review asks about now, or null. */
+export function useAnswerAsked(): string | null {
+  const { review } = useSession();
+  return useReview((s) => (s.open && review?.dispute && answerOf(review.dispute)) || null);
+}
+
+/** Whether the digits choose what people said, and nothing else. */
+export const useIsLed = (): boolean => useReview((s) => s.open !== null && !s.editing);
+
+/** In a recording and a text whatever is marked becomes a label, without a tool for it. */
+const ALWAYS_DRAWN = ["audio", "series", "text", "chat"];
+
+/**
+ * Whether the review is what comes next, so that its bar is in place of the one of the editor:
+ * while a question is open, and while nobody does anything else.
+ */
+export function useIsReviewing(): boolean {
+  const { review } = useSession();
+  const isEdited = useReview((s) => s.editing && review?.dispute?.about !== "answer");
+  const isOpen = useReview((s) => s.open !== null) && !isEdited;
+  const isIdle = useEditor(
+    ({ drawing, oneByOne, linkMode, workspace: { item } }) =>
+      !(drawing && !ALWAYS_DRAWN.includes(item.modality)) && !oneByOne && linkMode === null,
+  );
+  const isNone = useEditor((s) => s.selected.size === 0);
+  const { open, most } = useCounts();
+  const { hasPlaces } = useToCheck();
+  const isNext = isNone && (open + most > 0 || !hasPlaces);
+  return !!review && isIdle && (isOpen || isNext);
+}
+
+/**
+ * Shows what a question of the review is about, whenever another one is opened, and with null
+ * everything again, as soon as none is and nothing is selected.
+ */
+export function useSight(show: ((sight: Sight | null) => void) | null | undefined): void {
+  const session = useSession();
+  const open = useReview((s) => s.open);
+  const latest = useRef(show);
+  latest.current = show;
+  const before = useRef<string | null>(null);
+  const isReady = !!show;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when another question is opened
+  useEffect(() => {
+    if (!isReady) return;
+    if (open) latest.current?.(session.review!.sight);
+    else if (before.current && !session.state.selected.size) latest.current?.(null);
+    before.current = open;
+  }, [open, isReady]);
+}
+
+/**
+ * The same on a picture, where everything else steps back.
+ *
+ * @param go Turns to the page, frame or slice, and returns how labels are read there.
+ */
+export function useSightOn(
+  board: Board | null,
+  go?: (sight: Sight) => Projection | undefined,
+): void {
+  const { review } = useSession();
+  const isOpen = useReview((s) => s.open !== null && !s.editing);
+  useSight(
+    board &&
+      ((sight) => {
+        if (board.tool.makes.length) board.pickTool("select");
+        if (sight) board.bring(sight.labels, go?.(sight));
+        else board.stage.showAll();
+      }),
+  );
+  const isPlaced = isOpen && !!review?.sight.labels.length;
+  useEffect(() => {
+    board?.stage.setDim(isPlaced);
+    return () => board?.stage.setDim(false);
+  }, [board, isPlaced]);
+}

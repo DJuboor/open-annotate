@@ -7,6 +7,8 @@ import { type EditorActions, EditorActionsProvider } from "../actions";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { missing } from "../required";
+import { Review } from "../review/review";
+import type { Dispute } from "../review/versions";
 import { EditorSession } from "../session";
 import type { Question, Workspace } from "../types";
 import { AnswerSheet, useBlocks } from "./AnswerSheet";
@@ -23,7 +25,7 @@ vi.mock("@/shell/project", () => ({ useProjectQuery: () => ({ data: undefined })
 vi.mock("@/shell/me", () => ({ useMe: () => ({ id: "me" }), useOrg: () => ({ id: "o" }) }));
 
 vi.hoisted(() => {
-  vi.stubGlobal("localStorage", { getItem: () => null });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem() {} });
   // What jsdom does not have.
   vi.stubGlobal("CSS", { escape: (text: string) => text });
   vi.stubGlobal("matchMedia", () => ({
@@ -73,7 +75,7 @@ function open(
     <TooltipProvider>
       <SessionProvider session={session}>
         <ChatProvider value={{ ...chat, formatted: false, marking: false }}>
-          <Keys differing={new Set()} />
+          <Keys />
           <div data-chat>
             <EditorActionsProvider
               value={{ permissions: [] as EditorActions["permissions"] } as EditorActions}
@@ -197,8 +199,11 @@ it("selects the old reason when the answer changes", () => {
 
 const OPTION = { id: "instructions", name: "Following the instructions" };
 
-/** Given three people who do not agree, each answer shows who chose it, and a reason who gave it. */
-it("shows a reviewer who said what, at the answer itself", () => {
+/**
+ * Given three people who do not agree, the question is marked, their reasons stand below it, and
+ * the answer of one of them shows when a reviewer asks for that person.
+ */
+it("marks for a reviewer where people differ, and says why they chose it", () => {
   const said = (id: string, name: string, value: boolean, note: string) => {
     const data = { value, note, target: "responses/x" };
     const annotations = [{ id: `${id}-send`, class_id: "send", kind: "answer", data }];
@@ -219,12 +224,22 @@ it("shows a reviewer who said what, at the answer itself", () => {
       said("3", "Cy Ek", true, "Short"),
     ],
   );
+  const voices = [
+    { by: ["1", "3"], value: true },
+    { by: ["2"], value: false },
+  ];
+  const about = { about: "answer", class_id: "send", target: "responses/x" };
+  const dispute = { id: "d", said: voices, labels: {}, joins: [], ...about };
+  act(() => {
+    session.review = new Review(session, [dispute as unknown as Dispute]);
+    session.answer("send", true, "responses/x");
+  });
   const answers = () =>
     within(screen.getByRole("group", { name: "Send it? A" }))
       .getAllByRole("button")
       .map((b) => b.textContent);
-  expect(answers()).toEqual(["YesALCE", "NoBR"]);
-  expect(screen.getByText(/People differ/)).toBeTruthy();
+  expect(answers()).toEqual(["Yes", "No"]);
+  expect(screen.getByText("Settled")).toBeTruthy();
   const reasons = () => screen.getAllByRole("listitem").map((r) => r.textContent);
   expect(reasons()).toEqual(["ALCE“Short”", "BR“Wrong”"]);
 

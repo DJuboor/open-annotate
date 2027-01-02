@@ -17,8 +17,9 @@ import { NotLoaded } from "../NotLoaded";
 import { Preparing } from "../Preparing";
 import { Compare, ItemQuestions, Marks, Models, Suggestions, useRight } from "../panels";
 import { ScanPlayer } from "../pointcloud/playing";
+import { useSightOn } from "../review/hooks";
 import { isSuggestion, type Label } from "../types";
-import { framesOf } from "../video/acts";
+import { framesOf, frameToJudge } from "../video/acts";
 import { useFrameOfAddress, usePlayer, useWhereSelected } from "../video/context";
 import { Keys as LoopKeys } from "../video/Keys";
 import { atFrame } from "../video/projection";
@@ -229,6 +230,13 @@ function Editor({ volume }: { volume: Volume }) {
   }, [board, session]);
 
   useWhereSelected(player);
+  useSightOn(scan && board, ({ labels }) => {
+    const read = (n: number) => atFrame(n, classes);
+    const slice = player && frameToJudge(labels, player, read);
+    if (slice === null) return undefined;
+    player!.goto(slice);
+    return read(slice);
+  });
 
   const ready = board && scan;
   const days = Number(item.metadata.days_since_first_scan ?? 0);

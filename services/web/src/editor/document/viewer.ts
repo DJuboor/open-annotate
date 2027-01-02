@@ -239,9 +239,14 @@ export class Viewer {
 
   /** Goes to a label. */
   reach(label: Label): void {
+    this.turnTo(label);
+    this.board.reveal([label.id]);
+  }
+
+  /** Goes to the page of a label. */
+  turnTo(label: Label): void {
     const page = pageOf(label);
     if (page !== this.page && page < this.pages.count) this.goTo(page);
-    this.board.reveal([label.id]);
   }
 
   private get busy(): boolean {
@@ -297,8 +302,8 @@ export class Viewer {
 
   /** Goes to the page of a label that was selected somewhere else: in a list, or by Tab. */
   private readonly follow = (state: EditorState, before: EditorState): void => {
-    const { labels, hidden, comparing, selected } = state;
-    if (labels !== before.labels || hidden !== before.hidden || comparing !== before.comparing) {
+    const { labels, hidden, ghosts, selected } = state;
+    if (labels !== before.labels || hidden !== before.hidden || ghosts !== before.ghosts) {
       this.repaint();
       this.changed();
     }

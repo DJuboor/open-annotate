@@ -70,6 +70,8 @@ import { History } from "./panels/History";
 import { Instructions, useInstructions } from "./panels/Instructions";
 import { CARD } from "./panels/Section";
 import { hasClass } from "./required";
+import { useCounts, useIsReviewing } from "./review/hooks";
+import { ReviewBar } from "./review/ReviewBar";
 import { SendBack } from "./SendBack";
 import { useNewAnswer, useSeen } from "./seenAnswers";
 import type { EditorState, SaveState } from "./session";
@@ -131,6 +133,7 @@ export function EditorFrame({ panelWidth = 272, ...slots }: Slots & { panelWidth
   const [aside, setAside] = useState<Aside | null>(params.has("comments") ? "comments" : null);
   const { task, comments } = useEditor((s) => s.workspace);
   useSeen(task.id, comments);
+  const isReviewing = useIsReviewing();
   const instructions = useInstructions();
   const toggle = (which: Aside) => setAside(aside === which ? null : which);
   // The keys are for the question that was left open now, and not for the text somebody typed in.
@@ -170,6 +173,7 @@ export function EditorFrame({ panelWidth = 272, ...slots }: Slots & { panelWidth
   if (trial) return <Trial layout={trial} panelWidth={panelWidth} {...slots} />;
   const frame = {
     ...slots,
+    ...(isReviewing && { next: <ReviewBar />, thumb: () => <ReviewBar /> }),
     aside,
     onAside: toggle,
     panel: aside ? <Beside which={aside} onClose={() => setAside(null)} /> : slots.panel,
@@ -807,7 +811,9 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
   const isGone = useEditor(
     (s) => s.save === "lost" && (s.saveError?.status === 404 || !!doneElsewhere(s)),
   );
-  const left = useMissing().length;
+  const missing = useMissing().length;
+  const { all, open } = useCounts();
+  const left = open || missing;
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<"skip" | "return" | null>(null);
   const review = work?.stage === "review";
@@ -983,7 +989,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
               first
                 ? (first.wait ?? first.label)
                 : left
-                  ? `${left} left to fill in`
+                  ? `${left} left to ${open ? "decide" : "fill in"}`
                   : review
                     ? "Accept"
                     : "Submit"
@@ -992,16 +998,22 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
           >
             <Button
               {...look}
-              variant={first?.wait ? "secondary" : "primary"}
+              // What people said differently is decided in the bar, which then says to accept.
+              variant={first?.wait || all ? "secondary" : "primary"}
               loading={busy}
               className={cn("min-w-22", last.className)}
               onClick={() => run(first?.run ?? actions.submit)}
             >
               {first?.label ?? (review ? "Accept" : "Submit")}
               {left > 0 && !first && (
-                <span className="num rounded-full bg-canvas/20 px-1.5 text-caption">
+                <span
+                  className={cn(
+                    "num rounded-full px-1.5 text-caption",
+                    all ? "bg-canvas" : "bg-canvas/20",
+                  )}
+                >
                   {left}
-                  <span className="sr-only"> left to fill in</span>
+                  <span className="sr-only"> left to {open ? "decide" : "fill in"}</span>
                 </span>
               )}
             </Button>

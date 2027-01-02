@@ -26,7 +26,6 @@ test("votes are counted for each option, without those who gave no answer", () =
     ["joy", 2],
     ["anger", 1],
   ]);
-  expect(votes.given[0]!.who.map((p) => p.name)).toEqual(["Rater 0", "Rater 1"]);
   expect(votesOn(said("joy"), one)).toBeNull();
 });
 

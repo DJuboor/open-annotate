@@ -13,6 +13,9 @@ import {
 } from "lucide-react";
 import { count, plural } from "@/lib/format";
 import { toast } from "@/ui";
+import type { Projection } from "../canvas/board";
+import { boundsOf, type Form } from "../canvas/convert";
+import { areaOf, overlapOf } from "../canvas/tools/smart/search";
 import { say } from "../say";
 import type { EditorSession } from "../session";
 import { isTrack, type Label, type LabelOf, newId, type Track, type TrackKind } from "../types";
@@ -291,6 +294,39 @@ export function framesOf(label: Label, { fps, count }: Playback): [number, numbe
     return [t.startFrame(label.data.start_ms, fps), t.endFrame(label.data.end_ms, fps)];
   const track = asTrack(label);
   return track ? [t.firstFrame(track.data), track.data.end_frame ?? count - 1] : null;
+}
+
+const LOOKS = 24; // so many frames are looked at
+/**
+ * The frame, or the slice of a scan, in which it shows best how these labels differ: where they lie
+ * on each other least, and where they are all the same, where most of them is to be seen.
+ */
+export function frameToJudge(
+  labels: readonly Label[],
+  player: Playback,
+  read: (frame: number) => Projection,
+): number | null {
+  const spans = labels.flatMap((l) => (framesOf(l, player) ? [framesOf(l, player)!] : []));
+  if (!spans.length) return null;
+  const from = Math.max(0, Math.min(...spans.map(([first]) => first)));
+  const to = Math.min(player.count - 1, Math.max(...spans.map(([, last]) => last)));
+  let best = { frame: from, same: Infinity, area: 0 };
+  for (let i = 0; i < LOOKS; i++) {
+    const frame = Math.round(from + ((to - from) * i) / (LOOKS - 1));
+    const at = read(frame);
+    const all = labels.map((l) => {
+      const data = at.read(l);
+      return data && boundsOf({ kind: l.kind, data } as Form);
+    });
+    const seen = all.filter((b) => b !== null);
+    if (!seen.length) continue;
+    const [one] = seen;
+    const least = Math.min(...all.map((b) => (b ? overlapOf(one!, b) : 0)));
+    const same = Math.round(least * 20) / 20;
+    const area = Math.max(...seen.map(areaOf));
+    if (same < best.same || (same === best.same && area > best.area)) best = { frame, same, area };
+  }
+  return best.frame;
 }
 
 /** Goes to the next or previous keyframe that somebody drew, in what is selected or in anything. */

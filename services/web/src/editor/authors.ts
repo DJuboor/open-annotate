@@ -1,5 +1,6 @@
-/** To whom work is sent back, when several people labeled the same item. */
+/** Who labeled an item, and to whom it goes back. */
 import type { Schemas } from "@/api/client";
+import { firstName } from "@/lib/format";
 
 type LabelSet = Schemas["LabelSet"];
 type Made = Pick<Schemas["AnnotationOut"], "id" | "class_id" | "kind" | "data" | "attributes">;
@@ -7,6 +8,31 @@ type Made = Pick<Schemas["AnnotationOut"], "id" | "class_id" | "kind" | "data" |
 /** The people whose finished labels are under review. */
 export const authorsIn = (others: LabelSet[]): LabelSet[] =>
   others.filter((s) => s.stage === "annotate" && s.state === "submitted");
+
+export interface Author {
+  /** Of their work, see Workspace.others. */
+  id: string;
+  name: string;
+  /** The first name, where that is enough to tell people apart. */
+  short: string;
+  /** A model or an assistant, and nobody who has a name. */
+  isModel: boolean;
+  /** The name came with imported labels. */
+  isOnlyName: boolean;
+}
+
+/** Who made each of the sets of labels, by the id of their work. */
+export function whoMade(others: LabelSet[]): ReadonlyMap<string, Author> {
+  const names = others.map((s, i) => s.user?.name ?? s.origin ?? `Person ${i + 1}`);
+  const first = names.map((name, i) => (others[i]!.user ? firstName(name) : name));
+  return new Map(
+    others.map(({ assignment_id: id, user, origin }, i) => {
+      const isClear = first.filter((other) => other === first[i]).length === 1;
+      const about = { isModel: !user && !!origin, isOnlyName: user?.has_account === false };
+      return [id, { id, name: names[i]!, short: isClear ? first[i]! : names[i]!, ...about }];
+    }),
+  );
+}
 
 /** The authors who have to look again: those whose labels are not what the reviewer made of them. */
 export function toLookAgain(authors: LabelSet[], now: Made[]): LabelSet[] {

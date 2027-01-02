@@ -25,6 +25,7 @@ import { chainsOf, linksOf, orderRelation, stepsOf } from "../order";
 import { Compare, ItemQuestions, Marks, Models, Suggestions, useChosen, useRight } from "../panels";
 import { fieldOf } from "../panels/Attributes";
 import { readPlace, writePlace } from "../place";
+import { useSightOn } from "../review/hooks";
 import { isBlank } from "../table/grid";
 import { CellsNext, sizeOfTable, TableDock, useTable } from "../table/TableDock";
 import type { Label, Labels } from "../types";
@@ -77,6 +78,10 @@ export default function DocumentEditor() {
       ),
     [viewer, type],
   );
+  useSightOn(viewer && board, ({ labels: [first] }) => {
+    if (first) viewer!.turnTo(first);
+    return undefined;
+  });
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a page that is turned, others come first
   const list = useMemo(() => asRead(labels), [labels, asRead, turns]);
   const links = useMemo(() => (type ? linksOf(labels.values(), type.id) : []), [labels, type]);

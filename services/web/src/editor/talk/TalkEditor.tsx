@@ -19,7 +19,6 @@ import { type Chat, ChatProvider, useChat } from "../chat/context";
 import { answersOf, Flow, isOpen } from "../chat/flow";
 import { Keys } from "../chat/keys";
 import { Opening } from "../chat/Opening";
-import { disputed, useOthers } from "../chat/others";
 import { useLook, usePlaces } from "../chat/page";
 import { Step, TextMenu, TextSwitch } from "../chat/ReadingBar";
 import { useEditor, useProblems, useSession } from "../context";
@@ -141,15 +140,6 @@ export function TalkEditor() {
   const [ref, width] = useWidth();
   const narrow = small || (width > 0 && isNarrow(width, answering));
   const [tall, setTall] = useState(100); // pixels of the question that is asked, on a phone
-  const others = useOthers();
-  const differing = useMemo(
-    () =>
-      disputed(
-        others,
-        flow.parts.flatMap((p) => p.questions),
-      ),
-    [others, flow],
-  );
 
   const takeBack = () => void talk.takeBack().catch(toastError);
   const canTakeBack = talking && newest?.message != null && !writing && rewriting === null;
@@ -273,7 +263,7 @@ export function TalkEditor() {
           )
         }
       >
-        <Keys differing={differing} />
+        <Keys />
         <div
           ref={ref}
           data-chat

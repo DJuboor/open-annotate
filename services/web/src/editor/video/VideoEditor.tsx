@@ -15,8 +15,9 @@ import { useSegmenter } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
 import { Preparing } from "../Preparing";
 import { Compare, ItemQuestions, Marks, Models, Suggestions, useFinder, useRight } from "../panels";
+import { useSightOn } from "../review/hooks";
 import type { Label } from "../types";
-import { framesOf, here, inTime } from "./acts";
+import { framesOf, frameToJudge, here, inTime } from "./acts";
 import { useFrameOfAddress, usePlayer, useWhereSelected } from "./context";
 import { Following, FollowKey, FollowSwitch } from "./follow/Following";
 import { useFollower } from "./follow/useFollower";
@@ -125,6 +126,13 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
 
   useWhereSelected(player);
   usePlayedClip(player);
+  useSightOn(player && board, ({ labels }) => {
+    const read = (frame: number) => atFrame(frame, classes);
+    const frame = frameToJudge(labels, player!, read);
+    if (frame === null) return undefined;
+    player!.goto(frame);
+    return read(frame);
+  });
 
   // Moments are not drawn on the picture.
   const active = useEditor((s) => s.activeClass);

@@ -6,10 +6,11 @@ import { cn } from "@/lib/cn";
 import { compact } from "@/lib/format";
 import { useMedia } from "@/lib/media";
 import { StateGlyph, Swatch } from "@/ui";
+import { SignAt } from "../review/Sign";
 import { asJson, type Step, sizeOf, stepsOf, type ToolCall, wordsOf } from "./content";
 import { useAnswers, useChat, useFocus } from "./context";
 import { flagOf, isOpen } from "./flow";
-import { disputed, found, useOthers } from "./others";
+import { found } from "./others";
 import { Speaker } from "./Speaker";
 
 const ROW = 32;
@@ -96,8 +97,6 @@ function StepLink({
   const end = useAnswers(() => flow.endBefore(part)?.id);
   const open = useAnswers((a) => flow.asks(part).some((x) => isOpen(x, a) && x.question.required));
   const answered = useAnswers((a) => part.questions.some((x) => a.has(x.key)));
-  const others = useOthers();
-  const differ = useMemo(() => disputed(others, part.questions).size > 0, [others, part]);
   const option = flag?.question.options?.find((o) => o.id === value);
   const isTool = !!tool_calls?.length || role === "tool";
   const Icon =
@@ -129,14 +128,7 @@ function StepLink({
           {named && words ? <span className="font-[560] text-ink">{words}</span> : gist(step)}
         </span>
       </span>
-      {differ && (
-        <span
-          className="shrink-0 font-[580] text-caption text-need-ink"
-          title="People do not agree"
-        >
-          differs
-        </span>
-      )}
+      <SignAt keys={part.questions.map((a) => a.key)} />
       {words && !named ? (
         <span
           className={cn(

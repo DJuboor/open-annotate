@@ -8,6 +8,8 @@ import { TooltipProvider } from "@/ui";
 import { type EditorActions, EditorActionsProvider } from "../actions";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
+import { Review } from "../review/review";
+import type { Dispute } from "../review/versions";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
 import { ItemQuestions } from "./Questions";
@@ -106,30 +108,6 @@ it("has the minus of a scale and the arrows before tools that appear later", () 
   press("2");
   expect(answers()).toEqual([["better", { value: 2 }]]);
   expect(zoom).toHaveBeenCalledTimes(1);
-});
-
-it("chooses what people said with a digit, in a list that is too long for digits", () => {
-  const options = Array.from({ length: 28 }, (_, i) => ({ id: `o${i}`, name: `Feeling ${i}` }));
-  const { workspace } = session.state;
-  workspace.label_schema = {
-    questions: [{ id: "q", title: "Which feeling?", type: "select", options }],
-  } as never;
-  workspace.others = ["o9", "o9", "o4"].map((value, i) => ({
-    assignment_id: `${i}`,
-    user: { id: `${i}`, name: `Person ${i}` },
-    stage: "annotate",
-    annotations: [{ id: `${i}`, kind: "answer", class_id: "q", data: { value } }],
-  })) as never;
-  (session as { stage: string }).stage = "review";
-  render(
-    <TooltipProvider>
-      <Opened session={session}>
-        <ItemQuestions />
-      </Opened>
-    </TooltipProvider>,
-  );
-  act(() => void fireEvent.keyDown(document.body, { key: "2", code: "Digit2" }));
-  expect([...session.state.labels.values()].map((l) => l.data)).toEqual([{ value: "o4" }]);
 });
 
 it.each(["before", "after"])(
@@ -337,7 +315,7 @@ it("finishes the item with Enter when its only question has a suggested answer",
   expect(submit).toHaveBeenCalledOnce();
 });
 
-it("shows who said what, and nobody's answer as that of the task, until it is decided", () => {
+it("marks what people answered differently, and a click there shows what they said", () => {
   const says = (id: string, value: boolean) => ({
     assignment_id: id,
     user: { id, name: id, has_account: true },
@@ -345,27 +323,25 @@ it("shows who said what, and nobody's answer as that of the task, until it is de
     state: "submitted",
     annotations: [{ id: `${id}'s`, kind: "answer", class_id: "blurry", data: { value } }],
   });
-  const others = [says("Ann", true), says("Bob", false), says("Cem", false)];
-  const looking = new EditorSession({
-    ...WORKSPACE,
-    work: null,
-    others,
-    shown: "Bob",
-    annotations: others[1]!.annotations,
-  } as unknown as Workspace);
+  session.state.workspace.others = [says("Ann", true), says("Bob", false)] as never;
+  const said = [
+    { by: ["Ann"], value: true },
+    { by: ["Bob"], value: false },
+  ];
+  const dispute = { id: "d", about: "answer", said, class_id: "blurry", labels: {}, joins: [] };
+  session.review = new Review(session, [dispute as unknown as Dispute]);
   const page = render(
     <TooltipProvider>
-      <Opened session={looking}>
+      <Opened session={session}>
         <ItemQuestions />
       </Opened>
     </TooltipProvider>,
   );
-  page.getByText("Nobody has decided yet");
-  const buttons = page.getAllByRole("button", { name: /Yes|No/ });
-  expect(buttons.map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
-    ["Yes1", "false"],
-    ["No2", "false"],
-  ]);
+  fireEvent.click(page.getByText("To decide"));
+  expect(session.review.dispute).toBe(dispute);
+  act(() => session.review!.take(1));
+  page.getByText("Settled");
+  expect(page.getByRole("button", { name: "No" }).getAttribute("aria-pressed")).toBe("true");
 });
 
 /** Opens a task that asks these questions, beside classes or alone. */

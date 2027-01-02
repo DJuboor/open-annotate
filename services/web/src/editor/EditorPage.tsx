@@ -20,11 +20,20 @@ import { knownOf } from "./known";
 import { recall, waiting, whoIsHere } from "./later";
 import { Opening } from "./Opening";
 import { closeInstructions } from "./panels/Instructions";
-import { startOf } from "./panels/votes";
+import { isFreshReview, startOf } from "./panels/votes";
 import { samePlace } from "./place";
 import { QueueEnd } from "./QueueEnd";
-import { areChosen, handOver, openTask, prepareNext, stopQueue, takeNext } from "./queue";
+import {
+  areChosen,
+  disputesOf,
+  handOver,
+  openTask,
+  prepareNext,
+  stopQueue,
+  takeNext,
+} from "./queue";
 import { hasClass, needsSpeaker, outdated } from "./required";
+import { Review } from "./review/review";
 import { say } from "./say";
 import { EditorSession, type EditorState } from "./session";
 import type { LabelProblem, Stage, Workspace } from "./types";
@@ -237,7 +246,17 @@ function OpenPage() {
         );
         if (other) session.compare(other.assignment_id);
         const restored = await session.restore();
-        if (!restored && !areChosen(workspace)) session.startWith(startOf(workspace));
+        // Without them the labels can be reviewed all the same.
+        const disputes = await disputesOf(workspace).catch(() => null);
+        if (!current) return;
+        const review = disputes && new Review(session, disputes);
+        session.review = review;
+        if (!restored && !areChosen(workspace) && isFreshReview(workspace)) {
+          const answers = startOf(workspace);
+          if (review) review.begin(answers);
+          else session.startWith(answers);
+        }
+        if (!session.state.readOnly) review?.goOn();
         // Who took the task back expects their changes in it.
         if (restored && !undone)
           toast(`Brought back ${plural(restored, "change")} that had not been saved`);
@@ -463,6 +482,12 @@ function Finishing({
     leave,
     permissions: detail?.permissions ?? [],
     submit: async () => {
+      const { review } = session;
+      const open = review?.undecided ?? [];
+      if (open[0]) {
+        review!.go(open[0].id);
+        return say(session, `${plural(open.length, "difference")} left to decide`, { tone: "bad" });
+      }
       const { problems, waits } = await session.submit(whoIsHere()).catch((error) => {
         if (session.state.save === "lost") return { problems: null, waits: false }; // it says why
         throw error;

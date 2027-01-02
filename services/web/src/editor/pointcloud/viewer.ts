@@ -718,7 +718,7 @@ export class Viewer {
     if (
       state.labels !== before.labels ||
       state.hidden !== before.hidden ||
-      state.comparing !== before.comparing
+      state.ghosts !== before.ghosts
     )
       this.refresh();
     if (state.selected !== before.selected || state.labels !== before.labels) this.stage.redraw();
@@ -825,7 +825,7 @@ export class Viewer {
   }
 
   private refresh(): void {
-    const { labels, hidden, comparing, workspace } = this.session.state;
+    const { labels, hidden, ghosts } = this.session.state;
     const marks: Mark[] = [];
     const show = (label: Label, look: Mark["look"]) => {
       const box = this.boxOf(label);
@@ -835,8 +835,7 @@ export class Viewer {
       marks.push({ id: label.id, box, color, name, look, label });
     };
     if (!this.state.peeking) {
-      const other = workspace.others.find((o) => o.assignment_id === comparing);
-      for (const label of (other?.annotations ?? []) as Label[]) show(label, "ghost");
+      for (const label of ghosts) show(label, "ghost");
       for (const label of labels.values()) show(label, isSuggestion(label) ? "dashed" : "solid");
     }
     this.marks = marks;
@@ -1369,6 +1368,39 @@ export class Viewer {
     });
   }
 
+  /** Moves the camera to where these labels are farthest from each other, or shows everything. */
+  study(labels: readonly Label[]): void {
+    const { player } = this;
+    const at = (n: number) =>
+      labels.flatMap(({ data }) => (isTrack(data) ? this.dataAt(data, n) : data) as Cuboid | null ?? []); // biome-ignore format: one line
+    const apart = (all: Cuboid[]) =>
+      Math.max(-1, ...all.map((b) => distance(b.center, all[0]!.center)));
+    let boxes = labels.flatMap((l) => this.boxOf(l) ?? []);
+    const spans = player ? labels.flatMap((l) => (framesOf(l, player) ? [framesOf(l, player)!] : [])) : []; // biome-ignore format: one line
+    if (player && spans.length && !this.state.whole) {
+      const [from, to] = [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))];
+      const frames = Array.from({ length: 24 }, (_, i) =>
+        Math.round(from + ((to - from) * i) / 23),
+      );
+      const far = frames.map((n) => apart(at(n)));
+      const frame = frames[far.indexOf(Math.max(...far))]!;
+      player.goto(frame);
+      boxes = at(frame).map((data) => fromData(data, this.cloud.offset));
+    }
+    if (!boxes.length) return this.stage.showAll();
+    const middle = [0, 1, 2].map((i) => boxes.reduce((sum, b) => sum + b.center[i]!, 0) / boxes.length); // biome-ignore format: one line
+    const reach = Math.max(
+      ...boxes.map((b) => Math.hypot(...b.size) / 2 + distance(b.center, middle)),
+    );
+    const { look } = this.stage.eye;
+    this.stage.fly({
+      ...look,
+      target: middle as unknown as Box["center"],
+      distance: Math.max(7, reach * 5.2),
+      down: Math.max(look.down, 22),
+    });
+  }
+
   /** Brings a label into view, unless it is there already. */
   bring(label: Label): void {
     const at = this.boxOf(label)?.center;
@@ -1387,6 +1419,9 @@ export class Viewer {
     this.stage.moved();
   }
 }
+
+const distance = (a: readonly number[], b: readonly number[]): number =>
+  Math.hypot(...a.map((v, i) => v - b[i]!));
 
 /** Saving replaces labels by equal ones, so boxes are compared by where they are. */
 function isSame(a: Label["data"] | undefined, b: Label["data"]): boolean {

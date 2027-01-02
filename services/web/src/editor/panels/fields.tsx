@@ -5,7 +5,6 @@ import { Input, Slider, Textarea } from "@/ui";
 import type { Attribute, Question } from "../types";
 import { choicesOf } from "./answerKeys";
 import { ChoiceButton, Choices, type Option } from "./Choices";
-import type { Votes } from "./votes";
 
 export { ChoiceButton };
 
@@ -42,7 +41,6 @@ export function ValueField({
   oneLine,
   keysOf,
   suggested,
-  votes,
   likely,
   placeholder,
   "aria-label": ariaLabel,
@@ -62,8 +60,6 @@ export function ValueField({
   keysOf?: (option: string) => string | undefined;
   /** The value comes from a model and waits for a person to choose it. */
   suggested?: boolean;
-  /** What others said, while somebody decides between them. */
-  votes?: Votes | null;
   /** The options that the item probably has, the likeliest first. */
   likely?: string[];
   /** What stands in an empty field for words. */
@@ -71,7 +67,6 @@ export function ValueField({
   "aria-label"?: string;
 }) {
   const options = field.options ?? [];
-  const countOf = (answer: unknown) => votes?.given.find((v) => v.value === answer)?.count;
   switch (field.type) {
     case "boolean":
       return (
@@ -84,7 +79,6 @@ export function ValueField({
               disabled={disabled}
               number={numbered === undefined ? undefined : Number(key)}
               isWaiting={!numbered}
-              votes={countOf(v)}
               onClick={() => onChange(value === v ? null : v)}
             >
               {name}
@@ -104,11 +98,7 @@ export function ValueField({
               keys={numbered !== undefined && key !== name ? key : undefined}
               isWaiting={!numbered}
               onClick={() => onChange(value === v ? null : v)}
-              votes={countOf(v)}
-              className={cn(
-                "num min-w-9 justify-center pointer-coarse:min-w-11",
-                countOf(v) ? "px-3" : "px-1.5",
-              )}
+              className="num min-w-9 justify-center px-1.5 pointer-coarse:min-w-11"
             >
               {name}
             </ChoiceButton>
@@ -135,7 +125,6 @@ export function ValueField({
           active={numbered}
           keysOf={keysOf}
           suggested={suggested}
-          votes={votes}
           likely={likely}
           onPick={(id) =>
             onChange(several ? toggled(options, chosen, id) : id === value ? null : id)

@@ -4,7 +4,7 @@ import { comparedInWords, criteriaInWords } from "@/lib/labels";
 import { useEditor } from "../context";
 import { type Answers, askedTargets } from "../required";
 import type { Labels, Question, Workspace } from "../types";
-import type { Asked, Part } from "./content";
+import type { Part } from "./content";
 import { answersOf, type Flag, flagOf, noteOf } from "./flow";
 
 export interface Said {
@@ -57,25 +57,6 @@ const nameOf = (set: Schemas["LabelSet"], index: number): string =>
 /** Equal answers give equal text. */
 const sameAs = (value: unknown): string =>
   JSON.stringify(typeof value === "string" ? value.trim() : value);
-
-/** The questions that people answered differently. Written text always differs, so it does not count. */
-export function disputed(others: Others, asked: Asked[]): ReadonlySet<string> {
-  return new Set(
-    asked
-      .filter(
-        ({ key, question }) =>
-          question.type !== "text" &&
-          question.type !== "rubric" &&
-          new Set(
-            others
-              .get(key)
-              ?.filter((s) => !s.who.isModel)
-              .map((s) => sameAs(s.value)),
-          ).size > 1,
-      )
-      .map(({ key }) => key),
-  );
-}
 
 /** Those who chose an option, or gave exactly this answer. */
 export const whoSaid = (said: Said[] | undefined, value: unknown): Said[] =>

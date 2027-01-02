@@ -19,7 +19,9 @@ import { isScale, toggled, ValueField } from "../panels/fields";
 import { Gone, Reason, useSuggester } from "../panels/Questions";
 import { Card } from "../panels/Section";
 import { useToCheck, useToCheckKeys } from "../panels/toCheck";
-import { isSuggested } from "../required";
+import { isSuggested, key } from "../required";
+import { useAnswerAsked, useIsLed } from "../review/hooks";
+import { ASKED, SignAt } from "../review/Sign";
 import type { Question } from "../types";
 import { ToCheck } from "../WorkBar";
 import { Counts } from "./Criteria";
@@ -28,7 +30,7 @@ import { isByKey, useAnswers, useChat, useFocus, useLabeling } from "./context";
 import { Marks, Options, Segments, Tick } from "./controls";
 import { Faces, namesOf } from "./Faces";
 import { isPressed } from "./flow";
-import { byAnswer, disputed, inWords, type Said, useOthers } from "./others";
+import { byAnswer, inWords, type Said, useOthers } from "./others";
 import { RubricWriter } from "./RubricWriter";
 import { isCounted, scoreOf, scoreText } from "./score";
 import { Preference, Ranking } from "./Verdict";
@@ -476,24 +478,35 @@ function useAsked({ key }: { key: string }) {
   const suggested = useEditor((s) => isSuggested(answer, s.labels));
   const focused = useFocus((f) => !f.isWriting && flow.asked?.key === key);
   const labeling = useLabeling();
-  const said = useOthers().get(key);
+  const others = useOthers().get(key);
+  const comparing = useEditor((s) => s.comparing);
+  // The bar of a review says it, one question after the other, unless somebody asks for one person.
+  const said = useSession().review && !comparing ? undefined : others;
   const active = focused && !labeling && !readOnly;
-  return { answer, suggested, said, disabled: readOnly, active };
+  const numbered = !useIsLed() && active;
+  const isAsked = useAnswerAsked() === key;
+  return { answer, suggested, said, disabled: readOnly, active, numbered, isAsked };
 }
 
 /** The place of a question: a click anywhere in it gives it the keys. */
 function useTouch(part: Part, { key }: Asked) {
   const { flow } = useChat();
+  const { review } = useSession();
   return {
     "data-ask": key,
     // Not when the button goes down: another question would open, and this one would move away.
-    onClickCapture: () => flow.touch(part.id, key),
+    onClickCapture: () => {
+      flow.touch(part.id, key);
+      review?.comeTo(key);
+    },
     onFocus: (e: React.FocusEvent) => isByKey(e.target) && flow.touch(part.id, key),
   };
 }
 
-const ROW = "rounded-sm px-2.5 transition-colors duration-150";
+const ROW = "min-w-0 rounded-sm px-2.5 transition-colors duration-150"; // a fieldset is as wide as its words otherwise
 const HERE = "pointer-fine:bg-hover";
+/** The sign of one of several answers in a row, at its corner. */
+const CORNER = "-top-1 -right-0.5 pointer-events-none absolute z-1";
 
 /** Short enough to stand on the line of its question. */
 const isBrief = ({ type, options = [], min, max }: Question): boolean =>
@@ -518,7 +531,6 @@ function Title({
 }) {
   const { question, criterion } = asked[0]!;
   const wrong = useProblems().some((p) => asked.some((a) => a.key === p.field));
-  const differ = disputed(useOthers(), asked).size > 0;
   return (
     <div
       className={cn(
@@ -542,11 +554,8 @@ function Title({
           />
         </>
       )}
-      {differ && (
-        <span className="whitespace-nowrap font-[580] text-caption text-need-ink">
-          {" "}
-          People differ
-        </span>
+      {asked.length === 1 && (
+        <SignAt keys={[asked[0]!.key]} className="ml-1 inline-grid align-baseline" />
       )}
       {children}
     </div>
@@ -592,7 +601,7 @@ function Meanings({ question, isHere }: { question: Question; isHere: boolean })
 
 function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOptional: boolean }) {
   const { question } = asked;
-  const { answer, active } = useAsked(asked);
+  const { answer, active, isAsked } = useAsked(asked);
   const brief = isBrief(question);
   const scale = isScale(question);
   const control = (
@@ -605,7 +614,11 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
       data-active={active || undefined}
       {...useTouch(part, asked)}
       // In a rubric, the criterion is what the keys are for.
-      className={cn(ROW, brief ? "py-1" : "py-1.5", active && question.type !== "rubric" && HERE)}
+      className={cn(
+        ROW,
+        brief ? "py-1" : "py-1.5",
+        isAsked ? ASKED : active && question.type !== "rubric" && HERE,
+      )}
     >
       <div
         className={cn(
@@ -632,11 +645,11 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
 function Control({ asked, className }: { asked: Asked; className?: string }) {
   const { flow } = useChat();
   const { question, key } = asked;
-  const { answer, suggested, disabled, active, said } = useAsked(asked);
+  const { answer, suggested, disabled, active, numbered, said } = useAsked(asked);
   const [meant] = useMeant(question.options);
   const value = answer?.value;
   const set = (value: unknown) => flow.answer(asked, value);
-  const look = { suggested, disabled, numbered: active, said };
+  const look = { suggested, disabled, numbered, said };
   const options = question.options ?? [];
   const several = question.type === "multiselect";
 
@@ -675,7 +688,7 @@ function Control({ asked, className }: { asked: Asked; className?: string }) {
         field={question}
         value={value ?? null}
         disabled={disabled}
-        numbered={active}
+        numbered={numbered}
         suggested={suggested}
         onChange={set}
       />
@@ -848,15 +861,17 @@ function Marked({
 
 function Mark({ part, asked, isHere }: { part: Part; asked: Asked; isHere: boolean }) {
   const { flow } = useChat();
-  const { answer, suggested, disabled, said } = useAsked(asked);
+  const { answer, suggested, disabled, said, isAsked } = useAsked(asked);
+  const isLed = useIsLed();
   return (
-    <span data-ask={asked.key} className="grid w-(--cell)">
+    <span data-ask={asked.key} className={cn("relative grid w-(--cell)", isAsked && ASKED)}>
+      <SignAt keys={[asked.key]} className={CORNER} />
       <Tick
         letter={part.name}
         value={answer?.value}
         onPress={() => flow.tick(asked)}
         isAgainst={isAgainst(asked)}
-        numbered={isHere}
+        numbered={isHere && !isLed}
         suggested={suggested}
         disabled={disabled}
         said={said}
@@ -933,14 +948,15 @@ function NoToRest({ rows }: { rows: Row[] }) {
 function Cell({ part, asked }: { part: Part; asked: Asked }) {
   const { flow } = useChat();
   const { question } = asked;
-  const { answer, suggested, disabled, active, said } = useAsked(asked);
+  const { answer, suggested, disabled, active, said, isAsked } = useAsked(asked);
   return (
     <fieldset
       aria-label={`${question.title} ${part.name}`}
       data-active={active || undefined}
       {...useTouch(part, asked)}
-      className="grid w-(--cell) px-0.75"
+      className={cn("relative grid w-(--cell) px-0.75", isAsked && ASKED)}
     >
+      <SignAt keys={[asked.key]} className={CORNER} />
       <Segments
         choices={choicesOf(question)}
         value={answer?.value}
@@ -963,7 +979,7 @@ function Cell({ part, asked }: { part: Part; asked: Asked }) {
 function Column({ part, asked }: { part: Part; asked: Asked }) {
   const { flow } = useChat();
   const { question } = asked;
-  const { answer, suggested, disabled, active, said } = useAsked(asked);
+  const { answer, suggested, disabled, active, numbered, said, isAsked } = useAsked(asked);
   const value = answer?.value;
   const several = question.type === "multiselect";
   const options = question.options ?? [];
@@ -975,8 +991,9 @@ function Column({ part, asked }: { part: Part; asked: Asked }) {
       aria-label={`${question.title} ${part.name}`}
       data-active={active || undefined}
       {...useTouch(part, asked)}
-      className="row-span-full grid grid-rows-subgrid"
+      className={cn("relative row-span-full grid grid-rows-subgrid", isAsked && ASKED)}
     >
+      <SignAt keys={[asked.key]} className={CORNER} />
       <Marks
         name={part.name}
         options={options}
@@ -986,7 +1003,7 @@ function Column({ part, asked }: { part: Part; asked: Asked }) {
         }
         suggested={suggested}
         disabled={disabled}
-        numbered={active}
+        numbered={numbered}
         said={said}
       />
     </div>
@@ -995,14 +1012,15 @@ function Column({ part, asked }: { part: Part; asked: Asked }) {
 
 /** One of several parts on a line of its own, for answers that are wider than a column. */
 function Line({ part, asked }: { part: Part; asked: Asked }) {
-  const { active } = useAsked(asked);
+  const { active, isAsked } = useAsked(asked);
   return (
     <fieldset
       aria-label={`${asked.question.title} ${part.name}`}
       data-active={active || undefined}
       {...useTouch(part, asked)}
-      className="flex items-start gap-2.5"
+      className={cn("relative flex min-w-0 items-start gap-2.5", isAsked && ASKED)}
     >
+      <SignAt keys={[asked.key]} className={CORNER} />
       <span aria-hidden className="w-3.5 shrink-0 pt-1.5 font-[640] text-ink-2">
         {letterOf(part)}
       </span>
@@ -1019,7 +1037,8 @@ function Below({ asked, letter, part }: { asked: Asked; letter?: string; part?: 
   const { flow } = useChat();
   const session = useSession();
   const { question, key, target } = asked;
-  const { answer, active, disabled, said } = useAsked(asked);
+  const { answer, active, disabled } = useAsked(asked);
+  const said = useOthers().get(key);
   const why = answer && question.explain;
   return (
     <>
@@ -1121,12 +1140,15 @@ function SaidByOthers({
   const { letterOf, compared } = useWords();
   const chosen = useEditor((s) => s.comparing);
   const shown = chosen ? said.filter((s) => s.who.id === chosen) : said;
-  const answers = isPressed(asked.question)
-    ? []
-    : byAnswer(shown).map(({ value, said }) => ({
-        text: inWords(asked.question, value, letterOf, compared),
-        said,
-      }));
+  const { review } = useSession();
+  const isInReview = review?.disputes.some((d) => key(d.class_id ?? "", d.target) === asked.key);
+  const answers =
+    isPressed(asked.question) || isInReview
+      ? []
+      : byAnswer(shown).map(({ value, said }) => ({
+          text: inWords(asked.question, value, letterOf, compared),
+          said,
+        }));
   // The reason in the field above is not said once more, unless somebody looks at one person.
   const own = useAnswers((a) => a.get(asked.key)?.note);
   // Neither is a rubric that is the one above, word for word.

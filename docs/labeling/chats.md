@@ -158,7 +158,6 @@ and what is asked about the one you selected stands above the questions.
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | No to all boxes that are empty |
 | <kbd>N</kbd> | Next question without an answer |
 | <kbd>W</kbd> | Next part where something was found |
-| <kbd>Shift</kbd>+<kbd>N</kbd> | Next question people disagree on, in a review |
 | <kbd>Enter</kbd> | Write a text answer, say that a suggestion is right, or go on |
 | <kbd>J</kbd>, <kbd>K</kbd> | Next, previous part |
 | <kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Space</kbd> | Scroll down, up |
