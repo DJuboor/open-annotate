@@ -116,7 +116,10 @@ export class Review {
       this.turnTo(this.session.state.selected);
   };
 
-  /** What somebody changes by hand is decided. A step back leads to what it opens again. */
+  /**
+   * What somebody changes by hand is decided. A step back leads to what it opens again, and stays
+   * with what is changed by hand.
+   */
   private compare(labels: Labels): void {
     const before = this.state.now;
     const now = this.read(labels);
@@ -126,10 +129,13 @@ export class Review {
     this.set({ now });
     if (this.isMoving) return;
     const { replaying, goingOn } = this.session;
-    if (replaying && changed[0]) return this.go(changed[0].id);
+    const { dispute } = this;
+    if (replaying && changed[0]) {
+      const isByHand = this.state.editing && changed.includes(dispute!);
+      return isByHand ? this.show() : this.go(changed[0].id);
+    }
     const decided = changed.filter((d) => now.get(d.id) !== UNSAID);
     if (!replaying && !goingOn) this.settle(decided);
-    const { dispute } = this;
     const question = dispute && decided.includes(dispute) && this.versions.question(dispute);
     // One choice is the whole answer to these.
     const isDone = question && ONE_CHOICE.includes(question.type) && !question.explain;

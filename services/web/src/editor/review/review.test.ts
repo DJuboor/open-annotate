@@ -185,6 +185,9 @@ describe("a review of several people", () => {
     session.update(a.id, { data: { x: 1, y: 0, w: 10, h: 10 } });
     expect(review.state.now.get(disputes[0]!.id), "like nobody had it").toBe(-1);
     expect(standings()).toEqual(["settled", "open"]);
+    session.undo();
+    expect([review.state.editing, standings()], "goes on by hand").toEqual([true, ["open", "open"]]); // biome-ignore format: one line
+    session.redo();
     session.select([]);
     expect(review.state, "comes back to the question").toMatchObject({
       open: disputes[0]!.id,
