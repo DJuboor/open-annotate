@@ -111,14 +111,17 @@ async def disputes_of(
         db: The database.
         project: The project of the task.
         task: The task.
-        review: The review that is going on. Speakers have the numbers of the labels it started
-            from, and of each thing it is told which of these labels it is.
+        review: The review that is going on, if there is one. Speakers have the numbers of the
+            labels it started from, and of each thing it is told which of these labels it is.
     """
     workflow = work.workflow_of(project)
     people = (await work.label_sets(db, [task.id]))[task.id]
     if len(people) < 2 or workflow.talk:  # everybody has a conversation of their own
         return []
-    base = await db.get(Assignment, review.based_on) if review and review.based_on else None
+    start = review.based_on if review else None
+    if start is None:  # a review that begins now starts from these
+        start = (await work.kept_when_settled(db, project, [task])).get(task.id)
+    base = await db.get(Assignment, start) if start else None
     sets = [base, *(p for p in people if p.id != base.id)] if base else people
     labels = await work.labels_of_all(db, sets)
     placed = await in_world(db, [(task.id, labels[s.id]) for s in sets])
