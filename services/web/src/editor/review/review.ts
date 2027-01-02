@@ -6,7 +6,7 @@
  */
 import { createStore } from "zustand/vanilla";
 import { whoMade } from "../authors";
-import type { Start } from "../panels/votes";
+import { type Start, wasAccepted } from "../panels/votes";
 import { key } from "../required";
 import type { EditorSession, EditorState } from "../session";
 import type { Label, Labels } from "../types";
@@ -23,17 +23,23 @@ export interface ReviewState {
   settled: ReadonlyMap<string, number | null>;
   /** The version that somebody points at. */
   pointed: number | null;
+  /** The labels were accepted once, so that an answer to everything is in them. */
+  wasAccepted: boolean;
 }
 
 /**
  * open: as many said one thing as another, and nobody has decided. most: the labels have what most
- * of them said. settled: the reviewer has decided.
+ * of them said, or what an earlier review accepted. settled: the reviewer has decided.
  */
 export type Standing = "open" | "most" | "settled";
 
-export function standingOf({ id, said }: Dispute, { now, settled }: ReviewState): Standing {
+export function standingOf(
+  { id, said }: Dispute,
+  { now, settled, wasAccepted }: ReviewState,
+): Standing {
   const version = now.get(id);
   if (settled.has(id) && settled.get(id) === version) return "settled";
+  if (wasAccepted && version !== UNSAID) return "most";
   return version === 0 && hasMost(said) ? "most" : "open";
 }
 
@@ -76,6 +82,7 @@ export class Review {
       now: this.read(labels),
       settled: new Map(kept().find(([id]) => id === workspace.work?.id)?.[1]),
       pointed: null,
+      wasAccepted: wasAccepted(workspace),
     }));
     session.onClose.add(session.store.subscribe(this.follow));
   }

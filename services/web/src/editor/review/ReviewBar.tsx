@@ -307,6 +307,7 @@ function Overview() {
   const readOnly = useEditor((s) => s.readOnly);
   const small = useSmall();
   const { all, open, most } = useCounts();
+  const wasAccepted = useReview((s) => s.wasAccepted);
   const left = readOnly ? all : open + most;
   useShortcuts(
     [
@@ -336,7 +337,9 @@ function Overview() {
             : "differences"
           : open
             ? "to decide"
-            : "by majority"}
+            : wasAccepted
+              ? "to check"
+              : "by majority"}
       </span>
       {!readOnly && (
         <Tooltip content="Leave everything as it is now" keys="shift+enter">

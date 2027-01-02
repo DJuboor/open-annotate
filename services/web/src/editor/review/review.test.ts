@@ -64,8 +64,9 @@ afterEach(async () => {
   for (const session of sessions) await session.close();
 });
 
-/** A review of what Ann, Bo and Cy labeled, which starts from the labels of Ann. */
-function open(sets: [string, Label[]][], disputes: Dispute[], readOnly = false, item = {}) {
+type Made = [who: string, labels: Label[], stage?: "review"];
+/** A review of what Ann, Bo and Cy labeled, which starts from the first labels. */
+function open(sets: Made[], disputes: Dispute[], readOnly = false, item = {}) {
   const workspace = {
     task: { id: "t", state: "review", round: 1 },
     project: { id: "p", name: "Cars", instructions: "", workflow: {} },
@@ -75,13 +76,13 @@ function open(sets: [string, Label[]][], disputes: Dispute[], readOnly = false, 
     label_schema: SCHEMA,
     work: readOnly
       ? null
-      : { id: "r", stage: "review", state: "active", version: 0, active_ms: 0, based_on: ANN },
+      : { id: "r", stage: "review", state: "active", version: 0, based_on: sets[0]![0] },
     annotations: sets[0]![1],
-    shown: ANN,
-    others: sets.map(([assignment_id, annotations], i) => ({
+    shown: sets[0]![0],
+    others: sets.map(([assignment_id, annotations, stage = "annotate"], i) => ({
       assignment_id,
       user: { id: `u${i}`, name: ["Ann Lee", "Bo Ray", "Cy Fox"][i], has_account: true },
-      stage: "annotate",
+      stage,
       state: "submitted",
       annotations,
     })),
@@ -303,6 +304,28 @@ describe("a review of several people", () => {
     expect(now()).toMatchObject([{ class_id: "car" }]);
     expect(review.state.open).toBe(disputes[0]!.id);
   });
+});
+
+it("begins with what an earlier review decided, and has nothing left to decide", () => {
+  const [a, b] = [box("car", 0), box("truck", 1)];
+  const final = { ...b, id: newId() };
+  const labels = idsOf({ [CY]: final, [ANN]: a, [BO]: b });
+  const disputes = [
+    dispute(
+      "class",
+      [
+        [[ANN], "car"],
+        [[BO], "truck"],
+      ],
+      { labels },
+    ),
+  ];
+  const { review, standings } = open([[CY, [final], "review"], [ANN, [a]], [BO, [b]]], disputes); // biome-ignore format: one line
+  expect([review.state.now.get(disputes[0]!.id), standings()]).toEqual([1, ["most"]]);
+  review.goOn();
+  expect(review.state.open, "it is gone through all the same").toBe(disputes[0]!.id);
+  review.take(1);
+  expect([review.state.open, standings()]).toEqual([null, ["settled"]]);
 });
 
 it("says from when to when people followed a thing, as exactly as tells them apart", () => {

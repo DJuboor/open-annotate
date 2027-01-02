@@ -115,8 +115,12 @@ export interface Start {
 /** Whether nobody has decided anything yet in a review of the work of several people. */
 export function isFreshReview({ others, work }: Workspace): boolean {
   if (work?.stage !== "review" || work.version || authorsIn(others).length < 2) return false;
-  return !others.some((s) => s.stage === "review" && s.state === "submitted");
+  return !wasAccepted({ others });
 }
+
+/** Whether an earlier review decided about the labels. */
+export const wasAccepted = ({ others }: Pick<Workspace, "others">): boolean =>
+  others.some((s) => s.stage === "review" && s.state === "submitted");
 
 /**
  * Where such a review starts differently from the labels it was given, which are those of one of

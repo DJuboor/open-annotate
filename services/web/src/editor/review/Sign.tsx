@@ -2,23 +2,17 @@
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useEditor } from "../context";
-import { useStanding } from "./hooks";
+import { useReview, useStanding } from "./hooks";
 import type { Standing } from "./review";
 
-const SAYS: Record<Standing, string> = {
-  open: "To decide",
-  most: "By majority",
-  settled: "Settled",
-};
-
-/** Filled where a person has to decide, and a ring where the labels have what most people said. */
+/** Filled where a person has to decide, and a ring where the labels have an answer already. */
 export function Sign({ standing, className }: { standing: Standing; className?: string }) {
   const readOnly = useEditor((s) => s.readOnly);
+  const wasAccepted = useReview((s) => s.wasAccepted);
+  const most = wasAccepted ? "Decided" : "By majority";
+  const words = { open: "To decide", most, settled: "Settled" }[standing];
   return (
-    <span
-      className={cn("grid size-4 shrink-0 place-items-center", className)}
-      title={SAYS[standing]}
-    >
+    <span className={cn("grid size-4 shrink-0 place-items-center", className)} title={words}>
       {standing === "settled" ? (
         <Check className="size-3.5 text-good" aria-hidden />
       ) : (
@@ -29,7 +23,7 @@ export function Sign({ standing, className }: { standing: Standing; className?: 
           )}
         />
       )}
-      <span className="sr-only">{SAYS[standing]}</span>
+      <span className="sr-only">{words}</span>
     </span>
   );
 }

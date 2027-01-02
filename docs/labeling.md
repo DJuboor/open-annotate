@@ -178,7 +178,8 @@ comes.
 ![A photo of a street in Taipei in a review. The view is close to a person whom only one of two people marked, and the bar below asks about it with the buttons Keep and Remove and the face of who said each. The card at the right lists the seven differences, each with a pink dot.](images/label-review.webp)
 
 What most people said is filled in, and its button is dark. A difference without a majority has a
-pink dot, and waits for you. **Keep all** confirms everything that is left.
+pink dot, and waits for you. When you change a review that was accepted before, its decisions are
+filled in. **Keep all** confirms everything that is left.
 
 | Keys | What they do |
 |---|---|

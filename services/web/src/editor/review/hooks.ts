@@ -22,6 +22,7 @@ const NOTHING = createStore<ReviewState>()(() => ({
   now: new Map(),
   settled: new Map(),
   pointed: null,
+  wasAccepted: false,
 }));
 
 /** Part of the state of the review, which is empty where nobody reviews several people. */
