@@ -90,8 +90,9 @@ function Importer() {
     <>
       <div className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
         <div>
-          <h2 className="text-balance font-[680] text-display">Import labels</h2>
-          <p className="mt-4 text-body text-ink-2">For items of this project</p>
+          <h2 className="text-balance font-[680] text-display">
+            Import labels <Info>For items that are in this project.</Info>
+          </h2>
         </div>
         {sending ? (
           <div role="status" className="num rounded-lg bg-surface px-6 py-16 shadow-card">
@@ -121,7 +122,9 @@ function FromCode() {
   const project = useProject();
   return (
     <Disclosure title="From code" className="mt-12 max-w-3xl">
-      <p className="mb-3 text-ink-2 text-small">New predictions replace those of the same name</p>
+      <p className="mb-3 text-ink-2 text-small">
+        Same name replaces <Info>New predictions take the place of those with the same name.</Info>
+      </p>
       <Code>
         {`import openannotate as oa\n\nproject = oa.Client().projects.get("${project.id}")\nproject.import_labels("predictions.json", source="my-model-v3", format="coco")`}
       </Code>
@@ -340,7 +343,7 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
         value={format === "auto" ? (data?.format ?? "auto") : format}
         onChange={setFormat}
         options={[
-          ...(data ? [] : [{ value: "auto", label: "Find out the format" }]),
+          ...(data ? [] : [{ value: "auto", label: "Detect format" }]),
           ...readable.map((f) => ({ value: f.id, label: f.name })),
         ]}
       />
@@ -358,7 +361,7 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
           </h3>
           <p className="mt-3 text-pretty text-body">{messageOf(error)}</p>
           <p className="mt-2 text-pretty text-body text-ink-2">
-            Choose its format above, or take another file.
+            Choose its format, or another file.
           </p>
         </div>
       </>
@@ -407,9 +410,9 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
                 checked={!skipEmpty}
                 onChange={(done) => setSkipEmpty(!done)}
                 className="mt-5"
-                hint="Otherwise they stay as they are."
+                hint="They have no labels in the file. Otherwise they stay as they are."
               >
-                {plural(data.empty_items, "item")} without labels: nothing to label
+                {plural(data.empty_items, "empty item")} done
               </Checkbox>
             )}
           </section>
@@ -493,12 +496,12 @@ function Matching({ file, onAgain }: { file: Sent; onAgain: () => void }) {
               onClick={() => start.mutate({ params: { path: params.path }, body })}
             >
               {!data.complete
-                ? "Import all labels"
+                ? "Import all"
                 : isAboutPeople
                   ? data.changed_answers || !isSaid
                     ? `Import ${plural(data.changed_answers!, "answer")}`
                     : "Save who labeled"
-                  : `Import labels for ${plural(data.changes!, "task")}`}
+                  : `Import for ${plural(data.changes!, "task")}`}
             </Button>
           </div>
           <div className={cn("space-y-6 max-lg:order-2", isBusy)}>

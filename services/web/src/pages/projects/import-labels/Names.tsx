@@ -70,7 +70,7 @@ export function Names({
               <Combobox
                 aria-label={`What ${n.called ?? n.name} is in this project`}
                 value={n.left_out ? LEAVE : n.id}
-                placeholder={isNew ? "Becomes a new class" : `Left out: choose a ${n.what}`}
+                placeholder={isNew ? "New class" : "Left out"}
                 onChange={(to) => rename(n.name, to)}
                 options={[...options[n.what], { value: LEAVE, text: "Leave out" }]}
               />
@@ -86,7 +86,7 @@ export function Names({
                       <Combobox
                         aria-label={`What the answer ${v.value} is in this project`}
                         value={v.id}
-                        placeholder="Left out: choose an answer"
+                        placeholder="Left out"
                         onChange={(to) => answer(n.name, v.value, to)}
                         options={ours.map((o) => ({ value: o.id, text: o.name }))}
                       />
@@ -126,9 +126,7 @@ function Fold<T>({
       {isFolded && (
         <li className="py-2">
           <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setWhole(true)}>
-            {open.length
-              ? `Show ${plural(rest, "name")} that ${rest === 1 ? "fits" : "fit"}`
-              : `All ${rest} names fit. Show them`}
+            {open.length ? `Show ${rest} more` : `Show all ${rest}`}
           </Button>
         </li>
       )}

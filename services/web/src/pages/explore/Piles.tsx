@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { count } from "@/lib/format";
 import { PHONE, useMedia } from "@/lib/media";
-import { Segmented, Swatch, TextButton, Thumb, toast } from "@/ui";
+import { Info, Segmented, Swatch, TextButton, Thumb, toast } from "@/ui";
 import type { DoubtTask, Side } from "./doubts";
 
 /** The keys of a group that is being settled. */
@@ -54,7 +54,7 @@ export function TwoPiles({
   const others = decided.filter((t) => !sides.some((s) => same(chosen.get(t.task_id), s.value)));
   const piles = sides.map((side, i) => ({ side, other: sides[1 - i]!, tasks: pileOf(side.value) }));
   return (
-    <All of={tasks} does="move it to the other side">
+    <All of={tasks} does="to move">
       {isPhone && (
         <Segmented
           aria-label="Answer"
@@ -175,8 +175,11 @@ export function Piles({
 const All = ({ of, does, children }: { of: DoubtTask[]; does: string; children: ReactNode }) => (
   <section aria-label="What is decided" style={{ "--tile": sizeFor(of.length) } as CSSProperties}>
     <p className="mb-5 text-ink-2 text-small">
-      Each lies where {of.some(isByMany) ? "most people" : "the person who labeled it"}, or you, put
-      it. {useMedia(PHONE) ? "Tap" : "Click"} one to {does}.
+      {useMedia(PHONE) ? "Tap" : "Click"} {does}{" "}
+      <Info>
+        Each lies where {of.some(isByMany) ? "most people" : "the person who labeled it"}, or you,
+        put it.
+      </Info>
     </p>
     {children}
   </section>

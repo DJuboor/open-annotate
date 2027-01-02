@@ -58,7 +58,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
       className="min-w-0"
       actions={
         sorted.length > SEARCHED && (
-          <SearchInput value={query} onChange={setQuery} placeholder="Find one or two people" />
+          <SearchInput value={query} onChange={setQuery} placeholder="Search people" />
         )
       }
     >
@@ -135,7 +135,7 @@ export function Pairs({ pairs }: { pairs: PairAgreement[] }) {
                 to={`/projects/${project.id}/settings/people`}
                 className="text-accent-ink underline-offset-3 hover:underline"
               >
-                Link imported names to members
+                Link names
               </Link>
             </p>
           )}

@@ -72,10 +72,10 @@ test("a table about items that are here says so, and can be taken for items of i
   const asked = open("photos.csv", { ...FOUND, ...about } as Partial<ImportPreview>);
   await screen.findByText("About 2 images that are here");
   screen.getByText(/1 row is about something that is not in this dataset/);
-  screen.getByRole("button", { name: "Add this to 2 items" });
+  screen.getByRole("button", { name: "Add to 2 items" });
   expect(screen.getByLabelText("What note becomes").textContent).toBe("Nothing");
   expect(screen.queryByText("Which column should people label?")).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: /Rows describe/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Adds to items/ }));
   await waitFor(() => expect(asked.at(-1)).toMatchObject({ rows_are: "items", columns: {} }));
 });
 

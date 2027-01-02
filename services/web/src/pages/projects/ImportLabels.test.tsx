@@ -51,7 +51,7 @@ test("a file with labels of people and results of a model brings in both as what
   await screen.findByText("3 tasks become finished, and 2 tasks get these suggestions");
   expect(screen.getByRole("radio", { name: /^Final labels/ })).toHaveProperty("checked", true);
   expect(screen.queryByLabelText(/^Model/)).not.toBeNull();
-  expect(screen.queryByText("Import labels for 5 tasks")).not.toBeNull();
+  expect(screen.queryByText("Import for 5 tasks")).not.toBeNull();
 });
 
 test("the preview is asked for exactly what the import will do", async () => {
@@ -78,7 +78,7 @@ test("the preview is asked for exactly what the import will do", async () => {
   await screen.findByText(/^1 task becomes finished/);
   fireEvent.click(screen.getByRole("checkbox"));
   await screen.findByText(/^4 tasks become finished/);
-  fireEvent.click(screen.getByText("Import labels for 4 tasks"));
+  fireEvent.click(screen.getByText("Import for 4 tasks"));
   await waitFor(() => expect(asked.at(-1)!.path).toMatch(/label-imports$/));
   expect(asked.at(-1)!.body).toEqual(asked.at(-2)!.body);
   expect(asked.at(-1)!.body).toMatchObject({ origin: "labels", skip_empty: false });

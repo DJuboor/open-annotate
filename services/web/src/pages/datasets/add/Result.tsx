@@ -181,7 +181,7 @@ export function Done({
           </Button>
         )}
         {isGood && canCreate && (
-          <ButtonLink to={`/projects/new?dataset=${datasetId}`}>New project with them</ButtonLink>
+          <ButtonLink to={`/projects/new?dataset=${datasetId}`}>New project</ButtonLink>
         )}
         <Button variant={isGood ? "ghost" : "primary"} onClick={onAgain}>
           {isGood ? "Add more" : "Try again"}

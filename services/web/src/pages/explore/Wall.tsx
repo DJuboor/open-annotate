@@ -251,7 +251,7 @@ export function Wall({
       ? [
           {
             keys: "x",
-            label: "Select or leave out",
+            label: "Select",
             group,
             when: () => active >= 0,
             run: () => choose(active, false),

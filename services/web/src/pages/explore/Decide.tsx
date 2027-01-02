@@ -91,7 +91,7 @@ export function Decide({
     {
       ...KEY,
       keys: ["backspace", "mod+z"],
-      label: "Take back the last decision",
+      label: "Undo",
       run: () => {
         const task = last.current.pop();
         if (task) again(task);
@@ -132,9 +132,7 @@ export function Decide({
             <Large key={current.task_id} task={current} />
             <div className="flex flex-col gap-2.5">
               <p className="num text-ink-3 text-small max-lg:hidden">
-                {unsure.length === 1
-                  ? "The last one to decide"
-                  : `${count(unsure.length)} to decide`}
+                {unsure.length === 1 ? "Last one" : `${count(unsure.length)} to decide`}
               </p>
               {!sides && question && (schema.questions?.length ?? 0) > 1 && (
                 <h3 className="font-[620] text-body">
@@ -188,7 +186,7 @@ export function Decide({
                     : `/tasks/${current.task_id}`
                 }
               >
-                Open in the editor
+                Open
               </ButtonLink>
             </div>
           </div>
@@ -342,7 +340,7 @@ function Other({
               done((question.options ?? []).map((o) => o.id).filter((id) => several.includes(id)))
             }
           >
-            {several.length > 1 ? `It is these ${several.length}` : "It is this"}
+            {several.length > 1 ? `These ${several.length}` : "This one"}
           </Button>
         </div>
       )}

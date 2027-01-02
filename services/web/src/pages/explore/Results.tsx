@@ -131,7 +131,7 @@ function InOtherWays({
           <h3 className="mb-1.5 flex items-center justify-between gap-2 text-small">
             <span className="font-[560]">{foundBy(way, scope.modality)}</span>
             <Button size="xs" variant="ghost" onClick={() => alike.choose(way)}>
-              Show on the map
+              Show on map
             </Button>
           </h3>
           <ul className="grid grid-cols-3 gap-1">

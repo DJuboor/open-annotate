@@ -64,7 +64,7 @@ export function Header({
     ? `Version ${version}`
     : saving === "saved"
       ? version
-        ? `Draft saved, version ${version} in use`
+        ? `Draft, version ${version} in use`
         : SAVING.saved
       : SAVING[saving];
   return (
@@ -168,7 +168,7 @@ function More({ pending }: { pending: boolean }) {
       trigger={<IconButton icon={Ellipsis} label="More" />}
       items={[
         version > 0 && {
-          label: "New project with it",
+          label: "New project",
           icon: Plus,
           onSelect: () => go(`/projects/new?schema=${detail.id}`),
         },
@@ -183,7 +183,7 @@ function More({ pending }: { pending: boolean }) {
         },
         version > 0 &&
           pending && {
-            label: `Go back to version ${version}`,
+            label: `Restore version ${version}`,
             icon: RotateCcw,
             onSelect: () => {
               draft.change(() => complete(draft.latest));

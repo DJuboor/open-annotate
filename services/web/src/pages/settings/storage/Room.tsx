@@ -17,7 +17,7 @@ function about(p: Part): { title: string; note: string; to?: string } {
     case "dataset":
       return {
         title: p.name ?? "",
-        note: `Dataset, ${plural(p.files, "file")} with previews`,
+        note: plural(p.files, "file"),
         to: `/datasets/${p.id}/settings`,
       };
     case "exports":
@@ -29,12 +29,12 @@ function about(p: Part): { title: string; note: string; to?: string } {
     case "uploads":
       return {
         title: "Imports and samples",
-        note: "Deleted after two days without use",
+        note: "Kept for two days",
       };
     case "other":
       return {
         title: "Other",
-        note: "Pictures in instructions, projects you cannot open, and what is being deleted",
+        note: "Pictures in instructions, deleted files",
       };
     case "models":
       return {
@@ -44,7 +44,7 @@ function about(p: Part): { title: string; note: string; to?: string } {
     case "database":
       return {
         title: "Database",
-        note: "Labels, history and maps, of all organizations on this server",
+        note: "Labels, history, maps",
       };
   }
 }

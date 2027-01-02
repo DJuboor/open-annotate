@@ -154,18 +154,13 @@ export function Batches() {
       align: "right",
       cell: (b) => (
         <RowActions>
-          <IconButton
-            icon={Pencil}
-            size="xs"
-            label="Priority, due date and name"
-            onClick={() => setEditing(b)}
-          />
+          <IconButton icon={Pencil} size="xs" label="Edit" onClick={() => setEditing(b)} />
           {b.progress.total === 0 && !isRunning(b.job) && (
             <Menu
               trigger={<IconButton icon={Ellipsis} label="More" size="xs" />}
               items={[
                 {
-                  label: "Remove this empty batch",
+                  label: "Remove",
                   icon: Trash2,
                   danger: true,
                   onSelect: async () => {
@@ -211,7 +206,7 @@ export function Batches() {
             className={cn(!only.due_at && "max-sm:-ml-2.5")}
             onClick={() => setEditing(only)}
           >
-            Priority and due date
+            Edit
           </Button>
         )}
         {editor}

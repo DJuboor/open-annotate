@@ -341,9 +341,7 @@ function Cluster({
     <li className={cn("min-w-0", group.items.length > 3 && "col-span-full")}>
       <div className="mb-2.5 flex min-h-9 flex-wrap items-center gap-x-1.5 gap-y-1">
         <h3 className="num mr-auto font-[580] text-body max-sm:basis-full">
-          {group.exact
-            ? `The same file ${count(group.count)} times`
-            : `${count(group.count)} that look alike`}
+          {group.exact ? `${count(group.count)} copies` : `${count(group.count)} look alike`}
         </h3>
         {canWrite && isWhole && (
           <>

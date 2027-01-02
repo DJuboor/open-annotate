@@ -349,23 +349,21 @@ function Inside({
                 : isAbout
                   ? `About ${kindsIn(preview.kinds)} that ${preview.count === 1 ? "is" : "are"} here`
                   : preview.more
-                    ? "This is how it begins"
+                    ? "First rows"
                     : kindsIn(preview.kinds)}
             </h3>
             <p className="text-pretty text-body text-ink-2">
               {isAbout
-                ? `${sent.name} adds no items. ${preview.more ? "This is how it begins. " : ""}`
+                ? `${sent.name} adds no items. ${preview.more ? "First rows. " : ""}`
                 : preview.count > 0 && `in ${sent.name}. `}
               {missing > 0 &&
                 `${plural(missing, "row is", "rows are")} about something that is not in this dataset. `}
               {preview.repeated > 0 && `${repeatsOf(preview.repeated, unit.toLowerCase())}. `}
               {isLines && (
-                <TextButton onClick={() => onWhole(chosen.current!)}>This is one text</TextButton>
+                <TextButton onClick={() => onWhole(chosen.current!)}>One text</TextButton>
               )}
               {kind === "table" && !preview.count && SHEET.test(sent.name) && (
-                <TextButton onClick={() => onMeasured(chosen.current!)}>
-                  These are measurements over time
-                </TextButton>
+                <TextButton onClick={() => onMeasured(chosen.current!)}>Time series</TextButton>
               )}
             </p>
           </div>
@@ -376,12 +374,12 @@ function Inside({
                 preview.columns.some(isAddress)
                   ? "The files are not here"
                   : preview.columns.length
-                    ? "Which column should people label?"
+                    ? "Column to label"
                     : "Nothing found in it"
               }
             >
               {preview.columns.length && !preview.columns.some(isAddress)
-                ? "Choose below what each one becomes."
+                ? "Choose what each one becomes."
                 : preview.problem}
             </Notice>
           )}
@@ -394,7 +392,7 @@ function Inside({
                 setFirstRow(on ? "names" : "data");
               }}
             >
-              First row has names
+              Header row
             </Checkbox>
           )}
           {(isAbout || rowsAre) && (
@@ -405,7 +403,7 @@ function Inside({
                 setRowsAre(on ? "descriptions" : "items");
               }}
             >
-              Rows describe items here
+              Adds to items here
             </Checkbox>
           )}
           {preview.columns.length > 0 && <Columns preview={preview} onChange={setColumns} />}
@@ -439,9 +437,9 @@ function Inside({
                 {some !== null
                   ? importEpisodes(some)
                   : preview.more || !preview.count
-                    ? "Import all of it"
+                    ? "Import all"
                     : isAbout
-                      ? `Add this to ${itemsOf(preview.count)}`
+                      ? `Add to ${itemsOf(preview.count)}`
                       : `Import ${itemsOf(preview.count)}`}
               </Button>
             )}

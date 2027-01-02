@@ -206,9 +206,13 @@ function Wishes({
             )}
             {isBuiltIn(model) && (
               <p className="text-ink-2">
-                {project.modality === "series"
-                  ? "Marks every beat in an ECG"
-                  : "Good at everyday things, weak at small ones and crowds"}
+                {project.modality === "series" ? (
+                  "Every beat in an ECG"
+                ) : (
+                  <>
+                    Everyday things <Info>It is weak at small things and crowds.</Info>
+                  </>
+                )}
               </p>
             )}
             {model.takes_words && (

@@ -64,7 +64,7 @@ export function Chosen({
         <div className="mt-3 space-y-2">
           {onLabel && (
             <Button variant="primary" icon={Tags} className="w-full" onClick={onLabel}>
-              Give them one answer
+              Label all
             </Button>
           )}
           <div className="flex flex-wrap gap-2 [&>button]:flex-1">{children}</div>

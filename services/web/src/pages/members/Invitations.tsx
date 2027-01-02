@@ -67,7 +67,7 @@ export function Invitations({ waiting }: { waiting: Invitation[] }) {
       {waiting.length > 1 && (
         <div className="mb-2 flex justify-end">
           <Button size="sm" loading={isRenewing} onClick={() => void renewAll()}>
-            New links for all
+            Renew all
           </Button>
         </div>
       )}
@@ -86,9 +86,9 @@ export function Invitations({ waiting }: { waiting: Invitation[] }) {
                 {nameOf(i.role)}
                 {i.team && ` · ${i.team}`} · invited <Ago value={i.created_at} /> ·{" "}
                 {new Date(i.expires_at) < new Date() ? (
-                  <span className="font-[560] text-warn">the link has expired</span>
+                  <span className="font-[560] text-warn">expired</span>
                 ) : (
-                  <>link works until {date(i.expires_at)}</>
+                  <>until {date(i.expires_at)}</>
                 )}
               </p>
               {i.mail_problem && (

@@ -60,7 +60,7 @@ function ForReaders() {
     <>
       {labels && progress.todo > 0 && !whyNoGrid(project) && (
         <ButtonLink to={`${at}/grid`} icon={LayoutGrid}>
-          Many at a time
+          Many at once
         </ButtonLink>
       )}
       {canGrade && (
@@ -69,7 +69,7 @@ function ForReaders() {
           loading={grade.isPending}
           onClick={() => grade.mutate({ params: { path: { project_id: project.id } } })}
         >
-          Grade by these rubrics
+          Grade with these
         </Button>
       )}
       {canAdd && (

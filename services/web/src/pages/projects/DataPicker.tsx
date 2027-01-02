@@ -23,6 +23,7 @@ import {
   FilterBar,
   type FoundFile,
   Histogram,
+  Info,
   MODALITIES,
   type Modality,
   Popover,
@@ -287,7 +288,7 @@ export function AddTile({
         <button type="button" disabled={isTaking} className="group min-w-0 text-left">
           <DashedTile
             icon={isTaking ? <Spinner className="size-7" /> : <ImagePlus className="size-7" />}
-            name={isTaking ? "Looking at the files" : "Add files"}
+            name={isTaking ? "Reading files" : "Add files"}
             note={isTouch ? "Or take photos" : "Or drop them here"}
           />
         </button>
@@ -301,7 +302,7 @@ export function AddTile({
         }}
       />
       <ButtonLink to="/datasets?new=1" variant="ghost" size="sm" className="mt-2 w-full">
-        From a bucket or somewhere else
+        Other sources
       </ButtonLink>
     </Popover>
   );
@@ -426,10 +427,12 @@ export function SeriesSwitch({
       ref={intoSight}
       className="mt-8 scroll-mb-6 max-lg:scroll-mb-56"
     >
-      <legend className="font-[640] text-title">Which scan of each patient is labeled?</legend>
-      <p className="mt-1 text-ink-2 text-small">
-        The others are shown beside it, at the same place. Labels can be drawn in any of them.
-      </p>
+      <legend className="font-[640] text-title">
+        Scan to label{" "}
+        <Info>
+          The others of a patient stand beside it, and labels can be drawn in any of them.
+        </Info>
+      </legend>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {[...series, { name: null, n: 0 }].map(({ name, n }) => {
           const isOn = name ? [picked].flat().includes(name) : picked === undefined;
@@ -532,7 +535,7 @@ export function ChosenPart({
               </Button>
             )}
             <Button variant="primary" onClick={() => setChoosing(false)}>
-              {taken ? `Take ${items(taken, chosen.modality)}` : "Done"}
+              {taken ? `Use ${items(taken, chosen.modality)}` : "Done"}
             </Button>
           </>
         }
@@ -589,11 +592,7 @@ function Part({
       name: "Selected",
       value: others,
       onClear: () => become(withoutOthers(newest.current)),
-      edit: () => (
-        <p className="max-w-72 p-3 text-ink-2 text-small">
-          You chose this in the dataset. Change it there, or take it away here.
-        </p>
-      ),
+      edit: () => <p className="p-3 text-ink-2 text-small">Chosen in the dataset</p>,
     });
   if (facets?.tags.length)
     filters.push({
@@ -653,7 +652,7 @@ function Part({
             range={range ? [range[0] ?? low, range[1] ?? high] : null}
             onRange={set}
           />
-          <p className="mt-2 text-caption text-ink-3">Drag over the part that you want.</p>
+          <p className="mt-2 text-caption text-ink-3">Drag to choose</p>
         </div>
       ),
     });
@@ -695,7 +694,7 @@ function Part({
                 { value: "all", label: "All" },
                 { value: "sample", label: "Random sample" },
                 ...(ways.length
-                  ? [{ value: "evenly" as const, label: "The same number of each" }]
+                  ? [{ value: "evenly" as const, label: "Same number of each" }]
                   : []),
               ]}
             />

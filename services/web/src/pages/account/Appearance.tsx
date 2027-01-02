@@ -4,7 +4,7 @@ import { PictureChoices, PictureTile } from "../steps";
 const THEMES: [Theme, string][] = [
   ["light", "Light"],
   ["dark", "Dark"],
-  ["system", "As the system"],
+  ["system", "System"],
 ];
 
 /** Light, dark or as the system, chosen from small pictures of the app. */

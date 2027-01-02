@@ -47,7 +47,7 @@ test("an archive with labels goes on into the project that uses the dataset", as
   // Given a dataset that a project uses, that project opens to add the items, and knows the file.
   const zip = await exported();
   show([{ id: "p1", name: "Gate" }], zip);
-  fireEvent.click(await screen.findByText("Bring them into Gate"));
+  fireEvent.click(await screen.findByText("Add to Gate"));
   expect(screen.getByRole("status").textContent).toBe("/projects/p1?add=d1");
   expect(useArrivals.getState().arrivals.at(-1)).toMatchObject({ datasetId: "d1", labels: [zip] });
 });

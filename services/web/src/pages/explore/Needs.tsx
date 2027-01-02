@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { count, percent, plural, these } from "@/lib/format";
 import { useCanInProject, useProject } from "@/shell/project";
-import { Button, LoadError, Skeleton, Swatch, Thumb, Waiting } from "@/ui";
+import { Button, Info, LoadError, Skeleton, Swatch, Thumb, Waiting } from "@/ui";
 import { items } from "../projects/workflow";
 import { idsIn, useDecided } from "./decided";
 import { type Doubt, type Doubts, useSaving } from "./doubts";
@@ -13,9 +13,9 @@ import { PanelHead } from "./Panel";
 /** Why a group is here, when it is not that people gave different answers. */
 const WHY: Record<Doubt["kind"], string | null> = {
   differ: null,
-  unlike_neighbors: "What looks most like this has the other answer",
-  model: "Only a model disagrees, one that is usually right",
-  unusual: "Nothing else in the data looks like this",
+  unlike_neighbors: "Similar ones have the other answer",
+  model: "Only a good model disagrees",
+  unusual: "Nothing looks like this",
 };
 
 /** From how many times on it is worth saying. Two answers that nothing links are at 1. */
@@ -199,13 +199,15 @@ function Group({
           {doubt.kind === "differ" && doubt.sides.length === 2 && <Votes sides={doubt.sides} />}
           {doubt.kind === "differ" && (doubt.times ?? 0) >= MANY && (
             <p className="mt-2 text-pretty text-caption text-ink-2">
-              Confused {Math.round(doubt.times!)} times as often as by chance
+              {Math.round(doubt.times!)}× chance{" "}
+              <Info>
+                People mix these two up {Math.round(doubt.times!)} times as often as by chance.
+              </Info>
             </p>
           )}
           {reviews && decided > 0 && (
             <p className="mt-2 text-caption text-ink-2">
-              You have decided {count(Math.min(decided, doubt.open))} and not settled{" "}
-              {decided === 1 ? "it" : "them"} yet
+              {count(Math.min(decided, doubt.open))} decided, not settled
             </p>
           )}
           {reviews && (

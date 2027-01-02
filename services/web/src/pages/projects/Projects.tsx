@@ -106,7 +106,7 @@ const COLUMNS: Column<Project>[] = [
   },
   {
     id: "people",
-    header: "Worked on it lately",
+    header: "People",
     width: "9rem",
     phone: "hidden",
     cell: (p) => <Faces people={p.people} total={p.people_count} />,
@@ -209,7 +209,7 @@ export default function Projects() {
                 New project
               </ButtonLink>
             )}
-            <Button onClick={() => set({ archived: "1" })}>Show what is archived</Button>
+            <Button onClick={() => set({ archived: "1" })}>Show archived</Button>
           </>
         }
       >
@@ -282,7 +282,7 @@ export default function Projects() {
                 },
                 {
                   id: "archived",
-                  name: "In use or archived",
+                  name: "Archived",
                   value: archived ? "Archived" : null,
                   onClear: () => set({ archived: null }),
                   choices: {
@@ -365,10 +365,9 @@ function Samples({ samples }: { samples: Project[] }) {
   };
   return (
     <p className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-2 text-small">
-      {plural(samples.length, "project here is a sample", "projects here are samples")} to try
-      things with.
+      {plural(samples.length, "sample")} to try
       <Button size="sm" loading={remove.isPending} onClick={() => void ask()}>
-        {samples.length === 1 ? "Delete it" : `Delete all ${count(samples.length)}`}
+        {samples.length === 1 ? "Delete" : "Delete all"}
       </Button>
     </p>
   );

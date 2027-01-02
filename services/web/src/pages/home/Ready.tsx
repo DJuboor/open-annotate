@@ -77,9 +77,9 @@ export function WorkButtons({
           replace={replace}
           size={small ? "sm" : undefined}
           icon={small ? undefined : LayoutGrid}
-          aria-label={`Many at a time, ${w.project_name}`}
+          aria-label={`Many at once, ${w.project_name}`}
         >
-          Many at a time
+          Many at once
         </ButtonLink>
       )}
     </>

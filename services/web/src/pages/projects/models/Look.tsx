@@ -82,7 +82,7 @@ export function Look({ origin, found }: { origin: string; found: FirstPass | und
       repeat: true,
       run: () => go(-1),
     },
-    { keys: "escape", label: "Back to the model", group: "Answers", run: close },
+    { keys: "escape", label: "Back", group: "Answers", run: close },
   ]);
 
   return (
@@ -233,7 +233,7 @@ function One({
           className="mt-6 -ml-3 self-start"
           to={`/tasks/${task.id}?${new URLSearchParams({ compare: origin })}`}
         >
-          Open in the editor
+          Open
         </ButtonLink>
       </div>
     </div>

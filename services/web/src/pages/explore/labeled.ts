@@ -24,10 +24,8 @@ export function effectInWords(effect: Effect, modality: Modality): string {
 }
 
 /** What the button does. Where all have labels already, it says that they are corrected. */
-export const toLabelInWords = ({ first, corrected }: Effect, name: string, modality: Modality) =>
-  first
-    ? `Label ${items(first + corrected, modality)} as ${name}`
-    : `Correct ${items(corrected, modality)} to ${name}`;
+export const toLabelInWords = ({ first, corrected }: Effect, modality: Modality) =>
+  first ? `Label ${items(first + corrected, modality)}` : `Correct ${items(corrected, modality)}`;
 
 /** What happened to an area. Answers that people still confirm are filled in, not labels yet. */
 export function labeledInWords(

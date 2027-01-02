@@ -137,7 +137,7 @@ export function Browser({
       ? [
           {
             keys: "x",
-            label: "Select or leave out",
+            label: "Select",
             group: "Items",
             when: () => active !== null,
             run: () => {
@@ -205,7 +205,7 @@ export function Browser({
           <IconButton
             size="sm"
             icon={Download}
-            label="Save the list as CSV"
+            label="Download CSV"
             onClick={() => void saveList(dataset, { filter: view.filter }, items.total)}
           />
         )}
@@ -373,7 +373,7 @@ function News({ dataset, shown }: { dataset: Dataset; shown: number | null }) {
       )}
       {failed > 0 && (
         <TextButton className="text-bad" onClick={() => set({ ...NO_FILTER, state: "failed" })}>
-          {itemsOf(failed)} could not be opened
+          {count(failed)} not readable
         </TextButton>
       )}
       {fresh > 0 && (

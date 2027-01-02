@@ -120,7 +120,7 @@ export function OneAnswer({
           {!effect
             ? "Choose an answer"
             : changes
-              ? toLabelInWords(effect, name, project.modality)
+              ? toLabelInWords(effect, project.modality)
               : "Nothing to change"}
         </Button>
         {answers.length > 0 && otherwise?.(answers, name)}

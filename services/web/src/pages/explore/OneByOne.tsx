@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { partOf } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useCanInProject, useProject } from "@/shell/project";
-import { Button, ButtonLink, ItemName, Kbd, SoundPlayer, Swatch, Thumb } from "@/ui";
+import { Button, ButtonLink, Info, ItemName, Kbd, SoundPlayer, Swatch, Thumb } from "@/ui";
 import { Preview } from "../datasets/preview/Preview";
 import type { DoubtTask } from "./doubts";
 import { KEY } from "./Piles";
@@ -37,7 +37,7 @@ export function OneByOne({
   const manages = useCanInProject("project.manage");
   const go = useNavigate();
   const canSay = !isUnusual || manages;
-  const say = isUnusual ? "Leave out" : "Right as it is";
+  const say = isUnusual ? "Leave out" : "Right";
   const open = isUnusual && labels ? "Label" : "Open";
   const toggle = (task: DoubtTask) => (chosen.has(task.task_id) ? onTakeBack(task) : onRight(task));
   const [at, setAt] = useState<number>();
@@ -85,10 +85,13 @@ export function OneByOne({
         : `/tasks/${task_id}`;
   return (
     <section>
-      <p className="mb-5 max-w-2xl text-pretty text-body text-ink-2">
-        {isUnusual
-          ? "Nothing else in the data looks like these. Label them, or leave them out."
-          : "Each with the labels that stay when it is right as it is"}
+      <p className="mb-5 text-body text-ink-2">
+        {isUnusual ? "Like nothing else" : "With their labels now"}{" "}
+        <Info>
+          {isUnusual
+            ? "Label them, or leave them out."
+            : "They stay where you say that one is right."}
+        </Info>
       </p>
       <ul ref={list} className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {tasks.map((task, i) => {

@@ -57,7 +57,6 @@ export function ColorButton({
         </button>
       }
     >
-      <p className="mb-2 text-caption text-ink-3">Easy to tell from the others</p>
       <div className="grid grid-cols-8 gap-1.5">
         {suggested.map((c) => (
           <button
@@ -217,7 +216,7 @@ export function OptionList({
                 <IconButton
                   icon={CircleDot}
                   size="xs"
-                  label={o.alone ? "Excludes the others" : "Let it exclude the others"}
+                  label={o.alone ? "Excludes the others" : "Exclude the others"}
                   pressed={o.alone || undefined}
                   onClick={() => edit(i, { alone: !o.alone })}
                   className={cn(
@@ -272,7 +271,7 @@ export function OptionList({
       </TextButton>
       {several && alone.length > 0 && (
         <p className="mt-1 ml-5 text-ink-3 text-small">
-          With {listed(alone.map((o) => `“${o.name}”`))}, nothing else can be chosen.
+          {listed(alone.map((o) => `“${o.name}”`))} excludes the others
         </p>
       )}
       {problem && (
@@ -317,9 +316,9 @@ export function ShownWhen({
         }}
         options={[
           { value: "always", label: "Always" },
-          ...possible.map((o) => ({ value: o.id, label: `Only after “${titleOf(o)}”` })),
+          ...possible.map((o) => ({ value: o.id, label: `After “${titleOf(o)}”` })),
           ...(value && !possible.some((o) => o.id === value.field)
-            ? [{ value: value.field, label: "Only after a question that is gone" }]
+            ? [{ value: value.field, label: "After a removed question" }]
             : []),
         ]}
       />

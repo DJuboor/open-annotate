@@ -129,7 +129,7 @@ export function Joints({ item, at }: { item: ObjectClass; at: string }) {
               icon={FlipHorizontal2}
               onClick={() => put(mirrored({ points, edges }).skeleton)}
             >
-              Add the other side
+              Mirror
             </Button>
           )}
           <Menu
@@ -243,8 +243,8 @@ export function Joints({ item, at }: { item: ObjectClass; at: string }) {
               )}
             </svg>
             <p className="mt-1.5 text-caption text-ink-3">
-              Drop a point on another to connect them{" "}
-              <Info>The same again takes their line away.</Info>
+              Drag to connect{" "}
+              <Info>Drop a point on another. The same again takes their line away.</Info>
             </p>
           </div>
           <div className="min-w-0">
@@ -300,7 +300,7 @@ export function Joints({ item, at }: { item: ObjectClass; at: string }) {
               data-add-point
               size="xs"
               aria-label="Add a point"
-              placeholder="Add a point, or paste names"
+              placeholder="Add, or paste names"
               className="mt-1.5"
               onAdd={(name) => add([name])}
               onLines={(text) =>
@@ -337,7 +337,7 @@ export function Joints({ item, at }: { item: ObjectClass; at: string }) {
             )}
             {edges.length > 0 && (
               <TextButton className="mt-2 text-small" onClick={() => put({ points, edges: [] })}>
-                Take all lines away
+                Remove lines
               </TextButton>
             )}
           </div>

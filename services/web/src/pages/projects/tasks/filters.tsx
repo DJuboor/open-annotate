@@ -166,13 +166,8 @@ export function useTaskFilters() {
       })),
       "person, labeler, annotator, assignee, finished by",
     ),
-    pick("open", "In progress", [{ value: "1", text: "Somebody has it open" }]),
-    pick(
-      "unassigned",
-      "Not started",
-      [{ value: "1", text: "Nobody has worked on it" }],
-      "assigned",
-    ),
+    pick("open", "In progress", [{ value: "1", text: "Open now" }]),
+    pick("unassigned", "Not started", [{ value: "1", text: "Untouched" }], "assigned"),
     pick(
       "batch",
       "Batch",
@@ -182,16 +177,16 @@ export function useTaskFilters() {
     ...(project.has_suggestions || one("suggested")
       ? [pick("suggested", "Suggested", labels)]
       : []),
-    pick("misfits", "Old labels", [{ value: "1", text: "Has some that no longer fit" }]),
-    pick("before", "Finished before", [{ value: "1", text: "The label schema changed" }]),
+    pick("misfits", "Old labels", [{ value: "1", text: "No longer fit" }]),
+    pick("before", "Finished before", [{ value: "1", text: "Schema changed" }]),
     ...questions.flatMap(pickAnswer),
     pick(
       "returns",
       "Sent back",
       [
-        { value: "1", text: "At least once" },
-        { value: "2", text: "At least twice" },
-        { value: "3", text: "At least three times" },
+        { value: "1", text: "Once or more" },
+        { value: "2", text: "Twice or more" },
+        { value: "3", text: "3 times or more" },
       ],
       "returned, rejected",
     ),
@@ -212,7 +207,7 @@ export function useTaskFilters() {
             value={Math.round((agreement ?? 1) * 100)}
             onChange={(v) => set({ agreement: v === 100 ? null : String(v / 100) })}
           />
-          <p className="mt-2 text-caption text-ink-3">Of tasks that several people labeled</p>
+          <p className="mt-2 text-caption text-ink-3">With several people</p>
         </div>
       ),
     },
@@ -225,9 +220,9 @@ export function useTaskFilters() {
       done,
       (done) => set({ done }),
     ),
-    pick("finished", "Finished by a model", [
-      { value: "model", text: "Yes, without a person" },
-      { value: "people", text: "No, by people" },
+    pick("finished", "Finished by", [
+      { value: "model", text: "By a model" },
+      { value: "people", text: "By people" },
     ]),
   ];
   if (manages)

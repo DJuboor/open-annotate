@@ -425,9 +425,7 @@ function OneMatrix({
                 .slice(0, 6)
                 .map((u) => u.name)
                 .join(", ")}${never.length > 6 ? ` and ${never.length - 6} more` : ""}. `}
-          <TextButton onClick={() => setAll(!all)}>
-            {all ? "Show mixed up only" : "Show all"}
-          </TextButton>
+          <TextButton onClick={() => setAll(!all)}>{all ? "Mixed up only" : "Show all"}</TextButton>
         </p>
       )}
     </>

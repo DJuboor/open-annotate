@@ -21,8 +21,8 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
       { id: "task.annotate", name: "Label tasks" },
       {
         id: "task.review",
-        name: "Review what others labeled",
-        hint: "Accept it, correct it or send it back.",
+        name: "Review",
+        hint: "Accept, correct or send back what others labeled.",
       },
     ],
   },
@@ -31,7 +31,7 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
     rights: [
       {
         id: "project.read",
-        name: "Look at all tasks of a project",
+        name: "See all tasks",
         hint: "Without it, people see only the tasks they work on.",
       },
       {
@@ -39,21 +39,25 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
         name: "Open every project",
         hint: "Without it, only projects they were added to.",
       },
-      { id: "project.create", name: "Start new projects" },
+      { id: "project.create", name: "Create projects" },
       {
         id: "project.manage",
         name: "Run projects",
         hint: "Their people, tasks, models and settings.",
       },
-      { id: "analytics.read", name: "See quality and how much everybody did" },
+      {
+        id: "analytics.read",
+        name: "See quality",
+        hint: "And how much everybody did.",
+      },
     ],
   },
   {
     group: "Data",
     rights: [
-      { id: "data.read", name: "Look at datasets and their files" },
-      { id: "data.write", name: "Add, change and delete data" },
-      { id: "ontology.write", name: "Create and change label schemas" },
+      { id: "data.read", name: "See data", hint: "Datasets and their files." },
+      { id: "data.write", name: "Change data", hint: "Add, change and delete it." },
+      { id: "ontology.write", name: "Change label schemas" },
       { id: "labels.export", name: "Export labels", hint: "Take the results out of OpenAnnotate." },
     ],
   },
@@ -62,28 +66,33 @@ export const RIGHTS: { group: string; rights: Right[] }[] = [
     rights: [
       {
         id: "members.manage",
-        name: "Invite and remove people, and give them roles",
-        hint: "Never a role that allows more than their own.",
+        name: "Manage members",
+        hint: "Invite and remove people, and give them roles. Never a role that allows more than their own.",
       },
-      { id: "keys.manage", name: "Create API keys for programs" },
-      { id: "integrations.manage", name: "Connect storage, models and webhooks" },
+      { id: "keys.manage", name: "Create API keys" },
+      {
+        id: "integrations.manage",
+        name: "Manage connections",
+        hint: "Storage, models and webhooks.",
+      },
       { id: "audit.read", name: "Read the audit log" },
       {
         id: "org.manage",
-        name: "Set up single sign-on, rename or delete the organization",
+        name: "Manage the organization",
+        hint: "Set up single sign-on, rename or delete it.",
       },
     ],
   },
 ];
 
 const BUILT_IN: Record<string, string> = {
-  owner: "Everything, also single sign-on and deleting the organization",
-  admin: "Everything except single sign-on and deleting the organization",
-  manager: "Runs every project, with its data, people and exports",
-  reviewer: "Labels, and checks what others labeled, in their projects",
-  annotator: "Labels in the projects they are added to",
-  viewer: "Sees every project, dataset and number, and changes nothing",
-  guest: "Sees the projects they are added to, such as a customer, and changes nothing",
+  owner: "Everything",
+  admin: "Everything but single sign-on and deletion",
+  manager: "Runs every project",
+  reviewer: "Labels and reviews",
+  annotator: "Labels",
+  viewer: "Sees everything, changes nothing",
+  guest: "Sees their projects, changes nothing",
 };
 
 /** "3 members and 1 API key", or nothing when nobody has the role. */
@@ -170,7 +179,7 @@ export function RoleSelect({
           .map((r) => ({
             value: r.key,
             label: r.name,
-            description: canGive(r.key) ? aboutRole(r) : "Allows more than your own role",
+            description: canGive(r.key) ? aboutRole(r) : "More than your own role",
             disabled: !canGive(r.key),
           })),
       ]}

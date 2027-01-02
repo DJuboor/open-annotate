@@ -195,9 +195,7 @@ export function Invite({
               />
             )}
             {!opensAll && !projects.length && (
-              <p className="text-pretty text-ink-3 text-small">
-                Without one, they find no work here
-              </p>
+              <p className="text-pretty text-ink-3 text-small">Without one, there is no work</p>
             )}
           </div>
         )}
@@ -265,7 +263,7 @@ export function Links({ invited, onClose }: { invited: Invitation[]; onClose: ()
             <CopyButton
               size="md"
               text={invited.map((i) => `${i.email}\t${i.link}`).join("\n")}
-              label="Copy all with addresses"
+              label="Copy all"
               onCopied={() => copy(invited)}
             />
           )}

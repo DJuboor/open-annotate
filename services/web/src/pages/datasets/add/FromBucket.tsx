@@ -10,6 +10,7 @@ import {
   ButtonLink,
   Empty,
   Field,
+  Info,
   Input,
   LoadError,
   Notice,
@@ -228,8 +229,10 @@ function Browse({ dataset, storageId }: { dataset: Dataset; storageId: string })
           )}
           {!!(found.kinds.volume || found.kinds.series) && (
             <p className="mb-4 max-w-[70ch] text-ink-2">
-              DICOM and EDF files in the bucket keep the data of patients. It is not shown here, and
-              left out of exports.
+              Names of patients stay in the files{" "}
+              <Info>
+                DICOM and EDF files hold them. They are not shown here, and left out of exports.
+              </Info>
             </p>
           )}
           <Problems errors={found.errors} failed={found.failed} notes={found.notes} />

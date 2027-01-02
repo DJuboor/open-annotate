@@ -157,9 +157,9 @@ export default function Models() {
 /** What the models do that came with the installation, by what they look at first. */
 const BUILT_IN: Record<string, { note: string; about: string }> = {
   image: {
-    note: "365 everyday things, in pictures and videos",
+    note: "365 everyday things",
     about:
-      "Such as people, vehicles, animals and furniture. Weak at small things, crowds and dancers.",
+      "In pictures and videos, such as people, vehicles, animals and furniture. Weak at small things, crowds and dancers.",
   },
   series: {
     note: "Heartbeats in ECGs",
@@ -200,16 +200,16 @@ const Does = ({ note, about }: { note?: string; about?: string }) => (
 const KNOWN: Record<string, { title: string; note: string; about?: string }> = {
   edgetam: {
     title: "EdgeTAM",
-    note: "Outlines what people click on",
+    note: "Outlines on click",
   },
   "grounding-dino": {
     title: "Grounding DINO tiny",
-    note: "Finds the rest of a kind in a picture",
+    note: "Finds the rest",
     about: "Needs a graphics card that the browser can use, and downloads 151 MB the first time.",
   },
   uetrack: {
     title: "UETrack",
-    note: "Follows an object through a video",
+    note: "Follows objects",
   },
 };
 

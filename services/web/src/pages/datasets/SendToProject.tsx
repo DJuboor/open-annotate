@@ -144,7 +144,7 @@ export function SendToProject({
       onSubmit={() => isReady && void send()}
       footer={
         <Button type="submit" variant="primary" loading={isSending} disabled={!isReady}>
-          {target === NEW ? "Set up the project" : `Add ${itemsOf(added)}`}
+          {target === NEW ? "Continue" : `Add ${itemsOf(added)}`}
         </Button>
       }
     >
@@ -204,7 +204,7 @@ export function SendToProject({
               checked={sample !== null}
               onChange={(on) => setSample(on ? String(Math.min(100, most)) : null)}
             >
-              Only some, at random
+              Random sample
             </Checkbox>
             {sample !== null && (
               <Field label="How many" note={`Up to ${count(most)}`}>

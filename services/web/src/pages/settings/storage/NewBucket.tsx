@@ -16,12 +16,7 @@ import {
 } from "./form";
 
 const STEPS = ["Store", "Place", "Access", "Test"];
-const ABOUT: Record<Store, string> = {
-  s3: "Buckets in your AWS account",
-  compatible: "MinIO, Cloudflare R2, Ceph and others with the same API",
-  gcs: "Buckets in your Google Cloud project",
-  azure: "Containers in an Azure storage account",
-};
+const ABOUT: Partial<Record<Store, string>> = { compatible: "MinIO, Cloudflare R2, Ceph" };
 const PAGE = {
   title: "Connect a bucket",
   back: { to: "/settings/storage", label: "Storage" },

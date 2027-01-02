@@ -159,12 +159,12 @@ export function Detail({
                   </ButtonLink>
                 ) : (
                   <ButtonLink size="sm" icon={Eye} to={`/tasks/${task.id}`}>
-                    Look at the labels
+                    Open
                   </ButtonLink>
                 )}
                 {workspace.can_change && (
                   <ButtonLink size="sm" icon={PencilLine} to={changeAt(task.id)}>
-                    Change it again
+                    Change
                   </ButtonLink>
                 )}
                 {onSimilar && (
@@ -348,15 +348,15 @@ function StopMeasuring({ task }: { task: TaskRow }) {
         loading={clear.isPending}
         onClick={async () => {
           const yes = await confirm({
-            title: "Stop using it as a gold task?",
+            title: "Make it a normal task?",
             body: `What people did as a check is deleted. ${whenNotGold(task)}`,
-            action: "Stop measuring",
+            action: "Make normal",
             danger: true,
           });
           if (yes) clear.mutate({ params: { path: { task_id: task.id } } });
         }}
       >
-        Make it a normal task
+        Make normal
       </Button>
     </div>
   );

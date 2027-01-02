@@ -241,7 +241,7 @@ function useVersion(): string | undefined {
 const THEMES: { value: Theme; label: string; icon: LucideIcon }[] = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "Same as the system", icon: Monitor },
+  { value: "system", label: "System", icon: Monitor },
 ];
 
 function AccountMenu() {

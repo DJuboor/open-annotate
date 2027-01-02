@@ -11,6 +11,7 @@ import {
   Combobox,
   Field,
   IconButton,
+  Info,
   Input,
   Menu,
   Segmented,
@@ -124,7 +125,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
             className="min-h-9 py-1.5 font-medium"
           />
           <Menu
-            trigger={<IconButton icon={Ellipsis} size="md" label="More for this question" />}
+            trigger={<IconButton icon={Ellipsis} size="md" label="More" />}
             items={[
               {
                 label: "Duplicate",
@@ -260,12 +261,12 @@ function One({ item: q, index }: { item: Question; index: number }) {
           {scope === "message" && <StopsAfter question={q} onChange={edit} />}
           {scope === "criterion" && (
             <div className="mt-2 space-y-3">
-              <p className="text-ink-2 text-small">From the field “rubric” of each conversation</p>
+              <p className="text-ink-2 text-small">From the field “rubric”</p>
               <Checkbox
                 checked={q.show_points ?? false}
                 onChange={(show_points) => edit({ show_points })}
               >
-                <span className="text-small">Show points and score</span>
+                <span className="text-small">Show points</span>
               </Checkbox>
             </div>
           )}
@@ -335,7 +336,8 @@ function One({ item: q, index }: { item: Question; index: number }) {
           </div>
           {q.group && q.weight != null && !scored(q) && (
             <p className="mt-2 text-ink-2 text-small">
-              Not in the score: points need yes or no, a rating, or a number with limits
+              Not in the score{" "}
+              <Info>Points need yes or no, a rating, or a number with limits.</Info>
             </p>
           )}
         </Fold>
@@ -357,7 +359,7 @@ function StopsAfter({
   if (!answers.length) return null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 text-small">
-      <p className="basis-full text-ink-2">Stop at the first that is</p>
+      <p className="basis-full text-ink-2">Stop after the first</p>
       {answers.map(({ value, name }) => (
         <ChoiceButton
           key={String(value)}

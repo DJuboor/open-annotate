@@ -35,9 +35,9 @@ it("makes the links of everybody new at once, and keeps what each was invited to
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "New links for all" }));
+  fireEvent.click(screen.getByRole("button", { name: "Renew all" }));
   fireEvent.click(await screen.findByRole("button", { name: "Make new links" }));
-  await screen.findByRole("button", { name: "Copy all with addresses" });
+  await screen.findByRole("button", { name: "Copy all" });
   expect(screen.getAllByRole("button", { name: "Copy link" })).toHaveLength(3);
   expect(sent).toEqual([
     {

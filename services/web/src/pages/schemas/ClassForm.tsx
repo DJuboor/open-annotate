@@ -109,14 +109,14 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
             data-name
             aria-label="Name of the class"
             aria-invalid={!!problem || undefined}
-            placeholder="Name of the class"
+            placeholder="Class name"
             value={item.name}
             onChange={(e) => edit({ name: e.target.value }, `name:classes:${item.id}`)}
             onBlur={() => settle("classes", item.id)}
             className="font-medium"
           />
           <Menu
-            trigger={<IconButton icon={Ellipsis} size="md" label="More for this class" />}
+            trigger={<IconButton icon={Ellipsis} size="md" label="More" />}
             items={[
               { label: "Duplicate", icon: Copy, onSelect: copy },
               {
@@ -158,7 +158,7 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
         <Textarea
           rows={3}
           aria-label="Description"
-          placeholder="What counts, and what does not"
+          placeholder="What counts, what does not"
           value={item.description ?? ""}
           onChange={(e) => edit({ description: e.target.value || null }, `description:${item.id}`)}
           className="px-2.5 py-1.5 text-small"

@@ -68,7 +68,7 @@ export function Start() {
       <section className="grid min-h-[22rem] place-items-center rounded-lg border-2 border-line-2 border-dashed px-5 py-8 text-center sm:py-12 sm:min-h-[25rem]">
         {isTaking ? (
           <p className="flex items-center gap-3 font-[600] text-heading" role="status">
-            <Spinner className="size-6 text-accent" /> Looking at the files
+            <Spinner className="size-6 text-accent" /> Reading files
           </p>
         ) : (
           <div className="flex w-full flex-col items-center">

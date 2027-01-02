@@ -157,7 +157,7 @@ export function Actions({
         <TagButton
           icon={Tags}
           label="Remove tag"
-          heading={`Take a tag off ${size}`}
+          heading={`Remove from ${size}`}
           tags={facets.tags}
           onPick={removeTag}
         />
@@ -169,7 +169,7 @@ export function Actions({
           { label: "Set metadata", onSelect: () => setSetting(true) },
           { label: "Prepare again", onSelect: reprocess },
           {
-            label: "Save the list as CSV",
+            label: "Download CSV",
             icon: Download,
             onSelect: () => void saveList(dataset, selection, choice.size),
           },
@@ -248,8 +248,8 @@ export function TagButton({
       {heading && <p className="num px-3 pt-2.5 font-medium text-small">{heading}</p>}
       <OptionList
         className="max-h-72"
-        placeholder={canCreate ? "Find or type a tag" : "Find a tag"}
-        empty={canCreate ? "Type the name of a new tag" : undefined}
+        placeholder={canCreate ? "Find or add" : "Find"}
+        empty={canCreate ? "Type a name" : undefined}
         options={tags.map(([tag, n]) => ({ value: tag, text: tag, note: count(n) }))}
         onPick={pick}
         onCreate={canCreate ? pick : undefined}
@@ -305,13 +305,12 @@ function SetMetadata({
       open
       onOpenChange={onClose}
       title={`Set metadata of ${size}`}
-      description="Other fields stay as they are."
       onSubmit={() => field && value.trim() && save(typedValue(value, values))}
       footer={
         <>
           {known.includes(field) && (
             <Button className="mr-auto" onClick={() => save(null)}>
-              Take the field away
+              Remove field
             </Button>
           )}
           <Button type="submit" variant="primary" disabled={!field || !value.trim()}>
@@ -327,7 +326,7 @@ function SetMetadata({
             onChange={setField}
             onCreate={setField}
             placeholder="Choose or type"
-            empty="Type the name of a new field"
+            empty="Type a name"
             options={names.map((n) => ({ value: n, text: n }))}
           />
         </Field>

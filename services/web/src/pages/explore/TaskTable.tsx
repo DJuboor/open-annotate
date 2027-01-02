@@ -94,7 +94,7 @@ export function TaskTable({
                     Add data
                   </Button>
                 ) : (
-                  <ButtonLink to={`/projects/${project.id}`}>Back to the overview</ButtonLink>
+                  <ButtonLink to={`/projects/${project.id}`}>Overview</ButtonLink>
                 )
               }
             >

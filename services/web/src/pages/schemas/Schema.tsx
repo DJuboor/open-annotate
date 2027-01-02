@@ -201,7 +201,7 @@ function Design({
     [
       {
         keys: "escape",
-        label: "Back to the schema",
+        label: "Back",
         group: "Label schema",
         run: () => setLarge(false),
       },

@@ -60,10 +60,10 @@ function GoOn({
           onChoose(next ? { ...next.user, tasks: all(next.projects) } : null);
         }}
         options={[
-          { value: "", text: "Go back to the queue" },
+          { value: "", text: "Back to the queue" },
           ...work.people.map((p) => ({
             value: p.user.id,
-            text: `Go to ${p.user.name}`,
+            text: p.user.name,
             label: <Person user={p.user} />,
             note: all(p.projects) < total ? `${all(p.projects)} of them` : undefined,
           })),

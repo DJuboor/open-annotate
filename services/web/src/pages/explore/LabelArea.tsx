@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { count, percent } from "@/lib/format";
 import { countBits, fromBase64, toBase64 } from "@/map/bits";
 import { useProject } from "@/shell/project";
-import { Button, Checkbox, Skeleton, Swatch, Thumb, toastError } from "@/ui";
+import { Button, Checkbox, Info, Skeleton, Swatch, Thumb, toastError } from "@/ui";
 import { items as inItems } from "../projects/workflow";
 import { useKnown } from "./data";
 import { effectInWords, toLabelInWords } from "./labeled";
@@ -228,7 +228,7 @@ function Border({
               void refine(found!.bits);
             }}
           >
-            {misses.size ? "Move the border" : "All of these fit"}
+            {misses.size ? "Move the border" : "All fit"}
           </Button>
         )}
         <div className="mt-4 border-t pt-3.5">
@@ -246,11 +246,11 @@ function Border({
           <p className="num mt-0.5 text-pretty text-caption text-ink-2">
             {estimate
               ? `${percent(estimate.low)} to ${percent(estimate.high)} right, from ${count(estimate.right)} of ${count(estimate.checked)} at random`
-              : "A few more for an estimate"}
+              : "Check a few more"}
           </p>
           {hasMarks && (
             <p className="mt-2 text-pretty text-caption text-ink-2">
-              Filled in for people to check, who still mark the objects
+              People check it <Info>They still mark the objects.</Info>
             </p>
           )}
           {!hasMarks && (
@@ -282,8 +282,8 @@ function Border({
             {!effect || !changes
               ? "Nothing to change"
               : finishes
-                ? toLabelInWords(effect, name, project.modality)
-                : `Fill in ${name} for ${inItems(changes, project.modality)}`}
+                ? toLabelInWords(effect, project.modality)
+                : `Suggest for ${inItems(changes, project.modality)}`}
           </Button>
         </div>
       </div>

@@ -102,7 +102,7 @@ export default function Gold() {
                   <SearchInput
                     value={query}
                     onChange={(q) => set({ q })}
-                    placeholder="Find a gold task"
+                    placeholder="Search"
                     className="min-w-0 max-sm:flex-1"
                   />
                 )}

@@ -216,8 +216,7 @@ export function Settle({
         {error && tasks && <LoadError error={error} retry={refetch} />}
         {tasks && doubt.open > AT_ONCE && (
           <p className="mt-6 text-ink-3 text-small">
-            These are the first {count(AT_ONCE)} of {count(doubt.open)}. The others follow after
-            them.
+            First {count(AT_ONCE)} of {count(doubt.open)}
           </p>
         )}
         {isPhone && button && (

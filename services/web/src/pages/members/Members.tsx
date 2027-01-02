@@ -203,7 +203,7 @@ function Waiting({ waiting, onShow }: { waiting: Invitation[]; onShow: () => voi
     <div className="mb-6 flex items-center gap-3 rounded-md bg-sunken py-2 pr-2 pl-4">
       <p className="min-w-0 flex-1 text-body text-ink-2">
         <span className="font-[580] text-ink">{plural(waiting.length, "person", "people")}</span>{" "}
-        invited and not here yet
+        invited
         {expired > 0 && (
           <span className="text-warn">
             ,{" "}
@@ -448,15 +448,14 @@ function People({
       {!loading && manages && (
         <p className="mt-5 text-ink-3 text-small">
           <Link to="/settings/roles" className="text-accent-ink hover:underline">
-            What each role allows
+            Roles
           </Link>
           {keys && (
             <>
-              . Programs have{" "}
+              {" · "}
               <Link to="/settings/api-keys" className="text-accent-ink hover:underline">
                 API keys
-              </Link>{" "}
-              with roles of their own.
+              </Link>
             </>
           )}
         </p>
@@ -559,9 +558,9 @@ function SetTeam({ teams, onPick }: { teams: Team[]; onPick: (team: string | nul
     >
       <OptionList
         className="max-h-80"
-        placeholder={teams.length ? "Find or name a team" : "Name a team"}
+        placeholder={teams.length ? "Find or add" : "Team name"}
         options={teams.length ? teamOptions(teams) : []}
-        empty="Type the name of a team"
+        empty="Type a name"
         onPick={pick}
         onCreate={pick}
         prefersNew
@@ -590,7 +589,7 @@ function ToProject({
       className="w-80 p-0"
       trigger={
         <Button size="sm" icon={FolderPlus}>
-          Add to a project
+          Add to project
         </Button>
       }
     >

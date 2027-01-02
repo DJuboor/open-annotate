@@ -119,7 +119,7 @@ export function FromAddresses({ dataset }: WayProps) {
       </Intro>
       <div className="space-y-4">
         <Field
-          label="Addresses, one per line"
+          label="Addresses"
           error={
             wrong.length
               ? `${plural(wrong.length, "line is", "lines are")} not an address of a file, the first is line ${count(wrong[0]!.row)}: ${wrong[0]!.key.slice(0, 80)}`
@@ -147,7 +147,7 @@ export function FromAddresses({ dataset }: WayProps) {
             value={kind}
             onChange={setKind}
             options={[
-              { value: "auto", label: "By the ending of each" },
+              { value: "auto", label: "By file ending" },
               ...Object.entries(MODALITIES)
                 .filter(([id]) => id !== "chat")
                 .map(([value, { name }]) => ({ value, label: name })),

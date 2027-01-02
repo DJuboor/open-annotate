@@ -92,7 +92,7 @@ function About({ dataset }: { dataset: Dataset }) {
         <Textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Where this data is from, and what it may be used for"
+          placeholder="Source, terms of use"
         />
       </Field>
       <SaveBar
@@ -180,7 +180,7 @@ function Patients({ dataset }: { dataset: Dataset }) {
         loading={start.isPending || (!!job && isRunning(job))}
         onClick={() => start.mutate({ params: { path: { dataset_id: dataset.id } } })}
       >
-        Find them again
+        Find again
       </Button>
     </Setting>
   );

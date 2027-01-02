@@ -1,7 +1,7 @@
 /** Rows of a public dataset on the Hugging Face Hub. */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { count } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { Button, Field, Input, LoadError, Notice, Select } from "@/ui";
 import { kindsIn } from "../words";
 import { Intro, type WayProps } from "./AddData";
@@ -137,7 +137,7 @@ export function FromHub({ dataset }: WayProps) {
                   <p className="num font-[620] text-heading">
                     {preview.count
                       ? `The first rows are ${kindsIn(preview.kinds)}`
-                      : "Which column should people label?"}
+                      : "Column to label"}
                   </p>
                   {preview.repeated > 0 && (
                     <p className="text-body text-ink-2">{repeatsOf(preview.repeated)}.</p>
@@ -164,9 +164,7 @@ export function FromHub({ dataset }: WayProps) {
                     })
                   }
                 >
-                  {robots !== null
-                    ? importEpisodes(most)
-                    : `Import ${most === 1 ? "1 row" : `up to ${count(most)} rows`}`}
+                  {robots !== null ? importEpisodes(most) : `Import ${plural(most, "row")}`}
                 </Button>
               )}
             </>

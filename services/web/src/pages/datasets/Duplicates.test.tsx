@@ -108,12 +108,12 @@ it("counts what somebody chose in groups that are not loaded", async () => {
 it("takes a group out of the list when all of it stays", async () => {
   show();
   fireEvent.click(await screen.findByRole("radio", { name: "Look alike" }));
-  const pair = (await screen.findByText("2 that look alike")).closest("li")!;
+  const pair = (await screen.findByText("2 look alike")).closest("li")!;
   fireEvent.click(within(pair).getByRole("button", { name: "Keep all" }));
-  expect(screen.queryByText("2 that look alike")).toBeNull();
+  expect(screen.queryByText("2 look alike")).toBeNull();
   await screen.findByText("2 items could go");
   await act(async () => press("Undo"));
-  await screen.findByText("2 that look alike");
+  await screen.findByText("2 look alike");
   await waitFor(() => screen.getByText("3 items could go"));
 });
 
@@ -122,7 +122,7 @@ it("lets what was kept before stay, and a click adds to it", async () => {
   alike[0]!.stay = ["a", "b"];
   show();
   fireEvent.click(await screen.findByRole("radio", { name: "Look alike" }));
-  const three = within((await screen.findByText("3 that look alike")).closest("li")!);
+  const three = within((await screen.findByText("3 look alike")).closest("li")!);
   three.getByRole("button", { name: "Delete 1" });
   fireEvent.click(three.getByRole("button", { name: "Keep c.jpg" }));
   expect(three.queryByRole("button", { name: /^Delete/ })).toBeNull();

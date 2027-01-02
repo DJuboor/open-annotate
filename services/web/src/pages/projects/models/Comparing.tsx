@@ -48,7 +48,7 @@ export function Comparing({
         {waiting > 0
           ? `${some(waiting)} ${waiting === 1 ? "waits" : "wait"} for people`
           : found.open > 0
-            ? "People answer without seeing its answers"
+            ? "People answer without its answers"
             : "Everything is compared"}
         {found.in_review > 0 && `, ${count(found.in_review)} in review`}
       </p>

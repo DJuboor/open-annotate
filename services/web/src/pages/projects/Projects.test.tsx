@@ -60,7 +60,7 @@ it("tells who runs projects how many are archived, and offers to show them", asy
   show(<Projects />);
   await screen.findByRole("heading", { name: "No project is in use" });
   expect(screen.queryByText("2 projects are archived.")).not.toBeNull();
-  expect(screen.queryByRole("button", { name: "Show what is archived" })).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Show archived" })).not.toBeNull();
 });
 
 it.each([
@@ -100,10 +100,10 @@ it("deletes all samples after one question, and no other project", async () => {
       <ConfirmHost />
     </>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Delete all 2" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Delete all" }));
   await screen.findByRole("dialog", { name: "Delete 2 sample projects?" });
   fireEvent.click(screen.getByRole("button", { name: "Delete 2 samples" }));
   await waitFor(() => expect(deleted).toEqual(["a: P a", "b: P b"]));
-  await waitFor(() => expect(screen.queryByText(/samples to try/)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(/2 samples/)).toBeNull());
   expect(screen.queryByText("P mine")).not.toBeNull();
 });

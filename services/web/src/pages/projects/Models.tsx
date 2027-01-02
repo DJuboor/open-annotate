@@ -328,9 +328,7 @@ function NothingConnected() {
     <>
       <div className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="max-w-xl">
-          <h2 className="text-balance font-[660] text-display leading-[1.08]">
-            Let a model do the easy part
-          </h2>
+          <h2 className="text-balance font-[660] text-display leading-[1.08]">Let a model start</h2>
           <p className="mt-4 text-pretty text-heading text-ink-2">
             {hasObjects(project)
               ? "It labels first, and people correct it."
@@ -455,7 +453,7 @@ function GoOn({ rest }: { rest: NonNullable<ProjectModels["rest"]> }) {
       loading={run.isPending}
       onClick={() => run.mutate({ params: { path: { project_id: project.id } }, body: rest })}
     >
-      {rest.limit ? `Go on with the other ${count(rest.limit)}` : "Go on"}
+      {rest.limit ? `Run on ${count(rest.limit)} more` : "Run on the rest"}
     </Button>
   );
 }
@@ -600,7 +598,7 @@ const finishing = (found: FirstPass): Step[] => [
   },
   {
     name: "The model finishes",
-    note: found.finished ? `${count(found.finished)} so far` : "Only what it is sure of",
+    note: found.finished ? `${count(found.finished)} so far` : "What it is sure of",
   },
 ];
 
@@ -615,7 +613,7 @@ const helping = (found: FirstPass, isShown: boolean): Step[] => [
   { name: "The model suggests", note: `${count(found.suggested)} labeled` },
   isShown
     ? { name: "People correct it", note: "From its labels" }
-    : { name: "People label", note: "Without seeing its labels" },
+    : { name: "People label", note: "Without its labels" },
   {
     name: "You compare",
     note: found.compared ? `${count(found.compared)} compared` : "Nothing yet",

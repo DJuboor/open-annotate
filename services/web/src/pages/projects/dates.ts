@@ -38,8 +38,7 @@ export function toDueDate({ due_at, all_due_at, done_on }: Expected, now = Date.
   }
   if (!all_due_at || !done_on) return "";
   const late = willBeLate({ due_at, all_due_at, done_on }, now);
-  const when = late ? `${aboutDays(late)} after` : "in time for";
-  return `, ${when} the due date, ${date(all_due_at)}`;
+  return late ? `, ${aboutDays(late)} late` : `, due ${date(all_due_at)}`;
 }
 
 /** "about 7 weeks", as exact as a guess can be. */

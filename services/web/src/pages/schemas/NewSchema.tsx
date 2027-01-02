@@ -107,19 +107,19 @@ function useWays(): { ways: Way[]; creating: boolean } {
     },
     {
       icon: ClipboardPaste,
-      title: "Paste or open a file",
+      title: "Paste or open",
       note: "Names, COCO, YOLO, Label Studio, YAML, JSON",
       to: "?from=paste",
     },
     {
       icon: Copy,
-      title: "Copy one of yours",
+      title: "Copy",
       to: "?from=own",
     },
     canImport && {
       icon: Import,
       title: "From another tool",
-      note: "With its data and labels",
+      note: "With data and labels",
       to: "/projects/import",
     },
   ];

@@ -162,7 +162,7 @@ export function Trial({
   useShortcuts([
     {
       keys: "alt+t",
-      label: "Try it with the keyboard",
+      label: "Try it",
       group: "Label schema",
       inFields: true,
       run: () => box.current?.focus(),

@@ -85,7 +85,7 @@ export function Formats({
                   ))}
                 </div>
                 {isHere && chosen.fit === "some" && (
-                  <p className="mt-2.5 text-ink-2 text-small">Holds only a part of these labels</p>
+                  <p className="mt-2.5 text-ink-2 text-small">Keeps only a part</p>
                 )}
               </div>
             </div>
@@ -94,8 +94,8 @@ export function Formats({
       </div>
       {ranked.empty.length > 0 && (
         <p className="pt-3 text-ink-3 text-small">
-          {plural(ranked.empty.length, "format does", "formats do")} not fit these labels{" "}
-          <Info>{ranked.empty.map((f) => f.name).join(", ")}</Info>
+          {plural(ranked.empty.length, "other format")}{" "}
+          <Info>These labels do not fit {listed(ranked.empty.map((f) => f.name))}.</Info>
         </p>
       )}
     </fieldset>
@@ -322,10 +322,10 @@ export function Contents({
               options={[
                 { value: "done", label: "Finished" },
                 { value: DAYS, label: "Certain days" },
-                { value: "review", label: "Finished and in review" },
+                { value: "review", label: "Also in review" },
                 {
                   value: "all",
-                  label: isEverybodys(wanted, format) ? "All tasks" : "All but skipped ones",
+                  label: isEverybodys(wanted, format) ? "All tasks" : "All but skipped",
                 },
                 ...earlier.map((e) => ({
                   value: e.created_at,
@@ -455,7 +455,7 @@ export function Contents({
               onChange={(edges) => onChange({ edges })}
               hint="Also page numbers, and whatever else repeats on every page."
             >
-              Include headers and footers
+              Headers and footers
             </Checkbox>
           </div>
         )}
@@ -518,7 +518,7 @@ export function Contents({
           </div>
         )}
         {split !== "none" && isWrong && (
-          <p className="mt-3 text-bad text-small">The shares have to add up to 100</p>
+          <p className="mt-3 text-bad text-small">Shares have to add up to 100</p>
         )}
         {split !== "none" && !isWrong && isOff && (
           <p className="mt-3 text-ink-3 text-small">

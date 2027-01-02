@@ -120,7 +120,7 @@ function Searched({
         icon={ChevronLeft}
         className="-ml-3 mb-3"
       >
-        Back to the recording
+        Recording
       </ButtonLink>
       {job && isRunning(job) ? (
         <div className="max-w-2xl rounded-md bg-surface p-5 shadow-card">

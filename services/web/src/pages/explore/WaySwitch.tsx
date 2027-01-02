@@ -17,7 +17,7 @@ export function Ways({
 }) {
   const next = ways[(ways.indexOf(way!) + 1) % ways.length];
   useShortcuts(
-    [{ keys: "w", label: "Compare in another way", group: "Items", run: () => choose(next!) }],
+    [{ keys: "w", label: "Compare by something else", group: "Items", run: () => choose(next!) }],
     ways.length > 1,
   );
   if (ways.length < 2) return null;

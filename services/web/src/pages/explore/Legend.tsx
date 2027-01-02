@@ -31,7 +31,7 @@ export function Legend({
   if (!map.search) return <Values key={layer?.by} map={map} isWhole={isWhole} />;
   return (
     <>
-      <p className="flex h-11 items-center px-3.5 text-ink-3 text-small">How well it fits</p>
+      <p className="flex h-11 items-center px-3.5 text-ink-3 text-small">Match</p>
       <Scale from="Least" to="Best" power={2.6} dark={isDark} />
     </>
   );

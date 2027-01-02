@@ -143,7 +143,7 @@ export const disputed = (d: Schemas["Disputed"]): Need => ({
   title: d.title,
   note: `${d.project_name} · ${items(d.open, d.modality)}${
     d.groups > 1 ? ` in ${plural(d.groups, "group")}` : ""
-  } ${d.open === 1 ? "needs" : "need"} a decision`,
+  } to decide`,
   to: tasksAt(d.project_id, { doubt: d.doubt_id, view: "map", settle: "1" }),
   action: "Settle",
 });
@@ -233,7 +233,7 @@ const later = (projects: Project[]): Need[] =>
       id: `later ${p.id}`,
       icon: Clock,
       looks: p.covers,
-      title: `Will be ${aboutDays(days)} late at this pace`,
+      title: `On course to be ${aboutDays(days)} late`,
       note: `${p.name} · ${dueText(p.due_at!)}`,
       to: `/projects/${p.id}`,
       action: "Open",
@@ -253,7 +253,7 @@ function reviews(projects: Project[], work: Work[]): Need[] {
       id: "reviews",
       icon: Eye,
       looks: mine?.up_next.length ? mine.up_next : most.covers,
-      title: `${plural(total, "task")} ${total === 1 ? "waits" : "wait"} for a reviewer`,
+      title: `${plural(total, "task")} to review`,
       note: others.length
         ? `In ${count(waiting.length)} projects, most in ${most.name} (${count(most.progress.review)})`
         : most.name,

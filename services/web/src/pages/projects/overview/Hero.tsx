@@ -9,7 +9,7 @@ import { useProjectMaps } from "@/pages/explore/data";
 import { useDoubts } from "@/pages/explore/doubts";
 import { MapPicture } from "@/pages/explore/MapPicture";
 import { type Project, useCanInProject, useProject } from "@/shell/project";
-import { ButtonLink, Cover, STATE_NAMES, StateBar, StateGlyph, type TaskState } from "@/ui";
+import { ButtonLink, Cover, Info, STATE_NAMES, StateBar, StateGlyph, type TaskState } from "@/ui";
 import { toDueDate } from "../dates";
 import { tasksAt } from "../parts";
 import { items, paceInWords } from "../workflow";
@@ -98,7 +98,8 @@ export function Hero({
         </ul>
         {forecast && (forecast.per_day > 0 || !forecast.remaining) && total > 0 && (
           <p className="mt-3 text-pretty text-ink-2 text-small max-sm:mt-1">
-            {outlook(forecast, project)}
+            {outlook(forecast, project)}{" "}
+            <Info>{forecast.remaining > 0 && `${paceInWords(forecast.per_day)}.`}</Info>
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-2 max-sm:mt-4 lg:-mr-10">
@@ -124,8 +125,8 @@ export function Hero({
 }
 
 /** When it will be done, said as carefully as such a guess deserves. */
-function outlook({ remaining, per_day, done_on }: Schemas["Forecast"], project: Project): string {
+function outlook({ remaining, done_on }: Schemas["Forecast"], project: Project): string {
   if (!remaining) return "Everything is done";
-  const end = done_on ? `done around ${date(`${done_on}T12:00:00`)}` : "more than ten years to go";
-  return `${paceInWords(per_day)}, ${end}${toDueDate({ ...project, done_on })}`;
+  const end = done_on ? `Done around ${date(`${done_on}T12:00:00`)}` : "More than ten years to go";
+  return `${end}${toDueDate({ ...project, done_on })}`;
 }

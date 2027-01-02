@@ -165,11 +165,7 @@ export function History({ formats }: { formats: Format[] }) {
             </a>
           )}
           {!isRunning(e.job) && (
-            <IconButton
-              icon={RefreshCw}
-              label="Repeat with today's labels"
-              onClick={() => repeat(e)}
-            />
+            <IconButton icon={RefreshCw} label="Repeat" onClick={() => repeat(e)} />
           )}
         </span>
       ),
@@ -196,7 +192,7 @@ export function History({ formats }: { formats: Format[] }) {
             {!isRunning(open.job) && (
               <>
                 <Button icon={RefreshCw} onClick={() => repeat(open)}>
-                  Repeat with today's labels
+                  Repeat
                 </Button>
                 <Button variant="ghost" icon={Trash2} onClick={() => void ask(open)}>
                   Delete

@@ -206,8 +206,12 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
         </TextButton>
       </>
     ),
-    !!kinds.volume &&
-      "Every series becomes one item. Names of patients, numbers, dates and hospitals are taken out first.",
+    !!kinds.volume && (
+      <>
+        One item for each series{" "}
+        <Info>Names of patients, numbers, dates and hospitals are taken out first.</Info>
+      </>
+    ),
     hasEdf && <PatientNote dataset={dataset} />,
     by.changed.length > 0 &&
       `${plural(by.changed.length, "file replaces", "files replace")} an item of the same name. Labels stay.`,
@@ -221,7 +225,7 @@ function Checked({ dataset, files: dropped, onWay }: WayProps & { files: FoundFi
               moveIn(dropped);
             }}
           >
-            New project with them
+            New project
           </TextButton>
         )}
       </>

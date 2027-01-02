@@ -133,7 +133,7 @@ export default function SchemaList() {
                 ),
             },
             r.latest_version > 0 && {
-              label: "New project with it",
+              label: "New project",
               icon: FolderPlus,
               onSelect: () => go(`/projects/new?schema=${r.id}`),
             },
@@ -160,7 +160,7 @@ export default function SchemaList() {
     <Empty
       icon={SearchX}
       title={query ? `Nothing found for “${query}”` : "No label schema for this data"}
-      action={<Button onClick={() => set({ q: null, kind: null })}>Show all label schemas</Button>}
+      action={<Button onClick={() => set({ q: null, kind: null })}>Show all</Button>}
     />
   );
   return (

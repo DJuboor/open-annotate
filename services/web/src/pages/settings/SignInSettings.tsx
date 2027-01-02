@@ -221,7 +221,7 @@ function RequireTwoStep({ policy }: { policy: Schemas["SignInPolicy"] }) {
       <Setting
         title="Require two-step sign-in"
         about="A password then opens this organization only with a code from the phone. Identity providers ask for a second step themselves."
-        note={needsOwn ? "Turn it on for yourself first" : undefined}
+        note={needsOwn ? "First for yourself" : undefined}
       >
         {needsOwn ? (
           <ButtonLink to="/account">Your account</ButtonLink>
@@ -236,9 +236,7 @@ function RequireTwoStep({ policy }: { policy: Schemas["SignInPolicy"] }) {
       </Setting>
       {n > 0 && (
         <p className="num flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-4 text-ink-2 text-small">
-          {isOn
-            ? `Waiting for ${plural(n, "member")} to set it up`
-            : `${plural(n, "member does", "members do")} not have it yet`}
+          {isOn ? `${plural(n, "member")} to set it up` : `${plural(n, "member")} without it`}
           {without.length > 0 && (
             <Link to="/members" className="rounded-full">
               <Faces people={without} />

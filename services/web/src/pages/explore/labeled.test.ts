@@ -16,12 +16,12 @@ test("what is corrected is told apart from first answers, before and after", () 
   expect(effectInWords(both, "image")).toBe(
     "5 get their first answer, 25 are corrected, 1 has this answer already. 1 image stays as it is, because somebody works on it now or it was skipped.",
   );
-  expect(toLabelInWords(both, "River", "image")).toBe("Label 30 images as River");
+  expect(toLabelInWords(both, "image")).toBe("Label 30 images");
   expect(labeledInWords({ ...both, left: 0 }, "River", "image", { finished: true })).toBe(
     "Labeled 5 images as River, and corrected 25",
   );
   const wrong = { ...effect, corrected: 30 };
-  expect(toLabelInWords(wrong, "River", "image")).toBe("Correct 30 images to River");
+  expect(toLabelInWords(wrong, "image")).toBe("Correct 30 images");
   expect(labeledInWords(wrong, "River", "image", { finished: true })).toBe(
     "Corrected 30 images to River",
   );

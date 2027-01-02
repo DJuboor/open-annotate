@@ -49,13 +49,13 @@ const show = (search = "") =>
 it("says whether people see the labels of a model", async () => {
   project.workflow.blind_percent = 100;
   const { unmount } = show();
-  await screen.findByText("Without seeing its labels");
+  await screen.findByText("Without its labels");
   expect(screen.queryByText(/From its labels|to correct/)).toBeNull();
   unmount();
   project.workflow.blind_percent = 5;
   show();
   await screen.findByText("From its labels");
-  expect(screen.queryByText("Without seeing its labels")).toBeNull();
+  expect(screen.queryByText("Without its labels")).toBeNull();
 });
 
 /** Given boxes to draw, no picture is right or wrong as a whole: the way goes to the numbers. */

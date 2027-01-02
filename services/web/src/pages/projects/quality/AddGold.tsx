@@ -125,7 +125,7 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
               autoFocus
               value={words}
               onChange={setWords}
-              placeholder="Find a finished task"
+              placeholder="Search finished tasks"
               className="min-w-0 flex-1"
             />
             {rows.length > 0 && (
@@ -193,7 +193,7 @@ export function AddGold({ open, onClose }: { open: boolean; onClose: () => void 
             loading={busy}
             onClick={() => void use()}
           >
-            {chosen.size ? `Use ${plural(chosen.size, "task")} as gold` : "Use as gold"}
+            {chosen.size ? `Add ${count(chosen.size)}` : "Add"}
           </Button>
         </div>
       </div>

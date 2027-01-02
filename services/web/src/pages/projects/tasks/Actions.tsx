@@ -145,11 +145,11 @@ export function Actions({
         }
         items={[
           closed > 0 && {
-            label: `Open ${count(closed)} again…`,
+            label: `Reopen ${count(closed)}…`,
             onSelect: () => setAsking("reopen"),
           },
           n.done > 0 && {
-            label: `Send ${count(n.done)} to review…`,
+            label: `Review ${count(n.done)} again…`,
             onSelect: () => setAsking("review"),
           },
           n.review > 0 && {
@@ -157,7 +157,7 @@ export function Actions({
             onSelect: () => setAsking("return"),
           },
           n.review > 0 && {
-            label: `Accept ${count(n.review)} without review…`,
+            label: `Accept ${count(n.review)}…`,
             onSelect: () =>
               ask(
                 { action: "accept" },
@@ -181,24 +181,24 @@ export function Actions({
             })),
           },
           large > 0 && {
-            label: all > 1 ? `Cut ${count(large)} into pieces…` : "Cut into pieces…",
+            label: all > 1 ? `Cut up ${count(large)}…` : "Cut up…",
             onSelect: () => setAsking("cut"),
           },
           n.done > 0 && {
-            label: `Measure people with ${count(n.done)}…`,
+            label: `Make ${count(n.done)} gold…`,
             onSelect: () =>
               ask(
                 { action: "make_gold" },
                 {
-                  title: `Measure people with ${plural(n.done, "finished task")}?`,
+                  title: `Make ${plural(n.done, "task")} gold?`,
                   body: "They become gold tasks with the final labels as the known answer, and leave the numbers and exports of the project.",
-                  action: "Use as known answers",
+                  action: "Make gold",
                 },
               ),
           },
           "line",
           {
-            label: `Remove ${count(all)} from the project…`,
+            label: `Remove ${count(all)}…`,
             danger: true,
             onSelect: () =>
               ask(
@@ -416,7 +416,7 @@ function Give({
       className="w-80 p-0"
       trigger={
         <Button size="sm" icon={UserPen}>
-          Give to somebody else
+          Reassign
         </Button>
       }
     >
@@ -629,7 +629,7 @@ function Return({
               value={to}
               onChange={setTo}
               options={[
-                { value: EVERYBODY, label: "Everybody who labeled them" },
+                { value: EVERYBODY, label: "Everybody" },
                 ...labelers.map((l) => ({
                   value: l.user.id,
                   label: `${l.user.name}, ${plural(l.tasks, "task")}`,

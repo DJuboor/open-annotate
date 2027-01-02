@@ -14,19 +14,19 @@ import {
 import { idFor, type Question, readCriterion, readField } from "./edits";
 
 export const TYPES: Record<Question["type"], { name: string; note: string; icon: LucideIcon }> = {
-  boolean: { name: "Yes or no", note: "One click, and the easiest to agree on", icon: ToggleLeft },
-  select: { name: "One of", note: "One choice from a list", icon: SquareCheck },
-  multiselect: { name: "Several of", note: "Any number of choices", icon: ListChecks },
-  rating: { name: "Rating", note: "A step on a scale, such as 1 to 5", icon: SlidersHorizontal },
-  number: { name: "Number", note: "A count or a measurement", icon: Hash },
-  text: { name: "Text", note: "Written in their own words", icon: TextCursorInput },
-  preference: { name: "Compare", note: "Which of two responses is better", icon: Scale },
+  boolean: { name: "Yes or no", note: "One click", icon: ToggleLeft },
+  select: { name: "One of", note: "One choice", icon: SquareCheck },
+  multiselect: { name: "Several of", note: "Several choices", icon: ListChecks },
+  rating: { name: "Rating", note: "Such as 1 to 5", icon: SlidersHorizontal },
+  number: { name: "Number", note: "Count or measurement", icon: Hash },
+  text: { name: "Text", note: "Own words", icon: TextCursorInput },
+  preference: { name: "Compare", note: "The better response", icon: Scale },
   rubric: {
     name: "Rubric",
-    note: "Criteria with points, by which others grade the responses",
+    note: "Criteria with points",
     icon: ClipboardList,
   },
-  ranking: { name: "Rank", note: "Responses from best to worst", icon: ListOrdered },
+  ranking: { name: "Rank", note: "Best to worst", icon: ListOrdered },
 };
 
 const linesOf = (text: string) => text.split(/\r?\n/).filter((l) => l.trim());

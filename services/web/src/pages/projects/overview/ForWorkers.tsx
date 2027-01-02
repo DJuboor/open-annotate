@@ -50,15 +50,15 @@ export function ForWorkers() {
   const finished = (last.data?.items.length ?? 0) > 0 && (
     <Link to={`${at}/finished`} className="underline underline-offset-3 hover:text-ink">
       {here?.submitted_today
-        ? `You finished ${plural(here.submitted_today, "task")} today`
-        : "What you finished"}
+        ? `${plural(here.submitted_today, "task")} finished today`
+        : "Finished"}
     </Link>
   );
   const canGrid = canLabel && here?.many_at_a_time;
   return (
     <Page title={project.name} description={project.description} width="text">
       {project.archived_at ? (
-        <p className="text-body">This project is archived</p>
+        <p className="text-body">Archived</p>
       ) : failed ? (
         <LoadError
           error={failed.error}
@@ -121,7 +121,7 @@ export function ForWorkers() {
               )}
               {canGrid && (
                 <ButtonLink to={`${at}/grid`} icon={LayoutGrid} size="lg" className="grow">
-                  Many at a time
+                  Many at once
                 </ButtonLink>
               )}
             </div>
@@ -129,7 +129,7 @@ export function ForWorkers() {
         </section>
       ) : (
         <div className="text-body">
-          <p className="font-[620] text-heading">Nothing for you right now</p>
+          <p className="font-[620] text-heading">Nothing to do</p>
           {finished && <p className="mt-1 text-ink-2">{finished}</p>}
         </div>
       )}

@@ -581,7 +581,7 @@ function Row({
 /** A field that looks like text until the caret is in it. */
 const PLAIN = "not-focus:border-transparent not-focus:bg-transparent not-focus:hover:bg-hover";
 
-const NOTHING = "It tells the responses not apart";
+const NOTHING = "It does not tell the responses apart";
 
 /** Which of the responses at hand do what a criterion says, by their letters. */
 function MetBy({ criterion, nothing }: { criterion: Written; nothing: string | null }) {

@@ -25,14 +25,14 @@ export function LabelsToo({ dataset, file }: { dataset: Dataset; file: FoundFile
   };
   return (
     <p className="mt-3 text-pretty text-body">
-      The file has labels too.{" "}
+      It has labels too.{" "}
       {projects.length
         ? projects.slice(0, 3).map((p) => (
             <TextButton key={p.id} onClick={() => add(p.id)} className="mr-3">
-              Bring them into {p.name}
+              Add to {p.name}
             </TextButton>
           ))
-        : moveIn && <TextButton onClick={() => moveIn([file])}>New project with them</TextButton>}
+        : moveIn && <TextButton onClick={() => moveIn([file])}>New project</TextButton>}
     </p>
   );
 }

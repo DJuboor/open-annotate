@@ -131,7 +131,7 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
       <AddLine
         data-add-attribute
         aria-label="Add an attribute"
-        placeholder="Add an attribute, or “Color: red, green, blue”"
+        placeholder="Color: red, green, blue"
         onAdd={add}
       />
       {isSaid && (
@@ -282,9 +282,7 @@ function AttributeRow({
               />
             </Field>
           </div>
-          {holdsWords && (
-            <p className="text-ink-2 text-small">Filled in with the words in the box</p>
-          )}
+          {holdsWords && <p className="text-ink-2 text-small">Read from the box</p>}
           {(a.type === "select" || a.type === "multiselect") && (
             <OptionList
               label={`Answer of ${a.name}`}
@@ -303,19 +301,19 @@ function AttributeRow({
               checked={a.required ?? false}
               onChange={(required) => onChange({ ...a, required })}
             >
-              <span className="text-small">Has to be filled in</span>
+              <span className="text-small">Required</span>
             </Checkbox>
             {(video || a.per_frame) && (
               <Checkbox
                 checked={a.per_frame ?? false}
                 onChange={(per_frame) => onChange({ ...a, per_frame })}
               >
-                <span className="text-small">Can change during a video</span>
+                <span className="text-small">Changes over time</span>
               </Checkbox>
             )}
           </div>
           {(a.type === "boolean" || (a.type === "select" && options.length > 0)) && (
-            <Field label="Filled in at first" error={problems.first}>
+            <Field label="Default" error={problems.first}>
               <Select
                 size="sm"
                 value={a.default == null ? "none" : String(a.default)}

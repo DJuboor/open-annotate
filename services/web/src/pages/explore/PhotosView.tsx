@@ -238,7 +238,7 @@ function Direction({
       ? ["Most ordinary", "Oddest"]
       : ["Lowest", "Highest"];
   const [now, other] = lowestFirst ? words : words.toReversed();
-  useShortcuts([{ keys: "o", label: "Turn the order round", group: "Items", run: onTurn }]);
+  useShortcuts([{ keys: "o", label: "Reverse order", group: "Items", run: onTurn }]);
   return (
     <Tooltip content={`Show the ${other!.toLowerCase()} first`} keys="o">
       <Button

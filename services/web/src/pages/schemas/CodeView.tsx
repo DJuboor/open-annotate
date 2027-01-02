@@ -10,6 +10,7 @@ import {
   chooseFiles,
   FileDrop,
   type FoundFile,
+  Info,
   messageOf,
   Notice,
   Segmented,
@@ -142,15 +143,15 @@ export function CodeView() {
           <div className="mt-3 flex min-h-10 flex-wrap items-center gap-2">
             {changed ? (
               <>
-                <p className="min-w-56 flex-1 text-small">Not the draft yet</p>
+                <p className="min-w-56 flex-1 text-small">Not in the draft yet</p>
                 <Button onClick={() => setText(code)}>Discard</Button>
                 <Button variant="primary" loading={busy} onClick={use}>
-                  Use as the draft
+                  Use as draft
                 </Button>
               </>
             ) : (
-              <p className="text-pretty text-ink-3 text-small">
-                Keep the ids of what people labeled: labels refer to them.
+              <p className="text-ink-3 text-small">
+                Keep the ids <Info>Labels refer to what they mark by its id.</Info>
               </p>
             )}
           </div>

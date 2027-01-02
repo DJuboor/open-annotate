@@ -216,9 +216,7 @@ export function UploadPanel({ upload: u, onDone }: { upload: Progress; onDone: (
               </Button>
             )}
             {files > 0 && canCreate && (
-              <ButtonLink to={`/projects/new?dataset=${u.datasetId}`}>
-                New project with them
-              </ButtonLink>
+              <ButtonLink to={`/projects/new?dataset=${u.datasetId}`}>New project</ButtonLink>
             )}
             {u.failed.length > 0 && (
               <Button icon={RotateCw} onClick={() => retryFailed(u.id)}>

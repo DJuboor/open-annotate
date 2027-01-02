@@ -76,11 +76,11 @@ export function About() {
   };
   return (
     <>
-      <FormPart title={empty ? "Nothing here yet" : "Label schema"}>
-        <p className="text-ink-3 text-small">
-          {empty ? "Add a class or a question" : "Choose something in the structure"}
-        </p>
-      </FormPart>
+      {empty && (
+        <FormPart title="Nothing here yet">
+          <p className="text-ink-3 text-small">Add a class or a question</p>
+        </FormPart>
+      )}
       {problems > 0 && (
         <FormPart title="To correct" note={problems}>
           <Problems />

@@ -23,7 +23,7 @@ export function FindInput({ className, autoFocus }: { className?: string; autoFo
       value={text}
       onChange={setText}
       size="md"
-      placeholder="Describe it, or type its name"
+      placeholder="Describe or name it"
       className={className}
       autoFocus={autoFocus}
     />
@@ -35,7 +35,7 @@ export function OnlyWith({ words, className }: { words: string; className?: stri
   const { set } = useAddress();
   return (
     <TextButton className={className} onClick={() => set({ q: words, find: null })}>
-      Only those that contain it
+      Exact words
     </TextButton>
   );
 }

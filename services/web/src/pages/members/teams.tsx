@@ -50,7 +50,7 @@ export function TeamField({
       value={value ?? ""}
       options={teamOptions(known ? teams : [...teams, { name: value, people: 0 }])}
       placeholder="No team"
-      searchPlaceholder="Find or name a team"
+      searchPlaceholder="Find or add"
       onChange={(team) => onChange(team || null)}
       onCreate={onChange}
     />

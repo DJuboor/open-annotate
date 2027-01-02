@@ -84,7 +84,7 @@ it("tells whoever labels what was answered, what they finished, and both ways to
   expect(await linkTo("It is joy")).toBe("/tasks/t?stage=annotate&comments");
   expect(await linkTo("You finished 5 tasks today")).toBe("/finished");
   expect(await linkTo("Emotions")).toBe("/projects/p");
-  expect(await linkTo("Many at a time, Emotions")).toBe("/projects/p/grid");
+  expect(await linkTo("Many at once, Emotions")).toBe("/projects/p/grid");
   expect(screen.queryByText(/priority 10/)).not.toBeNull();
 });
 

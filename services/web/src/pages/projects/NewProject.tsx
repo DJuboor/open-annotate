@@ -20,6 +20,7 @@ import {
   Field,
   FileDrop,
   type FoundFile,
+  Info,
   Input,
   LoadError,
   Notice,
@@ -421,7 +422,7 @@ function Form() {
             to={`/projects/new?talk=talk-compare&dataset=${chosen.datasetId}`}
             className="text-accent-ink underline-offset-3 hover:underline"
           >
-            Talk with models instead
+            Talk with models
           </Link>
         </p>
       )}
@@ -562,14 +563,15 @@ function Beginning({
     <div className="flex min-h-80 flex-col items-center justify-center gap-5 rounded-lg border-2 border-line-2 border-dashed p-6 text-center">
       {isTaking ? (
         <p className="flex items-center gap-2.5 text-reading">
-          <Spinner className="text-accent" /> Looking at the files
+          <Spinner className="text-accent" /> Reading files
         </p>
       ) : (
         <>
           <p className="max-w-[34ch] text-reading text-ink-2">
-            {isTouch
-              ? "Images, videos, recordings, texts, documents, tables or point clouds"
-              : "Drop images, videos, recordings, texts, documents, tables or point clouds here"}
+            {isTouch ? "Add files" : "Drop files here"}{" "}
+            <Info>
+              Images, videos, recordings, texts, documents, tables, scans and point clouds.
+            </Info>
           </p>
           <FileButtons
             onFiles={take}

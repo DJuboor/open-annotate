@@ -15,6 +15,7 @@ import {
   Field,
   FileDrop,
   type FoundFile,
+  Info,
   Input,
   LoadError,
   Notice,
@@ -111,7 +112,7 @@ export default function Datasets() {
             <div className="flex flex-wrap gap-2">
               {moveIn && (
                 <Button size="xs" onClick={() => moveIn(labeled.files)}>
-                  Make a project with them
+                  New project
                 </Button>
               )}
               <Button
@@ -125,7 +126,7 @@ export default function Datasets() {
                   );
                 }}
               >
-                Go on without the labels
+                Skip labels
               </Button>
             </div>
           }
@@ -136,7 +137,7 @@ export default function Datasets() {
       <FileDrop page disabled={!canWrite} hint="Drop to make a dataset" onFiles={receive}>
         {isTaking ? (
           <p className="flex items-center gap-3 font-[600] text-heading" role="status">
-            <Spinner className="size-6 text-accent" /> Looking at the files
+            <Spinner className="size-6 text-accent" /> Reading files
           </p>
         ) : error ? (
           <LoadError error={error} retry={refetch} />
@@ -163,8 +164,8 @@ export default function Datasets() {
           >
             {canWrite ? (
               <>
-                For files in a bucket or on the web,{" "}
-                <TextButton onClick={create}>make an empty dataset</TextButton>.
+                Or <TextButton onClick={create}>start empty</TextButton>{" "}
+                <Info>For files in a bucket or on the web.</Info>
               </>
             ) : (
               "They appear here when somebody adds one."
@@ -285,7 +286,7 @@ function NewDataset({ onClose }: { onClose: () => void }) {
               value={bucket}
               onChange={setBucket}
               options={[
-                { value: "none", label: "Files that are uploaded here" },
+                { value: "none", label: "Uploads" },
                 ...buckets.map((b) => ({ value: b.id, label: `${b.name} (${b.bucket})` })),
               ]}
             />

@@ -23,7 +23,7 @@ interface Command {
 
 export function CommandPalette() {
   const open = usePalette((s) => s.open);
-  useShortcuts([{ keys: "mod+k", label: "Search and go to", inFields: true, run: openPalette }]);
+  useShortcuts([{ keys: "mod+k", label: "Search", inFields: true, run: openPalette }]);
   return (
     <RadixDialog.Root open={open} onOpenChange={(open) => usePalette.setState({ open })}>
       <RadixDialog.Portal>
@@ -32,7 +32,7 @@ export function CommandPalette() {
           aria-describedby={undefined}
           className="-translate-x-1/2 fixed top-[14vh] left-1/2 z-50 flex max-h-[60vh] w-[min(38rem,calc(100vw-1.5rem))] animate-pop flex-col overflow-hidden rounded-lg bg-raised shadow-dialog outline-none max-sm:top-[max(env(safe-area-inset-top),0.75rem)] max-sm:max-h-[48dvh]"
         >
-          <RadixDialog.Title className="sr-only">Search and go to</RadixDialog.Title>
+          <RadixDialog.Title className="sr-only">Search</RadixDialog.Title>
           <Commands />
         </RadixDialog.Content>
       </RadixDialog.Portal>
@@ -93,15 +93,15 @@ function Commands() {
       })),
     ),
     { text: "Your account", run: () => go("/account") },
-    { text: "Use light theme", run: () => setTheme("light") },
-    { text: "Use dark theme", run: () => setTheme("dark") },
-    { text: "Use the theme of the system", run: () => setTheme("system") },
+    { text: "Light theme", run: () => setTheme("light") },
+    { text: "Dark theme", run: () => setTheme("dark") },
+    { text: "System theme", run: () => setTheme("system") },
     { text: "Keyboard shortcuts", run: showShortcuts },
   ];
   const active = commands.filter((c): c is Command => !!c);
   return (
     <OptionList
-      placeholder="Search projects, datasets and pages"
+      placeholder="Search"
       options={active.map((c, i) => ({ value: String(i), text: c.text, note: c.note }))}
       onPick={(i) => {
         close();

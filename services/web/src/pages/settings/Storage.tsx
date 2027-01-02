@@ -2,7 +2,7 @@ import { Cloud, Plus } from "lucide-react";
 import { api } from "@/api/client";
 import { plural } from "@/lib/format";
 import { useCan, useOrg } from "@/shell/me";
-import { Ago, Badge, ButtonLink, Cover, Empty, LoadError, Skeleton, Waiting } from "@/ui";
+import { Ago, Badge, ButtonLink, Cover, Empty, Info, LoadError, Skeleton, Waiting } from "@/ui";
 import { Row, Rows, SettingsPage } from "./parts";
 import { STORES } from "./storage/access";
 import { type Connection, storeOf } from "./storage/form";
@@ -78,7 +78,8 @@ export default function Storage() {
         </Rows>
       ) : (
         <Empty icon={Cloud} title="No buckets connected" action={add}>
-          Label files where they are, in Amazon S3, Google Cloud Storage or Azure.
+          Label files where they are{" "}
+          <Info>In Amazon S3, Google Cloud Storage, Azure, or a store of your own.</Info>
         </Empty>
       )}
       {manages && <Room />}

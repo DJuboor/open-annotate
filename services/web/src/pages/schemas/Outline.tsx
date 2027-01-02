@@ -52,7 +52,7 @@ export function Outline({
   useShortcuts([
     {
       keys: "a",
-      label: "Add a class, question or relation",
+      label: "Add",
       group: "Label schema",
       when: outsideTrial,
       run: () => adding(now),
@@ -110,11 +110,7 @@ export function Outline({
           }}
         />
       )}
-      {draft.readOnly && (
-        <p className="shrink-0 px-4 py-3 text-ink-3 text-small">
-          You can look and try, not change it
-        </p>
-      )}
+      {draft.readOnly && <p className="shrink-0 px-4 py-3 text-ink-3 text-small">Read only</p>}
     </aside>
   );
 }
@@ -134,7 +130,7 @@ function Chosen({ part, done, change }: { part: Part; done: () => void; change: 
         Cancel
       </Button>
       <Button variant="primary" className="flex-1" disabled={!n} onClick={change}>
-        {n ? `Change ${plural(n, ONE[part], part)}` : "Tap those to change"}
+        {n ? `Change ${plural(n, ONE[part], part)}` : "Tap to choose"}
       </Button>
     </div>
   );
@@ -289,9 +285,9 @@ function Add({ part }: { part: Part }) {
 }
 
 const TEXTS: Record<Part, { name: string; empty: string }> = {
-  classes: { name: "Classes", empty: "What people mark: a car, a name, a cough" },
+  classes: { name: "Classes", empty: "What people mark" },
   questions: { name: "Questions", empty: "What people answer" },
-  relations: { name: "Relations", empty: "What links two marked things" },
+  relations: { name: "Relations", empty: "How marks are linked" },
 };
 /** What the line says, and an example of what it understands while somebody writes in it. */
 const ADD: Record<Part, { label: string; hint: string }> = {

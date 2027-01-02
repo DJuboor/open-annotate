@@ -201,7 +201,7 @@ export function Wall({
     { keys: "mod+z", label: "Undo", group: "Say about it", run: undo },
     {
       keys: "enter",
-      label: "The rest of the page is right",
+      label: "Keep the rest",
       group: "Say about it",
       run: (event) => {
         const button = (event.target as Element | null)?.closest?.<HTMLElement>("button, a");
@@ -210,11 +210,11 @@ export function Wall({
         else onward?.go();
       },
     },
-    { keys: "o", label: "Open in its picture", group: "Objects", run: open },
-    { keys: "space", label: "See it large", group: "Objects", run: () => setLarge(!large) },
+    { keys: "o", label: "Open picture", group: "Objects", run: open },
+    { keys: "space", label: "Large", group: "Objects", run: () => setLarge(!large) },
     ...arrows.map(([keys, step], i) => ({
       keys,
-      label: i ? undefined : "Next one",
+      label: i ? undefined : "Next",
       group: "Objects",
       repeat: true,
       run: () => move(step, false),
@@ -461,10 +461,10 @@ export function Wall({
           <>
             <p aria-live="polite" className="truncate text-caption text-ink-2">
               {large
-                ? "Swipe for the next one"
+                ? "Swipe for the next"
                 : wrong.length
-                  ? `${count(wrong.length)} wrong. Tap again to take it back`
-                  : "Tap what is wrong. Hold to see it large"}
+                  ? `${count(wrong.length)} wrong`
+                  : "Tap what is wrong"}
             </p>
             {large ? (
               buttons
@@ -485,7 +485,7 @@ export function Wall({
                   disabled={!shown.length}
                   onClick={finishPage}
                 >
-                  {wrong.length ? "The rest is right" : "All are right"}
+                  {wrong.length ? "Keep the rest" : "Keep all"}
                   <span className="num">{shown.length - wrong.length}</span>
                 </Button>
               </div>

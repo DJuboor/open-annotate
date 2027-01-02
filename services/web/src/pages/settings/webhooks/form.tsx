@@ -37,7 +37,7 @@ export function WebhookFields({
         />
       </Field>
       <fieldset className="@container">
-        <legend className="mb-2.5 font-[560] text-small">Send a message when</legend>
+        <legend className="mb-2.5 font-[560] text-small">Events</legend>
         <div className="grid gap-x-6 gap-y-2.5 @lg:grid-cols-2">
           {types.map((t) => (
             <Checkbox
@@ -63,7 +63,7 @@ export function WebhookFields({
           value={values.project_id ?? EVERYTHING}
           onChange={(id) => onChange({ ...values, project_id: id === EVERYTHING ? null : id })}
           options={[
-            { value: EVERYTHING, text: "All projects, also new ones" },
+            { value: EVERYTHING, text: "All projects" },
             ...projects.map((p) => ({ value: p.id, text: p.name })),
             ...(isWrongProject ? [{ value: values.project_id!, text: "An archived project" }] : []),
           ]}

@@ -259,10 +259,10 @@ function Trying({
         (c ? fieldOf(c.id) : first.current)?.focus();
       },
     },
-    { keys: "n", label: "Something else to look for", group, run: () => first.current?.focus() },
+    { keys: "n", label: "New class", group, run: () => first.current?.focus() },
     ...[0, 1, 2, 3, 4].map((word) => ({
       keys: String(word + 1),
-      label: word ? undefined : "Show its first wording alone",
+      label: word ? undefined : "Only its first words",
       group,
       run: () => {
         const c = classes[Math.max(0, now)];
@@ -274,8 +274,8 @@ function Trying({
         );
       },
     })),
-    { keys: "+", label: "It has to be surer", group, repeat: true, run: () => shift(0.05) },
-    { keys: "-", label: "It can be less sure", group, repeat: true, run: () => shift(-0.05) },
+    { keys: "+", label: "Surer", group, repeat: true, run: () => shift(0.05) },
+    { keys: "-", label: "Less sure", group, repeat: true, run: () => shift(-0.05) },
     { keys: "mod+enter", label: "Run it", group, inFields: true, run: () => run.start() },
     {
       keys: "escape",
@@ -324,7 +324,7 @@ function Trying({
           <div className="min-h-0 flex-1 lg:-mx-3 lg:overflow-y-auto lg:px-3">
             {isFirst ? (
               <div className="pt-6 pb-4">
-                <h2 className="mb-3 text-balance font-[660] text-title">What to look for</h2>
+                <h2 className="mb-3 text-balance font-[660] text-title">Look for</h2>
                 <NewClass
                   wordings={wordings}
                   isFirst
@@ -429,7 +429,7 @@ function Standing({
         <p className="num text-title">
           <span className="font-[680]">{Math.round(total.work)}</span>{" "}
           <span className="text-body text-ink-2">
-            of 100 work left
+            % of the work left
             {total.range && ` (${Math.round(total.range[0])} to ${Math.round(total.range[1])})`}
           </span>{" "}
           <Info>
@@ -439,9 +439,7 @@ function Standing({
           </Info>
         </p>
       ) : (
-        <p className="text-body text-ink-2 leading-8">
-          {hasFailed ? `Some ${thing}s have no answer` : "Asking…"}
-        </p>
+        <p className="text-body text-ink-2 leading-8">{hasFailed ? "Some failed" : "Asking…"}</p>
       )}
       <p className="mt-1 text-pretty text-ink-3 text-small">
         {isPicture ? "Dashed: missed" : "Dashed: missed. Crossed out: wrong"}
@@ -593,22 +591,21 @@ function Start({ run }: { run: ReturnType<typeof useRun> }) {
       )}
       {!job && last?.state === "succeeded" && last.origin && (
         <p className="num text-small">
-          The last run marked {count(last.labels ?? 0)}{" "}
-          {project.modality === "image" ? "things" : "names"} in {plural(last.labeled ?? 0, thing)}.{" "}
+          {count(last.labels ?? 0)} {project.modality === "image" ? "things" : "names"} in{" "}
+          {plural(last.labeled ?? 0, thing)}.{" "}
           <Link
             to={`/projects/${project.id}/models?${new URLSearchParams({ origin: last.origin, look: "all" })}`}
             className="text-accent-ink hover:underline"
           >
-            Look at them
+            Look
           </Link>
           {run.runs.length > 1 && (
             <>
-              {" "}
-              or{" "}
+              {" · "}
               <TextButton
                 onClick={() => document.getElementById("runs")?.scrollIntoView({ block: "center" })}
               >
-                compare it with earlier ones
+                Compare runs
               </TextButton>
             </>
           )}
@@ -624,8 +621,8 @@ function Start({ run }: { run: ReturnType<typeof useRun> }) {
           onClick={run.start}
         >
           {open === 0
-            ? `No open ${thing} is left`
-            : `Run it on ${open === undefined ? `all open ${thing}s` : plural(open, thing)}`}
+            ? `No open ${thing}s`
+            : `Run on ${open === undefined ? `all ${thing}s` : plural(open, thing)}`}
         </Button>
         <Button
           disabled={run.isKept || !!run.what}

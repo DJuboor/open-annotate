@@ -303,23 +303,21 @@ function More({
   // Of a medical image people get the copy, which only this page reads.
   if (item.url && item.modality !== "volume") {
     items.push({
-      label: "Open the original file",
+      label: "Original file",
       icon: ArrowUpRight,
       onSelect: () => window.open(item.url!, "_blank", "noreferrer"),
     });
   }
   if (canWrite && dataset) {
     items.push({
-      label: "Delete this item",
+      label: "Delete",
       icon: Trash2,
       danger: true,
       onSelect: () => void deleteItems(dataset, { item_ids: [item.id] }, onDeleted),
     });
   }
   if (!items.length) return null;
-  return (
-    <Menu trigger={<IconButton icon={MoreHorizontal} label="More for this item" />} items={items} />
-  );
+  return <Menu trigger={<IconButton icon={MoreHorizontal} label="More" />} items={items} />;
 }
 
 function Failed({ item, canWrite }: { item: ItemDetail; canWrite: boolean }) {

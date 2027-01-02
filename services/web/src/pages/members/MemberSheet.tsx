@@ -284,7 +284,6 @@ function Places({
   const others = projects.filter(
     (p) => !p.archived_at && !detail.projects.some((d) => d.id === p.id),
   );
-  const first = member.user.name.split(" ")[0]!;
   return (
     <Part
       title="Projects"
@@ -299,7 +298,7 @@ function Places({
             className="w-80 p-0"
             trigger={
               <Button size="sm" icon={Plus}>
-                Add to a project
+                Add to project
               </Button>
             }
           >
@@ -328,11 +327,7 @@ function Places({
           {detail.projects.length ? ". Added by name to these:" : "."}
         </p>
       ) : (
-        !detail.projects.length && (
-          <p className="text-ink-2 text-small">
-            In no project yet, so {first} has nothing to do here.
-          </p>
-        )
+        !detail.projects.length && <p className="text-ink-2 text-small">No project yet</p>
       )}
       <ul className="divide-y divide-line">
         {detail.projects.map((p) => {

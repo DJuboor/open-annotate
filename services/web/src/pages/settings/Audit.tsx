@@ -132,9 +132,9 @@ export default function Audit() {
         <Menu
           trigger={<Button icon={Download}>Download</Button>}
           items={[
-            { heading: isFiltered ? "What the filters show" : "The whole log" },
-            { label: "For a spreadsheet (CSV)", onSelect: () => download("csv") },
-            { label: "For log software (JSON lines)", onSelect: () => download("jsonl") },
+            { heading: isFiltered ? "Filtered" : "Whole log" },
+            { label: "CSV", onSelect: () => download("csv") },
+            { label: "JSON Lines", onSelect: () => download("jsonl") },
           ]}
         />
       }

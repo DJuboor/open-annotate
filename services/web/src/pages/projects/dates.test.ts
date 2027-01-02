@@ -38,8 +38,8 @@ test("a day is only in time while no due date has passed", () => {
   const past = endOfDay("2026-09-23");
   const said = (due_at: string, all_due_at: string) =>
     toDueDate({ due_at, all_due_at, done_on: "2027-01-29" });
-  expect(said(soon, later)).toBe(", in time for the due date, Feb 10, 2027");
-  expect(said(soon, soon)).toBe(", about 3 weeks after the due date, Jan 5, 2027");
+  expect(said(soon, later)).toBe(", due Feb 10, 2027");
+  expect(said(soon, soon)).toBe(", about 3 weeks late");
   expect(said(past, later)).toBe(". The first batch was due Sep 23");
   expect(said(past, past)).toBe(". It was due Sep 23");
 });

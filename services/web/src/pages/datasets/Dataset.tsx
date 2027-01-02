@@ -72,7 +72,7 @@ function Known({ datasetId }: { datasetId: string }) {
     >
       <DatasetContext value={dataset}>
         {canWrite && way ? (
-          <Page title="Add data" back={{ to: at, label: "Back to the data" }}>
+          <Page title="Add data" back={{ to: at, label: "Data" }}>
             <AddData
               dataset={dataset}
               way={WAYS.some((w) => w.id === way) ? way : "files"}

@@ -31,7 +31,7 @@ export function useHearing(map: MapState, seen: number | null) {
   if (!isPossible) return null;
   return {
     hears,
-    label: isTouch ? "Hear what I tap" : "Hear what I point at",
+    label: isTouch ? "Play on tap" : "Play on hover",
     toggle: () => {
       localStorage.setItem(KEPT, hears ? "off" : "on");
       setHears(!hears);
