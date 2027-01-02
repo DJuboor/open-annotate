@@ -230,7 +230,13 @@ export function ToCheck({
   removeAll,
   onCheck,
   size = "sm",
-}: ReturnType<typeof useToCheck> & { onCheck?: () => void; size?: "xs" | "sm" }) {
+  children,
+}: ReturnType<typeof useToCheck> & {
+  onCheck?: () => void;
+  size?: "xs" | "sm";
+  /** What goes on from one to the next, where that is not the button for it here. */
+  children?: ReactNode;
+}) {
   return (
     <>
       <span className="num mr-2 whitespace-nowrap text-ink-2">
@@ -242,7 +248,11 @@ export function ToCheck({
         </Button>
       </Tooltip>
       <Tooltip content="Keep all" keys={hasPlaces ? "shift+enter" : undefined}>
-        <Button size={size} variant={onCheck ? "ghost" : "secondary"} onClick={confirmAll}>
+        <Button
+          size={size}
+          variant={onCheck || children ? "ghost" : "secondary"}
+          onClick={confirmAll}
+        >
           Keep all
         </Button>
       </Tooltip>
@@ -252,6 +262,7 @@ export function ToCheck({
           <Kbd keys="enter" inverted className="pointer-coarse:hidden" />
         </Button>
       )}
+      {children}
     </>
   );
 }

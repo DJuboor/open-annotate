@@ -11,7 +11,7 @@ import { Review } from "../review/review";
 import type { Dispute } from "../review/versions";
 import { EditorSession } from "../session";
 import type { Question, Workspace } from "../types";
-import { AnswerSheet, useBlocks } from "./AnswerSheet";
+import { AnswerSheet, KeepHere, useBlocks } from "./AnswerSheet";
 import { comparedIn, partsOf, readContent } from "./content";
 import { ChatProvider } from "./context";
 import { Flow } from "./flow";
@@ -38,7 +38,12 @@ vi.hoisted(() => {
 let session: EditorSession;
 afterEach(() => session.close());
 
-const Sheet = () => <AnswerSheet blocks={useBlocks()} />;
+const Sheet = () => (
+  <>
+    <AnswerSheet blocks={useBlocks()} />
+    <KeepHere />
+  </>
+);
 
 /** What is asked about two responses. */
 function open(
@@ -162,6 +167,26 @@ it("goes on after a click on a suggested answer", () => {
   fireEvent.click(right.getByText("Yes"), { detail: 1 });
   expect(session.state.labels.get("l")).toMatchObject({ edited: true, data: { value: true } });
   expect(flow.asked?.key).toBe("cause");
+});
+
+/** Given suggestions for two questions, one button that stays in its place keeps them in turn. */
+it("keeps one suggestion after the other with the same button", () => {
+  const said = { kind: "answer", source: "model" };
+  const flow = open(
+    [
+      { id: "right", title: "Right?", type: "boolean", required: true },
+      { id: "clear", title: "Clear?", type: "boolean", required: true },
+    ],
+    [
+      { ...said, id: "l", class_id: "right", data: { value: true } },
+      { ...said, id: "m", class_id: "clear", data: { value: false } },
+    ],
+  );
+  fireEvent.click(screen.getByRole("button", { name: /^Keep/ }));
+  expect(flow.asked?.key).toBe("clear");
+  fireEvent.click(screen.getByRole("button", { name: /^Keep/ }));
+  expect(["l", "m"].map((id) => session.state.labels.get(id)?.edited)).toEqual([true, true]);
+  expect(screen.queryByRole("button", { name: /^Keep/ })).toBeNull();
 });
 
 /** Given two answers, undo goes back to the question of each, and the next key answers it. */

@@ -518,6 +518,15 @@ export class Flow {
     this.advance(true);
   }
 
+  /** What a model suggested for the question that has the keys, or in its row of marks. */
+  get suggestion(): Asked | undefined {
+    const { asked } = this;
+    const row = this.rowOf(asked);
+    const all = row.length || !asked ? row : [asked];
+    // In a rubric people keep each criterion.
+    return all.find((a) => a.question.type !== "rubric" && this.suggested(a));
+  }
+
   /** Brings the question in focus back into view. */
   show(): void {
     this.set({});

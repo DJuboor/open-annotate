@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { criteriaInWords } from "@/lib/labels";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, Info, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
+import { Button, IconButton, Info, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { FinishHere, type First, useSmall } from "../Frame";
 import { choicesOf } from "../panels/answerKeys";
@@ -117,6 +117,9 @@ export function Sheet({ first, children }: { first?: First; children: ReactNode 
   const small = useSmall();
   const toCheck = useToCheck();
   useToCheckKeys(toCheck);
+  // Its row stays when all is checked. Submit would move to where somebody presses Keep.
+  const hadSome = useRef(false);
+  hadSome.current ||= toCheck.count > 0;
   return (
     <Card label="Questions" className="shrink max-md:shrink-0">
       <div data-chat className="min-h-0 overflow-y-auto max-md:overflow-visible">
@@ -124,15 +127,41 @@ export function Sheet({ first, children }: { first?: First; children: ReactNode 
       </div>
       {!small && (
         <footer className="shrink-0 border-t empty:hidden *:border-t-0">
-          {toCheck.count > 0 && (
+          {hadSome.current && (
             <div className="-mb-1.5 flex h-10 items-center pr-3 pl-4">
-              <ToCheck {...toCheck} size="xs" />
+              {toCheck.count > 0 ? (
+                <ToCheck {...toCheck} size="xs">
+                  <KeepHere />
+                </ToCheck>
+              ) : (
+                <span className="text-ink-3">Checked</span>
+              )}
             </div>
           )}
           <FinishHere first={first} />
         </footer>
       )}
     </Card>
+  );
+}
+
+/** What Enter does at the question that has the keys. It has one place, so the rows stay still. */
+export function KeepHere() {
+  const { flow } = useChat();
+  const session = useSession();
+  useFocus(() => flow.suggestion?.key);
+  const by = useAnswers(() => {
+    const asked = flow.suggestion;
+    const answer = asked && session.answerTo(asked.question.id, asked.target);
+    return answer && (session.suggestedBy(answer.id) ?? "a model");
+  });
+  return (
+    <Tooltip content={by && `Suggested by ${by}`}>
+      <Button size="xs" className="ml-1" onClick={() => flow.agree()}>
+        {by ? "Keep" : "Next"}
+        <Kbd keys="enter" />
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -566,13 +595,14 @@ function Title({
   );
 }
 
-/** Says that a suggested answer is right, at the question that has the keys. */
+/** Keeps a suggested answer, on a phone: there the foot with that button is not in sight. */
 function Helps({ asked }: { asked: Asked }) {
   const { flow } = useChat();
+  const small = useSmall();
   const { suggested } = useAsked(asked);
   const name = useSuggester(asked);
   // In a rubric, people keep or remove each criterion.
-  if (!suggested || asked.question.type === "rubric") return null;
+  if (!small || !suggested || asked.question.type === "rubric") return null;
   return (
     <div className="text-caption">
       <Tooltip content={`Suggested by ${name ?? "a model"}`}>
@@ -882,6 +912,7 @@ function Mark({ part, asked, isHere }: { part: Part; asked: Asked; isHere: boole
  */
 function RowActions({ row, isHere }: { row: Asked[]; isHere: boolean }) {
   const { flow } = useChat();
+  const small = useSmall();
   const suggested = row.find((a) => flow.suggested(a));
   const name = useSuggester(suggested ?? row[0]!);
   const readOnly = useEditor((s) => s.readOnly);
@@ -890,7 +921,7 @@ function RowActions({ row, isHere }: { row: Asked[]; isHere: boolean }) {
     const left = row.filter((a) => !answers.has(a.key)).length;
     return left === row.length ? "open" : left ? "begun" : "done";
   });
-  if (state === "done" || readOnly) return null;
+  if (state === "done" || readOnly || (state === "suggested" && !small)) return null;
   return (
     <span
       inert={!isHere}
