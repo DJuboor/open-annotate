@@ -365,8 +365,8 @@ Versioning](https://semver.org).
   however people cut it into turns. A night of sleep is compared part by part, moments such as
   heartbeats within 150 ms, and objects in videos and scans by the area they share over all frames or
   slices. Tasks that were finished before keep their agreement until it is calculated again.
-- **Download for a paper** on the Agreement page gives all numbers with their ranges, what each person
-  answered, without names, and a text that says how each number was computed.
+- **Download** on the Agreement page gives all numbers with their ranges, as a paper needs them, what
+  each person answered, without names, and a text that says how each number was computed.
 - **One answer from everybody.** Where several people answer the same questions, **Agreement** says
   what all of them together say, with more weight for those who are more often right about an answer.
   You see how many final answers that would change and how many waiting tasks it would settle, with

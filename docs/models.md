@@ -1061,9 +1061,9 @@ The model runs on your model server. The picture is not kept.
 
 ## Speech as text
 
-Connect the [model server](#run-the-model-server), and choose **Get suggestions** in a project with
-recordings or videos that has a class for stretches of time. Each recording then has segments with
-what is said and who says it, and every word has its time. People
+Connect the [model server](#run-the-model-server), and [get suggestions](#get-suggestions) in a
+project with recordings or videos that has a class for stretches of time. Each recording then has
+segments with what is said and who says it, and every word has its time. People
 [correct that](labeling/audio.md#start-from-what-a-model-heard) in the editor.
 
 - **Each person has a microphone**, such as the two sides of a call: every channel is heard by

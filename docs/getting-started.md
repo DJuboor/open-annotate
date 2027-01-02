@@ -120,8 +120,8 @@ link in a private window. To let others in, see [Running OpenAnnotate](../infras
 2. Choose **COCO JSON** and the split **80 / 20**. The photos come along with **Include files**.
 3. Look at the numbers and at **Preview**: you see the size of the export, what changes in
    this format, and the beginning of each file.
-4. Click **Export COCO JSON**. The button to download the file appears next to it, and stays in the
-   list **Earlier exports**.
+4. Click **Export**. The button to download the file appears next to it, and stays in the list
+   **Earlier exports**.
 
 An item stays in the same part in every later export, also when you add more. For that, each item
 is drawn by itself, so small projects can be far from 80 / 20: our ten photos gave 5 and 5.
