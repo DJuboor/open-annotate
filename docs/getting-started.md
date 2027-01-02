@@ -43,9 +43,9 @@ every recording first.
 **Wildlife cameras** has what a real detector found in photos of zebras, wildebeest, gazelles, elephants
 and buffalo. Open it, then **Check objects**, to go through that animal by animal.
 
-The instructions of the project are at the left. Close them with **Start labeling** or
-<kbd>Esc</kbd>. The dashed shapes are suggestions of a model. Correct what is wrong, then choose
-**Submit**, and the next photo opens.
+The instructions of the project open first. Close them with **Start labeling** or <kbd>Esc</kbd>. The
+dashed shapes are suggestions of a model. Press <kbd>Enter</kbd> to go through them, correct what is
+wrong, then choose **Submit**, and the next photo opens.
 
 When you are done with them, **Projects** has a button that deletes all samples with their data. To
 get them later, choose **New project**, then **Sample projects**.
@@ -91,7 +91,7 @@ Choose **Label** at the top right.
 3. When everything is marked, choose **Submit**. A photo without any car, bus or person can be
    submitted empty.
 
-![A photo of a winter street in the editor, with boxes around people and cars. The tools are on the left, the classes with their keys and the list of labels on the right.](images/label-image.webp)
+![A photo of a winter street in the editor, with boxes around people and cars. The tools are on the left, the classes with their keys and labels on the right, and what is selected is in the bar below the photo.](images/label-image.webp)
 
 Every change is saved by itself. When nothing is left, the page says **Nothing is left to label**.
 Tools and keys of every editor are in [Labeling](labeling.md).

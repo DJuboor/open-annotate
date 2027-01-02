@@ -31,9 +31,9 @@ The numbers are a starting point. All of them can be changed while people work.
 
 ## Instructions
 
-Write them under **Settings**, **Name and instructions**. They open beside the work when somebody
-starts to label in the project, and with <kbd>Shift</kbd>+<kbd>I</kbd> at any time. Write them,
-and the names of classes and answers, in the language of the people who label.
+Write them under **Settings**, **Name and instructions**. They open when somebody starts to label in
+the project or you change them, and beside the work with <kbd>Shift</kbd>+<kbd>I</kbd> at any time.
+Write them, and the names of classes and answers, in the language of the people who label.
 
 Most questions are about hard cases, and a picture answers them faster than a sentence. Paste one
 from the clipboard, drop it on the text, or choose **Add files**. A `.md` or `.txt` file is put in

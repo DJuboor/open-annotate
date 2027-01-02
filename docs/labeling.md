@@ -33,10 +33,24 @@ or conversation that you label stays as it was written, and all keys stay the sa
 | [Point clouds and drives](labeling/point-clouds.md) | Boxes in 3D, in one scan or through a drive |
 | [Medical images](labeling/medical-images.md) | Organs and lesions through the slices of CT and MR, X-rays, ultrasound |
 
-What is the same everywhere is on this page: [keys](#keys-in-every-editor),
+What is the same everywhere is on this page: [where things are](#where-things-are),
+[keys](#keys-in-every-editor),
 [questions](#questions), [links between labels](#links-between-labels),
 [suggestions](#suggestions), [reviewing](#reviewing), [phones](#on-a-phone-or-tablet) and
 [answering many at a time](#many-at-a-time).
+
+## Where things are
+
+- **What you label** is in the middle, with the tools at its left. The button with the sparkle has
+  everything that a model can do here.
+- **The bar below it** shows what comes next: what you selected, with its class and all that is
+  asked about it, how many suggestions are left to check, or a model that can begin.
+- **Classes and questions** are at the right. What you labeled stands below its class, and a click on
+  the number of a class lists all of it.
+- **Zoom and how things look**, such as light and contrast, are at the lower right. Where something
+  plays, its buttons are at the lower left.
+
+Chats and agent runs have no bar: you read at the left and answer at the right.
 
 ## Keys in every editor
 
@@ -128,14 +142,16 @@ click its other end.
 
 ## Suggestions
 
-Labels that a model, an assistant or a file suggested are dashed and show how sure it was. Select one
-that is right and press <kbd>Enter</kbd> or **This is right**. That takes you to the next one, and the
-number of suggestions to check goes down. Suggested answers have a sign next to their question: press
-<kbd>Enter</kbd> when one is right, or choose it again. If a reason came with an answer, it stands
-below. It does not become yours when you submit, unless the question asks for a reason. In a document that asks for texts, <kbd>Enter</kbd> goes through the
-texts. Change one and it becomes yours, and delete what is wrong. Links that a model suggested have a
-sign in the list under **Relations**: click it when the link is right. You can submit at any time, and
-what you leave alone is submitted as it is. **Remove all** deletes every suggestion.
+Labels that a model, an assistant or a file suggested are dashed, and the bar below the work says
+how many are left to check. <kbd>Enter</kbd> or **Check** goes to the first one and shows how sure
+the model was. <kbd>Enter</kbd> or **Right** keeps it, <kbd>Backspace</kbd> removes it, and both go
+to the next one. Suggested answers have a sign next to their question: press <kbd>Enter</kbd> when
+one is right, or choose it again. If a reason came with an answer, it stands below. It does not
+become yours when you submit, unless the question asks for a reason. In a document that asks for
+texts, <kbd>Enter</kbd> goes through the texts. Change one and it becomes yours, and delete what is
+wrong. Links that a model suggested have a sign in the list below the classes: click it when the
+link is right. You can submit at any time, and what you leave alone is submitted as it is. **All are
+right** keeps every suggestion that is left, and **Remove all** deletes them.
 
 ## Reviewing
 
