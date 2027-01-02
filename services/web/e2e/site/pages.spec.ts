@@ -49,7 +49,8 @@ test("what a visitor draws in the video on the first page is followed", async ({
   await page.mouse.down();
   await page.mouse.move(x + width * 0.51, y + height * 0.54, { steps: 5 });
   await page.mouse.up();
-  await expect(editor.getByText("Following 1 object")).toBeVisible();
+  // The model of 30 MB loads first, which takes long while other tests run models of their own.
+  await expect(editor.getByText("Following 1 object")).toBeVisible({ timeout: 45_000 });
 });
 
 test("every page that a link leads to opens, though there is no server", async ({ browser }) => {
