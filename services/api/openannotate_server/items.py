@@ -60,7 +60,7 @@ from openannotate_server.models import (
     Task,
     new_id,
 )
-from openannotate_server.queue import enqueue
+from openannotate_server.queue import LATER, enqueue
 from openannotate_server.schemas import In, Moment, Out
 from openannotate_server.storage import UPLOADS, is_upload_of, item_link, link, locate, own
 
@@ -136,7 +136,6 @@ _PROCESS_PRIORITY = 10
 # size, when no items came for a while, or after the longest time that people should wait for it.
 MAP = "dataset.map"
 MAP_BY_ITSELF = 20_000
-MAP_LATER = -20  # the priority of a map that nobody asked for, so that all other work comes first
 _MAP_AFTER, _MAP_AT_MOST_AFTER = timedelta(seconds=45), timedelta(minutes=10)
 # How many of the newest items are gone through before a filter counts as one that few match.
 # Fewer when words are looked for: reading so many long texts would take a second.
@@ -990,7 +989,7 @@ async def map_soon(db: AsyncSession, dataset: Dataset) -> None:
         )
     )
     if job is None:
-        job = enqueue(db, MAP, payload, org_id=dataset.org_id, priority=MAP_LATER)
+        job = enqueue(db, MAP, payload, org_id=dataset.org_id, priority=LATER)
         job.run_at, job.message = now + _MAP_AFTER, "Starts when no more items arrive"
     elif job.created_by is None:
         job.run_at = min(now + _MAP_AFTER, job.created_at + _MAP_AT_MOST_AFTER)

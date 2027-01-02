@@ -435,7 +435,7 @@ async def test_old_datasets_get_the_maps_of_new_models(world: World, built_in, m
     await maps.look_for_models()
     await queue.run_one()
     async with session() as db:
-        later = (Job.kind == MAP, Job.priority == items.MAP_LATER)
+        later = (Job.kind == MAP, Job.priority == queue.LATER)
         jobs = await db.scalars(select(Job).where(*later, Job.org_id == world.org.id))
         found = [uuid.UUID(job.payload["dataset_id"]) for job in jobs]
         await db.execute(delete(Job).where(*later))  # also those of other tests

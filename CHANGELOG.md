@@ -389,6 +389,8 @@ Versioning](https://semver.org).
   the same moment cannot wait for each other in a circle any more.
 - Files of your own come before the files of samples. Whoever added the samples first waited for all of
   them, for the tasks of a new project and for what it learns from the first answers.
+- What somebody waits for goes ahead of maps that nobody asked for. Finding everything in a video took
+  twice as long beside them on a machine with four processors, and takes no longer now.
 - New projects take over the instructions of the template that they begin with.
 
 ### Fixed

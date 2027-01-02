@@ -10,15 +10,18 @@ import asyncio
 import os
 import threading
 from collections.abc import Callable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from functools import cache
+from itertools import count
 from pathlib import Path
+from queue import PriorityQueue
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from openannotate_server import model_files
 from openannotate_server.protocol import EMBEDDING_SIZE
+from openannotate_server.queue import is_awaited
 
 if TYPE_CHECKING:
     from onnxruntime import InferenceSession
@@ -34,6 +37,9 @@ def _threads() -> int:
 AT_ONCE = max(1, _threads() - 1)
 _for_items = ThreadPoolExecutor(AT_ONCE, "read-items")
 _for_people = ThreadPoolExecutor(1, "read-soon")
+# What the threads for items do next: what somebody waits for, and then what came first.
+_line: PriorityQueue[tuple[bool, int, Future[Any], Callable[[Any], Any], Any]] = PriorityQueue()
+_number = count()
 _loading = threading.Lock()
 
 
@@ -67,13 +73,29 @@ def session(path: Path) -> "InferenceSession":
     return onnxruntime.InferenceSession(path, options, providers=["CPUExecutionProvider"])
 
 
+def _do_next() -> None:
+    """Do what is first in line, which need not be what this thread was called for."""
+    _, _, done, how, one = _line.get()
+    if done.set_running_or_notify_cancel():
+        try:
+            done.set_result(how(one))
+        except BaseException as exc:  # for whoever waits for it
+            done.set_exception(exc)
+
+
+def _in_line[T, R](how: Callable[[T], R], one: T) -> asyncio.Future[R]:
+    done: Future[R] = Future()
+    _line.put((not is_awaited.get(), next(_number), done, how, one))
+    _for_items.submit(_do_next)
+    return asyncio.wrap_future(done)
+
+
 async def each[T, R](how: Callable[[T], R], given: Sequence[T], soon: bool = False) -> list[R]:
     """Return what a function that runs a model makes of each of these, in their order."""
-    loop = asyncio.get_running_loop()
     if soon:  # one at a time, so that a search in between waits for one of them only
+        loop = asyncio.get_running_loop()
         return [await loop.run_in_executor(_for_people, how, one) for one in given]
-    tasks = (loop.run_in_executor(_for_items, how, one) for one in given)
-    return list(await asyncio.gather(*tasks))
+    return list(await asyncio.gather(*(_in_line(how, one) for one in given)))
 
 
 def unit(vector: np.ndarray) -> np.ndarray:

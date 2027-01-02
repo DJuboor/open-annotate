@@ -68,7 +68,15 @@ from openannotate_server.models import (
     TaskState,
     new_id,
 )
-from openannotate_server.queue import Cancelled, Permanent, Running, enqueue, handler, periodic
+from openannotate_server.queue import (
+    LATER,
+    Cancelled,
+    Permanent,
+    Running,
+    enqueue,
+    handler,
+    periodic,
+)
 from openannotate_server.schemas import JobOut, Out
 from openannotate_server.vectors import copy, unit, uuids, vectors_of
 
@@ -197,7 +205,7 @@ async def catch_up(job: Running) -> dict[str, int]:
         query = select(Dataset.id, Dataset.org_id).where(Dataset.id.in_(wanted), ~is_queued)
         for dataset_id, org_id in (await db.execute(query)).all():
             payload = {"dataset_id": str(dataset_id)}
-            enqueue(db, items.MAP, payload, org_id=org_id, priority=items.MAP_LATER)
+            enqueue(db, items.MAP, payload, org_id=org_id, priority=LATER)
         await db.commit()
     return {"datasets": len(wanted)}
 

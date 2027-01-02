@@ -18,11 +18,12 @@ import logging
 import random
 import uuid
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import exists, func, or_, select, true, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +36,13 @@ LEASE = timedelta(minutes=2)
 IDLE_SECONDS = 1.0
 MOST_SECONDS = 30  # between two tries to reach a database that is away
 STUCK = timedelta(minutes=10)  # long jobs can keep all workers busy for a while
+# The priority of maps that nobody asked for. All other work comes first, and a worker makes one of
+# them at a time, or people would wait until several are done.
+LATER = -20
+
+# Whether somebody waits for the job that runs here, which is what a priority above 0 says. It goes
+# ahead where jobs share something, such as the threads of the models in this server.
+is_awaited: ContextVar[bool] = ContextVar("is_awaited", default=False)
 
 
 class Cancelled(Exception):
@@ -59,6 +67,7 @@ class Running:
     org_id: uuid.UUID | None
     project_id: uuid.UUID | None
     created_by: uuid.UUID | None
+    priority: int = 0
     last_try: bool = False  # what fails now is not tried again
     exhausted: bool = False
 
@@ -139,7 +148,7 @@ def enqueue(
     return job
 
 
-async def _claim(only_short: bool) -> Running | None:
+async def _claim(only_short: bool, also_later: bool) -> Running | None:
     """Take the next due job, including one whose worker stopped renewing its lease."""
     now = func.now()
     next_job = (
@@ -150,6 +159,7 @@ async def _claim(only_short: bool) -> Running | None:
                 (Job.state == JobState.RUNNING) & (Job.locked_until < now),
             ),
             Job.kind.not_in(sorted(_long) if only_short else []),
+            true() if also_later else Job.priority > LATER,
         )
         .order_by(Job.priority.desc(), Job.run_at)
         .limit(1)
@@ -178,6 +188,7 @@ async def _claim(only_short: bool) -> Running | None:
             job.org_id,
             job.project_id,
             job.created_by,
+            job.priority,
             last_try=job.attempts >= job.max_attempts,
             exhausted=job.attempts > job.max_attempts,
         )
@@ -238,11 +249,12 @@ async def _renew(running: Running) -> None:
             log.warning("could not renew the lease of a job: %s", exc)
 
 
-async def run_one(only_short: bool = False) -> bool:
+async def run_one(only_short: bool = False, also_later: bool = True) -> bool:
     """Run the next due job, if there is one. Return whether there was."""
-    running = await _claim(only_short)
+    running = await _claim(only_short, also_later)
     if running is None:
         return False
+    is_awaited.set(running.priority > 0)
     renewal = asyncio.create_task(_renew(running))
     try:
         fn = _handlers.get(running.kind)
@@ -302,10 +314,10 @@ async def _repeat(
         await asyncio.sleep(every.total_seconds() * random.uniform(0.9, 1.1))  # noqa: S311
 
 
-async def _work(outage: asyncio.Lock, only_short: bool) -> None:
+async def _work(outage: asyncio.Lock, only_short: bool, also_later: bool) -> None:
     while True:
         try:
-            busy = await run_one(only_short)
+            busy = await run_one(only_short, also_later)
         except Exception as exc:
             await _failed("worker could not take a job", exc, outage)
             busy = False
@@ -327,7 +339,9 @@ async def has_no_worker(db: AsyncSession) -> bool:
 async def health(db: AsyncSession) -> dict[str, Any]:
     """Return how the jobs are doing: "stuck" when one has waited so long that no worker is left."""
     now = func.now()
-    waited = func.extract("epoch", now - func.min(Job.run_at))
+    # Maps that nobody asked for wait for each other, and nothing is wrong then.
+    since = func.min(Job.run_at).filter(Job.priority > LATER)
+    waited = func.extract("epoch", now - since)
     due = select(func.count(), waited).where(Job.state == JobState.QUEUED, Job.run_at <= now)
     waiting, seconds = (await db.execute(due)).one()
     yesterday = datetime.now(UTC) - timedelta(days=1)
@@ -347,6 +361,7 @@ async def run_worker(concurrency: int) -> None:
     outage = asyncio.Lock()
     async with asyncio.TaskGroup() as group:
         for place in range(concurrency):
-            group.create_task(_work(outage, only_short=place == 0 and concurrency > 1))
+            only_short, also_later = place == 0 and concurrency > 1, place == concurrency - 1
+            group.create_task(_work(outage, only_short, also_later))
         for name, every, fn in _periodic:
             group.create_task(_repeat(name, every, fn, outage))

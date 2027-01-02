@@ -258,9 +258,16 @@ async def test_a_request_says_that_the_database_is_away(monkeypatch: pytest.Monk
 
 
 async def test_monitoring_hears_that_no_worker_takes_the_jobs(empty_installation: None):
-    """Given a job that is due for a quarter of an hour, one address answers with 503."""
+    """Given a job that is due for a quarter of an hour, one address answers with 503.
+
+    Maps that nobody asked for may wait as long, because a worker makes one after the other.
+    """
     transport = httpx.ASGITransport(app.create_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        async with session() as db:
+            later = queue.enqueue(db, "map", priority=queue.LATER)
+            later.run_at = datetime.now(UTC) - timedelta(minutes=15)
+            await db.commit()
         assert (await client.get("/healthz/jobs")).status_code == 200
         async with session() as db:
             job = queue.enqueue(db, "waits")

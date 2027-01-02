@@ -14,7 +14,7 @@ server:
   # Run background jobs too, in a process next to the web one. Turn off when you run separate workers.
   inline_worker: ${OA_INLINE_WORKER:-true}
   # How many background jobs run at once. From two on, one place is kept for short ones, such as
-  # imports and mails, while the others compute.
+  # imports and mails, while the others compute. Maps that nobody asked for get one of the others.
   worker_concurrency: ${OA_WORKER_CONCURRENCY:-4}
   log_level: ${OA_LOG_LEVEL:-INFO}
   # Requests may carry this many megabytes when files pass through the app.
