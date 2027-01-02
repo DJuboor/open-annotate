@@ -54,7 +54,7 @@ test("the call of a bat is a box with the times and frequencies where it was dra
   await take(page, task!);
 
   // The server says how high it goes, so the page chooses what suits bats, and plays slowly.
-  await expect(page.getByRole("combobox", { name: "Speed" })).toHaveText("0.1×");
+  await expect(page.getByRole("button", { name: "Speed 0.1×" })).toBeVisible();
   const sound = (await page.getByRole("application", { name: /^Waveform/ }).boundingBox())!;
   const edge = page.getByRole("separator", { name: "Height of the spectrogram" });
   const tall = Number(await edge.getAttribute("aria-valuenow"));
@@ -78,6 +78,7 @@ test("the call of a bat is a box with the times and frequencies where it was dra
   // By a corner, by a key and by typing.
   await drag(page, at(310, 46), at(400, 60));
   await page.keyboard.press("Shift+y");
+  await page.getByRole("button", { name: "Times and frequencies" }).click();
   await page.getByLabel("Starts, s").fill("0.2004");
   await page.getByLabel("Starts, s").press("Enter");
   const moved = await only();

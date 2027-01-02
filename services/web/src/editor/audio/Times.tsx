@@ -47,17 +47,17 @@ export function TimeFields({ segment }: { segment: Segment }) {
     return field("At, s", inSeconds(start), (s) => ({ start: s * 1000, end: s * 1000 }));
   return (
     <>
-      <div className="grid grid-cols-3 gap-x-3">
+      <div className="grid grid-cols-2 gap-3">
         {field("Starts, s", inSeconds(start), (s) => ({ start: s * 1000 }))}
         {field("Ends, s", inSeconds(end), (s) => ({ end: s * 1000 }))}
+        {band && (
+          <>
+            {field("Lowest, Hz", band.low, (low) => ({ band: { ...band, low } }))}
+            {field("Highest, Hz", band.high, (high) => ({ band: { ...band, high } }))}
+          </>
+        )}
         {field("Length, s", inSeconds(end - start), (s) => ({ end: start + s * 1000 }))}
       </div>
-      {band && (
-        <div className="grid grid-cols-2 gap-x-3">
-          {field("Lowest, Hz", band.low, (low) => ({ band: { ...band, low } }))}
-          {field("Highest, Hz", band.high, (high) => ({ band: { ...band, high } }))}
-        </div>
-      )}
       {duration_ms != null && end > duration_ms && (
         <p className="text-bad text-caption">It ends after the recording.</p>
       )}

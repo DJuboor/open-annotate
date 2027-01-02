@@ -320,3 +320,22 @@ it("gives what a model heard the height of the box that is drawn over it, and th
   tape.add({ start: 4000, end: 5000, band }); // the other call that the model heard there
   expect(said()).toEqual(["owl 1500-2500", "owl 4000-5000", "owl 8000-9000"]);
 });
+
+/** Given own work up to the middle, checking begins behind it and then takes what is left before. */
+it("goes from one suggestion to the next, and selects nothing when all are checked", async () => {
+  const says = (id: string, start_ms: number, source: string) =>
+    ({
+      ...{ id, class_id: "ann", kind: "segment", attributes: {}, source },
+      data: { start_ms, end_ms: start_ms + 900, text: id },
+    }) as unknown as Label;
+  const given = [says("a", 0, "model"), says("own", 1000, "human"), says("b", 2000, "model")];
+  const { session, tape } = await open(given);
+  const chosen = () => tape.selected.map((s) => s.id);
+  tape.enter();
+  expect(chosen()).toEqual(["b"]);
+  tape.finish();
+  expect(chosen()).toEqual(["a"]);
+  tape.finish();
+  expect(chosen()).toEqual([]);
+  expect([...session.state.labels.values()].some(isSuggestion)).toBe(false);
+});

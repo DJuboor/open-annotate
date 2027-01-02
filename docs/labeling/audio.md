@@ -7,8 +7,8 @@
 3. Press <kbd>Enter</kbd> when you are done. The next segment opens and plays.
 
 You can also drag in the wave. The segment plays, and you can type at once. <kbd>Esc</kbd> leaves the
-text, and the next digit is for the next segment. Edges snap to sounds. **Transcripts** chooses the
-classes that have a text.
+text, and the next digit is for the next segment. Edges snap to sounds. **How things look**, below
+at the right, also chooses the classes that have a text.
 
 - **Who speaks:** <kbd>1</kbd> to <kbd>8</kbd> choose the speakers that are there, and <kbd>N</kbd>
   takes the next one. For others press <kbd>C</kbd>, type the number and press <kbd>Enter</kbd>.
@@ -61,15 +61,15 @@ Add the sample **Birds in a forest** to try it with six recordings that ornithol
 Start a project with **Animal calls**, or check **Boxes on the spectrogram** for a class of your own.
 
 1. Drag over a call on the spectrogram. Drag an edge or a corner to size the box.
-2. Press the digit of its class. The species and the kind of call are beside it.
-3. Type exact times and frequencies there if you know them.
+2. Press the digit of its class. The bar below the recording asks for the kind of call.
+3. Click on the times in the bar to type exact times and frequencies.
 
 The same with keys: <kbd>A</kbd> and <kbd>D</kbd> begin and end a box at the playhead, with the
 frequencies of the last one. <kbd>U</kbd>, <kbd>Y</kbd>, <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>V</kbd> and
 <kbd>B</kbd> move its edges. Classes that are no boxes stay stretches below the spectrogram.
 
-**How the spectrogram looks** is beside its button. Choose what you listen to, or your own window,
-frequencies and contrast. Your browser remembers it for the project. Drag the lower edge to make it
+**How things look**, below at the right, has the spectrogram. Choose what you listen to, or your own
+window, frequencies and contrast. Your browser remembers it for the project. Drag the lower edge to make it
 higher.
 
 | For | Window | Frequencies | Plays at first |
@@ -111,7 +111,7 @@ classes of your own, **Lies in** in the label schema says where one belongs.
 
 1. Press <kbd>H</kbd> at a sound that has no sentence yet, and type what is said. The translation is the
    line below it, one <kbd>Enter</kbd> away.
-2. Press <kbd>Y</kbd>. The sentence gets its words, at the times that a model heard them or in even
+2. Press <kbd>Y</kbd>, or **Make each Word** below. The sentence gets its words, at the times that a model heard them or in even
    parts. While you type, hold <kbd>Alt</kbd> (on a Mac <kbd>Control</kbd>) with it.
 3. Press <kbd>Y</kbd> again on a word. It gets a sound for each sign: tʰ and t͡ʃ are one each. From a word
    in normal spelling, such as "ride", it makes one for each letter, to write over with what you hear. In a
@@ -135,10 +135,10 @@ then <kbd>Enter</kbd> to write one. <kbd>Esc</kbd> brings you back to the text.
 **Pitch, formants and loudness.** <kbd>Shift</kbd>+<kbd>P</kbd>, <kbd>Shift</kbd>+<kbd>O</kbd> and
 <kbd>Shift</kbd>+<kbd>L</kbd> draw them over the spectrogram, with their values at the playhead. Your
 browser remembers for each project which are on. They are calculated as in Praat: pitch from 75 to
-500 Hz, and five formants below 5,000 Hz. Change both in **How the spectrogram looks**, such as 5,500 Hz
-for most women. Beside what you select stand its length, its mean pitch, the formants in its middle and
-its loudness. **Save a table** writes these for all of its class into a CSV file, each with the word and
-the sentence that it lies in.
+500 Hz, and five formants below 5,000 Hz. While they are drawn, **How things look** changes both, such as
+5,500 Hz for most women. Below the recording stand the mean pitch of what you select, the formants in
+its middle and its loudness. **Save as a table** writes these for all of its class into a CSV file, each
+with the word and the sentence that it lies in.
 
 **Take it with you.** [Export](../data.md#export-labels) as **ELAN** for an `.eaf` file with the tiers that
 came in, in the same order and with the same kinds, or as **Praat TextGrid**. When you move an edge of a

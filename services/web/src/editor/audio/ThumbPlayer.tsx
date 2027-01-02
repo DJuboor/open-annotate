@@ -45,10 +45,10 @@ export function ThumbPlayer() {
     const chosen = [...s.selected].flatMap((id) => s.labels.get(id) ?? []);
     return chosen.some(isSuggestion);
   });
-  const { parts, isMarked } = tape;
+  const { parts } = tape;
   return (
     <div className="shrink-0">
-      {!readOnly && isMarked && (
+      {!readOnly && (
         <div className="flex h-12 items-center">
           <div className="min-w-0 flex-1">
             <ClassChips />
@@ -68,14 +68,12 @@ export function ThumbPlayer() {
       )}
       <div className="flex h-18 items-center justify-between gap-0.5 px-2">
         <Speed />
-        {isMarked && (
-          <IconButton
-            icon={SkipBack}
-            label={parts ? "Previous part" : "Previous segment"}
-            size="md"
-            onClick={() => (parts ? parts.step(-1) : tape.jump(-1))}
-          />
-        )}
+        <IconButton
+          icon={SkipBack}
+          label={parts ? "Previous part" : "Previous segment"}
+          size="md"
+          onClick={() => (parts ? parts.step(-1) : tape.jump(-1))}
+        />
         <IconButton
           icon={RotateCcw}
           label="Back two seconds"
@@ -83,15 +81,13 @@ export function ThumbPlayer() {
           onClick={() => tape.skip(-2000)}
         />
         <PlayButton size="size-14" />
-        {isMarked && (
-          <IconButton
-            icon={SkipForward}
-            label={parts ? "Next part" : "Next segment"}
-            size="md"
-            onClick={() => (parts ? parts.step(1) : tape.jump(1))}
-          />
-        )}
-        {!readOnly && isMarked && !parts && (
+        <IconButton
+          icon={SkipForward}
+          label={parts ? "Next part" : "Next segment"}
+          size="md"
+          onClick={() => (parts ? parts.step(1) : tape.jump(1))}
+        />
+        {!readOnly && !parts && (
           <Button
             aria-pressed={recording}
             aria-label={recording ? "End it here" : "Mark a segment from here"}
@@ -191,14 +187,13 @@ function More() {
           </Button>
         }
         items={[
-          ...(readOnly || tape.parts || !tape.isMarked ? [] : marks),
-          !tape.parts &&
-            tape.isMarked && {
-              label: "Repeat the selected segment",
-              icon: Repeat,
-              checked: loop,
-              onSelect: () => tape.toggleLoop(),
-            },
+          ...(readOnly || tape.parts ? [] : marks),
+          !tape.parts && {
+            label: "Repeat the selected segment",
+            icon: Repeat,
+            checked: loop,
+            onSelect: () => tape.toggleLoop(),
+          },
           {
             label: "Show the whole recording",
             icon: Maximize,
@@ -222,7 +217,6 @@ function More() {
             onSelect: () => tape.toggleBandOnly(),
           },
           !readOnly &&
-            tape.isMarked &&
             !tape.parts &&
             !tape.onlyBoxes && {
               label: "Snap to sounds and other edges",
@@ -231,7 +225,6 @@ function More() {
               onSelect: () => tape.set({ snap: !snap }),
             },
           !readOnly &&
-            tape.isMarked &&
             !tape.parts &&
             !tape.onlyBoxes && {
               label: "Transcripts",

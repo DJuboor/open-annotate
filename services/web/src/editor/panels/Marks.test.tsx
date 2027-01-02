@@ -24,7 +24,7 @@ beforeEach(() => {
 const NAMES = ["bench", "bird", "bowl", "cake", "cat", "chair", "clock", "cup", "dog", "fork"];
 
 /** Opens a task of a project with twelve classes. */
-function open(id: string, project: string) {
+function open(id: string, project: string, listed = true) {
   const task = new MemoryServer().add(
     { id: project } as Schemas["ProjectDetail"],
     {
@@ -47,7 +47,7 @@ function open(id: string, project: string) {
     <QueryClientProvider client={queries}>
       <TooltipProvider>
         <SessionProvider session={session}>
-          <Marks describe={(label) => label.attributes.words as string} />
+          <Marks listed={listed} describe={(label) => label.attributes.words as string} />
         </SessionProvider>
       </TooltipProvider>
     </QueryClientProvider>,
@@ -116,5 +116,20 @@ it("shows the labels of a class behind its number, and words without a click", a
   ]);
   mark("dog", "Bella");
   expect(screen.getByRole("list", { name: "Labels of dog" }).textContent).toBe("RexBella");
+  await leave();
+});
+
+/** Given work that lists its labels itself, a class says how many it has and does not unfold. */
+it("only counts the labels of a class where the work lists them", async () => {
+  const { session, leave } = open("1", "counts", false);
+  const data = { x: 0, y: 0, w: 9, h: 9 };
+  act(() => {
+    session.add({ class_id: "bird", kind: "bbox", data, attributes: { words: "a wren" } });
+    session.add({ class_id: "bird", kind: "bbox", data, attributes: { words: "an owl" } });
+  });
+  const row = screen.getByRole("button", { name: /^bird/ }).closest("li")!;
+  expect(row.textContent).toMatch(/2$/);
+  expect(row.querySelector("[aria-expanded]")).toBeNull();
+  expect(screen.queryByText("a wren")).toBeNull();
   await leave();
 });

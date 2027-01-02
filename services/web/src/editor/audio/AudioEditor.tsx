@@ -42,7 +42,8 @@ function Editor() {
     <TapeContext value={tape}>
       <EditorFrame
         peek={isMarked ? 66 : undefined}
-        thumb={() => tape && <ThumbPlayer />}
+        thumb={isMarked ? () => tape && <ThumbPlayer /> : undefined}
+        bar={small && !isMarked && tape && <Looking />}
         play={tape && <Transport />}
         next={tape?.isMarked && <AudioNext />}
         corner={tape && <Looking />}
@@ -104,9 +105,15 @@ function Work() {
       </div>
       <TallHandle />
       {small && (
-        <div className="flex h-10 shrink-0 items-center px-2">
-          <Position />
-          {tape.isMarked && <Unlabeled />}
+        <div className="flex min-h-10 shrink-0 items-center px-2">
+          {tape.isMarked ? (
+            <>
+              <Position />
+              <Unlabeled />
+            </>
+          ) : (
+            <Transport />
+          )}
         </div>
       )}
       {/* Always as high: with every new row, the wave would move away under the pointer. */}

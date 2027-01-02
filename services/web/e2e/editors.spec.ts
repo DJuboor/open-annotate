@@ -440,11 +440,12 @@ test("who speaks over somebody else is found on their own microphone", async ({ 
   await page.keyboard.press("h");
   await page.keyboard.type("So we went home. [la");
   await page.getByRole("option", { name: "[laughter]" }).click();
-  await expect(page.getByRole("button", { name: "1 sound without a label" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "1 sound without a label" })).toBeVisible();
   await page.keyboard.press("g");
   await page.keyboard.press("h");
   await page.keyboard.type("Mm-hm.");
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: /without a label/ })).toBeHidden();
 
   const labels = await stored(world.owner, task!);

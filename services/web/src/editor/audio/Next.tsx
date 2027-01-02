@@ -193,60 +193,63 @@ function SelectedSegments() {
               />
             )}
             {canMake && !isMade && !isOpen && (
-              <Button size="sm" onClick={() => tape.makeLower()}>
-                {make}
-                <Kbd keys={key("y")} className="pointer-coarse:hidden" />
-              </Button>
+              <Tooltip content={isWhole ? make : `${make} from the text`} keys={key("y")}>
+                <Button size="sm" onClick={() => tape.makeLower()}>
+                  {make}
+                </Button>
+              </Tooltip>
             )}
           </>
         }
         more={
-          one && canMark
-            ? [
-                isRare && split,
-                isRare && join,
-                canMake &&
-                  (isMade || isOpen) && {
-                    label: `${make}${isWhole ? "" : " from the text"}`,
-                    icon: TextCursorInput,
-                    keys: key("y"),
-                    onSelect: () => tape.makeLower(),
+          !one
+            ? [isRare && join]
+            : canMark
+              ? [
+                  isRare && split,
+                  isRare && join,
+                  canMake &&
+                    (isMade || isOpen) && {
+                      label: `${make}${isWhole ? "" : " from the text"}`,
+                      icon: TextCursorInput,
+                      keys: key("y"),
+                      onSelect: () => tape.makeLower(),
+                    },
+                  isLayered &&
+                    !!lower && {
+                      label: "Signs of the IPA",
+                      icon: Languages,
+                      checked: signs,
+                      keys: key("i"),
+                      onSelect: showSigns,
+                    },
+                  !!layers.above(classId) && {
+                    label: "One layer up",
+                    icon: ArrowUpFromLine,
+                    keys: "shift+arrowup",
+                    onSelect: () => tape.goToLayer(-1),
                   },
-                isLayered &&
-                  !!lower && {
-                    label: "Signs of the IPA",
-                    icon: Languages,
-                    checked: signs,
-                    keys: key("i"),
-                    onSelect: showSigns,
+                  isMade && {
+                    label: "One layer down",
+                    icon: ArrowDownFromLine,
+                    keys: "shift+arrowdown",
+                    onSelect: () => tape.goToLayer(1),
                   },
-                !!layers.above(classId) && {
-                  label: "One layer up",
-                  icon: ArrowUpFromLine,
-                  keys: "shift+arrowup",
-                  onSelect: () => tape.goToLayer(-1),
-                },
-                isMade && {
-                  label: "One layer down",
-                  icon: ArrowDownFromLine,
-                  keys: "shift+arrowdown",
-                  onSelect: () => tape.goToLayer(1),
-                },
-                "line",
-                {
-                  label: "Start it at the playhead",
-                  icon: ArrowLeftToLine,
-                  keys: key("shift+a"),
-                  onSelect: () => tape.moveEdge("start"),
-                },
-                {
-                  label: "End it at the playhead",
-                  icon: ArrowRightToLine,
-                  keys: key("shift+d"),
-                  onSelect: () => tape.moveEdge("end"),
-                },
-              ]
-            : []
+                  "line",
+                  {
+                    label: "Start it at the playhead",
+                    icon: ArrowLeftToLine,
+                    keys: key("shift+a"),
+                    onSelect: () => tape.moveEdge("start"),
+                  },
+                  {
+                    label: "End it at the playhead",
+                    icon: ArrowRightToLine,
+                    keys: key("shift+d"),
+                    onSelect: () => tape.moveEdge("end"),
+                  },
+                ]
+              : []
         }
         onRight={isOpen ? () => tape.finish(true) : undefined}
         // Without the caret, Enter first goes into the text.
