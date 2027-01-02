@@ -26,55 +26,38 @@ export function FollowSwitch({ follower }: { follower: Follower }) {
   if (!follower.engine) return null;
   return (
     <Tooltip content="What you draw stays on its object in the frames that come" keys={KEY}>
-      <span className="mr-2 flex items-center gap-2">
-        <span aria-hidden className="@max-[60rem]:hidden whitespace-nowrap text-ink-2 text-small">
-          {LABEL}
-        </span>
-        <span aria-hidden className="@min-[60rem]:hidden @max-[31rem]:hidden text-ink-2 text-small">
-          Follow
-        </span>
+      <span className="flex items-center gap-2 font-[560]">
+        <span aria-hidden>Follow</span>
         <Switch aria-label={LABEL} checked={isOn} onChange={(on) => follower.turn(on)} />
       </span>
     </Tooltip>
   );
 }
 
-/**
- * How many objects are followed right now, and nothing when there are none.
- *
- * @param floats It lies on the picture, where the bar of the timeline has no room for it.
- */
-export function Following({ follower, floats }: { follower: Follower; floats: boolean }) {
+/** How many objects are followed right now and how far that is, and nothing when there are none. */
+export function Following({ follower }: { follower: Follower }) {
   const { objects, share, isBroken, isSubmitting } = useStore(follower.store);
   const engine = useStore(follower.engine?.store ?? NO_ENGINE);
   if (!objects) return null;
   const isLoading = engine?.phase === "loading";
-  const many = plural(objects, "object");
   const text = isBroken
     ? (engine?.error ?? "This video cannot be read any more")
     : isLoading
       ? "Getting ready to follow"
       : isSubmitting
         ? "Submits when this is done"
-        : `Following ${many}`;
+        : `Following ${plural(objects, "object")}`;
   return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center gap-2",
-        floats
-          ? "-translate-x-1/2 absolute top-3 left-1/2 z-10 max-w-[94%] rounded-lg bg-raised py-1 pr-1 pl-3.5 shadow-pop"
-          : "mr-3",
-      )}
-    >
+    <>
       <span
         role="status"
         title={text}
-        className={cn("num truncate text-small", isBroken ? "text-bad" : "text-ink-2")}
+        className={cn("num mr-1 min-w-0 truncate", isBroken ? "text-bad" : "text-ink-2")}
       >
         {text}
       </span>
       {isBroken ? (
-        <Button size="xs" onClick={follower.retry}>
+        <Button size="sm" onClick={follower.retry}>
           Try again
         </Button>
       ) : (
@@ -82,7 +65,7 @@ export function Following({ follower, floats }: { follower: Follower; floats: bo
       )}
       {isSubmitting ? (
         <Tooltip content="Stops following, and submits what is there">
-          <Button size="xs" onClick={follower.stop}>
+          <Button size="sm" onClick={follower.stop}>
             Submit now
           </Button>
         </Tooltip>
@@ -90,11 +73,9 @@ export function Following({ follower, floats }: { follower: Follower; floats: bo
         <IconButton
           icon={X}
           label="Stop, and keep what was followed so far"
-          side="top"
-          size={floats ? "sm" : "xs"}
           onClick={follower.stop}
         />
       )}
-    </div>
+    </>
   );
 }

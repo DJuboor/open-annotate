@@ -8,7 +8,8 @@ import { endFrame, startFrame, stopsIn } from "../tracks";
 
 export let NAMES = 152; // the column with the names
 export let START = NAMES + 8; // where frame 0 is, with room for a mark on it
-export const RULER = 26;
+export let END = 16; // behind the last frame
+export const RULER = 32;
 export const WAVE = 34;
 export let ROW = 22;
 export const CLOSEST = 28; // pixels per frame
@@ -20,6 +21,7 @@ export function fitTo(small: boolean, classes: Iterable<ObjectClass>): void {
   );
   NAMES = widthOf(names, `12px ${FAMILY}`, 38, small ? [72, 132] : [120, 208]);
   START = NAMES + 8;
+  END = small ? 16 : 36; // room for the button that zooms
   ROW = small ? 36 : 22;
 }
 

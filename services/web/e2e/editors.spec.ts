@@ -112,7 +112,7 @@ test("a box placed once goes with its car through a drive", async ({ world }) =>
   await page.emulateMedia({ reducedMotion: "reduce" });
   const task = (await world.open(project)).find((t) => t.item_key === "street-drive.zip")!;
   await take(page, task);
-  await expect(page.getByText("of 7", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-frame]")).toHaveText("0");
 
   // From above, the second parked car on the right is always at the same place.
   await page.keyboard.press("t");

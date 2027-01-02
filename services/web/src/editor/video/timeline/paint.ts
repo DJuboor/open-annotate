@@ -305,9 +305,9 @@ function drawHead(
     if (!labeled) continue;
     const time = clock((frame * 1000) / fps + 0.001, digits);
     ctx.fillStyle = colors["ink-2"];
-    ctx.fillText(time, at + 4, 11);
+    ctx.fillText(time, at + 4, RULER / 2 - 2);
     ctx.fillStyle = colors["ink-3"];
-    ctx.fillText(`${frame}`, at + 9 + ctx.measureText(time).width, 11);
+    ctx.fillText(`${frame}`, at + 9 + ctx.measureText(time).width, RULER / 2 - 2);
   }
   if (peaks) drawWave(ctx, scene, peaks);
   ctx.fillStyle = colors.line;

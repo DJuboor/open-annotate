@@ -19,7 +19,7 @@ at](../models.md#find-everything-with-the-built-in-finder). What it missed you l
 
 Whatever you draw stays on its object in the frames that come, until the object is gone for good, the
 video cuts to something else, or a later keyframe of yours begins. Several objects are followed at
-once. You can go on working, and the line over the timeline says how many are followed and stops it.
+once. You can go on working, and the bar below the picture says how many are followed and stops it.
 
 - **A correction counts from its frame on.** What was followed before it stays, what comes after is
   followed again, up to your next keyframe. Your own keyframes never change.
@@ -33,7 +33,7 @@ once. You can go on working, and the line over the timeline says how many are fo
 - **Submit** waits until the following is done, and says so. **Submit now** stops it and submits what
   there is. If you change something meanwhile, nothing is submitted.
 
-Turn **Follow what I draw** off over the timeline, in the menu on a phone, or with
+Turn **Follow** off beside the timeline, in the menu on a phone, or with
 <kbd>Shift</kbd>+<kbd>T</kbd>, and labels stand still until you move them. <kbd>A</kbd> then follows
 what is selected from this frame on, and <kbd>Shift</kbd>+<kbd>A</kbd> back to where it came into
 view. Without a selection they follow everything in view that stands still or ends here.

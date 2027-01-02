@@ -73,6 +73,6 @@ export function attributesAtFrame(player: Pick<Playback, "at" | "open" | "close"
       return { ...label, attributes } as Label;
     },
     note: (attribute, label) =>
-      attribute.per_frame && isTrack(label.data) ? "from this frame on" : null,
+      attribute.per_frame && isTrack(label.data) ? "from here on" : null,
   };
 }

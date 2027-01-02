@@ -277,6 +277,12 @@ export function endMoment(session: EditorSession, player: Playback): void {
   if (end_ms > label.data.start_ms) session.update(label.id, { data: { ...label.data, end_ms } });
 }
 
+/** Labels as they come into view, one after the other. */
+export function inTime(labels: Iterable<Label>, player: Playback): Label[] {
+  const first = (label: Label) => framesOf(label, player)?.[0] ?? 0;
+  return [...labels].sort((a, b) => first(a) - first(b));
+}
+
 // --- Finding the way -------------------------------------------------------------------------
 
 /** From which to which frame a label lives, inclusive. null when it is there all the time. */

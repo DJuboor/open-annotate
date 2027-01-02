@@ -226,7 +226,7 @@ test("a box moves evenly from keyframe to keyframe", async ({ world }) => {
   const task = (await world.open(project)).find((t) => t.item_key === "crosswalk.mp4");
   await take(page, task!);
   await page.getByRole("button", { name: "Remove all" }).click();
-  const frame = page.getByTitle("Go to a frame (G)");
+  const frame = page.locator("[data-frame]");
   await expect(frame).toHaveText("0");
 
   // Frame by frame, there and back.
@@ -290,7 +290,7 @@ test("a box stays on its car, and one step back takes all of it away", async ({ 
   await page.keyboard.press("g");
   await page.keyboard.type("250");
   await page.keyboard.press("Enter");
-  await expect(page.getByTitle("Go to a frame (G)")).toHaveText("250");
+  await expect(page.locator("[data-frame]")).toHaveText("250");
   await page.keyboard.press("1");
   const at = await pictureOn(page);
   const { x, y, w, h } = boxAt(car, 250)!;

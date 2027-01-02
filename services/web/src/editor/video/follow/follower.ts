@@ -115,8 +115,8 @@ export class Follower {
           },
         )
       : null;
+    const { onStep: heard, beforeSubmit: before } = session;
     session.onStep = this.changed;
-    const before = session.beforeSubmit;
     session.beforeSubmit = async () => {
       const problems = await before?.();
       return problems?.length ? problems : this.end();
@@ -128,7 +128,7 @@ export class Follower {
     });
     this.detach = () => {
       stop();
-      session.onStep = null;
+      session.onStep = heard;
       session.beforeSubmit = before;
     };
   }
@@ -195,7 +195,7 @@ export class Follower {
   }
 
   /** Somebody changed labels: what has to be followed because of it, or again. */
-  private readonly changed = (step: Step): void => {
+  readonly changed = (step: Step): void => {
     this.submit?.(CHANGED);
     const isDrawing = [...step.values()].every(({ before }) => !before);
     const going: { id: string; job: Job }[] = [];

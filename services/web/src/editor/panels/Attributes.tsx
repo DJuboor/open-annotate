@@ -13,7 +13,7 @@ export interface AttributeStore {
   read(label: Label): Readonly<Record<string, unknown>>;
   /** The label with another value. undefined takes the value away. */
   write(label: Label, attribute: Attribute, value: unknown): Label;
-  /** Words next to the name of an attribute, such as "from this frame on". */
+  /** Words next to the name of an attribute, such as "from here on". */
   note?(attribute: Attribute, label: Label): string | null;
 }
 
@@ -175,7 +175,7 @@ export function Attributes({
         pressed={value === true && !mixed}
         disabled={readOnly}
         keys={keyOf(attribute.id)}
-        title={open ? "Nobody has said yet" : undefined}
+        title={open ? "Nobody has said yet" : (only && note) || undefined}
         onClick={() => set(attribute, value !== true || mixed)}
         className={cn(
           open && "outline-1 outline-ink-4 outline-dashed -outline-offset-1",
@@ -185,7 +185,7 @@ export function Attributes({
         <span>
           {attribute.name}
           {mixed && <span className="opacity-70"> · differs</span>}
-          {note && <span className="opacity-70"> · {note}</span>}
+          {note && !only && <span className="opacity-70"> · {note}</span>}
         </span>
       </ChoiceButton>
     );

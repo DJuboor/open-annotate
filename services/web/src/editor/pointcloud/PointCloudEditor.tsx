@@ -28,6 +28,7 @@ import type { PlayerState } from "../video/player";
 import { Scrub } from "../video/Scrub";
 import { StretchBar } from "../video/StretchBar";
 import { LabelDetails, TrackActs } from "../video/TrackPanel";
+import { Playing } from "../video/timeline/Playing";
 import { Timeline } from "../video/timeline/Timeline";
 import { attributesOfDrive } from "./attributes";
 import { Keys, ScanBar, useFollowing, ViewBar, ViewTools } from "./Controls";
@@ -110,6 +111,7 @@ export default function PointCloudEditor() {
           {small ? <Classes /> : about}
         </>
       }
+      play={player && <Playing player={player} />}
       bottom={player && (small ? <Scrub player={player} /> : <Timeline player={player} />)}
     >
       {player && <StretchBar player={player} />}

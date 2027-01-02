@@ -18,25 +18,27 @@ test("everything in a video is found, followed, and checked with one key each", 
   const [task] = await world.open(project);
   await take(page, task!);
   await page.getByRole("button", { name: "Find and follow everything" }).click();
-  const left = page.getByText(/^\d+ suggestions? to check$/);
-  await expect(left).toBeVisible({ timeout: 120_000 });
-  const count = Number.parseInt((await left.textContent())!, 10);
-  expect(count).toBeGreaterThan(3);
+  const right = page.getByRole("button", { name: /^Right/ });
+  await expect(right).toBeVisible({ timeout: 120_000 });
+  const suggested = async () =>
+    (await stored(world.owner, task!)).filter((t) => t.source === "model" && !t.edited).length;
+  await expect.poll(suggested).toBeGreaterThan(3);
+  const count = await suggested();
 
   await page.keyboard.press("Enter");
-  await expect(left).toHaveText(`${count - 1} suggestions to check`);
+  await expect.poll(suggested).toBe(count - 1);
   await page.keyboard.press("Backspace");
-  await expect(left).toHaveText(`${count - 2} suggestions to check`);
-  await expect(page.getByRole("button", { name: /^This is right/ })).toBeVisible();
+  await expect.poll(suggested).toBe(count - 2);
+  await expect(right).toBeVisible();
 
   const tracks = await stored(world.owner, task!);
   expect(tracks).toHaveLength(count - 1);
-  const [right, ...others] = tracks.map((t) => ({ ...t, data: t.data as Schemas["Track"] }));
-  expect(right).toMatchObject({ source: "model", edited: true });
-  expect(right!.data.keyframes.every((k) => k.computed === "followed")).toBe(true);
+  const [checked, ...others] = tracks.map((t) => ({ ...t, data: t.data as Schemas["Track"] }));
+  expect(checked).toMatchObject({ source: "model", edited: true });
+  expect(checked!.data.keyframes.every((k) => k.computed === "followed")).toBe(true);
   expect(others.every((t) => !t.edited)).toBe(true);
 
   // What is labeled is not suggested again, and what was removed can be found again.
   await page.keyboard.press("Shift+G");
-  await expect(left).toHaveText(`${count - 1} suggestions to check`);
+  await expect.poll(suggested).toBe(count - 1);
 });

@@ -2,7 +2,7 @@
 import { Ellipsis, History, LoaderCircle, WandSparkles } from "lucide-react";
 
 import { clock, plural } from "@/lib/format";
-import { Button, IconButton, Menu, Textarea, Tooltip } from "@/ui";
+import { Button, IconButton, Input, Menu, Tooltip } from "@/ui";
 import { useEditor, useSession } from "../context";
 import type { Label } from "../types";
 import { ACTS, asTrack, framesOf, type Here, here, keyOf, type Moment } from "./acts";
@@ -139,26 +139,32 @@ export function TrackActs({ player, follow }: { player: Playback; follow: Follow
   );
 }
 
-function MomentDetails({ label, player }: { label: Moment; player: Playback }) {
+/** What happens in a moment, in words. */
+export function MomentText({ label, className }: { label: Moment; className?: string }) {
   const session = useSession();
   const readOnly = useEditor((s) => s.readOnly);
-  const { start_ms, end_ms, text } = label.data;
+  const { data } = label;
+  const write = (text: string) =>
+    session.update(label.id, { data: { ...data, text: text || null } }, `text:${label.id}`);
+  return (
+    <Input
+      size="sm"
+      aria-label="Text"
+      placeholder="Text"
+      disabled={readOnly}
+      value={data.text ?? ""}
+      onChange={(e) => write(e.target.value)}
+      className={className}
+    />
+  );
+}
+
+export function MomentDetails({ label, player }: { label: Moment; player: Playback }) {
+  const { start_ms, end_ms } = label.data;
   const [first, last] = framesOf(label as Label, player)!;
-  const set = (data: Partial<Moment["data"]>, merge?: string) =>
-    session.update(label.id, { data: { ...label.data, ...data } }, merge);
   return (
     <>
-      <div>
-        <p className="mb-1 text-caption text-ink-2">Text</p>
-        <Textarea
-          rows={1}
-          aria-label="Text"
-          disabled={readOnly}
-          value={text ?? ""}
-          onChange={(e) => set({ text: e.target.value || null }, `text:${label.id}`)}
-          className="px-2.5 py-1.5 text-small"
-        />
-      </div>
+      <MomentText label={label} />
       <p className="num text-caption text-ink-3">
         {clock(start_ms, 2)} to {clock(end_ms, 2)}, frames {first} to {last}
       </p>

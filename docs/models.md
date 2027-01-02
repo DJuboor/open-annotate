@@ -459,7 +459,7 @@ the object, and a brushed area stays where it is.
 If a connected model can track in videos, such as the [model server](#run-the-model-server), it
 follows outlines and brushed areas instead. Boxes are always followed in the browser.
 
-If the switch **Follow what I draw** is missing under a video, the model is not installed. Get it
+If the switch **Follow** is missing under a video, the model is not installed. Get it
 [with one command](#what-is-built-in).
 
 ## Find the rest

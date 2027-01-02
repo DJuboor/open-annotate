@@ -26,9 +26,9 @@ import { asTrack, framesOf, toKeyframe } from "./acts";
 import { usePlayer } from "./context";
 import type { Follower } from "./follow/follower";
 import { type Playback, RATES } from "./player";
+import { FrameNumber } from "./timeline/Playing";
 import { marksOf, PLACES } from "./timeline/rows";
 import { Tracks } from "./timeline/Timeline";
-import { FrameNumber } from "./timeline/Transport";
 import type { TimelineView } from "./timeline/view";
 import { followedIn, isDrawn, partsOf } from "./tracks";
 

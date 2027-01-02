@@ -1,4 +1,5 @@
 /** The timeline as people use it: scrolling, zooming, and everything that can be dragged. */
+import { markable } from "@/lib/labels";
 import { numbersOf } from "../../context";
 import type { EditorSession, EditorState } from "../../session";
 import type { Label } from "../../types";
@@ -6,7 +7,7 @@ import { addMoment, asTrack, type Moment, type TrackLabel } from "../acts";
 import type { Playback, PlayerState } from "../player";
 import { endAt, endFrame, isDrawn, moveKeyframe, msOf, roomOf, startFrame } from "../tracks";
 import { type Colors, headOf, paint, readColors } from "./paint";
-import { CLOSEST, NAMES, ROW, type Row, rowsOf, START } from "./rows";
+import { CLOSEST, END, NAMES, ROW, type Row, rowsOf, START } from "./rows";
 
 export type Hit =
   | { type: "ruler" | "nothing" }
@@ -23,6 +24,14 @@ const FINGER = 16; // the same for a finger
 const STRAY = 8; // pixels after which a finger is moving something, and in which direction
 const SNAP = 7; // pixels to the frame on screen that an edge is drawn to
 const WIDEST = 16_000_000; // browsers cannot scroll much further
+
+/** What the page around the timeline has to know. */
+export interface Look {
+  /** How high it is with all its rows. */
+  height: number;
+  /** How much of the video is in sight. "always": it cannot be shown any larger. */
+  shown: "always" | "all" | "part";
+}
 
 export class TimelineView {
   private readonly ctx: CanvasRenderingContext2D;
@@ -52,6 +61,7 @@ export class TimelineView {
     private readonly canvas: HTMLCanvasElement,
     private readonly session: EditorSession,
     private readonly player: Playback,
+    private readonly tell: (look: Look) => void = () => {},
   ) {
     this.ctx = canvas.getContext("2d")!;
     this.sizer = canvas.parentElement!;
@@ -150,7 +160,7 @@ export class TimelineView {
 
   /** Pixels per frame at which the whole video fits. */
   private get least(): number {
-    return (this.scroller.clientWidth - START - 16) / this.player.count;
+    return (this.scroller.clientWidth - START - END) / this.player.count;
   }
 
   private get most(): number {
@@ -159,9 +169,16 @@ export class TimelineView {
 
   private resize(): void {
     const width =
-      this.scale > this.least * 1.0001 ? START + this.player.count * this.scale + 16 : 0;
+      this.scale > this.least * 1.0001 ? START + this.player.count * this.scale + END : 0;
     this.sizer.style.width = width ? `${width}px` : "100%";
-    this.sizer.style.height = `${headOf(this.peaks) + this.rows.length * ROW + 4}px`;
+    const { length } = this.rows;
+    // Without any, one empty row says that there will be some.
+    const isEmpty = !length && markable(this.session.state.workspace.label_schema).length > 0;
+    const height = headOf(this.peaks) + (isEmpty ? 1 : length) * ROW + 4;
+    this.sizer.style.height = `${height}px`;
+    const bar = this.scroller.offsetHeight - this.scroller.clientHeight;
+    const isFixed = this.most <= this.least * 1.0001;
+    this.tell({ height: height + bar, shown: isFixed ? "always" : width ? "part" : "all" });
     this.redraw();
   }
 

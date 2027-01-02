@@ -19,6 +19,8 @@ export function BoardNext({
   board,
   more = [],
   actions,
+  doing: theirs,
+  hint: how,
   otherwise,
   ...rest
 }: {
@@ -40,6 +42,10 @@ export function BoardNext({
   isLong?: boolean;
   /** What they do now and then, before everything that can be done with shapes. */
   more?: MenuEntry[];
+  /** What only this editor has half done. What is half drawn comes first. */
+  doing?: ReactNode;
+  /** How to begin, where that is not with a tool. */
+  hint?: string;
   /** What to offer while nothing else comes next. */
   otherwise?: ReactNode;
 }) {
@@ -59,8 +65,8 @@ export function BoardNext({
   const paints = tool === "brush";
   // How to change a shape is said once, when somebody selects the first one of its kind.
   const isHow = !touch && (tool === "select" || !!board.parts?.advice);
-  const how = useHint(isHow ? hint : "", false, true);
-  let doing: ReactNode;
+  const change = useHint(isHow ? hint : "", false, true);
+  let doing = theirs;
   if (readOnly) doing = null;
   else if (isDrawing) doing = <Drawing board={board} />;
   else if (paints && !isSelected) doing = <Painting board={board} />;
@@ -70,14 +76,14 @@ export function BoardNext({
       finder={finder}
       onCheck={onCheck}
       otherwise={otherwise}
-      hint={busy ? "" : hint}
+      hint={busy ? "" : (how ?? hint)}
       selected={
         <Selected
           {...selected}
           above={
-            (how || above) && (
+            (change || above) && (
               <>
-                {how && <p className="px-0.5 text-ink-2">{how}</p>}
+                {change && <p className="px-0.5 text-ink-2">{change}</p>}
                 {above}
               </>
             )

@@ -10,7 +10,8 @@ import type { Playback } from "./player";
 
 const act = ACTS.find((a) => a.keys === "z")!;
 
-export function StretchBar({ player }: { player: Playback }) {
+/** The button that moves the frames around this one too, or null when nothing was moved here. */
+export function useStretch(player: Playback) {
   const session = useSession();
   useEffect(() => watchCorrections(session, player), [session, player]);
   const last = useStore(correctionsOf(session).offer, (s) => s.last);
@@ -20,14 +21,21 @@ export function StretchBar({ player }: { player: Playback }) {
   const at = here(session, player);
   if (!last || readOnly || !act.can(at)) return null;
   return (
-    <div className="-translate-x-1/2 absolute bottom-4 md:bottom-14 left-1/2 z-10 md:pointer-coarse:bottom-20 flex w-max max-w-[94%] animate-fade items-center gap-3 rounded-lg bg-raised py-1.5 pr-1.5 pl-4 shadow-pop">
+    <Button size="sm" onClick={() => act.run(at)}>
+      Move the frames around it too
+      <Kbd keys="z" className="pointer-coarse:hidden" />
+    </Button>
+  );
+}
+
+/** Over the picture, where no bar is below it. */
+export function StretchBar({ player }: { player: Playback }) {
+  const button = useStretch(player);
+  if (!button) return null;
+  return (
+    <div className="-translate-x-1/2 absolute bottom-4 left-1/2 z-10 flex w-max max-w-[94%] animate-fade items-center gap-3 rounded-lg bg-raised py-1.5 pr-1.5 pl-4 shadow-pop">
       <span className="text-ink-2">Moved in this frame</span>
-      <Button size="sm" onClick={() => act.run(at)}>
-        Move the frames around it too
-        <span className="pointer-coarse:hidden">
-          <Kbd keys="z" />
-        </span>
-      </Button>
+      {button}
     </div>
   );
 }

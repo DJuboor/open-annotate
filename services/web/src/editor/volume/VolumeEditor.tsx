@@ -35,6 +35,7 @@ import { Keys as LoopKeys } from "../video/Keys";
 import { atFrame, attributesAtFrame } from "../video/projection";
 import { Scrub } from "../video/Scrub";
 import { LabelDetails, whereabouts } from "../video/TrackPanel";
+import { Playing } from "../video/timeline/Playing";
 import { Timeline } from "../video/timeline/Timeline";
 import { Beside } from "./beside";
 import { RangeBar, Readout, SliceNumber, WindowKeys, WindowMenu } from "./Controls";
@@ -312,6 +313,7 @@ function Editor({ volume }: { volume: Volume }) {
           {small ? <Classes /> : about}
         </>
       }
+      play={kind === "loop" && player && <Playing player={player} />}
       bottom={
         kind === "loop" &&
         player &&

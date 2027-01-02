@@ -62,16 +62,27 @@ test("what somebody draws in a video follows its object", async ({ page }) => {
   test.slow(); // without a graphics card the model takes its time
   await openProject(page, "Traffic and ships");
   await begin(page);
+  // Somebody fast draws before the first picture of the video is there.
+  let draw = () => {};
+  const drawn = new Promise<void>((resolve) => {
+    draw = resolve;
+  });
+  await page.route(/\.mp4/, async (route) => {
+    await drawn;
+    await route.continue();
+  });
   await openItem(page);
   await expect(page.getByRole("switch", { name: "Follow what I draw" })).toBeVisible();
-  await page.mouse.move(482, 330); // the rickshaw in the middle
+  await page.mouse.move(490, 388); // the rickshaw in the middle
   await page.mouse.down();
-  await page.mouse.move(692, 478, { steps: 5 });
+  await page.mouse.move(722, 545, { steps: 5 });
   await page.mouse.up();
+  draw();
   const following = page.getByRole("button", { name: /^Stop, and keep what was followed/ });
   await expect(following).toBeVisible();
   await expect(following).toBeHidden({ timeout: 120_000 });
   await page.keyboard.press("Shift+ArrowRight");
+  await page.getByRole("button", { name: /^Where it is/ }).click();
   await expect(page.getByText(/^Followed from keyframe/)).toBeVisible();
 });
 

@@ -1,11 +1,12 @@
 /** The follower of the open task, and whether there is one. */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { useOrg } from "@/shell/me";
 import { toast } from "@/ui";
 import { BrowserSegmenter } from "../../canvas/tools/smart/segmenter";
 import { useEditor, useSession } from "../../context";
 import { useSegmenter } from "../../image/SmartSelect";
+import type { Step } from "../../session";
 import type { Player } from "../player";
 import { Engine } from "./engine";
 import { Follower } from "./follower";
@@ -43,6 +44,15 @@ export function useFollower(player: Player | null): Follower | null {
   const segmenter = useSegmenter();
   const outlines = "gpu" in navigator && segmenter instanceof BrowserSegmenter ? segmenter : null;
   const [follower, setFollower] = useState<Follower | null>(null);
+  // Somebody can draw before all of this is known. That is followed as soon as it is.
+  const missed = useRef<Step[]>([]);
+  useEffect(() => {
+    session.onStep = (step) => missed.current.push(step);
+    return () => {
+      missed.current = [];
+      session.onStep = null;
+    };
+  }, [session]);
   useEffect(() => {
     const model = models?.find((m) => m.config.task === "follow");
     if (!player || readOnly || !models || !isKnown || !(model || onServer)) return;
@@ -53,6 +63,11 @@ export function useFollower(player: Player | null): Follower | null {
       );
     const made = new Follower(session, player, model ? inBrowser : null, outlines, onServer, slow);
     setFollower(made);
+    const { labels } = session.state;
+    for (const step of missed.current.splice(0)) {
+      const isNow = [...step].filter(([id, { after }]) => labels.get(id)?.data === after?.data);
+      made.changed(new Map(isNow));
+    }
     if (import.meta.env.DEV) Object.assign(window, { follower: made });
     // These are 23 MB. A phone gets them once somebody draws.
     const isWanted = () =>

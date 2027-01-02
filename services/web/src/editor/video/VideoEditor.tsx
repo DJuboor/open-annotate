@@ -1,47 +1,33 @@
 /** Follows objects through a video and marks moments in it. */
-import { History, ScanSearch, WandSparkles } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { http } from "@/api/client";
+import { clock } from "@/lib/format";
 import { markable } from "@/lib/labels";
-import { useMedia } from "@/lib/media";
-import { type MenuEntry, Spinner } from "@/ui";
+import { Spinner } from "@/ui";
 import type { BoardOptions } from "../canvas/board";
 import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
 import { Light } from "../canvas/Light";
-import { usePicture } from "../canvas/picture";
 import { PEEK, ThumbBar } from "../canvas/Thumb";
-import type { RestTool } from "../canvas/tools/rest";
-import { useClasses, useEditor, useSession } from "../context";
-import { EditorFrame, PanelHint, useSmall } from "../Frame";
-import { RestCard, useFindRest, useIsFinding } from "../image/FindRest";
+import { useClasses, useEditor, useNumbers, useSession } from "../context";
+import { Divider, EditorFrame, useSmall } from "../Frame";
+import { RestCard, useFindRest, useIsFinding, useRestHelp } from "../image/FindRest";
 import { useSegmenter } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
 import { Preparing } from "../Preparing";
-import {
-  Classes,
-  Compare,
-  Inspector,
-  ItemQuestions,
-  LabelList,
-  Models,
-  Relations,
-  Suggestions,
-  useFinder,
-  useRight,
-} from "../panels";
+import { Compare, ItemQuestions, Marks, Models, Suggestions, useFinder, useRight } from "../panels";
 import type { Label } from "../types";
-import { ACTS, framesOf, here } from "./acts";
+import { framesOf, here, inTime } from "./acts";
 import { useFrameOfAddress, usePlayer, useWhereSelected } from "./context";
 import { Following, FollowKey, FollowSwitch } from "./follow/Following";
-import type { Follower } from "./follow/follower";
 import { useFollower } from "./follow/useFollower";
 import { Keys } from "./Keys";
 import { MomentBar } from "./MomentBar";
+import { Details, useActs, VideoNext } from "./Next";
 import { Player } from "./player";
-import { atFrame, attributesAtFrame } from "./projection";
+import { atFrame } from "./projection";
 import { Scrub } from "./Scrub";
 import { StretchBar } from "./StretchBar";
-import { type Follows, LabelDetails, TrackActs, whereabouts } from "./TrackPanel";
+import { Playing } from "./timeline/Playing";
 import { Timeline } from "./timeline/Timeline";
 
 const OPTIONS: BoardOptions = {
@@ -85,8 +71,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
   const classes = useClasses();
   const player = useVideo(url, fps, count);
   const { board, view } = useBoard(undefined, OPTIONS);
-  const { width, height, thumb_url } = useEditor((s) => s.workspace.item);
-  const poster = usePicture(thumb_url ?? null);
+  const { width, height } = useEditor((s) => s.workspace.item);
   const follower = useFollower(player);
   const readOnly = useEditor((s) => s.readOnly);
   const itemId = useEditor((s) => s.workspace.item.id);
@@ -112,8 +97,11 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
 
   useEffect(() => {
     if (!board || !player) return;
-    if (width && height && player.state.frame < 0)
-      board.stage.setPicture(poster?.image ?? null, width, height);
+    if (player.state.frame < 0) {
+      // What somebody draws before the first frame is there belongs to that frame too.
+      board.setProjection(atFrame(player.at, classes));
+      if (width && height) board.stage.setPicture(null, width, height);
+    }
     player.onFrame = (frame, picture) => {
       // What was found belongs to the frame that was on screen.
       if (rest?.busy && frame !== player.state.frame) rest.keep(false);
@@ -133,7 +121,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
       player.onFrame = null;
       host.removeEventListener("pointerdown", pause, { capture: true });
     };
-  }, [board, player, classes, width, height, poster, rest]);
+  }, [board, player, classes, width, height, rest]);
 
   useWhereSelected(player);
   usePlayedClip(player);
@@ -148,16 +136,34 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
   const hasMarks = useEditor((s) => markable(s.workspace.label_schema).length > 0);
   const small = useSmall();
   const finder = useFinder();
-  /** The bar of the timeline has no room to say how far the following is. */
-  const isNarrow = useMedia("(max-width: 1365.98px)") || small;
+  const numbers = useNumbers();
+  const labels = useEditor((s) => s.labels);
+  const order = useMemo(
+    () =>
+      player &&
+      inTime(
+        [...numbers.keys()].flatMap((id) => labels.get(id) ?? []),
+        player,
+      ),
+    [labels, numbers, player],
+  );
   const acts = useActs(player, follower, rest);
   const show = (label: Label) => {
     const frames = player && framesOf(label, player);
     if (frames) player.goto(frames[0]);
   };
-  const { onRight } = useRight(show, () => !!board?.takesEnter);
-  const about = player && (
-    <Selected player={player} follower={follower} small={small} onRight={onRight} />
+  const { onRight, onCheck } = useRight(
+    show,
+    () => !!board?.takesEnter,
+    (labels) => (player ? inTime(labels.values(), player) : labels.values()),
+  );
+  const models = (
+    <Models
+      finder={finder}
+      helps={[useRestHelp(rest)]}
+      place={player ? () => ({ frame: player.at }) : undefined}
+      picture={player ? () => atFrame(player.at, classes) : undefined}
+    />
   );
 
   const card = board && player && rest && isFinding && (
@@ -189,16 +195,50 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
                     look={<Light stage={board.stage} />}
                     acts={acts}
                     onRight={onRight}
-                    instead={onlyMoments && !readOnly && <MomentBar player={player} />}
-                  ></ThumbBar>
+                    instead={
+                      onlyMoments &&
+                      !readOnly && (
+                        <>
+                          {models}
+                          <MomentBar player={player} />
+                        </>
+                      )
+                    }
+                  >
+                    {models}
+                  </ThumbBar>
                 )}
               </>
             )
           : undefined
       }
       peek={hasMarks ? PEEK : ASKED}
-      tools={board && <BoardTools board={board}></BoardTools>}
-      bar={
+      tools={
+        board &&
+        hasMarks && (
+          <>
+            {board.draws && (
+              <>
+                <BoardTools board={board} />
+                <Divider />
+              </>
+            )}
+            {models}
+          </>
+        )
+      }
+      play={player && <Playing player={player} />}
+      next={
+        board &&
+        player &&
+        hasMarks &&
+        (card || (
+          <VideoNext
+            {...{ board, player, follower, finder, acts, onlyMoments, onRight, onCheck }}
+          />
+        ))
+      }
+      corner={
         board && (
           <BoardCorner board={board}>
             <Light stage={board.stage} />
@@ -206,40 +246,23 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
         )
       }
       panel={
-        player && (
+        player &&
+        order && (
           <>
-            {small && about && <div className="in-data-[size=peek]:hidden">{about}</div>}
-            <Suggestions finder={finder} />
-            <Models
-              look="button"
-              finder={finder}
-              place={() => ({ frame: player.at })}
-              picture={() => atFrame(player.at, classes)}
-            />
+            {small && <Suggestions finder={finder} onCheck={onCheck} />}
+            {small && <Details player={player} />}
             <Compare />
-            <ItemQuestions />
-            {!small && <Classes />}
-            {onlyMoments && !small && (
-              <PanelHint>
-                Press I where it starts and O where it ends, or drag in its row.
-              </PanelHint>
-            )}
-            <Relations />
-            <LabelList
-              describe={(label) => whereabouts(label, player)}
+            <Marks
+              order={order}
+              describe={(label) => label.kind === "segment" && label.data.text}
+              note={(label) => {
+                const frames = framesOf(label, player);
+                return frames && clock((frames[0] * 1000) / fps + 0.001);
+              }}
               onPick={(label) => board?.show(label.id) || show(label)}
               onOpen={show}
-              empty={
-                onlyMoments
-                  ? small
-                    ? "Nothing is labeled yet. Tap Starts here where something begins."
-                    : "Nothing is labeled yet."
-                  : follower?.engine
-                    ? "Nothing is labeled yet. Choose a class, then draw on the picture. While Follow what I draw is on, the label stays on its object in the frames that come."
-                    : "Nothing is labeled yet. Choose a class, then draw on the picture. Move the label wherever it no longer fits, and it moves evenly in between."
-              }
             />
-            {small ? <Classes /> : about}
+            <ItemQuestions />
           </>
         )
       }
@@ -248,77 +271,23 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
         (small ? (
           <Scrub player={player} follower={follower} />
         ) : (
-          <Timeline player={player}>
-            {follower && !isNarrow && <Following follower={follower} floats={false} />}
-            {follower && <FollowSwitch follower={follower} />}
-          </Timeline>
+          <Timeline player={player} head={follower && <FollowSwitch follower={follower} />} />
         ))
       }
     >
       {view}
-      {!small && card}
-      {follower && isNarrow && !isFinding && <Following follower={follower} floats />}
+      {small && follower && !isFinding && (
+        <div className="-translate-x-1/2 absolute top-3 left-1/2 z-10 flex max-w-[94%] items-center gap-2 rounded-lg bg-raised py-1 pr-1 pl-3.5 shadow-pop empty:hidden">
+          <Following follower={follower} />
+        </div>
+      )}
       {follower && <FollowKey follower={follower} />}
-      {player && <StretchBar player={player} />}
+      {small && player && <StretchBar player={player} />}
       {player && <Loading player={player} />}
       {player && board && <Keys board={board} player={player} follower={follower} />}
     </EditorFrame>
   );
 }
-
-/** The buttons for following, in the panel. */
-const inVideo = (follower: Follower): Follows => ({
-  busy: false,
-  hint: "Keeps it on its object in the frames after this one",
-  can: (at) => follower.can(at, 1),
-  run: (at) => follower.run(at, 1),
-  back: {
-    can: (at) => follower.can(at, -1),
-    run: (at) => follower.run(at, -1),
-  },
-});
-
-/** What can be done with the selected tracks here, for a menu. The panel has it as buttons. */
-function useActs(
-  player: Player | null,
-  follower: Follower | null,
-  rest: RestTool | null,
-): MenuEntry[] {
-  const session = useSession();
-  useEditor((s) => s.selected);
-  useEditor((s) => s.labels);
-  useSyncExternalStore(player?.store.subscribe ?? never, () => player?.state.calm ?? -1);
-  if (!player) return [];
-  const at = here(session, player);
-  if (!at.tracks.length) return [];
-  return [
-    ...ACTS.filter((act) => act.can(at)).map((act) => ({
-      label: act.label(at),
-      icon: act.icon,
-      keys: act.keys,
-      onSelect: () => act.run(at),
-    })),
-    !!follower?.can(at, 1) && {
-      label: "Follow from here",
-      icon: WandSparkles,
-      keys: "a",
-      onSelect: () => follower.run(at, 1),
-    },
-    !!follower?.can(at, -1) && {
-      label: "Follow back from here",
-      icon: History,
-      keys: "shift+a",
-      onSelect: () => follower.run(at, -1),
-    },
-    !!rest && {
-      label: "Find the rest",
-      icon: ScanSearch,
-      keys: "shift+j",
-      onSelect: () => void rest.start(),
-    },
-  ];
-}
-const never = () => () => {};
 
 const ASKED = 200; // pixels of the panel on a phone that show a question with its answers
 const CLIP = 60; // seconds
@@ -334,32 +303,6 @@ function usePlayedClip(player: Player | null) {
     // Not from a frame that a link points to.
     if (!readOnly && player.at === 0) player.play();
   }, [player, isClip, readOnly]);
-}
-
-function Selected({
-  player,
-  follower,
-  small,
-  onRight,
-}: {
-  player: Player;
-  follower: Follower | null;
-  small: boolean;
-  onRight?: () => void;
-}) {
-  // Attributes may be different in every frame.
-  usePlayer(player, (s) => s.calm);
-  const attributes = useMemo(() => attributesAtFrame(player), [player]);
-  const follow = useMemo(() => follower && inVideo(follower), [follower]);
-  return (
-    <Inspector
-      belowList={!small}
-      onRight={onRight}
-      attributes={attributes}
-      details={(label) => <LabelDetails label={label} player={player} follow={follow} />}
-      several={() => <TrackActs player={player} follow={follow} />}
-    />
-  );
 }
 
 function Loading({ player }: { player: Player }) {

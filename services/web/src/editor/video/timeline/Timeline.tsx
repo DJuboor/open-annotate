@@ -1,48 +1,42 @@
 /** Tracks, moments and sound over time, below the picture. Its upper edge can be dragged. */
+import { Minus, Plus, UnfoldHorizontal } from "lucide-react";
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
-  useEffect,
+  useCallback,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { cn } from "@/lib/cn";
 import { markable } from "@/lib/labels";
-import { ContextMenu, type MenuEntry } from "@/ui";
+import { ContextMenu, IconButton, type MenuEntry } from "@/ui";
 import { useClasses, useEditor, useSession } from "../../context";
 import { useEditorActions } from "../../Frame";
 import { ACTS, addMoment, here, keyOf } from "../acts";
 import type { Playback } from "../player";
-import { fitTo, ROW, RULER, WAVE } from "./rows";
-import { Transport } from "./Transport";
-import { type Hit, TimelineView } from "./view";
+import { fitTo, ROW, RULER } from "./rows";
+import { type Hit, type Look, TimelineView } from "./view";
 
 const HEIGHT = "oa-timeline-height";
-const USUAL = 232;
-const LEAST = 100;
-const BAR = 36;
+const USUAL = 196;
 
-/** How high it is before anybody drags its edge: no higher than what can be marked needs. */
-function useUsual(): number {
-  const classes = markable(useEditor((s) => s.workspace.label_schema));
-  const hasSound = useEditor((s) => s.workspace.item.peaks_url != null);
-  if (classes.some((c) => c.kinds.some((kind) => kind !== "segment"))) return USUAL;
-  const rows = (classes.length + (classes.length ? 1 : 0)) * ROW;
-  return Math.min(USUAL, BAR + RULER + (hasSound ? WAVE : 0) + rows + 4);
-}
-
-/** @param children What else is in the bar above the rows. */
-export function Timeline({ player, children }: { player: Playback; children?: ReactNode }) {
+/** As high as its rows, up to a height that people can change. @param head Above the names. */
+export function Timeline({ player, head }: { player: Playback; head?: ReactNode }) {
   const view = useRef<TimelineView | null>(null);
   const { trial } = useEditorActions();
-  const usual = useUsual();
-  const key = usual === USUAL ? HEIGHT : `${HEIGHT}-moments`;
-  const [height, setHeight] = useState(() => Number(localStorage.getItem(key)) || usual);
+  const [look, setLook] = useState<Look>({ height: RULER + ROW, shown: "all" });
+  const [most, setMost] = useState(() => Number(localStorage.getItem(HEIGHT)) || USUAL);
   const start = useRef<{ y: number; height: number } | null>(null);
+  const height = Math.min(look.height, most);
+  const tell = useCallback((now: Look) => {
+    setLook((was) => (was.height === now.height && was.shown === now.shown ? was : now));
+  }, []);
   const resize = (e: ReactPointerEvent) => {
     if (!start.current) return;
     const wanted = start.current.height + start.current.y - e.clientY;
-    setHeight(Math.round(Math.max(LEAST, Math.min(window.innerHeight * 0.65, wanted))));
+    setMost(Math.round(Math.max(RULER + ROW, Math.min(window.innerHeight * 0.65, wanted))));
   };
   return (
     <section
@@ -50,6 +44,7 @@ export function Timeline({ player, children }: { player: Playback; children?: Re
       style={{ height, maxHeight: trial ? "45%" : "65vh" }}
       className="relative flex shrink-0 flex-col bg-surface"
     >
+      <Tracks player={player} view={view} tell={tell} />
       <div
         aria-hidden
         onPointerDown={(e) => {
@@ -59,17 +54,48 @@ export function Timeline({ player, children }: { player: Playback; children?: Re
         onPointerMove={resize}
         onPointerUp={() => {
           start.current = null;
-          localStorage.setItem(key, String(height));
+          localStorage.setItem(HEIGHT, String(most));
         }}
-        onDoubleClick={() => setHeight(usual)}
-        className="group absolute inset-x-0 top-0 z-10 grid h-2 cursor-row-resize place-items-center"
+        onDoubleClick={() => setMost(USUAL)}
+        className="group absolute inset-x-0 top-0 grid h-1.5 cursor-row-resize place-items-center"
       >
         <span className="h-1 w-10 rounded-full transition-colors group-hover:bg-ink-4" />
       </div>
-      <Transport player={player} view={view}>
-        {children}
-      </Transport>
-      <Tracks player={player} view={view} />
+      <div className="absolute top-0 left-3 flex items-center" style={{ height: RULER - 1 }}>
+        {head}
+      </div>
+      {look.shown !== "always" && (
+        <div
+          className={cn(
+            "absolute top-0 right-1 flex items-center",
+            look.shown === "part" && "bg-surface",
+          )}
+          style={{ height: RULER - 1 }}
+        >
+          {look.shown === "part" && (
+            <>
+              <IconButton
+                icon={UnfoldHorizontal}
+                label="Show the whole video"
+                size="xs"
+                onClick={() => view.current?.fit()}
+              />
+              <IconButton
+                icon={Minus}
+                label="Show more of the video"
+                size="xs"
+                onClick={() => view.current?.zoom(1 / 1.6)}
+              />
+            </>
+          )}
+          <IconButton
+            icon={Plus}
+            label="Show less, up to single frames"
+            size="xs"
+            onClick={() => view.current?.zoom(1.6)}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -78,10 +104,12 @@ export function Timeline({ player, children }: { player: Playback; children?: Re
 export function Tracks({
   player,
   view,
+  tell,
   small = false,
 }: {
   player: Playback;
   view: RefObject<TimelineView | null>;
+  tell?: (look: Look) => void;
   /** On a phone. */
   small?: boolean;
 }) {
@@ -93,9 +121,10 @@ export function Tracks({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [asked, setAsked] = useState<Hit>({ type: "nothing" });
 
-  useEffect(() => {
+  // Before anybody sees it, because it says how high it has to be.
+  useLayoutEffect(() => {
     fitTo(small, markable(session.state.workspace.label_schema));
-    const made = new TimelineView(scroller.current!, canvas.current!, session, player);
+    const made = new TimelineView(scroller.current!, canvas.current!, session, player, tell);
     view.current = made;
     const stop = new AbortController();
     if (peaksUrl)
@@ -110,7 +139,7 @@ export function Tracks({
       stop.abort();
       made.destroy();
     };
-  }, [session, player, peaksUrl, view, small]);
+  }, [session, player, peaksUrl, view, tell, small]);
 
   const items = (): MenuEntry[] => {
     if (asked.type === "lane") {
