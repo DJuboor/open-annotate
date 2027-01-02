@@ -69,7 +69,7 @@ class Hand:
         """Return what they make of an item when these are the right labels."""
         done = Attempt([])
         offered = {label.id: label for label in suggested}
-        in_layers = any(c.within for c in self._checker.classes.values())
+        in_layers = _has_layers(self._checker)
         if in_layers:
             right, suggested = self._moved_together(right, offered, done), []
         for label in right:
@@ -289,6 +289,20 @@ class Hand:
         done.labels = [x for x in done.labels if x.kind != Kind.ANSWER] + list(answers.values())
 
 
+def settled(
+    checker: SchemaChecker, right: Sequence[AnnotationIn], attempts: Sequence[Attempt]
+) -> list[AnnotationIn]:
+    """Return what a reviewer accepts: each label as the first one made it who has it right.
+
+    What nobody has right is corrected. So is all of it where stretches lie in others, because the
+    edges of different people do not meet.
+    """
+    if _has_layers(checker):
+        return list(right)
+    made = [{x.id: x for x in a.labels if x.id not in a.wrong} for a in attempts]
+    return [next((found[x.id] for found in made if x.id in found), x) for x in right]
+
+
 def changes(
     before: Sequence[Any], after: Sequence[AnnotationIn]
 ) -> tuple[list[AnnotationIn], list[uuid.UUID]]:
@@ -296,6 +310,10 @@ def changes(
     old = {label.id: label for label in before}
     changed = [x for x in after if x.id not in old or not _same(old[x.id], x)]
     return copy.deepcopy(changed), sorted(set(old) - {x.id for x in after})
+
+
+def _has_layers(checker: SchemaChecker) -> bool:
+    return any(c.within for c in checker.classes.values())
 
 
 def _same(a: Any, b: Any) -> bool:

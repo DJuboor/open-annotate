@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from openannotate_server import db, demo, demo_talks, queue, samples
 from openannotate_server.alike import sound, speech, voice
 from openannotate_server.checks import SchemaChecker
-from openannotate_server.mistakes import Hand
+from openannotate_server.mistakes import Hand, settled
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -103,6 +103,23 @@ def test_invented_people_hand_in_no_caption_alone():
         for item in chosen.items:
             attempt = hand.label(item.labels, item.suggestions, None)
             assert checker.missing(attempt.labels, None) == [], (seed, item.key)
+
+
+@pytest.mark.parametrize("sample_id", ["papers", "voices"])
+def test_an_invented_reviewer_chooses_what_somebody_has_right(sample_id: str):
+    """Given two people who get some of it wrong, what is accepted has each label as the first of
+    them made it who has it right. What both have wrong is corrected, and nothing else is there.
+    """
+    chosen = samples.sample(sample_id)
+    checker = SchemaChecker(chosen.label_schema)
+    hand = Hand(checker, 0.3, random.Random(sample_id))
+    for item in chosen.items:
+        both = [hand.label(item.labels, item.suggestions, None) for _ in range(2)]
+        final = settled(checker, item.labels, both)
+        assert checker.missing(final, None) == [], item.key
+        made = [x for attempt in both for x in attempt.labels if x.id not in attempt.wrong]
+        for label, right in zip(final, item.labels, strict=True):
+            assert label == next((x for x in made if x.id == right.id), right), item.key
 
 
 @pytest.mark.parametrize("sample_id", ["voices", "robot"])
@@ -236,21 +253,24 @@ def test_samples_with_a_map_have_as_many_of_each_kind(sample_id: str, kinds: int
     assert set(counts.values()) == {each}
 
 
-@pytest.mark.parametrize("who", ["right", "suggested", "careless"])
+@pytest.mark.parametrize("who", ["right", "suggested", "careless", "accepted"])
 def test_sounds_fill_words_and_words_lie_in_sentences(who: str):
     """Given sentences with words and sounds, no label sticks out of the one that it lies in.
 
-    That holds for the right labels, for what the program found, and for what somebody makes of
-    them in the demo who moves many edges.
+    That holds for the right labels, for what the program found, for what somebody makes of them in
+    the demo who moves many edges, and for what is accepted of that.
     """
     chosen = samples.sample("words")
-    careless = Hand(SchemaChecker(chosen.label_schema), 0.3, random.Random(0))
+    checker = SchemaChecker(chosen.label_schema)
+    careless = Hand(checker, 0.3, random.Random(0))
     for item in chosen.items:
         labels = {"right": item.labels, "suggested": item.suggestions}.get(who)
         if labels is None:
             attempt = careless.label(item.labels, item.suggestions, None)
             labels = attempt.labels
             assert attempt.wrong, item.key
+            if who == "accepted":
+                labels = settled(checker, item.labels, [attempt])
         at: dict[str, list[tuple[int, int]]] = {"sentence": [], "word": [], "sound": []}
         for label in labels:
             if label.class_id in at:

@@ -40,7 +40,7 @@ from openannotate_server.batches import TasksEdit
 from openannotate_server.checks import SchemaChecker
 from openannotate_server.db import session
 from openannotate_server.geometry import iou
-from openannotate_server.mistakes import Attempt, Hand, changes
+from openannotate_server.mistakes import Attempt, Hand, changes, settled
 from openannotate_server.models import (
     Annotation,
     Assignment,
@@ -650,7 +650,8 @@ async def _review(p: _Running, task: _Work, *, strict: bool) -> None:
         base = task.attempts[review.based_on][1] if review.based_on in task.attempts else None
         after = before
         if base and base.wrong and p.rng.random() > 4 * reviewer.errors:
-            after = task.item.labels
+            others = [attempt for _, attempt in task.attempts.values() if attempt is not base]
+            after = settled(p.checker, task.item.labels, [base, *others])
         upserts, deletes = changes(before, after)
         body = task_routes.SubmitIn(
             base_version=review.version, upserts=upserts, deletes=deletes, active_ms=spent
