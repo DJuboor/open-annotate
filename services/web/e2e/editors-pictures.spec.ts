@@ -342,22 +342,24 @@ test("what is on the screen becomes an example that everybody sees before they g
   expect(width / height).toBeCloseTo(item.width! / item.height!, 1);
 });
 
-test("instructions stand beside the work, which can be done while they are open", async ({
+test("instructions come before the work once, and after that they stay open beside it", async ({
   world,
 }) => {
   const project = await world.sample("street");
   const lena = await world.person("Lena", "annotator", project);
   const { page } = lena;
   await page.goto(`/projects/${project.id}/label`);
-  const instructions = instructionsOn(page);
-  await expect(instructions).toBeVisible();
+  const start = page
+    .getByRole("dialog", { name: "Instructions" })
+    .getByRole("button", { name: "Start labeling" });
+  await start.click();
+  await expect(instructionsOn(page)).toBeHidden();
+  await page.keyboard.press("Shift+I");
+  await expect(page.getByRole("region", { name: "Instructions" })).toBeVisible();
+  await expect(start).toBeHidden();
   // Nothing lies over the classes: this click would fail if something did.
   await page.getByRole("button", { name: /^Bus/ }).first().click();
-  await page.getByRole("button", { name: "Start labeling" }).click();
-  await expect(instructions).toBeHidden();
-  await page.keyboard.press("Shift+I");
-  await expect(instructions).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start labeling" })).toBeHidden();
+  await expect(instructionsOn(page)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(instructions).toBeHidden();
+  await expect(instructionsOn(page)).toBeHidden();
 });

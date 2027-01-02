@@ -149,7 +149,7 @@ test("one click makes a model from finished labels, and another has it label the
   const [task] = await world.open(project);
   await take(page, task!);
   await ready(page);
-  await expect(page.getByText("1 suggestion to check")).toBeVisible();
+  await expect(page.getByText("1 to check")).toBeVisible();
   server.close();
 
   // An export says the same, and has the same way out.
