@@ -1,16 +1,19 @@
 /** The gray values of a scan: which of them are shown, which can be painted, and what is where. */
 import { ChevronDown, Contrast } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, Input, Kbd, Menu, type MenuEntry } from "@/ui";
+import { Button, Field, Input, Kbd, Menu, type MenuEntry, Popover, Tooltip } from "@/ui";
 import type { Board } from "../canvas/board";
 import { useBoardState } from "../canvas/Canvas";
 import { useEditor } from "../context";
 import { useClassRows } from "../panels/classList";
 import { usePlayer } from "../video/context";
 import type { Playback } from "../video/player";
+import type { Beside } from "./beside";
 import { useViewer } from "./context";
 import { spacingOf } from "./planes";
 import { numberOf, type Viewer } from "./viewer";
@@ -103,12 +106,12 @@ export function WindowMenu({
     })),
     "line",
     {
-      label: "Fit to what is in view",
+      label: "Fit to view",
       keys: "shift+0",
       onSelect: () => spread(viewer, board, at()),
     },
     {
-      label: "Swap black and white",
+      label: "Invert",
       checked: inverted,
       keys: "i",
       onSelect: () => viewer.invert(),
@@ -119,46 +122,47 @@ export function WindowMenu({
     <Menu
       align={onPicture ? "start" : "center"}
       trigger={
-        <button
-          type="button"
-          title="Which gray values are shown. Pull with the right mouse button to change them"
-          className={cn(
-            "pointer-events-auto flex h-8 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 text-small",
-            onPicture
-              ? "bg-black/55 text-white/90 pointer-coarse:h-10"
-              : "text-ink-2 hover:bg-hover hover:text-ink",
-          )}
+        <Button
+          size="sm"
+          variant="ghost"
+          data-theme={onPicture && "dark"}
+          title="Pull with the right mouse button to change them"
+          className={cn("px-2 font-normal", onPicture && "pointer-events-auto bg-black/55")}
         >
-          <Contrast aria-hidden className="size-4 shrink-0" />
+          <Contrast aria-hidden />
           <span className="sr-only">Gray values{of && !isNamed && ` of ${of}`}</span>
           {isNamed && <span className="text-ink">{of}</span>}
           {name ?? <span className="num">{numbers}</span>}
-          <ChevronDown aria-hidden className="size-3.5 opacity-60" />
-        </button>
+          <ChevronDown aria-hidden className="size-3.5! opacity-60" />
+        </Button>
       }
       items={items}
     />
   );
 }
 
+const ALONE = { store: createStore(() => ({})) };
+
 /** Limits painting to some values, so that a brush that is too large does not matter. */
-export function RangeBar({
-  viewer,
+export function Range({
   board,
+  viewer: home,
+  beside,
   at,
-  isPane,
 }: {
-  viewer: Viewer;
   board: Board;
+  viewer: Viewer;
+  beside: Beside | null;
   at: () => number;
-  /** It is in one of several panes and has less room. */
-  isPane?: boolean;
 }) {
+  useStore((beside ?? ALONE).store);
+  const viewer = beside?.viewer ?? home; // the one that the pointer was on last
   const range = useViewer(viewer, (s) => s.range);
+  const [isOpen, setOpen] = useState(false);
   const tool = useBoardState(board, (s) => s.tool);
-  const touch = useBoardState(board, (s) => s.touch);
   const readOnly = useEditor((s) => s.readOnly);
-  const paints = !readOnly && (tool === "brush" || tool === "grow") && !viewer.header.color;
+  const { color } = viewer.header;
+  const paints = !readOnly && (tool === "brush" || tool === "grow") && !color;
   const toggle = () => {
     if (range) return viewer.set({ range: null });
     // What is selected says best what belongs to it. Without that, what is seen does.
@@ -170,56 +174,62 @@ export function RangeBar({
       : [center - width / 4, center + width / 2];
     viewer.set({ range: [Math.round(low), Math.round(high)] });
   };
-  useShortcuts(
-    [
-      {
-        keys: "u",
-        label: "Paint only some values, or all",
-        group: "Gray values",
-        run: toggle,
-      },
-    ],
-    paints,
-  );
+  const keys = [
+    { keys: "u", label: "Paint only some values, or all", group: "Gray values", run: toggle },
+  ];
+  useShortcuts(keys, paints);
   if (!paints) return null;
-  const { unit } = viewer.header;
   return (
-    <div
-      className={cn(
-        "pointer-events-auto z-10 flex w-max max-w-full items-center gap-2 rounded-lg bg-raised p-1.5 text-ink text-small shadow-pop [text-shadow:none]",
-        !touch && "-translate-x-1/2 absolute left-1/2",
-        !touch && (isPane ? "bottom-6" : "bottom-10"),
-      )}
-    >
-      <Button
-        size="xs"
-        variant="ghost"
-        aria-pressed={!!range}
-        className="aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"
-        onClick={toggle}
-      >
-        Only some values
-        <span className="pointer-coarse:hidden">
-          <Kbd keys="u" />
-        </span>
-      </Button>
-      {range && (
-        <span className="num flex items-center gap-1.5 pr-1.5 text-ink-2">
-          <Bound
-            label="From"
-            value={range[0]}
-            onChange={(v) => viewer.set({ range: [v, range[1]] })}
-          />
-          to
-          <Bound
-            label="To"
-            value={range[1]}
-            onChange={(v) => viewer.set({ range: [range[0], v] })}
-          />
-          {unit}
-        </span>
-      )}
-    </div>
+    <Tooltip content="Which values can be painted" keys="u">
+      <span>
+        <Popover
+          side="top"
+          className="w-64 space-y-3"
+          open={isOpen}
+          onOpenChange={(open) => {
+            if (open && !range) toggle();
+            setOpen(open);
+          }}
+          trigger={
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={!!range}
+              className="num px-2 font-normal aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"
+            >
+              {range ? range.map(numberOf).join(" to ") : "Any value"}
+              <ChevronDown aria-hidden className="size-3.5! opacity-60" />
+            </Button>
+          }
+        >
+          {range && (
+            <div className="grid grid-cols-2 gap-3">
+              <Bound
+                label="From"
+                value={range[0]}
+                onChange={(v) => viewer.set({ range: [v, range[1]] })}
+              />
+              <Bound
+                label="To"
+                value={range[1]}
+                onChange={(v) => viewer.set({ range: [range[0], v] })}
+              />
+            </div>
+          )}
+          <Button
+            size="sm"
+            className="w-full"
+            onClick={() => {
+              viewer.set({ range: null });
+              setOpen(false);
+            }}
+          >
+            Any value
+            <Kbd keys="u" className="pointer-coarse:hidden" />
+          </Button>
+        </Popover>
+      </span>
+    </Tooltip>
   );
 }
 
@@ -235,16 +245,17 @@ function Bound({
   const [text, setText] = useState(String(value));
   useEffect(() => setText(String(value)), [value]);
   return (
-    <Input
-      type="number"
-      aria-label={`${label} this value`}
-      value={text}
-      onChange={(e) => {
-        setText(e.target.value);
-        if (e.target.value !== "" && Number.isFinite(+e.target.value)) onChange(+e.target.value);
-      }}
-      className="h-7 w-19 px-2 text-small"
-    />
+    <Field label={label}>
+      <Input
+        type="number"
+        size="sm"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (e.target.value !== "" && Number.isFinite(+e.target.value)) onChange(+e.target.value);
+        }}
+      />
+    </Field>
   );
 }
 

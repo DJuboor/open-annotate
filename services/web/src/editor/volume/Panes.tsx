@@ -9,7 +9,7 @@ import { Button, IconButton, Kbd, Menu, Segmented, Slider } from "@/ui";
 import type { Board } from "../canvas/board";
 import type { ScanPlayer } from "../pointcloud/playing";
 import { type Beside, type Layout, MOST, Other, type Series } from "./beside";
-import { RangeBar, Readout, SliceNumber, Values, WindowMenu } from "./Controls";
+import { Range, Readout, SliceNumber, Values, WindowMenu } from "./Controls";
 import { useViewer } from "./context";
 import { Letters, PlaneView } from "./PlaneView";
 import type { Viewer } from "./viewer";
@@ -36,7 +36,8 @@ export function Layouts({ beside }: { beside: Beside }) {
   const layout = useStore(beside.store, (s) => s.layout);
   return (
     <Segmented
-      aria-label="How the scans of the patient are shown"
+      aria-label="How the scans are shown"
+      className="flex"
       value={layout}
       onChange={(layout) => beside.set({ layout, ...(layout === "one" && { chosen: 0 }) })}
       options={LAYOUTS.map(({ value, icon: Icon, title }) => ({
@@ -101,11 +102,9 @@ export function Panes(parts: Parts & { small: boolean; days?: number; children?:
             <Sides viewer={home} top="top-10 @md:top-1.5" />
             <Head {...parts} i={i} pane={pane} isOver={pane === over} />
             {i === 0 ? (
-              <Readout viewer={home} board={board} player={player} isPane>
-                {pane === over && <RangeBar viewer={home} board={board} at={at} isPane />}
-              </Readout>
+              <Readout viewer={home} board={board} player={player} isPane />
             ) : (
-              <Foot {...parts} series={series[i]!} isOver={pane === over} />
+              <Foot {...parts} series={series[i]!} />
             )}
             <State {...parts} i={i} />
           </div>
@@ -142,7 +141,7 @@ export function Panes(parts: Parts & { small: boolean; days?: number; children?:
         values={length > 1 ? opened(series) : [{ viewer: home }]}
       >
         {small && <WindowMenu viewer={viewer} of={shown.name} board={board} at={at} onPicture />}
-        <RangeBar viewer={viewer} board={board} at={at} />
+        {small && <Range viewer={home} beside={beside} board={board} at={at} />}
       </Readout>
       <State {...parts} i={chosen} />
     </div>
@@ -213,17 +212,10 @@ function Head({
   );
 }
 
-function Foot({
-  board,
-  player,
-  at,
-  series: { viewer },
-  isOver,
-}: Parts & { series: Series; isOver: boolean }) {
+function Foot({ board, player, series: { viewer } }: Parts & { series: Series }) {
   if (!viewer) return null;
   return (
     <div className="absolute inset-x-3 bottom-2.5 flex items-end justify-end text-caption text-white/80 [text-shadow:0_0_3px_#000]">
-      {isOver && <RangeBar viewer={viewer} board={board} at={at} isPane />}
       <Values of={[{ viewer }]} board={board} player={player} />
     </div>
   );
@@ -257,7 +249,7 @@ function State({ beside, i }: Parts & { i: number }) {
       <span
         title={`It does not say where it is in the patient. Scroll only this one to what ${first} shows`}
       >
-        Scroll to the same place
+        Scroll to match
       </span>
       <Button
         size="xs"
@@ -266,7 +258,7 @@ function State({ beside, i }: Parts & { i: number }) {
         className="pointer-events-auto pointer-coarse:h-11"
         onClick={() => beside.link()}
       >
-        It is the same
+        Same place
         <span className="pointer-coarse:hidden">
           <Kbd keys="j" />
         </span>

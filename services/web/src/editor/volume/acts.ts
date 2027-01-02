@@ -34,7 +34,7 @@ const area =
 export const ACTS: Act[] = [
   {
     keys: "x",
-    label: "Take it out of this slice",
+    label: "Not on this slice",
     icon: EyeOff,
     change: area((track, n, { header }) =>
       shapeAt(track, n) ? s.without(track, n, header.slices) : null,
@@ -42,7 +42,7 @@ export const ACTS: Act[] = [
   },
   {
     keys: "y",
-    label: "Copy it from the nearest slice",
+    label: "Copy nearest slice",
     icon: CopyCheck,
     change: area((track, n, viewer) => {
       const slices = stackOf(track, viewer.header.slices);
@@ -57,13 +57,13 @@ export const ACTS: Act[] = [
   },
   {
     keys: "d",
-    label: "Forget what was drawn here",
+    label: "Fill in again",
     icon: Undo2,
     change: area((track, n, viewer) => s.unpainted(track, n, viewer.header.slices, sizeOf(viewer))),
   },
   {
     keys: "shift+home",
-    label: "Nothing above this slice",
+    label: "Nothing above",
     icon: ArrowUpToLine,
     change: area((track, n, { header, down }) =>
       s.endedAt(track, n, down > 0 ? -1 : 1, header.slices),
@@ -71,7 +71,7 @@ export const ACTS: Act[] = [
   },
   {
     keys: "shift+end",
-    label: "Nothing below this slice",
+    label: "Nothing below",
     icon: ArrowDownToLine,
     change: area((track, n, { header, down }) => s.endedAt(track, n, down, header.slices)),
   },

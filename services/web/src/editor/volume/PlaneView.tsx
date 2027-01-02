@@ -2,7 +2,7 @@
 import { Maximize2, Minimize2 } from "lucide-react";
 import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
-import { IconButton } from "@/ui";
+import { Button, IconButton, Kbd } from "@/ui";
 import { useClasses, useSession } from "../context";
 import type { Label } from "../types";
 import type { Playback } from "../video/player";
@@ -228,16 +228,27 @@ export function PlaneView({
         {plane.title}
       </p>
       <span data-theme="dark" className="absolute top-0.5 right-0.5">
-        <IconButton
-          icon={isLarge ? Minimize2 : Maximize2}
-          label={
-            isLarge ? "Back to the slices" : `Make the ${plane.title.toLowerCase()} plane large`
-          }
-          keys={isLarge || name === SWAPS_WITH ? "z" : undefined}
-          size="sm"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => viewer.set({ large: isLarge ? "slices" : name })}
-        />
+        {isLarge ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            icon={Minimize2}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => viewer.set({ large: "slices" })}
+          >
+            Back to slices
+            <Kbd keys="z" />
+          </Button>
+        ) : (
+          <IconButton
+            icon={Maximize2}
+            label={`Make the ${plane.title.toLowerCase()} plane large`}
+            keys={name === SWAPS_WITH ? "z" : undefined}
+            size="sm"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => viewer.set({ large: name })}
+          />
+        )}
       </span>
       {children}
     </div>

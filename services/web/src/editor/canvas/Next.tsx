@@ -21,6 +21,7 @@ export function BoardNext({
   actions,
   doing: theirs,
   hint: how,
+  paint,
   otherwise,
   ...rest
 }: {
@@ -46,6 +47,8 @@ export function BoardNext({
   doing?: ReactNode;
   /** How to begin, where that is not with a tool. */
   hint?: string;
+  /** What only this editor sets for the brush, or does with what was painted. */
+  paint?: ReactNode;
   /** What to offer while nothing else comes next. */
   otherwise?: ReactNode;
 }) {
@@ -69,7 +72,7 @@ export function BoardNext({
   let doing = theirs;
   if (readOnly) doing = null;
   else if (isDrawing) doing = <Drawing board={board} />;
-  else if (paints && !isSelected) doing = <Painting board={board} />;
+  else if (paints && !isSelected) doing = <Painting board={board}>{paint}</Painting>;
   return (
     <WorkBar
       doing={doing}
@@ -91,7 +94,9 @@ export function BoardNext({
           isBusy={paints}
           actions={
             paints ? (
-              <Painting board={board} />
+              <Painting board={board} hasNext={!rest.onRight}>
+                {paint}
+              </Painting>
             ) : (
               <>
                 {actions}
@@ -154,7 +159,16 @@ export function Drawing({ board }: { board: Board }) {
 }
 
 /** Painting has two sides and a size, and they change all the time. */
-export function Painting({ board }: { board: Board }) {
+export function Painting({
+  board,
+  hasNext = true,
+  children,
+}: {
+  board: Board;
+  /** Off while Enter says that a suggestion is right. */
+  hasNext?: boolean;
+  children?: ReactNode;
+}) {
   const brush = useBoardState(board, (s) => s.brush);
   const next = useBoardState(board, (s) => s.buttons.finish);
   const hint = useBoardState(board, (s) => s.hint);
@@ -185,7 +199,8 @@ export function Painting({ board }: { board: Board }) {
           <span className="num w-7 text-right text-caption text-ink-3">{brush.size}</span>
         </span>
       </Tooltip>
-      {next && (
+      {children}
+      {next && hasNext && (
         <Button size="sm" onClick={() => board.press("finish")}>
           {next}
           <Kbd keys="enter" className="pointer-coarse:hidden" />

@@ -56,17 +56,12 @@ export class WholeTool implements Tool {
   }
 
   get hint(): string {
-    if (this.board.state.touch)
-      return this.thing
-        ? "Tap where something is missing"
-        : "Tap a thing to outline it on all slices";
-    return this.thing
-      ? "Enter takes it. Click where something is missing, Alt+click where it goes too far"
-      : "Click a thing to outline it on all slices, drag a box around it, or Shift+drag along it";
+    const click = this.board.state.touch ? "Tap" : "Click";
+    return this.thing ? `${click} to add a part` : `${click}, or drag a box`;
   }
 
   get buttons(): Buttons {
-    return this.thing ? { finish: "Take it", alt: "Take away" } : {};
+    return this.thing ? { finish: "Keep", alt: "Take away" } : {};
   }
 
   get aim(): Point | null {

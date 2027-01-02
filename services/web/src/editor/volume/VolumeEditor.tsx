@@ -3,50 +3,40 @@
  * filled in between, or followed to where it ends. An ultrasound loop plays like a video, and an
  * X-ray is a single picture with real gray values.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { http } from "@/api/client";
-import { messageOf, Spinner, toastError } from "@/ui";
+import { Checkbox, messageOf, Spinner, toastError } from "@/ui";
 import { type Board, type BoardOptions, IMAGE } from "../canvas/board";
 import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
-import { ShapeActions } from "../canvas/ShapeActions";
 import { PEEK, ThumbBar } from "../canvas/Thumb";
 import { useClasses, useEditor, useSession } from "../context";
-import { EditorFrame, useEditorActions, useSmall } from "../Frame";
+import { Divider, EditorFrame, useEditorActions, useSmall } from "../Frame";
 import { useSmartSlice } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
 import { Preparing } from "../Preparing";
-import {
-  Classes,
-  Compare,
-  Inspector,
-  ItemQuestions,
-  LabelList,
-  Models,
-  Relations,
-  Suggestions,
-  useRight,
-} from "../panels";
+import { Compare, ItemQuestions, Marks, Models, Suggestions, useRight } from "../panels";
 import { ScanPlayer } from "../pointcloud/playing";
-import type { Label } from "../types";
+import { isSuggestion, type Label } from "../types";
 import { framesOf } from "../video/acts";
 import { useFrameOfAddress, usePlayer, useWhereSelected } from "../video/context";
 import { Keys as LoopKeys } from "../video/Keys";
-import { atFrame, attributesAtFrame } from "../video/projection";
+import { atFrame } from "../video/projection";
 import { Scrub } from "../video/Scrub";
-import { LabelDetails, whereabouts } from "../video/TrackPanel";
+import { whereabouts } from "../video/TrackPanel";
 import { Playing } from "../video/timeline/Playing";
 import { Timeline } from "../video/timeline/Timeline";
 import { Beside } from "./beside";
-import { RangeBar, Readout, SliceNumber, WindowKeys, WindowMenu } from "./Controls";
+import { Range, Readout, SliceNumber, WindowKeys, WindowMenu } from "./Controls";
 import { useViewer } from "./context";
 import { Volume } from "./copy";
 import { stackOf } from "./cut";
-import { Details, SliceKeys, slicesText, useActs } from "./Details";
 import { Follower } from "./follow";
 import { GrowTool } from "./grow";
+import { SliceKeys } from "./Keys";
 import type { Shift } from "./lead";
 import { sizeOfLabel } from "./measures";
+import { Details, Next, useActs } from "./Next";
 import { BesideKeys, Layouts, Panes } from "./Panes";
 import { ALL, Letters, PlaneView, SWAPS_WITH } from "./PlaneView";
 import { noteOf, onSlice } from "./projection";
@@ -233,6 +223,11 @@ function Editor({ volume }: { volume: Volume }) {
     };
   }, [board, viewer, player, header, kind, classes, session, sayLink, small]);
 
+  // What a model outlined is checked first, and a brush in hand would paint over it.
+  useEffect(() => {
+    if (board && [...session.state.labels.values()].some(isSuggestion)) board.pickTool("select");
+  }, [board, session]);
+
   useWhereSelected(player);
 
   const ready = board && scan;
@@ -242,20 +237,12 @@ function Editor({ volume }: { volume: Volume }) {
     if (frames) player.goto(kind === "stack" ? middleOf(label, header.slices) : frames[0]);
     else board?.reveal([label.id]);
   };
-  const { onRight } = useRight(go);
-  const describe = (label: Label) => {
-    if (kind === "loop" && player) return whereabouts(label, player);
-    return sizeOfLabel(label, header, classes) || slicesText(label, header.slices);
-  };
+  const { onRight, onCheck } = useRight(go, () => !!board?.takesEnter);
   const parts = ready && player ? { viewer: scan.viewer, player, follower: scan.follower } : null;
   const at = () => Math.max(0, player?.at ?? 0);
-  const about = ready && (
-    <About
-      {...{ board, beside, kind, small, onRight }}
-      viewer={scan.viewer}
-      player={player}
-      follower={scan.follower}
-    />
+  const models = <Models finder={null} place={player ? () => ({ frame: player.at }) : undefined} />;
+  const looks = ready && kind === "stack" && !small && (
+    <PlanesLook viewer={scan.viewer} beside={beside} />
   );
   return (
     <EditorFrame
@@ -264,53 +251,49 @@ function Editor({ volume }: { volume: Volume }) {
           ? (openPanel) => (
               <WithActs parts={kind === "stack" ? parts : null}>
                 {(acts) => (
-                  <ThumbBar board={board} onDetails={openPanel} acts={acts} onRight={onRight} />
+                  <ThumbBar board={board} onDetails={openPanel} acts={acts} onRight={onRight}>
+                    {models}
+                  </ThumbBar>
                 )}
               </WithActs>
             )
           : undefined
       }
       peek={classes.size ? PEEK : undefined}
-      tools={board && <BoardTools board={board} />}
-      bar={
-        ready && (
+      tools={
+        board && (
           <>
-            {beside ? (
-              <>
-                <Layouts beside={beside} />
-                <WindowMenus beside={beside} board={board} at={at} />
-              </>
-            ) : (
-              <WindowMenu viewer={scan.viewer} board={board} at={at} />
-            )}
-            <BoardCorner board={board} />
+            <BoardTools board={board} />
+            {board.draws && <Divider />}
+            {models}
           </>
         )
       }
+      bar={
+        ready &&
+        (beside ? (
+          <WindowMenus beside={beside} board={board} at={at} />
+        ) : (
+          <WindowMenu viewer={scan.viewer} board={board} at={at} />
+        ))
+      }
+      next={ready && <Next {...scan} {...{ board, beside, onRight, onCheck }} />}
+      corner={board && <BoardCorner board={board}>{looks}</BoardCorner>}
       panel={
         <>
-          {small && about && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions />
-          <Models
-            look="button"
-            finder={null}
-            place={player ? () => ({ frame: player.at }) : undefined}
-          />
+          {small && <Suggestions onCheck={onCheck} />}
+          {small && parts && <Details {...parts} beside={beside} />}
           <Compare />
-          <ItemQuestions />
-          {!small && <Classes />}
-          <Relations />
-          <LabelList
-            describe={describe}
+          <Marks
+            describe={(label) =>
+              kind === "loop" && player
+                ? whereabouts(label, player)
+                : sizeOfLabel(label, header, classes)
+            }
             onPick={(label) => board?.show(label.id) || go(label)}
             onOpen={go}
-            empty={
-              kind === "stack"
-                ? "Nothing is marked yet. Choose a class and draw it on a few slices. Those in between are filled in."
-                : "Nothing is marked yet. Choose a class, then draw on the picture."
-            }
           />
-          {small ? <Classes /> : about}
+          <ItemQuestions />
         </>
       }
       play={kind === "loop" && player && <Playing player={player} />}
@@ -343,7 +326,7 @@ function Editor({ volume }: { volume: Volume }) {
                   />
                   <Readout viewer={scan.viewer} board={board} player={player}>
                     {small && <WindowMenu viewer={scan.viewer} board={board} at={at} onPicture />}
-                    <RangeBar viewer={scan.viewer} board={board} at={at} />
+                    {small && <Range viewer={scan.viewer} beside={null} board={board} at={at} />}
                   </Readout>
                   {player && kind === "stack" && <SliceNumber player={player} days={days} />}
                   <WindowKeys viewer={scan.viewer} board={board} at={at} />
@@ -428,11 +411,7 @@ function Large({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> })
       player={player}
       name={large}
       className="absolute! inset-0 z-20"
-    >
-      <p className="pointer-events-none absolute top-6 left-2.5 text-caption text-white/55">
-        Only to look. Press Z to draw in the slices
-      </p>
-    </PlaneView>
+    />
   );
 }
 
@@ -513,75 +492,18 @@ function Planes({ viewer, player }: { viewer: Viewer; player: ScanPlayer<true> }
   );
 }
 
-function About({
-  board,
-  viewer,
-  player,
-  follower,
-  beside,
-  kind,
-  small,
-  onRight,
-}: {
-  board: Board;
-  viewer: Viewer;
-  player: ScanPlayer<true> | null;
-  follower: Follower;
-  beside: Beside | null;
-  kind: "picture" | "stack" | "loop";
-  small: boolean;
-  onRight?: () => void;
-}) {
-  const classes = useClasses();
-  if (!player)
-    return (
-      <Inspector
-        keys="alt"
-        belowList={!small}
-        onRight={onRight}
-        details={(label) => (
-          <p className="num text-caption text-ink-3">
-            {sizeOfLabel(label, viewer.header, classes)}
-          </p>
-        )}
-        actions={<ShapeActions board={board} />}
-      />
-    );
-  return <AtSlice {...{ viewer, player, follower, beside, kind, small, onRight }} />;
-}
-
-function AtSlice({
-  viewer,
-  player,
-  follower,
-  beside,
-  kind,
-  small,
-  onRight,
-}: {
-  viewer: Viewer;
-  player: ScanPlayer<true>;
-  follower: Follower;
-  beside: Beside | null;
-  kind: "picture" | "stack" | "loop";
-  small: boolean;
-  onRight?: () => void;
-}) {
-  usePlayer(player, (s) => s.calm);
-  const attributes = useMemo(() => attributesAtFrame(player), [player]);
+/** How the planes of a scan and the scans of a patient are laid out. */
+function PlanesLook({ viewer, beside }: { viewer: Viewer; beside: Beside | null }) {
+  const isShown = useViewer(viewer, (s) => s.hasPlanes);
   return (
-    <Inspector
-      belowList={!small}
-      onRight={onRight}
-      attributes={attributes}
-      details={(label) =>
-        kind === "loop" ? (
-          <LabelDetails label={label} player={player} follow={null} />
-        ) : (
-          <Details {...{ label, viewer, player, follower, beside }} />
-        )
-      }
-    />
+    <>
+      {beside && <Layouts beside={beside} />}
+      {viewer.screen.hasPlanes && (
+        <Checkbox checked={isShown} onChange={(hasPlanes) => viewer.set({ hasPlanes })}>
+          Other planes
+        </Checkbox>
+      )}
+    </>
   );
 }
 

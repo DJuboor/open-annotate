@@ -38,9 +38,7 @@ export class GrowTool implements Tool {
   ) {}
 
   get hint(): string {
-    return this.board.state.touch
-      ? "Tap something of one gray, or pull to its edge"
-      : "Click something of one gray, or pull to its edge. Alt takes away";
+    return this.board.state.touch ? "Tap, or pull a circle" : "Click, or pull a circle";
   }
 
   private get viewer(): Viewer {

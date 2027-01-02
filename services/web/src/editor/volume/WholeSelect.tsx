@@ -1,9 +1,7 @@
 /** Smart select in a stack of slices: with a model for all of them at once, or else slice by slice. */
-import { X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useStore } from "zustand";
-import { useCan } from "@/shell/me";
-import { Button, IconButton, Spinner, Waiting } from "@/ui";
+import { Button, Spinner, Waiting } from "@/ui";
 import type { Board } from "../canvas/board";
 import { useBoardState } from "../canvas/Canvas";
 import { useEditor } from "../context";
@@ -48,12 +46,7 @@ export function WholeSelect({
   }, [board, viewer, player, task, model, readOnly]);
   if (readOnly || models.isLoading) return null;
   if (model) return tool && <Status board={board} tool={tool} />;
-  return (
-    <>
-      {children}
-      <OneByOne board={board} />
-    </>
-  );
+  return children;
 }
 
 const PLACE = "-translate-x-1/2 absolute bottom-3 left-1/2 z-10";
@@ -80,37 +73,8 @@ function Status({ board, tool: { scan } }: { board: Board; tool: WholeTool }) {
     <Waiting key={phase} after={300}>
       <Message className="absolute top-3 left-3 z-10">
         <Spinner className="size-3.5 text-ink-3" />
-        {phase === "opening" ? "The model looks at the scan. You can click already" : "Outlining"}
+        {phase === "opening" ? "Preparing the scan" : "Outlining"}
       </Message>
     </Waiting>
-  );
-}
-
-const SEEN = "oa-outlines-in-3d";
-
-/** What would make it work on all slices. Once is enough. */
-function OneByOne({ board }: { board: Board }) {
-  const isActive = useBoardState(board, (s) => s.tool) === "smart";
-  const mayConnect = useCan("integrations.manage");
-  const [isSeen, setSeen] = useState(() => localStorage.getItem(SEEN) !== null);
-  if (!isActive || isSeen) return null;
-  return (
-    <Message className={PLACE}>
-      <span>
-        This outlines one slice at a time.{" "}
-        {mayConnect
-          ? "Connect a model for outlines in 3D, such as nnInteractive, and a click outlines all slices"
-          : "With a model for outlines in 3D a click outlines all slices. An owner of your organization can connect one"}
-      </span>
-      <IconButton
-        icon={X}
-        size="sm"
-        label="Do not say this again"
-        onClick={() => {
-          localStorage.setItem(SEEN, "1");
-          setSeen(true);
-        }}
-      />
-    </Message>
   );
 }

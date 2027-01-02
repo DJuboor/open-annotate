@@ -98,9 +98,7 @@ export function SolidPane({ viewer, className }: { viewer: Viewer; className?: s
         view.current.draw();
       }}
     >
-      <p className="pointer-events-none absolute top-1.5 left-2.5 text-caption text-white/70">
-        What is marked
-      </p>
+      <p className="pointer-events-none absolute top-1.5 left-2.5 text-caption text-white/70">3D</p>
     </div>
   );
 }
