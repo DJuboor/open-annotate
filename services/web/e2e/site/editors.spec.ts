@@ -7,9 +7,9 @@ async function openProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("link", { name: "Explore" }).first()).toBeVisible();
 }
 
-async function begin(page: Page, link: string, start: string): Promise<void> {
+/** Opens the next task of the project. The demo leaves it to people to read the instructions. */
+async function begin(page: Page, link = "Label"): Promise<void> {
   await page.locator("main").getByRole("link", { name: link, exact: true }).first().click();
-  await page.getByRole("button", { name: start }).click();
 }
 
 /** The name of the item that is open. */
@@ -28,23 +28,24 @@ async function detailsOf(page: Page, item: string | RegExp): Promise<Locator> {
 
 test("somebody labels a photo, changes it again and finds it in the list", async ({ page }) => {
   await openProject(page, "Street and harbor");
-  await begin(page, "Label", "Start labeling");
+  await begin(page);
   const item = await openItem(page);
   await page.getByRole("button", { name: "Remove all" }).click();
   await page.mouse.move(500, 420);
   await page.mouse.down();
   await page.mouse.move(600, 500, { steps: 5 });
   await page.mouse.up();
-  await expect(page.getByRole("button", { name: /^Car 1 \d+ ×/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 label of Car" })).toBeVisible();
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("heading", { name: "Nothing is left to label" })).toBeVisible();
 
   await page.getByRole("link", { name: /^1 task of Street/ }).click();
   await page.locator("main").getByRole("link", { name: item }).click();
   await page.getByRole("button", { name: "Change it again" }).click();
-  await page.getByRole("button", { name: /^Car 1 \d+ ×/ }).click();
+  await page.getByRole("button", { name: "1 label of Car" }).click();
+  await page.getByRole("button", { name: "Car 1" }).click();
   await page.keyboard.press("3");
-  await expect(page.getByRole("button", { name: /^Person 1 \d+ ×/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 label of Person" })).toBeVisible();
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Submitted").first()).toBeVisible();
 
@@ -60,7 +61,7 @@ test("somebody labels a photo, changes it again and finds it in the list", async
 test("what somebody draws in a video follows its object", async ({ page }) => {
   test.slow(); // without a graphics card the model takes its time
   await openProject(page, "Traffic and ships");
-  await begin(page, "Label", "Start labeling");
+  await begin(page);
   await openItem(page);
   await expect(page.getByRole("switch", { name: "Follow what I draw" })).toBeVisible();
   await page.mouse.move(482, 330); // the rickshaw in the middle
@@ -79,7 +80,6 @@ test("a reviewer sends labels back, takes that back and accepts them", async ({ 
   await page.evaluate(() => {
     window.location.hash += "/label?stage=review";
   });
-  await page.getByRole("button", { name: "Start reviewing" }).click();
   const item = await openItem(page);
   await page.getByRole("button", { name: "Send back" }).click();
   const why = page.getByRole("dialog");
@@ -111,7 +111,7 @@ test("somebody chooses the channels of ECGs for everybody, and finds them in the
   page,
 }) => {
   await openProject(page, "Heartbeats");
-  await begin(page, "Label", "Start labeling");
+  await begin(page);
   const item = await openItem(page);
   const channels = page.getByRole("application", { name: /^Channels/ });
   await expect(channels.getByText("V1")).toBeVisible();
@@ -137,7 +137,7 @@ test("somebody holds a whole conversation with the messages that wait for them",
   page,
 }) => {
   await openProject(page, "Talk with the new assistant");
-  await begin(page, "Talk", "Start talking");
+  await begin(page, "Talk");
   const field = page.getByRole("textbox", { name: "Your message" });
   await expect(field).toHaveValue(/^On Thursday/);
   // Nobody can answer other words, and the page says so before they are sent.

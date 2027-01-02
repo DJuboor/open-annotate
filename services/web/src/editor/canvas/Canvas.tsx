@@ -333,7 +333,7 @@ export function BoardTools({
   );
 }
 
-/** At the left end of the row below the work: zoom, and how labels look. Works also read-only. */
+/** At the right end of the row below the work: zoom, and how labels look. Works also read-only. */
 export function BoardCorner({ board, children }: { board: Board; children?: ReactNode }) {
   const scale = useBoardState(board, (s) => s.scale);
   const { stage } = board;

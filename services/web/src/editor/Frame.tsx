@@ -100,10 +100,12 @@ interface Slots {
   tools?: ReactNode;
   /** In the top bar: what people need all the time while they look, such as the window of a scan. */
   bar?: ReactNode;
-  /** The left end of the row below the work: zoom, and how things look. */
-  corner?: ReactNode;
+  /** The left end of the row below the work, where something lasts: play, the time, the speed. */
+  play?: ReactNode;
   /** The middle of that row: what comes next. See WorkBar.tsx. */
   next?: ReactNode;
+  /** The right end of that row: zoom, and how things look. */
+  corner?: ReactNode;
   /** The cards at the right. Without any the work gets the whole width. */
   panel?: ReactNode;
   /** Below the work: a timeline. A phone has a short one there. */
@@ -202,8 +204,9 @@ function Beside({ which, onClose }: { which: Aside; onClose: () => void }) {
 function Wide({
   tools,
   bar,
-  corner,
+  play,
   next,
+  corner,
   panel,
   bottom,
   first,
@@ -233,7 +236,11 @@ function Wide({
         <main className="relative flex min-w-0 flex-1 flex-col gap-2">
           <AboutStrip />
           <Work className="flex-1 rounded-md shadow-card">{children}</Work>
-          {(corner || next) && <Strip corner={corner}>{next}</Strip>}
+          {(play || corner || next) && (
+            <Strip play={play} corner={corner}>
+              {next}
+            </Strip>
+          )}
           {bottom && (
             <div className="flex shrink-0 flex-col overflow-hidden rounded-md bg-surface shadow-card">
               {bottom}
@@ -445,8 +452,9 @@ function Trial({
   layout,
   tools,
   bar,
-  corner,
+  play,
   next,
+  corner,
   panel,
   bottom,
   children,
@@ -474,7 +482,11 @@ function Trial({
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-md bg-canvas">
             {children}
           </div>
-          {(corner || next) && <Strip corner={corner}>{next}</Strip>}
+          {(play || corner || next) && (
+            <Strip play={play} corner={corner}>
+              {next}
+            </Strip>
+          )}
           {bottom}
         </div>
       </div>

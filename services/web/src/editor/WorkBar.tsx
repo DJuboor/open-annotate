@@ -14,18 +14,30 @@ import { linkHint, useHint } from "./Hint";
 import type { Finder } from "./panels/finder";
 import { useToCheck, useToCheckKeys } from "./panels/toCheck";
 
-/** The row below the work: looking at it at the left, and what comes next in the middle. */
-export function Strip({ corner, children }: { corner?: ReactNode; children?: ReactNode }) {
+/**
+ * The row below the work, the only one with buttons: playing at the left where something lasts,
+ * what comes next in the middle, and looking at the right.
+ */
+export function Strip({
+  play,
+  corner,
+  children,
+}: {
+  play?: ReactNode;
+  corner?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <div className="relative z-20 grid h-11 shrink-0 grid-cols-[minmax(7.5rem,1fr)_minmax(0,auto)_minmax(0,1fr)] grid-rows-[2.75rem] items-end gap-2">
-      <div className="flex h-11 items-center">{corner}</div>
+    <div className="relative z-20 grid h-11 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] grid-rows-[2.75rem] items-end gap-3">
+      <div className="flex h-11 items-center gap-0.5">{play}</div>
       <div className="flex min-w-0 justify-center">{children}</div>
+      <div className="flex h-11 items-center justify-end">{corner}</div>
     </div>
   );
 }
 
 /**
- * What is at the left end of that row in every editor: all of it at once, zoom, and how things
+ * What is at the right end of that row in every editor: all of it at once, zoom, and how things
  * look. With `shown`, such as "77%", the zoom is behind that, together with the looks.
  */
 export function Corner({
@@ -58,6 +70,7 @@ export function Corner({
       {(shown || children) && (
         <Popover
           side="top"
+          align="end"
           className="max-h-[70vh] w-68 space-y-4 overflow-y-auto"
           trigger={
             <Button
