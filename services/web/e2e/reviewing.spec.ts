@@ -1,6 +1,6 @@
 /** Somebody reviews what two people said differently, and what one person marked. */
 import { randomUUID } from "node:crypto";
-import { expect, pictureOn, saved, take, test, type Workspace } from "./world";
+import { expect, pictureOn, ready, saved, take, test, type Workspace } from "./world";
 
 type Place = [x: number, y: number, w: number, h: number];
 
@@ -40,11 +40,11 @@ test("a reviewer is led from one difference to the next, and decides with one ke
   await expect(bar).toContainText("1/2"); // it begins with the first one
   await page.keyboard.press("Escape");
   await expect(bar).toContainText("2 to decide");
-  const picture = (await page.getByRole("application", { name: /^Picture/ }).boundingBox())!;
   /** What is asked about can be seen, and is large enough to judge it. */
-  const isInSight = ([x, y, w, h]: Place) =>
+  const isInSight = ([x, y, w, h]: Place, on = page) =>
     expect(async () => {
-      const at = await pictureOn(page);
+      const at = await pictureOn(on);
+      const picture = (await on.getByRole("application", { name: /^Picture/ }).boundingBox())!;
       const [[left, top], [right, bottom]] = [at([x, y]), at([x + w, y + h])];
       expect(Math.max(right - left, bottom - top)).toBeGreaterThan(90);
       expect(Math.min(left - picture.x, top - picture.y)).toBeGreaterThan(0);
@@ -80,6 +80,19 @@ test("a reviewer is led from one difference to the next, and decides with one ke
   expect(places.get("two_wheeler")).toMatchObject(box("two_wheeler", thing!).data);
   const { x, y } = places.get("person") as { x: number; y: number };
   expect([x > person![0], y]).toEqual([true, person![1]]);
+
+  // Somebody else who changes it later is led through it as well.
+  const { page: later } = await world.person("Grace", "manager", project);
+  await later.goto(`/tasks/${task.id}`);
+  const change = later.getByRole("button", { name: "Change", exact: true });
+  await expect(change).toBeVisible();
+  const loads: string[] = []; // another one would put a new picture over the first question
+  later.on("request", (r) => r.url().includes(`/tasks/${task.id}?`) && loads.push(r.method()));
+  await change.click();
+  await ready(later);
+  await expect(later.getByRole("group", { name: "What people said differently" })).toContainText("1/"); // biome-ignore format: one line
+  await isInSight(thing!, later);
+  expect(loads).toEqual([]);
 });
 
 test("a reviewer types what neither of two people heard", async ({ world }) => {

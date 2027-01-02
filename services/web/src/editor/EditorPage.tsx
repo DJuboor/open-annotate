@@ -539,8 +539,10 @@ function Finishing({
       handOver(opened);
       forgetDone();
       void refresh("/me/tasks", "/me/finished");
-      reopen();
-      if (finished || params.get("stage") !== now)
+      // Going to another stage opens the task again by itself.
+      const isHere = params.get("stage") === now;
+      if (isHere) reopen();
+      if (finished || !isHere)
         go(address(opened, now, queue, group) + samePlace(), { replace: true });
     },
     ...wayBack,
