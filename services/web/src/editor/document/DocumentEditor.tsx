@@ -2,38 +2,32 @@
 import {
   FileText,
   ListOrdered,
+  type LucideIcon,
   MoveHorizontal,
   RotateCw,
+  ScanText,
   Search,
   TextCursorInput,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { StoreApi } from "zustand";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { plural } from "@/lib/format";
-import { IconButton, Spinner, TextButton, toast } from "@/ui";
+import { Button, IconButton, Kbd, Spinner } from "@/ui";
 import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
+import { BoardNext } from "../canvas/Next";
+import { GoThrough, OneByOne, useOneByOne } from "../canvas/OneByOne";
 import { usePicture } from "../canvas/picture";
 import { PEEK, ThumbBar } from "../canvas/Thumb";
 import { BoxTool } from "../canvas/tools/box";
 import { useClasses, useEditor, useSession, useUnlinked } from "../context";
 import { Divider, EditorFrame, ToolButton, useSmall } from "../Frame";
 import { NotLoaded } from "../NotLoaded";
-import {
-  Classes,
-  Compare,
-  Inspector,
-  ItemQuestions,
-  LabelList,
-  Models,
-  Relations,
-  Suggestions,
-  useRight,
-} from "../panels";
+import { Compare, ItemQuestions, Marks, Models, Suggestions, useChosen, useRight } from "../panels";
+import { fieldOf } from "../panels/Attributes";
 import { readPlace, writePlace } from "../place";
-import { TableDock, useTable } from "../table/TableDock";
-import { isSuggestion, type Label, type Labels } from "../types";
-import { CheckValue } from "./CheckValue";
-import { Elsewhere } from "./Elsewhere";
+import { isBlank } from "../table/grid";
+import { CellsNext, sizeOfTable, TableDock, useTable } from "../table/TableDock";
+import type { Label, Labels } from "../types";
+import { describe, OnOtherPages, PageSays, placeOf } from "./About";
 import { Find, type Found, paintFound } from "./Find";
 import { Keys, PageField } from "./Keys";
 import { ordered, pageOf } from "./layout";
@@ -41,9 +35,9 @@ import { OutcomeView } from "./OutcomeView";
 import { chainsOf, linksOf, OrderTool, orderRelation, paintSteps, stepsOf } from "./order";
 import { PageButtonOfPhone, PageList } from "./PageList";
 import { Pages, usualSize } from "./pages";
-import { describe, Reading } from "./Reading";
 import { usePageReader } from "./readPage";
-import { ScanNotice } from "./ScanNotice";
+import { useScan } from "./scan";
+import { useStateOf } from "./state";
 import { readTurns } from "./turn";
 import { paintUnlinked } from "./unlinked";
 import { fitPage, textFieldOf, Viewer } from "./viewer";
@@ -54,6 +48,9 @@ const OPTIONS = { linesOutside: true };
 
 /** Whether the text shows beside the pages. The browser remembers it for the next document. */
 const BESIDE = "oa-document-text";
+
+/** Letters that fit into the bar beside everything else. */
+const SHORT = 36;
 
 export default function DocumentEditor() {
   const { board, view } = useBoard(undefined, OPTIONS);
@@ -66,7 +63,6 @@ export default function DocumentEditor() {
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
-  const [checking, setChecking] = useState<{ id: string; all: boolean } | null>(null);
   const found = useRef<{ all: Found[]; current: Found | null }>({ all: [], current: null });
 
   const type = useMemo(() => orderRelation(schema), [schema]);
@@ -83,10 +79,10 @@ export default function DocumentEditor() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: on a page that is turned, others come first
   const list = useMemo(() => asRead(labels), [labels, asRead, turns]);
   const links = useMemo(() => (type ? linksOf(labels.values(), type.id) : []), [labels, type]);
-  const steps = useMemo(() => stepsOf(links), [links]);
+  const places = useMemo(() => stepsOf(links), [links]);
   const unlinked = useUnlinked();
-  const drawn = useRef<(() => void) | null>(null);
   const tableDrawn = useRef<(id: string) => void>(() => {});
+  const unread = useRef<(id: string) => void>(() => {});
 
   const [first] = useState(() => Math.max(0, readPlace("page") - 1));
   useEffect(() => {
@@ -103,7 +99,7 @@ export default function DocumentEditor() {
       (pages) => {
         if (gone) return pages.close();
         viewer = new Viewer(board, pages, first);
-        board.tools.set("box", new WordTool(viewer, (id) => setChecking({ id, all: false })));
+        board.tools.set("box", new WordTool(viewer, (id) => unread.current(id)));
         board.tools.set(
           "table",
           new BoxTool(board, viewer.tableIn, (id) => tableDrawn.current(id)),
@@ -150,36 +146,33 @@ export default function DocumentEditor() {
       if (all.length)
         for (const { page, view: at } of viewer.inSight(view, size))
           paintFound(ctx, at, size, all, current, page);
-      paintSteps(ctx, view, size, board, steps, links);
+      paintSteps(ctx, view, size, board, places, links);
       paintUnlinked(ctx, view, size, board, unlinked);
-      drawn.current?.();
     };
     board.stage.redraw("overlay");
-  }, [board, viewer, steps, links, unlinked]);
+  }, [board, viewer, places, links, unlinked]);
 
   // --- Going through labels --------------------------------------------------------------------
 
   const classes = useClasses();
-  const readable = useMemo(
-    () => list.filter((l) => textFieldOf(classes.get(l.class_id), l)),
-    [list, classes],
-  );
-  // What a model was least sure of comes first. Texts without such a number follow as they stand,
+  // What a model was least sure of comes first. Labels without such a number follow as they stand,
   // and at the end come headers and page numbers, which are left out of the document.
-  const isRated = readable.some((l) => l.confidence !== null);
   const series = useMemo(() => {
-    if (!isRated) return readable;
+    if (!list.some((l) => l.confidence !== null)) return list;
     const rank = (l: Label) => (roles?.[l.class_id] === "aside" ? 2 : 0) + (l.confidence ?? 1);
-    return readable.toSorted((a, b) => rank(a) - rank(b));
-  }, [readable, isRated, roles]);
-  const check = () => {
-    const [chosen] = session.state.selected;
-    const start =
-      series.find((l) => l.id === chosen) ??
-      (isRated ? series.find(isSuggestion) : series.find((l) => pageOf(l) >= page)) ??
-      series[0];
-    if (start) setChecking({ id: start.id, all: true });
-    else toast("No label here has a text to check");
+    return list.toSorted((a, b) => rank(a) - rank(b));
+  }, [list, roles]);
+  const steps = useOneByOne(board, series);
+  const oneByOne = useEditor((s) => s.oneByOne);
+  useEffect(() => {
+    if (viewer && !oneByOne) viewer.locked = false;
+  }, [viewer, oneByOne]);
+  // On a scan somebody has to type what a new box says.
+  unread.current = (id) => {
+    const label = session.state.labels.get(id);
+    const field = label && textFieldOf(classes.get(label.class_id), label);
+    if (!field || board?.state.touch) return;
+    requestAnimationFrame(() => fieldOf(document, field.id)?.focus({ preventScroll: true }));
   };
   // Labels made before their class had a field for the words, or before those were known.
   const readOnly = useEditor((s) => s.readOnly);
@@ -201,15 +194,6 @@ export default function DocumentEditor() {
     const next = at < 0 ? (here < 0 ? 0 : here) : (at + by + list.length) % list.length;
     viewer.open(list[next]!);
   };
-  const checked = checking && labels.get(checking.id);
-  const stopChecking = useCallback(() => {
-    setChecking(null);
-    board?.stage.host.focus({ preventScroll: true });
-  }, [board]);
-  useEffect(() => {
-    if (checking && !checked) stopChecking();
-  }, [checking, checked, stopChecking]);
-
   const reader = usePageReader(viewer);
   tableDrawn.current = reader.readDrawn;
   const small = useSmall();
@@ -232,12 +216,11 @@ export default function DocumentEditor() {
     board?.pickTool(tool === "order" ? "select" : "order");
   };
 
-  const { onRight: goOn } = useRight(
+  const { onRight, onCheck } = useRight(
     (label) => viewer?.open(label),
     () => !!board?.takesEnter,
     asRead,
   );
-  const onRight = checking ? undefined : goOn; // the panel with the text has its own way on
   const { cells, label: table } = useTable(board);
 
   // The pages get another width, and are read there.
@@ -251,179 +234,244 @@ export default function DocumentEditor() {
     else fitPage(viewer.board);
   }, [viewer, isBesideText]);
 
-  const about = (
-    <Inspector
-      onRight={onRight}
-      rightKeys={readable.length ? null : undefined} // it checks the texts
-      belowList={!small}
-      details={(label) =>
-        viewer && <Reading label={label} viewer={viewer} onRead={reader.again(label)} />
-      }
+  const [one, more] = useChosen();
+  const label = one && !more ? one : null;
+  const isRead = label && reader.reading.has(label.id);
+  const field = label && textFieldOf(classes.get(label.class_id), label);
+  const text = field && String(label.attributes[field.id] ?? "");
+  const isEmpty = label?.kind === "table" ? isBlank(label.data) : text === "";
+  // Decided when it is selected, so that the field stays where it is while somebody types.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  const isLong = useMemo(
+    () => text === "" || (!!text && (text.length > SHORT || text.includes("\n"))),
+    [label?.id, field?.id, isRead],
+  );
+  const read = label && reader.again(label);
+  const toRead = read && {
+    label: isEmpty ? "Read it" : "Read it again",
+    icon: ScanText,
+    onSelect: read,
+  };
+  const about = viewer && label && (
+    <>
+      <OnOtherPages viewer={viewer} label={label} />
+      <PageSays viewer={viewer} label={label} />
+    </>
+  );
+
+  const scan = useScan(viewer);
+  const canFill = empty.length > 0 && !reader.finder?.isBusy && !reader.reading.size;
+  const helps = [
+    scan && {
+      icon: ScanText,
+      label: "Find the words of this page",
+      about: "It is a scan. Boxes close in on its words then, and take what they say.",
+      run: scan.find,
+    },
+    canFill
+      ? {
+          icon: TextCursorInput,
+          label: `Fill in ${plural(empty.length, "text")} from the page`,
+          about: "For labels without text, and for tables without rows and columns.",
+          run: fill,
+        }
+      : null,
+  ];
+  const models = <Models finder={reader.finder} helps={helps} place={() => ({ page })} />;
+  const order = type && (
+    <ToolButton
+      icon={ListOrdered}
+      label="Reading order"
+      keys="n"
+      active={tool === "order"}
+      onClick={orderBlocks}
+    />
+  );
+  const turn = viewer && (
+    <Act icon={RotateCw} keys="shift+t" onClick={() => viewer.turn()}>
+      Turn this page
+    </Act>
+  );
+  const find = viewer && finding && (
+    <Find
+      viewer={viewer}
+      onFound={(all, current) => {
+        found.current = { all, current };
+        board?.stage.redraw("overlay");
+      }}
+      onClose={close}
+      className={small ? "absolute inset-x-2 top-2 z-20 rounded-md bg-raised p-1.5 shadow-pop" : ""}
+    />
+  );
+  const search = (
+    <IconButton
+      icon={Search}
+      label="Find in this document"
+      keys="mod+f"
+      size={small ? "md" : undefined}
+      pressed={finding}
+      onClick={() => (finding ? close() : setFinding(true))}
+    />
+  );
+  const asText = hasText && (
+    <IconButton
+      icon={FileText}
+      label="Show the text of the document"
+      keys="shift+d"
+      size={small ? "md" : undefined}
+      pressed={isOut}
+      onClick={toggleText}
+    />
+  );
+  const through = board && viewer && (
+    <OneByOne
+      board={board}
+      order={series}
+      onShow={(id, covered) => viewer.study(labels.get(id)!, covered)}
+      above={(label) => <PageSays viewer={viewer} label={label} />}
     />
   );
 
   return (
     <EditorFrame
       thumb={
-        viewer && board
-          ? (openPanel) => (
-              <ThumbBar
-                board={board}
-                onDetails={openPanel}
-                onRight={onRight}
-                aside={
-                  <>
-                    {hasText && (
-                      <IconButton
-                        icon={FileText}
-                        label="Show the text of the document"
-                        size="md"
-                        pressed={isOut}
-                        onClick={toggleText}
-                      />
-                    )}
-                    <IconButton
-                      icon={RotateCw}
-                      label="Turn this page"
-                      size="md"
-                      onClick={() => viewer.turn()}
-                    />
-                    <IconButton
-                      icon={Search}
-                      label="Find in this document"
-                      size="md"
-                      pressed={finding}
-                      onClick={() => (finding ? close() : setFinding(true))}
-                    />
-                  </>
-                }
-              >
-                {type && (
-                  <ToolButton
-                    icon={ListOrdered}
-                    label="Reading order"
-                    active={tool === "order"}
-                    onClick={orderBlocks}
-                  />
-                )}
-                {readable.length > 0 && (
-                  <IconButton
-                    icon={TextCursorInput}
-                    label="Check the texts one by one"
-                    size="md"
-                    pressed={checking?.all ?? false}
-                    onClick={checking ? stopChecking : check}
-                  />
-                )}
-              </ThumbBar>
-            )
+        viewer && board && cells
+          ? () =>
+              oneByOne ? (
+                through
+              ) : (
+                <CellsNext cells={cells}>
+                  <ThumbBar
+                    board={board}
+                    onDetails={() => session.store.setState({ oneByOne: true })}
+                    onRight={onRight}
+                    acts={toRead ? [toRead] : []}
+                    look={turn}
+                    aside={
+                      <>
+                        {asText}
+                        {search}
+                      </>
+                    }
+                  >
+                    {order}
+                    {models}
+                  </ThumbBar>
+                </CellsNext>
+              )
           : undefined
       }
       peek={hasClasses ? PEEK : undefined}
       tools={
         board && (
-          <BoardTools board={board}>
-            {type && (
-              <ToolButton
-                icon={ListOrdered}
-                label="Reading order"
-                keys="n"
-                active={tool === "order"}
-                onClick={orderBlocks}
-              />
-            )}
-          </BoardTools>
+          <>
+            <BoardTools board={board}>{order}</BoardTools>
+            {board.draws && <Divider />}
+            {models}
+          </>
         )
       }
       bar={
+        viewer && (
+          <>
+            {find || search}
+            {asText}
+          </>
+        )
+      }
+      corner={
         viewer &&
         board && (
           <>
             {viewer.pages.count > 1 && <PageField viewer={viewer} />}
-            <BoardCorner board={board} />
-            <IconButton
-              icon={MoveHorizontal}
-              label="Fit the width"
-              keys="w"
-              onClick={() => viewer.fitWidth()}
-            />
-            <IconButton
-              icon={RotateCw}
-              label="Turn this page"
-              keys="shift+t"
-              onClick={() => viewer.turn()}
-            />
-            <Divider vertical />
-            <IconButton
-              icon={Search}
-              label="Find in this document"
-              keys="mod+f"
-              pressed={finding}
-              onClick={() => (finding ? close() : setFinding(true))}
-            />
-            {readable.length > 0 && (
-              <IconButton
-                icon={TextCursorInput}
-                label="Check the texts one by one"
-                keys="enter"
-                pressed={checking?.all ?? false}
-                onClick={checking ? stopChecking : check}
-              />
-            )}
-            {hasText && (
-              <IconButton
-                icon={FileText}
-                label="Show the text of the document"
-                keys="shift+d"
-                pressed={isOut}
-                onClick={toggleText}
-              />
-            )}
+            <BoardCorner board={board} whole="Show the whole page">
+              <div className="-mx-1.5 border-t pt-2">
+                <Act icon={MoveHorizontal} keys="w" onClick={() => viewer.fitWidth()}>
+                  As wide as the window
+                </Act>
+                {turn}
+              </div>
+            </BoardCorner>
           </>
         )
+      }
+      next={
+        viewer &&
+        board &&
+        cells &&
+        (oneByOne ? (
+          through
+        ) : (
+          <CellsNext cells={cells}>
+            <BoardNext
+              board={board}
+              finder={reader.finder}
+              onRight={onRight}
+              onCheck={onCheck}
+              keys="alt"
+              isLong={isLong}
+              above={about}
+              note={
+                isRead ? (
+                  <span role="status" title="If you change it now, yours stays">
+                    A model is reading it
+                  </span>
+                ) : (
+                  label?.kind === "table" && sizeOfTable(label.data)
+                )
+              }
+              actions={
+                isEmpty &&
+                toRead &&
+                !isRead && <IconButton icon={ScanText} label="Read it" onClick={toRead.onSelect} />
+              }
+              more={label ? [{ heading: placeOf(label) }, !isEmpty && toRead] : []}
+              otherwise={
+                scan ? (
+                  <Next
+                    icon={ScanText}
+                    isBusy={scan.isBusy}
+                    onClick={scan.find}
+                    what="This page is a scan"
+                  >
+                    Find its words
+                  </Next>
+                ) : canFill ? (
+                  <Next
+                    icon={TextCursorInput}
+                    onClick={fill}
+                    what={`${plural(empty.length, "label")} without text`}
+                  >
+                    Fill in from the page
+                  </Next>
+                ) : (
+                  <GoThrough steps={steps} />
+                )
+              }
+            />
+          </CellsNext>
+        ))
       }
       bottom={
         board &&
         cells &&
         viewer &&
-        table && (
-          <TableDock
-            key={table.id}
-            board={board}
-            cells={cells}
-            label={table}
-            isBeingRead={reader.reading.has(table.id)}
-          />
-        )
+        table &&
+        !oneByOne && <TableDock key={table.id} board={board} cells={cells} label={table} />
       }
       panel={
         <>
-          {small && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions finder={reader.finder} />
-          <Models look="button" place={() => ({ page })} finder={reader.finder} />
+          {small && <Suggestions finder={reader.finder} onCheck={onCheck} />}
           <Compare />
-          <ItemQuestions />
-          {!small && <Classes />}
-          <Relations />
-          <LabelList
+          <Marks
+            digits={!oneByOne}
             order={list}
-            heading={(label) => `Page ${pageOf(label) + 1}`}
             describe={(label) => viewer && describe(viewer, label, classes.get(label.class_id))}
-            note={
-              empty.length > 0 &&
-              !reader.finder?.isBusy &&
-              !reader.reading.size && (
-                <>
-                  <span className="flex-1">{plural(empty.length, "label")} without text</span>
-                  <TextButton onClick={fill}>Fill in from the page</TextButton>
-                </>
-              )
-            }
+            note={(label) => pageOf(label) !== page && `p. ${pageOf(label) + 1}`}
             onPick={(label) => board?.show(label.id) || viewer?.reach(label)}
             onOpen={(label) => viewer?.open(label)}
-            empty="Nothing is labeled yet. Choose a class, then click a word or drag a box."
           />
-          {small ? <Classes /> : about}
+          <ItemQuestions />
         </>
       }
     >
@@ -431,45 +479,24 @@ export default function DocumentEditor() {
         {viewer && viewer.pages.count > 1 && !small && !isOut && <PageList viewer={viewer} />}
         <div className="relative min-w-0 flex-1">
           {view}
-          {viewer && <Elsewhere viewer={viewer} drawn={drawn} />}
           {viewer && small && viewer.pages.count > 1 && <PageButtonOfPhone viewer={viewer} />}
-          {viewer && !checking && !finding && <ScanNotice viewer={viewer} />}
           {viewer && (
             // Again after the keys of the canvas, whenever those start over.
             <Keys
               key={String(tool === "brush")}
               viewer={viewer}
               step={step}
-              check={readable.length ? check : null}
               order={type ? orderBlocks : null}
               text={hasText ? toggleText : null}
               find={() => setFinding(true)}
             />
           )}
-          {viewer && finding && (
-            <Find
-              viewer={viewer}
-              onFound={(all, current) => {
-                found.current = { all, current };
-                board?.stage.redraw("overlay");
-              }}
-              onClose={close}
-            />
-          )}
-          {viewer && checking && checked && (
-            <CheckValue
-              viewer={viewer}
-              label={checked}
-              series={checking.all ? series : null}
-              onOpen={(label) => setChecking({ id: label.id, all: true })}
-              onClose={stopChecking}
-            />
-          )}
+          {small && find}
           {!viewer && !failed && item.url && (
             <Spinner className="absolute top-3 left-3 text-ink-3" />
           )}
           {failed && item.state !== "failed" && <NotLoaded>{failed}</NotLoaded>}
-          {viewer && cells && isOut && small && !checking && (
+          {viewer && cells && isOut && small && !oneByOne && (
             <OutcomeView
               viewer={viewer}
               cells={cells}
@@ -497,14 +524,46 @@ export default function DocumentEditor() {
   );
 }
 
-/** Part of the state of something that is not there from the start. */
-function useStateOf<S, T>(
-  owner: { store: StoreApi<S> } | null,
-  select: (state: S) => T,
-  otherwise: T,
-): T {
-  return useSyncExternalStore(owner ? owner.store.subscribe : never, () =>
-    owner ? select(owner.store.getState()) : otherwise,
+/** What can be done with the page, in the popover about how things look. */
+function Act({
+  icon,
+  keys,
+  onClick,
+  children,
+}: {
+  icon: LucideIcon;
+  keys: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Button variant="ghost" size="sm" icon={icon} className="w-full px-1.5" onClick={onClick}>
+      <span className="flex-1 text-left">{children}</span>
+      <Kbd keys={keys} className="pointer-coarse:hidden" />
+    </Button>
   );
 }
-const never = () => () => {};
+
+/** What is good to do next on this page, and why. */
+function Next({
+  what,
+  icon,
+  isBusy,
+  onClick,
+  children,
+}: {
+  what: string;
+  icon: LucideIcon;
+  isBusy?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <span className="num mr-3 whitespace-nowrap">{what}</span>
+      <Button size="sm" icon={icon} loading={isBusy} onClick={onClick}>
+        {children}
+      </Button>
+    </>
+  );
+}

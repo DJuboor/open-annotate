@@ -2,6 +2,7 @@
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
+import { cn } from "@/lib/cn";
 import { count } from "@/lib/format";
 import { IconButton, Input } from "@/ui";
 import { ACTIVE, toScreen, type View } from "../canvas/draw";
@@ -19,11 +20,13 @@ export function Find({
   viewer,
   onFound,
   onClose,
+  className,
 }: {
   viewer: Viewer;
   /** What to mark on the pages, and which of it is the current one. */
   onFound: (found: Found[], current: Found | null) => void;
   onClose: () => void;
+  className?: string;
 }) {
   const { pages } = viewer;
   const input = useRef<HTMLInputElement>(null);
@@ -88,7 +91,7 @@ export function Find({
   const scan = pages.known(page)?.length === 0;
   const done = read === pages.count;
   return (
-    <search className="absolute top-3 right-3 z-20 flex animate-fade items-center gap-1 rounded-md bg-raised p-1.5 shadow-pop max-md:inset-x-2 max-md:top-2">
+    <search className={cn("flex animate-fade items-center gap-1", className)}>
       <Input
         ref={input}
         autoFocus

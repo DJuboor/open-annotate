@@ -36,6 +36,8 @@ export function BoardNext({
   note?: ReactNode;
   /** What people do most with the selected labels, in only this editor. */
   actions?: ReactNode;
+  /** What is written about it has no room in one line. */
+  isLong?: boolean;
   /** What they do now and then, before everything that can be done with shapes. */
   more?: MenuEntry[];
   /** What to offer while nothing else comes next. */
@@ -56,7 +58,8 @@ export function BoardNext({
   const isDrawing = !isOneDrag && (busy || alt || !!skip);
   const paints = tool === "brush";
   // How to change a shape is said once, when somebody selects the first one of its kind.
-  const how = useHint(tool === "select" && !touch ? hint : "", false, true);
+  const isHow = !touch && (tool === "select" || !!board.parts?.advice);
+  const how = useHint(isHow ? hint : "", false, true);
   let doing: ReactNode;
   if (readOnly) doing = null;
   else if (isDrawing) doing = <Drawing board={board} />;

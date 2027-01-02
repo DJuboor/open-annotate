@@ -334,13 +334,22 @@ export function BoardTools({
 }
 
 /** At the right end of the row below the work: zoom, and how labels look. Works also read-only. */
-export function BoardCorner({ board, children }: { board: Board; children?: ReactNode }) {
+export function BoardCorner({
+  board,
+  whole = "Show the whole picture",
+  children,
+}: {
+  board: Board;
+  /** What F shows, where it is not called a picture. */
+  whole?: string;
+  children?: ReactNode;
+}) {
   const scale = useBoardState(board, (s) => s.scale);
   const { stage } = board;
   const ratio = window.devicePixelRatio || 1;
   return (
     <Corner
-      whole="Show the whole picture"
+      whole={whole}
       zoom={{
         all: () => stage.showAll(),
         in: () => stage.zoom(1.25),

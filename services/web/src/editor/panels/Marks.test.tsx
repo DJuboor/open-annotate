@@ -62,8 +62,10 @@ function open(id: string, project: string) {
 /** Given a class called couch, somebody who types sofa finds it, reads why, and sees it chosen. */
 it("finds a class by another word for the same thing", async () => {
   const { session, leave } = open("1", "words");
-  const field = screen.getByRole("searchbox");
+  expect(screen.queryByRole("searchbox")).toBeNull(); // twelve classes are all in sight
   for (const _ of ["at first", "and when it is chosen already"]) {
+    fireEvent.keyDown(document.body, { key: "c", code: "KeyC" });
+    const field = screen.getByRole("searchbox");
     fireEvent.change(field, { target: { value: "sofa" } });
     expect(screen.getByRole("region").textContent).toContain("couchAlso called sofa");
     vi.mocked(bringIntoSight).mockClear();
@@ -89,7 +91,7 @@ it("keeps the digit of a class that was used for the next task", async () => {
   await second.leave();
 });
 
-/** Given labels of two classes, each is behind the number of its class, and words are in sight. */
+/** Given labels of two classes, each is behind the number of its class, and words are in sight and lead to it. */
 it("shows the labels of a class behind its number, and words without a click", async () => {
   // jsdom lays nothing out, and rows are made only where there is room for them.
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
@@ -107,6 +109,11 @@ it("shows the labels of a class behind its number, and words without a click", a
   expect(session.state.selected.size).toBe(1);
   mark("dog", "Rex");
   expect(screen.getByRole("button", { name: /^dog/ }).textContent).toContain("Rex");
+  act(() => session.select([]));
+  fireEvent.click(screen.getByText("Rex"));
+  expect([...session.state.selected].map((id) => session.state.labels.get(id)!.class_id)).toEqual([
+    "dog",
+  ]);
   mark("dog", "Bella");
   expect(screen.getByRole("list", { name: "Labels of dog" }).textContent).toBe("RexBella");
   await leave();

@@ -6,7 +6,7 @@
  */
 
 import { ChevronLeft, ChevronRight, ListChecks, X } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Button, IconButton, Swatch, Tooltip, toast } from "@/ui";
@@ -14,7 +14,7 @@ import { useClasses, useEditor, useNumbers, useSession } from "../context";
 import { useSmall } from "../Frame";
 import { Attributes, fieldOf, hasWords, useAttributeKeys, useChosen } from "../panels/Attributes";
 import { shownAttributes } from "../required";
-import { isSuggestion } from "../types";
+import { isSuggestion, type Label } from "../types";
 import { Bar, Right } from "../WorkBar";
 import type { Board, ToolName } from "./board";
 import { toggleCrowd } from "./ShapeActions";
@@ -22,8 +22,11 @@ import { toggleCrowd } from "./ShapeActions";
 const ROW = 44; // pixels that the bar has below the picture
 const SWIPE = 48; // pixels sideways after which a finger wants the next label
 
-/** The labels there is something to say about, one class after the other. */
-function useOrder(board: Board | null): string[] {
+/**
+ * The labels there is something to say about: one class after the other, or in the order that an
+ * editor gives, where not all of them are on the board at once.
+ */
+function useOrder(board: Board | null, given?: readonly Label[]): string[] {
   const classes = useClasses();
   const numbers = useNumbers();
   const labels = useEditor((s) => s.labels);
@@ -31,29 +34,31 @@ function useOrder(board: Board | null): string[] {
   return useMemo(() => {
     const places = new Map([...classes.keys()].map((id, i) => [id, i]));
     const place = (id: string) => places.get(labels.get(id)?.class_id ?? "") ?? 0;
-    return [...numbers.keys()]
-      .filter((id) => {
-        const label = labels.get(id);
-        const owner = classes.get(label?.class_id ?? "");
-        const isSeen = !hidden.has(id) && !hidden.has(owner?.id ?? "") && board?.shape(id);
-        return !!owner?.attributes?.length && isSeen;
-      })
-      .sort((a, b) => place(a) - place(b));
-  }, [board, classes, numbers, labels, hidden]);
+    const found = (given?.map((l) => l.id) ?? [...numbers.keys()]).filter((id) => {
+      const label = labels.get(id);
+      const owner = classes.get(label?.class_id ?? "");
+      const isSeen = !hidden.has(id) && !hidden.has(owner?.id ?? "");
+      return !!owner?.attributes?.length && isSeen && (!!given || board?.shape(id));
+    });
+    return given ? found : found.sort((a, b) => place(a) - place(b));
+  }, [board, given, classes, numbers, labels, hidden]);
 }
 
 /**
  * Starts it, and the keys for what is selected while nobody goes through the labels. Returned is
  * how to begin, or null where nothing is asked about a label.
  */
-export function useOneByOne(board: Board | null): { some: boolean; toggle: () => void } | null {
+export function useOneByOne(
+  board: Board | null,
+  order?: readonly Label[],
+): { some: boolean; toggle: () => void } | null {
   const session = useSession();
   const classes = useClasses();
   const readOnly = useEditor((s) => s.readOnly);
   const active = useEditor((s) => s.oneByOne);
   const chosen = useChosen();
   const isUseful = !readOnly && [...classes.values()].some((c) => c.attributes?.length);
-  const some = useOrder(board).length > 0;
+  const some = useOrder(board, order).length > 0;
   const isEmpty = useNumbers().size === 0;
   const toggle = () => {
     if (active || some) session.store.setState({ oneByOne: !active });
@@ -109,7 +114,20 @@ export function GoThrough({ steps }: { steps: ReturnType<typeof useOneByOne> }) 
 }
 
 /** One label, and everything that can be said about it. Mounted only while somebody does this. */
-export function OneByOne({ board }: { board: Board }) {
+export function OneByOne({
+  board,
+  order: given,
+  onShow = (id, covered) => board.study(id, covered),
+  above,
+}: {
+  board: Board;
+  /** In which order, also through labels that are not on the board yet. See useOneByOne. */
+  order?: readonly Label[];
+  /** Brings a label into view, above what covers some pixels of the lower edge. */
+  onShow?: (id: string, covered: number) => void;
+  /** What only this editor says about a label. */
+  above?: (label: Label) => ReactNode;
+}) {
   const session = useSession();
   const classes = useClasses();
   const numbers = useNumbers();
@@ -117,7 +135,7 @@ export function OneByOne({ board }: { board: Board }) {
   const labels = useEditor((s) => s.labels);
   const selected = useEditor((s) => s.selected);
   const chosen = useChosen();
-  const order = useOrder(board);
+  const order = useOrder(board, given);
   const card = useRef<HTMLDivElement>(null);
   const start = useRef<string | null>(null);
   const last = useRef<{ id: string; at: number } | null>(null);
@@ -126,7 +144,7 @@ export function OneByOne({ board }: { board: Board }) {
   const leave = () => session.store.setState({ oneByOne: false });
   // The bar grows over the picture by what has no room in the row below it.
   const show = (id: string) =>
-    board.study(id, small ? 0 : Math.max(0, (card.current?.offsetHeight ?? 0) - ROW));
+    onShow(id, small ? 0 : Math.max(0, (card.current?.offsetHeight ?? 0) - ROW));
   const current = [...selected].at(-1);
   const at = current ? order.indexOf(current) : -1;
   const from = Math.max(0, start.current ? order.indexOf(start.current) : 0);
@@ -232,6 +250,7 @@ export function OneByOne({ board }: { board: Board }) {
         keys="shift+tab"
         size={small ? "md" : "sm"}
         disabled={passed === 0}
+        className={cn(small && passed === 0 && "hidden")}
         onClick={() => go(-1)}
       />
       <IconButton
@@ -253,6 +272,12 @@ export function OneByOne({ board }: { board: Board }) {
         {same ? `Nothing is asked about ${owner.name}` : "These are of different classes"}
       </p>
     );
+  const asked = (
+    <div className="space-y-2 empty:hidden">
+      {chosen.length === 1 && above?.(first)}
+      {fields}
+    </div>
+  );
   const line = (
     <>
       <span className="flex min-w-0 items-center gap-2 font-[560]">
@@ -264,7 +289,7 @@ export function OneByOne({ board }: { board: Board }) {
           {passed + 1} of {count}
         </span>
       )}
-      <span className="min-w-6 flex-1" />
+      <span className="flex-1 md:min-w-6" />
       {steps}
     </>
   );
@@ -297,10 +322,14 @@ export function OneByOne({ board }: { board: Board }) {
       {small ? (
         <>
           <div className="flex items-center gap-2 pb-2">{line}</div>
-          {fields}
+          {asked}
         </>
       ) : (
-        <Bar label="What is asked about it" above={fields} className="min-w-96">
+        <Bar
+          label="What is asked about it"
+          above={asked}
+          className={hasWords(owner.attributes) ? "w-128" : "min-w-96"}
+        >
           {line}
         </Bar>
       )}

@@ -1247,7 +1247,7 @@ export const Divider = ({ vertical }: { vertical?: boolean }) => (
   <span
     aria-hidden
     className={cn(
-      "shrink-0 bg-line-2",
+      "shrink-0 bg-line-2 last:hidden",
       vertical ? "mx-1 h-5 w-px" : "my-1 h-px w-6 max-md:mx-1 max-md:my-0 max-md:h-5 max-md:w-px",
     )}
   />

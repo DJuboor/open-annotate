@@ -200,16 +200,18 @@ export function Attributes({
         disabled={readOnly}
         numbered={active === undefined ? undefined : active === attribute.id}
         oneLine
+        placeholder={only && attribute.name}
         keysOf={(option) => keyOf(`${attribute.id}/${option}`)}
         onChange={(v) => set(attribute, v)}
       />
     );
   };
   if (only)
-    return only.map((attribute) =>
-      isFlag(attribute, numbered) ? (
-        flag(attribute)
-      ) : (
+    return only.map((attribute) => {
+      if (isFlag(attribute, numbered)) return flag(attribute);
+      // Words say what they are, and their name is in the field while it is empty.
+      const { mixed, wrong } = about(attribute);
+      return (
         <span
           key={attribute.id}
           data-attribute={attribute.id}
@@ -219,11 +221,13 @@ export function Attributes({
             attribute.type === "text" && "w-72 shrink",
           )}
         >
-          <Name of={attribute} {...about(attribute)} />
-          <span className="min-w-0 flex-1">{field(attribute)}</span>
+          {(attribute.type !== "text" || mixed || wrong) && (
+            <Name of={attribute} {...about(attribute)} />
+          )}
+          <span className="min-w-0 flex-1 [&>textarea]:block">{field(attribute)}</span>
         </span>
-      ),
-    );
+      );
+    });
 
   // Flags that follow each other share a row. Everything else has one of its own.
   const rows: Attribute[][] = [];

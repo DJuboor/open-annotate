@@ -114,8 +114,13 @@ export function Bar({
         className,
       )}
     >
-      {above && <div className="max-h-[44vh] overflow-y-auto border-b p-2.5 pb-2">{above}</div>}
-      <div className="flex h-11 min-w-0 items-center gap-1 pr-1.25 pl-3">{children}</div>
+      {above && (
+        // What only may have something to say leaves no empty row.
+        <div className="max-h-[44vh] overflow-y-auto border-b p-2.5 pb-2 has-[>:only-child:empty]:hidden">
+          {above}
+        </div>
+      )}
+      <div className="flex min-h-11 min-w-0 items-center gap-1 py-1 pr-1.25 pl-3">{children}</div>
     </div>
   );
 }

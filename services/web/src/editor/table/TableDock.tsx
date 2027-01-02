@@ -1,20 +1,32 @@
 /**
- * The selected table as it comes out, below the page. It has the keyboard while a cell is chosen:
+ * The selected table as it comes out, below the page, and what can be done with its chosen cells,
+ * which takes the place of the bar between the two. The table has the keyboard while a cell is chosen:
  * arrows walk, typing replaces the text, Enter goes on. A click on a cell shows it on the page too.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Trash2, X } from "lucide-react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
 import { type Shortcut, useShortcuts } from "@/lib/shortcuts";
-import { Button, Tooltip } from "@/ui";
+import { Button, IconButton, Tooltip } from "@/ui";
 import type { Board } from "../canvas/board";
 import { formOf, visiblePart } from "../canvas/draw";
 import { type Bounds, within } from "../canvas/geometry";
 import { useClasses, useEditor, useSession } from "../context";
+import { useSmall } from "../Frame";
 import { isSuggestion, type LabelOf } from "../types";
+import { Bar } from "../WorkBar";
 import { CellTool } from "./CellTool";
-import { countOf, meet, rangeOf, type Table } from "./grid";
+import { countOf, meet, type Range, rangeOf, type Table } from "./grid";
 
 interface Draft {
   readonly text: string;
@@ -45,17 +57,89 @@ export function useTable(board: Board | null): {
   return { cells, label };
 }
 
+/** How large a table is, such as "6 rows, 4 columns". */
+export const sizeOfTable = (table: Table): string =>
+  `${plural(countOf(table, "row"), "row")}, ${plural(countOf(table, "column"), "column")}`;
+
+/** What can be done with the chosen cells or the chosen line. Without any, what is given. */
+export function CellsNext({ cells, children }: { cells: CellTool; children: ReactNode }) {
+  const small = useSmall();
+  const readOnly = useEditor((s) => s.readOnly);
+  useEditor((s) => s.labels); // undoing may have changed what is chosen
+  useEditor((s) => s.selected);
+  useStore(cells.store);
+  const { range, line } = cells.chosen;
+  if (readOnly || (!range && !line)) return children;
+  const isOne = !!range && (cells.splits || !isMany(range));
+  const hold = { onPointerDown: (e: React.PointerEvent) => e.preventDefault() }; // the table keeps the keyboard
+  const what = line
+    ? `Line between two ${line.side}s`
+    : isOne
+      ? `Row ${range!.row + 1}, column ${range!.column + 1}`
+      : `${plural(range!.toRow - range!.row + 1, "row")}, ${plural(range!.toColumn - range!.column + 1, "column")}`;
+  const buttons = (
+    <>
+      <span className="num mr-2 whitespace-nowrap text-ink-2">{what}</span>
+      <span className="flex-1" />
+      {range && isMany(range) && (
+        <Tooltip content={cells.splits ? "Split this cell" : "Merge these cells"} keys="hold+m">
+          <Button size="sm" variant="ghost" onClick={() => cells.mergeOrSplit()} {...hold}>
+            {cells.splits ? "Split" : "Merge"}
+          </Button>
+        </Tooltip>
+      )}
+      {range &&
+        (["row", "column"] as const).map((side) => (
+          <Tooltip
+            key={side}
+            content={
+              side === "row"
+                ? "These rows are headers of the columns"
+                : "These columns are headers of the rows"
+            }
+            keys={side === "row" ? "hold+h" : "hold+shift+h"}
+          >
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={cells.isHeaded(side)}
+              className="aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"
+              onClick={() => cells.head(side)}
+              {...hold}
+            >
+              {side === "row" ? "Header rows" : "Header columns"}
+            </Button>
+          </Tooltip>
+        ))}
+      {line && (
+        <IconButton
+          icon={Trash2}
+          label="Remove this line"
+          keys="backspace"
+          onClick={() => cells.removeLine()}
+        />
+      )}
+      <IconButton icon={X} label="Done" keys="escape" onClick={() => cells.clear()} {...hold} />
+    </>
+  );
+  if (!small) return <Bar label="What is chosen in the table">{buttons}</Bar>;
+  return (
+    <div className="scroll-x flex h-13 shrink-0 items-center gap-1 px-3 [&>*]:shrink-0">
+      {buttons}
+    </div>
+  );
+}
+
+const isMany = (range: Range): boolean => range.row < range.toRow || range.column < range.toColumn;
+
 export function TableDock({
   board,
   cells,
   label,
-  isBeingRead = false,
 }: {
   board: Board;
   cells: CellTool;
   label: LabelOf<"table">;
-  /** By a model, whose answer takes the place of what is here unless somebody changes it. */
-  isBeingRead?: boolean;
 }) {
   const session = useSession();
   const owner = useClasses().get(label.class_id);
@@ -233,75 +317,11 @@ export function TableDock({
   };
 
   const [rows, columns] = [countOf(table, "row"), countOf(table, "column")];
-  const canMerge =
-    !!range && (cells.splits || range.row < range.toRow || range.column < range.toColumn);
-  const hold = { onPointerDown: (e: React.PointerEvent) => e.preventDefault() };
   return (
     <section
       aria-label={`${owner?.name ?? "Table"} with ${plural(rows, "row")} and ${plural(columns, "column")}`}
       className="flex max-h-[38dvh] min-h-0 flex-col bg-surface"
     >
-      <div className="scroll-x flex h-10 shrink-0 items-center gap-1 border-line border-b px-3 max-md:h-12">
-        <span className="num shrink-0 max-md:hidden text-caption text-ink-2">
-          {plural(rows, "row")}, {plural(columns, "column")}
-        </span>
-        <span
-          role={isBeingRead ? "status" : undefined}
-          className={cn(
-            "mr-auto min-w-0 truncate px-3 text-caption text-ink-3",
-            isBeingRead ? "max-md:px-0" : "max-md:hidden",
-          )}
-        >
-          {isBeingRead
-            ? "A model is reading this table. If you change it now, yours stays."
-            : !readOnly &&
-              "Drag a line to move it, double-click to remove it. Click above or left of the table to add one."}
-        </span>
-        {!readOnly && (
-          <>
-            <Tooltip
-              side="top"
-              content={cells.splits ? "Split this cell" : "Merge the chosen cells"}
-              keys="hold+m"
-            >
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!canMerge}
-                className="shrink-0 px-2.5"
-                onClick={() => cells.mergeOrSplit()}
-                {...hold}
-              >
-                {cells.splits ? "Split" : "Merge"}
-              </Button>
-            </Tooltip>
-            {(["row", "column"] as const).map((side) => (
-              <Tooltip
-                key={side}
-                side="top"
-                content={
-                  side === "row"
-                    ? "The chosen rows are headers of the columns"
-                    : "The chosen columns are headers of the rows"
-                }
-                keys={side === "row" ? "hold+h" : "hold+shift+h"}
-              >
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={!range}
-                  aria-pressed={cells.isHeaded(side)}
-                  className="shrink-0 px-2.5 aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"
-                  onClick={() => cells.head(side)}
-                  {...hold}
-                >
-                  {side === "row" ? "Header rows" : "Header columns"}
-                </Button>
-              </Tooltip>
-            ))}
-          </>
-        )}
-      </div>
       <div className="relative min-h-0 flex-1 overflow-auto overscroll-contain">
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: the field over the chosen cell has the keys */}
         <table

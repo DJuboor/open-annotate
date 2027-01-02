@@ -1,6 +1,7 @@
 /** What is selected, in the bar below the work: its class, what is asked about it, and what to do. */
 import { ChevronDown, Ellipsis, Trash2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { cn } from "@/lib/cn";
 import { percent, plural } from "@/lib/format";
 import {
   Button,
@@ -28,6 +29,7 @@ export function Selected({
   note,
   actions,
   isBusy = false,
+  isLong = false,
   more = [],
   onRight,
   rightKeys = "enter",
@@ -46,6 +48,8 @@ export function Selected({
   actions?: ReactNode;
   /** These need the whole line, so what is asked stands above it. */
   isBusy?: boolean;
+  /** What is written about it has no room in one line, so it stands above it. */
+  isLong?: boolean;
   /** What they do now and then. */
   more?: MenuEntry[];
   /** Says that the selected suggestions are right. */
@@ -67,12 +71,16 @@ export function Selected({
     isAlike && owner
       ? shownAttributes(owner.attributes, { attributes: (store ?? LABEL).read(first) })
       : [];
-  const isShort = active === undefined && !isBusy && inLine(shown);
+  const isShort = active === undefined && !isBusy && !isLong && inLine(shown);
   const fields = { owner: owner!, labels: chosen, store, active, keys };
-  const rows = shown.length > 0 && !isShort && <Attributes {...fields} />;
+  const rows = shown.length > 0 && !isShort && (
+    // Three lines are enough to compare. Whoever writes sees all of it.
+    <Attributes {...fields} className={cn(isLong && "[&_textarea:not(:focus)]:max-h-18.5")} />
+  );
   return (
     <Bar
       label="What is selected"
+      className={cn(isLong && "w-160")}
       above={
         (above || rows) && (
           <div className="space-y-2">

@@ -25,7 +25,7 @@ import {
   useFinder,
   useRight,
 } from "../panels";
-import { TableDock, useTable } from "../table/TableDock";
+import { CellsNext, sizeOfTable, TableDock, useTable } from "../table/TableDock";
 import type { Label, Payloads } from "../types";
 import { FindByName, RestCard, useFindRest, useIsFinding, useRestHelp } from "./FindRest";
 import { GapsLeft, GapsSwitch } from "./GapsSwitch";
@@ -98,21 +98,23 @@ export default function ImageEditor() {
   return (
     <EditorFrame
       thumb={
-        board && canDraw
+        board && cells && canDraw
           ? () =>
               oneByOne ? (
                 <OneByOne board={board} />
               ) : rest && isFinding ? (
                 <RestCard board={board} tool={rest} />
               ) : (
-                <ThumbBar
-                  board={board}
-                  onRight={onRight}
-                  onDetails={() => session.store.setState({ oneByOne: true })}
-                  look={looks}
-                >
-                  {models}
-                </ThumbBar>
+                <CellsNext cells={cells}>
+                  <ThumbBar
+                    board={board}
+                    onRight={onRight}
+                    onDetails={() => session.store.setState({ oneByOne: true })}
+                    look={looks}
+                  >
+                    {models}
+                  </ThumbBar>
+                </CellsNext>
               )
           : undefined
       }
@@ -134,26 +136,29 @@ export default function ImageEditor() {
       corner={board && canDraw && <BoardCorner board={board}>{looks}</BoardCorner>}
       next={
         board &&
+        cells &&
         canDraw &&
         (oneByOne ? (
           <OneByOne board={board} />
         ) : rest && isFinding ? (
           <RestCard board={board} tool={rest} />
         ) : (
-          <BoardNext
-            board={board}
-            finder={finder}
-            onRight={onRight}
-            onCheck={onCheck}
-            keys="alt"
-            note={isOne && realSize(one, ruler)}
-            more={isOne ? [{ heading: placeOf(one) }] : []}
-            otherwise={
-              <FindByName tool={rest}>
-                <GoThrough steps={steps} />
-              </FindByName>
-            }
-          />
+          <CellsNext cells={cells}>
+            <BoardNext
+              board={board}
+              finder={finder}
+              onRight={onRight}
+              onCheck={onCheck}
+              keys="alt"
+              note={table ? sizeOfTable(table.data) : isOne && realSize(one, ruler)}
+              more={isOne ? [{ heading: placeOf(one) }] : []}
+              otherwise={
+                <FindByName tool={rest}>
+                  <GoThrough steps={steps} />
+                </FindByName>
+              }
+            />
+          </CellsNext>
         ))
       }
       bottom={

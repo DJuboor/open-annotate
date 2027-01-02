@@ -24,6 +24,7 @@ import { asValue, middleOf, textOf, type Word } from "./words";
 
 const SETTLED = 110; // after this many ms without moving, pages are drawn for the new view
 const MARGIN = 24;
+const READABLE = 1.8; // screen pixels per point, to compare letter by letter
 
 const NONE: readonly Shape[] = [];
 
@@ -223,6 +224,17 @@ export class Viewer {
   open(label: Label): void {
     this.board.session.select([label.id]);
     this.reach(label);
+  }
+
+  /** Shows a label large enough to judge it. Its page stays the current one until this is unlocked. */
+  study(label: Label, covered: number): void {
+    this.locked = false;
+    const page = pageOf(label);
+    if (page !== this.page && page < this.pages.count) this.goTo(page);
+    this.locked = true;
+    const { stage } = this.board;
+    if (stage.view.scale < READABLE) stage.zoomInto(this.boundsOf(label)!, READABLE);
+    this.board.study(label.id, covered);
   }
 
   /** Goes to a label. */

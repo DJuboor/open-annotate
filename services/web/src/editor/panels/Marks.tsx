@@ -28,7 +28,7 @@ import { AlsoCalled, inkOn, Kbd, Menu, SearchInput, Swatch, search, Tooltip } fr
 import { useEditor, useNumbers, useOutdated, useProblems, useSession } from "../context";
 import { isSuggestion, type Label, type ObjectClass } from "../types";
 import { useChosen } from "./Attributes";
-import { type ClassRow, DIGITS, useClassRows, useClassTree, useKeptDigits } from "./classList";
+import { type ClassRow, useClassRows, useClassTree, useKeptDigits } from "./classList";
 import { useLikelyChosen } from "./likely";
 import { Relations } from "./Relations";
 import { REMARKS, type Remarks, useRemarks } from "./remarks";
@@ -37,6 +37,7 @@ import { useWritten } from "./whose";
 
 const SHOWN = 200; // classes; nobody scrolls through more, and they would slow down every change
 const LINE = 20; // pixels for each value that somebody else wrote
+const MANY = 16; // classes; fewer are all in sight, and need no field to find one
 const READABLE = 24; // labels with words, which are all in sight then
 
 /** The classes whose labels somebody opened or folded. They stay so in the next task. */
@@ -190,7 +191,7 @@ export function Marks({
       // Beside many questions it keeps room for its first rows.
       style={{ minHeight: `min(${shown.length * 2 + 0.75}rem, 12rem)` }}
     >
-      {(markable.length > DIGITS || finding) && (
+      {(markable.length > MANY || finding) && (
         <div ref={field} className="group/find shrink-0 px-1.5 pt-1.5">
           <SearchInput
             size="xs"
@@ -413,6 +414,7 @@ function Row({
   };
   // One label that says something needs no second row for it.
   const says = count === 1 && !isOpen && labels[0] && ofLabels.describe?.(labels[0]);
+  const beside = says && ofLabels.note?.(labels[0]!);
   const isOff = off || someOff;
   return (
     <li ref={place} data-class className="group/class relative">
@@ -421,11 +423,20 @@ function Row({
           type="button"
           aria-pressed={isActive}
           disabled={readOnly}
-          onClick={() => onPick(item.id)}
+          onClick={(e) => {
+            // What a label says leads to it.
+            if (!says || !(e.target as Element).closest("[data-says]")) return onPick(item.id);
+            session.select([labels[0]!.id]);
+            ofLabels.onPick?.(labels[0]!);
+          }}
           style={{ paddingLeft: 6 + depth * 14 }}
           className={cn(
             "flex min-h-8 w-full items-center gap-2.5 rounded-sm -outline-offset-2 text-left font-[520] transition-colors enabled:hover:bg-hover pointer-coarse:min-h-11",
-            count > 0 ? "pr-13 pointer-coarse:pr-16" : "pr-2",
+            says
+              ? "pr-7.5 pointer-coarse:pr-12"
+              : count > 0
+                ? "pr-13 pointer-coarse:pr-16"
+                : "pr-2",
             isActive && "bg-accent-soft text-accent-ink enabled:hover:bg-accent-soft",
             marked && "bg-hover",
           )}
@@ -441,26 +452,33 @@ function Row({
               off={off || said === "absent"}
             />
           )}
-          <span
-            className={cn(
-              "min-w-0 truncate",
-              says ? "max-w-3/5 shrink-0" : "flex-1",
-              (off || isNext || said === "absent") && "text-ink-3",
-            )}
-          >
-            {item.name}
-            <AlsoCalled name={item.name} typed={wanted} />
-            {wanted && item.description && (
-              <span className="block truncate font-[450] text-caption text-ink-3">
-                {item.description}
+          {/* What a label says is at the right, or below the name where both have no room. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 py-1">
+            <span
+              className={cn(
+                "min-w-0 max-w-full flex-auto truncate",
+                (off || isNext || said === "absent") && "text-ink-3",
+              )}
+            >
+              {item.name}
+              <AlsoCalled name={item.name} typed={wanted} />
+              {wanted && item.description && (
+                <span className="block truncate font-[450] text-caption text-ink-3">
+                  {item.description}
+                </span>
+              )}
+            </span>
+            {says && (
+              <span
+                data-says
+                title={typeof says === "string" ? says : undefined}
+                className="max-w-full truncate font-[450] text-caption text-ink-2 hover:text-ink"
+              >
+                {says}
+                {beside && <span className="num ml-1.5 text-ink-3">{beside}</span>}
               </span>
             )}
           </span>
-          {says && (
-            <span className="min-w-0 flex-1 truncate text-right font-[450] text-caption text-ink-3">
-              {says}
-            </span>
-          )}
           {said && (
             <span className="shrink-0 rounded-xs bg-pressed px-1.5 py-0.5 font-[520] text-ink-2 text-micro">
               {REMARKS[said].short}
@@ -498,7 +516,8 @@ function Row({
             }))}
           />
         )}
-        {!isNext && (count > 0 || isOff) && (
+        {/* What a label says keeps its place. Its own row can hide it. */}
+        {!isNext && !(says && !isOff) && (count > 0 || isOff) && (
           <button
             type="button"
             aria-label={isOff ? `Show ${item.name}` : `Hide ${item.name}`}
@@ -520,7 +539,7 @@ function Row({
             onClick={unfold}
             className="num flex h-6 items-center gap-0.5 rounded-xs pr-1 pl-1.5 text-caption text-ink-3 transition-colors hover:bg-pressed hover:text-ink pointer-coarse:h-11 pointer-coarse:px-3"
           >
-            {count}
+            {!says && count}
             <ChevronRight
               aria-hidden
               className={cn("size-3 opacity-70 transition-[rotate]", isOpen && "rotate-90")}
@@ -632,7 +651,7 @@ function Labels({
               onClick={(e) => pick(label.id, e)}
               onDoubleClick={() => onOpen?.(label)}
               className={cn(
-                "flex h-7 w-full items-center gap-2 rounded-xs pr-2 pl-9 text-left text-caption text-ink-2 -outline-offset-2 pointer-coarse:h-11",
+                "flex h-7 w-full items-center gap-2 rounded-xs pr-2 pl-9 text-left text-caption text-ink-2 -outline-offset-2 pointer-coarse:h-11 pointer-fine:group-hover:pr-15",
                 isOn && "pointer-coarse:pr-22",
                 hovered === label.id && "bg-hover",
                 isOn && "bg-accent-soft text-accent-ink",

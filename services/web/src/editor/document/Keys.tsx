@@ -1,17 +1,14 @@
-/** Going from page to page, with the keyboard and in the top bar. */
-import { ChevronDown, ChevronUp } from "lucide-react";
+/** Going from page to page, with the keyboard and in the row below the work. */
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { count } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, Input } from "@/ui";
-import { Divider } from "../Frame";
+import { Input } from "@/ui";
 import type { Viewer } from "./viewer";
 
 export function Keys({
   viewer,
   step,
-  check,
   order,
   text,
   find,
@@ -19,7 +16,6 @@ export function Keys({
   viewer: Viewer;
   /** Selects the next or the previous label, also on other pages. */
   step: (by: 1 | -1) => void;
-  check: (() => void) | null;
   order: (() => void) | null;
   /** Shows the text of the document, or hides it. */
   text: (() => void) | null;
@@ -61,19 +57,6 @@ export function Keys({
       repeat: true,
       run: () => step(-1),
     },
-    ...(check
-      ? [
-          {
-            keys: "enter",
-            label: "Check the texts one by one",
-            group: "Editing",
-            run: () => {
-              if (board.tool.busy || board.state.tool === "brush") board.enter();
-              else check();
-            },
-          },
-        ]
-      : []),
     ...(order ? [{ keys: "n", label: "Reading order", group: "Tools", run: order }] : []),
     ...(text ? [{ keys: "shift+d", label: "Text of the document", group: "View", run: text }] : []),
   ]);
@@ -97,20 +80,6 @@ export function PageField({ viewer }: { viewer: Viewer }) {
   };
   return (
     <>
-      <IconButton
-        icon={ChevronUp}
-        label="Previous page"
-        keys="pageup"
-        disabled={page === 0}
-        onClick={() => viewer.goTo(page - 1)}
-      />
-      <IconButton
-        icon={ChevronDown}
-        label="Next page"
-        keys="pagedown"
-        disabled={page === total - 1}
-        onClick={() => viewer.goTo(page + 1)}
-      />
       <Input
         ref={input}
         size="sm"
@@ -127,10 +96,9 @@ export function PageField({ viewer }: { viewer: Viewer }) {
             setTimeout(() => viewer.board.stage.host.focus({ preventScroll: true }));
           }
         }}
-        className="num h-7 w-11 px-1 text-center"
+        className="num h-7 w-10 px-1 text-center"
       />
-      <span className="num whitespace-nowrap text-caption text-ink-3">of {count(total)}</span>
-      <Divider vertical />
+      <span className="num mr-1.5 ml-1 whitespace-nowrap text-ink-2">of {count(total)}</span>
     </>
   );
 }

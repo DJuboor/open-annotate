@@ -44,6 +44,7 @@ export function ValueField({
   suggested,
   votes,
   likely,
+  placeholder,
   "aria-label": ariaLabel,
 }: {
   field: FieldLike;
@@ -65,6 +66,8 @@ export function ValueField({
   votes?: Votes | null;
   /** The options that the item probably has, the likeliest first. */
   likely?: string[];
+  /** What stands in an empty field for words. */
+  placeholder?: string;
   "aria-label"?: string;
 }) {
   const options = field.options ?? [];
@@ -171,6 +174,7 @@ export function ValueField({
       return (
         <Words
           aria-label={ariaLabel}
+          placeholder={placeholder}
           disabled={disabled}
           value={(value as string | null) ?? ""}
           onChange={onChange}

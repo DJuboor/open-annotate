@@ -356,7 +356,7 @@ function LinkRow({
           type="button"
           onClick={() => onPick([source, target], [link])}
           // A long beginning leaves room for the end.
-          className="grid min-h-6 w-full min-w-0 grid-cols-[fit-content(60%)_auto_minmax(0,1fr)] items-center gap-1.5 text-left pointer-coarse:min-h-8"
+          className="grid min-h-6 w-full min-w-0 grid-cols-[fit-content(50%)_auto_minmax(0,1fr)] items-center gap-1.5 text-left pointer-coarse:min-h-8"
         >
           <End id={source} describe={describe} />
           <span title={name} className="grid">

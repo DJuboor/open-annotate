@@ -97,10 +97,11 @@ export class CellTool implements Parts {
     return { from, range: isThere ? range : null, line: isLine ? line : null };
   }
 
-  /** With a mouse, the table below the page says it, where it covers nothing. */
   get advice(): string | null {
     if (!this.table) return null;
-    return this.board.state.touch ? "Drag a line to move it. Tap a cell to correct it" : "";
+    return this.board.state.touch
+      ? "Drag a line to move it. Tap a cell to correct it"
+      : "Drag a line to move it, double-click to remove it. Click above or left of the table to add one";
   }
 
   get cursor(): string {

@@ -21,6 +21,7 @@ import { plural } from "@/lib/format";
 import { IconButton, Textarea, TextButton } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { useSmall } from "../Frame";
+import { useHint } from "../Hint";
 import type { CellTool } from "../table/CellTool";
 import { rangeOf } from "../table/grid";
 import { type Cell, withCell } from "../table/html";
@@ -146,6 +147,15 @@ export function OutcomeView({
       onDone={() => setEditing(null)}
     />
   );
+  const how = useHint(
+    readOnly
+      ? ""
+      : small
+        ? "Tap a block twice to correct it"
+        : "Click a block to see where it is, and again to correct it",
+    false,
+    true,
+  );
   let page = -1;
   return (
     <section
@@ -153,14 +163,12 @@ export function OutcomeView({
       aria-label="The document as it comes out"
       className={cn("flex min-w-0 flex-col bg-surface", className)}
     >
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b pr-1.5 pl-5 text-caption text-ink-3">
-        <p className="min-w-0 flex-1 truncate">
-          {small
-            ? !readOnly && "Tap a block twice to correct it"
-            : `Click a block to see where it is${readOnly ? "" : ", and again to correct it"}`}
-        </p>
-        <IconButton icon={X} label="Close the text" keys="shift+d" size="xs" onClick={onClose} />
-      </header>
+      {(small || how) && (
+        <header className="flex h-10 shrink-0 items-center gap-2 border-b pr-1.5 pl-5 text-caption text-ink-3">
+          <p className="min-w-0 flex-1 truncate">{how}</p>
+          {small && <IconButton icon={X} label="Close the text" size="xs" onClick={onClose} />}
+        </header>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-16">
         <div className="mx-auto max-w-[42rem]">
           {!ordered.length && !loose.length && (
