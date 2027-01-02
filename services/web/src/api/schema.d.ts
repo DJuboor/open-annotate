@@ -5109,6 +5109,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tasks/{task_id}/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Disputes
+         * @description List what several people said differently about a task, one thing at a time.
+         *
+         *     A reviewer settles one after the other. Empty where nobody differs, or one person did the work.
+         */
+        get: operations["list_disputes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tasks/{task_id}/names": {
         parameters: {
             query?: never;
@@ -8021,6 +8043,65 @@ export interface components {
             uses: components["schemas"]["UseOut"][];
             /** Examples */
             examples: components["schemas"]["ExampleOut"][];
+        };
+        /**
+         * DisputeOut
+         * @description One thing that people said differently about a task.
+         */
+        DisputeOut: {
+            /**
+             * Id
+             * @description It stays the same as long as nobody submits other labels
+             */
+            id: string;
+            /**
+             * About
+             * @description there: only some marked it. class: what it is, or who speaks. attribute, words and answer: what was said. place: where it is, or when. relation: how two things are joined. order: what comes after what. part: what a stretch of equal parts is
+             * @enum {string}
+             */
+            about: "there" | "class" | "attribute" | "words" | "place" | "relation" | "order" | "part" | "answer";
+            /**
+             * Said
+             * @description What most of them said comes first
+             */
+            said: components["schemas"]["VoiceOut"][];
+            /**
+             * Class Id
+             * @description Of the thing or the relation, or the question
+             */
+            class_id: string | null;
+            /**
+             * Name
+             * @description The attribute. Of a place whose outlines are alike what else is not: front for cuboids that face the other way, hidden for joints, over_time for what changes along a track
+             */
+            name: string | null;
+            /**
+             * Target
+             * @description The message or response that the question is about
+             */
+            target: string | null;
+            /**
+             * Labels
+             * @description Which labels are this one thing, by whose they are. With those of people are those that the review started from
+             */
+            labels: {
+                [key: string]: string[];
+            };
+            /**
+             * Joins
+             * @description What a relation goes from, and to, each like labels. Empty for all else
+             */
+            joins: {
+                [key: string]: string[];
+            }[];
+            /**
+             * Time Ms
+             * @description Of a stretch of equal parts
+             */
+            time_ms: [
+                number,
+                number
+            ] | null;
         };
         /**
          * Disputed
@@ -18916,6 +18997,22 @@ export interface components {
             created_at: string;
             /** Project Count */
             project_count: number;
+        };
+        /**
+         * VoiceOut
+         * @description What some of the people said about something that they do not agree about.
+         */
+        VoiceOut: {
+            /**
+             * By
+             * @description Who, by the ids of their work. See Workspace.others
+             */
+            by: string[];
+            /**
+             * Value
+             * @description The class, the relation, the value of the attribute, the words or the answer. null for nothing, and where it is about a place or an order, which the labels say
+             */
+            value: unknown;
         };
         /**
          * Way
@@ -31956,6 +32053,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Likely"];
+                };
+            };
+            /** @description Something in the request is not valid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request was refused */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_disputes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisputeOut"][];
                 };
             };
             /** @description Something in the request is not valid */

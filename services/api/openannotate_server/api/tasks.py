@@ -25,6 +25,7 @@ from openannotate_server import (
 from openannotate_server.access import Grant, P, allow
 from openannotate_server.api.projects import Workflow, without_speakers
 from openannotate_server.db import get_db
+from openannotate_server.disputes import About, disputes_of
 from openannotate_server.errors import Problem
 from openannotate_server.events import record
 from openannotate_server.ground import ground_of, microns_of
@@ -274,6 +275,43 @@ class Workspace(Out):
         False, description="Whether the caller can change this finished task, see /change"
     )
     comments: list[CommentOut]
+
+
+class VoiceOut(Out):
+    """What some of the people said about something that they do not agree about."""
+
+    by: list[uuid.UUID] = Field(description="Who, by the ids of their work. See Workspace.others")
+    value: Any = Field(
+        description="The class, the relation, the value of the attribute, the words or the "
+        "answer. null for nothing, and where it is about a place or an order, which the labels say"
+    )
+
+
+class DisputeOut(Out):
+    """One thing that people said differently about a task."""
+
+    id: str = Field(description="It stays the same as long as nobody submits other labels")
+    about: About = Field(
+        description="there: only some marked it. class: what it is, or who speaks. attribute, "
+        "words and answer: what was said. place: where it is, or when. relation: how two things "
+        "are joined. order: what comes after what. part: what a stretch of equal parts is"
+    )
+    said: list[VoiceOut] = Field(description="What most of them said comes first")
+    class_id: str | None = Field(description="Of the thing or the relation, or the question")
+    name: str | None = Field(
+        description="The attribute. Of a place whose outlines are alike what else is not: front "
+        "for cuboids that face the other way, hidden for joints, over_time for what changes along "
+        "a track"
+    )
+    target: str | None = Field(description="The message or response that the question is about")
+    labels: dict[uuid.UUID, list[uuid.UUID]] = Field(
+        description="Which labels are this one thing, by whose they are. With those of people are "
+        "those that the review started from"
+    )
+    joins: list[dict[uuid.UUID, list[uuid.UUID]]] = Field(
+        description="What a relation goes from, and to, each like labels. Empty for all else"
+    )
+    time_ms: tuple[int, int] | None = Field(description="Of a stretch of equal parts")
 
 
 class Likely(Out):
@@ -1139,6 +1177,21 @@ async def list_likely(grant: Annotated[Grant[Task], allow(Task, P.MEMBER)], db: 
     schema = (await work.checker_for(db, project)).schema
     found = await likely.likely_in(db, grant.org_id, task, schema)
     return Likely(classes=found.pop("", []), options=found)
+
+
+@router.get("/tasks/{task_id}/disputes")
+async def list_disputes(
+    grant: Annotated[Grant[Task], allow(Task, P.MEMBER)], db: Db
+) -> list[DisputeOut]:
+    """List what several people said differently about a task, one thing at a time.
+
+    A reviewer settles one after the other. Empty where nobody differs, or one person did the work.
+    """
+    review = await work.own_assignment(db, grant.row.id, grant.user.id, Stage.REVIEW)
+    if review is None and not grant.can(P.PROJECT_READ):
+        raise Problem(404, "not_found", "Task not found")
+    found = await disputes_of(db, _project(grant), grant.row, review)
+    return [DisputeOut.model_validate(one) for one in found]
 
 
 class WrittenName(Out):

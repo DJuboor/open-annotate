@@ -442,7 +442,7 @@ class Comparer:
         """Return for how long, or for how many equal parts, what was called what."""
         first, second = ([(m.class_id, *m.shape.range) for m in s] for s in (left, right))  # type: ignore[union-attr]
         if self.part_ms is not None:
-            first, second = in_parts(first, second, self.part_ms)
+            first, second = in_parts((first, second), self.part_ms)
         return side_by_side(first, second)
 
     def _compare_times(

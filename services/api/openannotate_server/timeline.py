@@ -48,14 +48,12 @@ def _add(table: Table, now: tuple[Counter[str], Counter[str]], length: float) ->
             table[x, y] += length
 
 
-def in_parts(
-    first: Sequence[Stretch], second: Sequence[Stretch], length: float
-) -> tuple[list[Stretch], list[Stretch]]:
-    """Return stretches counted in equal parts. Each part goes to what takes up most of it.
+def in_parts(sides: Sequence[Sequence[Stretch]], length: float) -> list[list[Stretch]]:
+    """Return the stretches of each side counted in equal parts.
 
-    The last part may end early, with the recording.
+    Each part goes to what takes up most of it. The last one may end early, with the recording.
     """
-    last = max(end for _, _, end in (*first, *second))
+    last = max((end for some in sides for _, _, end in some), default=0)
 
     def part(stretch: Stretch) -> Stretch:
         class_id, start, end = stretch
@@ -64,4 +62,4 @@ def in_parts(
         ends = math.ceil(end / length - 0.05) if end == last else round(end / length)
         return class_id, begins, max(ends, begins + 1)
 
-    return [part(s) for s in first], [part(s) for s in second]
+    return [[part(s) for s in some] for some in sides]

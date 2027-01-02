@@ -738,9 +738,9 @@ def similarity_of_details(
     which joints are hidden. Cuboids whose fronts are at opposite ends differ in this as well. None
     means nothing was written.
     """
-    scores = [_attributes_over_time(fields, a, b, frames)]
+    scores = [attributes_over_time(fields, a, b, frames)]
     if a.shape.family.endswith("keypoints"):
-        scores.append(_similarity_of_hidden(a.shape, b.shape, frames))
+        scores.append(similarity_of_hidden(a.shape, b.shape, frames))
     if a.shape.family.endswith("cuboid"):
         heading = heading_between(a.shape, b.shape, frames)
         if heading is not None and heading > TURNED:
@@ -751,9 +751,10 @@ def similarity_of_details(
     return sum(known) / len(known) if known else None
 
 
-def _attributes_over_time(
+def attributes_over_time(
     fields: Sequence[Attribute], a: Marked, b: Marked, frames: Sequence[int]
 ) -> float | None:
+    """Return how alike the attributes of two objects are, over the frames that show both."""
     if not any(f.per_frame for f in fields) or not isinstance(a.shape, TrackShape):
         return similarity_of_attributes(fields, a.attributes, b.attributes)
     assert isinstance(b.shape, TrackShape)
@@ -768,7 +769,7 @@ def _attributes_over_time(
     return sum(known) / len(known) if known else None
 
 
-def _similarity_of_hidden(
+def similarity_of_hidden(
     a: Shape | TrackShape, b: Shape | TrackShape, frames: Sequence[int]
 ) -> float | None:
     """Return of how many joints that both placed they say the same: visible or hidden.
