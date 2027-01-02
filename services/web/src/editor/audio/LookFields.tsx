@@ -12,6 +12,7 @@ export function LookFields() {
   const tape = useTape();
   const look = useTapeState((s) => s.look);
   const ranges = useTapeState((s) => s.ranges);
+  const lines = useTapeState((s) => s.lines);
   const preset = presetOf(look);
   const choices = [
     ...presetsOf.map(([value, { name }]) => ({ value: value as string, label: name })),
@@ -57,10 +58,7 @@ export function LookFields() {
           ]}
         />
       </Field>
-      <Field
-        label="Window"
-        hint="Short windows show when a sound begins, long ones which tones it has."
-      >
+      <Field label="Window">
         <Select
           size="sm"
           value={String(look.window)}
@@ -81,34 +79,34 @@ export function LookFields() {
           onChange={(value) => tape.setLook({ range: LEAST_RANGE + MOST_RANGE - value })}
         />
       </div>
-      {!tape.onlyBoxes && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <Typed
-              label="Pitch from, Hz"
-              value={ranges.floor}
-              onChange={(floor) => tape.setRanges({ floor: Math.max(20, floor ?? 0) })}
-            />
-            <Typed
-              label="Pitch to, Hz"
-              value={ranges.ceiling}
-              onChange={(ceiling) => tape.setRanges({ ceiling: ceiling ?? 0 })}
-            />
-          </div>
-          <Field label="Five formants below">
-            <Segmented
-              aria-label="Five formants below"
-              className="flex"
-              value={String(ranges.formants)}
-              onChange={(hz) => tape.setRanges({ formants: Number(hz) })}
-              options={[
-                { value: "5000", label: "5,000 Hz", title: "Suits low voices" },
-                { value: "5500", label: "5,500 Hz", title: "Suits high voices" },
-                { value: "8000", label: "8,000 Hz", title: "Suits children" },
-              ]}
-            />
-          </Field>
-        </>
+      {lines.has("pitch") && (
+        <div className="grid grid-cols-2 gap-3">
+          <Typed
+            label="Pitch from, Hz"
+            value={ranges.floor}
+            onChange={(floor) => tape.setRanges({ floor: Math.max(20, floor ?? 0) })}
+          />
+          <Typed
+            label="Pitch to, Hz"
+            value={ranges.ceiling}
+            onChange={(ceiling) => tape.setRanges({ ceiling: ceiling ?? 0 })}
+          />
+        </div>
+      )}
+      {lines.has("formants") && (
+        <Field label="Five formants below">
+          <Segmented
+            aria-label="Five formants below"
+            className="flex"
+            value={String(ranges.formants)}
+            onChange={(hz) => tape.setRanges({ formants: Number(hz) })}
+            options={[
+              { value: "5000", label: "5,000 Hz", title: "Suits low voices" },
+              { value: "5500", label: "5,500 Hz", title: "Suits high voices" },
+              { value: "8000", label: "8,000 Hz", title: "Suits children" },
+            ]}
+          />
+        </Field>
       )}
     </div>
   );

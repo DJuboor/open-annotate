@@ -2,8 +2,7 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef } from "react";
 import { clock } from "@/lib/format";
-import { isMac } from "@/lib/shortcuts";
-import { Button, Kbd } from "@/ui";
+import { Button } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { useSmall } from "../Frame";
 import { FAMILY, widthOf } from "../names";
@@ -94,6 +93,7 @@ export function Transcript() {
       return small ? 92 : 40;
     },
     overscan: 6,
+    scrollPaddingEnd: places ? 0 : 64, // what is asked about a segment stands over the lower edge
     getItemKey: (i) => {
       const line = lines[i]!;
       return "segment" in line ? line.segment.id : `gap${line.gap.start}`;
@@ -111,6 +111,8 @@ export function Transcript() {
   useEffect(() => {
     // The keyboard of a phone covers the lower half, so what is written stands at the top.
     const align = small && focus ? "start" : "auto";
+    // A word is brought into sight by itself, see below.
+    if (last !== lastRow && scroller.current?.querySelector(`[data-cell="${last}"]`)) return;
     if (kept.current >= 0) virtual.scrollToIndex(kept.current, { align });
   }, [lastRow, focus]);
   const hasSigns = useTapeState((s) => s.signs > 0);
@@ -142,7 +144,7 @@ export function Transcript() {
     <div
       ref={scroller}
       style={{ "--names": `${names}px` } as CSSProperties}
-      className="min-h-0 flex-1 overflow-y-auto pt-1 pb-6"
+      className="min-h-0 flex-1 overflow-y-auto pt-1 pb-16"
       onWheel={() => {
         scrolled.current = performance.now();
       }}
@@ -190,6 +192,7 @@ export function Transcript() {
                 <Row
                   segment={line.segment}
                   selected={selected.has(line.segment.id)}
+                  isActive={lastRow === line.segment.id}
                   sounding={soundingRow === line.segment.id}
                   wrong={wrong.has(line.segment.id)}
                   off={hidden.has(line.segment.label.class_id)}
@@ -217,52 +220,13 @@ export function Transcript() {
 function Start({ readOnly }: { readOnly: boolean }) {
   const small = useSmall();
   const { parts, onlyBoxes } = useTape();
-  if (readOnly) return <p className="px-6 py-5 text-ink-3">Nothing is labeled.</p>;
-  if (parts)
-    return (
-      <p className="text-pretty px-6 py-5 text-ink-2 max-md:px-4 max-md:py-3">
-        {small ? "Tap a class" : "Press the number of a class"}. It is for the marked part, and the
-        next part follows. When you listen, the next one plays at once.
-      </p>
-    );
-  if (onlyBoxes)
-    return (
-      <p className="text-pretty px-6 py-5 text-ink-2 max-md:px-4 max-md:py-3">
-        {small
-          ? "Rest a finger on the spectrogram and move it to draw a box around a call."
-          : "Drag over a call on the spectrogram to draw a box around it. Press ? for all keys."}
-      </p>
-    );
-  if (small)
-    return (
-      <p className="text-pretty px-4 py-3 text-ink-2">
-        Rest a finger on the sound and move it to mark who speaks. Or play, and tap Mark where
-        somebody begins and End where they stop.
-      </p>
-    );
-  const ways: [string[], string][] = [
-    [["h"], "labels the sound at the playhead, from where it begins to where it ends"],
-    [["a", "d"], "start and end a segment while you listen"],
-    [["tab"], "plays and pauses, also while you type"],
-  ];
-  return (
-    <div className="space-y-2 px-6 py-5 text-ink-2">
-      <p>Drag over the waveform to make the first segment, or use the keyboard:</p>
-      <ul className="space-y-1.5">
-        {ways.map(([keys, text]) => (
-          <li key={text} className="flex items-center gap-2">
-            <span className="flex w-12 shrink-0 justify-end gap-1">
-              {keys.map((k) => (
-                <Kbd key={k} keys={k} />
-              ))}
-            </span>
-            {text}
-          </li>
-        ))}
-      </ul>
-      <p className="text-ink-3">
-        While you type, hold {isMac ? "Control" : "Alt"} with these letters. Press ? for all keys.
-      </p>
-    </div>
-  );
+  const drag = small ? "Rest a finger on" : "Drag over";
+  const how = readOnly
+    ? "Nothing is labeled."
+    : parts
+      ? `${small ? "Tap a class" : "Press the number of a class"} to label the marked part. The next one follows.`
+      : onlyBoxes
+        ? `${drag} a call on the spectrogram to draw a box around it.`
+        : `${drag} the sound${small ? " and move it" : ""} to label a part of it.`;
+  return <p className="text-pretty px-6 py-5 text-ink-2 max-md:px-4 max-md:py-3">{how}</p>;
 }

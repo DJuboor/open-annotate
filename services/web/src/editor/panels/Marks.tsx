@@ -56,11 +56,14 @@ interface OfLabels {
 
 export function Marks({
   digits: isTheirs = true,
+  listed = true,
   order,
   ...ofLabels
 }: OfLabels & {
   /** Off while digits mean something else, such as answers. */
   digits?: boolean;
+  /** Off where the work lists its labels itself. Then a class only has its number here. */
+  listed?: boolean;
   /** All labels as they should be listed. Without it, in the order they were made. */
   order?: readonly Label[];
 }) {
@@ -83,9 +86,9 @@ export function Marks({
   const { describe } = ofLabels;
   // Words are what people compare with the work, so they are in sight while they are few.
   const isRead = useMemo(() => {
-    const all = [...labelsOf.values()].flat();
+    const all = listed ? [...labelsOf.values()].flat() : [];
     return all.length <= READABLE && all.some((l) => !!describe?.(l));
-  }, [labelsOf, describe]);
+  }, [labelsOf, describe, listed]);
   const wanted = words.trim();
   const shown = useMemo((): ClassRow[] => {
     if (!wanted) return rows;
@@ -240,6 +243,7 @@ export function Marks({
                   onSay={(what) => say(row, what)}
                   labels={labelsOf.get(row.item.id) ?? NONE}
                   isRead={isRead}
+                  listed={listed}
                   ofLabels={ofLabels}
                   scroller={scroller}
                 />
@@ -360,6 +364,7 @@ function Row({
   onPick,
   labels,
   isRead,
+  listed,
   ofLabels,
   scroller,
 }: {
@@ -376,6 +381,7 @@ function Row({
   labels: readonly Label[];
   /** Its labels have words to read, and are open until somebody folds them. */
   isRead: boolean;
+  listed: boolean;
   ofLabels: OfLabels;
   scroller: RefObject<HTMLElement | null>;
 }) {
@@ -384,7 +390,7 @@ function Row({
   const off = useEditor((s) => s.hidden.has(item.id));
   const someOff = useEditor((s) => s.hidden.size > 0 && labels.some((l) => s.hidden.has(l.id)));
   const [chosen, setChosen] = useState(unfolded.get(item.id));
-  const isOpen = chosen ?? (isRead && count > 1);
+  const isOpen = listed && (chosen ?? (isRead && count > 1));
   const problems = useProblems();
   const wrong = useMemo(() => {
     const ids = new Set(problems.map((p) => p.annotation_id));
@@ -531,7 +537,12 @@ function Row({
             )}
           </button>
         )}
-        {count > 0 && (
+        {count > 0 && !listed && (
+          <span className="num flex h-6 items-center px-2 text-caption text-ink-3 pointer-coarse:h-11 pointer-coarse:px-3">
+            {count}
+          </span>
+        )}
+        {count > 0 && listed && (
           <button
             type="button"
             aria-expanded={isOpen}

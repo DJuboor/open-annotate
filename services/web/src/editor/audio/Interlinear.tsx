@@ -1,8 +1,8 @@
 /** The words below their sentence, and below each word its gloss and its sounds. */
 import { cn } from "@/lib/cn";
 import { clock } from "@/lib/format";
-import { Kbd, TextButton } from "@/ui";
 import { useClasses, useEditor, useSession } from "../context";
+import { isSuggestion } from "../types";
 import type { Places } from "./layers";
 import type { Segment } from "./segments";
 import { Area } from "./TextArea";
@@ -18,27 +18,7 @@ export function Interlinear({
   readOnly: boolean;
 }) {
   const tape = useTape();
-  const isChosen = useEditor((s) => s.selected.has(upper.id));
   const lower = tape.layers.below(upper.label.class_id);
-  const first = lower.find((c) => !c.moments);
-  if (!places.below(upper).length) {
-    if (readOnly || !first || !isChosen) return null;
-    const isWhole = tape.cutOf(upper.label.class_id) === "whole";
-    if (!isWhole && !upper.text.trim()) return null;
-    return (
-      <p className="flex items-center gap-2 px-1.5 pb-1 text-caption">
-        <TextButton onClick={() => tape.makeLower()}>
-          {isWhole ? `Write its ${first.name}` : `Make each ${first.name} from the text`}
-        </TextButton>
-        <span className="pointer-coarse:hidden group-has-[textarea:focus]/row:hidden">
-          <Kbd keys="y" />
-        </span>
-        <span className="hidden group-has-[textarea:focus]/row:inline pointer-coarse:hidden!">
-          <Kbd keys="hold+y" />
-        </span>
-      </p>
-    );
-  }
   return lower.map(({ id, name }) => {
     const own = places.below(upper, id);
     if (!own.length) return null;
@@ -85,7 +65,7 @@ function Cell({
     >
       <span
         aria-hidden
-        className="mb-0.5 h-0.5 w-full rounded-full"
+        className={cn("mb-0.5 h-0.5 w-full rounded-full", isSuggestion(label) && "opacity-45")}
         style={{ background: owner?.color }}
       />
       <Area

@@ -1,13 +1,13 @@
-import { Play, Plus, Sparkles, TriangleAlert } from "lucide-react";
+import { Play, Plus, TriangleAlert } from "lucide-react";
 import { memo, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/cn";
-import { clock, percent } from "@/lib/format";
+import { clock } from "@/lib/format";
 import { secondText } from "@/lib/labels";
-import { IconButton, Menu, Swatch, TextButton, Tooltip } from "@/ui";
+import { Menu, Swatch, TextButton, Tooltip } from "@/ui";
 import { useClasses, useSession } from "../context";
 import { useSmall } from "../Frame";
 import { useClassRows } from "../panels/classList";
-import { isSuggestion } from "../types";
+import { type Attribute, isSuggestion } from "../types";
 import { Interlinear } from "./Interlinear";
 import type { Places } from "./layers";
 import { lengthOf, type Segment } from "./segments";
@@ -30,6 +30,7 @@ export function Name({ className, children }: { className?: string; children: st
 export const Row = memo(function Row({
   segment,
   selected,
+  isActive,
   sounding,
   wrong,
   off,
@@ -42,6 +43,8 @@ export const Row = memo(function Row({
 }: {
   segment: Segment;
   selected: boolean;
+  /** It is selected, or something that lies in it. */
+  isActive: boolean;
   sounding: boolean;
   wrong: boolean;
   /** Its class is hidden. */
@@ -74,34 +77,34 @@ export const Row = memo(function Row({
     if (!tape.player.playing) tape.seek(start);
   };
   const selects = `Select ${owner?.name ?? "segment"} at ${clock(start)}`;
-  // On a phone the classes are at the lower edge, so a tap only selects. Whose voice it is stands
-  // in a menu there as well, because that is said for many segments at once.
-  const picks = small && (readOnly || !tape.hasVoices);
+  // The class is changed in the bar, or at the lower edge of a phone. Whose voice it is stands in a
+  // menu here, because that is said for many segments at once.
+  const picks = readOnly || !tape.hasVoices;
   const name = (
     <button
       type="button"
-      disabled={readOnly && !picks}
       aria-label={picks ? selects : undefined}
       onClick={picks ? select : undefined}
       className={cn(
-        "flex h-8 shrink-0 items-center gap-2 rounded-sm px-1.5 text-left font-[560] enabled:hover:bg-hover",
+        "flex h-8 shrink-0 items-center gap-2 rounded-sm px-1.5 text-left font-[560] hover:bg-hover",
         small ? "h-11 min-w-0 flex-1" : written ? "w-(--names)" : "max-w-80",
         off && "opacity-45",
         !owner && "text-ink-2 italic",
       )}
     >
-      <Swatch color={owner?.color ?? "var(--ink-4)"} />
+      <Mark color={owner?.color} isOpen={open} />
       <Name>{named}</Name>
     </button>
   );
   return (
     <div
       data-row={id}
+      data-active={isActive || undefined}
       onPointerEnter={() => session.hover(id)}
       className={cn(
         "group group/row mx-2 flex items-start gap-3 rounded-md px-2 py-1 transition-colors duration-150",
         small && "flex-wrap gap-x-1 gap-y-0 pb-2",
-        selected && "bg-accent-soft",
+        selected && (places ? "bg-accent-soft/40" : "bg-accent-soft"),
       )}
     >
       <Tooltip content="Play it" side="right">
@@ -124,7 +127,7 @@ export const Row = memo(function Row({
           {clock(start)}
         </button>
       </Tooltip>
-      {readOnly || picks ? name : <Who segment={segment} trigger={name} />}
+      {picks ? name : <Who segment={segment} trigger={name} />}
       <div
         className={cn(
           "min-w-0 max-w-3xl flex-1",
@@ -160,25 +163,33 @@ export const Row = memo(function Row({
       </div>
       <span className="ml-auto flex h-8 shrink-0 items-center gap-2 text-caption text-ink-3 pointer-coarse:h-11">
         {wrong && <TriangleAlert className="size-3.5 text-bad" aria-label="Needs attention" />}
-        {open &&
-          (readOnly ? (
-            <Sparkles className="size-3.5" aria-label="Suggested" />
-          ) : (
-            <IconButton
-              icon={Sparkles}
-              size={small ? "md" : "xs"}
-              label="Suggested. Click when it is right"
-              onClick={() => tape.confirm([segment])}
-            />
-          ))}
-        {open && label.confidence != null && (
-          <span className="num">{percent(label.confidence)}</span>
-        )}
         <span className="num w-12 text-right">{lengthOf(segment)}</span>
       </span>
     </div>
   );
 });
+
+/** The color of its class, and dashed as on the waveform while nobody has checked it. */
+function Mark({ color = "var(--ink-4)", isOpen }: { color?: string; isOpen: boolean }) {
+  if (!isOpen) return <Swatch color={color} />;
+  return (
+    <>
+      <span
+        aria-hidden
+        className="size-2.5 shrink-0 rounded-[3px] border-[1.5px] border-dashed"
+        style={{ borderColor: color }}
+      />
+      <span className="sr-only">Suggested: </span>
+    </>
+  );
+}
+
+/** The attributes that are written below what is said. A sentence can have several translations. */
+export function textsIn(attributes: Attribute[] | undefined, isLayered: boolean): Attribute[] {
+  const printed = secondText(attributes);
+  if (isLayered) return (attributes ?? []).filter((a) => a.type === "text");
+  return printed ? [printed] : [];
+}
 
 /** Gives a segment, or all of the same voice, to somebody: those who speak here, and one more. */
 function Who({ segment, trigger }: { segment: Segment; trigger: React.ReactElement }) {
@@ -237,15 +248,8 @@ function Texts({
     if (caret?.until !== undefined) correcting.current = true;
   }, [caret]);
   const { id, label } = segment;
-  const attributes = classes.get(label.class_id)?.attributes;
-  const printed = secondText(attributes);
   const isLayered = tape.layers.has(label.class_id);
-  // A sentence can have a translation into several languages.
-  const more = isLayered
-    ? (attributes ?? []).filter((a) => a.type === "text")
-    : printed
-      ? [printed]
-      : [];
+  const more = textsIn(classes.get(label.class_id)?.attributes, isLayered);
 
   const enter = (area: HTMLTextAreaElement) => {
     if (correcting.current) tape.resume(segment, area.selectionEnd);

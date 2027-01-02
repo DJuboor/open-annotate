@@ -1,27 +1,23 @@
 /** Labels in a recording: who speaks when, what they say, and which sounds there are. */
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { clock, plural } from "@/lib/format";
 import { markable } from "@/lib/labels";
 import { Notice } from "@/ui";
-import { useEditor, useSession } from "../context";
+import { useClasses, useEditor } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Preparing } from "../Preparing";
-import { Classes, Compare, Inspector, ItemQuestions, Relations } from "../panels";
-import { Suggestions } from "../panels/Suggestions";
-import { needsSpeaker } from "../required";
-import type { Label } from "../types";
+import { Attributes, Card, Compare, ItemQuestions, Marks, Suggestions, useChosen } from "../panels";
 import { Channels } from "./Channels";
 import { Keys } from "./Keys";
 import { TallHandle } from "./LookFields";
+import { AudioNext, Unlabeled } from "./Next";
 import { mountOverview } from "./overview";
 import { Signs } from "./Signs";
 import { StretchValues } from "./StretchValues";
-import { type Area, type Segment, type SegmentLabel, segmentsIn } from "./segments";
 import { ThumbPlayer } from "./ThumbPlayer";
+import { TimeFields } from "./Times";
 import { Transcript } from "./Transcript";
-import { Now, Transport, ViewBar } from "./Transport";
-import { Typed } from "./Typed";
+import { Looking, Position, Transport } from "./Transport";
 import { TapeContext, useNewTape, useTape, useTapeState } from "./useTape";
 import { VoiceLines } from "./VoiceLines";
 import { Wave } from "./wave";
@@ -46,22 +42,20 @@ function Editor() {
     <TapeContext value={tape}>
       <EditorFrame
         peek={isMarked ? 66 : undefined}
-        thumb={isMarked ? () => tape && <ThumbPlayer /> : undefined}
-        bar={tape && <ViewBar />}
+        thumb={() => tape && <ThumbPlayer />}
+        play={tape && <Transport />}
+        next={tape?.isMarked && <AudioNext />}
+        corner={tape && <Looking />}
         panel={
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <Suggestions />
+          <>
+            {small && (
+              <Suggestions onCheck={tape?.isMarked ? () => tape.check(false) : undefined} />
+            )}
             <Compare />
+            {small && tape && <Details />}
+            <Marks listed={false} />
             <ItemQuestions />
-            {!small && <Classes />}
-            <Inspector
-              details={(label) => <Times label={label} />}
-              // With a sentence go its words. Labels that are not segments are not on the tape.
-              onDelete={tape?.layers.areUsed ? () => tape.remove() : undefined}
-            />
-            <Relations />
-            {small && <Classes />}
-          </div>
+          </>
         }
       >
         {tape && <Work />}
@@ -109,12 +103,17 @@ function Work() {
         </div>
       </div>
       <TallHandle />
-      {small && tape.isMarked ? <Now /> : <Transport />}
+      {small && (
+        <div className="flex h-10 shrink-0 items-center px-2">
+          <Position />
+          {tape.isMarked && <Unlabeled />}
+        </div>
+      )}
       {/* Always as high: with every new row, the wave would move away under the pointer. */}
       {tape.isMarked && (
         <div
           className={cn(
-            "flex h-2/5 min-h-54 flex-col max-md:min-h-38",
+            "flex h-2/5 min-h-54 flex-col border-t max-md:min-h-38",
             hasSigns && "h-[45%] max-md:h-3/5",
           )}
         >
@@ -163,104 +162,22 @@ function Problems() {
   );
 }
 
-/** Exact times of a segment. Those of a box and its frequencies can be typed. */
-function Times({ label }: { label: Label }) {
-  const session = useSession();
-  const tape = useContext(TapeContext);
-  const small = useSmall();
-  if (label.kind !== "segment") return null;
-  const { start_ms, end_ms } = label.data;
-  if (label.data.low_hz != null) return <BoxFields label={label} />;
-  const { duration_ms } = session.state.workspace.item;
-  const own = tape?.segments.find((s) => s.id === label.id);
-  if (own && !tape!.parts && (tape!.layers.has(label.class_id) || tape!.isMoment(label.class_id)))
-    return (
-      <>
-        <EdgeFields segment={own} />
-        <StretchValues segment={own} />
-      </>
-    );
-  const segment =
-    !session.state.readOnly && needsSpeaker(label)
-      ? tape?.segments.find((s) => s.id === label.id)
-      : undefined;
-  return (
-    <>
-      <p className="num text-caption text-ink-3">
-        {clock(start_ms + 0.5, 3)} to {clock(end_ms + 0.5, 3)},{" "}
-        {((end_ms - start_ms) / 1000).toFixed(3)} s
-        {duration_ms != null && end_ms > duration_ms && ". It ends after the recording"}
-      </p>
-      {tape?.withoutHeight?.id === label.id && (
-        <p className="text-caption text-ink-2">
-          It has no height yet. Drag over the call on the spectrogram, and this becomes its box.
-        </p>
-      )}
-      {tape && segment && (
-        <p className="text-caption text-ink-2">
-          {small ? "Tap its name in the list" : "Hold Shift with the digit of a speaker"} to say it
-          for {plural(tape.ofSameVoice(segment).length, "segment")} of {tape.nameOf(segment)}.
-        </p>
-      )}
-      {tape && own && !tape.parts && <StretchValues segment={own} />}
-    </>
-  );
-}
-
-/** To the microsecond, without the rest that a division leaves, such as 3.4948449999999999. */
-const inSeconds = (ms: number): number => Number((ms / 1000).toFixed(6));
-
-/** When a stretch begins and ends, or when a moment is. Only this one changes. */
-function EdgeFields({ segment }: { segment: Segment }) {
+/** On a phone, in the sheet: what the bar below the recording has on every other screen. */
+function Details() {
   const tape = useTape();
-  const readOnly = useEditor((s) => s.readOnly);
-  const { start, end } = segment;
-  const field = (name: string, value: number, change: (ms: number) => Partial<Area>) => (
-    <Typed
-      label={name}
-      value={inSeconds(value)}
-      disabled={readOnly}
-      onChange={(typed) =>
-        typed !== null &&
-        tape.setTimes(segment, { start, end, ...change(typed * 1000) }, undefined, true)
-      }
-    />
-  );
-  if (tape.isMoment(segment.label.class_id))
-    return field("At, s", start, (ms) => ({ start: ms, end: ms }));
+  const classes = useClasses();
+  const [label, more] = useChosen();
+  const measures = useTapeState((s) => s.spectrum && s.lines.size > 0);
+  const segment = label && !more && tape.segments.find((s) => s.id === label.id);
+  if (!segment) return null;
+  const owner = classes.get(label.class_id);
   return (
-    <div className="grid grid-cols-3 gap-x-3">
-      {field("Starts, s", start, (ms) => ({ start: ms }))}
-      {field("Ends, s", end, (ms) => ({ end: ms }))}
-      <div className="space-y-1.5">
-        <p className="font-[560] text-small">Length</p>
-        <p className="num text-small leading-8">{Math.round(end - start).toLocaleString()} ms</p>
+    <Card label="What is selected" title={tape.nameOf(segment)} className="shrink-0">
+      <div className="space-y-3 px-4 pb-4">
+        {owner && <Attributes owner={owner} labels={[label]} />}
+        {!tape.parts && <TimeFields segment={segment} />}
+        {measures && !tape.parts && <StretchValues segment={segment} />}
       </div>
-    </div>
-  );
-}
-
-function BoxFields({ label }: { label: SegmentLabel }) {
-  const tape = useTape();
-  const readOnly = useEditor((s) => s.readOnly);
-  const [segment] = segmentsIn([label]);
-  if (!segment?.band) return null;
-  const { start, end, band } = segment;
-  const edit = (part: Partial<Area>) => tape.setTimes(segment, { start, end, band, ...part });
-  const field = (name: string, value: number, change: (value: number) => Partial<Area>) => (
-    <Typed
-      label={name}
-      value={value}
-      disabled={readOnly}
-      onChange={(typed) => typed !== null && edit(change(typed))}
-    />
-  );
-  return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-      {field("Starts, s", inSeconds(start), (s) => ({ start: s * 1000 }))}
-      {field("Ends, s", inSeconds(end), (s) => ({ end: s * 1000 }))}
-      {field("Lowest, Hz", band.low, (low) => ({ band: { ...band, low } }))}
-      {field("Highest, Hz", band.high, (high) => ({ band: { ...band, high } }))}
-    </div>
+    </Card>
   );
 }

@@ -15,7 +15,7 @@ import {
 } from "@/ui";
 import { useClasses, useEditor, useNumbers, useOutdated, useSession } from "../context";
 import { needsSpeaker, shownAttributes } from "../required";
-import { isSuggestion, type Label } from "../types";
+import { type Attribute, isSuggestion, type Label } from "../types";
 import { Bar, Right } from "../WorkBar";
 import { type AttributeStore, Attributes, inLine, useChosen } from "./Attributes";
 import { SEARCH_FROM, useClassOptions } from "./ClassChips";
@@ -23,6 +23,7 @@ import { LinkButton, SameButton } from "./Relations";
 
 export function Selected({
   attributes: store,
+  asks,
   active,
   keys,
   above,
@@ -36,6 +37,8 @@ export function Selected({
   onDelete,
 }: {
   attributes?: AttributeStore;
+  /** Which attributes belong here, where the editor has the others next to the work. */
+  asks?: (attribute: Attribute) => boolean;
   /** The attribute that digits set now, where an editor fills them in with the keyboard. */
   active?: string | null;
   /** The keys of attributes, where this editor has them. */
@@ -67,12 +70,14 @@ export function Selected({
   if (!first) return null;
   const owner = classes.get(first.class_id);
   const isAlike = chosen.every((l) => l.class_id === first.class_id);
-  const shown =
+  const all =
     isAlike && owner
       ? shownAttributes(owner.attributes, { attributes: (store ?? LABEL).read(first) })
       : [];
+  const shown = asks ? all.filter(asks) : all;
   const isShort = active === undefined && !isBusy && !isLong && inLine(shown);
-  const fields = { owner: owner!, labels: chosen, store, active, keys };
+  const asked = asks && owner ? { ...owner, attributes: owner.attributes?.filter(asks) } : owner;
+  const fields = { owner: asked!, labels: chosen, store, active, keys };
   const rows = shown.length > 0 && !isShort && (
     // Three lines are enough to compare. Whoever writes sees all of it.
     <Attributes {...fields} className={cn(isLong && "[&_textarea:not(:focus)]:max-h-18.5")} />

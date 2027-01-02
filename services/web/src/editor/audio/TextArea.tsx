@@ -220,7 +220,11 @@ export function Area({
         onKeyDown={keys}
         className={cn(
           TEXT,
-          "absolute inset-0 size-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-ink-4",
+          "absolute inset-0 size-full resize-none overflow-hidden bg-transparent outline-none",
+          // The name of an attribute would stand below every word, so only the row in use has it.
+          name &&
+            "placeholder:text-transparent group-focus-within/row:placeholder:text-ink-4 group-hover/row:placeholder:text-ink-4 group-data-active/row:placeholder:text-ink-4",
+          !name && "placeholder:text-ink-4",
           faint && "text-ink-2",
           small && "text-body leading-5.5",
           isCell && "overflow-visible py-0.5 text-center",

@@ -932,15 +932,46 @@ export class Tape {
     else this.seek(next.start);
   }
 
-  /** Done with this segment: a suggestion counts as checked, and the next one plays. */
-  finish(): void {
-    const { readOnly } = this.session.state;
+  /**
+   * Done with this segment: a suggestion counts as checked, and the next one plays. Behind a
+   * suggestion that is the next one to check, and behind the last of all nothing is selected.
+   */
+  finish(type = !!this.typing): void {
     const { selected } = this;
-    if (!readOnly) this.confirm(selected);
-    const next = this.neighbor(1);
-    if (!next) return this.player.pause();
-    this.open(next);
-    this.hear(next);
+    const isChecking = selected.some((s) => isSuggestion(s.label));
+    if (!this.session.state.readOnly) this.confirm(selected);
+    const next = isChecking
+      ? this.toCheck(selected.at(-1))
+      : (this.neighbor(1) ?? this.toCheck(selected.at(-1)));
+    if (next) {
+      this.open(next, { type });
+      return this.hear(next);
+    }
+    this.player.pause();
+    this.typing?.field.blur();
+    this.session.select([]);
+  }
+
+  /** The suggestion to check next: behind a segment or the playhead, sentences before their words. */
+  private toCheck(after?: Segment): Segment | undefined {
+    const { hidden, readOnly } = this.session.state;
+    if (readOnly) return undefined;
+    const depth = (s: Segment) => this.layers.depthOf(s.label.class_id);
+    const left = this.segments
+      .filter((s) => isSuggestion(s.label) && !hidden.has(s.id) && !hidden.has(s.label.class_id))
+      .sort((a, b) => depth(a) - depth(b));
+    const [first] = left;
+    const from = after?.start ?? this.player.now;
+    const own = first && depth(after ?? first);
+    return left.find((s) => depth(s) === own && s.end > from && s.id !== after?.id) ?? first;
+  }
+
+  /** Goes to the first suggestion that is left, and plays it. */
+  check(type: boolean): void {
+    const first = this.toCheck();
+    if (!first) return;
+    this.open(first, { type });
+    this.hear(first);
   }
 
   /** These are right, and so are the words that a model was unsure of. */
@@ -982,6 +1013,7 @@ export class Tape {
   /** Enter outside of a text: begins to type, or goes on where there is nothing to type. */
   enter(): void {
     const [segment] = this.selected;
+    if (!segment && this.toCheck()) return this.check(true);
     if (!segment || !this.hasText(segment) || this.session.state.readOnly) return this.finish();
     this.open(segment, { type: true });
     this.hear(segment);
@@ -1195,6 +1227,13 @@ export class Tape {
     const there = this.segments.find((s) => s.label.class_id === classId && s.start === at);
     const moment = there ?? this.add({ start: at, end: at }, classId);
     if (moment && !this.player.playing) this.open(moment, { type: true });
+  }
+
+  /** Whether anything can be labeled at the playhead or behind it without saying where it ends. */
+  get canLabelHere(): boolean {
+    const { activeClass: own } = this;
+    if (!own || this.parts || this.onlyBoxes) return false;
+    return this.isMoment(own) || !!this.layers.above(own) || this.unlabeled.length > 0;
   }
 
   /** Labels the sound at the playhead, or the next one without a label. */
@@ -1411,19 +1450,29 @@ export class Tape {
     if (made) this.open(made, { caret: 0 });
   }
 
+  /** The next one of its class. In between, somebody else may say something. */
+  private nextLike(segment: Segment): Segment | undefined {
+    const { segments } = this;
+    const { class_id } = segment.label;
+    return segments.slice(segments.indexOf(segment) + 1).find((s) => s.label.class_id === class_id);
+  }
+
+  /** Whether what is selected has something to be joined with. */
+  get canJoin(): boolean {
+    const [first, second] = this.selected;
+    const next = first && (second ?? this.nextLike(first));
+    return !!next && (!!second || this.places.above(next) === this.places.above(first));
+  }
+
   /** Joins the selected segments and their texts, or the selected one with the next like it. */
   join(): void {
-    const { selected, segments } = this;
-    const [first, ...rest] = selected;
+    const [first, ...rest] = this.selected;
     if (!first) return;
     if (!rest.length) {
-      // In between, somebody else may say something.
-      const isLike = (s: Segment) => s.label.class_id === first.label.class_id;
-      const next = segments.slice(segments.indexOf(first) + 1).find(isLike);
+      const next = this.nextLike(first);
       if (!next) return void toast("Nothing of the same class comes after it");
-      const { places } = this;
-      const upper = places.above(first);
-      if (upper && places.above(next) !== upper)
+      const upper = this.places.above(first);
+      if (upper && this.places.above(next) !== upper)
         return void toast(`It is the last ${this.nameOf(first)} in this ${this.nameOf(upper)}`);
       rest.push(next);
     }

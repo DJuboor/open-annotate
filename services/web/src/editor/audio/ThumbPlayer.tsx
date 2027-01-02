@@ -10,6 +10,7 @@ import {
   AudioLines,
   AudioWaveform,
   Captions,
+  Check,
   Ear,
   Ellipsis,
   Forward,
@@ -30,8 +31,9 @@ import { useState } from "react";
 import { Button, Dialog, IconButton, Menu } from "@/ui";
 import { useEditor } from "../context";
 import { ClassChips } from "../panels/ClassChips";
+import { isSuggestion } from "../types";
 import { LookFields } from "./LookFields";
-import { PlayButton, Written } from "./Transport";
+import { PlayButton, Speed, Written } from "./Transport";
 import { useTape, useTapeState } from "./useTape";
 
 export function ThumbPlayer() {
@@ -39,41 +41,41 @@ export function ThumbPlayer() {
   const readOnly = useEditor((s) => s.readOnly);
   const some = useEditor((s) => s.selected.size > 0);
   const recording = useTapeState((s) => s.draft !== null);
-  const rate = useTapeState((s) => s.rate);
-  const { parts } = tape;
+  const isOpen = useEditor((s) => {
+    const chosen = [...s.selected].flatMap((id) => s.labels.get(id) ?? []);
+    return chosen.some(isSuggestion);
+  });
+  const { parts, isMarked } = tape;
   return (
     <div className="shrink-0">
-      {!readOnly && (
+      {!readOnly && isMarked && (
         <div className="flex h-12 items-center">
           <div className="min-w-0 flex-1">
             <ClassChips />
           </div>
+          {isOpen && (
+            <IconButton
+              icon={Check}
+              label="This is right"
+              size="md"
+              onClick={() => tape.finish()}
+            />
+          )}
           {some && (
             <IconButton icon={Trash2} label="Delete" size="md" onClick={() => tape.remove()} />
           )}
         </div>
       )}
       <div className="flex h-18 items-center justify-between gap-0.5 px-2">
-        <Menu
-          align="start"
-          side="top"
-          trigger={
-            <Button variant="ghost" aria-label={`Speed ${rate}×`} className="num w-12 px-0">
-              {rate}×
-            </Button>
-          }
-          items={tape.rates.map((r) => ({
-            label: `${r}×`,
-            checked: r === rate,
-            onSelect: () => tape.setRate(r),
-          }))}
-        />
-        <IconButton
-          icon={SkipBack}
-          label={parts ? "Previous part" : "Previous segment"}
-          size="md"
-          onClick={() => (parts ? parts.step(-1) : tape.jump(-1))}
-        />
+        <Speed />
+        {isMarked && (
+          <IconButton
+            icon={SkipBack}
+            label={parts ? "Previous part" : "Previous segment"}
+            size="md"
+            onClick={() => (parts ? parts.step(-1) : tape.jump(-1))}
+          />
+        )}
         <IconButton
           icon={RotateCcw}
           label="Back two seconds"
@@ -81,13 +83,15 @@ export function ThumbPlayer() {
           onClick={() => tape.skip(-2000)}
         />
         <PlayButton size="size-14" />
-        <IconButton
-          icon={SkipForward}
-          label={parts ? "Next part" : "Next segment"}
-          size="md"
-          onClick={() => (parts ? parts.step(1) : tape.jump(1))}
-        />
-        {!readOnly && !parts && (
+        {isMarked && (
+          <IconButton
+            icon={SkipForward}
+            label={parts ? "Next part" : "Next segment"}
+            size="md"
+            onClick={() => (parts ? parts.step(1) : tape.jump(1))}
+          />
+        )}
+        {!readOnly && isMarked && !parts && (
           <Button
             aria-pressed={recording}
             aria-label={recording ? "End it here" : "Mark a segment from here"}
@@ -187,13 +191,14 @@ function More() {
           </Button>
         }
         items={[
-          ...(readOnly || tape.parts ? [] : marks),
-          !tape.parts && {
-            label: "Repeat the selected segment",
-            icon: Repeat,
-            checked: loop,
-            onSelect: () => tape.toggleLoop(),
-          },
+          ...(readOnly || tape.parts || !tape.isMarked ? [] : marks),
+          !tape.parts &&
+            tape.isMarked && {
+              label: "Repeat the selected segment",
+              icon: Repeat,
+              checked: loop,
+              onSelect: () => tape.toggleLoop(),
+            },
           {
             label: "Show the whole recording",
             icon: Maximize,
@@ -217,6 +222,7 @@ function More() {
             onSelect: () => tape.toggleBandOnly(),
           },
           !readOnly &&
+            tape.isMarked &&
             !tape.parts &&
             !tape.onlyBoxes && {
               label: "Snap to sounds and other edges",
@@ -225,6 +231,7 @@ function More() {
               onSelect: () => tape.set({ snap: !snap }),
             },
           !readOnly &&
+            tape.isMarked &&
             !tape.parts &&
             !tape.onlyBoxes && {
               label: "Transcripts",
@@ -237,9 +244,7 @@ function More() {
         <LookFields />
       </Dialog>
       <Dialog open={writing} onOpenChange={setWriting} title="Transcripts">
-        <div className="space-y-3">
-          <Written />
-        </div>
+        <Written />
       </Dialog>
     </>
   );
