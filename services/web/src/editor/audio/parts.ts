@@ -7,10 +7,8 @@
 import { count, plural } from "@/lib/format";
 import { confirm } from "@/ui";
 import type { EditorSession } from "../session";
-import { newId } from "../types";
-import { type Range, type Segment, type SegmentLabel, segmentsOf } from "./segments";
+import { paint, type Range, type Segment, segmentsOf } from "./segments";
 
-const TOUCHING = 1; // ms between labels that lie next to each other all the same
 const LEAST = 0.05; // of a part: files are often a little longer than what was recorded
 const OPENING = 30_000; // ms that are shown at first, or one part when that is longer
 
@@ -222,47 +220,7 @@ export class Parts {
 
   private put(first: number, last: number, classId: string | null): void {
     const { session, duration } = this.recording;
-    const { length } = this;
-    let [start, end] = [first * length, Math.min(duration, (last + 1) * length)];
-    session.change((draft) => {
-      const joined: Segment[] = [];
-      for (const segment of this.stretches) {
-        const { label } = segment;
-        if (segment.start > end + TOUCHING || segment.end < start - TOUCHING) continue;
-        if (label.class_id === classId) {
-          joined.push(segment);
-          continue;
-        }
-        const before = start - segment.start > TOUCHING;
-        const after = segment.end - end > TOUCHING;
-        const cut = (part: Partial<SegmentLabel["data"]>) => ({ ...label.data, ...part });
-        if (segment.start >= end - TOUCHING || segment.end <= start + TOUCHING) continue;
-        if (before) draft.put({ ...label, data: cut({ end_ms: start }) });
-        const rest = { ...label, data: cut({ start_ms: end }) };
-        if (after && before)
-          draft.put({ ...rest, id: newId(), edited: label.source !== "human" || label.edited });
-        else if (after) draft.put(rest);
-        else if (!before) draft.remove(segment.id);
-      }
-      if (!classId) return;
-      const [one, ...others] = joined;
-      // Whoever says the same as a suggestion has checked it when all of it was marked.
-      const isChecked = !!one && one.start >= start - TOUCHING && one.end <= end + TOUCHING;
-      for (const other of joined) {
-        start = Math.min(start, other.start);
-        end = Math.max(end, other.end);
-      }
-      for (const { id } of others) draft.remove(id);
-      const data = { start_ms: start, end_ms: end };
-      if (one) {
-        const edited = one.label.edited || (isChecked && one.label.source !== "human");
-        const isSame = start === one.start && end === one.end && edited === one.label.edited;
-        if (!isSame) draft.put({ ...one.label, data: { ...one.label.data, ...data }, edited });
-      } else
-        draft.put({
-          ...{ id: newId(), class_id: classId, kind: "segment", data, attributes: {} },
-          ...{ source: "human", confidence: null, edited: false },
-        } as SegmentLabel);
-    });
+    const [start, end] = [first * this.length, Math.min(duration, (last + 1) * this.length)];
+    session.change((draft) => paint(draft, this.stretches, { start, end }, classId));
   }
 }

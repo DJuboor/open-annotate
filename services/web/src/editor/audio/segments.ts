@@ -1,7 +1,7 @@
 /** Segments of a recording: their order, their lanes, what they leave out, and their texts. */
 import { clock } from "@/lib/format";
-import type { EditorSession } from "../session";
-import { isSuggestion, type Label, type LabelOf, type Labels } from "../types";
+import type { Draft, EditorSession } from "../session";
+import { isSuggestion, type Label, type LabelOf, type Labels, newId } from "../types";
 
 export type SegmentLabel = LabelOf<"segment">;
 export interface Range {
@@ -53,6 +53,58 @@ let last: { labels: Labels; segments: Segment[] } | null = null;
 export function segmentsOf(labels: Labels): Segment[] {
   if (last?.labels !== labels) last = { labels, segments: segmentsIn(labels.values()) };
   return last.segments;
+}
+
+const TOUCHING = 1; // ms between labels that lie next to each other all the same
+
+/**
+ * Gives a stretch a class, or takes what is there away. What was there is cut, and what touches it
+ * with the same class becomes one label with it.
+ */
+export function paint(
+  draft: Draft,
+  there: readonly Segment[],
+  { start, end }: Range,
+  classId: string | null,
+): void {
+  const joined: Segment[] = [];
+  for (const segment of there) {
+    const { label } = segment;
+    if (segment.start > end + TOUCHING || segment.end < start - TOUCHING) continue;
+    if (label.class_id === classId) {
+      joined.push(segment);
+      continue;
+    }
+    const before = start - segment.start > TOUCHING;
+    const after = segment.end - end > TOUCHING;
+    const cut = (part: Partial<SegmentLabel["data"]>) => ({ ...label.data, ...part });
+    if (segment.start >= end - TOUCHING || segment.end <= start + TOUCHING) continue;
+    if (before) draft.put({ ...label, data: cut({ end_ms: start }) });
+    const rest = { ...label, data: cut({ start_ms: end }) };
+    if (after && before)
+      draft.put({ ...rest, id: newId(), edited: label.source !== "human" || label.edited });
+    else if (after) draft.put(rest);
+    else if (!before) draft.remove(segment.id);
+  }
+  if (!classId) return;
+  const [one, ...others] = joined;
+  // Whoever says the same as a suggestion has checked it when all of it was marked.
+  const isChecked = !!one && one.start >= start - TOUCHING && one.end <= end + TOUCHING;
+  const data = {
+    start_ms: Math.min(start, ...joined.map((s) => s.start)),
+    end_ms: Math.max(end, ...joined.map((s) => s.end)),
+  };
+  for (const { id } of others) draft.remove(id);
+  if (one) {
+    const edited = one.label.edited || (isChecked && one.label.source !== "human");
+    const isSame =
+      data.start_ms === one.start && data.end_ms === one.end && edited === one.label.edited;
+    if (!isSame) draft.put({ ...one.label, data: { ...one.label.data, ...data }, edited });
+  } else
+    draft.put({
+      ...{ id: newId(), class_id: classId, kind: "segment", data, attributes: {} },
+      ...{ source: "human", confidence: null, edited: false },
+    } as SegmentLabel);
 }
 
 /** Whether two lists cover the same times with the same classes, whatever the texts are. */

@@ -72,7 +72,7 @@ function grouped(labels: Labels, links: readonly Link[]): ReadonlyMap<string, Th
   );
 }
 
-const linkOf = (class_id: string, source: string, target: string): Link => ({
+export const linkOf = (class_id: string, source: string, target: string): Link => ({
   id: newId(),
   class_id,
   kind: "relation",

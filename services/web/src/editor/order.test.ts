@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Label } from "../types";
 import { follow, linksOf, stepsOf } from "./order";
+import type { Label } from "./types";
 
 function chain(...clicks: [string, string][]) {
   const labels = new Map<string, Label>();

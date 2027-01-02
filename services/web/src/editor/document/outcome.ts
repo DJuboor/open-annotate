@@ -3,10 +3,10 @@
  * paragraph put together. formats/documents.py writes the files, and follows the same rules.
  */
 import type { Schemas } from "@/api/client";
+import { orderRelation, stepsOf } from "../order";
 import { countOf, isBlank, type Table } from "../table/grid";
 import { type Cell, tableIn } from "../table/html";
 import type { Attribute, Label, LabelSchema, ObjectClass } from "../types";
-import { orderRelation, stepsOf } from "./order";
 
 export type Role = NonNullable<Schemas["Workspace"]["block_roles"]>[string];
 
