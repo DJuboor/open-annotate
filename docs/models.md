@@ -973,7 +973,7 @@ runs on your own [model server](#run-the-model-server), and nothing leaves your 
 5. When there are more finished pictures, click **Train again**. The page shows what they were
    worth, or that the model was checked on too few objects to tell.
 
-![The Models page after a training. The model learned from 595 photos of people and boats at sea, finds 5 of 10 objects in pictures it has not seen, and 7 of 10 it finds are right. A table says the same for swimmers, boats, jet skis and buoys. A button lets it label the other 150 pictures.](images/models-trained.webp)
+![The Models page after a training. The model finds 5 of 10 people and boats at sea in pictures it has not seen, and 7 of 10 it finds are right. A table says the same for swimmers, boats, jet skis and buoys. A button lets it label the other 150 pictures.](images/models-trained.webp)
 
 How the pictures are used:
 

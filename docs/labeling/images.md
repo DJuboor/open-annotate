@@ -42,7 +42,7 @@ one. See [what it is good at](../models.md#find-everything-with-the-built-in-fin
 When a picture is full of the same thing, mark one and click **Find the rest** in the bar below, or
 press <kbd>Shift</kbd>+<kbd>J</kbd>. A model looks for everything like it, in the same class and shape.
 
-![A photo of a motorway. One car was marked by hand, and ten more things have boxes. A card says Car, 10 more, with a slider from fewer to more and the button Keep 10.](../images/find-rest.webp)
+![A photo of a motorway. One car was marked by hand, and ten more things have boxes. The bar below it says Car, 10 more, with a slider from fewer to more and the button Keep 10.](../images/find-rest.webp)
 
 1. Move the slider toward **Fewer** or **More** until most of it is right. The arrow keys do the
    same.

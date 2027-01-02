@@ -59,7 +59,7 @@ With **Box**, click a word or drag over several, and the box fits them. If the c
 attribute for text, it is filled in with these words. With several, it is the one with the id
 `text`, or else the first.
 
-![A photographed invoice with labels on the buyer, the dates, each line item and the amounts. The questions about it are on the right.](../images/label-document.webp)
+![A photographed invoice with labels on each line item, the amounts and the account. What was read stands on the right, and below it the questions about the invoice.](../images/label-document.webp)
 
 - **Draw freely:** hold <kbd>Alt</kbd>. Classes that do not snap to words, such as
   pictures, are always drawn freely.

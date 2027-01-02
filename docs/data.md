@@ -845,7 +845,7 @@ about a message or another part, and for each value, marked name and transcript,
   ones, because models learn from them too. The page says how many they are.
 - **Labels**: the final ones. **Everybody’s labels** exists in OpenAnnotate JSON Lines
   and for Label Studio. With it, **All tasks** has the skipped ones too, with who skipped them.
-- **Split for training**: choose shares, or drag the borders in the bar. An item always lands in the
+- **Split**: choose shares, or drag the borders in the bar. An item always lands in the
   same part, also in later exports. With few items the parts are therefore not exactly as large as
   you asked, or even empty. The page shows how many items each one gets.
 - **Include files**: otherwise you get only names and addresses. This is on at first for formats
@@ -880,10 +880,10 @@ with `project.exports()`.
 
 Frames of one video look almost the same. When some are in `train` and others in `val`, a model is
 checked on what it learned, and its score says little about new pictures. People call this data
-leakage, and the way out a group split. Under **Split for training**, open **Keep together** and
-choose what your items share:
+leakage, and the way out a group split. Under **Split**, open **Keep together** and choose what your
+items share:
 
-![The export page before and after. Before, a warning says that of 200 images looked at in val, 136 look almost the same as one in train. After each video is kept together, train has 894 images of 6 videos, val 222 images of 2 videos, and the warning is gone.](images/data-keep-together.webp)
+![The export page before and after. Before, a warning says that 88 of the 150 images in val look almost the same as one in train. After each video is kept together, train has 560 images of 8 videos, val 140 images of 2 videos, and the warning is gone.](images/data-keep-together.webp)
 
 - **The same folder**: the part of the name before the last slash.
 - **A field of the metadata**, such as the video, the patient or the document that an item is from.

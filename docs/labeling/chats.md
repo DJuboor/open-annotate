@@ -37,7 +37,7 @@ stand beside them and the window has no room for columns, the responses are belo
 
 ## What an answer has to do
 
-![A question about the tax on a laptop and two of three answers side by side. Beside them, five criteria that came with the question, each with a tick or a cross for the answers A, B and C.](../images/label-criteria.webp)
+![A question about the tax on a laptop and three answers side by side. Beside them, five criteria that came with the question, each with a tick or a cross for the answers A, B and C.](../images/label-criteria.webp)
 
 Some prompts bring their own list of what a good answer does. Each criterion is a row with a box for
 every response. In the marked row an empty box shows the letter that presses it.
@@ -61,7 +61,7 @@ Other questions with yes or no about two to four responses work the same way.
 
 ## Write what an answer has to do
 
-![A question about a rosemary that turns brown, and an answer. Beside them, criteria with their points, a tag and the letters of the answers that meet each of them. Two are taken, and the others are suggested.](../images/label-rubric.webp)
+![A question about a rosemary that turns brown, and three answers. Beside them, criteria with their points. Two are taken and four are suggested, and the open one shows which answer meets it.](../images/label-rubric.webp)
 
 Here you write the criteria yourself, for the question at hand. Others grade by them later and cannot
 ask you, so each one says a single thing that can be seen in an answer.

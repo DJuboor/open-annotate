@@ -2,7 +2,7 @@
 
 For sensors, machines, ECGs, sleep recordings, and everything else with a value for each moment.
 
-![An ECG with two channels. One heartbeat was marked, and 221 more that look like it are proposed with dashed lines.](../images/label-time-series.webp)
+![An ECG with two channels. One heartbeat was marked, and 217 more that look like it are proposed with dashed lines.](../images/label-time-series.webp)
 
 1. Press a digit to choose a class.
 2. Drag over the part it is about. For a moment, such as a heartbeat, click it.

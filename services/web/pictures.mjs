@@ -6,9 +6,13 @@
  *
  * PICTURES says what each one shows. A picture that cannot be taken stops the script.
  *
- * docs/images/models-words.webp is taken by hand, because it needs the model server: start
- * `just up --models --phrases`, add the example "Wildlife cameras", type the words on the picture
- * under Models, "Words and limits", and take the window at 1240 by 820 in double size.
+ * Four pictures in docs/images are taken by hand, because they need the model server or real data:
+ *
+ * - models-words: start `just up --models --phrases`, add the example "Wildlife cameras", type the
+ *   words on the picture under Models, "Words and limits". The window at 1240 by 820, double size.
+ * - models-trained and data-keep-together: 700 photos of ten videos of SeaDronesSee. The window at
+ *   1240 wide, double size, and of the export only "Split", before and after the click.
+ * - label-series: two patients of UPENN-GBM. The window at 1280 by 860, dark, one and a half size.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -20,6 +24,8 @@ const SITE = join(import.meta.dirname, "src/site/phones");
 const MOST_BYTES = 200_000;
 /** GitHub shows pictures 830 pixels wide, so text has to be large in a small window. */
 const WIDE = windowOf(1060, 680);
+/** An editor needs this much, so that its bar stands between playing and zoom as on most screens. */
+const EDITOR = windowOf(1280, 800, 1.5);
 const PHONE = {
   viewport: { width: 390, height: 780 },
   deviceScaleFactor: 2,
@@ -76,7 +82,7 @@ const PICTURES = [
   {
     name: "label-image",
     page: "/tasks/{Street and}/winter-square.jpg",
-    size: windowOf(1120, 800), // so that the list of labels is in it
+    size: EDITOR,
     async steps({ page }) {
       await labelIt({ page });
       await selectLabel({ page });
@@ -85,18 +91,33 @@ const PICTURES = [
   {
     name: "find-rest",
     page: "/projects/{Street and}",
+    size: EDITOR,
     steps: findTheRest,
+  },
+  {
+    name: "label-review",
+    page: "/tasks/{Street and}/traffic-taipei.jpg?stage=review",
+    size: EDITOR,
+    async steps({ page }) {
+      await page.getByRole("button", { name: "Start reviewing" }).click();
+    },
   },
   {
     name: "label-video",
     page: "/tasks/{Traffic}/crosswalk.mp4?frame=96",
+    size: EDITOR,
     steps: selectLabel,
   },
-  { name: "label-document", page: "/tasks/{Invoices}/fenwick-plumbing.pdf", steps: fitWidth },
+  {
+    name: "label-document",
+    page: "/tasks/{Invoices}/fenwick-plumbing.pdf",
+    size: EDITOR,
+    steps: fitWidth,
+  },
   {
     name: "document-text",
     page: "/tasks/{Pages of papers}/direct-preference-optimization.pdf",
-    size: windowOf(1120, 700),
+    size: EDITOR,
     async steps({ page }) {
       await page.keyboard.press("Shift+D"); // the text beside the page
     },
@@ -104,15 +125,12 @@ const PICTURES = [
   {
     name: "label-table",
     page: "/tasks/{Pages of papers}/comfort-in-offices.pdf",
-    size: windowOf(1120, 720),
+    size: EDITOR,
     async steps({ page }) {
-      await page
-        .getByRole("button", { name: /^Table 1 / })
-        .last()
-        .click();
+      await page.getByRole("button", { name: "Table 1", exact: true }).click();
     },
   },
-  { name: "label-text", page: "/tasks/{News}/school-meals" },
+  { name: "label-text", page: "/tasks/{News}/school-meals", size: EDITOR },
   {
     name: "label-answers",
     page: "/tasks/{Assistant}/tenant-repairs",
@@ -142,12 +160,12 @@ const PICTURES = [
       await page.keyboard.press("w"); // to the step that went wrong
     },
   },
-  { name: "label-audio", page: "/tasks/{Voices}/fire-at-the-haystack.mp3" },
-  { name: "label-calls", page: "/tasks/{Birds}/forest-4.mp3", size: windowOf(1180, 700) },
+  { name: "label-audio", page: "/tasks/{Voices}/fire-at-the-haystack.mp3", size: EDITOR },
+  { name: "label-calls", page: "/tasks/{Birds}/forest-4.mp3", size: EDITOR },
   {
     name: "label-sounds",
     page: "/tasks/{Words and sounds}/looked-again.flac",
-    size: windowOf(1180, 760),
+    size: EDITOR,
     async steps({ page }) {
       await page.keyboard.press("Shift+P"); // pitch
       await page.keyboard.press("Shift+O"); // formants
@@ -157,6 +175,7 @@ const PICTURES = [
     name: "label-time-series",
     page: "/tasks/{Heartbeats}/ecg-233.hea",
     dark: true,
+    size: EDITOR,
     async steps({ page }) {
       await labelIt({ page });
       await settled(page);
@@ -172,14 +191,14 @@ const PICTURES = [
   {
     name: "label-robot",
     page: "/tasks/{A robot}/episode-41.parquet",
-    size: windowOf(1180, 800),
+    size: EDITOR,
     steps: cutEpisode,
   },
   {
     name: "label-drive",
     page: "/tasks/{Street in 3D}/street-drive.zip?frame=3",
     dark: true,
-    size: windowOf(1180, 760),
+    size: EDITOR,
     async steps({ page }) {
       await page.getByRole("button", { name: /labels? of Cyclist$/ }).click();
       await page.getByRole("button", { name: "Cyclist 1", exact: true }).click();
@@ -190,12 +209,10 @@ const PICTURES = [
     name: "label-scan",
     page: "/tasks/{Organs}/abdomen-1.nii.gz",
     dark: true,
-    size: windowOf(1180, 760),
+    size: EDITOR,
     async steps({ page }) {
-      await page
-        .getByRole("button", { name: /^Liver 1 / })
-        .last()
-        .click();
+      await page.getByRole("button", { name: /labels? of Liver$/ }).click();
+      await page.getByRole("button", { name: "Liver 1", exact: true }).click();
     },
   },
   { name: "projects-settle", page: "/projects/{Aerial}/tasks", steps: settle },
@@ -300,8 +317,8 @@ async function cutEpisode({ page }) {
   await settled(page);
 }
 
-function windowOf(width, height) {
-  return { viewport: { width, height }, deviceScaleFactor: 2 };
+function windowOf(width, height, deviceScaleFactor = 2) {
+  return { viewport: { width, height }, deviceScaleFactor };
 }
 
 async function selectLabel({ page }) {
