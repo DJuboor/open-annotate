@@ -33,13 +33,14 @@ other.
 ## Let it find everything first
 
 **Find everything** (<kbd>Shift</kbd>+<kbd>G</kbd>) puts boxes around the everyday things that your
-classes name. <kbd>Enter</kbd> says that one is right, <kbd>Backspace</kbd> removes it, and both go to
-the next. See [what it is good at](../models.md#find-everything-with-the-built-in-finder).
+classes name. It is in the bar below while nothing is marked, and always under the sparkle among the
+tools. <kbd>Enter</kbd> says that one is right, <kbd>Backspace</kbd> removes it, and both go to the
+next. See [what it is good at](../models.md#find-everything-with-the-built-in-finder).
 
 ## Mark one, get the others
 
-When a picture is full of the same thing, mark one and press <kbd>Shift</kbd>+<kbd>J</kbd>, or click
-**Find the rest** at the label. A model looks for everything like it, in the same class and shape.
+When a picture is full of the same thing, mark one and click **Find the rest** in the bar below, or
+press <kbd>Shift</kbd>+<kbd>J</kbd>. A model looks for everything like it, in the same class and shape.
 
 ![A photo of a motorway. One car was marked by hand, and ten more things have boxes. A card says Car, 10 more, with a slider from fewer to more and the button Keep 10.](../images/find-rest.webp)
 
@@ -96,8 +97,8 @@ same browser, the picture is where you left it.
   of more than 100 megapixels when you submit, you are asked once.
 - **Sizes**: on a picture that says where it is, labels are measured in meters and hectares, and the
   corner below shows the degrees at the pointer. On a slide they are millimeters and micrometers.
-- **Models**: Smart select works at every zoom. **Find everything** and **Ask another model** look
-  only at what is on the screen.
+- **Models**: Smart select works at every zoom. **Find everything** and connected models look only
+  at what is on the screen.
 
 ## Keys
 

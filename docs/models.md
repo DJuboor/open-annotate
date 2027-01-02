@@ -317,11 +317,12 @@ What each kind cannot do:
 
 ## Get suggestions
 
-**For one item:** in the editor, click **Ask a model** (<kbd>Shift</kbd> <kbd>G</kbd>), choose the
-model, and click **Ask**. Where the [built-in finder](#find-everything-with-the-built-in-finder) has
-that key, the button beside it is **Ask another model**. Only models that can make a label of this
-project are there: one that only finds boxes is missing where every class takes outlines. In a video,
-a connected model that finds things by name can look through **Whole video** or **This frame**.
+**For one item:** in the editor, click the sparkle among the tools, choose the model, and click
+**Ask**. <kbd>Shift</kbd> <kbd>G</kbd> opens it as well, unless the [built-in
+finder](#find-everything-with-the-built-in-finder) has that key. Only models that can make a label
+of this project are there: one that only finds boxes is missing where every class takes outlines. In
+a video, a connected model that finds things by name can look through **Whole video** or **This
+frame**.
 
 **For many items:** in the project, open **Models** and follow [First
 pass](#first-pass-let-a-model-finish-what-it-is-sure-of), or use code:
