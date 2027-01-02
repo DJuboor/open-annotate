@@ -8,7 +8,7 @@ import { Check, Maximize, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lu
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { listed, percent } from "@/lib/format";
-import { Button, IconButton, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
+import { Button, IconButton, Info, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
 import { useEditor, useSession } from "./context";
 import { linkHint, useHint } from "./Hint";
 import type { Finder } from "./panels/finder";
@@ -49,7 +49,7 @@ export function Corner({
 }: {
   /** Says what F shows, such as "Show the whole picture". */
   whole?: string;
-  zoom: { all: () => void; in: () => void; out: () => void };
+  zoom: { all?: () => void; in: () => void; out: () => void };
   /** Another way to zoom, between the two. */
   between?: ReactNode;
   shown?: string;
@@ -197,14 +197,17 @@ function Linking() {
   if (!mode) return null;
   return (
     <>
-      <span className="mr-2 text-ink-2">{linkHint(mode, begun, "Click")}</span>
+      <span className="mr-2 flex items-center gap-1 text-ink-2">
+        {linkHint(mode, begun, "Click")}
+        {mode === "pairs" && begun && <Info>Hold Shift to link it to several.</Info>}
+      </span>
       {mode !== "pairs" && (
         <Button
           size="sm"
           variant="ghost"
           onClick={() => (mode === "same" ? session.startSame() : session.startLink())}
         >
-          {mode === "same" ? "Begin another" : "One after the other"}
+          {mode === "same" ? "Begin another" : "Link more"}
           <Kbd keys={mode === "same" ? "shift+r" : "r"} className="pointer-coarse:hidden" />
         </Button>
       )}

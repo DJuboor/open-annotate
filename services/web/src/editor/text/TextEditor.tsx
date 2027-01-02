@@ -1,23 +1,52 @@
 /** Labels on the words of a text, links between them, and questions about it. */
-import { AArrowDown, AArrowUp } from "lucide-react";
+import { AArrowDown, AArrowUp, CopyCheck, X } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton } from "@/ui";
-import { useEditor, useSession } from "../context";
+import { Button, IconButton, Kbd } from "@/ui";
+import { useClasses, useEditor, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
-import { Hint, linkHint } from "../Hint";
-import { Classes, Compare, Inspector, ItemQuestions, LabelList, Relations } from "../panels";
-import { Suggestions } from "../panels/Suggestions";
+import {
+  Attributes,
+  Card,
+  Compare,
+  ItemQuestions,
+  Marks,
+  Suggestions,
+  useChosen,
+  useRight,
+} from "../panels";
+import { Selected } from "../panels/Selected";
 import { useReadingKeys } from "../reading";
-import type { Label } from "../types";
+import type { Label, Labels } from "../types";
+import { Corner, WorkBar } from "../WorkBar";
 import { Find } from "./Find";
-import { canChangeSize, useTextSize } from "./marking";
+import { labelEverywhere } from "./keys";
+import {
+  activeClass,
+  canChangeSize,
+  mark,
+  markingOf,
+  reveal,
+  type Span,
+  setCursor,
+  useMarking,
+  useTextSize,
+} from "./marking";
 import { type Passage, passageOf, type Range } from "./passage";
 import { SpanText } from "./SpanText";
 import { ThumbBar } from "./ThumbBar";
 
+const SCREEN = 1200; // characters; a longer text has a button to search it, and every text the key
+
+/** The labels as they stand in the text. */
+const inText = (labels: Labels): Span[] =>
+  [...labels.values()]
+    .filter((l) => l.kind === "span")
+    .sort((a, b) => a.data.start - b.data.start || a.data.end - b.data.end);
+
 export default function TextEditor() {
+  const session = useSession();
   const content = useEditor((s) => s.workspace.item.content);
   const passage = useMemo(() => passageOf(content), [content]);
   const { text } = passage;
@@ -29,57 +58,63 @@ export default function TextEditor() {
   const small = useSmall();
   const page = useRef<HTMLDivElement>(null);
   useReadingKeys(() => page.current);
-  const linkMode = useEditor((s) => s.linkMode);
-  const begun = useEditor((s) => s.linking !== null);
+  const labels = useEditor((s) => s.labels);
+  const order = useMemo(() => inText(labels), [labels]);
+  const show = (label: Label) => reveal(session, label);
+  const { onRight, onCheck } = useRight(
+    show,
+    () => markingOf(session).getState().cursor !== null,
+    inText,
+  );
+  const { size, change } = useTextSize();
+  useShortcuts([
+    { keys: "-", label: "Smaller text", group: "View", run: () => change(-1) },
+    { keys: ["+", "="], label: "Larger text", group: "View", run: () => change(1) },
+  ]);
+  const cursor = useMarking((s) => s.cursor);
+  const near = useMarking((s) => s.near);
   // The classes stand above the words, so that they hide nothing people have not read yet.
   const isLarge = useEditor((s) => (s.workspace.label_schema.classes?.length ?? 0) > 10);
-  const inspector = (
-    <Inspector
-      belowList={!small}
-      details={(label) => <p className="line-clamp-3 text-caption text-ink-3">{quote(label)}</p>}
-    />
-  );
   return (
     <EditorFrame
       peek={hasClasses ? 70 : undefined}
       thumb={(openPanel) => (
-        <ThumbBar onDetails={openPanel}>
+        <ThumbBar onDetails={openPanel} onRight={onRight}>
           <Find />
-          <TextSize />
+          <IconButton
+            icon={AArrowDown}
+            label="Smaller text"
+            disabled={!canChangeSize(size, -1)}
+            onClick={() => change(-1)}
+          />
+          <IconButton
+            icon={AArrowUp}
+            label="Larger text"
+            disabled={!canChangeSize(size, 1)}
+            onClick={() => change(1)}
+          />
         </ThumbBar>
       )}
-      bar={
-        <>
-          <Find />
-          <TextSize />
-        </>
+      bar={<Find isOnlyKey={text.length < SCREEN} />}
+      corner={<Corner zoom={{ in: () => change(1), out: () => change(-1) }} />}
+      next={
+        // Nothing else comes next while the classes stand at the words.
+        !(cursor && near) && (
+          <WorkBar
+            doing={cursor && <Words passage={passage} range={cursor} />}
+            selected={<Selected actions={<Everywhere passage={passage} />} onRight={onRight} />}
+            onCheck={onCheck}
+            hint={hasClasses ? "Select words" : ""}
+          />
+        )
       }
       panel={
         <>
-          {small && <div className="in-data-[size=peek]:hidden">{inspector}</div>}
-          <Suggestions />
+          {small && <Suggestions onCheck={onCheck} />}
+          {small && <Details />}
           <Compare />
+          <Marks describe={quote} order={order} onPick={show} />
           <ItemQuestions />
-          {!small && <Classes />}
-          {!small && <Relations describe={quote} />}
-          {hasClasses && (
-            <LabelList
-              describe={quote}
-              empty={
-                small
-                  ? "Nothing is labeled yet. Tap a word, then its class."
-                  : "Nothing is labeled yet. Select words, then choose their class. Or click a word and press the number of its class."
-              }
-            />
-          )}
-          {small ? (
-            <>
-              <Relations describe={quote} />
-              <Classes />
-            </>
-          ) : (
-            inspector
-          )}
         </>
       }
     >
@@ -92,15 +127,65 @@ export default function TextEditor() {
             isLarge ? "pt-32" : "pt-18",
           )}
         />
-        {linkMode && !small && (
-          <Hint
-            text={`${linkHint(linkMode, begun, "Click")}. ${linkMode === "same" && begun ? "Shift+R begins another, " : ""}Escape ends`}
-            busy
-          />
-        )}
         {!text && <p className="pt-24 text-center text-ink-3">This text is empty.</p>}
       </div>
     </EditorFrame>
+  );
+}
+
+/** Words without a class that keys chose, or that the mouse has left. */
+function Words({ passage, range }: { passage: Passage; range: Range }) {
+  const session = useSession();
+  const marking = markingOf(session);
+  const active = useEditor(() => activeClass(session));
+  return (
+    <>
+      <span className="mr-2 min-w-0 max-w-80 truncate">{passage.slice(range)}</span>
+      <IconButton icon={X} label="Cancel" keys="escape" onClick={() => setCursor(session, null)} />
+      <Button
+        size="sm"
+        variant="primary"
+        className="ml-1"
+        onClick={() => {
+          if (!mark(session, "", passage, range)) marking.setState({ near: "mouse" });
+        }}
+      >
+        {active?.name ?? "Choose class"}
+        <Kbd keys="enter" inverted className="pointer-coarse:hidden" />
+      </Button>
+    </>
+  );
+}
+
+/** Gives the class of the selected label to the same words elsewhere, where there are any. */
+function Everywhere({ passage }: { passage: Passage }) {
+  const session = useSession();
+  const readOnly = useEditor((s) => s.readOnly);
+  const [label, more] = useChosen();
+  if (readOnly || more || label?.kind !== "span") return null;
+  if (passage.same(passage.unitsOf(label.data)).length < 2) return null;
+  return (
+    <IconButton
+      icon={CopyCheck}
+      label="Label the same words everywhere"
+      keys="a"
+      onClick={() => labelEverywhere(session, label)}
+    />
+  );
+}
+
+/** What is asked about the selected label, in the sheet of a phone. */
+function Details() {
+  const classes = useClasses();
+  const [label, more] = useChosen();
+  const owner = classes.get(label?.class_id ?? "");
+  if (!label || more || !owner?.attributes?.length) return null;
+  return (
+    <Card label="What is selected" title={owner.name} className="shrink-0">
+      <div className="px-3.5 pb-3.5">
+        <Attributes owner={owner} labels={[label]} />
+      </div>
+    </Card>
   );
 }
 
@@ -109,33 +194,6 @@ export function quoted(passage: Passage, label: Range): string {
   const { start, end } = passage.unitsOf(label);
   const words = passage.text.slice(start, Math.min(end, start + 200));
   return words.replace(/\s+/g, " ");
-}
-
-/** Smaller and larger text. */
-export function TextSize() {
-  const { size, change } = useTextSize();
-  useShortcuts([
-    { keys: "-", label: "Smaller text", group: "View", run: () => change(-1) },
-    { keys: ["+", "="], label: "Larger text", group: "View", run: () => change(1) },
-  ]);
-  return (
-    <>
-      <IconButton
-        icon={AArrowDown}
-        label="Smaller text"
-        keys="-"
-        disabled={!canChangeSize(size, -1)}
-        onClick={() => change(-1)}
-      />
-      <IconButton
-        icon={AArrowUp}
-        label="Larger text"
-        keys="+"
-        disabled={!canChangeSize(size, 1)}
-        onClick={() => change(1)}
-      />
-    </>
-  );
 }
 
 /** Tells the labels of somebody else from the current ones. */

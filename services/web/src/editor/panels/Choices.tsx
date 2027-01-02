@@ -17,7 +17,7 @@ import { create } from "zustand";
 import { cn } from "@/lib/cn";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { AlsoCalled, Avatar, Kbd, search, Tooltip } from "@/ui";
+import { AlsoCalled, Avatar, IconButton, Kbd, search, Tooltip } from "@/ui";
 import type { Attribute } from "../types";
 import { FEW } from "./attributeKeys";
 import { LIKELY } from "./likely";
@@ -47,6 +47,9 @@ const CHOICE = cn(
   "not-aria-pressed:enabled:hover:bg-line-2 enabled:active:scale-[0.97] disabled:cursor-default not-aria-pressed:disabled:text-ink-3",
   "aria-pressed:bg-accent aria-pressed:text-on-accent",
 );
+/** In a narrow column many answers are a list of names, and only what is chosen is filled. */
+const LISTED =
+  "pointer-fine:@max-xs:min-h-7.5 pointer-fine:@max-xs:w-full pointer-fine:@max-xs:bg-transparent pointer-fine:@max-xs:px-2";
 /** What a model would choose: marked, but not yet as sure as what a person chose. */
 const SUGGESTED =
   "aria-pressed:bg-accent-soft aria-pressed:text-accent-ink aria-pressed:shadow-[inset_0_0_0_1.5px_var(--accent)]";
@@ -177,8 +180,7 @@ function Buttons({
   votes,
   digits = false,
 }: ChoicesProps & { digits?: boolean }) {
-  const [isRow, setMeant] = useMeant(options);
-  const explained = options.some((o) => o.description);
+  const [isRow] = useMeant(options);
   const button = (option: Option) => {
     const digit = active !== undefined && digits ? digitOf(options.indexOf(option)) : undefined;
     const pressed = chosen.includes(option.id);
@@ -196,7 +198,7 @@ function Buttons({
         votes={countOf(votes, option.id)}
         onClick={() => onPick(option.id)}
         className={cn(
-          !digits && "min-h-8 px-2.5 py-1 pointer-coarse:px-3",
+          !digits && ["min-h-8 px-2.5 py-1 pointer-coarse:px-3", LISTED],
           isRow && "flex w-full items-baseline py-2",
         )}
       >
@@ -224,27 +226,33 @@ function Buttons({
   const apart = several ? options.filter((o) => o.alone) : [];
   const together = options.filter((o) => !apart.includes(o));
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className={cn("flex flex-wrap gap-1.5", !digits && "pointer-fine:@max-xs:gap-0")}>
       {together.map(button)}
       {apart.length > 0 && together.length > 0 && (
         <div className="flex w-full items-center gap-2.5 pt-1 text-caption text-ink-3">
-          Or only this
+          Alone
           <span aria-hidden className="h-px flex-1 bg-line" />
         </div>
       )}
       {apart.map(button)}
-      {explained && (
-        <button
-          type="button"
-          aria-pressed={isRow}
-          onClick={() => setMeant(!isRow)}
-          className="ml-auto inline-flex min-h-8 items-center gap-1.5 rounded-sm px-2 font-[540] text-caption text-ink-3 transition-colors hover:text-ink pointer-coarse:min-h-11"
-        >
-          <BookOpenText className="size-3.5" aria-hidden />
-          {isRow ? "Only the names" : "What they mean"}
-        </button>
-      )}
+      {digits && <Meanings options={options} className="ml-auto" />}
     </div>
+  );
+}
+
+/** Keeps what each option means in sight. Without it, that shows at the one somebody points at. */
+function Meanings({ options, className }: { options: Option[]; className?: string }) {
+  const [areShown, setMeant] = useMeant(options);
+  if (!options.some((o) => o.description)) return null;
+  return (
+    <IconButton
+      icon={BookOpenText}
+      label={areShown ? "Names only" : "Show meanings"}
+      size="sm"
+      pressed={areShown}
+      onClick={() => setMeant(!areShown)}
+      className={className}
+    />
   );
 }
 
@@ -362,6 +370,8 @@ function Many(props: ChoicesProps) {
   }, [words, field, at, id]);
 
   const names = options.filter((o) => chosen.includes(o.id));
+  // One answer in a list that is all in sight is marked there.
+  const inField = props.several || options.length > IN_FULL ? names : [];
   if (disabled) {
     if (votes) return <Given {...props} votes={votes} />;
     if (!names.length) return <p className="text-ink-3">No answer</p>;
@@ -382,16 +392,18 @@ function Many(props: ChoicesProps) {
       {/* What was chosen stays in sight while somebody scrolls through the options. */}
       <div
         data-chosen
-        className="sticky top-0 z-10 -mx-1 -my-1 rounded-[13px] bg-surface p-1 max-md:bg-raised"
+        className="sticky top-0 z-10 -mx-1 -my-1 flex items-center gap-1 rounded-[13px] bg-surface p-1 max-md:bg-raised"
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: a click beside the words goes into the field */}
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: the field itself has the keys */}
         <div
           onClick={() => field.current?.focus()}
-          className="flex min-h-9 cursor-text flex-wrap items-center gap-1 rounded-[11px] border border-line bg-field p-1 transition-[background-color,border-color] focus-within:border-accent focus-within:bg-surface focus-within:outline-3 focus-within:outline-accent/20 hover:border-line-2 pointer-coarse:min-h-11.5"
+          className="flex min-h-9 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-[11px] border border-line bg-field p-1 transition-[background-color,border-color] focus-within:border-accent focus-within:bg-surface focus-within:outline-3 focus-within:outline-accent/20 hover:border-line-2 pointer-coarse:min-h-11.5"
         >
-          {names.length === 0 && <Search aria-hidden className="ml-2 size-4 shrink-0 text-ink-3" />}
-          {names.map((option) => (
+          {inField.length === 0 && (
+            <Search aria-hidden className="ml-2 size-4 shrink-0 text-ink-3" />
+          )}
+          {inField.map((option) => (
             <button
               key={option.id}
               type="button"
@@ -419,18 +431,19 @@ function Many(props: ChoicesProps) {
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            placeholder={names.length ? "" : "Type a name or a meaning"}
+            placeholder={inField.length ? "" : "Find"}
             value={words}
             onFocus={() => setOpen(true)}
             onChange={(e) => write(e.target.value)}
             onKeyDown={(e) => {
-              const last = names.at(-1);
+              const last = inField.at(-1);
               if (e.key === "Backspace" && !words && last && !e.repeat) remove(last.id);
               else onKeyDown(e);
             }}
             className="h-7 min-w-4 flex-1 bg-transparent px-1.5 outline-none placeholder:text-ink-3 pointer-coarse:text-reading"
           />
         </div>
+        <Meanings options={options} />
       </div>
       {found ? (
         <div id={`${id}-list`} role="listbox" data-in-page className="mt-2.5">
@@ -496,7 +509,10 @@ function Many(props: ChoicesProps) {
           )}
           {open && (
             <div
-              className={cn("mt-3", options.length > IN_FULL && "max-h-[34rem] overflow-y-auto")}
+              className={cn(
+                "@container mt-2.5",
+                options.length > IN_FULL && "max-h-[34rem] overflow-y-auto",
+              )}
             >
               {!votes && !!props.likely?.length && (
                 <p className="mb-1.5 text-caption text-ink-3">All others</p>

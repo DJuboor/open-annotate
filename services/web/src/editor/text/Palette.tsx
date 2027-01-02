@@ -1,5 +1,7 @@
-/** The classes right at the words somebody selected, and what else can be done with them. */
-
+/**
+ * The classes right at the words somebody selected. In a chat, which has no bar below it, also what
+ * else can be done with a label.
+ */
 import { Check, Trash2 } from "lucide-react";
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
@@ -23,6 +25,7 @@ export function Palette({
   passage,
   range,
   label,
+  hasBar,
   version,
 }: {
   root: RefObject<HTMLElement | null>;
@@ -31,6 +34,8 @@ export function Palette({
   range: Range;
   /** The label on them, if there is one already. */
   label?: Span;
+  /** A bar below the work has everything else about a label. */
+  hasBar: boolean;
   version: number;
 }) {
   const session = useSession();
@@ -104,12 +109,12 @@ export function Palette({
     // A key chose it: the same words, with another class or with their first one.
     if (before === words && (!id || id === label?.id) && label && of !== label.class_id) close();
   });
-  const isOpen = label && isSuggestion(label);
+  const isOpen = !hasBar && label && isSuggestion(label);
   const more = all.length - rows.length;
   const find = more > 0 && (
     <FindClass classes={all} more={more} onOpenChange={setFinding} onPick={pick} />
   );
-  const acts = label && (
+  const acts = !hasBar && label && (
     <>
       <SameButton size="xs" />
       <LinkButton size="xs" />

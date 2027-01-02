@@ -15,10 +15,13 @@ import { markingOf, useMarking } from "./marking";
 
 export function ThumbBar({
   onDetails,
+  onRight,
   children,
 }: {
   /** Opens the sheet, where the attributes of a label are. */
   onDetails: () => void;
+  /** Says that the selected suggestions are right and goes to the next one. Without it, none. */
+  onRight?: () => void;
   /** What there is to do while nothing is selected: search, the size of the text. */
   children?: ReactNode;
 }) {
@@ -66,12 +69,15 @@ export function ThumbBar({
           <Button
             size="sm"
             icon={Check}
-            onClick={() => {
-              session.confirm(open.map((l) => l.id));
-              session.select([]);
-            }}
+            onClick={
+              onRight ??
+              (() => {
+                session.confirm(open.map((l) => l.id));
+                session.select([]);
+              })
+            }
           >
-            This is right
+            Right
           </Button>
         )}
         <span className="flex-1" />
@@ -109,7 +115,6 @@ export function ThumbBar({
         />
         <span className="line-clamp-2 min-w-0 flex-1 px-1 leading-snug">
           <span className="font-[580]">{words}</span>
-          <span className="text-ink-3"> What is it?</span>
         </span>
       </>
     );
@@ -122,7 +127,7 @@ export function ThumbBar({
           <>
             {hasSpans && !readOnly && (
               <span className="min-w-0 flex-1 text-pretty px-1.5 text-caption text-ink-2 [&:has(~search)]:hidden">
-                Tap a word, or hold and drag over several
+                Tap or hold a word
               </span>
             )}
             {!readOnly && labels.size > 1 && (

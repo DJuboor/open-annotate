@@ -9,7 +9,7 @@ import { markingOf, setCursor, useMarking } from "./marking";
 import { currentFind } from "./marks";
 
 /** The button for the bar of an editor. It opens the search, as mod+F does. */
-export function Find() {
+export function Find({ isOnlyKey = false }: { isOnlyKey?: boolean }) {
   const session = useSession();
   const marking = markingOf(session);
   const [open, setOpen] = useState(false);
@@ -45,6 +45,7 @@ export function Find() {
     setOpen(false);
   };
 
+  if (!open && isOnlyKey) return null;
   if (!open)
     return <IconButton icon={Search} label="Find in the text" keys="mod+f" onClick={show} />;
   return (

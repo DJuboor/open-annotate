@@ -11,7 +11,7 @@ import { useEditor, useSession } from "../context";
 import { thingsIn } from "../same";
 import type { EditorSession } from "../session";
 import type { Painted } from "./Block";
-import { inOrder, markingOf, partOf } from "./marking";
+import { inOrder, markingOf, partOf, reveal } from "./marking";
 import type { Rect } from "./pieces";
 import { DEEP, route, TURN } from "./route";
 import { scrollerOf } from "./scrolling";
@@ -305,10 +305,9 @@ function Elsewhere({
 /** Selects a label that is somewhere else. While others are linked, it only goes there. */
 function goTo(session: EditorSession, id: string): void {
   const label = session.state.labels.get(id);
-  if (label?.kind !== "span") return;
+  if (!label) return;
   if (!session.state.linkMode) session.select([id]);
-  const text = markingOf(session).getState().texts.get(partOf(label));
-  text?.reveal(text.passage.unitsOf(label.data).start);
+  reveal(session, label);
 }
 
 function whereIs(session: EditorSession, near: string, other: string) {

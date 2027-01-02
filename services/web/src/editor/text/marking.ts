@@ -71,6 +71,13 @@ export function setCursor(
 
 export const partOf = (span: Span): Part => span.data.target ?? "";
 
+/** Scrolls the words of a label into view. */
+export function reveal(session: EditorSession, label: Label): void {
+  if (label.kind !== "span") return;
+  const text = markingOf(session).getState().texts.get(partOf(label));
+  text?.reveal(text.passage.unitsOf(label.data).start);
+}
+
 /** The class that words get now, if it is one for words. */
 export function activeClass(session: EditorSession): ObjectClass | undefined {
   const { workspace, activeClass } = session.state;

@@ -14,7 +14,8 @@ export function Suggestions({ finder, onCheck }: { finder?: Finder | null; onChe
   const toCheck = useToCheck();
   useToCheckKeys(toCheck);
   const isFinding = finder?.progress != null;
-  if (readOnly || (!isFinding && !toCheck.count)) return null;
+  // One answer is checked where it is asked.
+  if (readOnly || (!isFinding && !toCheck.hasPlaces && toCheck.count < 2)) return null;
   return (
     <div
       className={cn(

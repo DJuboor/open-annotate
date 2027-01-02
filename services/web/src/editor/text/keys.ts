@@ -182,8 +182,10 @@ export function useTextKeys(part: string, passage: Passage): void {
       ),
       {
         keys: "enter",
-        label: "Label these words, or say that a suggestion is right",
+        label: part ? "Label these words, or say that a suggestion is right" : "Label these words",
         group: "Text",
+        // A chat has no bar that says so of a suggestion, and goes on from there.
+        when: () => !!cursor() || part !== "",
         run: (event) => {
           const button = (event.target as Element | null)?.closest?.("button, a");
           const at = cursor();
@@ -206,7 +208,8 @@ export function useTextKeys(part: string, passage: Passage): void {
           const label = selected();
           const at = label && passage.unitsOf(label.data);
           session.remove(session.state.selected);
-          if (at) setCursor(session, { part, ...at });
+          // Removing a suggestion may have led to the next one.
+          if (at && !session.state.selected.size) setCursor(session, { part, ...at });
         },
       },
       {

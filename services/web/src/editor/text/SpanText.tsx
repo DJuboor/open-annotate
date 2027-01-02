@@ -227,7 +227,8 @@ export function SpanText({
     if (hits.length) {
       // Clicking again goes on to the longer label around it.
       const at = selected.size === 1 ? hits.findIndex((id) => selected.has(id)) : -1;
-      markingOf(session).setState({ cursor: null });
+      // The bar below a text has the class of a label. A chat has none, so it comes to the words.
+      markingOf(session).setState({ cursor: null, ...(roomy && { near: null }) });
       return session.select([hits[(at + 1) % hits.length]!], several ? "toggle" : "replace");
     }
     const { linkMode, linking } = session.state;
@@ -465,6 +466,7 @@ export function SpanText({
             passage={passage}
             range={held}
             label={chosenMark?.label}
+            hasBar={roomy}
             version={paints}
           />
         )}

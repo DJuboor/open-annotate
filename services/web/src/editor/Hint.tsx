@@ -69,11 +69,6 @@ export function Hint({
 
 /** What to click while labels are linked, once the first one is chosen and before. */
 export function linkHint(mode: LinkMode, begun: boolean, click: string): string {
-  if (mode === "same")
-    return begun
-      ? `${click} everything that is the same thing`
-      : `${click} the first mention of something`;
-  if (!begun) return `${click} the label that belongs to another one`;
-  const more = mode === "pairs" && click === "Click" ? ", with Shift to link it to several" : "";
-  return `${click} the label it belongs to${more}`;
+  if (mode === "same") return begun ? `${click} its other mentions` : `${click} the first mention`;
+  return begun ? `${click} what it belongs to` : `${click} the first label`;
 }
