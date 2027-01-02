@@ -143,6 +143,7 @@ export default function ImageEditor() {
         board &&
         cells &&
         canDraw &&
+        hasClasses &&
         (oneByOne ? (
           <OneByOne board={board} />
         ) : rest && isFinding ? (

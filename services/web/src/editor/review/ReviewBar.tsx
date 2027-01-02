@@ -6,6 +6,7 @@
 import { Check, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { useMemo } from "react";
 import { cn } from "@/lib/cn";
+import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Avatar, Button, IconButton, Info, Kbd, Swatch, Tooltip } from "@/ui";
 import type { Author } from "../authors";
@@ -20,8 +21,9 @@ import { useWorded, type Version, withoutShared } from "./words";
 
 /** Letters that a button has room for. What is longer gets a line of its own. */
 const SHORT = 24;
-/** So many buttons fit beside each other. */
+/** So many buttons fit beside each other, and in a narrow window none beside the question. */
 const BESIDE = 4;
+const NARROW = "(max-width: 899.98px)";
 /** Without much room, what is asked stays longer than what it is asked about. */
 const THING = "min-w-12 shrink-[99] truncate text-ink-2";
 
@@ -37,6 +39,7 @@ function Question({ dispute }: { dispute: Dispute }) {
   const state = useReview((s) => s);
   const readOnly = useEditor((s) => s.readOnly);
   const small = useSmall();
+  const isNarrow = useMedia(NARROW) || small;
   const { title, help, thing, to, versions, own } = useWorded(review, dispute);
   const asked = askedOf(review.disputes, state);
   const now = state.now.get(dispute.id);
@@ -47,7 +50,7 @@ function Question({ dispute }: { dispute: Dispute }) {
     ...versions.map((version, i) => ({ ...version, i, by: dispute.said[i]!.by })),
     ...(own ? [{ ...own, i: -1, by: [] as string[] }] : []),
   ];
-  const isLong = small || all.length > BESIDE || all.some((v) => (v.text?.length ?? 0) > SHORT);
+  const isLong = isNarrow || all.length > BESIDE || all.some((v) => (v.text?.length ?? 0) > SHORT);
   const texts = withoutShared(all.map((v) => v.text ?? ""));
   const own_ = review.own(dispute);
   const isGone = dispute.about === "there" && !own_.length;

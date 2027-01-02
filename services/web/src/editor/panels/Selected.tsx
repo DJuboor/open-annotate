@@ -101,7 +101,11 @@ export function Selected({
       }
     >
       <ClassOf labels={chosen} />
-      {note && <span className="num flex shrink-0 whitespace-nowrap text-ink-3">{note}</span>}
+      {note && (
+        <span className="num flex shrink-0 whitespace-nowrap text-ink-3 @max-[34rem]:hidden">
+          {note}
+        </span>
+      )}
       {isShort && shown.length > 0 && (
         <span className="ml-1 flex min-w-0 items-center gap-1.5">
           <Attributes {...fields} only={shown} />
@@ -208,7 +212,7 @@ export function ClassOf({ labels }: { labels: Label[] }) {
   );
   const sure = suggested && (
     <Tooltip content={`Suggested by ${session.suggestedBy(suggested.id) ?? "a model"}`}>
-      <span className="num mr-1 shrink-0 text-caption text-ink-3">
+      <span className="num mr-1 shrink-0 text-caption text-ink-3 @max-[34rem]:hidden">
         {suggested.confidence == null ? "suggested" : `${percent(suggested.confidence)} sure`}
       </span>
     </Tooltip>
@@ -234,7 +238,7 @@ export function ClassOf({ labels }: { labels: Label[] }) {
       variant="ghost"
       size="sm"
       aria-label={`${name}, change the class`}
-      className="-ml-2 min-w-0 max-w-56 shrink gap-2 px-2 text-ink"
+      className="-ml-2 min-w-24 max-w-56 shrink gap-2 px-2 text-ink"
     >
       {what}
       <ChevronDown aria-hidden className="-ml-0.5 size-3.5! shrink-0 text-ink-3" />

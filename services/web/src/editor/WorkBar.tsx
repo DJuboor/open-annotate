@@ -17,7 +17,9 @@ import { useToCheck, useToCheckKeys } from "./panels/toCheck";
 
 /**
  * The row below the work, the only one with buttons: playing at the left where something lasts,
- * what comes next in the middle, and looking at the right.
+ * what comes next in the middle, and looking at the right. Where these have little room beside
+ * each other, what comes next has a row above the others, also while it is empty: the work does not
+ * move when something is selected.
  */
 export function Strip({
   play,
@@ -29,10 +31,24 @@ export function Strip({
   children?: ReactNode;
 }) {
   return (
-    <div className="relative z-20 grid h-11 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] grid-rows-[2.75rem] items-end gap-3">
-      <div className="flex h-11 items-center gap-0.5">{play}</div>
-      <div className="flex min-w-0 justify-center">{children}</div>
-      <div className="flex h-11 items-center justify-end">{corner}</div>
+    <div className="@container relative z-20 shrink-0">
+      <div
+        className={cn(
+          "grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] grid-rows-[2.75rem] items-end gap-x-3 gap-y-1",
+          children && "@max-[58rem]:grid-cols-[1fr_auto] @max-[58rem]:grid-rows-[2.75rem_2.75rem]",
+        )}
+      >
+        <div className="flex h-11 items-center gap-0.5">{play}</div>
+        <div
+          className={cn(
+            "flex min-w-0 justify-center",
+            children && "@max-[58rem]:col-span-2 @max-[58rem]:col-start-1 @max-[58rem]:row-start-1",
+          )}
+        >
+          {children}
+        </div>
+        <div className="flex h-11 items-center justify-end">{corner}</div>
+      </div>
     </div>
   );
 }

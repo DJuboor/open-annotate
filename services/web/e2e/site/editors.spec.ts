@@ -170,6 +170,22 @@ test("a review leads to the words in question, also on a small screen", async ({
   expect(y).toBeLessThan((await bar.boundingBox())!.y);
 });
 
+test("the buttons below a recording keep clear of each other at every width", async ({ page }) => {
+  await openProject(page, "Birds in a forest");
+  await begin(page);
+  await openItem(page);
+  const boxOf = async (found: Locator) => (await found.boundingBox())!;
+  for (const width of [1280, 1024, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    const speed = await boxOf(page.getByRole("button", { name: /^Speed/ }));
+    const left = await boxOf(page.getByText("5 to check", { exact: true }));
+    const check = await boxOf(page.getByRole("button", { name: /^Check/ }));
+    const zoom = await boxOf(page.getByRole("button", { name: "Whole recording" }));
+    const isBeside = speed.x + speed.width <= left.x && check.x + check.width <= zoom.x;
+    expect(isBeside || check.y + check.height <= zoom.y, `${width} pixels`).toBe(true);
+  }
+});
+
 test("somebody answers for a page of photos and takes all of it back", async ({ page }) => {
   await openProject(page, "Aerial photos");
   await page.locator("main").getByRole("link", { name: "Many at once" }).click();

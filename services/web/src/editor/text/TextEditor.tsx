@@ -103,14 +103,20 @@ export default function TextEditor() {
         bar={<Find isOnlyKey={text.length < SCREEN} />}
         corner={<Corner zoom={{ in: () => change(1), out: () => change(-1) }} />}
         next={
-          // Nothing else comes next while the classes stand at the words.
-          !(cursor && near) && (
-            <WorkBar
-              doing={cursor && <Words passage={passage} range={cursor} />}
-              selected={<Selected actions={<Everywhere passage={passage} />} onRight={onRight} />}
-              onCheck={onCheck}
-              hint={hasClasses ? "Select words" : ""}
-            />
+          hasClasses && (
+            <>
+              {/* Nothing else comes next while the classes stand at the words. */}
+              {!(cursor && near) && (
+                <WorkBar
+                  doing={cursor && <Words passage={passage} range={cursor} />}
+                  selected={
+                    <Selected actions={<Everywhere passage={passage} />} onRight={onRight} />
+                  }
+                  onCheck={onCheck}
+                  hint="Select words"
+                />
+              )}
+            </>
           )
         }
         panel={
