@@ -7,7 +7,7 @@ import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { Selected } from "../panels/Selected";
 import { EditorSession } from "../session";
-import type { Workspace } from "../types";
+import type { Label, Workspace } from "../types";
 import type { Board } from "./board";
 import { OneByOne, useOneByOne } from "./OneByOne";
 
@@ -108,5 +108,22 @@ it("writes into the label on the screen, also after a yes or no was answered bef
     { text: "80,580", is_name: true },
     { text: "CASH" },
   ]);
+  await session.close();
+});
+
+/** Given a document, its labels are gone through in the order of the editor, also on other pages. */
+it("goes through labels that are not on the board yet, in the order that an editor gives", async () => {
+  const { session, page } = open([line("one"), line("two")], (board) => (
+    <OneByOne
+      board={{ ...board, shape: () => undefined } as unknown as Board}
+      order={[line("two"), line("one")] as Label[]}
+      onShow={(id) => board.study(id, 0)}
+      above={(label) => <p>The page says {label.id}</p>}
+    />
+  ));
+  expect([...session.state.selected]).toEqual(["two"]);
+  page.getByText("The page says two");
+  act(() => void fireEvent.keyDown(document.activeElement!, { key: "Tab" }));
+  expect([...session.state.selected]).toEqual(["one"]);
   await session.close();
 });

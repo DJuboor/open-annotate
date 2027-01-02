@@ -31,20 +31,25 @@ test("a field of an invoice is stored on its page, in points, with its text", as
   const task = (await world.open(project)).find((t) => t.item_key === "copperline-hardware.pdf")!;
   await take(page, task);
   await page.getByRole("button", { name: "Remove all" }).click();
-  // Where words stand in the file, as pdftotext tells it.
-  const words = page.getByText("Click a word, or drag over several");
-  const around = async ([x0, y0, x1, y1]: [number, number, number, number]) => {
-    await expect(words).toBeVisible();
-    const at = await pictureOn(page);
-    await drag(page, at([x0 - 3, y0 - 3]), at([x1 + 3, y1 + 3]));
+  // Where words stand in the file, as pdftotext tells it, and what the bar says about the label then.
+  const field = page.getByRole("textbox", { name: "Text as printed" });
+  const around = async ([x0, y0, x1, y1]: [number, number, number, number], text: string) => {
+    await expect(async () => {
+      const at = await pictureOn(page);
+      await drag(page, at([x0 - 3, y0 - 3]), at([x1 + 3, y1 + 3]));
+      // The words of a page are there a moment after its picture.
+      if ((await field.inputValue()) !== text)
+        await page.getByRole("button", { name: "Undo" }).click();
+      await expect(field).toHaveValue(text, { timeout: 500 });
+    }).toPass();
   };
 
   await page.keyboard.press("3");
-  await around([48, 231, 91.5, 242]);
+  await around([48, 231, 91.5, 242], "884-1207");
   await page.keyboard.press("PageDown");
   await expect(page.getByRole("textbox", { name: "Page", exact: true })).toHaveValue("2");
   await page.keyboard.press("0");
-  await around([493.3, 177.3, 547, 190.7]);
+  await around([493.3, 177.3, 547, 190.7], "$12,714.81");
 
   const labels = await stored(owner, task);
   expect(labels).toHaveLength(2);
@@ -322,7 +327,7 @@ test("eight photos are answered with the keyboard and submitted together", async
 const KEYS: [sample: string, page: "task" | "grid", keys: string[]][] = [
   ["street", "task", ["Box", "Brush", "Car", "Undo", "Redo"]],
   ["crossing", "task", ["Next frame, hold to go on", "10 frames further", "10 frames back"]],
-  ["invoices", "task", ["Next page", "Invoice number", "Check the texts one by one"]],
+  ["invoices", "task", ["Next page", "Invoice number", "Go through the labels one by one"]],
   ["lidar", "task", ["Go to the selected box", "Turn left by 1°, with Shift by 10°"]],
   [
     "voices",

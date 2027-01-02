@@ -55,7 +55,7 @@ test("the line items of an invoice come out as the table they are", async ({ wor
   await page.keyboard.press("ArrowUp");
   await expect(dock.getByRole("textbox")).toHaveAccessibleName("Text of row 1, column 4");
   await page.keyboard.press("Shift+ArrowLeft");
-  await dock.getByRole("button", { name: "Merge" }).click();
+  await page.getByRole("button", { name: "Merge" }).click();
   await expect(dock.getByRole("columnheader", { name: "Unit price Amount" })).toBeVisible();
 
   const [label] = await stored(world.owner, task);
@@ -148,7 +148,7 @@ test("a table that a model read is corrected from the document", async ({ world 
   const task = (await world.open(project)).find((t) => t.item_key === "copperline-hardware.pdf")!;
   await take(page, task);
   await pictureOn(page);
-  await expect(page.getByRole("button", { name: "Read this page" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Read this page" }).first()).toBeVisible();
   await page.keyboard.press("Shift+G");
   await page.keyboard.press("Shift+D");
   const whole = page.getByRole("region", { name: "The document as it comes out" });

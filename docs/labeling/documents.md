@@ -37,12 +37,12 @@ page. It needs no model.
 - **Wrong order:** press <kbd>N</kbd>, then click the blocks one after the other. What has no place
   in the order stands at the end of the text, under a heading that says so. When you remove a block,
   the ones before and after it follow each other.
-- **Wrong box:** correct it, then choose **Read it again** beside the label.
+- **Wrong box:** correct it, then choose **Read it again** in the menu **⋯** of the selected label.
 - **Merged cells and headers** of tables are in all three formats. In Markdown, a table that has
   merged cells, or headers of several rows, is written as HTML, because Markdown has no signs for
   them.
-- **Texts one by one:** <kbd>Enter</kbd> goes through them, and begins with the one that the model
-  was least sure of.
+- **Texts one by one:** <kbd>A</kbd> goes through them, large enough to read, and begins with the one
+  that the model was least sure of. <kbd>Enter</kbd> says that a text is right and goes on.
 - **Headers, footers and page numbers** are left out of the text. To have them in Markdown and HTML,
   tick it when you export.
 - **Pictures** are a gap with their caption.
@@ -51,7 +51,7 @@ page. It needs no model.
 
 A scan is only a picture. When a model server is connected, it finds the words of new scans as soon
 as they are added, so boxes close in on them and take what they say, and searching finds the
-document. For scans that were there before, choose **Find its words** on the page.
+document. For scans that were there before, choose **Find its words** below the page.
 
 ## Boxes by hand
 
@@ -68,12 +68,12 @@ attribute for text, it is filled in with these words. With several, it is the on
 - **Upside down or on its side:** <kbd>Shift</kbd>+<kbd>T</kbd> turns the page by a quarter, and
   this browser remembers it. Labels are stored as they lie on the page of the file.
 - **Without text:** labels that were made before their class had the attribute have none. **Fill in from
-  the page** above the list of labels gives it to all of them.
+  the page**, below the page or behind the button for models at the left, gives it to all of them.
 - **Reading order:** press <kbd>N</kbd>, then click the blocks one after the other. This is only
   there if the project has a relation that can join any two labels.
 - **What belongs together**, such as a product, its quantity and its price: see
   [Links between labels](../labeling.md#links-between-labels). When the other end of a link is on
-  another page, its name stands next to the selected label. Click it to go there.
+  another page, its name stands in the bar below the page while the label is selected. Click it to go there.
 
 ## Tables
 
@@ -88,7 +88,7 @@ comes out. Correct it in either of the two: what you choose in one is marked in 
 With a [model that reads](../../services/ml/README.md#reading-pages), this proposal is only the first
 answer. The model reads the table in your box within some seconds, and its rows, columns and texts
 take the place of the proposal. What you change before that stays, and the model's answer does not
-come. To have it after all, choose **Read it again** beside the label. Undo brings the proposal back.
+come. To have it after all, choose **Read it again** in the menu **⋯** of the table. Undo brings the proposal back.
 <kbd>Shift</kbd>+<kbd>G</kbd> finds and reads all tables of the page.
 
 How many of 200 tables from medical and scientific articles were right without any correction:
@@ -106,7 +106,7 @@ writes what it sees.
 - **Move a line:** drag it. The texts beside it follow, except those that somebody typed.
 - **Add a line:** click left of the table for a row, above it for a column.
 - **Remove a line:** double-click it, or click it and press <kbd>Backspace</kbd>.
-- **Merge cells:** drag over them and choose **Merge**. One that goes over several places has
+- **Merge cells:** drag over them and choose **Merge** in the bar between the page and the table. One that goes over several places has
   **Split** there instead.
 - **Headers:** choose a cell in the last row of titles, or drag over several rows, then **Header
   rows**. **Header columns** is for names at the left.
@@ -121,8 +121,8 @@ On a phone you can read tables, correct texts and move lines.
 the template **Tables in documents**. Exports say which table goes on in which.
 
 **On scans** a model that reads finds the rows and columns too. Without one, choose **Find its words**
-on the page: tables are then proposed from these words. Those you drew before get their lines with
-**Fill in from the page** above the list of labels. **On pictures** a new table is one cell without
+below the page: tables are then proposed from these words. Those you drew before get their lines with
+**Fill in from the page**. **On pictures** a new table is one cell without
 text. Add the lines yourself and type what the cells say, or
 [let a model of your own propose tables](../models.md#use-a-function-of-your-own).
 
@@ -153,7 +153,8 @@ On a Mac it is <kbd>Ctrl</kbd> instead of <kbd>Alt</kbd>.
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Turn this page by a quarter |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Find words |
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label in the reading order, also on other pages |
-| <kbd>Enter</kbd> | Check the texts one by one, or finish drawing |
+| <kbd>Enter</kbd> | Say that a suggestion is right and go to the next one, or finish drawing |
+| <kbd>A</kbd> | Check the texts one by one |
 | <kbd>N</kbd> | Mark the reading order |
 | <kbd>Shift</kbd>+<kbd>G</kbd> | Have a model read this page, or find its tables where a project has only those |
 | <kbd>Shift</kbd>+<kbd>D</kbd> | Show the text of the document, or hide it |

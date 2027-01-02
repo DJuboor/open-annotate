@@ -148,7 +148,7 @@ the model was. <kbd>Enter</kbd> or **Right** keeps it, <kbd>Backspace</kbd> remo
 to the next one. Suggested answers have a sign next to their question: press <kbd>Enter</kbd> when
 one is right, or choose it again. If a reason came with an answer, it stands below. It does not
 become yours when you submit, unless the question asks for a reason. In a document that asks for
-texts, <kbd>Enter</kbd> goes through the texts. Change one and it becomes yours, and delete what is
+texts, <kbd>A</kbd> goes through the texts. Change one and it becomes yours, and delete what is
 wrong. Links that a model suggested have a sign in the list below the classes: click it when the
 link is right. You can submit at any time, and what you leave alone is submitted as it is. **All are
 right** keeps every suggestion that is left, and **Remove all** deletes them.
