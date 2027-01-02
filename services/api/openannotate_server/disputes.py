@@ -36,6 +36,7 @@ from openannotate_server.similarity import (
     TURNED,
     Marked,
     Matrix,
+    Shape,
     TrackShape,
     attributes_over_time,
     frames_of,
@@ -101,8 +102,9 @@ class Dispute:
     about: About
     said: list[Voice]  # what most of them said comes first
     class_id: str | None = None  # of the object, or the question
-    # The attribute. Of a place whose outlines are alike what else is not: "front" for cuboids that
-    # face the other way, "hidden" for joints, "over_time" for what changes along a track.
+    # The attribute. Of a place whose outlines are alike what else is not: "when" for tracks that
+    # only last for another time, "front" for cuboids that face the other way, "hidden" for joints,
+    # "over_time" for what changes along a track.
     name: str | None = None
     target: str | None = None  # the part of the item that the question is about
     # Of an order, one label of each thing that all of them marked, the same things for everybody.
@@ -349,8 +351,13 @@ class _Review:
         if self.comparer.is_by_time(marks):
             ends = np.array([s.range for s in shapes])  # type: ignore[union-attr]
             place = np.where((abs(ends[:, None] - ends) <= _HEARD).all(2), 1, place)
+        differ = place < self.limit
         measures: list[tuple[str | None, Matrix]] = [(None, place)]
-        if not (place < self.limit).any():
+        if differ.any():
+            pairs = [(shapes[i], shapes[j]) for i, j in np.argwhere(differ) if i < j]
+            if all(self._while_both(a, b) >= self.limit for a, b in pairs):
+                measures = [("when", place)]
+        else:
             pairs = [[self._details(a, b) for b in marks] for a in marks]
             names = pairs[0][0].keys()
             measures = [(n, np.array([[p[n] for p in row] for row in pairs])) for n in names]
@@ -363,6 +370,13 @@ class _Review:
             )
             if len(said) > 1:
                 yield name, [Voice(v.by) for v in said]
+
+    def _while_both(self, a: Shape | TrackShape, b: Shape | TrackShape) -> float:
+        """Compare the places of two tracks as long as both of them are visible."""
+        if not isinstance(a, TrackShape) or not isinstance(b, TrackShape):
+            return 0.0
+        frames = [frame for frame in self.frames if a.at(frame) and b.at(frame)]
+        return float(similarity([a], [b], frames)[0, 0]) if frames else 0.0
 
     def _details(self, a: Marked, b: Marked) -> dict[str | None, float]:
         """Compare what goes with the place of a thing: see Dispute.name."""

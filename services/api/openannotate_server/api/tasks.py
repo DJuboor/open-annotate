@@ -308,9 +308,9 @@ class DisputeOut(Out):
     said: list[VoiceOut] = Field(description="What most of them said comes first")
     class_id: str | None = Field(description="Of the thing or the relation, or the question")
     name: str | None = Field(
-        description="The attribute. Of a place whose outlines are alike what else is not: front "
-        "for cuboids that face the other way, hidden for joints, over_time for what changes along "
-        "a track"
+        description="The attribute. Of a place whose outlines are alike what else is not: when "
+        "for tracks that only last for another time, front for cuboids that face the other way, "
+        "hidden for joints, over_time for what changes along a track"
     )
     target: str | None = Field(description="The message or response that the question is about")
     labels: dict[uuid.UUID, list[uuid.UUID]] = Field(

@@ -3,10 +3,10 @@ import type { Schemas } from "@/api/client";
 import { MemoryServer } from "../memory";
 import { startOf } from "../panels/votes";
 import { EditorSession } from "../session";
-import { type Label, newId, type Workspace } from "../types";
+import { type Label, type LabelSchema, newId, type Workspace } from "../types";
 import { askedOf, Review, standingOf } from "./review";
 import type { Dispute } from "./versions";
-import { withoutShared } from "./words";
+import { CALLS, withoutShared, worded } from "./words";
 
 const SCHEMA = {
   classes: [
@@ -65,11 +65,11 @@ afterEach(async () => {
 });
 
 /** A review of what Ann, Bo and Cy labeled, which starts from the labels of Ann. */
-function open(sets: [string, Label[]][], disputes: Dispute[], readOnly = false) {
+function open(sets: [string, Label[]][], disputes: Dispute[], readOnly = false, item = {}) {
   const workspace = {
     task: { id: "t", state: "review", round: 1 },
     project: { id: "p", name: "Cars", instructions: "", workflow: {} },
-    item: { id: "i", key: "a.jpg", modality: "image", content: null },
+    item: { id: "i", key: "a.jpg", modality: "image", content: null, ...item },
     response_order: [],
     former_parts: [],
     label_schema: SCHEMA,
@@ -300,6 +300,24 @@ describe("a review of several people", () => {
     expect(now()).toMatchObject([{ class_id: "car" }]);
     expect(review.state.open).toBe(disputes[0]!.id);
   });
+});
+
+it("says from when to when people followed a thing, as exactly as tells them apart", () => {
+  const followed = (last: number) =>
+    label("car", "bbox", {
+      keyframes: [{ frame: 5, shape: { x: 0, y: 0, w: 10, h: 10 } }],
+      end_frame: last,
+    });
+  const asked = (fps: number | null, ...lasts: [number, number]) => {
+    const [a, b] = lasts.map(followed) as [Label, Label];
+    const time = dispute("place", [[[ANN], null], [[BO], null]], { name: "when", labels: idsOf({ [ANN]: a, [BO]: b }) }); // biome-ignore format: one line
+    const { review } = open([[ANN, [a]], [BO, [b]]], [time], false, { fps, frame_count: 100 }); // biome-ignore format: one line
+    const { title, versions } = worded(review, time, SCHEMA as LabelSchema, false, CALLS);
+    return [title, ...versions.map((version) => version.text)];
+  };
+  expect(asked(10, 39, 74)).toEqual(["Time", "0:00–0:04", "0:00–0:07"]);
+  expect(asked(10, 39, 41)).toEqual(["Time", "0:00.5–0:04.0", "0:00.5–0:04.2"]);
+  expect(asked(null, 39, 74)).toEqual(["Slices", "6–40", "6–75"]);
 });
 
 it("shows of long texts only what is around the words that differ", () => {

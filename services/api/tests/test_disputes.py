@@ -102,6 +102,28 @@ def test_where_all_are_like_one_of_them_there_is_no_other_place_to_choose():
     assert found(CARS, [box(0)], [box(6)], [box(12)]) == []
 
 
+def test_whoever_follows_a_thing_for_a_shorter_time_differs_in_when_and_not_in_where():
+    """Given two people who draw a car alike, and one who stops early, only the time is asked.
+
+    Where the boxes lie apart as well, it is about the place.
+    """
+
+    def followed(last: int, x: int = 0) -> dict[str, Any]:
+        keyframes = [
+            {"frame": 0, "shape": box(x)["data"]},
+            {"frame": 9, "shape": box(x + 90)["data"]},
+        ]
+        return box(0) | {"data": {"keyframes": keyframes, "end_frame": last}}
+
+    who = ("Ann Ben", None), ("Cem", None)
+    assert briefly(found(CARS, [followed(80)], [followed(80)], [followed(30)])) == [
+        ("place", "when", *who)
+    ]
+    assert briefly(found(CARS, [followed(80)], [followed(80)], [followed(30, x=12)])) == [
+        ("place", "car", *who)
+    ]
+
+
 def test_what_only_somebody_was_asked_is_no_difference():
     """Given a question that only those who say yes get, its answer waits for that one."""
     schema = {

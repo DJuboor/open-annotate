@@ -8072,7 +8072,7 @@ export interface components {
             class_id: string | null;
             /**
              * Name
-             * @description The attribute. Of a place whose outlines are alike what else is not: front for cuboids that face the other way, hidden for joints, over_time for what changes along a track
+             * @description The attribute. Of a place whose outlines are alike what else is not: when for tracks that only last for another time, front for cuboids that face the other way, hidden for joints, over_time for what changes along a track
              */
             name: string | null;
             /**

@@ -5,7 +5,8 @@ import { numberedClasses, partOf } from "@/lib/labels";
 import { inWords } from "../chat/others";
 import { useEditor } from "../context";
 import { key } from "../required";
-import type { Label, LabelSchema } from "../types";
+import { isTrack, type Label, type LabelSchema } from "../types";
+import { msOf, partsOf } from "../video/tracks";
 import type { Review } from "./review";
 import type { Dispute } from "./versions";
 
@@ -86,6 +87,9 @@ export function worded(
   const nameOf = (id: unknown) => review.session.nameOf(String(id));
   const [first] = review.sightOf(dispute).labels;
 
+  const { fps, frame_count } = review.session.state.workspace.item;
+  const isWhen = about === "place" && name === "when";
+
   const title = (): string => {
     switch (about) {
       case "there":
@@ -97,6 +101,7 @@ export function worded(
       case "words":
         return "Words";
       case "place":
+        if (isWhen) return fps ? "Time" : "Slices";
         return (name && DETAILS[name]) || (first && PLACES[first.kind]) || "Outline";
       case "relation":
         return relation?.name ?? nameOf(class_id);
@@ -138,6 +143,21 @@ export function worded(
         return { text: null };
     }
   };
+  /** From when to when each of them has it, as exactly as tells them apart. */
+  const spans = (): Version[] => {
+    const ends = said.map((voice) => {
+      const data = review.versions.versionOf(dispute, voice)[0]?.data;
+      const parts = data && isTrack(data) ? partsOf(data, (frame_count ?? 1) - 1) : [];
+      const seen = parts.filter((part) => !part.hidden);
+      return [seen[0]?.from ?? 0, (seen.at(-1)?.to ?? 0) + 1] as const;
+    });
+    for (const digits of fps ? [0, 1, 2] : [0]) {
+      const at = (frame: number) => clock(msOf(frame, fps!), digits);
+      const texts = ends.map(([from, to]) => (fps ? `${at(from)}–${at(to)}` : `${from + 1}–${to}`));
+      if (new Set(texts).size === texts.length) return texts.map((text) => ({ text }));
+    }
+    return ends.map(() => ({ text: null }));
+  };
   const { labels } = review.session.state;
   const quoted = first && calls.quote(first);
   const endOf = (label: Label | undefined): Thing | null => {
@@ -162,7 +182,7 @@ export function worded(
     help: question?.help,
     thing: thing(),
     to: to ?? null,
-    versions: said.map((v) => textOf(v.value)),
+    versions: isWhen ? spans() : said.map((v) => textOf(v.value)),
     own: own && about === "place" ? { text: null } : own,
   };
 }
