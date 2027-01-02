@@ -115,8 +115,8 @@ manages the project [cuts it into pieces](data.md#very-large-pictures).
 - **A rating:** press the number itself. <kbd>0</kbd> is 10 on a scale from 1 to 10. <kbd>-</kbd> is
   the lowest grade of a scale that goes below zero, and 10 on a scale from 0 to 10.
 - **Many answers to choose from:** type a few letters of a name or of its meaning and press
-  <kbd>Enter</kbd>. <kbd>Backspace</kbd> takes the last one away. **What they mean** shows all
-  definitions.
+  <kbd>Enter</kbd>. Where several can be right, <kbd>Backspace</kbd> takes the last one away. The
+  book beside the field shows what each answer means.
 - Some answers stand alone, such as "None of these". Choosing one takes the others away.
 
 ## Links between labels

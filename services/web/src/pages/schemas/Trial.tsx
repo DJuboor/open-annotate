@@ -17,8 +17,8 @@ import { api, type Schemas } from "@/api/client";
 import { isCounted, scoreOf, scoreText } from "@/editor/chat/score";
 import { SessionProvider, useEditor, useMissing, useSession } from "@/editor/context";
 import { EDITORS } from "@/editor/EditorPage";
-import { type EditorActions, EditorActionsProvider } from "@/editor/Frame";
-import { Classes, ItemQuestions, Relations } from "@/editor/panels";
+import { type EditorActions, EditorActionsProvider, EditorFrame } from "@/editor/Frame";
+import { ItemQuestions, Marks } from "@/editor/panels";
 import { answersIn } from "@/editor/required";
 import { EditorSession } from "@/editor/session";
 import type { Label, Workspace } from "@/editor/types";
@@ -26,7 +26,18 @@ import { cn } from "@/lib/cn";
 import { comparisons } from "@/lib/labels";
 import { ShortcutScope, useShortcuts } from "@/lib/shortcuts";
 import { useOrg } from "@/shell/me";
-import { IconButton, MODALITIES, type Modality, Select, Skeleton, TextButton, Waiting } from "@/ui";
+import {
+  ButtonLink,
+  Empty,
+  IconButton,
+  Info,
+  MODALITIES,
+  type Modality,
+  Select,
+  Skeleton,
+  TextButton,
+  Waiting,
+} from "@/ui";
 import type { LabelSchema, Part, Question } from "./edits";
 import { CONVERSATION, JUDGED, STREET } from "./examples";
 
@@ -190,7 +201,10 @@ export function Trial({
         <style>{`[data-trial] ${questionIn(asked)} > fieldset{outline:2px solid var(--accent);outline-offset:-2px}`}</style>
       )}
       <header className="flex h-12 shrink-0 items-center gap-1.5 pr-2 pl-4 text-small max-sm:pl-2.5">
-        <h2 className="mr-auto font-[620] max-sm:sr-only">Preview</h2>
+        <h2 className="mr-auto flex items-center gap-1 font-[620] max-sm:sr-only">
+          Preview
+          <Info>Nothing that you do here is saved.</Info>
+        </h2>
         {onModality && (
           <Select
             aria-label="Kind of data"
@@ -428,13 +442,7 @@ function Attempt({
   return (
     <SessionProvider session={session}>
       <EditorActionsProvider value={actions}>
-        <div
-          className={cn(
-            "min-h-0 flex-1",
-            beside ? "[&_aside]:w-68" : "sm:[&>div>div:has(+aside)]:h-[62%]",
-          )}
-          key={`${shape} ${round}`}
-        >
+        <div className="min-h-0 flex-1" key={`${shape} ${round}`}>
           {item ? (
             <Suspense
               fallback={
@@ -470,16 +478,22 @@ function useCalm<T>(value: T): T {
   return calm;
 }
 
+/** Without an item there is nothing to mark, but questions can be answered. */
 function PanelOnly({ modality }: { modality: Modality }) {
   return (
-    <div className="mx-2 h-[calc(100%-0.5rem)] overflow-y-auto rounded-md bg-surface text-small">
-      <p className="px-4 py-3 text-pretty text-ink-2">
-        There is no {ONE[modality]} to try it on yet. Add one to a dataset to mark things here too.
-      </p>
-      <ItemQuestions />
-      <Classes />
-      <Relations />
-    </div>
+    <EditorFrame
+      panel={
+        <>
+          <Marks />
+          <ItemQuestions />
+        </>
+      }
+    >
+      <Empty
+        title={`No ${ONE[modality]} yet`}
+        action={<ButtonLink to="/datasets">Add data</ButtonLink>}
+      />
+    </EditorFrame>
   );
 }
 const ONE: Record<Modality, string> = {
@@ -523,22 +537,17 @@ function Left({ startOver }: { startOver: () => void }) {
         title={missing.map((m) => m.message).join("\n")}
         onClick={() => session.store.setState({ attempted: true })}
       >
-        {missing.length} left to fill in
+        {missing.length} missing
       </TextButton>,
     );
-  } else if (labels.size) parts.push("Nothing is missing");
+  } else if (labels.size) parts.push("Complete");
   return (
     <footer className="flex h-9 shrink-0 items-center gap-2 pr-1.5 pl-4 text-caption text-ink-3">
       <p className="num flex min-w-0 flex-1 gap-3 truncate" data-trial-status>
-        {parts.length ? (
-          parts.map((part, i) => <span key={i}>{part}</span>)
-        ) : (
-          <span>
-            {questions?.length || classes?.length
-              ? "What you do here is not saved"
-              : "Classes and questions appear here as soon as you add them"}
-          </span>
-        )}
+        {parts.map((part, i) => (
+          <span key={i}>{part}</span>
+        ))}
+        {!questions?.length && !classes?.length && <span>Add a class or a question</span>}
       </p>
       {labels.size > 0 && (
         <IconButton icon={Eraser} size="xs" label="Start over" onClick={startOver} />

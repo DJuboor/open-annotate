@@ -1,8 +1,9 @@
 # Label text
 
-Drag over the words, or move to them with the arrow keys, then press the digit of a class. The label
-stays selected, so another digit changes its class. The next words that you drag over get the same
-class right away.
+Drag over the words, or move to them with the arrow keys, then press the digit of a class or click
+one above the words. The label stays selected, so another digit changes its class. The next words that
+you drag over get the same class right away. Click a label to change, link or delete it in the bar
+below the text.
 
 ![A news article with people, organizations, places and dates marked. Lines link a person to the school she works for.](../images/label-text.webp)
 
@@ -14,7 +15,7 @@ class right away.
   thing, they are joined as well.
 - **Many classes in groups:** press <kbd>Shift</kbd> and a digit for the group, then the digit of
   the class. <kbd>C</kbd> finds a class by its name, right at the words.
-- **Suggestions:** <kbd>Tab</kbd> goes to the next one, and <kbd>Enter</kbd> says that it is right.
+- **Suggestions:** <kbd>Enter</kbd> goes to the first one, then says that it is right and goes on.
   <kbd>Shift</kbd>+<kbd>Enter</kbd> says so of all that are left. A model on your own machine [can make
   them](../models.md#mark-names-in-texts-before-anybody-reads-them).
 - **Who is meant, and who belongs to whom:** see [Links between
@@ -30,7 +31,7 @@ class right away.
 | <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>←</kbd> | Move the end of the selection |
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Move its start |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Move the end by one letter, with <kbd>Alt</kbd> as well the start |
-| <kbd>Enter</kbd> | Label these words with the current class, or say that a suggestion is right |
+| <kbd>Enter</kbd> | Label these words with the current class, or say that a suggestion is right and go to the next one |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd>, <kbd>Shift</kbd>+<kbd>Backspace</kbd> | Keep, remove all suggestions that are left |
 | <kbd>A</kbd> | Label the same words everywhere |
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next, previous label |

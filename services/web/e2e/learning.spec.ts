@@ -80,7 +80,7 @@ test("a project learns from answers, and Enter says that the one it proposes is 
   // Some items stay without its answer, to see how good it is.
   await lena.page.goto(`/projects/${project.id}/label`);
   await ready(lena.page);
-  const proposed = lena.page.getByText("1 suggestion to check");
+  const proposed = lena.page.getByLabel("Suggested", { exact: true });
   for (let n = 0; n < 20 && !(await proposed.isVisible()); n++) {
     const before = lena.page.url();
     await lena.page.keyboard.press("1");

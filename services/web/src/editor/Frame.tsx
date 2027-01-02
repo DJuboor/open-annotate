@@ -167,7 +167,7 @@ export function EditorFrame({ panelWidth = 272, ...slots }: Slots & { panelWidth
     ],
     !trial,
   );
-  if (trial) return <Trial layout={trial} {...slots} />;
+  if (trial) return <Trial layout={trial} panelWidth={panelWidth} {...slots} />;
   const frame = {
     ...slots,
     aside,
@@ -458,7 +458,8 @@ function Trial({
   panel,
   bottom,
   children,
-}: Slots & { layout: "stacked" | "beside" }) {
+  panelWidth,
+}: Slots & { layout: "stacked" | "beside"; panelWidth: number }) {
   const stacked = layout === "stacked";
   return (
     <div
@@ -467,7 +468,7 @@ function Trial({
         stacked && "flex-col",
       )}
     >
-      <div className={cn("flex min-h-0 min-w-0 gap-1", stacked && panel ? "h-[56%]" : "flex-1")}>
+      <div className="flex min-h-0 min-w-0 flex-1 gap-1">
         {tools && (
           <div className="scroll-x flex w-10 shrink-0 flex-col items-center gap-0.5 overflow-y-auto empty:hidden">
             {tools}
@@ -475,7 +476,7 @@ function Trial({
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {bar && (
-            <div className="scroll-x flex h-9 shrink-0 items-center justify-center gap-0.5">
+            <div className="scroll-x flex h-9 shrink-0 items-center justify-center gap-0.5 empty:hidden">
               {bar}
             </div>
           )}
@@ -495,8 +496,10 @@ function Trial({
           data-cards
           className={cn(
             "-m-px flex min-h-0 flex-col gap-2 overflow-y-auto p-px",
-            stacked ? "flex-1" : "w-88 shrink-0",
+            "shrink-0",
+            stacked ? "max-h-[44%]" : "max-w-1/2",
           )}
+          style={stacked ? undefined : { width: panelWidth }}
         >
           {panel}
         </div>
