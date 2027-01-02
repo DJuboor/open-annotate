@@ -2,9 +2,12 @@
 import { type Shortcut, useShortcuts } from "@/lib/shortcuts";
 import { usePartKeys } from "../audio/usePartKeys";
 import { useEditor, useSession } from "../context";
+import { isSuggestion } from "../types";
 import type { Canvas } from "./canvas";
+import { stepClass } from "./cut";
 import { useInAll } from "./InAll";
 import type { Change } from "./layout";
+import { useNextBegins } from "./Next";
 import { usePlot, usePlotState } from "./usePlot";
 
 export function Keys({ canvas }: { canvas: Canvas | null }) {
@@ -15,6 +18,8 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
   usePlotState((s) => s.copy); // whether it has parts is known with the recording
   useEditor((s) => s.activeClass);
   const { parts, inParts } = plot;
+  const ruling = usePlotState((s) => s.ruling);
+  const nextBegins = useNextBegins();
   const caliper = usePlotState((s) => s.caliper);
   const lane = (keys: string, label: string, change: () => Change): Shortcut => ({
     keys,
@@ -82,6 +87,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
         if (canvas?.cancel()) return;
         if (caliper) return plot.set({ caliper: null });
         if (hasFound) plot.dismiss();
+        else if (ruling) plot.set({ ruling: false });
         else if (plot.state.draft !== null) plot.setDraft(null);
         else session.select([]);
       },
@@ -173,6 +179,37 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
       },
     ],
     isMarked,
+  );
+
+  const step = stepClass(plot);
+  useShortcuts(
+    [
+      {
+        keys: "n",
+        label: `The next ${step?.name.toLowerCase()} begins here, and the one before ends`,
+        group: "Marking",
+        run: () => nextBegins?.(),
+      },
+    ],
+    !!nextBegins,
+  );
+  /** The selected step, unless Enter says something else about it. */
+  const nameable = () => {
+    const [one, more] = plot.selected;
+    const isStep = one && !more && one.label.class_id === step?.id;
+    return isStep && !isSuggestion(one.label) ? one : null;
+  };
+  useShortcuts(
+    [
+      {
+        keys: "enter",
+        label: "Name the selected part in words",
+        group: "Marking",
+        when: () => !!nameable(),
+        run: () => plot.set({ naming: { id: nameable()!.id, writing: false } }),
+      },
+    ],
+    !readOnly && !!step && !inParts,
   );
 
   const edge = (keys: string, label: string, which: "start" | "end", by: number): Shortcut[] => [

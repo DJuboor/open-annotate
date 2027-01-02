@@ -3,6 +3,7 @@
  * what is about to be marked. The canvas, the overview and the buttons draw it and call it.
  */
 import { createStore } from "zustand/vanilla";
+import { toast } from "@/ui";
 import { Parts } from "../audio/parts";
 import {
   type Range,
@@ -43,6 +44,7 @@ const CLOSEST = 48; // pixels between two samples
 const FEW = 2.2; // samples in a pixel when a dense recording opens
 const WAVES = 75; // samples in a second, from where the shape of a wave is what matters
 const SEARCHED = 12; // channels at most that are compared at once
+const SEEN = 24; // pixels from which on somebody can see what is in a stretch
 const AIM = 4; // pixels by which people miss what they point at
 const PATTERN = [128, 1024] as const; // samples in what is searched for, when there is a choice
 const MOST = 20_000; // places that are proposed at once
@@ -315,6 +317,19 @@ export class Plot {
   private get readOnly(): boolean {
     return this.session.state.readOnly;
   }
+  /** Something is half done, or waits for a decision. */
+  get isBusy(): boolean {
+    const { draft, found, searching, naming, ruling } = this.state;
+    return ruling || [draft, found, searching, naming].some((one) => one !== null);
+  }
+
+  /** When something is, as lists and the bar say it: with the day where a recording is so long. */
+  timeOf(ms: number): string {
+    const { scale } = this;
+    const step = scale.axis.ms! / 100;
+    const isLong = scale.axis.kind === "date" && this.duration > 86_400_000;
+    return isLong ? scale.onDay(ms, step) : scale.at(ms, step);
+  }
 
   // --- Frames and the view -------------------------------------------------------------------
 
@@ -430,6 +445,17 @@ export class Plot {
     // A moment has no width, so what is around it is shown as close as it was.
     if (end - start < 1e-3) return this.show(start - this.span / 2, this.view.scale);
     this.show(start - (end - start) * 0.15, this.width / ((end - start) * 1.3));
+  }
+
+  /** Puts the cursor where a label begins, and zooms to it when it is too small to see. */
+  lookAt(id: string): void {
+    const segment = this.segments.find((s) => s.id === id);
+    if (!segment) return;
+    const { start, end } = segment;
+    this.now = start;
+    if (end > start && (end - start) * this.view.scale < SEEN) this.showSelection();
+    else this.reveal(segment);
+    this.wake();
   }
 
   /** Moves a part of the recording into sight when it is not. */
@@ -873,6 +899,10 @@ export class Plot {
     if (part) this.add(part);
   }
 
+  /** Whether the cursor is in something that is selected, and can divide it. */
+  get canSplit(): boolean {
+    return this.selected.some((s) => s.start < this.now && this.now < s.end);
+  }
   /** Divides the segment at the cursor. */
   split(): void {
     const { now } = this;
@@ -890,16 +920,21 @@ export class Plot {
     this.session.select([id]);
   }
 
-  /** Joins the selected segments, or the selected one with the next of its class. */
-  join(): void {
+  /** What would become one: the selected segments, or the selected one and the next of its class. */
+  get joined(): Segment[] {
     const { selected, segments } = this;
     const [one, more] = selected;
-    if (!one) return;
+    if (!one) return [];
     const next = segments.find(
       (s) => s.start >= one.end && s.label.class_id === one.label.class_id,
     );
     const all = more ? selected : next && next !== one ? [one, next] : [];
-    if (all.length < 2 || all.some((s) => s.start === s.end)) return;
+    return all.length < 2 || all.some((s) => s.start === s.end) ? [] : all;
+  }
+  join(): void {
+    const all = this.joined;
+    const [one] = all;
+    if (!one) return;
     const text = all.find((s) => s.text)?.text;
     const data = {
       ...one.label.data,
@@ -935,7 +970,8 @@ export class Plot {
   async findRest(): Promise<void> {
     const [segment, more] = this.selected;
     const { copy } = this;
-    if (!segment || more || !copy || this.readOnly) return;
+    if (!copy || this.readOnly) return;
+    if (!segment || more) return void toast("Select one label first. Then its like is looked for");
     const about = channelsOf(segment.label);
     const shown = this.state.lanes.flatMap((l) => l.channels);
     const lit = about && this.litBy(about);

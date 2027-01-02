@@ -177,11 +177,17 @@ export class Scale {
   }
 
   /**
-   * The time that somebody typed, such as 22:47 or 1:02:03.5, or null when it is none.
+   * The time that somebody typed, such as 22:47 or 1:02:03.5, or null when it is none. Where nothing
+   * is a time, the number.
    *
    * @param after Of a time of the day that comes again the next night, the first one from here on.
    */
   read(text: string, after: number, length: number): number | null {
+    if (!this.isTime) {
+      const value = Number(text.replace(",", ".")) - Number(this.axis.start ?? 0);
+      const ms = value * this.axis.ms!;
+      return text.trim() && ms >= 0 && ms <= length ? ms : null;
+    }
     const parts = text.trim().replace(",", ".").split(":");
     if (parts.length < 2 || parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
       return null;

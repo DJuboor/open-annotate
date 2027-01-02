@@ -1,29 +1,29 @@
-/** The cameras above the channels, with the buttons that play them. */
-import { ListPlus, Pause, Play, StepBack, StepForward } from "lucide-react";
+/** The cameras above the channels, and the keys that play them. */
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, IconButton, Menu, TextButton, Tooltip } from "@/ui";
+import { TextButton, Tooltip } from "@/ui";
 import { useEditor } from "../context";
 import { arrange } from "./arrange";
-import { type Camera, Cameras, type Missing, RATES } from "./clock";
-import { nextBegins, stepClass } from "./cut";
-import { usePlot, usePlotState } from "./usePlot";
+import { type Camera, Cameras, type Missing } from "./clock";
+import type { Plot } from "./plot";
+import { PlayButtons, Position } from "./Tools";
+import { usePlot } from "./usePlot";
 
 const LEAST = 96; // pixels of height
 const CHANNELS = 170; // pixels that stay for what is below
-const SHARE = { wide: 0.46, small: 0.42 }; // of the height of the editor at first
+const SHARE = { wide: 0.46, small: 0.34 }; // of the height of the editor at first
 const STEP = 24; // pixels by which an arrow key changes the height
 const place = (projectId: string) => `oa-cameras-${projectId}`;
 
-export function CameraBand({ small }: { small: boolean }) {
-  const plot = usePlot();
+/** The cameras beside the recording. null where there are none. */
+export function useCameras(plot: Plot | null): Cameras | null {
   const beside = useEditor((s) => s.workspace.item.beside);
   const [cameras, setCameras] = useState<Cameras | null>(null);
   useEffect(() => {
     const films = (beside ?? []).filter((b) => b.fps || !b.item_id);
-    if (!films.length) return;
+    if (!plot || !films.length) return;
     const made = new Cameras(plot, films);
     setCameras(made);
     if (import.meta.env.DEV) Object.assign(window, { cameras: made });
@@ -32,13 +32,16 @@ export function CameraBand({ small }: { small: boolean }) {
       made.destroy();
     };
   }, [plot, beside]);
-  if (!cameras) return null;
+  return cameras;
+}
+
+export function CameraBand({ cameras, small }: { cameras: Cameras; small: boolean }) {
   return (
     <>
       <Sized shapes={small ? [] : shapesOf(cameras)}>
         {small ? <Swiped cameras={cameras} /> : <Together cameras={cameras} />}
       </Sized>
-      <Controls cameras={cameras} small={small} />
+      {small && <ThumbPlayer cameras={cameras} />}
       <PlayKeys cameras={cameras} />
     </>
   );
@@ -271,94 +274,14 @@ function whyEmpty(camera: Camera, missing: Missing, at: (ms: number) => string):
 
 // --- Playing ----------------------------------------------------------------------------------------
 
-/** The next step begins at the cursor, and its name can be taken with one key. */
-export function useNextBegins(): (() => void) | null {
-  const plot = usePlot();
-  const readOnly = useEditor((s) => s.readOnly);
-  usePlotState((s) => s.copy); // whether it has parts is known with the recording
-  if (readOnly || !stepClass(plot) || plot.parts) return null;
-  return () => {
-    const id = nextBegins(plot);
-    if (id) plot.set({ naming: { id, writing: false } });
-  };
-}
-
-export function NextButton({ small = false }: { small?: boolean }) {
-  const next = useNextBegins();
-  const name = stepClass(usePlot())?.name.toLowerCase();
-  useShortcuts(
-    [
-      {
-        keys: "n",
-        label: `The next ${name} begins here, and the one before ends`,
-        group: "Marking",
-        run: () => next?.(),
-      },
-    ],
-    !!next,
-  );
-  if (!next) return null;
+/** On a phone, right below the picture. On every other screen these are in the row below the work. */
+function ThumbPlayer({ cameras }: { cameras: Cameras }) {
   return (
-    <Tooltip content={`The next ${name} begins at the cursor, and the one before ends`} keys="n">
-      <Button size={small ? "md" : "sm"} icon={ListPlus} onClick={next}>
-        Next begins here
-      </Button>
-    </Tooltip>
-  );
-}
-
-const said = (rate: number) => ({ 0.25: "¼", 0.5: "½" })[rate] ?? String(rate);
-
-function Controls({ cameras, small }: { cameras: Cameras; small: boolean }) {
-  const playing = useStore(cameras.store, (s) => s.playing);
-  const rate = useStore(cameras.store, (s) => s.rate);
-  const size = small ? "md" : "xs";
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center gap-0.5 border-line border-b px-1.5",
-        small ? "h-13" : "h-9",
-      )}
-    >
-      <IconButton
-        icon={StepBack}
-        label="One frame back"
-        keys=","
-        size={size}
-        onClick={() => cameras.step(-1)}
-      />
-      <IconButton
-        icon={playing ? Pause : Play}
-        label={playing ? "Stop" : "Play"}
-        keys="space"
-        size={size}
-        onClick={() => cameras.toggle()}
-      />
-      <IconButton
-        icon={StepForward}
-        label="One frame on"
-        keys="."
-        size={size}
-        onClick={() => cameras.step(1)}
-      />
-      <Menu
-        align="start"
-        trigger={
-          <Button size={size} variant="ghost" aria-label={`Speed: ${rate}`} className="num px-2">
-            {said(rate)}×
-          </Button>
-        }
-        items={RATES.map((r) => ({
-          label: `${said(r)}×`,
-          checked: r === rate,
-          onSelect: () => cameras.setRate(r),
-        }))}
-      />
-      {small && (
-        <span className="ml-auto">
-          <NextButton small />
-        </span>
-      )}
+    <div className="flex h-12 shrink-0 items-center gap-0.5 border-line border-b px-1.5">
+      <PlayButtons cameras={cameras} size="md" />
+      <span className="ml-auto">
+        <Position />
+      </span>
     </div>
   );
 }

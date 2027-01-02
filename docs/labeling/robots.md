@@ -15,7 +15,7 @@ in as they are, and go back with your labels.
    press the digit beside one. For another name press <kbd>Enter</kbd>, write it, and press
    <kbd>Enter</kbd> again.
 4. Press <kbd>Q</kbd> to answer whether the robot did its task, and whether a robot should learn from
-   it. Then submit.
+   it. Say no where it hesitates, takes detours, or a camera does not show what happens. Then submit.
 
 - **Correct an edge:** drag it. Where two subtasks touch, both move. Hold <kbd>Alt</kbd> to move only
   one.

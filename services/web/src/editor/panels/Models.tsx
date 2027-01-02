@@ -147,7 +147,7 @@ export function Models({
       open={isOpen}
       onOpenChange={setOpen}
       side={look === "tool" ? "right" : "bottom"}
-      align="end"
+      align={look === "tool" ? "start" : "end"}
       className="w-72 space-y-4"
       trigger={
         look === "tool" ? (

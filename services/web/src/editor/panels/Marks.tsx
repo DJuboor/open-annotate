@@ -46,6 +46,8 @@ const unfolded = new Map<string, boolean>();
 interface OfLabels {
   /** What tells one label from another: its words, or its time. Without it, its number does. */
   describe?: (label: Label) => ReactNode;
+  /** What stands for one without words, where its time says more than its number. */
+  instead?: (label: Label) => ReactNode;
   /** What stands at its right, such as the page it is on. */
   note?: (label: Label) => ReactNode;
   /** One label was chosen here, and it may be out of sight. */
@@ -575,6 +577,7 @@ function Labels({
   labels,
   scroller,
   describe,
+  instead,
   note,
   onPick,
   onOpen,
@@ -674,7 +677,7 @@ function Labels({
                 className={cn("size-1.5 shrink-0 rounded-full", open && "border-[1.5px]")}
                 style={open ? { borderColor: owner.color } : { background: owner.color }}
               />
-              <Says label={label} owner={owner} number={number} describe={describe} />
+              <Says label={label} owner={owner} number={number} {...{ describe, instead }} />
               {wrong.has(label.id) && (
                 <TriangleAlert
                   className="size-3.5 shrink-0 text-bad"
@@ -741,11 +744,13 @@ function Says({
   owner,
   number,
   describe,
+  instead,
 }: {
   label: Label;
   owner: ObjectClass;
   number?: number;
   describe: OfLabels["describe"];
+  instead: OfLabels["instead"];
 }) {
   const on = (owner.attributes ?? []).filter(
     (a) => a.type === "boolean" && label.attributes[a.id] === true,
@@ -753,7 +758,7 @@ function Says({
   // A crowd is the first thing to know about a label.
   on.sort((a, b) => Number(CROWD.includes(b.id)) - Number(CROWD.includes(a.id)));
   const names = on.map((a) => a.name).join(", ");
-  const says = describe?.(label) || (
+  const says = describe?.(label) || instead?.(label) || (
     <>
       {owner.name} <span className="num">{number}</span>
     </>

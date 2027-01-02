@@ -23,6 +23,7 @@ import {
 import { useClasses, useSession } from "../context";
 import { useEditorActions } from "../Frame";
 import { AsideHeader } from "../panels/History";
+import { CARD } from "../panels/Section";
 import type { Channel } from "./copy";
 import {
   average,
@@ -114,7 +115,7 @@ export function LanesPanel() {
     setOpen(lanes.length);
   };
   return (
-    <section className="flex min-h-0 flex-1 flex-col" aria-label="Channels for everybody">
+    <section className={cn(CARD, "flex-1")} aria-label="Channels for everybody">
       <AsideHeader title="Channels for everybody" onClose={close} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         {lanes.length === 0 ? (

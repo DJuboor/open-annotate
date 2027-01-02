@@ -2,12 +2,12 @@
 import { Pencil } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/api/client";
-import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, Input, Kbd } from "@/ui";
+import { Button, Input, Kbd, Tooltip } from "@/ui";
 import { type Segment, segmentsOf } from "../audio/segments";
 import { useEditor, useSession } from "../context";
-import { isSuggestion, type Label } from "../types";
+import type { Label } from "../types";
+import { Bar } from "../WorkBar";
 import { stepClass } from "./cut";
 import { usePlot, usePlotState } from "./usePlot";
 
@@ -46,7 +46,7 @@ function useNamed(): Segment | undefined {
   return naming ? segmentsOf(labels).find((s) => s.id === naming.id) : undefined;
 }
 
-/** In place of the buttons for marking, while a stretch gets its name. The recording plays on. */
+/** While a stretch gets its name, in place of everything else below the work. It plays on. */
 export function NameBar({ small = false }: { small?: boolean }) {
   const plot = usePlot();
   const session = useSession();
@@ -90,106 +90,102 @@ export function NameBar({ small = false }: { small?: boolean }) {
     true,
   );
   if (!segment) return null;
-  return (
-    <div
-      data-naming
-      className={cn(
-        "flex shrink-0 items-center gap-1.5 border-t bg-accent-soft px-3",
-        small ? "h-15" : "h-13",
-      )}
-    >
-      {isWriting ? (
-        <Input
-          autoFocus
-          aria-label="Name of this part"
-          placeholder="What happens here, in a few words"
-          maxLength={MOST}
-          value={text}
-          className="w-72 shrink-0 max-md:w-44"
-          onChange={(event) => {
-            setText(event.target.value);
-            setAt(-1);
-          }}
-          onKeyDown={(event) => {
-            const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-            if (step) setAt(Math.max(-1, Math.min(offered.length - 1, at + step)));
-            else if (event.key === "Enter") take(offered[at] ?? text.trim());
-            else if (event.key === "Escape") done();
-            else return;
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-        />
-      ) : (
-        <Button size={small ? "md" : "sm"} icon={Pencil} onClick={write} className="shrink-0">
-          {segment.text ? "Rename" : "Write a name"}
-          {!small && <Kbd keys="enter" />}
-        </Button>
-      )}
-      <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1 pr-6 [mask-image:linear-gradient(to_left,transparent,black_1.5rem)] [scrollbar-width:none]">
-        {offered.map((name, i) => (
-          <li key={name} className="shrink-0">
-            <Button
-              size={small ? "md" : "sm"}
-              variant={i === at ? "secondary" : "ghost"}
-              onClick={() => take(name)}
-              className="max-w-60"
-            >
-              {!small && !isWriting && i < KEYS && <Kbd keys={String(i + 1)} />}
-              <bdi className="truncate">{name}</bdi>
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Button size={small ? "md" : "sm"} variant="ghost" onClick={done} className="shrink-0">
-        Later
+  const field = isWriting ? (
+    <Input
+      autoFocus
+      size={small ? "md" : "xs"}
+      aria-label="Name of this part"
+      placeholder="What happens here, in a few words"
+      maxLength={MOST}
+      value={text}
+      className="w-72 shrink-0 max-md:w-44"
+      onChange={(event) => {
+        setText(event.target.value);
+        setAt(-1);
+      }}
+      onKeyDown={(event) => {
+        const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+        if (step) setAt(Math.max(-1, Math.min(offered.length - 1, at + step)));
+        else if (event.key === "Enter") take(offered[at] ?? text.trim());
+        else if (event.key === "Escape") done();
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    />
+  ) : (
+    <Button size={small ? "md" : "sm"} icon={Pencil} onClick={write} className="shrink-0">
+      {segment.text ? "Rename" : "Write a name"}
+      {!small && <Kbd keys="enter" />}
+    </Button>
+  );
+  const taken = offered.map((name, i) => (
+    <li key={name} className="shrink-0">
+      <Button
+        size={small ? "md" : "sm"}
+        variant={i === at ? "secondary" : "ghost"}
+        onClick={() => take(name)}
+        className="max-w-60"
+      >
+        {!small && !isWriting && i < KEYS && <Kbd keys={String(i + 1)} />}
+        <bdi className="truncate">{name}</bdi>
       </Button>
-    </div>
+    </li>
+  ));
+  const later = (
+    <Button size={small ? "md" : "sm"} variant="ghost" onClick={done} className="shrink-0">
+      Later
+      {!small && <Kbd keys="escape" />}
+    </Button>
+  );
+  if (small)
+    return (
+      <div data-naming className="flex h-15 shrink-0 items-center gap-1.5 border-t px-3">
+        {field}
+        <ul className="flex min-w-0 flex-1 gap-1 overflow-x-auto py-1 pr-6 [mask-image:linear-gradient(to_left,transparent,black_1.5rem)] [scrollbar-width:none]">
+          {taken}
+        </ul>
+        {later}
+      </div>
+    );
+  return (
+    <Bar
+      label="Name of this part"
+      className="max-w-160"
+      above={
+        taken.length > 0 && (
+          <ul data-naming className="flex flex-wrap gap-1">
+            {taken}
+          </ul>
+        )
+      }
+    >
+      {field}
+      <span className="min-w-6 flex-1" />
+      {later}
+    </Bar>
   );
 }
 
-/** Opens the names for the stretch that is selected. */
-export function NameKey() {
-  const plot = usePlot();
-  const session = useSession();
-  const readOnly = useEditor((s) => s.readOnly);
-  const nameable = () => {
-    const [one, more] = plot.selected;
-    const isStep = one && !more && one.label.class_id === stepClass(plot)?.id;
-    return isStep && !isSuggestion(one.label) ? one : null;
-  };
-  useShortcuts(
-    [
-      {
-        keys: "enter",
-        label: "Name the selected part in words",
-        group: "Marking",
-        when: () => !!nameable(),
-        run: () => plot.set({ naming: { id: nameable()!.id, writing: false } }),
-      },
-    ],
-    !readOnly && !session.state.readOnly && !!stepClass(plot) && !plot.inParts,
-  );
-  return null;
-}
-
-/** The name of a label in the panel, where a click changes it. */
+/** What a label is called, where a click changes it. */
 export function NameLine({ label }: { label: Label }) {
   const plot = usePlot();
   const readOnly = useEditor((s) => s.readOnly);
   if (label.kind !== "segment" || label.data.end_ms === label.data.start_ms) return null;
   const { text } = label.data;
   if (!text && label.class_id !== stepClass(plot)?.id) return null;
-  if (readOnly) return <p className="break-words">{text}</p>;
+  if (readOnly) return text ? <bdi className="mr-2 text-ink">{text}</bdi> : null;
   return (
-    <Button
-      size="sm"
-      variant={text ? "ghost" : "secondary"}
-      icon={Pencil}
-      className="h-auto min-h-7 max-w-full whitespace-normal py-1 text-left pointer-coarse:min-h-11"
-      onClick={() => plot.set({ naming: { id: label.id, writing: true } })}
-    >
-      {text || "Name it in words"}
-    </Button>
+    <Tooltip content={text ? "Call it something else" : "Say in words what happens here"}>
+      <Button
+        size="sm"
+        variant={text ? "ghost" : "secondary"}
+        icon={text ? undefined : Pencil}
+        className="max-w-36 px-2 min-[1400px]:max-w-56"
+        onClick={() => plot.set({ naming: { id: label.id, writing: true } })}
+      >
+        {text ? <bdi className="truncate">{text}</bdi> : "Name it"}
+      </Button>
+    </Tooltip>
   );
 }

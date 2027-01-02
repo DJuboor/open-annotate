@@ -31,7 +31,7 @@ label_schema:
       title: Did the robot do its task?
       type: boolean
       required: true
-      help: Only what is done at the end counts. Help by a person is no success.
+      help: Yes, if it ended well without help.
     - id: problem
       title: What went wrong?
       type: multiselect
@@ -47,9 +47,7 @@ label_schema:
       title: Should a robot learn from it?
       type: boolean
       required: true
-      help: >-
-        No, if the movement is hesitant, takes detours, or a camera does not show what happens.
-        When you export to LeRobot, these episodes can be left out.
+      help: No, if it hesitates or takes detours.
 shown_fields: [task]
 instructions: |
   1. Press **Space** and watch. When the next subtask begins, press **N**.

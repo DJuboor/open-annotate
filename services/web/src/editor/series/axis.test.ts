@@ -44,6 +44,8 @@ it("keeps the numbers and the unit of an axis that is no time", () => {
   expect(scale.ticks(0, 100_000, 40_000).map((t) => t.text)).toEqual(["400", "450", "500"]);
   expect(scale.full(112_500, 100)).toBe("512.5 nm");
   expect(scale.length(2500)).toBe("2.5 nm");
+  expect(scale.read("512.5", 0, 200_000)).toBe(112_500);
+  expect(scale.read("300", 0, 200_000)).toBeNull();
 });
 
 it("shows the time of the day when the file says when it began, and goes to a time", () => {
