@@ -1,4 +1,5 @@
 /** What a project is called and how people should label, then archiving and deleting it. */
+import { Archive, History, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { ApiError, api, type Schemas } from "@/api/client";
@@ -13,10 +14,9 @@ import {
   confirm,
   Field,
   Input,
-  Panel,
   SaveBar,
-  Setting,
   Textarea,
+  Tooltip,
   toast,
   toastError,
 } from "@/ui";
@@ -117,24 +117,21 @@ function Ending() {
   const remove = useDeleteProjects();
   const canAudit = useCan("audit.read");
   return (
-    <Panel className="mt-14">
+    <div className="mt-14 flex flex-wrap gap-2">
       {canAudit && (
-        <Setting
-          title="What changed here"
-          about="Who changed the settings, the people and the work, and when."
-        >
-          <ButtonLink to={`/settings/audit?project=${project.id}`}>Open the audit log</ButtonLink>
-        </Setting>
+        <ButtonLink icon={History} to={`/settings/audit?project=${project.id}`}>
+          Audit log
+        </ButtonLink>
       )}
-      <Setting
-        title={archived ? "This project is archived" : "Archive this project"}
-        about={
+      <Tooltip
+        content={
           archived
-            ? "It gives out no tasks. Its labels can still be looked at and exported."
+            ? "It gives out tasks again."
             : "It gives out no more tasks and leaves the list. You can bring it back at any time."
         }
       >
         <Button
+          icon={Archive}
           loading={save.isPending}
           onClick={() =>
             save.mutate(
@@ -148,60 +145,51 @@ function Ending() {
         >
           {archived ? "Bring back" : "Archive"}
         </Button>
-      </Setting>
-      <Setting
-        title="Delete this project"
-        about={
-          project.is_sample
-            ? "With its data and its label schema."
-            : "With its tasks, labels and exports, for good. The data stays, unless you choose otherwise."
-        }
+      </Tooltip>
+      <Button
+        icon={Trash2}
+        loading={remove.isPending}
+        onClick={async () => {
+          const { name } = project;
+          const leave = () => {
+            go("/projects");
+            toast(`Deleted ${name}`);
+          };
+          if (project.is_sample) {
+            if (await confirm(aboutSamples([project])))
+              remove.mutate({ projects: [project] }, { onSuccess: leave });
+            return;
+          }
+          let along = false;
+          const known = gold?.gold ? ` and ${plural(gold.gold, "task")} with a known answer` : "";
+          const yes = await confirm({
+            title: `Delete ${project.name}?`,
+            body: (
+              <>
+                {plural(total, "task")}
+                {known} are deleted with all labels, comments, history and exports. {count(done)} of
+                them are done. This cannot be undone. Export and download the labels first if you
+                may need them.
+                {datasets.length > 0 && (
+                  <DataToo
+                    datasets={datasets}
+                    onChange={(on) => {
+                      along = on;
+                    }}
+                  />
+                )}
+              </>
+            ),
+            action: "Delete project",
+            danger: true,
+            typed: project.name,
+          });
+          if (yes) remove.mutate({ projects: [project], along }, { onSuccess: leave });
+        }}
       >
-        <Button
-          variant="danger"
-          loading={remove.isPending}
-          onClick={async () => {
-            const { name } = project;
-            const leave = () => {
-              go("/projects");
-              toast(`Deleted ${name}`);
-            };
-            if (project.is_sample) {
-              if (await confirm(aboutSamples([project])))
-                remove.mutate({ projects: [project] }, { onSuccess: leave });
-              return;
-            }
-            let along = false;
-            const known = gold?.gold ? ` and ${plural(gold.gold, "task")} with a known answer` : "";
-            const yes = await confirm({
-              title: `Delete ${project.name}?`,
-              body: (
-                <>
-                  {plural(total, "task")}
-                  {known} are deleted with all labels, comments, history and exports. {count(done)}{" "}
-                  of them are done. This cannot be undone. Export and download the labels first if
-                  you may need them.
-                  {datasets.length > 0 && (
-                    <DataToo
-                      datasets={datasets}
-                      onChange={(on) => {
-                        along = on;
-                      }}
-                    />
-                  )}
-                </>
-              ),
-              action: "Delete project",
-              danger: true,
-              typed: project.name,
-            });
-            if (yes) remove.mutate({ projects: [project], along }, { onSuccess: leave });
-          }}
-        >
-          Delete
-        </Button>
-      </Setting>
-    </Panel>
+        Delete…
+      </Button>
+    </div>
   );
 }
 

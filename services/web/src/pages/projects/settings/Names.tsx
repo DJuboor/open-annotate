@@ -20,8 +20,8 @@ export function Names() {
   if (!data.length) return null;
   return (
     <Section
-      title="Names from imported labels"
-      about="They labeled in another tool, and nobody said yet which members they are. Who joins with the address that is a name here is found by itself."
+      title="Imported names"
+      about="People who labeled in another tool and are not linked to a member yet."
     >
       <ul className="divide-y divide-line">
         {few.map((name) => (
@@ -33,8 +33,8 @@ export function Names() {
               </span>
               <span className="num block text-ink-3 text-small">{plural(name.tasks, "task")}</span>
             </span>
-            <Button aria-label={`${name.name} is a member…`} onClick={() => setAsked(name)}>
-              This is a member…
+            <Button aria-label={`Link ${name.name} to a member…`} onClick={() => setAsked(name)}>
+              Link…
             </Button>
           </li>
         ))}
@@ -66,7 +66,7 @@ function Ask({ name, projectId, onClose }: { name: Name; projectId: string; onCl
       size="md"
       onOpenChange={(open) => !open && onClose()}
       title={`Who is ${name.name}?`}
-      description="Everything under this name becomes theirs, in all projects and in later files, and they are added to this project. This cannot be undone."
+      description="Everything under this name becomes theirs, in all projects and later files. This cannot be undone."
       onSubmit={() =>
         chosen &&
         put.mutate({

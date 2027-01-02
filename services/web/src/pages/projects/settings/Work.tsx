@@ -1,14 +1,11 @@
-/**
- * How items become finished labels. Everything here applies at once, so each setting says what it
- * does to tasks that are open already.
- */
+/** How items become finished labels. Everything here applies at once. */
 import { Link } from "react-router";
 import { api } from "@/api/client";
 import { plural } from "@/lib/format";
 import { useProject } from "@/shell/project";
 import { MultiCombobox, Panel, Section, Select, Setting, Switch, toast, toastError } from "@/ui";
 import { Amount, tasksAt } from "../parts";
-import { type Workflow, wayInWords, workflowOf } from "../workflow";
+import { type Workflow, workflowOf } from "../workflow";
 import { useSaveProject } from "./save";
 import { TheWay } from "./Way";
 
@@ -31,7 +28,6 @@ export default function Work() {
   const { data: fields } = api.useQuery("get", "/projects/{project_id}/fields", {
     params: { path: { project_id: project.id } },
   });
-  const { todo } = project.progress;
 
   const apply = (workflow: Workflow, said: string, undo?: () => void) =>
     save.mutate(
@@ -49,27 +45,15 @@ export default function Work() {
   const flow = workflowOf({ workflow: shown });
   return (
     <>
-      <p className="mb-6 max-w-[66ch] text-pretty text-reading">
-        {wayInWords(flow, project.modality)}
-      </p>
       <TheWay flow={flow} onChange={change} />
-      {project.progress.total > 0 && (
-        <p className="mt-5 max-w-[76ch] text-pretty text-ink-3 text-small">
-          {todo > 0 &&
-            !flow.talk &&
-            `Another number of people also changes the ${plural(todo, "open task")}, and labels that people made or have open there are kept. `}
-          What goes to a reviewer, and who is asked before, changes for work submitted from now on.
-          Tasks that wait for a reviewer still do, and finished tasks stay finished.
-        </p>
-      )}
-      <Section title="While people work">
+      <Section title="Tasks">
         <Panel>
           <Setting
-            title="Time until others get a task"
-            about="A task that somebody opened and left goes back to everybody after this. What they labeled is kept for them."
+            title="Time limit"
+            about="After this, others get a task that somebody opened and left. What was labeled is kept."
           >
             <Select
-              aria-label="Time until others get a task"
+              aria-label="Time limit"
               className="w-36"
               value={String(now.lease_minutes)}
               onChange={(v) => change({ lease_minutes: Number(v) })}
@@ -78,10 +62,7 @@ export default function Work() {
                 .map((n) => ({ value: String(n), label: time(n) }))}
             />
           </Setting>
-          <Setting
-            title="Skipping"
-            about="People can skip a task and say why. Without it, they can only label a task or leave it."
-          >
+          <Setting title="Skipping" about="People can skip a task and say why.">
             <Switch
               aria-label="Skipping"
               checked={now.allow_skip}
@@ -89,11 +70,11 @@ export default function Work() {
             />
           </Setting>
           <Setting
-            title="Shown beside the item"
-            about="Metadata that people see while they label. They see nothing else of it, because it could tell them the answer."
+            title="Visible metadata"
+            about="People see these fields while they label. The others stay hidden, because they could tell the answer."
           >
             <MultiCombobox
-              aria-label="Shown beside the item"
+              aria-label="Visible metadata"
               className="w-52"
               placeholder="Nothing"
               empty={fields ? "The items have no metadata" : "Loading"}
@@ -105,12 +86,9 @@ export default function Work() {
               }))}
             />
           </Setting>
-          <Setting
-            title="Hide names from reviewers"
-            about="They do not see who made the labels. It applies at once."
-          >
+          <Setting title="Blind review" about="Reviewers do not see who made the labels.">
             <Switch
-              aria-label="Hide names from reviewers"
+              aria-label="Blind review"
               checked={now.blind_review}
               onChange={(blind_review) => change({ blind_review })}
             />
@@ -118,18 +96,18 @@ export default function Work() {
         </Panel>
       </Section>
       {!flow.talk && (
-        <Section title="To see how good the labels are">
+        <Section title="Quality">
           <Panel>
             <Setting
-              title="Measure people with known answers"
-              about="This share of what each person gets has a known answer. They cannot tell which."
+              title="Gold tasks"
+              about="Share of each person’s tasks with a known answer. They cannot tell which."
               note={
                 known?.gold === 0 ? (
                   <Link
                     className="underline underline-offset-3"
                     to={tasksAt(project.id, { state: "done" })}
                   >
-                    None yet. Choose some
+                    Choose some
                   </Link>
                 ) : (
                   known && (
@@ -137,7 +115,7 @@ export default function Work() {
                       className="underline underline-offset-3"
                       to={tasksAt(project.id, { gold: "1" })}
                     >
-                      {plural(known.gold, "gold task")}
+                      {plural(known.gold, "task")}
                     </Link>
                   )
                 )
@@ -153,8 +131,8 @@ export default function Work() {
               />
             </Setting>
             <Setting
-              title="Label without suggestions"
-              about="On this share, nobody sees what a model suggested. That shows how good the model is, and whether people only agree with it."
+              title="Without suggestions"
+              about="On this share nobody sees what a model suggested, which shows how good the model is."
             >
               <Amount
                 aria-label="Share labeled without suggestions, in percent"

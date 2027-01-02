@@ -8,7 +8,7 @@ import { count, plural } from "@/lib/format";
 import { isRunning, useJob } from "@/shell/Jobs";
 import { useCan } from "@/shell/me";
 import { type Project, useProject } from "@/shell/project";
-import { confirm, IconButton, Select, Switch, TextButton, toast, toastError } from "@/ui";
+import { confirm, IconButton, Info, Select, Switch, TextButton, toast, toastError } from "@/ui";
 import { Amount, Faces } from "../parts";
 import { inProject, usePeople, type Worker } from "../people";
 import { useCutChoices } from "../tasks/Cut";
@@ -69,11 +69,14 @@ function Way({
 
 function Stop({
   title,
+  about,
   people,
   children,
   className,
 }: {
   title: string;
+  /** Explains the title to whoever points at the sign after it. */
+  about?: string;
   people?: Worker[];
   children?: ReactNode;
   className?: string;
@@ -85,7 +88,10 @@ function Stop({
         className,
       )}
     >
-      <h3 className="font-[620] text-reading">{title}</h3>
+      <div className="flex items-center gap-1.5">
+        <h3 className="font-[620] text-reading">{title}</h3>
+        <Info>{about}</Info>
+      </div>
       {children}
       {people && people.length > 0 && (
         <Faces
@@ -98,9 +104,8 @@ function Stop({
   );
 }
 
-const Say = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <p className={cn("text-ink-3 text-small", className)}>{children}</p>
-);
+/** What a change of the rules is for, which is not the work that was submitted before. */
+const FROM_NOW = "Saved for work submitted from now on";
 
 /** Asks before fewer people per item finish tasks that wait for more, which Undo does not open. */
 async function mayFinish({ id, modality }: Project, people: number): Promise<boolean> {
@@ -228,9 +233,12 @@ export function TheWay({
   const toReview = parted + (1 - parted) * (random / 100);
   const people = async (n: number) => {
     if (n < wanted && !(await mayFinish(project, n))) return;
+    const { todo } = project.progress;
     onChange(
       { labels_per_item: n },
-      `${n === 1 ? "One person labels" : `${count(n)} people label`} each item from now on`,
+      `${n === 1 ? "One person labels" : `${count(n)} people label`} each item from now on${
+        todo ? `, also in the ${plural(todo, "open task")}` : ""
+      }. Labels are kept`,
     );
   };
   const needsReviewer = random > 0 || compares;
@@ -241,7 +249,18 @@ export function TheWay({
   return (
     <div className="@container">
       <div className="grid @4xl:grid-cols-[12rem_minmax(0,1fr)_11.5rem_2.5rem_9rem] @4xl:grid-rows-[repeat(3,auto)]">
-        <Stop title={flow.talk ? "Talk" : "Labeled"} people={labelers} className="@4xl:row-span-3">
+        <Stop
+          title={flow.talk ? "Talk" : "Labeled"}
+          about={
+            flow.talk
+              ? "One person holds each conversation."
+              : several
+                ? "They do not see each other’s work."
+                : undefined
+          }
+          people={labelers}
+          className="@4xl:row-span-3"
+        >
           <div className={cn("mt-2 flex items-center gap-1", flow.talk && "hidden")}>
             <IconButton
               icon={Minus}
@@ -264,39 +283,33 @@ export function TheWay({
               onClick={() => void people(wanted + 1)}
             />
           </div>
-          <Say className="mt-1.5">
-            {flow.talk
-              ? "One person holds each conversation"
-              : several
-                ? "people per item, who do not see each other’s work"
-                : "person per item"}
-          </Say>
+          <p className={cn("mt-1.5 text-ink-3 text-small", flow.talk && "hidden")}>
+            {several ? "people per item" : "person per item"}
+          </p>
           {several && (finished.data?.total ?? 0) > 0 && (
             <TextButton
               className="mt-1 text-left pointer-coarse:py-2.5"
               disabled={askNow.isPending || isRunning(asking)}
               onClick={() => void askAboutFinished()}
             >
-              Ask about the {count(finished.data!.total)} finished by fewer too
+              Ask about {count(finished.data!.total)} finished
             </TextButton>
           )}
           {cannotShare && (
-            <p className="mt-2 text-pretty text-ink-2 text-small">
-              {large.length === 1
-                ? "The very large picture here is one task. To share it, "
-                : `The ${count(large.length)} very large pictures here are a task each. To share them, `}
+            <p className="mt-2 text-small">
               <Link
                 to={`/projects/${project.id}/tasks?cut=${large.join()}`}
-                className="underline underline-offset-3"
+                className="mr-1 underline underline-offset-3"
               >
-                cut {large.length === 1 ? "it" : "them"} into pieces
+                Cut {plural(large.length, "large picture")}
               </Link>
+              <Info>Each is one task, so people can share its work only in pieces.</Info>
             </p>
           )}
           {!isPending && labelers.length < most && (
             <p className="mt-2 text-small text-warn">
-              Only {plural(labelers.length, "person", "people")} here can label
-              {labelers.length >= wanted && `, and ${count(most)} are needed when they disagree`}.{" "}
+              {labelers.length ? `Only ${count(labelers.length)}` : "Nobody"} can label
+              {labelers.length >= wanted && `, ${count(most)} are needed when they disagree`}.{" "}
               <Link to="../people" className="underline underline-offset-3">
                 Add people
               </Link>
@@ -311,12 +324,14 @@ export function TheWay({
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-body">
             <Switch
-              aria-label="Review when people disagree"
+              aria-label="Review disagreements"
               checked={least !== null}
-              onChange={(on) => onChange({ min_agreement: on ? NEW_WORKFLOW.min_agreement : null })}
+              onChange={(on) =>
+                onChange({ min_agreement: on ? NEW_WORKFLOW.min_agreement : null }, FROM_NOW)
+              }
             />
             <span className={several ? undefined : "text-ink-3"}>
-              {least === null ? "Review when people disagree" : "People agree less than"}
+              {least === null ? "Review disagreements" : "Agreement below"}
             </span>
             {least !== null && (
               <Amount
@@ -325,60 +340,62 @@ export function TheWay({
                 max={100}
                 value={Math.round(least * 100)}
                 unit="%"
-                onChange={(n) => onChange({ min_agreement: n / 100 })}
+                onChange={(n) => onChange({ min_agreement: n / 100 }, FROM_NOW)}
               />
             )}
+            <Info>
+              {several
+                ? "On the whole, about one question, or about what they marked."
+                : "Counts when two or more people label each item."}
+            </Info>
           </div>
           {compares && (
             <Select
               aria-label="Who is asked when people disagree"
               size="sm"
-              className="mt-2 w-60"
+              className="mt-2 w-52"
               value={String(flow.ask_more)}
               onChange={(n) =>
                 onChange(
                   { ask_more: Number(n) },
                   Number(n)
-                    ? `${plural(Number(n), "more person is", "more people are")} asked when people disagree`
-                    : "A reviewer decides when people disagree",
+                    ? `${plural(Number(n), "more person is", "more people are")} asked from now on`
+                    : "A reviewer decides from now on",
                 )
               }
               options={[...new Set([...MORE, flow.ask_more])]
                 .sort((a, b) => a - b)
                 .map((n) => ({
                   value: String(n),
-                  label: n
-                    ? `Ask ${plural(n, "more person", "more people")} first`
-                    : "A reviewer decides at once",
+                  label: n ? `Ask ${count(n)} more first` : "Reviewer decides",
                 }))}
             />
           )}
-          <Say className="mt-1.5 max-w-64 text-pretty">
-            {!several
-              ? "Counts when two or more people label each item"
-              : compares &&
-                `On the whole, about one question, or about what they marked. ${
-                  total > 0
-                    ? `So far on ${count(below.data?.total ?? 0)} of ${plural(total, "task")}`
-                    : "Nothing to compare yet"
-                }`}
-          </Say>
+          {compares && total > 0 && (
+            <p className="num mt-1.5 text-ink-3 text-small">
+              {count(below.data?.total ?? 0)} of {plural(total, "task")} so far
+            </p>
+          )}
           {compares && flow.ask_more > 0 && (waiting.data?.total ?? 0) > 0 && (
             <TextButton
               className="mt-1 text-left pointer-coarse:py-2.5"
               disabled={askNow.isPending || isRunning(asking)}
               onClick={() => void askAboutWaiting()}
             >
-              Ask about the {count(waiting.data!.total)} that wait for a reviewer too
+              Ask about {count(waiting.data!.total)} waiting
             </TextButton>
           )}
         </Way>
-        <Stop title="Reviewed" people={reviewers} className="@4xl:row-span-2 @max-4xl:order-1">
-          <Say className="mt-1">
-            {needsReviewer
-              ? "What a reviewer sends back is labeled again and comes back here"
-              : "Only what somebody sends here"}
-          </Say>
+        <Stop
+          title="Reviewed"
+          about={
+            needsReviewer
+              ? "What a reviewer sends back is labeled again and comes back here."
+              : "Only what somebody sends here."
+          }
+          people={reviewers}
+          className="@4xl:row-span-2 @max-4xl:order-1"
+        >
           {needsReviewer && !isPending && reviewers.length === 0 && (
             <p className="mt-2 text-small text-warn">
               Nobody here can review.{" "}
@@ -419,9 +436,12 @@ export function TheWay({
               max={100}
               value={random}
               unit="%"
-              onChange={(review_percent) => onChange({ review_percent })}
+              onChange={(review_percent) => onChange({ review_percent }, FROM_NOW)}
             />
-            <span>{compares ? "of the others" : "of the tasks"}, picked at random</span>
+            <span>at random</span>
+            <Info>
+              This share of {compares ? "the other" : "all"} tasks goes to a reviewer as well.
+            </Info>
           </div>
         </Way>
         <Way
@@ -431,7 +451,7 @@ export function TheWay({
           className="@4xl:col-span-3 @4xl:col-start-2 @max-4xl:order-2"
         >
           <p className="text-body text-ink-2">
-            {random === 100 ? "Nothing is finished without a review" : "The rest, without a review"}
+            {random === 100 ? "Nothing without review" : "Without review"}
           </p>
         </Way>
       </div>

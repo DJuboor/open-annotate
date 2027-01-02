@@ -9,7 +9,7 @@ import { TheWay } from "./Way";
 
 vi.mock("@/shell/me", () => ({ useOrg: () => ({ id: "o" }), useCan: () => true }));
 vi.mock("@/shell/project", () => ({
-  useProject: () => ({ id: "p", modality: "image", progress: { done: 0, total: 10 } }),
+  useProject: () => ({ id: "p", modality: "image", progress: { done: 0, todo: 10, total: 10 } }),
 }));
 vi.mock("@/shell/Jobs", () => ({ useJob: () => undefined, isRunning: () => false }));
 
@@ -40,7 +40,8 @@ function showTheWay() {
   return change;
 }
 
-/** Given images that one of two people has labeled, one person per item finishes them. */
+/** Given images that one of two people has labeled, one person per item finishes them.
+ * The message after it says which work changes. */
 it("asks before fewer people per item finish what waits for more", async () => {
   const change = showTheWay();
   fireEvent.click(screen.getByRole("button", { name: "One person less" }));
@@ -48,13 +49,16 @@ it("asks before fewer people per item finish what waits for more", async () => {
   expect(change).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Ask only one person" }));
   await vi.waitFor(() => expect(change).toHaveBeenCalledOnce());
-  expect(change.mock.calls[0]![0]).toEqual({ labels_per_item: 1 });
+  expect(change.mock.calls[0]).toEqual([
+    { labels_per_item: 1 },
+    "One person labels each item from now on, also in the 10 open tasks. Labels are kept",
+  ]);
 });
 
 /** Given images that one person finished alone, a second one can be asked about them as well. */
 it("asks more people about what fewer have finished, once somebody says so", async () => {
   showTheWay();
-  fireEvent.click(await screen.findByRole("button", { name: /Ask about the 7 finished/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Ask about 7 finished/ }));
   await screen.findByText(/until 2 people have labeled each\. What others submitted stays/);
   const sent = vi.fn();
   vi.stubGlobal("fetch", async (request: Request) => {

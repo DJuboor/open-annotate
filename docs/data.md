@@ -509,8 +509,8 @@ Metadata can also come from a file:
 - in a ZIP or a bucket, `photo.json` next to `photo.jpg`, with an object of at most 64 KB
 
 People who label do not see metadata, because it could tell them the answer. To show some of it,
-such as the prompt of a video, choose it in the project under **Settings**, **How work goes**,
-**Shown beside the item**.
+such as the prompt of a video, choose it in the project under **Settings**, **Workflow**,
+**Visible metadata**.
 
 ## Explore a dataset
 

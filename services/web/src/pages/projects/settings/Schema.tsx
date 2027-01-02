@@ -40,7 +40,7 @@ export default function Schema() {
         <div className="min-w-0">
           <h2 className="font-[620] text-heading">{ontology.name}</h2>
           <p className="num mt-1 text-body text-ink-2">
-            People label with version {ontology.version}: {has.join(", ") || "nothing in it yet"}.
+            Version {ontology.version} · {has.join(", ") || "empty"}
           </p>
           <Misfits projectId={project.id} />
           <FinishedBefore project={project} />
@@ -51,17 +51,15 @@ export default function Schema() {
               </Button>
             )}
             <ButtonLink icon={Shapes} to={`/schemas/${ontology.ontology_id}`}>
-              Open the schema
+              Open schema
             </ButtonLink>
           </div>
-          <p className="mt-4 max-w-[52ch] text-pretty text-ink-3 text-small">
-            {newer
-              ? `Version ${newer.version} is newer. You see what it changes before people label with it.`
-              : "What you change in the schema reaches this project only when you publish it as a new version and choose that version here."}
-          </p>
         </div>
       </div>
-      <Section title="Versions">
+      <Section
+        title="Versions"
+        about="People label with a new version once you choose it here. You see first what it changes."
+      >
         {error && !data ? (
           <LoadError error={error} retry={refetch} />
         ) : !versions ? (
@@ -84,7 +82,7 @@ export default function Schema() {
                   </p>
                 </div>
                 {v.version === ontology.version ? (
-                  <Badge tone="good">In use here</Badge>
+                  <Badge tone="good">In use</Badge>
                 ) : (
                   v !== newer && (
                     <Button size="sm" onClick={() => setMoving(v)}>

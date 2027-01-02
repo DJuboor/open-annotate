@@ -91,39 +91,3 @@ export function planInWords(
       .join(" and "),
   };
 }
-
-/** What happens to each item on its way, for the page where that is set. */
-export function wayInWords(
-  {
-    labels_per_item: people,
-    review_percent: share,
-    min_agreement: least,
-    ask_more,
-    talk,
-  }: Workflow,
-  modality: Modality,
-): string {
-  const [one] = NOUNS[modality];
-  const labeled = talk
-    ? "One person holds each conversation"
-    : `${people === 1 ? "One person labels" : `${count(people)} people label`} each ${one}`;
-  const parted = people > 1 && least !== null;
-  const disputed = `${labeled}. Where they agree less than ${Math.round((least ?? 0) * 100)}%,`;
-  const more = ask_more === 1 ? "one more is asked" : `${count(ask_more)} more are asked`;
-  if (share === 100)
-    return parted && ask_more
-      ? `${disputed} ${more}. A reviewer checks all of them.`
-      : `${labeled}, and a reviewer checks all of them.`;
-  if (!parted) {
-    return share
-      ? `${labeled}. A reviewer checks ${share}% of them, picked at random. The rest is finished at once.`
-      : `${labeled}. Then it is finished, and nobody reviews it.`;
-  }
-  const checked = ask_more
-    ? `${disputed} ${more}, and if that does not settle it, a reviewer decides`
-    : `${disputed} a reviewer decides`;
-  if (!share) return `${checked}. The rest is finished at once.`;
-  return ask_more
-    ? `${checked}. A reviewer also checks ${share}% of the others. The rest is finished at once.`
-    : `${checked}, and checks ${share}% of the others as well. The rest is finished at once.`;
-}

@@ -10,6 +10,7 @@ import {
   chooseFiles,
   FileDrop,
   IconButton,
+  Info,
   Markdown,
   Segmented,
   Textarea,
@@ -120,7 +121,11 @@ export function Writing({ value, onChange }: { value: string; onChange: (value: 
   return (
     <section>
       <div className="flex min-h-10 items-center gap-1">
-        <h3 className="mr-auto font-[560] text-small">Instructions</h3>
+        <h3 className="font-[560] text-small">Instructions</h3>
+        <Info className="mr-auto">
+          People see them on the overview and while they label. Drop pictures, .md or .txt files to
+          add them.
+        </Info>
         {writes &&
           MARKS.map((m) => (
             <IconButton
@@ -162,15 +167,12 @@ export function Writing({ value, onChange }: { value: string; onChange: (value: 
       <div className="grid gap-x-8 lg:grid-cols-2">
         {writes && (
           <div ref={box}>
-            <FileDrop
-              hint="Drop to put it into the instructions"
-              onFiles={(files) => void add(files.map((f) => f.file))}
-            >
+            <FileDrop hint="Drop to add" onFiles={(files) => void add(files.map((f) => f.file))}>
               <Textarea
                 aria-label="Instructions"
                 rows={18}
                 className="max-h-none min-h-96 text-reading leading-relaxed"
-                placeholder="What to mark, what to leave out, and what to do when it is not clear. Examples help most: paste or drop pictures here. A text you have as .md or .txt can be dropped too."
+                placeholder="What to mark, and what to leave out"
                 value={value}
                 onFocus={() => {
                   hasCursor.current = true;
@@ -187,10 +189,7 @@ export function Writing({ value, onChange }: { value: string; onChange: (value: 
             {value.trim() ? (
               <Markdown className="text-reading">{value}</Markdown>
             ) : (
-              <p className="text-body text-ink-3">
-                Everybody who labels sees the instructions on the overview and in the editor. They
-                appear here while you write.
-              </p>
+              <p className="text-body text-ink-3">Preview</p>
             )}
           </div>
         )}

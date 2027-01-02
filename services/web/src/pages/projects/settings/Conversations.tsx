@@ -41,16 +41,12 @@ export default function Conversations() {
         if (e.target === e.currentTarget && !lacks) apply();
       }}
     >
-      <h3 className="mb-3 font-[620] text-heading">Who answers</h3>
+      <h3 className="mb-3 font-[620] text-heading">Models</h3>
       <Speakers speakers={models} onChange={(models) => set({ models })} wanted={answers} />
-      <p className="mt-4 max-w-[66ch] text-pretty text-ink-3 text-small">
-        Conversations that have begun keep their models, as long as those are in this list. What a
-        model has answered stays, also when it leaves.
-      </p>
-      <Section title="How a conversation goes">
+      <Section title="Conversation">
         <Panel>
           <Setting
-            title="Answers to each message"
+            title="Answers per message"
             about={
               models.length > answers
                 ? `Each conversation draws ${answers} of the ${models.length} models and keeps them to its end.`
@@ -58,7 +54,7 @@ export default function Conversations() {
             }
           >
             <Segmented
-              aria-label="Answers to each message"
+              aria-label="Answers per message"
               value={String(answers)}
               onChange={(n) => set({ answers: Number(n) })}
               options={Array.from({ length: MOST }, (_, i) => ({
@@ -68,8 +64,8 @@ export default function Conversations() {
             />
           </Setting>
           <Setting
-            title="Messages of the person"
-            about="From the first number on they may submit it. At the second it ends."
+            title="Messages"
+            about="From the first number on a person may submit. At the second it ends."
           >
             <Amount
               live
@@ -103,7 +99,7 @@ export default function Conversations() {
           </Setting>
           <Setting
             title="Longest answer"
-            about="A model is stopped there. 8,192 tokens are about 6,000 English words, with what it thinks."
+            about="8,192 tokens are about 6,000 English words, with what the model thinks."
           >
             <Amount
               live
@@ -125,7 +121,10 @@ export default function Conversations() {
         error={save.error && messageOf(save.error)}
         onDiscard={() => setChanged(null)}
       >
-        {lacks ?? undefined}
+        {lacks ??
+          (changed?.models === workflow.talk?.models
+            ? undefined
+            : "Conversations that have begun keep their models, unless you removed them")}
       </SaveBar>
     </form>
   );

@@ -23,15 +23,14 @@ The numbers are a starting point. All of them can be changed while people work.
 1. Write [instructions](#instructions). Say what to do when it is not clear.
 2. Start with one person per item and no review. Label some tasks yourself, carefully.
 3. Turn those into known answers: **Quality**, **Gold tasks**, **Add gold tasks**.
-4. Under **Settings**, **How work goes**, let 2 people label each item, turn on **Review when people
-   disagree**, let a reviewer check 20% of the others, and set **Measure people with known answers**
-   to 10%.
+4. Under **Settings**, **Workflow**, let 2 people label each item, turn on **Review disagreements**,
+   let a reviewer check 20% of the others at random, and set **Gold tasks** to 10%.
 5. Add people, and look at **Quality** after the first fifty tasks. Improve the instructions before
    the other thousands are labeled.
 
 ## Instructions
 
-Write them under **Settings**, **Name and instructions**. They open when somebody starts to label in
+Write them under **Settings**, **General**. They open when somebody starts to label in
 the project or you change them, and beside the work with <kbd>Shift</kbd>+<kbd>I</kbd> at any time.
 Write them, and the names of classes and answers, in the language of the people who label.
 
@@ -222,7 +221,7 @@ priority. Nobody gets a task twice, and two people never get the last place on a
   batch can get a priority and a due date. The highest priority comes first, inside a project and
   among the projects on **Home**, and after that what is due first. The list of projects and **Home**
   say which projects will be late if work goes on like on the last seven days with work.
-- **Time until others get a task** is one hour. When somebody leaves an open task alone for that
+- The **time limit** of a task is one hour. When somebody leaves an open task alone for that
   long, others can get it. What was labeled is kept. Tasks that you assigned do not run out.
 - **Skipping:** people say why. With two people per item, a task is skipped when both skip it.
   Turn it off if every item needs an answer.
@@ -232,9 +231,9 @@ Annotators see their own tasks only, never the list of tasks or what others did.
 ## Several people per item
 
 Let 2 or more people label each item to see how reliable the labels are. The number is under
-**Settings**, **How work goes**, in the drawing of the way a task takes. Nobody sees the work of the
-others. Items that one person finished before stay finished, until you choose **Ask about the …
-finished by fewer too** below the number. The labels that are there stay, and the missing people are
+**Settings**, **Workflow**, in the drawing of the way a task takes. Nobody sees the work of the
+others. Items that one person finished before stay finished, until you choose **Ask about …
+finished** below the number. The labels that are there stay, and the missing people are
 asked. When all have submitted, the task gets an *agreement* from 0 to 100%:
 
 | Compared | Counts as |
@@ -265,9 +264,9 @@ nothing agree.
 
 If no reviewer looks at the task, the labels that agree most with the others become final. Between
 two people who differ there is no majority: the labels of one of them are kept. So turn on
-**Review when people disagree**, or let three people label each item.
+**Review disagreements**, or let three people label each item.
 
-**What the limit means.** With the switch on, it says **People agree less than** 50%. Such a task
+**What the limit means.** With the switch on, it says **Agreement below** 50%. Such a task
 goes to a reviewer, whether people differ on the whole, about one question, or about what they
 marked. At 50%, two people who give different answers to a choice always get a reviewer, however
 many other questions they agree about. The same goes for a photo in which one of them drew ten boxes
@@ -275,10 +274,10 @@ and the other none, although both answered the question alike. Among more people
 decides: three of four or four of five who say the same are enough, two of three are not. Where
 people compare two responses, only which one they prefer counts, not by how much, nor other questions.
 
-**Ask more people first.** Below the limit you can have 1 to 4 more people label an item before a
+**Ask more first.** Below the limit you can have 1 to 4 more people label an item before a
 reviewer looks at it. If they settle it, no reviewer is needed. If they do not, or if nobody is left
 who could label it, a reviewer decides. Disputes that already wait for a reviewer stay there until
-you choose **Ask about the … that wait for a reviewer too**.
+you choose **Ask about … waiting**.
 
 You can change the number of people at any time. It applies to tasks that are still open, and
 finished ones stay finished.
@@ -286,7 +285,7 @@ finished ones stay finished.
 ## Review
 
 A reviewer checks a share of the labeled tasks, picked at random. You set it under **Settings**,
-**How work goes**. Reviewers find the tasks on **Home**. Nobody reviews their own labels, except
+**Workflow**. Reviewers find the tasks on **Home**. Nobody reviews their own labels, except
 people who manage the project.
 
 The reviewer starts with what most people said, and is led from one difference between them to the
@@ -301,7 +300,7 @@ decide. Then:
   says. **Undo** brings it back into the review until somebody works on it. Tasks that a manager
   opened again follow the share.
 
-**Hide names from reviewers** keeps a reviewer from judging the person instead of the work.
+**Blind review** hides who made the labels, which keeps a reviewer from judging the person instead of the work.
 
 You can also decide about many tasks at once. Tick them in the list under **Explore** and choose
 **More** to accept them without review, send all or some of the finished ones to review, send those
@@ -326,7 +325,7 @@ both be wrong.
 1. Finish some tasks and make sure that they are right.
 2. **Quality**, **Gold tasks**, **Add gold tasks**: choose them by their pictures and press **Use as
    gold**.
-3. Set the share under **Settings**, **How work goes**, **Measure people with known answers**.
+3. Set the share under **Settings**, **Workflow**, **Gold tasks**.
 
 Nobody gets the same one twice, so with 20 gold tasks and a share of 10% a person runs out of them
 after about 200 tasks. Have enough, and add new ones.
@@ -506,8 +505,8 @@ where the person sat, as their browser said.
 
 ## Suggestions without bias
 
-When people start from the suggestions of a model, they tend to agree with it. **Label without
-suggestions** hides them on a share of the items. This shows how good the model is, and it applies
+When people start from the suggestions of a model, they tend to agree with it. **Without
+suggestions**, in the same place, hides them on a share of the items. This shows how good the model is, and it applies
 to tasks that nobody has opened yet. See [Models](models.md).
 
 ## When a project ends
@@ -516,7 +515,7 @@ to tasks that nobody has opened yet. See [Models](models.md).
    wait.
 2. Export the final labels, see [Data](data.md). To study disagreement, choose
    **What every person and model said**, which OpenAnnotate JSON Lines and Label Studio can hold.
-3. **Settings**, **Name and instructions**, **Archive**: the project leaves the lists and gives out
+3. **Settings**, **General**, **Archive**: the project leaves the lists and gives out
    no more tasks. Its labels can still be exported, and **Bring back** undoes it.
 
 **Delete** removes the tasks, everything people labeled and the exports, for good. Download the exports

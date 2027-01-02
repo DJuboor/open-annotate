@@ -73,7 +73,7 @@ it("asks which member a name from imported labels is", async () => {
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "User 6 is a member…" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Link User 6 to a member…" }));
   fireEvent.click(await screen.findByRole("option", { name: /Jo Berg/ }));
   fireEvent.click(screen.getByText("Give them the labels"));
   const path = "/api/v1/projects/p/names/n6";

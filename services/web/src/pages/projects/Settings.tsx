@@ -13,7 +13,7 @@ import { workflowOf } from "./workflow";
 
 function words(text: string): string {
   const n = text.trim() ? text.trim().split(/\s+/).length : 0;
-  return n ? `${plural(n, "word")} of instructions` : "No instructions yet";
+  return n ? `Instructions, ${plural(n, "word")}` : "No instructions";
 }
 
 /** The parts, each with what it is set to. */
@@ -39,7 +39,7 @@ function partsOf(
     questions.length > 0 && plural(questions.length, "question"),
   ].filter(Boolean);
   return [
-    { to: "general", name: "Name and instructions", now: words(project.instructions) },
+    { to: "general", name: "General", now: words(project.instructions) },
     ...(talk
       ? [
           {
@@ -51,13 +51,13 @@ function partsOf(
       : []),
     {
       to: "work",
-      name: "How work goes",
+      name: "Workflow",
       now: talk ? `One person each, ${review}` : `${count(people)} per item, ${review}`,
     },
     {
       to: "people",
       name: "People",
-      now: here === null ? "\u00a0" : `${plural(here, "person", "people")} can open it`,
+      now: here === null ? "\u00a0" : plural(here, "person", "people"),
     },
     {
       to: "schema",

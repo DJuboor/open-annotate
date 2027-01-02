@@ -9,6 +9,7 @@ import { useProject } from "@/shell/project";
 import {
   Avatar,
   Button,
+  ButtonLink,
   type Column,
   confirm,
   DataTable,
@@ -103,7 +104,7 @@ export default function People() {
     },
     {
       id: "role",
-      header: "Role here",
+      header: "Role",
       width: "13rem",
       phone: "bare",
       cell: (p) => (
@@ -158,19 +159,7 @@ export default function People() {
   const others = people.filter((p) => !inProject(p));
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <p className="min-w-0 flex-1 text-body text-ink-2">
-          {isPending || others.length > 0 ? (
-            "People you add see the project and get tasks from it."
-          ) : (
-            <>
-              Everybody in the organization is in this project.{" "}
-              <Link to="/members" className="text-accent-ink underline-offset-3 hover:underline">
-                Invite more people
-              </Link>
-            </>
-          )}
-        </p>
+      <div className="mb-3 flex min-h-9.5 flex-wrap items-center justify-end gap-x-2 gap-y-3 md:-mt-15 md:mb-5">
         {members.length > MANY && (
           <SearchInput
             size="md"
@@ -184,6 +173,11 @@ export default function People() {
           <Button variant="primary" icon={UserPlus} onClick={() => setAdding(true)}>
             Add people
           </Button>
+        )}
+        {!isPending && others.length === 0 && (
+          <ButtonLink icon={UserPlus} to="/members">
+            Invite people
+          </ButtonLink>
         )}
       </div>
       {(isPending || members.length > 0 || (others.length > 0 && !invited.length)) && (
@@ -206,7 +200,7 @@ export default function People() {
         />
       )}
       {invited.length > 0 && (
-        <Section title="Invited" about="They are in this project as soon as they open their link.">
+        <Section title="Invited" about="They join this project when they open their link.">
           <Invitations waiting={invited} />
         </Section>
       )}
@@ -307,12 +301,12 @@ function Add({
           options={options}
           onQuery={setQuery}
         />
-        <Field label="Role here" hint="It counts only in this project.">
+        <Field label="Role" hint="It counts only in this project.">
           <Select
             value={role}
             onChange={setRole}
             options={[
-              { value: SAME, label: "The one they have everywhere" },
+              { value: SAME, label: "As everywhere" },
               ...roles.map((r) => ({ value: r.key, label: r.name, description: aboutRole(r) })),
             ]}
           />

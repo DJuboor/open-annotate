@@ -12,6 +12,7 @@ import {
   Button,
   Field,
   IconButton,
+  Info,
   Input,
   LoadError,
   Skeleton,
@@ -88,19 +89,17 @@ export function Speakers({
               key={`free ${i}`}
               className="flex h-14.5 items-center rounded-md border border-line-2 border-dashed pl-4 text-body text-ink-3 pointer-coarse:h-16"
             >
-              {speakers.length + i ? "One more model" : "A model from the list below"}
+              Add a model
             </li>
           ))}
         </ol>
       )}
       {able.length > 0 && speakers.length < MOST && (
         <section className="mt-7">
-          <h2 className="font-[620] text-body">Connected models</h2>
-          {speakers.length > 0 && missing > 0 && able.length === 1 && (
-            <p className="mt-1 max-w-[58ch] text-pretty text-ink-2 text-small">
-              Connect another one, or add the same again with other instructions to compare those.
-            </p>
-          )}
+          <div className="flex items-center gap-1.5">
+            <h2 className="font-[620] text-body">Connected</h2>
+            <Info>The same model can answer twice, with other instructions.</Info>
+          </div>
           <ul className="mt-1.5">
             {able.map((m) => (
               <li key={m.id} className="flex min-h-14 items-center gap-3 border-b last:border-0">
@@ -124,10 +123,8 @@ export function Speakers({
         </section>
       )}
       {!able.length && (
-        <p className="mb-5 max-w-[56ch] text-pretty text-reading text-ink-2">
-          {canConnect
-            ? "No model is connected that can answer. It can run on your own machine, for example with Ollama or vLLM, or at a service for which you have a key. A Python function works too."
-            : "No model is connected that can answer. Ask somebody who manages the models of your organization to connect one."}
+        <p className="mb-5 text-ink-2 text-reading">
+          No model can answer yet.{!canConnect && " Ask an owner to connect one."}
         </p>
       )}
       {canConnect && (
@@ -179,14 +176,14 @@ function Chosen({
         <span className="min-w-0 flex-1 truncate font-[600] text-body">{name}</span>
         {!open && (
           <TextButton className="shrink-0 px-1 text-small" onClick={() => setOpen(true)}>
-            Name and instructions
+            Edit
           </TextButton>
         )}
         <IconButton icon={X} label={`Remove ${name}`} onClick={onRemove} />
       </div>
       {open && (
         <div className="mt-2 space-y-4 pr-1 pb-2">
-          <Field label="Instructions it gets first" optional>
+          <Field label="Instructions" optional>
             <Textarea
               rows={3}
               value={speaker.system ?? ""}
@@ -196,9 +193,9 @@ function Chosen({
           </Field>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_9rem]">
             <Field
-              label="Name in the results"
+              label="Name"
               optional
-              hint="People who judge the answers never see it"
+              hint="For the results. People who judge the answers never see it."
             >
               <Input
                 value={speaker.name ?? ""}
