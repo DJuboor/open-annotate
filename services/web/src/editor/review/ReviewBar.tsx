@@ -4,9 +4,8 @@
  * question comes.
  */
 import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Avatar, Button, IconButton, Info, Kbd, Swatch, Tooltip } from "@/ui";
 import type { Author } from "../authors";
@@ -19,13 +18,11 @@ import { askedOf, standingOf } from "./review";
 import type { Dispute } from "./versions";
 import { useWorded, type Version, withoutShared } from "./words";
 
-/** Letters that a button has room for. What is longer gets a line of its own. */
+/** Letters that a button has room for. What is longer gets a line of its own, to be compared. */
 const SHORT = 24;
-/** So many buttons fit beside each other, and in a narrow window none beside the question. */
-const BESIDE = 4;
-const NARROW = "(max-width: 899.98px)";
 /** Without much room, what is asked stays longer than what it is asked about. */
-const THING = "min-w-12 shrink-[99] truncate text-ink-2";
+const styleOf = ({ name }: { name: string }) =>
+  cn("truncate text-ink-2", name.length > 7 ? "min-w-12 shrink-[99]" : "shrink-0");
 
 export function ReviewBar() {
   const review = useSession().review!;
@@ -39,7 +36,6 @@ function Question({ dispute }: { dispute: Dispute }) {
   const state = useReview((s) => s);
   const readOnly = useEditor((s) => s.readOnly);
   const small = useSmall();
-  const isNarrow = useMedia(NARROW) || small;
   const { title, help, thing, to, versions, own } = useWorded(review, dispute);
   const asked = askedOf(review.disputes, state);
   const now = state.now.get(dispute.id);
@@ -50,7 +46,15 @@ function Question({ dispute }: { dispute: Dispute }) {
     ...versions.map((version, i) => ({ ...version, i, by: dispute.said[i]!.by })),
     ...(own ? [{ ...own, i: -1, by: [] as string[] }] : []),
   ];
-  const isLong = isNarrow || all.length > BESIDE || all.some((v) => (v.text?.length ?? 0) > SHORT);
+  const isLong = all.some((v) => (v.text?.length ?? 0) > SHORT);
+  // What is asked has to be read. Without room for it beside the buttons, they stand above it.
+  const question = useRef<HTMLElement>(null);
+  const [isTight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    const { scrollWidth = 0, clientWidth = 0 } = question.current ?? {};
+    if (scrollWidth > clientWidth) setTight(true);
+  });
+  const isAbove = isLong || small || isTight;
   const texts = withoutShared(all.map((v) => v.text ?? ""));
   const own_ = review.own(dispute);
   const keyOf = (version: number) => {
@@ -117,7 +121,7 @@ function Question({ dispute }: { dispute: Dispute }) {
       by={by.flatMap((id) => review.people.get(id) ?? [])}
       keys={keyOf(i)}
       isChosen={i === chosen}
-      isLong={isLong}
+      isAbove={isAbove}
       other={dispute.about === "words" ? texts[at ? 0 : 1] : null}
       readOnly={readOnly}
       onPoint={(on) => review.point(on ? i : null)}
@@ -127,8 +131,10 @@ function Question({ dispute }: { dispute: Dispute }) {
   return (
     <Bar
       label="What people said differently"
-      className={cn(isLong && "w-[min(44rem,100%)]")}
-      above={isLong && <div className="space-y-1">{buttons}</div>}
+      className={cn(isAbove && "w-[min(44rem,100%)]")}
+      above={
+        isAbove && <div className={cn("gap-1", isLong ? "grid" : "flex flex-wrap")}>{buttons}</div>
+      }
     >
       <span className="-ml-1.5 mr-1.5 flex shrink-0 items-center">
         <IconButton
@@ -158,25 +164,31 @@ function Question({ dispute }: { dispute: Dispute }) {
       </span>
       <span
         role="status"
-        className={cn("mr-2.5 flex min-w-0 items-center gap-1.5", isLong && "flex-1")}
+        className={cn("mr-2.5 flex min-w-0 items-center gap-1.5", isAbove && "flex-1")}
       >
         {/* Of which class it is, is the question then. */}
         {thing && !(dispute.about === "class" && "color" in thing) && (
           <>
             {thing.color && <Swatch color={thing.color} />}
-            <span className={THING}>{thing.name}</span>
+            <span ref={title ? undefined : question} className={styleOf(thing)}>
+              {thing.name}
+            </span>
           </>
         )}
-        {title && <b className="truncate font-[620]">{title}</b>}
+        {title && (
+          <b ref={question} className={cn("font-[620]", isAbove ? "line-clamp-3" : "truncate")}>
+            {title}
+          </b>
+        )}
         {to && (
           <>
             {to.color && <Swatch color={to.color} />}
-            <span className={THING}>{to.name}</span>
+            <span className={styleOf(to)}>{to.name}</span>
           </>
         )}
         <Info>{help}</Info>
       </span>
-      {!isLong && buttons}
+      {!isAbove && buttons}
       {!readOnly && !isGone && !state.editing && (
         <IconButton
           icon={Pencil}
@@ -196,7 +208,7 @@ function Choice({
   by,
   keys,
   isChosen,
-  isLong,
+  isAbove,
   other,
   readOnly,
   onPoint,
@@ -206,7 +218,7 @@ function Choice({
   by: Author[];
   keys?: string;
   isChosen: boolean;
-  isLong: boolean;
+  isAbove: boolean;
   /** What somebody else wrote, to mark the words that differ. */
   other?: string | null;
   readOnly: boolean;
@@ -229,12 +241,12 @@ function Choice({
         onClick={onChoose}
         className={cn(
           "min-w-0 max-w-72 px-2.5 aria-disabled:pointer-events-auto aria-disabled:cursor-default aria-disabled:opacity-100",
-          isLong && "h-auto min-h-8.5 w-full max-w-none justify-start whitespace-normal py-1.5 text-left pointer-coarse:h-auto pointer-coarse:min-h-11", // biome-ignore format: one line
+          isAbove && "h-auto min-h-8.5 max-w-none shrink grow justify-start whitespace-normal py-1.5 text-left pointer-coarse:h-auto pointer-coarse:min-h-11", // biome-ignore format: one line
         )}
       >
         {!by.length && !readOnly && <Pencil aria-hidden />}
         {color && <Swatch color={color} />}
-        <span className={cn("min-w-0", isLong ? "line-clamp-3 flex-1 text-pretty" : "truncate")}>
+        <span className={cn("min-w-0", isAbove ? "line-clamp-3 flex-1 text-pretty" : "truncate")}>
           {other ? <Written text={words} other={other} /> : words}
         </span>
         {text !== null && <Faces of={by} />}

@@ -79,8 +79,8 @@ export default function SeriesEditor() {
           ) : (
             <>
               {small && <Suggestions {...{ finder, onCheck, onRight }} />}
-              {small && plot && <Chosen />}
               <Compare />
+              {small && plot && <Chosen />}
               {isMarked && plot && <Marked />}
               <ItemQuestions />
             </>

@@ -3,7 +3,7 @@
  * where it is decided, see review/ReviewBar.tsx. A face shows everything that this person labeled.
  */
 import { Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { http, type Schemas } from "@/api/client";
 import { duration, plural } from "@/lib/format";
 import { Avatar, confirm, Info, Menu, Swatch, TextButton, Tooltip, toastError } from "@/ui";
@@ -186,7 +186,13 @@ function Row({
   isOpen: boolean;
 }) {
   const { review } = useSession();
+  const small = useSmall();
   const { title, thing } = useWorded(review!, dispute);
+  const row = useRef<HTMLButtonElement>(null);
+  // On a phone the list is in the sheet, which stays where it is.
+  useEffect(() => {
+    if (isOpen && !small) row.current?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, small]);
   const marked = dispute.said.find((v) => v.value !== null)?.by ?? [];
   const isThere = dispute.about === "there";
   const only = isThere
@@ -197,6 +203,7 @@ function Row({
   return (
     <li>
       <button
+        ref={row}
         type="button"
         aria-current={isOpen || undefined}
         onClick={() => review!.go(isOpen ? null : dispute.id)}

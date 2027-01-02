@@ -2,7 +2,7 @@
 import { ListPlus, Merge, ScanSearch, Split, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button, IconButton, Kbd, type MenuEntry, Swatch } from "@/ui";
-import { useClasses, useEditor } from "../context";
+import { useClasses, useEditor, useSession } from "../context";
 import { Exact, type Finder, Selected, useChosen, useClassRows } from "../panels";
 import { WorkBar } from "../WorkBar";
 import type { Cameras } from "./clock";
@@ -247,11 +247,12 @@ function Begin({ cameras }: { cameras: Cameras | null }) {
 /** How labels are made in this project, for people who see it for the first time. */
 export function useHow(cameras: Cameras | null, small = false): string {
   const plot = usePlot();
+  const { review } = useSession();
   const rows = useClassRows().filter((r) => r.digit);
   const readOnly = useEditor((s) => s.readOnly);
   const isThere = usePlotState((s) => s.copy !== null);
   useEditor((s) => s.activeClass);
-  if (readOnly || !isThere || !plot.classes.length) return "";
+  if (review || readOnly || !isThere || !plot.classes.length) return "";
   const { parts } = plot;
   if (parts) {
     if (small) return "Tap a class for the marked part";

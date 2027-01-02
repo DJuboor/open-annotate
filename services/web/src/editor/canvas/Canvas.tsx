@@ -20,6 +20,7 @@ import { useEditor, useSession } from "../context";
 import { ToolButton, useSmall } from "../Frame";
 import { Hint } from "../Hint";
 import { useToCheck } from "../panels/toCheck";
+import { useIsReviewing } from "../review/hooks";
 import { Corner } from "../WorkBar";
 import { Board, type BoardOptions, type BoardState, type Projection, type ToolName } from "./board";
 import type { Point } from "./geometry";
@@ -93,7 +94,7 @@ function WithMenu({ board, children }: { board: Board | null; children: ReactEle
 
 /**
  * On a phone, over the picture. Elsewhere the bar below it says what comes next. As long as
- * something is left to check, that is what comes next, and not drawing.
+ * something is left to check or to decide, that is what comes next, and not drawing.
  */
 function BoardHint({ board }: { board: Board }) {
   const text = useBoardState(board, (s) => s.hint);
@@ -102,7 +103,8 @@ function BoardHint({ board }: { board: Board }) {
   const isNext = useBoardState(board, (s) => s.tool === "keypoints");
   const oneByOne = useEditor((s) => s.oneByOne);
   const { hasPlaces } = useToCheck();
-  if (!useSmall() || oneByOne) return null;
+  const isReviewing = useIsReviewing();
+  if (!useSmall() || oneByOne || isReviewing) return null;
   return <Hint text={hasPlaces && !busy ? "" : text} busy={busy} once={!isNext} />;
 }
 
