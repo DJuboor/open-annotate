@@ -102,8 +102,8 @@ class Dispute:
     about: About
     said: list[Voice]  # what most of them said comes first
     class_id: str | None = None  # of the object, or the question
-    # The attribute. Of a place whose outlines are alike what else is not: "when" for tracks that
-    # only last for another time, "front" for cuboids that face the other way, "hidden" for joints,
+    # The attribute. Of a place, what is not alike when it is not the outline: "when" for tracks
+    # whose times differ more, "front" for cuboids that face the other way, "hidden" for joints,
     # "over_time" for what changes along a track.
     name: str | None = None
     target: str | None = None  # the part of the item that the question is about
@@ -354,8 +354,10 @@ class _Review:
         differ = place < self.limit
         measures: list[tuple[str | None, Matrix]] = [(None, place)]
         if differ.any():
-            pairs = [(shapes[i], shapes[j]) for i, j in np.argwhere(differ) if i < j]
-            if all(self._while_both(a, b) >= self.limit for a, b in pairs):
+            # Two tracks are as alike as the share of the time in which both are there, times how
+            # alike they are then. Asked is about the lower one.
+            pairs = [(i, j) for i, j in np.argwhere(differ) if i < j]
+            if all(place[i, j] < self._while_both(shapes[i], shapes[j]) ** 2 for i, j in pairs):
                 measures = [("when", place)]
         else:
             pairs = [[self._details(a, b) for b in marks] for a in marks]
