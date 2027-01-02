@@ -144,6 +144,34 @@ test("a reviewer puts a page in order that two people read differently", async (
   expect(read.sort()).toEqual([[100, 200], [300, 100]]); // biome-ignore format: one line
 });
 
+test("what two people wrote does not lie on what they read", async ({ world }) => {
+  const project = await world.sample("papers", { labels_per_item: 2 });
+  const { page } = world.owner;
+  const task = (await world.open(project)).find((t) => t.item_key === "comfort-in-offices.pdf")!;
+  const places: Place[] = [[60, 100, 400, 60], [60, 600, 400, 60]]; // biome-ignore format: one line
+  for (const name of ["Lena", "Tom"]) {
+    const { api } = await world.person(name, "reviewer", project);
+    await api.call("POST", `/tasks/${task.id}/claim`, {});
+    const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+    const text = `${name} read that people work less when they are warm.`;
+    const parts = places.map((place) => box("text", place));
+    await api.call("POST", `/tasks/${task.id}/submit`, {
+      base_version: 0,
+      deletes: annotations.map((a) => a.id), // what a model suggested
+      upserts: parts.map((p) => ({ ...p, data: { ...p.data, page: 0 }, attributes: { text } })),
+    });
+  }
+
+  await take(page, task);
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  await expect(bar).toContainText("1/2"); // the upper one
+  await page.keyboard.press("Tab"); // brings up the lower one, and no more of the page than that
+  await expect(bar).toContainText("Tom read");
+  await expect(bar).toContainText("2/2");
+  const [, bottom] = (await pictureOn(page))([60, 660]);
+  expect(bottom).toBeLessThan((await bar.boundingBox())!.y);
+});
+
 test("a reviewer types what neither of two people heard", async ({ world }) => {
   const project = await world.sample("voices", { labels_per_item: 2 });
   const { page, api } = world.owner;

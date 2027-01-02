@@ -150,6 +150,32 @@ it("underlines the words that differ in what people wrote, unless most of them d
   expect(walk().at(-1)).toEqual([]);
 });
 
+it("puts the versions above the question as soon as it has too little room beside them", () => {
+  const measures: (() => void)[] = [];
+  class Observer {
+    constructor(measure: () => void) {
+      measures.push(measure);
+    }
+    observe() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("ResizeObserver", Observer);
+  open();
+  press("Enter");
+  const isAbove = () => {
+    const [first] = screen.getAllByRole("button", { name: /^Caller/ });
+    const place = first!.compareDocumentPosition(screen.getByRole("status"));
+    return place === Node.DOCUMENT_POSITION_FOLLOWING;
+  };
+  expect(isAbove()).toBe(false);
+  // The row got narrower, and nothing else changed.
+  Object.defineProperty(screen.getByText("Class"), "scrollWidth", { value: 30 });
+  act(() => {
+    for (const measure of measures) measure();
+  });
+  expect(isAbove()).toBe(true);
+});
+
 it("shows who only looks the same walk, without anything to decide", () => {
   open(true);
   expect(words()).toBe("2 differences");

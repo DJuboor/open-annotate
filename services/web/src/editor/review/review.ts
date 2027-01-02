@@ -108,6 +108,9 @@ export class Review {
     return this.store.getState();
   }
 
+  /** Where the question stands on the screen. What it is about is shown above it. */
+  bar: HTMLElement | null = null;
+
   /** The question on the screen. */
   get dispute(): Dispute | undefined {
     return this.disputes.find((d) => d.id === this.state.open);

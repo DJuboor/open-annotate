@@ -4,7 +4,7 @@
  * question comes.
  */
 import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Avatar, Button, IconButton, Info, Kbd, Swatch, Tooltip } from "@/ui";
@@ -22,9 +22,9 @@ import { useWorded, type Version, withoutShared } from "./words";
 const SHORT = 24;
 /** So much of two texts differs when they say different things. */
 const MOSTLY = 0.8;
-/** Without much room, what is asked stays longer than what it is asked about. */
+/** Without much room, only this gets shorter, and not what is asked: a hair less would cut it. */
 const styleOf = ({ name }: { name: string }) =>
-  cn("truncate text-ink-2", name.length > 7 ? "min-w-12 shrink-[99]" : "shrink-0");
+  cn("truncate text-ink-2", name.length > 7 ? "min-w-12 shrink-[9999]" : "shrink-0");
 
 export function ReviewBar() {
   const review = useSession().review!;
@@ -50,12 +50,15 @@ function Question({ dispute }: { dispute: Dispute }) {
   ];
   const isLong = all.some((v) => (v.text?.length ?? 0) > SHORT);
   // What is asked has to be read. Without room for it beside the buttons, they stand above it.
-  const question = useRef<HTMLElement>(null);
   const [isTight, setTight] = useState(false);
-  useLayoutEffect(() => {
-    const { scrollWidth = 0, clientWidth = 0 } = question.current ?? {};
-    if (scrollWidth > clientWidth) setTight(true);
-  });
+  const question = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    const measure = () => element.scrollWidth > element.clientWidth && setTight(true);
+    measure();
+    const watch = new ResizeObserver(measure); // the bar gets narrower when its neighbors grow
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
   const isAbove = isLong || small || isTight;
   const texts = withoutShared(all.map((v) => v.text ?? ""));
   const own_ = review.own(dispute);
@@ -132,6 +135,9 @@ function Question({ dispute }: { dispute: Dispute }) {
   ));
   return (
     <Bar
+      ref={(bar) => {
+        review.bar = bar;
+      }}
       label="What people said differently"
       className={cn(isAbove && "w-[min(44rem,100%)]")}
       above={

@@ -5,7 +5,7 @@
  * over the work only where much is asked about a label.
  */
 import { Check, Maximize, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { cn } from "@/lib/cn";
 import { listed, percent } from "@/lib/format";
 import { Button, IconButton, Info, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
@@ -112,12 +112,14 @@ export function Corner({
 
 /** What floats in the middle of that row. What has no room in one line stands above it. */
 export function Bar({
+  ref,
   label,
   above,
   className,
   onKeyDown,
   children,
 }: {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   above?: ReactNode;
   className?: string;
@@ -127,6 +129,7 @@ export function Bar({
 }) {
   return (
     <div
+      ref={ref}
       role="group"
       aria-label={label}
       onKeyDown={onKeyDown}

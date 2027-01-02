@@ -26,6 +26,7 @@ import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
 import { AlsoCalled, inkOn, Kbd, Menu, SearchInput, Swatch, search, Tooltip } from "@/ui";
 import { useEditor, useNumbers, useOutdated, useProblems, useSession } from "../context";
+import { useClassAsked } from "../review/hooks";
 import { isSuggestion, type Label, type ObjectClass } from "../types";
 import { useChosen } from "./Attributes";
 import { type ClassRow, useClassRows, useClassTree, useKeptDigits } from "./classList";
@@ -100,13 +101,16 @@ export function Marks({
       wanted,
     ).map(({ item }) => ({ item, depth: 0, count: known.get(item.id)?.count ?? 0 }));
   }, [rows, markable, wanted]);
-  // What is selected has a class too, and that is the one to see then.
+  // What is selected has a class too, and that is the one to see then. So has what is asked about.
   const chosen = useChosen();
+  const asked = useClassAsked();
   const active = chosen.length
     ? chosen.every((l) => l.class_id === chosen[0]!.class_id)
       ? chosen[0]!.class_id
       : null
-    : picked;
+    : asked === undefined
+      ? picked
+      : asked;
 
   const stop = () => {
     setWords("");

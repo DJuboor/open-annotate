@@ -57,6 +57,15 @@ export function useAnswerAsked(): string | null {
   return useReview((s) => (s.open && review?.dispute && answerOf(review.dispute)) || null);
 }
 
+/**
+ * The class of what the review asks about now, also when the reviewer has no label of it: null if
+ * it has none, and undefined while nothing is asked.
+ */
+export function useClassAsked(): string | null | undefined {
+  const { review } = useSession();
+  return useReview((s) => (s.open && !s.editing ? review?.dispute?.class_id : undefined));
+}
+
 /** Whether the digits choose what people said, and nothing else. */
 export const useIsLed = (): boolean => useReview((s) => s.open !== null && !s.editing);
 
@@ -123,6 +132,10 @@ export function useSight(show: ((sight: Sight | null) => void) | null | undefine
   }, [open, isReady]);
 }
 
+/** How much of the lower edge of the work the question lies on, in pixels of the screen. */
+const coveredOf = (work: HTMLElement, bar: HTMLElement | null): number =>
+  bar ? Math.max(0, work.getBoundingClientRect().bottom - bar.getBoundingClientRect().top) : 0;
+
 /**
  * The same on a picture, where everything else steps back. What is on a page comes as close as it
  * takes to read it, and in a picture what people outlined differently does.
@@ -139,9 +152,10 @@ export function useSightOn(
     board &&
       ((sight) => {
         if (board.tool.makes.length) board.pickTool("select");
-        const isClose = board.stage.scrolls || review?.dispute?.about === "place";
-        if (sight) board.bring(sight.labels, go?.(sight), isClose);
-        else board.stage.showAll();
+        if (!sight) return board.stage.showAll();
+        const isClose = board.stage.scrolls || review!.dispute?.about === "place";
+        const covered = coveredOf(board.stage.host, review!.bar);
+        board.bring(sight.labels, go?.(sight), isClose, covered);
       }),
   );
   const isPlaced = isOpen && !!review?.sight.labels.length;

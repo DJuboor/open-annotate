@@ -1150,9 +1150,14 @@ export class Board implements Controls {
    * Shows labels large enough to judge them, also those that are not among the ones here.
    *
    * @param at How they are read on the picture that is about to come.
-   * @param isClose As for the stage.
+   * @param isClose As for the stage, and so is `covered`.
    */
-  bring(labels: Iterable<Label>, at: Projection = this.projection, isClose = false): void {
+  bring(
+    labels: Iterable<Label>,
+    at: Projection = this.projection,
+    isClose = false,
+    covered = 0,
+  ): void {
     let all: Bounds | null = null;
     for (const label of labels) {
       const data = at.read(label);
@@ -1160,7 +1165,7 @@ export class Board implements Controls {
       const { bounds } = formOf({ kind: label.kind, data } as Shape);
       all = all ? union(all, bounds) : bounds;
     }
-    if (all) this.stage.bring(all, 0, isClose);
+    if (all) this.stage.bring(all, covered, isClose);
   }
 
   fitSelection(): void {

@@ -6,6 +6,8 @@ import { bringIntoSight } from "@/lib/scroll";
 import { TooltipProvider } from "@/ui";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
+import { Review } from "../review/review";
+import type { Dispute } from "../review/versions";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
 import { Marks } from "./Marks";
@@ -23,8 +25,8 @@ beforeEach(() => {
 
 const NAMES = ["bench", "bird", "bowl", "cake", "cat", "chair", "clock", "cup", "dog", "fork"];
 
-/** Opens a task of a project with twelve classes. */
-function open(id: string, project: string, listed = true) {
+/** Opens a task of a project with twelve classes, perhaps with what people said differently. */
+function open(id: string, project: string, listed = true, disputes?: Dispute[]) {
   const task = new MemoryServer().add(
     { id: project } as Schemas["ProjectDetail"],
     {
@@ -43,6 +45,7 @@ function open(id: string, project: string, listed = true) {
     } as unknown as Workspace,
   );
   const session = new EditorSession(task.workspace());
+  if (disputes) session.review = new Review(session, disputes);
   const page = render(
     <QueryClientProvider client={queries}>
       <TooltipProvider>
@@ -131,5 +134,25 @@ it("only counts the labels of a class where the work lists them", async () => {
   expect(row.textContent).toMatch(/2$/);
   expect(row.querySelector("[aria-expanded]")).toBeNull();
   expect(screen.queryByText("a wren")).toBeNull();
+  await leave();
+});
+
+/** Given a thing that the reviewer has no label of, its class is marked and not the next to draw. */
+it("marks the class of what a review asks about", async () => {
+  const said = [{ by: ["a"], value: "cup" }, { by: ["b"], value: null }]; // biome-ignore format: one line
+  const cup = {
+    id: "cup",
+    about: "there",
+    class_id: "cup",
+    said,
+    labels: {},
+    joins: [],
+    links: [],
+  };
+  const { session, leave } = open("1", "asked", true, [cup as unknown as Dispute]);
+  const marked = () => screen.getByRole("button", { pressed: true }).textContent;
+  expect(marked()).toContain("bench");
+  act(() => session.review!.go("cup"));
+  expect(marked()).toContain("cup");
   await leave();
 });
