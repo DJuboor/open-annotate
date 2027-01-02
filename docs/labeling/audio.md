@@ -47,7 +47,7 @@ or the room between its neighbors. Nothing of this stops you from typing.
 
 **Two texts.** If the project asks for the transcript a second time, such as “66” for “sixty six”, it
 has a line of its own below the first. [Projects](../projects.md) have that when a class has
-**Write each transcript in a second way too**.
+**Second transcript**.
 
 Before you label, **Explore** shows all recordings on [maps](../data.md#explore-a-dataset): by who
 speaks, by what is said, and by what they sound like.

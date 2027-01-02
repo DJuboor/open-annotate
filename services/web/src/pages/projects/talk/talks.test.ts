@@ -15,7 +15,7 @@ test("topics are lines, without the bullets of a copied list", () => {
 test("it says what is missing until enough models answer", () => {
   expect(lacking({ answers: 2 })).toBe("Choose who answers, at least two");
   expect(lacking({ answers: 1 })).toBe("Choose who answers");
-  expect(lacking({ answers: 2, models: [a!] })).toBe("2 answers to a message need 1 more");
+  expect(lacking({ answers: 2, models: [a!] })).toBe("Choose 1 more");
   expect(lacking({ answers: 2, models: [a!, a!] })).toBeNull();
 });
 

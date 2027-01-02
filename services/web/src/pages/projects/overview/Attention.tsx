@@ -9,7 +9,6 @@ import { useCanInProject, useProject } from "@/shell/project";
 import { LoadError, Skeleton, Waiting } from "@/ui";
 import { couldFinish, isWorthIt, useLearned } from "../models/learning";
 import { tasksAt } from "../parts";
-import { items } from "../workflow";
 
 export function Attention() {
   const project = useProject();
@@ -38,47 +37,40 @@ export function Attention() {
   const waiting = data.latest.filter((c) => !c.answered);
   const found = [
     learned?.rest && isWorthIt(learned) && (
-      <Item
-        key="learned"
-        to={`/projects/${project.id}/models`}
-        detail={`People agreed with ${count(learned.rest.agreed)} of ${count(learned.rest.compared)} it was as sure of.`}
-      >
-        This project learned from your {plural(learned.learned_from, "answer")}. It could finish
-        about {count(couldFinish(learned))} of the {count(learned.rest.open)} that are left.
+      <Item key="learned" to={`/projects/${project.id}/models`}>
+        Its own model could finish about {count(couldFinish(learned))} of {count(learned.rest.open)}{" "}
+        left
       </Item>
     ),
     ...data.arrived
       .filter((a) => manages && !project.archived_at && !isComing(a.dataset_id))
       .map((a) => (
         <Item key={a.dataset_id} to={`/projects/${project.id}?add=${a.dataset_id}`}>
-          {items(a.count, project.modality)} came into “{a.name}” later and{" "}
-          {a.count === 1 ? "is" : "are"} not in this project. Add {a.count === 1 ? "it" : "them"}.
+          {plural(a.count, "new item")} in “{a.name}” to add
         </Item>
       )),
     manages && ontology.latest_version > ontology.version && (
       <Item key="schema" to={`/projects/${project.id}/settings/schema`}>
-        Version {ontology.latest_version} of the label schema is published. People still label with
-        version {ontology.version}.
+        Label schema: version {ontology.latest_version} is out, in use is {ontology.version}
       </Item>
     ),
     manages && !project.instructions && (
       <Item key="instructions" to={`/projects/${project.id}/settings`}>
-        There are no instructions yet.
+        No instructions yet
       </Item>
     ),
     ...data.held_up.slice(0, 3).map((h) => (
       <Item
         key={h.user.id}
         to={at({ assignee: h.user.id, open: "1" })}
-        detail={h.returned > 0 && `${count(h.returned)} of them came back from a reviewer.`}
+        detail={h.returned > 0 && `${count(h.returned)} sent back`}
       >
-        {h.user.name} holds {plural(h.tasks, "task")}, one untouched since {ago(h.waiting_since)}.
+        {h.user.name} holds {plural(h.tasks, "task")}, one untouched since {ago(h.waiting_since)}
       </Item>
     )),
     data.held_up.length > 3 && (
       <Item key="held" to={at({ open: "1" })}>
-        {plural(data.held_up.length - 3, "other person", "other people")} hold tasks they have not
-        touched for days.
+        {plural(data.held_up.length - 3, "other person", "other people")} with untouched tasks
       </Item>
     ),
     data.unanswered > 0 && (
@@ -97,7 +89,7 @@ export function Attention() {
           )
         }
       >
-        {plural(data.unanswered, "comment")} without an answer.
+        {plural(data.unanswered, "comment")} without an answer
       </Item>
     ),
     data.returned_often > 0 && (
@@ -106,7 +98,7 @@ export function Attention() {
         to={at({ returns: String(data.min_returns), state: ["todo", "review"] })}
       >
         {plural(data.returned_often, "task")} went back and forth{" "}
-        {data.min_returns === 2 ? "twice" : `${count(data.min_returns)} times`} or more.
+        {data.min_returns === 2 ? "twice" : `${count(data.min_returns)} times`} or more
       </Item>
     ),
     data.skipped > 0 && (
@@ -118,13 +110,12 @@ export function Attention() {
           .map((r) => `“${r.reason}”${r.count > 1 ? ` ${count(r.count)}×` : ""}`)
           .join(", ")}
       >
-        {plural(data.skipped, "task")} skipped.
+        {plural(data.skipped, "task")} skipped
       </Item>
     ),
     data.conversations > data.unanswered && (
       <Item key="open" to={at({ comments: "open" })}>
-        {plural(data.conversations - data.unanswered, "conversation")} with answers{" "}
-        {data.conversations - data.unanswered === 1 ? "is" : "are"} not resolved.
+        {plural(data.conversations - data.unanswered, "conversation")} not resolved
       </Item>
     ),
   ].filter(Boolean);

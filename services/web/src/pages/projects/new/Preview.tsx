@@ -75,7 +75,6 @@ export function Preview({
   const box = useRef<HTMLElement>(null); // keys of the editor work while it has the focus
   const { data: item } = useExample(chosen, skip);
   const topic = item?.modality === "chat" ? openTopicOf(readContent(item.content)) : null;
-  const isWide = useMedia("(min-width: 1024px)");
   const another = () => setSkip(1 + Math.floor(Math.random() * Math.min(total - 1, 1000)));
   return (
     <section
@@ -85,16 +84,12 @@ export function Preview({
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-md bg-ground outline-none"
     >
       <header className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4 text-small">
-        <h2 className="min-w-0 flex-1 truncate font-[620]">
-          {isWide ? "What people will see" : "One of your items"}
-        </h2>
+        <h2 className="min-w-0 flex-1 truncate font-[620]">Preview</h2>
         {total > 1 && <IconButton icon={Shuffle} label="Another item" onClick={another} />}
       </header>
       {topic ? (
         <div className="grid flex-1 place-content-center justify-items-center gap-6 p-6">
-          <Opening title={topic}>
-            Nobody has talked about this yet, so there is nothing to label.
-          </Opening>
+          <Opening title={topic}>Nobody has talked about this yet</Opening>
           <ButtonLink to={`/projects/new?talk=talk-compare&dataset=${chosen.datasetId}&step=2`}>
             Let people talk with models
           </ButtonLink>
@@ -105,15 +100,13 @@ export function Preview({
         </ShortcutScope>
       ) : item === null && !total && !isArriving ? (
         <p className="grid flex-1 place-items-center p-6 text-center text-body text-ink-2">
-          There is no item to show.
+          No item
         </p>
       ) : item === null ? (
         <div className="grid flex-1 place-items-center p-6 text-center text-body text-ink-2">
           <p className="flex max-w-72 flex-col items-center gap-3">
             <Spinner className="size-6 text-accent" />
-            {isArriving
-              ? "The first file is on its way. It appears here as people will see it."
-              : "The items are being prepared. The first one appears here."}
+            {isArriving ? "The first file is coming" : "Preparing the items"}
           </p>
         </div>
       ) : (
@@ -152,7 +145,7 @@ export function TalkPreview({
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-md bg-ground outline-none"
     >
       <h2 className="flex h-12 shrink-0 items-center px-4 font-[620] text-small">
-        What people will see, with an invented example
+        Preview, with an invented example
       </h2>
       <ShortcutScope value={box}>
         <Attempt key={kind} schema={schema} {...example} />

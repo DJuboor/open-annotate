@@ -10,7 +10,7 @@ import {
 } from "react";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
-import { Input, type Modality, toast } from "@/ui";
+import { Info, Input, type Modality, toast } from "@/ui";
 import { problemsAt, useDraft, useDraftState } from "./draft";
 import { changeId, idFor, idsIn, type Part, type Thing, titleOf, treeOf, without } from "./edits";
 
@@ -107,11 +107,14 @@ export const FormHead = ({ children }: { children: ReactNode }) => (
 /** A heading inside of the settings, with what belongs below it. */
 export function FormPart({
   title,
+  about,
   note,
   actions,
   children,
 }: {
   title: string;
+  /** What it means, in a sentence, for who asks. */
+  about?: ReactNode;
   note?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
@@ -120,6 +123,7 @@ export function FormPart({
     <section className="px-4 py-3">
       <div className="mb-2 flex min-h-7 items-center gap-2">
         <h3 className="font-[620] text-small">{title}</h3>
+        <Info>{about}</Info>
         {note && <span className="num min-w-0 truncate text-ink-3 text-small">{note}</span>}
         <span className="flex-1" />
         {actions}

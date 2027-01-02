@@ -66,16 +66,14 @@ export default function NewSchema() {
   if (!allowed) {
     return (
       <Page title="New label schema" back={{ to: "/schemas", label: "Label schemas" }}>
-        <Empty title="You cannot make label schemas">
-          Your role does not let you. Ask somebody who manages your organization to change it.
-        </Empty>
+        <Empty title="You cannot make label schemas">Ask an administrator.</Empty>
       </Page>
     );
   }
   if (template) return <TemplatePage template={template} />;
   if (one("from") === "paste") {
     return (
-      <Page title="Paste a list or open a file" back={BACK}>
+      <Page title="Paste or open a file" back={BACK}>
         <Paste />
       </Page>
     );
@@ -93,7 +91,7 @@ export default function NewSchema() {
 interface Way {
   icon: LucideIcon;
   title: string;
-  note: string;
+  note?: string;
   to?: string;
   run?: () => void;
 }
@@ -105,25 +103,23 @@ function useWays(): { ways: Way[]; creating: boolean } {
     {
       icon: FilePlus2,
       title: "Start empty",
-      note: "Write the classes and questions yourself.",
       run: () => void create("New label schema", {}),
     },
     {
       icon: ClipboardPaste,
-      title: "Paste a list or open a file",
-      note: "Names, COCO, YOLO, Label Studio, or a schema as YAML or JSON.",
+      title: "Paste or open a file",
+      note: "Names, COCO, YOLO, Label Studio, YAML, JSON",
       to: "?from=paste",
     },
     {
       icon: Copy,
       title: "Copy one of yours",
-      note: "The copy is on its own from then on.",
       to: "?from=own",
     },
     canImport && {
       icon: Import,
-      title: "Bring a project from another tool",
-      note: "Its schema comes along with the data and labels.",
+      title: "From another tool",
+      note: "With its data and labels",
       to: "/projects/import",
     },
   ];
@@ -240,7 +236,7 @@ function Templates({
           ) : (
             <Empty
               icon={SearchX}
-              title={query ? `No template for “${query}”` : "No template for this kind of data"}
+              title={query ? `No template for “${query}”` : "No template for this data"}
               action={
                 <Button icon={LayoutGrid} onClick={() => set({ q: null, data: null })}>
                   Show all templates
@@ -260,7 +256,7 @@ function Templates({
                   <Icon className="mt-0.5 size-4.5 shrink-0 text-ink-3" aria-hidden />
                   <span>
                     <span className="block font-[580] text-body">{title}</span>
-                    <span className="block text-pretty text-ink-3 text-small">{note}</span>
+                    {note && <span className="block text-ink-3 text-small">{note}</span>}
                   </span>
                 </>
               );
@@ -342,7 +338,7 @@ function Own() {
       </Waiting>
     );
   }
-  if (!data.length) return <Empty title="There are no label schemas to copy yet" />;
+  if (!data.length) return <Empty title="No label schemas to copy yet" />;
   return (
     <ul className={TILES}>
       {data.map((o) => {

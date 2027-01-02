@@ -191,8 +191,8 @@ export function Batches() {
     return (
       <div className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-4 text-small">
         <p className="min-w-0 flex-1 text-pretty text-ink-3 max-sm:basis-full">
-          All of it came as one batch, <span className="text-ink-2">{only.name}</span>,{" "}
-          {ago(only.created_at)}.{note && ` ${note}.`} <ForOthers batch={only} />
+          Batch <span className="text-ink-2">{only.name}</span>, {ago(only.created_at)}
+          {note && `, ${note}`} <ForOthers batch={only} />
         </p>
         {only.priority !== 0 && only.progress.todo + only.progress.review > 0 && (
           <span className="num text-ink-3">Priority {count(only.priority)}</span>
@@ -336,7 +336,7 @@ export function BatchFields({
         <Field
           label="Priority"
           error={errorOf("priority")}
-          hint="People get the highest first, also among projects. Normal is 0."
+          hint="People get the highest first. Normal is 0."
           note={others ? `Highest of the others: ${highest}` : undefined}
         >
           <Input

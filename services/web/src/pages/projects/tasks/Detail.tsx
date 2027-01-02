@@ -25,6 +25,7 @@ import {
   ButtonLink,
   confirm,
   IconButton,
+  Info,
   ItemName,
   LoadError,
   Person,
@@ -280,7 +281,7 @@ function Facts({ task, batch }: { task: TaskRow; batch?: string }) {
       (task.finished_by === "Labeled by area"
         ? task.finished_by
         : task.finished_by === "Checked object by object"
-          ? "Finished without opening it, after objects were checked one by one"
+          ? "Finished without opening, by checked objects"
           : `Finished by the model ${task.finished_by}`),
   ].filter(Boolean);
   return facts.length ? <p className="num text-ink-2">{facts.join(" · ")}</p> : null;
@@ -340,14 +341,14 @@ function StopMeasuring({ task }: { task: TaskRow }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-3 text-ink-2 text-small">
       <span className="min-w-0 flex-1">
-        People get this task to be compared with a known answer. They cannot tell.
+        Gold task <Info>People are compared with its known answer, and cannot tell.</Info>
       </span>
       <Button
         size="xs"
         loading={clear.isPending}
         onClick={async () => {
           const yes = await confirm({
-            title: "Stop measuring people with this task?",
+            title: "Stop using it as a gold task?",
             body: `What people did as a check is deleted. ${whenNotGold(task)}`,
             action: "Stop measuring",
             danger: true,
@@ -427,7 +428,7 @@ function Comments({ taskId }: { taskId: string }) {
         <Textarea
           rows={2}
           aria-label="New comment"
-          placeholder="Comment. Whoever has this task sees it."
+          placeholder="Comment"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

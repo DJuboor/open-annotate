@@ -2,7 +2,7 @@
 import { FlipHorizontal2, X } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { Button, IconButton, Input, Menu, MultiCombobox, TextButton } from "@/ui";
+import { Button, IconButton, Info, Input, Menu, MultiCombobox, TextButton } from "@/ui";
 import { AddLine, FormPart, useProblem } from "./designer";
 import { publishedBelow, useDraft } from "./draft";
 import { idFor, type ObjectClass, type Skeleton } from "./edits";
@@ -238,12 +238,13 @@ export function Joints({ item, at }: { item: ObjectClass; at: string }) {
                   textAnchor="middle"
                   className="pointer-events-none fill-ink-3 text-[4.2px]"
                 >
-                  Click to place the first point
+                  Click to add a point
                 </text>
               )}
             </svg>
             <p className="mt-1.5 text-caption text-ink-3">
-              Click to add. Drop a point on another to connect them, or to take their line away.
+              Drop a point on another to connect them{" "}
+              <Info>The same again takes their line away.</Info>
             </p>
           </div>
           <div className="min-w-0">

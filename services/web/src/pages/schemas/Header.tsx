@@ -64,7 +64,7 @@ export function Header({
     ? `Version ${version}`
     : saving === "saved"
       ? version
-        ? `Draft saved, version ${version} is in use`
+        ? `Draft saved, version ${version} in use`
         : SAVING.saved
       : SAVING[saving];
   return (
@@ -257,14 +257,14 @@ export function Together() {
   return (
     <div className="shrink-0 space-y-2 px-4 pb-2.5">
       {error && (
-        <Notice tone="bad" title="The last changes are not saved">
+        <Notice tone="bad" title="Not saved">
           {error}
         </Notice>
       )}
       {clash && (
         <Notice
           tone="warn"
-          title={`${clash.who} changed the same things. Yours are not saved until you decide.`}
+          title={`${clash.who} changed the same. Yours are not saved until you decide.`}
           action={
             <span className="flex shrink-0 gap-2">
               <Button size="sm" onClick={() => draft.decide("theirs")}>
@@ -294,8 +294,7 @@ export function Together() {
           <Users className="size-4 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
           <span className="min-w-0">
             {news.who} {news.what.slice(0, 3).join(", ")}
-            {news.what.length > 3 && `, and ${news.what.length - 3} more`}. It is part of the draft
-            now.
+            {news.what.length > 3 && `, and ${news.what.length - 3} more`}
           </span>
           <TextButton onClick={() => draft.dismissNews()}>OK</TextButton>
         </p>

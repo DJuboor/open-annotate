@@ -36,7 +36,7 @@ it("says what a batch left out by kind, and leads to a project for that", async 
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await screen.findByText(/Left out: 1 could not be opened. 1 image is not in this project\./);
+  await screen.findByText(/Left out: 1 could not be opened. 1 image is not in this project/);
   const link = screen.getByRole("link", { name: "New project for images" });
   const { searchParams } = new URL(link.getAttribute("href")!, "http://here");
   expect(searchParams.get("dataset")).toBe("d");

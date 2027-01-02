@@ -85,7 +85,7 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
   };
 
   return (
-    <FormPart title="Attributes" note={common.length === 0 && "What people say about each one"}>
+    <FormPart title="Attributes" about="What people say about each one they mark.">
       {common.length > 0 && (
         <ul className="mb-2">
           {common.map((a, i) => (
@@ -137,7 +137,7 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
       {isSaid && (
         <div className="mt-2.5">
           <Checkbox
-            hint="It stands below the first, such as “66” for “sixty six”. Exports have both."
+            hint="Each is written in a second way too, such as “66” for “sixty six”. Exports have both."
             checked={!!second}
             onChange={(on) => {
               if (second) return remove(second);
@@ -150,15 +150,15 @@ export function Attributes({ classes, at }: { classes: ObjectClass[]; at?: strin
               list((attributes) => [...attributes, made]);
             }}
           >
-            <span className="text-small">Write each transcript in a second way too</span>
+            <span className="text-small">Second transcript</span>
           </Checkbox>
         </div>
       )}
       {classes.length > 1 && (
         <p className="mt-2 text-ink-3 text-small">
           {rest > 0
-            ? `${plural(rest, "attribute")} not shown, because ${rest === 1 ? "it differs" : "they differ"} between these classes.`
-            : `Goes to all of them.`}
+            ? `${plural(rest, "attribute")} not shown, different between these classes`
+            : "For all of them"}
         </p>
       )}
     </FormPart>
@@ -219,7 +219,7 @@ function AttributeRow({
     a.type === "select" || a.type === "multiselect"
       ? options.map((o) => o.name).join(", ") || "No options yet"
       : TYPES.find((t) => t.value === a.type)?.label,
-    holdsWords && !open && "filled in with the words in the box",
+    holdsWords && !open && "filled in by itself",
     isSecond && "below the transcript",
     a.required && "required",
     a.show_if && whenOf(a.show_if, others),
@@ -283,7 +283,7 @@ function AttributeRow({
             </Field>
           </div>
           {holdsWords && (
-            <p className="text-ink-2 text-small">Filled in with the words in the box.</p>
+            <p className="text-ink-2 text-small">Filled in with the words in the box</p>
           )}
           {(a.type === "select" || a.type === "multiselect") && (
             <OptionList

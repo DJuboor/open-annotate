@@ -67,7 +67,6 @@ export function Cut({
           ? `Cut ${plural(pictures, "picture")} into pieces`
           : "Cut the picture into pieces"
       }
-      description="Each piece becomes a picture with a task of its own, so several people can share the work."
       onSubmit={start}
       footer={
         <>
@@ -79,9 +78,9 @@ export function Cut({
       }
     >
       {data ? (
-        <Field label="Size of a piece, in pixels">
+        <Field label="Piece size, in pixels">
           <Segmented
-            aria-label="Size of a piece, in pixels"
+            aria-label="Piece size, in pixels"
             className="w-full"
             value={String(size?.side ?? picked ?? "")}
             onChange={(side) => setPicked(Number(side) as Side)}
@@ -96,26 +95,22 @@ export function Cut({
           {size
             ? `${inWords(size)}${size.pictures < pictures ? `, from ${count(size.pictures)} of ${count(pictures)}` : ""}`
             : possible.length
-              ? "The picture is not larger than one piece of this size"
+              ? "The picture is not larger than that"
               : "The picture is not larger than one piece"}
         </p>
       )}
       <p className="mt-3 text-pretty text-ink-3 text-small">
-        Labels go along, cut at the edges.{" "}
-        {pictures > 1 ? "The whole pictures leave" : "The whole picture leaves"} this project, with
-        what people wrote about {pictures > 1 ? "them, and stay in their" : "it, and stays in its"}{" "}
-        dataset.
+        Labels go along. The whole {pictures > 1 ? "pictures leave" : "picture leaves"} this project
+        with the comments, and {pictures > 1 ? "stay in their" : "stays in its"} dataset.
       </p>
       {each > 1 && (
         <p className="mt-3 text-pretty text-small text-warn">
-          {count(each)} people label every item of this project, so also every piece. For one person
-          a piece, set People per item to 1 in the settings first.
+          {count(each)} people label every piece, as set for this project.
         </p>
       )}
       {done > 0 && (
         <p className="mt-3 text-pretty text-small text-warn">
-          Pieces of a finished picture are finished too. If there is more to label, open it again
-          first.
+          Pieces of a finished picture are finished too.
         </p>
       )}
       {problem && (

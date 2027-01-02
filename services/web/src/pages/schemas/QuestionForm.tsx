@@ -43,7 +43,7 @@ const SCOPES: { value: Scope; label: string }[] = [
   { value: "message", label: "Each message" },
   { value: "response", label: "Each response" },
   { value: "context", label: "Each context document" },
-  { value: "criterion", label: "Each criterion of its rubric" },
+  { value: "criterion", label: "Each criterion" },
 ];
 
 export function QuestionForm({ ids }: { ids: ReadonlySet<string> }) {
@@ -147,7 +147,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
         </div>
         <Wrong>{titleProblem ?? idProblem}</Wrong>
       </FormHead>
-      <FormPart title="Answer" note={TYPES[q.type].note}>
+      <FormPart title="Answer" about={`${TYPES[q.type].note}.`}>
         <div className="mb-3.5">
           <Tools
             label="Kind of answer"
@@ -220,20 +220,24 @@ function One({ item: q, index }: { item: Question; index: number }) {
         <div className="mt-3.5 space-y-2 pointer-coarse:space-y-3">
           {q.type === "preference" && (
             <Checkbox checked={q.tie ?? true} onChange={(tie) => edit({ tie })}>
-              <span className="text-small">Both can be equally good</span>
+              <span className="text-small">Allow a tie</span>
             </Checkbox>
           )}
           <Checkbox checked={q.required ?? false} onChange={(required) => edit({ required })}>
-            <span className="text-small">Has to be answered</span>
+            <span className="text-small">Required</span>
           </Checkbox>
           {chat && q.type === "text" && scope !== "context" && (
-            <Checkbox checked={q.rewrites ?? false} onChange={(rewrites) => edit({ rewrites })}>
-              <span className="text-small">This is a better answer, to train models with</span>
+            <Checkbox
+              checked={q.rewrites ?? false}
+              onChange={(rewrites) => edit({ rewrites })}
+              hint="What people write is a better answer, to train models with."
+            >
+              <span className="text-small">Better answer</span>
             </Checkbox>
           )}
           {q.type !== "rubric" && (
             <Checkbox checked={q.explain ?? false} onChange={(explain) => edit({ explain })}>
-              <span className="text-small">Ask for a reason in writing</span>
+              <span className="text-small">Ask for a reason</span>
             </Checkbox>
           )}
         </div>
@@ -256,15 +260,12 @@ function One({ item: q, index }: { item: Question; index: number }) {
           {scope === "message" && <StopsAfter question={q} onChange={edit} />}
           {scope === "criterion" && (
             <div className="mt-2 space-y-3">
-              <p className="text-ink-2 text-small">
-                Each conversation brings its own criteria, in a field called rubric. People answer
-                this about each of them, for every response.
-              </p>
+              <p className="text-ink-2 text-small">From the field “rubric” of each conversation</p>
               <Checkbox
                 checked={q.show_points ?? false}
                 onChange={(show_points) => edit({ show_points })}
               >
-                <span className="text-small">Show what each one counts, and the score</span>
+                <span className="text-small">Show points and score</span>
               </Checkbox>
             </div>
           )}
@@ -286,7 +287,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
             />
             {q.type === "boolean" && (
               <div className="flex flex-wrap items-center gap-1.5 text-small">
-                <span className="mr-1 text-ink-2">Ask something more after</span>
+                <span className="mr-1 text-ink-2">Ask more after</span>
                 <Button size="xs" onClick={() => followUp(true)}>
                   Yes
                 </Button>
@@ -302,7 +303,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
         <Textarea
           rows={3}
           aria-label="Help"
-          placeholder="How to decide, for the people who label"
+          placeholder="How to decide"
           value={q.help ?? ""}
           onChange={(e) => edit({ help: e.target.value || null }, `help:${q.id}`)}
           className="px-2.5 py-1.5 text-small"
@@ -334,8 +335,7 @@ function One({ item: q, index }: { item: Question; index: number }) {
           </div>
           {q.group && q.weight != null && !scored(q) && (
             <p className="mt-2 text-ink-2 text-small">
-              Points count only for yes or no, ratings, and numbers with a lowest and a highest
-              answer. This question does not change the score.
+              Not in the score: points need yes or no, a rating, or a number with limits
             </p>
           )}
         </Fold>
@@ -357,7 +357,7 @@ function StopsAfter({
   if (!answers.length) return null;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 text-small">
-      <p className="basis-full text-ink-2">Stop at the first message that is</p>
+      <p className="basis-full text-ink-2">Stop at the first that is</p>
       {answers.map(({ value, name }) => (
         <ChoiceButton
           key={String(value)}
@@ -498,10 +498,10 @@ function Many({ questions, ids }: { questions: Question[]; ids: ReadonlySet<stri
       <FormPart title="Answers">
         <div className="space-y-1.5">
           <Checkbox checked={!!all((q) => q.required)} onChange={(required) => edit({ required })}>
-            <span className="text-small">All have to be answered</span>
+            <span className="text-small">All required</span>
           </Checkbox>
           <Checkbox checked={!!all((q) => q.explain)} onChange={(explain) => edit({ explain })}>
-            <span className="text-small">Ask for a reason in writing</span>
+            <span className="text-small">Ask for a reason</span>
           </Checkbox>
         </div>
       </FormPart>

@@ -123,7 +123,7 @@ it("only publishes when there is something to decide first", async () => {
   changes = [gone];
   publish();
   await screen.findByText("Class “Donut” was removed");
-  await screen.findByText(/until you move it to the new version/);
+  await screen.findByText(/until you move it/);
   screen.getByRole("button", { name: "Publish version 2" });
 });
 

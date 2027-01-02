@@ -60,9 +60,7 @@ export default function NewProject() {
   if (!useCan("project.create"))
     return (
       <Page title="New project" back={{ to: "/projects", label: "Projects" }} width="text">
-        <Empty title="Your role cannot start projects">
-          Ask somebody who manages projects in this organization.
-        </Empty>
+        <Empty title="Your role cannot start projects">Ask an administrator.</Empty>
       </Page>
     );
   return talks ? <NewTalk /> : <Form />;
@@ -316,7 +314,7 @@ function Form() {
     at === 0 && chosen && dataset ? (
       isComing ? (
         <p className="flex items-center gap-2 text-body">
-          <Spinner className="text-accent" /> The first files are on their way.
+          <Spinner className="text-accent" /> The first files are coming
         </p>
       ) : (
         // It stays when nothing matches, because the words that match nothing are typed in it.
@@ -329,7 +327,7 @@ function Form() {
       <div className="text-body">{lacks}</div>
     ) : plan ? (
       <p className="num text-pretty text-body">
-        {at === 2 ? `That makes ${plan.work}.` : plan.sentence}
+        {at === 2 ? `${plan.work[0]!.toUpperCase()}${plan.work.slice(1)}` : plan.sentence}
       </p>
     ) : null;
 
@@ -342,8 +340,7 @@ function Form() {
           <div className="flex flex-wrap items-center">
             <SamplesButton />
             <ButtonLink to="/projects/import" variant="ghost" size="sm" icon={Import}>
-              <span className="sm:hidden">From another tool</span>
-              <span className="max-sm:hidden">Bring a project from another tool</span>
+              From another tool
             </ButtonLink>
           </div>
         )
@@ -351,11 +348,7 @@ function Form() {
       steps={STEPS}
       at={at}
       onStep={onStep}
-      question={
-        ["What do you want to label?", "What should people say about it?", "Who does it, and how?"][
-          at
-        ]!
-      }
+      question={["What to label?", "With which labels?", "Who labels?"][at]!}
       preview={
         table ? null : chosen ? (
           <Preview
@@ -424,22 +417,17 @@ function Form() {
       )}
       {at === 1 && chosen?.modality === "chat" && (
         <p className="mt-8 text-body text-ink-2">
-          Should people go on with these conversations themselves?{" "}
           <Link
             to={`/projects/new?talk=talk-compare&dataset=${chosen.datasetId}`}
             className="text-accent-ink underline-offset-3 hover:underline"
           >
-            Let them talk with models
+            Talk with models instead
           </Link>
         </p>
       )}
       {at === 2 && chosen && choice && (
         <>
-          <Field
-            label="Name of the project"
-            error={failed?.field("name")}
-            className="mb-9 max-w-md"
-          >
+          <Field label="Name" error={failed?.field("name")} className="mb-9 max-w-md">
             <Input
               value={name}
               onChange={(e) => setTypedName(e.target.value)}
@@ -569,12 +557,7 @@ function Beginning({
   take: (files: FoundFile[]) => void;
 }) {
   const isTouch = useMedia("(pointer: coarse)");
-  if (!canAdd)
-    return (
-      <Empty title="There is no data to label yet">
-        Ask somebody who manages data in this organization to add some.
-      </Empty>
-    );
+  if (!canAdd) return <Empty title="No data yet">Ask somebody who manages data.</Empty>;
   return (
     <div className="flex min-h-80 flex-col items-center justify-center gap-5 rounded-lg border-2 border-line-2 border-dashed p-6 text-center">
       {isTaking ? (
@@ -585,15 +568,15 @@ function Beginning({
         <>
           <p className="max-w-[34ch] text-reading text-ink-2">
             {isTouch
-              ? "Images, videos, recordings, texts, Word files, tables, PDFs or point clouds. They become your first dataset."
-              : "Drop images, videos, recordings, texts, Word files, tables, PDFs or point clouds here. They become your first dataset."}
+              ? "Images, videos, recordings, texts, documents, tables or point clouds"
+              : "Drop images, videos, recordings, texts, documents, tables or point clouds here"}
           </p>
           <FileButtons
             onFiles={take}
             className="flex flex-wrap justify-center gap-2 max-sm:w-full max-sm:flex-col"
           />
           <ButtonLink to="/datasets?new=1" variant="ghost" size="sm">
-            From a bucket or somewhere else
+            From a bucket
           </ButtonLink>
           <ButtonLink
             to="/projects/new?talk=talk-compare"
@@ -601,7 +584,7 @@ function Beginning({
             size="sm"
             icon={MessagesSquare}
           >
-            No data: let people talk with models
+            Talk with models
           </ButtonLink>
         </>
       )}

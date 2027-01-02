@@ -53,7 +53,7 @@ test("work goes back with a reason, is corrected, and is accepted", async ({ wor
   const { page } = world.owner;
   await page.goto("/");
   await page.getByRole("link", { name: "News" }).first().click();
-  await expect(page.getByRole("table", { name: "Who worked on it" })).toContainText("Lena");
+  await expect(page.getByRole("table", { name: "People" })).toContainText("Lena");
 });
 
 test("a third person is asked before a reviewer, who sees every vote", async ({ world }) => {

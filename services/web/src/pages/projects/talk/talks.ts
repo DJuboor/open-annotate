@@ -37,8 +37,7 @@ export const nameOf = (speaker: Speaker, models: Model[]): string =>
 export function lacking({ models = [], answers = 2 }: Rules): string | null {
   if (!models.length)
     return answers > 1 ? "Choose who answers, at least two" : "Choose who answers";
-  if (models.length < answers)
-    return `${count(answers)} answers to a message need ${count(answers - models.length)} more`;
+  if (models.length < answers) return `Choose ${count(answers - models.length)} more`;
   return null;
 }
 

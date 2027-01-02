@@ -253,7 +253,7 @@ export function OptionList({
               <Input
                 size="xs"
                 aria-label={`What ${o.name} means`}
-                placeholder="What it means, for the people who label"
+                placeholder="What it means"
                 value={o.description ?? ""}
                 onChange={(e) => edit(i, { description: e.target.value || null })}
                 className="mt-1 ml-5 w-[calc(100%-1.25rem)] border-transparent bg-pressed/50 text-ink-2"

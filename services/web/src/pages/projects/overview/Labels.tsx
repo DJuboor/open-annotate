@@ -60,7 +60,7 @@ export function Labels({ stats }: { stats: Stats | undefined }) {
   const found = labeled(stats, counted, project.id);
   const { classes, relations, answers, numbers } = found;
   const done = items(stats.progress.done, project.modality);
-  const basis = stats.sampled ? `, estimated from a random part of ${done}` : ` in ${done}`;
+  const basis = stats.sampled ? `, estimated from a part of ${done}` : ` in ${done}`;
   const asked = answers.length + numbers.length;
   const isWritten = !classes.total && !asked && found.others.length > 0;
   // The only thing that people say about the data gets the room that classes have.
@@ -83,7 +83,7 @@ export function Labels({ stats }: { stats: Stats | undefined }) {
           </h2>
           <p className="num mt-1.5 mb-5 text-body text-ink-2">
             {plural(only.total, "answer")}
-            {basis}.
+            {basis}
           </p>
           <InOneBar of={only} isLarge />
         </section>
@@ -128,8 +128,8 @@ function Block({
       <div className="min-w-0">
         <h2 className={TITLE}>{title ?? headingOf(of, used, one, many)}</h2>
         <p className="num mt-1.5 max-w-[52ch] text-pretty text-body text-ink-2">
-          {title ? `${plural(of.total, "answer")}${basis}` : `Counted${basis}`}.{" "}
-          {tail && <span className="text-ink">{tail}</span>}
+          {title ? `${plural(of.total, "answer")}${basis}` : `Counted${basis}`}
+          {tail && <span className="text-ink">. {tail}</span>}
         </p>
         {used.length > FIRST && used[0]!.count > STEEP * used.at(-1)!.count && (
           <Tail rows={used} many={many} className="mt-6" />
@@ -210,7 +210,7 @@ function Questions({ found, basis }: { found: ReturnType<typeof labeled>; basis:
       </h2>
       <p className="num mt-1.5 text-body text-ink-2">
         {only ? plural(total, "answer") : "Counted"}
-        {basis}.
+        {basis}
       </p>
       {groups.map((group) => (
         <div key={group} className="mt-7">
@@ -358,7 +358,7 @@ function Written({ of, basis }: { of: ReturnType<typeof labeled>["others"]; basi
     <section className={BESIDE}>
       <div>
         <h2 className={TITLE}>{plural(total, "answer")}</h2>
-        <p className="num mt-1.5 text-body text-ink-2">Counted{basis}.</p>
+        <p className="num mt-1.5 text-body text-ink-2">Counted{basis}</p>
       </div>
       <RankedBars
         label="Answers to each question"

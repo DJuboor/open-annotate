@@ -195,8 +195,7 @@ export default function Projects() {
     />
   ) : archived ? (
     <Empty icon={Archive} title="Nothing is archived">
-      Archive a project in its settings when its work is over. It keeps its labels and can come
-      back.
+      Archive a project in its settings when its work is over.
     </Empty>
   ) : isLooking ? null : gone?.length ? (
     canCreate || seesAll ? (
@@ -218,7 +217,7 @@ export default function Projects() {
       </Empty>
     ) : (
       <Empty icon={Archive} title="Your projects are finished">
-        New tasks appear here when somebody adds you to another one.
+        New ones appear when somebody adds you.
       </Empty>
     )
   ) : (
@@ -233,7 +232,7 @@ export default function Projects() {
             </ButtonLink>
             {canImport && (
               <ButtonLink to="/projects/import" icon={Import}>
-                Bring a project from another tool
+                From another tool
               </ButtonLink>
             )}
           </>
@@ -241,8 +240,8 @@ export default function Projects() {
       }
     >
       {canCreate
-        ? "A project says which data is labeled, what people say about it and who does the work."
-        : "You see projects here when somebody adds you to one."}
+        ? "A project has data, labels and people."
+        : "They appear when somebody adds you to one."}
     </Empty>
   );
 

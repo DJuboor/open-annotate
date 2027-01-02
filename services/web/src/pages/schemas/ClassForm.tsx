@@ -9,6 +9,7 @@ import {
   Checkbox,
   Combobox,
   IconButton,
+  Info,
   Input,
   Menu,
   MODALITIES,
@@ -74,7 +75,7 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
   const problem =
     nameProblem ??
     (item.name.trim() && twin
-      ? "Another class has the same name. To merge them, remove one and publish. You can then give its labels to the other"
+      ? "Another class has this name. To merge them, remove one and publish, then give its labels to the other"
       : undefined);
 
   const copy = () => {
@@ -132,7 +133,7 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
           <p className="mt-2 flex flex-wrap items-center gap-x-1.5 text-ink-2 text-small">
             <Swatch color={item.color} />
             <Swatch color={double.color} />
-            Some people cannot tell this color from “{double.name}”.
+            Looks like “{double.name}” to some people.
             <TextButton
               onClick={() =>
                 edit({
@@ -157,7 +158,7 @@ function One({ item, index }: { item: ObjectClass; index: number }) {
         <Textarea
           rows={3}
           aria-label="Description"
-          placeholder="What counts as this and what does not, for the people who label"
+          placeholder="What counts, and what does not"
           value={item.description ?? ""}
           onChange={(e) => edit({ description: e.target.value || null }, `description:${item.id}`)}
           className="px-2.5 py-1.5 text-small"
@@ -232,15 +233,17 @@ function LiesIn({
             onChange(within === "none" ? { within: null, fills: false } : { within })
           }
           options={[
-            { value: "none", text: "Nothing, it stands by itself" },
+            { value: "none", text: "Nothing" },
             ...offered.map((c) => ({ value: c.id, text: c.name, note: headingOf(c) })),
           ]}
         />
         {upper && !item.moments && (
-          <Checkbox checked={!!item.fills} onChange={(fills) => onChange({ fills })}>
-            <span className="text-small">
-              They fill each {upper.name || "one"} without gaps, as sounds fill a word
-            </span>
+          <Checkbox
+            checked={!!item.fills}
+            onChange={(fills) => onChange({ fills })}
+            hint={`They fill each ${upper.name || "one"}, as sounds fill a word.`}
+          >
+            <span className="text-small">Without gaps</span>
           </Checkbox>
         )}
         <Wrong>{problem}</Wrong>
@@ -285,8 +288,11 @@ function WordsForModels({
         className="mt-1.5"
       />
       <p className="mt-1.5 text-ink-3 text-small">
-        One in each line, up to {MOST_WORDS}. A model that finds things by name looks for all of
-        them, and for the name only when it is one of them. People do not see this.
+        One per line, up to {MOST_WORDS}{" "}
+        <Info>
+          A model that finds things by name looks for all of them, and for the name only when it is
+          one of them. People do not see this.
+        </Info>
       </p>
     </>
   );
@@ -313,7 +319,7 @@ function Numbered({ heading }: { heading: ObjectClass }) {
   };
   return (
     <>
-      <FormPart title="How many there can be">
+      <FormPart title="How many">
         <div className="flex items-center gap-2">
           <IconButton
             icon={Minus}
@@ -365,7 +371,10 @@ function PartLength() {
       draft.change((s) => ({ ...s, part_ms }), "part_ms");
   };
   return (
-    <FormPart title="Length of a part">
+    <FormPart
+      title="Length of a part"
+      about="For all classes. People label one part after the other, such as the half minutes of a night."
+    >
       <div className="flex items-center gap-2 text-small">
         <Input
           size="sm"
@@ -379,9 +388,6 @@ function PartLength() {
         />
         seconds
       </div>
-      <p className="mt-1.5 text-ink-3 text-small">
-        For all classes. People label one part after the other, such as the half minutes of a night.
-      </p>
     </FormPart>
   );
 }
@@ -416,31 +422,27 @@ function Whole({ classes }: { classes: ObjectClass[] }) {
       <Checkbox
         checked={isWhole}
         onChange={(on) => change((c) => (ids.has(c.id) ? (on ? length : null) : lengthOf(c)))}
+        hint="One after the other, such as the half minutes of a night. The length is the same for all classes with whole parts."
       >
-        <span className="text-small">
-          Whole parts, one after the other, such as the half minutes of a night
-        </span>
+        <span className="text-small">Whole parts</span>
       </Checkbox>
       {isWhole && (
-        <>
-          <div className="mt-2.5 flex items-center gap-2 text-small">
-            <Input
-              size="sm"
-              inputMode="decimal"
-              aria-label="Length of a part, in seconds"
-              className="num w-18"
-              value={typed ?? String(length / 1000)}
-              onChange={(e) => {
-                setTyped(e.target.value);
-                const ms = Math.round(Number(e.target.value.replace(",", ".")) * 1000);
-                if (ms >= SHORTEST_PART) change((c) => (lengthOf(c) === null ? null : ms));
-              }}
-              onBlur={() => setTyped(null)}
-            />
-            seconds
-          </div>
-          <p className="mt-1.5 text-ink-3 text-small">The same for all classes with whole parts.</p>
-        </>
+        <div className="mt-2.5 flex items-center gap-2 text-small">
+          <Input
+            size="sm"
+            inputMode="decimal"
+            aria-label="Length of a part, in seconds"
+            className="num w-18"
+            value={typed ?? String(length / 1000)}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              const ms = Math.round(Number(e.target.value.replace(",", ".")) * 1000);
+              if (ms >= SHORTEST_PART) change((c) => (lengthOf(c) === null ? null : ms));
+            }}
+            onBlur={() => setTyped(null)}
+          />
+          seconds
+        </div>
       )}
     </FormPart>
   );
@@ -498,7 +500,7 @@ function Many({ classes, ids }: { classes: ObjectClass[]; ids: ReadonlySet<strin
             }));
           }}
         >
-          Give them colors that are easy to tell apart
+          Spread the colors
         </TextButton>
       </FormPart>
     </>
@@ -535,7 +537,7 @@ function Kinds({
         edit(on ? { kinds: [], attributes: [], skeleton: null } : { kinds: [here[0]!] })
       }
     >
-      <span className="text-small">Only a heading for the classes below it</span>
+      <span className="text-small">Only a heading</span>
     </Checkbox>
   );
   if (isHeading && hasMore)
@@ -546,13 +548,9 @@ function Kinds({
           <Checkbox
             checked={!!all((c) => c.interchangeable)}
             onChange={(interchangeable) => edit({ interchangeable })}
+            hint="Its classes only tell things apart, such as Speaker 1 and Speaker 2. People see those in use and one more."
           >
-            <span className="text-small">
-              Its classes only tell things apart, such as Speaker 1 and Speaker 2
-              <span className="mt-0.5 block text-ink-3">
-                People see those in use and one more. Who gets which number does not matter.
-              </span>
-            </span>
+            <span className="text-small">Numbered</span>
           </Checkbox>
         </div>
       </FormPart>
@@ -570,10 +568,12 @@ function Kinds({
         <>
           <FormPart title="Marked as">
             <div className="space-y-2 pointer-coarse:space-y-3">
-              <Checkbox checked={!!all((c) => c.moments)} onChange={(moments) => edit({ moments })}>
-                <span className="text-small">
-                  Moments, such as a heartbeat. One click marks one, instead of a stretch of time
-                </span>
+              <Checkbox
+                checked={!!all((c) => c.moments)}
+                onChange={(moments) => edit({ moments })}
+                hint="Such as a heartbeat. One click marks one, instead of a stretch of time."
+              >
+                <span className="text-small">Moments</span>
               </Checkbox>
               {heading}
             </div>
@@ -589,22 +589,18 @@ function Kinds({
               <Checkbox
                 checked={!!all((c) => c.moments)}
                 onChange={(moments) => edit(moments ? { moments, bands: false } : { moments })}
+                hint="Such as a tone or a click. One press marks one, instead of a stretch of time."
               >
-                <span className="text-small">
-                  Moments, such as a tone or a click. One press marks one, instead of a stretch of
-                  time
-                </span>
+                <span className="text-small">Moments</span>
               </Checkbox>
               <Checkbox
                 checked={!!all((c) => c.bands)}
                 onChange={(bands) =>
                   edit(bands ? { bands, moments: false, within: null, fills: false } : { bands })
                 }
+                hint="Such as the call of a bird, with a lowest and a highest frequency."
               >
-                <span className="text-small">
-                  Boxes on the spectrogram, such as the call of a bird, with a lowest and a highest
-                  frequency
-                </span>
+                <span className="text-small">Boxes on the spectrogram</span>
               </Checkbox>
               {heading}
             </div>
@@ -650,7 +646,7 @@ function Kinds({
       {strange.length > 0 && (
         <p className="mt-2 text-ink-3 text-small">
           {strange.map((k) => KINDS[k]?.name).join(" and ")} cannot be drawn on{" "}
-          {MODALITIES[modality].name.toLowerCase()}, which you try it on at the moment.
+          {MODALITIES[modality].name.toLowerCase()}
         </p>
       )}
       <Wrong>{problem}</Wrong>
@@ -659,15 +655,18 @@ function Kinds({
           <Checkbox
             checked={!!all((c) => c.beyond_edges)}
             onChange={(beyond_edges) => edit({ beyond_edges })}
+            hint="For things that are partly outside the picture."
           >
-            <span className="text-small">
-              Can go beyond the edge of the picture, for things that are partly outside
-            </span>
+            <span className="text-small">Beyond the edge</span>
           </Checkbox>
         )}
         {modality === "document" && used.has("bbox") && (
-          <Checkbox checked={!!all((c) => c.snaps !== false)} onChange={(snaps) => edit({ snaps })}>
-            <span className="text-small">Boxes close in on the words inside them</span>
+          <Checkbox
+            checked={!!all((c) => c.snaps !== false)}
+            onChange={(snaps) => edit({ snaps })}
+            hint="Boxes close in on the words inside them."
+          >
+            <span className="text-small">Snap to words</span>
           </Checkbox>
         )}
         {heading}

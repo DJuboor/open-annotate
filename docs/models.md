@@ -649,7 +649,7 @@ items do not count when the model is measured.
 [BenchLeader](https://www.benchleader.com/decision-models) compares decision models. Which one is
 best on your data only a trial tells.
 
-**From code:** open **Do this from code** at the bottom of the page. It shows the same steps with
+**From code:** open **From code** at the bottom of the page. It shows the same steps with
 the addresses of your project.
 
 ## Compare models

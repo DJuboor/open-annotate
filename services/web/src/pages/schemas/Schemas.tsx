@@ -159,7 +159,7 @@ export default function SchemaList() {
   const nothing = (
     <Empty
       icon={SearchX}
-      title={query ? `Nothing found for “${query}”` : "No label schema for this kind of data"}
+      title={query ? `Nothing found for “${query}”` : "No label schema for this data"}
       action={<Button onClick={() => set({ q: null, kind: null })}>Show all label schemas</Button>}
     />
   );
@@ -169,8 +169,7 @@ export default function SchemaList() {
         <LoadError error={error} retry={refetch} />
       ) : none ? (
         <Empty icon={BookMarked} title="No label schemas yet" action={make}>
-          A label schema says what people mark and which questions they answer. Every project labels
-          with one.
+          It says what people mark and which questions they answer.
         </Empty>
       ) : (
         <>

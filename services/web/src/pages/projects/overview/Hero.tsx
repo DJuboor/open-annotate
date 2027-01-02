@@ -125,9 +125,7 @@ export function Hero({
 
 /** When it will be done, said as carefully as such a guess deserves. */
 function outlook({ remaining, per_day, done_on }: Schemas["Forecast"], project: Project): string {
-  if (!remaining) return "Everything is done.";
-  const end = done_on
-    ? `all are done around ${date(`${done_on}T12:00:00`)}`
-    : "the rest takes more than ten years";
-  return `${paceInWords(per_day)}. If that goes on, ${end}${toDueDate({ ...project, done_on })}.`;
+  if (!remaining) return "Everything is done";
+  const end = done_on ? `done around ${date(`${done_on}T12:00:00`)}` : "more than ten years to go";
+  return `${paceInWords(per_day)}, ${end}${toDueDate({ ...project, done_on })}`;
 }

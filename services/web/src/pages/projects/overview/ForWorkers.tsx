@@ -58,7 +58,7 @@ export function ForWorkers() {
   return (
     <Page title={project.name} description={project.description} width="text">
       {project.archived_at ? (
-        <p className="text-body">This project is archived. It gives out no tasks.</p>
+        <p className="text-body">This project is archived</p>
       ) : failed ? (
         <LoadError
           error={failed.error}
@@ -129,7 +129,7 @@ export function ForWorkers() {
         </section>
       ) : (
         <div className="text-body">
-          <p className="font-[620] text-heading">Nothing waits for you here right now.</p>
+          <p className="font-[620] text-heading">Nothing for you right now</p>
           {finished && <p className="mt-1 text-ink-2">{finished}</p>}
         </div>
       )}
@@ -140,10 +140,7 @@ export function ForWorkers() {
             {project.instructions}
           </Markdown>
         ) : (
-          <p className="text-body text-ink-2">
-            Nobody has written instructions for this project yet. Ask in a comment on a task when
-            something is not clear.
-          </p>
+          <p className="text-body text-ink-2">No instructions yet. Ask in a comment on a task.</p>
         )}
       </article>
     </Page>

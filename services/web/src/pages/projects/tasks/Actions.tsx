@@ -163,7 +163,7 @@ export function Actions({
                 { action: "accept" },
                 {
                   title: `Accept ${plural(n.review, "task")} without review?`,
-                  body: "Their labels become final. Where several people labeled a task, the labels that agree most with the others are kept.",
+                  body: "Their labels become final. Of several people, the labels that agree most with the others are kept.",
                   action: "Accept",
                 },
               ),
@@ -191,7 +191,7 @@ export function Actions({
                 { action: "make_gold" },
                 {
                   title: `Measure people with ${plural(n.done, "finished task")}?`,
-                  body: "The final labels become the known answer. People get such a task like any other and are compared with the answer. It leaves the numbers and exports of the project.",
+                  body: "They become gold tasks with the final labels as the known answer, and leave the numbers and exports of the project.",
                   action: "Use as known answers",
                 },
               ),
@@ -354,7 +354,7 @@ function Assign({
   );
 }
 
-const CHOOSE = "Choose one or more people. The tasks are spread evenly over them.";
+const CHOOSE = "The tasks are spread evenly over the people you choose.";
 
 /** The people who can get the tasks, with how much they have open already. */
 function Team({
@@ -373,11 +373,7 @@ function Team({
       stays
       className="max-h-72"
       placeholder={hasTeams ? "Name, email or team" : "Name or email"}
-      empty={
-        people.length
-          ? "Nobody found"
-          : "Nobody in this project can do that. Add people in its settings."
-      }
+      empty={people.length ? "Nobody found" : "Nobody in this project can do that"}
       chosen={new Set(chosen)}
       onPick={(id) => onChange(toggled(chosen, id))}
       options={people.map((p) => ({
@@ -474,7 +470,7 @@ function Priority({ total, onChange }: { total: number; onChange: (priority: num
       >
         <Field
           label={`Priority of ${plural(total, "task")}`}
-          hint="Higher comes first. Normal is 0, and it can be below 0."
+          hint="Higher comes first. Normal is 0."
         >
           <Input
             autoFocus
@@ -509,7 +505,7 @@ function ToReview({
       open
       onOpenChange={(on) => !on && onClose()}
       title="Send finished tasks to review"
-      description="They stop counting as done until a reviewer has accepted them."
+      description="They stop counting as done until they are accepted."
       onSubmit={() => onSend(wanted < total ? wanted : undefined)}
       footer={
         <>

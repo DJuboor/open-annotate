@@ -129,9 +129,9 @@ function Form({ templates }: { templates: Template[] }) {
   const noTopics = !conversations
     ? fromData
       ? "Choose a dataset"
-      : "Write a topic, or let people talk freely"
+      : "Write a topic"
     : topics.length > MOST_TOPICS
-      ? `${count(topics.length)} conversations are too many to paste. Up to ${count(MOST_TOPICS)} work, and more as a table`
+      ? `At most ${count(MOST_TOPICS)} conversations, or more as a table`
       : null;
   const missing = [null, noTopics, lacking(rules), name.trim() ? null : "Give the project a name"];
   const at = Math.min(Math.max(Number(one("step") ?? 1) - 1, 0), STEPS.length - 1);
@@ -240,9 +240,9 @@ function Form({ templates }: { templates: Template[] }) {
           />
           {(rules.answers ?? 2) > 1 && (rules.models?.length ?? 0) > 2 && (
             <div className="mt-7">
-              <h2 className="mb-2 font-[620] text-body">How many answer each message?</h2>
+              <h2 className="mb-2 font-[620] text-body">Answers per message</h2>
               <Segmented
-                aria-label="How many answer each message"
+                aria-label="Answers per message"
                 value={String(rules.answers)}
                 onChange={(n) => setRules({ ...changed, answers: Number(n) })}
                 options={["2", "3", "4"]
@@ -251,8 +251,7 @@ function Form({ templates }: { templates: Template[] }) {
               />
               {rules.models!.length > rules.answers! && (
                 <p className="mt-2 max-w-[56ch] text-ink-2 text-small">
-                  Each conversation draws {rules.answers} of the {rules.models!.length} and keeps
-                  them to its end.
+                  Each conversation draws {rules.answers} of the {rules.models!.length}
                 </p>
               )}
             </div>
@@ -262,8 +261,8 @@ function Form({ templates }: { templates: Template[] }) {
       {isLast && (
         <>
           <Field
-            label="Name of the project"
-            hint="People who talk see it, so do not name the models"
+            label="Name"
+            hint="People who talk see it, so do not name the models."
             error={failed?.field("name")}
             className="mb-9 max-w-md"
           >
@@ -352,7 +351,7 @@ function Topics({
           content: topics && (
             <>
               <Field
-                label="One topic on each line"
+                label="Topics, one per line"
                 hint="Each becomes a conversation. Say what the person wants, not what to write."
               >
                 <Textarea
@@ -373,10 +372,10 @@ function Topics({
                 )}
                 {topics.text.trim() && (
                   <span className="flex items-center gap-3">
-                    Conversations about each topic
+                    Conversations per topic
                     <Amount
                       live
-                      aria-label="Conversations about each topic"
+                      aria-label="Conversations per topic"
                       min={1}
                       max={100}
                       value={topics.each}
@@ -390,12 +389,11 @@ function Topics({
         },
         {
           value: "data",
-          label: "A dataset or table",
+          label: "Dataset",
           content: (
             <>
               <p className="mb-5 max-w-[60ch] text-pretty text-body text-ink-2">
-                A table with a column “topic”, or chats that have begun already. Where a person had
-                the last word, the models answer that first.
+                A table with a column “topic”, or chats that have begun
               </p>
               {problem && (
                 <Notice tone="bad" title="Nothing here can be talked about" className="mb-6">

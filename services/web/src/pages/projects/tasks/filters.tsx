@@ -212,9 +212,7 @@ export function useTaskFilters() {
             value={Math.round((agreement ?? 1) * 100)}
             onChange={(v) => set({ agreement: v === 100 ? null : String(v / 100) })}
           />
-          <p className="mt-2 text-caption text-ink-3">
-            Only tasks that several people labeled have one.
-          </p>
+          <p className="mt-2 text-caption text-ink-3">Of tasks that several people labeled</p>
         </div>
       ),
     },

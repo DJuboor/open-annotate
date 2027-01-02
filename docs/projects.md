@@ -86,19 +86,18 @@ preview, and its settings open at the right, or from below on a phone.
 Good to know:
 
 - **Groups** put classes under a heading. They make a long list short, and each group gets a key.
-- **Classes that only tell things apart**, such as Speaker 1 and Speaker 2: choose this in the
-  settings of their heading, and say how many there can be. People see those in use and one more.
+- **Classes that only tell things apart**, such as Speaker 1 and Speaker 2: tick **Numbered**
+  in the settings of their heading, and say how many there can be. People see those in use and one more.
 - **Parts of one length**, such as the half minutes of a night: write 30 under **Length of a part**,
   in the settings of a class for stretches of time. It is for all classes, in sensor data and sound.
-- **A second text**, such as “66” for “sixty six”: tick **Write each transcript in a second way too**
+- **A second text**, such as “66” for “sixty six”: tick **Second transcript**
   in the settings of a class for what people say, and give it a name. It stands below the transcript,
   and exports have both.
 - **Relations** can be required, as in "every price belongs to a product". A label without one gets
   a sign, and **Submit** goes to it. A relation can also mean that labels are **the same thing**,
   such as all mentions of one person.
 - **Written answers** are for remarks. For what you want to count, let people choose from a list.
-  When people write a better answer than the model, tick **This is a better answer, to train models
-  with**, and the exports for training use it.
+  When people write a better answer than the model, tick **Better answer**, and the exports for training use it.
 
 ### Versions
 
@@ -123,7 +122,7 @@ New classes, new options and new names break nothing. Removing a class that was 
 new class or question, a link beside the project shows what was finished before it existed.
 
 **Versions** also shows every earlier version, what changed in it, and a file of it to download.
-**Start a draft from it** goes back to one. **Code** has the schema as YAML or JSON, to copy, to
+**Edit from here** goes back to one. **Code** has the schema as YAML or JSON, to copy, to
 change, or to replace with a file.
 
 ## Conversations with models
@@ -331,7 +330,7 @@ Nobody gets the same one twice, so with 20 gold tasks and a share of 10% a perso
 after about 200 tasks. Have enough, and add new ones.
 
 Gold tasks leave the progress of the project, are never reviewed, and are not in exports unless you
-tick **Include gold tasks that are still in use**. **Stop using it** turns one back
+tick **Include gold tasks**. **Stop using it** turns one back
 into a normal task and deletes what people labeled on it as a check.
 
 A result below 70% counts as missed. When everybody misses a task, the page says **Check the
@@ -514,7 +513,7 @@ to tasks that nobody has opened yet. See [Models](models.md).
 1. The overview says **Everything is done**. **Home** shows skipped tasks and reviews that still
    wait.
 2. Export the final labels, see [Data](data.md). To study disagreement, choose
-   **What every person and model said**, which OpenAnnotate JSON Lines and Label Studio can hold.
+   **Everybody’s labels**, which OpenAnnotate JSON Lines and Label Studio can hold.
 3. **Settings**, **General**, **Archive**: the project leaves the lists and gives out
    no more tasks. Its labels can still be exported, and **Bring back** undoes it.
 

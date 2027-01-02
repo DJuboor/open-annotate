@@ -63,7 +63,7 @@ export function Work() {
   const people = (data?.people ?? []).filter((p) => p.submitted + p.reviewed + p.skipped > 0);
   return (
     <Section
-      title="Who worked on it"
+      title="People"
       actions={
         <>
           <Segmented
@@ -83,7 +83,7 @@ export function Work() {
               size="xs"
               icon={Download}
             >
-              Every day as CSV
+              CSV
             </ButtonLink>
           )}
         </>
@@ -95,7 +95,7 @@ export function Work() {
         <div className="overflow-x-auto">
           <DataTable
             key={String(all)}
-            label="Who worked on it"
+            label="People"
             className="min-w-[44rem]"
             rows={all ? people : people.slice(0, FEW)}
             rowKey={(p) => p.user.id}

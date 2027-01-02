@@ -78,10 +78,7 @@ export function Unpublished({ onDesign }: { onDesign: () => void }) {
       <h2 className="num font-[620] text-heading">Version {next} is not published yet</h2>
       {problems.length > 0 ? (
         <>
-          <p className="mt-1 mb-3 text-body text-ink-2">
-            {problems.length === 1 ? "One thing has" : `${problems.length} things have`} to be
-            corrected first. Choose one to go there.
-          </p>
+          <p className="mt-1 mb-3 text-body text-ink-2">{problems.length} to correct first</p>
           <Problems onGo={onDesign} />
         </>
       ) : (
@@ -94,16 +91,13 @@ export function Unpublished({ onDesign }: { onDesign: () => void }) {
         >
           <div className="min-w-0">
             {first ? (
-              <p className="text-body text-ink-2">
-                {sizeOf(schema)}. Projects can label with it from then on, and you can go on
-                changing the draft.
-              </p>
+              <p className="text-body text-ink-2">{sizeOf(schema)}</p>
             ) : changes ? (
               changes.length ? (
                 <ChangeList changes={changes} />
               ) : (
                 <p className="text-body text-ink-2">
-                  People would not notice a difference to version {detail.latest_version}.
+                  No difference for people to version {detail.latest_version}
                 </p>
               )
             ) : (
@@ -113,23 +107,22 @@ export function Unpublished({ onDesign }: { onDesign: () => void }) {
           <div className="space-y-5">
             {!first && (
               <div className="text-ink-2 text-small">
-                <h3 className="mb-1 font-[620] text-ink">For work under way</h3>
                 <p className="text-pretty">
                   {detail.project_count === 0
-                    ? "No project labels with it yet, so nothing changes for anybody."
+                    ? "No project uses it yet."
                     : goesAlong
-                      ? `People label with version ${next} in “${only.name}” right away. Finished ${things(2, only.modality)} keep their labels.`
+                      ? `People in “${only.name}” label with version ${next} right away. Finished ${things(2, only.modality)} keep their labels.`
                       : `Nothing changes for ${[
                           ...projects.map((p) => `“${p.name}”`),
                           ...(hidden > 0 ? [`${plural(hidden, "project")} you cannot see`] : []),
                         ].join(
                           ", ",
-                        )} until you move ${detail.project_count === 1 ? "it" : "them"} to the new version. You can do that right here after you publish.`}
+                        )} until you move ${detail.project_count === 1 ? "it" : "them"}, here, after you publish.`}
                 </p>
                 {lost && (
                   <p className="mt-2 text-pretty">
-                    Labels are never deleted. Those that no longer fit stay as they are, and people
-                    see what to correct when they open them.
+                    Labels that no longer fit stay, and people see what to correct when they open
+                    them.
                   </p>
                 )}
               </div>
@@ -145,7 +138,7 @@ export function Unpublished({ onDesign }: { onDesign: () => void }) {
             {(!!error || !!wrong || clash) && (
               <Notice tone="bad">
                 {clash
-                  ? `${clash.who} changed the same things. Decide that first.`
+                  ? `${clash.who} changed the same. Decide that first.`
                   : messageOf(error ?? wrong)}
               </Notice>
             )}

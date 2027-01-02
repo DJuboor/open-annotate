@@ -93,14 +93,14 @@ test("people talk with two models, and what they prefer and correct trains the n
     .click();
   await page.getByRole("radio", { name: "Compare two answers" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("One topic on each line").fill("Cancel a hotel\nPlan a dinner");
+  await page.getByLabel("Topics, one per line").fill("Cancel a hotel\nPlan a dinner");
   await expect(page.getByText("2 conversations.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await connect(page, url, "Tuned", "good");
-  await expect(page.getByText("One more model")).toBeVisible(); // its place is there already
+  await expect(page.getByText("Add a model")).toBeVisible(); // its place is there already
   await connect(page, url, "Base", "poor");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Name of the project").fill("Hotel desk");
+  await page.getByLabel("Name", { exact: true }).fill("Hotel desk");
   await page.getByRole("button", { name: /^Reviewed/ }).click();
   await page.getByRole("button", { name: "All", exact: true }).click();
   await page.getByRole("button", { name: "Create project" }).click();

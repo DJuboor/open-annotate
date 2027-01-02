@@ -11,6 +11,7 @@ import {
   Checkbox,
   Empty,
   Field,
+  Info,
   Input,
   LoadError,
   type Modality,
@@ -154,10 +155,10 @@ export function SchemaQuestion({
     <Checkbox
       checked={designFirst}
       onChange={onDesignFirst}
-      hint="For attributes, descriptions, keys and more"
+      hint="For attributes, descriptions, keys and more."
       className="mt-8"
     >
-      Open the schema designer afterwards
+      Open the designer afterwards
     </Checkbox>
   );
   return (
@@ -347,7 +348,7 @@ function QuickEdit({
       )}
       {original && JSON.stringify(original) !== JSON.stringify(schema) && (
         <p className="text-body text-ink-2">
-          {isEmpty(schema) && "Nothing is left to label. Add a class or a question, or "}
+          {isEmpty(schema) && "Nothing left to label. Add a class or a question, or "}
           <TextButton onClick={() => onChange(original)}>
             {isEmpty(schema) ? "bring the template back" : "Bring the template back"}
           </TextButton>
@@ -396,8 +397,8 @@ function TagAnswers({
         ))}
       </ul>
       <p className="mt-3 max-w-prose text-body text-ink-2">
-        Each of the {things(2, modality)} begins with its {areFolders(tags) ? "folder" : "tag"} as
-        the suggested answer. People submit it or choose another one.
+        Suggested from the {areFolders(tags) ? "folders" : "tags"}{" "}
+        <Info>People submit the suggested answer or choose another one.</Info>
       </p>
     </section>
   );
@@ -667,7 +668,7 @@ function Existing({
   const [words, setWords] = useState("");
   const { data: chosen } = useSchema(id);
   if (!schemas) return <Pictures />;
-  if (!schemas.length) return <Empty title="Your organization has no label schemas yet" />;
+  if (!schemas.length) return <Empty title="No label schemas yet" />;
   const kindOf = (s: Schemas["OntologyOut"]) => modalityOf(s.beginning);
   const fits = (s: Schemas["OntologyOut"]) => Number(kindOf(s) === modality);
   const found = schemas
@@ -709,15 +710,14 @@ function Existing({
       {!found.length && <Empty title={`No label schema is called “${words.trim()}”`} />}
       {chosen?.latest && !fitsData(chosen.latest.label_schema, modality) && (
         <p className="mt-6 text-body text-ink">
-          The classes of “{chosen.name}” cannot be marked on {things(2, modality)}. Choose another
-          label schema.
+          “{chosen.name}” does not fit {things(2, modality)}
         </p>
       )}
       {chosen?.latest && (
         <p className="mt-6 text-body text-ink-2">
           Version {chosen.latest.version}
-          {chosen.project_count > 0 && `, used by ${plural(chosen.project_count, "project")}`}.
-          {chosen.has_draft && " It has changes that are not published; they are not used."}
+          {chosen.project_count > 0 && `, used by ${plural(chosen.project_count, "project")}`}
+          {chosen.has_draft && ", with unpublished changes that are not used"}
         </p>
       )}
     </>

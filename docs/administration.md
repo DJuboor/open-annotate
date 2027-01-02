@@ -22,7 +22,7 @@ When the mail server refuses one, **Invited** says so with its answer, and **New
 link to send yourself, with the same role and projects; the earlier link stops working. **Withdraw**
 stops a link that nobody has used.
 
-You can also invite people while you start a project, at **Who takes part?** They are in it from the
+You can also invite people while you start a project, at **People** They are in it from the
 start, and find their work as soon as they accept.
 
 To change what somebody may do, choose another role next to their name. Open tasks that the new role

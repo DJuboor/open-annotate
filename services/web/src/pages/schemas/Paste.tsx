@@ -73,8 +73,8 @@ export function Paste() {
     <FileDrop onFiles={take} hint="Drop to read its classes" className="grid gap-8 lg:grid-cols-2">
       <div>
         <Field
-          label="Class names, a configuration or a schema"
-          hint="One class in each line, indented below its parent. Also reads COCO, YOLO, Label Studio, YAML and JSON."
+          label="Names or a schema"
+          hint="One class per line, indented below its parent. Also reads COCO, YOLO, Label Studio, YAML and JSON."
           error={error ? messageOf(error) : null}
         >
           <Textarea
@@ -119,7 +119,7 @@ export function Paste() {
         ) : text && reading ? (
           <Spinner className="text-ink-3" />
         ) : (
-          <p className="text-ink-3 text-small">What was found appears here.</p>
+          <p className="text-ink-3 text-small">Nothing read yet</p>
         )}
       </div>
     </FileDrop>

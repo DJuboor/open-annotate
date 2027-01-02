@@ -104,7 +104,7 @@ export function AddData({
         await (job && finished(job).catch(toastError));
         if (isOpen.current) return importLabels();
       } else onClose();
-      const pictures = upload ? "The pictures are on their way" : "The pictures are here";
+      const pictures = upload ? "Adding pictures" : "Pictures added";
       toast(`${pictures}. Their ${plural(labels.length, "file")} with labels can follow`, {
         label: "Import labels",
         run: importLabels,
@@ -131,7 +131,6 @@ export function AddData({
       size="lg"
       onOpenChange={(open) => !open && onClose()}
       title="Add data"
-      description="Items that are in this project already are left out."
       onSubmit={() =>
         chosen &&
         taken &&
@@ -190,10 +189,8 @@ export function AddData({
             {labels.length > 0 && (
               <Notice tone="warn" title={`${plural(labels.length, "file")} with labels`}>
                 {canImport
-                  ? upload
-                    ? "Add the pictures first. Then you can import their labels."
-                    : "Add the pictures, and their labels come next."
-                  : "They are left out. A manager can import them when the pictures are here."}
+                  ? "Add the pictures first"
+                  : "Left out. A manager can import them later."}
               </Notice>
             )}
             {tables.length + described.length > 0 && (
@@ -209,16 +206,12 @@ export function AddData({
             {taken === 0 && (
               <div className="text-body text-ink-2">
                 {upload ? (
-                  "The first files are on their way."
+                  "The first files are coming"
                 ) : anywhere === 0 ? (
                   <NothingToLabel chosen={chosen} failed={broken} />
                 ) : (
                   anywhere &&
-                  `${
-                    broken
-                      ? `${items(broken, kind)} could not be opened. Everything else`
-                      : "Everything"
-                  } that matches is in this project already. Take another part or another dataset.`
+                  `${broken ? `${items(broken, kind)} could not be opened. ` : ""}Everything else is in this project already`
                 )}
               </div>
             )}
@@ -234,9 +227,8 @@ export function AddData({
         )}
         {canImport && (
           <p className="mt-6 text-body text-ink-2">
-            Do you have labels for items of this project?{" "}
             <Link to={importPage} className="text-accent-ink hover:underline">
-              Bring in a file with labels
+              Import labels
             </Link>
           </p>
         )}

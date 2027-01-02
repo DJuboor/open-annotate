@@ -83,7 +83,7 @@ function ForReaders() {
     <Page title={project.name} description={project.description}>
       {project.archived_at && (
         <Notice className="mb-6" title="This project is archived">
-          It gives out no tasks. Bring it back in its{" "}
+          It gives out no tasks. Restore it in its{" "}
           <Link className="underline underline-offset-3" to={`${at}/settings`}>
             settings
           </Link>
@@ -94,7 +94,7 @@ function ForReaders() {
         <Notice
           tone="warn"
           className="mb-6"
-          title="People have nothing to say about the data yet"
+          title="No classes or questions yet"
           action={
             <ButtonLink
               size="sm"
@@ -102,12 +102,11 @@ function ForReaders() {
               icon={Shapes}
               to={`/schemas/${project.ontology.ontology_id}`}
             >
-              Design the label schema
+              Open schema
             </ButtonLink>
           }
         >
-          Add classes or questions, publish them, then choose that version in the settings of this
-          project.
+          Publish some, then choose that version in the settings.
         </Notice>
       )}
       {batches?.length === 0 && !progress.total ? (
@@ -126,7 +125,7 @@ function ForReaders() {
             )
           }
         >
-          Each item you add becomes a task that people can label.
+          Each item becomes a task.
         </Empty>
       ) : (
         <>

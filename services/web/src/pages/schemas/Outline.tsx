@@ -78,7 +78,7 @@ export function Outline({
         <div className="shrink-0 px-3 pt-1 pb-2">
           <SearchInput
             size="sm"
-            placeholder="Search in it"
+            placeholder="Search"
             value={query}
             onChange={setQuery}
             className="w-full"
@@ -112,7 +112,7 @@ export function Outline({
       )}
       {draft.readOnly && (
         <p className="shrink-0 px-4 py-3 text-ink-3 text-small">
-          You can look at everything here and try it. Your role does not let you change it.
+          You can look and try, not change it
         </p>
       )}
     </aside>
@@ -289,9 +289,9 @@ function Add({ part }: { part: Part }) {
 }
 
 const TEXTS: Record<Part, { name: string; empty: string }> = {
-  classes: { name: "Classes", empty: "What people mark: a car, a name, a cough." },
-  questions: { name: "Questions", empty: "What people answer, about all of it or its parts." },
-  relations: { name: "Relations", empty: "What links two marked things, such as “works for”." },
+  classes: { name: "Classes", empty: "What people mark: a car, a name, a cough" },
+  questions: { name: "Questions", empty: "What people answer" },
+  relations: { name: "Relations", empty: "What links two marked things" },
 };
 /** What the line says, and an example of what it understands while somebody writes in it. */
 const ADD: Record<Part, { label: string; hint: string }> = {

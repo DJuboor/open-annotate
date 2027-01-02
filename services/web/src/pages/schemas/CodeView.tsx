@@ -142,16 +142,15 @@ export function CodeView() {
           <div className="mt-3 flex min-h-10 flex-wrap items-center gap-2">
             {changed ? (
               <>
-                <p className="min-w-56 flex-1 text-small">This is not the draft yet.</p>
-                <Button onClick={() => setText(code)}>Discard what I changed</Button>
+                <p className="min-w-56 flex-1 text-small">Not the draft yet</p>
+                <Button onClick={() => setText(code)}>Discard</Button>
                 <Button variant="primary" loading={busy} onClick={use}>
                   Use as the draft
                 </Button>
               </>
             ) : (
               <p className="text-pretty text-ink-3 text-small">
-                Change it here, or paste or open another one. Keep the ids of what people labeled
-                already: labels refer to them.
+                Keep the ids of what people labeled: labels refer to them.
               </p>
             )}
           </div>

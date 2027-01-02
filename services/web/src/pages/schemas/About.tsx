@@ -76,13 +76,9 @@ export function About() {
   };
   return (
     <>
-      <FormPart title={empty ? "What should people label?" : "This label schema"}>
-        <p className="text-pretty text-ink-2 text-small">
-          {empty
-            ? "Classes are what they mark, questions are what they answer. Write the first ones into the structure, or paste a list there."
-            : draft.readOnly
-              ? "Choose something in the structure or in the preview to see everything about it."
-              : "Choose something in the structure or in the preview to change it. Projects keep what they have until you publish."}
+      <FormPart title={empty ? "Nothing here yet" : "Label schema"}>
+        <p className="text-ink-3 text-small">
+          {empty ? "Add a class or a question" : "Choose something in the structure"}
         </p>
       </FormPart>
       {problems > 0 && (
@@ -102,9 +98,7 @@ export function About() {
         />
       </FormPart>
       <FormPart title="Used by">
-        {detail.project_count === 0 && (
-          <p className="text-ink-3 text-small">No project labels with it yet.</p>
-        )}
+        {detail.project_count === 0 && <p className="text-ink-3 text-small">No project yet</p>}
         <ul className="-mx-2">
           {projects.map((p) => (
             <li key={p.id}>

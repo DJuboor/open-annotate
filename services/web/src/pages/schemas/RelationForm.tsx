@@ -7,9 +7,9 @@ import { useDraft, useDraftState } from "./draft";
 import type { RelationType } from "./edits";
 
 const MEANINGS: { value: NonNullable<RelationType["means"]>; label: string }[] = [
-  { value: "link", label: "One has to do with the other" },
-  { value: "order", label: "One comes right after the other" },
-  { value: "same", label: "Both are the same thing" },
+  { value: "link", label: "Link" },
+  { value: "order", label: "Comes right after" },
+  { value: "same", label: "Same thing" },
 ];
 
 export function RelationForm({ ids }: { ids: ReadonlySet<string> }) {
@@ -82,7 +82,7 @@ function One({ item, index, remove }: { item: RelationType; index: number; remov
       </FormHead>
       <FormPart title="Between">
         {classes.length === 0 ? (
-          <p className="text-ink-3 text-small">Add the classes first that this relation links.</p>
+          <p className="text-ink-3 text-small">Add classes first</p>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2">

@@ -75,7 +75,7 @@ export function WorkQuestion({
             <Part
               label="Messages"
               value={lengthInWords(talk)}
-              note="How often the person writes. From the first number on, they may submit the conversation."
+              note="How often the person writes."
               options={LENGTHS.map(([min_turns, max_turns]) => ({
                 name: lengthInWords({ min_turns, max_turns }),
                 on: talk.min_turns === min_turns && talk.max_turns === max_turns,
@@ -111,7 +111,7 @@ export function WorkQuestion({
             <Part
               label="People per item"
               value={persons(people)}
-              note={`Several people label the same ${one} without seeing each other’s labels. It costs more and shows how reliable they are.`}
+              note="Several people do not see each other’s labels. That shows how reliable they are."
               options={[1, 2, 3].map((n) => ({
                 name: persons(n),
                 on: people === n,
@@ -138,8 +138,8 @@ export function WorkQuestion({
           value={share === 0 ? "Nobody" : share === 100 ? "all of them" : `${share}% of them`}
           note={
             several
-              ? "The share a second pair of eyes checks. Items on which people agree less than 50% are always reviewed, also when it is only about one question or about what they marked."
-              : "The share a second pair of eyes checks before it is done."
+              ? "Items on which people agree less than 50% are always reviewed."
+              : "The rest is done at once."
           }
           options={SHARES.map(([n, name]) => ({
             name,
@@ -162,11 +162,11 @@ export function WorkQuestion({
         {several && share < 100 ? `, ${share ? "and" : "except"} where they differ a lot.` : "."}
       </p>
 
-      <h2 className="mt-10 mb-3 font-[620] text-heading">Who takes part?</h2>
+      <h2 className="mt-10 mb-3 font-[620] text-heading">People</h2>
       <People {...everybody} chosen={chosen} onChange={onPeople} labelers={labelers} />
       {!everybody.isPending && labelers < people && (
         <Notice tone="warn" className="mt-5">
-          Each {one} needs {people} people, and only {labelers} can label. Add people, or{" "}
+          Each {one} needs {people} people, and {labelers} can label. Add people, or{" "}
           <TextButton onClick={() => set({ labels_per_item: Math.max(1, labelers) })}>
             ask for {Math.max(1, labelers)}
           </TextButton>

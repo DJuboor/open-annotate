@@ -81,18 +81,15 @@ export function GroupForm({ id: group }: { id: string }) {
           }}
           className="font-medium"
         />
-        <p className="mt-2 text-ink-3 text-small">
-          Give points to what a good answer has, and points below zero to what it must not have.
-          People see the score while they answer.
-        </p>
       </FormHead>
       <FormPart
         title="Criteria"
+        about="Points for what a good answer has, and below zero for what it must not have. People see the score while they answer."
         actions={
           (best > 0 || worst < 0) && (
             <span className="num text-ink-2 text-small" data-best>
-              {count(best)} points at best
-              {worst < 0 && `, up to ${count(-worst)} taken off`}
+              {worst < 0 && `${count(worst)} to `}
+              {count(best)} points
             </span>
           )
         }
@@ -152,14 +149,10 @@ export function GroupForm({ id: group }: { id: string }) {
         <AddLine
           autoFocus={!some.length}
           aria-label="Add a criterion"
-          placeholder="Add a criterion, such as “+5 Names a source”"
+          placeholder="+5 Names a source, or paste a list"
           onAdd={add}
           onLines={add}
         />
-        <p className="mt-1.5 px-0.5 text-caption text-ink-3">
-          Paste a list to add many at once. Points can stand before or after: “-10 Is rude”, “Is
-          clear (3)”.
-        </p>
       </FormPart>
     </div>
   );

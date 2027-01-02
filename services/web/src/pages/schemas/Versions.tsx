@@ -56,8 +56,7 @@ export function Versions({ onDesign }: { onDesign: () => void }) {
             title="Nothing is published yet"
             action={<Button onClick={onDesign}>Go to the draft</Button>}
           >
-            Each time you publish, what people label with is kept here, and labels always say which
-            version they were made with.
+            Every version you publish is kept here.
           </Empty>
         )}
         {latest && (
@@ -120,7 +119,7 @@ function Actions({ version: v, onDesign }: { version: Version; onDesign: () => v
             toast(`The draft is what version ${v.version} was`, draft.undoLast);
           }}
         >
-          Start a draft from it
+          Edit from here
         </Button>
       )}
       <Menu
@@ -161,21 +160,21 @@ function Latest({
           <p className="mt-1.5 mb-4 text-ink-3 text-small">Published {madeBy(v)}</p>
           <Actions version={v} onDesign={onDesign} />
           <div className="mt-7 mb-2 flex items-center gap-3">
-            <h3 className="flex-1 font-[620] text-body">Projects with this schema</h3>
+            <h3 className="flex-1 font-[620] text-body">Projects</h3>
             {canCreate && (
               <ButtonLink size="sm" to={`/projects/new?schema=${detail.id}`}>
-                New project with it
+                New project
               </ButtonLink>
             )}
           </div>
           {detail.project_count ? (
             <ProjectRows projects={projects} hidden={hidden} latest={v} />
           ) : (
-            <p className="text-ink-3 text-small">No project labels with it yet.</p>
+            <p className="text-ink-3 text-small">No project yet</p>
           )}
         </div>
       </div>
-      <More title="What is in it">
+      <More title="Contents">
         <Contents schema={v.label_schema} />
       </More>
       {versions.length > 1 && (
