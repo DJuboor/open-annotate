@@ -1,4 +1,4 @@
-/** Somebody reviews a photo: what two people said differently, and what one person marked. */
+/** Somebody reviews what two people said differently, and what one person marked. */
 import { randomUUID } from "node:crypto";
 import { expect, pictureOn, saved, take, test, type Workspace } from "./world";
 
@@ -80,6 +80,42 @@ test("a reviewer is led from one difference to the next, and decides with one ke
   expect(places.get("two_wheeler")).toMatchObject(box("two_wheeler", thing!).data);
   const { x, y } = places.get("person") as { x: number; y: number };
   expect([x > person![0], y]).toEqual([true, person![1]]);
+});
+
+test("a reviewer types what neither of two people heard", async ({ world }) => {
+  const project = await world.sample("voices", { labels_per_item: 2 });
+  const { page, api } = world.owner;
+  const task = (await world.open(project)).find((t) => t.item_key === "barber-in-a-hurry.mp3")!;
+  for (const [name, text] of Object.entries({ Lena: "That I want.", Tom: "That I went." })) {
+    const { api } = await world.person(name, "reviewer", project);
+    await api.call("POST", `/tasks/${task.id}/claim`, {});
+    const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+    const turn = { class_id: "speaker_1", kind: "segment" };
+    await api.call("POST", `/tasks/${task.id}/submit`, {
+      base_version: 0,
+      deletes: annotations.map((a) => a.id), // what a model suggested
+      upserts: [
+        { ...turn, id: randomUUID(), data: { start_ms: 19_050, end_ms: 23_500, text } },
+        { id: randomUUID(), class_id: "clarity", kind: "answer", data: { value: "clear" } },
+      ],
+    });
+  }
+
+  await take(page, task);
+  const bar = page.getByRole("group", { name: "What people said differently" });
+  await expect(bar).toContainText("Words");
+  await page.keyboard.press("e");
+  await expect(page.getByRole("textbox", { name: /^What is said at/ })).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("That I won't.");
+  await page.keyboard.press("Enter");
+  await expect(bar).toContainText("1 settled");
+  await page.keyboard.press("x"); // nobody writes any more
+
+  await saved(page);
+  const { annotations } = await api.call<Workspace>("GET", `/tasks/${task.id}`);
+  const said = annotations.find((a) => a.kind === "segment")!;
+  expect(said.data).toMatchObject({ text: "That I won't." });
 });
 
 test("a reviewer goes through what one person marked, and corrects it on the way", async ({

@@ -5,6 +5,7 @@ import { createStore } from "zustand/vanilla";
 import type { Board, Projection } from "../canvas/board";
 import { useEditor, useSession } from "../context";
 import { useToCheck } from "../panels/toCheck";
+import type { Label } from "../types";
 import {
   answerOf,
   askedOf,
@@ -13,6 +14,7 @@ import {
   type Standing,
   standingOf,
 } from "./review";
+import type { Dispute } from "./versions";
 
 const NOTHING = createStore<ReviewState>()(() => ({
   open: null,
@@ -56,6 +58,25 @@ export function useAnswerAsked(): string | null {
 
 /** Whether the digits choose what people said, and nothing else. */
 export const useIsLed = (): boolean => useReview((s) => s.open !== null && !s.editing);
+
+/**
+ * Calls this when somebody begins to change by hand what was written, with the label that has it and
+ * the name of the attribute, so that the caret goes there.
+ */
+export function useByHand(
+  about: Dispute["about"],
+  write: (label: Label, name: string | null) => void,
+): void {
+  const { review } = useSession();
+  const isByHand = useReview((s) => s.editing);
+  const latest = useRef(write);
+  latest.current = write;
+  useEffect(() => {
+    const dispute = isByHand ? review?.dispute : undefined;
+    const [label] = dispute?.about === about ? review!.own(dispute) : [];
+    if (label) latest.current(label, dispute!.name);
+  }, [isByHand, review, about]);
+}
 
 /** In a recording and a text whatever is marked becomes a label, without a tool for it. */
 const ALWAYS_DRAWN = ["audio", "series", "text", "chat"];

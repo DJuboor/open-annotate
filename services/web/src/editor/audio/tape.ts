@@ -948,7 +948,11 @@ export class Tape {
    */
   finish(type = !!this.typing): void {
     const { review } = this.session;
-    if (review?.state.editing) return review.done();
+    if (review?.state.editing) {
+      this.player.pause();
+      this.typing?.field.blur();
+      return review.done();
+    }
     const { selected } = this;
     const isChecking = selected.some((s) => this.session.isToCheck(s.label));
     if (!this.session.state.readOnly) this.confirm(selected);

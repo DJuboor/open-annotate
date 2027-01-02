@@ -53,6 +53,12 @@ function Question({ dispute }: { dispute: Dispute }) {
   const isLong = isNarrow || all.length > BESIDE || all.some((v) => (v.text?.length ?? 0) > SHORT);
   const texts = withoutShared(all.map((v) => v.text ?? ""));
   const own_ = review.own(dispute);
+  const keyOf = (version: number) => {
+    // By hand, digits are written. In an answer to train on, Enter makes a new line.
+    const isWritten = state.editing && !!review.versions.question(dispute)?.rewrites;
+    if (version === chosen) return isWritten ? undefined : "enter";
+    return version < 0 || state.editing ? undefined : String(version + 1);
+  };
   const isGone = dispute.about === "there" && !own_.length;
 
   /** What is there goes, or what is right about it does not matter any more. */
@@ -109,7 +115,7 @@ function Question({ dispute }: { dispute: Dispute }) {
       key={i}
       version={{ text: text && texts[at]!, color }}
       by={by.flatMap((id) => review.people.get(id) ?? [])}
-      keys={i === chosen ? "enter" : i < 0 || state.editing ? undefined : String(i + 1)}
+      keys={keyOf(i)}
       isChosen={i === chosen}
       isLong={isLong}
       other={dispute.about === "words" ? texts[at ? 0 : 1] : null}

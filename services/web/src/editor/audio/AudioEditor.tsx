@@ -7,7 +7,7 @@ import { useClasses, useEditor } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Preparing } from "../Preparing";
 import { Attributes, Card, Compare, ItemQuestions, Marks, Suggestions, useChosen } from "../panels";
-import { useSight } from "../review/hooks";
+import { useByHand, useSight } from "../review/hooks";
 import { Channels } from "./Channels";
 import { Keys } from "./Keys";
 import { TallHandle } from "./LookFields";
@@ -81,6 +81,7 @@ function ToCheck() {
 function Work() {
   const tape = useTape();
   useSight((sight) => sight?.range && tape.study({ start: sight.range[0], end: sight.range[1] }));
+  useByHand("words", () => tape.enter());
   const small = useSmall();
   const hasSigns = useTapeState((s) => s.signs > 0);
   const box = useRef<HTMLDivElement>(null);

@@ -68,6 +68,7 @@ export function NameBar({ small = false }: { small?: boolean }) {
     const label = segment?.label;
     if (label && name) session.update(label.id, { data: { ...label.data, text: name } });
     done();
+    if (name && session.review?.state.editing) session.review.done();
   };
   const write = () => {
     setText(segment?.text ?? "");

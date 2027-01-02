@@ -5,7 +5,7 @@
  * over the work only where much is asked about a label.
  */
 import { Check, Maximize, Minus, Plus, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { listed, percent } from "@/lib/format";
 import { Button, IconButton, Info, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
@@ -115,17 +115,21 @@ export function Bar({
   label,
   above,
   className,
+  onKeyDown,
   children,
 }: {
   label: string;
   above?: ReactNode;
   className?: string;
+  /** Keys in its fields. */
+  onKeyDown?: (event: KeyboardEvent) => void;
   children: ReactNode;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
+      onKeyDown={onKeyDown}
       data-hint="" // messages keep clear of it
       className={cn(
         "flex max-w-full animate-fade flex-col rounded-[14px] bg-raised shadow-pop",
