@@ -59,9 +59,7 @@ export function Rest() {
     <section id="rest" className="section wide">
       <h2>Mark one car, find the rest</h2>
       <p className="lead">
-        Somebody clicked the red car and pressed one key, and a model outlined {cars.sure} more
-        things like it. It runs in the browser: no server with a graphics card, and the picture
-        stays in your network.
+        One click on the red car and one key: {cars.sure} more outlines, made in the browser.
       </p>
       <div className="lot">
         <div ref={picture} className="ground">
@@ -127,19 +125,17 @@ export function Rest() {
       </div>
       <div className="notes">
         <p>
-          Of these {cars.sure} outlines, 25 hold one car each. The others are the cabs of two
-          trucks, a motorcycle, the back of a pickup, and two cars in one outline. Four cars are
-          missing, and the slider brings two of them back. Click what is wrong and it is gone.
+          25 of these {cars.sure} outlines hold one car each, and four cars are missing. Click what
+          is wrong and it is gone.
         </p>
         <p>
-          The picture is one corner of a drone's view of Accra with 1.75 billion pixels. In the
-          editor it moves like a map, and labels are measured in meters. Nobody has to cut it up
-          first, and slides from a microscope work the same way.
+          One corner of a drone's view of Accra with 1.75 billion pixels. It moves like a map, and
+          labels are measured in meters. Slides from a microscope work the same way.
         </p>
         <p>
-          This was recorded on a laptop. The first outlines came after 4 seconds, and all {ALL}{" "}
-          after 13. On 190 public pictures it found 59% of what one example stood for, and 53% of
-          what it showed was right. Picture:{" "}
+          On a laptop, the first outlines came after 4 seconds and all {ALL} after 13. On 190 public
+          pictures it found 59% of what one example stood for, and 53% of its finds were right.
+          Picture:{" "}
           <a href="https://source.coop/open-cities/ai-challenge">GFDRR Labs, Open Cities</a>, CC BY
           4.0.
         </p>

@@ -62,21 +62,20 @@ export function Install() {
         </div>
         <ol className="steps">
           <li>
-            <a href="https://docs.docker.com/get-started/get-docker/">Docker</a> downloads the app
-            and a Postgres database, and waits until both answer.
+            <a href="https://docs.docker.com/get-started/get-docker/">Docker</a> downloads and
+            starts the app and its database.
           </li>
           <li>
-            Open <code>http://localhost:8080</code> and create the first account. It stays on your
-            machine.
+            Open <code>http://localhost:8080</code> and create an account, on your machine only.
           </li>
-          <li>Start with an example project, or drop your own files.</li>
+          <li>Begin with an example, or drop your files.</li>
         </ol>
         <ul className="links">
           <li>
             <a href={`${FILE}/docs/README.md`}>Documentation</a>
           </li>
           <li>
-            <a href={`${FILE}/docs/moving.md`}>Bring projects from Label Studio, CVAT and others</a>
+            <a href={`${FILE}/docs/moving.md`}>From Label Studio, CVAT and others</a>
           </li>
           <li>
             <a href={`${FILE}/infrastructure/README.md`}>Servers, Kubernetes and AWS</a>

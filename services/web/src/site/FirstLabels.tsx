@@ -4,18 +4,18 @@ import { FILE } from "./links";
 const FOUND = [
   {
     what: "Heartbeats in ECGs",
-    on: "109,494 beats that experts marked in MIT-BIH Arrhythmia",
+    on: "109,494 beats in MIT-BIH Arrhythmia",
     score: "99.9%",
     measure: "found",
   },
   {
     what: "Calls of birds",
-    on: "1,919 calls of nine kinds in an hour of a forest",
+    on: "1,919 calls in an hour of a forest",
     score: "90%",
     measure: "found",
   },
   {
-    what: "What is said, with the time of each word",
+    what: "Words, with their times",
     on: "Two doctor’s calls of PriMock57, with every “uh”",
     score: "89%",
     measure: "of words right",
@@ -33,8 +33,8 @@ const FOUND = [
     measure: "found",
   },
   {
-    what: "What a sentence describes, such as “the cup on the left”",
-    on: "265 sentences about photos, 67 of them about something that is not there",
+    what: "Things by a sentence, “the cup on the left”",
+    on: "265 sentences about photos, 67 about something that is not there",
     score: "66%",
     measure: "fully right",
   },
@@ -45,15 +45,11 @@ export function FirstLabels() {
     <section id="first-labels" className="section wide trips">
       <div>
         <h2>Models label first, on your machines</h2>
-        <p className="lead">
-          One command starts most of them. People begin with what a model found, and say with one
-          key that it is right or wrong.
-        </p>
+        <p className="lead">One command starts most of them. One key keeps what they found.</p>
         <p className="note">
-          Organs in CT and MR, outlines from a click and objects by the names of your classes come
-          from models as well.{" "}
+          Also organs in CT and MR, outlines from a click, and objects by name.{" "}
           <a href={`${FILE}/docs/models.md#which-model-for-what`}>
-            Which model for what, and where each is weak
+            Every model, and where it is weak
           </a>
         </p>
       </div>

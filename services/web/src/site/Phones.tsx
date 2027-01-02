@@ -13,25 +13,25 @@ const SCREENS = [
     light: outlineLight,
     dark: outlineDark,
     alt: "The bow of a fishing boat, enlarged, with an outline that follows its ropes and flags",
-    says: "Tap an object and its outline is there. Two fingers zoom in to correct it.",
+    says: "Tap for an outline",
   },
   {
     light: settleLight,
     dark: settleDark,
     alt: "Seven aerial photos under the question: freeway or overpass?",
-    says: "People saw these photos differently. Tap the ones on the wrong side, then settle them all.",
+    says: "Settle where people disagree",
   },
   {
     light: cloudLight,
     dark: cloudDark,
     alt: "A street in a laser scan, with boxes around cars, cyclists and pedestrians",
-    says: "Tap a car in a scan and a box closes around it. Two fingers move and turn the street.",
+    says: "Tap a car for its box",
   },
   {
     light: voiceLight,
     dark: voiceDark,
     alt: "A recording of two speakers, with a waveform in two colors above what each of them says",
-    says: "Listen, correct the words, and say who spoke.",
+    says: "Correct what was said, and by whom",
   },
 ];
 
@@ -39,7 +39,7 @@ export function Phones() {
   return (
     <section id="phone" className="section wide phones">
       <h2>The same work on a phone</h2>
-      <p className="lead">Every editor has controls for fingers, the ones above included.</p>
+      <p className="lead">Every editor works with fingers.</p>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: arrow keys move a row that is wider than the window */}
       <ul tabIndex={0}>
         {SCREENS.map(({ light, dark, alt, says }) => (

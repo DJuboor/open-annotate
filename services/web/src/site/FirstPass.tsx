@@ -41,9 +41,8 @@ export function FirstPass() {
     <section id="first-pass" className="section wide">
       <h2>Let a model do what it is sure of</h2>
       <p className="lead">
-        A model answers everything, and people answer some of it without seeing what the model said.
-        The curve shows how often the two agree. You choose how sure the model has to be: it
-        finishes those items, and people get the rest.
+        People answer some items without seeing what the model said, and the curve shows how often
+        they agree. Drag the line to choose how much the model finishes.
       </p>
       <p className="result" aria-live="polite">
         The model finishes <b>{percent(point.share)}</b>, people get <b>{count(left)}</b> of{" "}
@@ -89,20 +88,18 @@ export function FirstPass() {
       </div>
       <div className="notes">
         <p>
-          The check never stops, because data changes and a model does not notice. Some of the items
-          it is sure of keep going to people who do not see its answer, and when agreement falls,
-          you see it on the curve.
+          The check never stops: some of the items it is sure of keep going to people who do not see
+          its answer.
         </p>
         <p>
-          The model has to be at least {percent(point.threshold)} sure here. With{" "}
-          {count(point.compared)} items compared, the true agreement is between{" "}
-          {percent(point.low, 1)} and {percent(point.high, 1)}, which is the gray band. Drag the
-          line, or use the arrow keys.
+          Here it has to be at least {percent(point.threshold)} sure. The gray band is what{" "}
+          {count(point.compared)} compared items leave open: {percent(point.low, 1)} to{" "}
+          {percent(point.high, 1)}.
         </p>
         <p>
-          This is a real measurement. A small text model (TF-IDF and logistic regression) learned
-          from {count(learned_from)} questions of bank customers and sorted {count(questions)} new
-          ones into {topics} topics, which people had done before. The data is{" "}
+          Measured with a small text model (TF-IDF and logistic regression) that learned from{" "}
+          {count(learned_from)} questions of bank customers and sorted {count(questions)} new ones
+          into {topics} topics. Data:{" "}
           <a href="https://github.com/PolyAI-LDN/task-specific-datasets">Banking77</a>, CC BY 4.0.
         </p>
       </div>

@@ -21,10 +21,10 @@ const COLORS: Record<string, string> = {
   Title: "#cc79a7",
 };
 const SEEN = [
-  "The general model finds things by name. Here it takes the page for an item of a list, and the table for text.",
-  "Paragraphs and headings are there. It misses the table.",
-  "Now it sees the table too.",
-  "It is surer of the table, and still takes the caption above it for text.",
+  "It takes the page for an item of a list, and the table for text.",
+  "It finds paragraphs and headings, and misses the table.",
+  "It finds the table.",
+  "It is surer of the table, and still takes its caption for text.",
 ];
 
 export function Train() {
@@ -58,8 +58,7 @@ export function Train() {
       <div>
         <h2>Your labels become a model</h2>
         <p className="lead">
-          One click trains a detector on what your team has labeled, on your own graphics card. It
-          labels the next pictures for you.
+          One click trains a detector on your own graphics card. It labels the next pictures.
         </p>
       </div>
       <figure>
@@ -119,9 +118,8 @@ export function Train() {
           {SEEN[at]}
         </p>
         <p className="note">
-          The numbers are mAP50 on 300 pages of other documents. The trainings took 7, 9 and 18
-          minutes on a laptop. You can take the model with you: a ZIP with an ONNX file and a short
-          program that runs it. <a href={`${FILE}/docs/models.md`}>How training works</a>
+          mAP50 on 300 pages of other documents, after 7, 9 and 18 minutes on a laptop. The model is
+          yours to download, as ONNX. <a href={`${FILE}/docs/models.md`}>How training works</a>
         </p>
       </div>
     </section>

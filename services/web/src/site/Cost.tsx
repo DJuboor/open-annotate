@@ -12,12 +12,10 @@ const NAMES: Record<Setup, string> = {
   large: "AWS, large",
 };
 const ABOUT: Record<Setup, string> = {
-  "one server": "One Lightsail machine with 8 GB of memory runs everything",
-  small: "Containers for the app and its worker, and a managed database",
-  medium:
-    "Two copies of the app, and a database with a standby in another zone. Adds more under load",
-  large:
-    "Three copies of the app, two workers and a larger database with a standby. Adds more under load",
+  "one server": "One Lightsail machine with 8 GB",
+  small: "Containers and a managed database",
+  medium: "Two copies of the app, a database with a standby",
+  large: "Three copies of the app, two workers, a larger database with a standby",
 };
 const SIZES = [
   { name: "Text or a chat, 5 KB", mb: 0.005 },
@@ -62,8 +60,9 @@ export function Cost() {
     <section id="cost" className="section wide">
       <h2>What it costs to run</h2>
       <p className="lead">
-        The software costs nothing, so this is the bill of your cloud. Prices of Amazon Web Services
-        in {cost.region}, read on December 26, 2026, before tax.
+        The bill of your cloud: Amazon Web Services in{" "}
+        <span className="whitespace-nowrap">{cost.region}</span>, prices of December 26, 2026,
+        before tax.
       </p>
       <div className="grid gap-x-20 gap-y-10 lg:grid-cols-2">
         <div className="grid content-start gap-8">
@@ -84,7 +83,7 @@ export function Cost() {
             </div>
             <p className="note mt-2">
               {ABOUT[setup]}. {people > carries(setup) ? "Only enough" : "Enough"} for about{" "}
-              {count(carries(setup))} people at the same time.
+              {count(carries(setup))} people at once.
             </p>
           </fieldset>
           <label className="slider">
@@ -157,18 +156,16 @@ export function Cost() {
       </div>
       <div className="notes">
         <p>
-          For comparison, {people === 1 ? "one user" : `${count(people)} users`} of CVAT Online on
-          the monthly Team plan {people === 1 ? "is" : "are"} {dollars(Math.max(people, 2) * 33)}
-          {people < 2 && ", because it starts at two"}. They host it for you, and here somebody has
-          to look after the server.
+          CVAT Online costs {dollars(Math.max(people, 2) * 33)} for{" "}
+          {people === 1 ? "one user" : `${count(people)} users`} on the monthly Team plan
+          {people < 2 && ", which starts at two"}. It is hosted for you; here somebody has to look
+          after the server.
         </p>
         <p>
-          Files that you keep add up: every month of them costs the same again. How many people a
-          size carries is estimated from{" "}
-          <a href={`${FILE}/bench/README.md#load-test`}>a load test</a>: on a laptop, 500 simulated
-          people worked in a project of a million images, and 99 of 100 saves took 17 ms or less. A
-          model server with a graphics card for suggestions would add {dollars(cost.model_server)}.
-          Smart select runs in the browser and adds nothing.{" "}
+          Files add up: each month of them costs the same again. A model server with a graphics card
+          adds {dollars(cost.model_server)}. How many people a size carries is estimated from{" "}
+          <a href={`${FILE}/bench/README.md#load-test`}>a load test</a>: 500 simulated people on a
+          laptop, and 99 of 100 saves in 17 ms or less.{" "}
           <a href={`${FILE}/infrastructure/cost/README.md`}>How this is calculated</a>
         </p>
       </div>

@@ -34,8 +34,8 @@ export function Compare() {
     <section id="compare" className="wide section">
       <h2>Nothing costs extra</h2>
       <p className="lead">
-        OpenAnnotate has one edition, and it costs nothing. What the others have was read on their
-        own pages on {READ_ON}, and each mark leads there.
+        One edition, free. What the others have is from their own pages on {READ_ON}, where each
+        mark leads.
       </p>
       <ul className="signs">
         {Object.entries(SAYS).map(([is, text]) => (
@@ -109,8 +109,7 @@ export function Compare() {
         ))}
       </table>
       <p className="note">
-        Included means that it is in the edition whose price is at the top. Editions and prices
-        change, so check before you decide.
+        Included means in the edition whose price is at the top. Editions and prices change.
       </p>
     </section>
   );

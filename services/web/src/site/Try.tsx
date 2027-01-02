@@ -108,9 +108,8 @@ export function Try({ kinds }: { kinds: Kind[] }) {
     <section id="try" className={whole ? "section wide whole" : "section wide"}>
       <h2>This is the real editor, not a video</h2>
       <p className="lead">
-        {kinds.length} kinds of work with real data, right here and without an account. What you
-        label shows up beside it, as your training code would get it. <a href={DEMO}>The demo</a>{" "}
-        has the rest of the app: datasets on a map, reviews, reports and a team at work.
+        {kinds.length} kinds of work, and beside each what you export. <a href={DEMO}>The demo</a>{" "}
+        has the rest of the app.
       </p>
       <Tabs
         kinds={kinds}
@@ -171,11 +170,10 @@ export function Try({ kinds }: { kinds: Kind[] }) {
           }}
         />
         <p>
-          A picture, PDF, text or recording. It stays in this tab: nothing is uploaded, and the
-          network panel of your browser shows it.{" "}
+          A picture, PDF, text or recording. Nothing is uploaded.{" "}
           <span role="status">
             {kind.id === "video"
-              ? "UETrack follows the ship in your browser, on your own computer. The model and what runs it are 30 MB."
+              ? "UETrack follows the ship in your browser, 30 MB."
               : (kind.id === "outline" || model) && `${describe(model)}.`}
           </span>
         </p>
@@ -257,8 +255,7 @@ const Turn = ({ label, onClick }: { label: string; onClick: () => void }) => (
 );
 
 function First({ kind, own }: { kind: Kind; own: string | null }): ReactNode {
-  if (own)
-    return `${own} is open in this tab. The classes are examples, in your project you choose them.`;
+  if (own) return `${own} is open in this tab, with example classes.`;
   if (!kind.touch) return kind.first;
   return (
     <>
@@ -275,12 +272,12 @@ function describe(model: Model | null): string {
       return `Getting EdgeTAM, ${Math.round(model.progress * 100)}% of 15 MB`;
     case "ready":
       return model.quick
-        ? "EdgeTAM is running in your browser, on your own computer. The main things in these photos have outlines it made before"
-        : "EdgeTAM is ready for your own pictures. It is slow in this browser, so the samples use outlines it made before";
+        ? "EdgeTAM runs in your browser. The main things in these photos have outlines it made before"
+        : "EdgeTAM is slow in this browser, so the samples use outlines it made before";
     case "failed":
-      return "This browser could not start EdgeTAM. The samples still work, with outlines it made before";
+      return "This browser could not start EdgeTAM. The samples use outlines it made before";
     default:
-      return "Outlines made with EdgeTAM. The model and what runs it are 22 MB and load when you start";
+      return "EdgeTAM makes the outlines. Its 22 MB load when you start";
   }
 }
 
@@ -335,7 +332,7 @@ function Export({
         )}
       </header>
       {rows.length === 0 ? (
-        <p className="empty">What you label appears here at once, as it is exported.</p>
+        <p className="empty">What you label appears here.</p>
       ) : (
         <ol ref={list}>
           {rows.map((row) => (
