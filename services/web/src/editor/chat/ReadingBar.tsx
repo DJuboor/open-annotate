@@ -105,7 +105,7 @@ export function TextMenu({
     { keys: "f", label: other, group: "Reading", run: onFormatted },
   ]);
   useShortcuts(
-    [{ keys: "d", label: "Mark words that differ", group: "Reading", run: onComparing }],
+    [{ keys: "d", label: "Mark differences", group: "Reading", run: onComparing }],
     comparing !== undefined,
   );
   return (
@@ -138,13 +138,15 @@ export function TextMenu({
           onSelect: onFormatted,
         },
         {
-          label: whole ? "Cut long results" : "Show long results in full",
+          label: "Full results",
           icon: UnfoldVertical,
+          checked: whole,
           onSelect: () => setWhole(!whole),
         },
         comparing !== undefined && {
-          label: comparing ? "Stop marking words that differ" : "Mark words that differ",
+          label: "Mark differences",
           icon: GitCompareArrows,
+          checked: comparing,
           keys: "d",
           onSelect: onComparing,
         },

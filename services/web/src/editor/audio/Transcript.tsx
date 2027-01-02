@@ -220,13 +220,13 @@ export function Transcript() {
 function Start({ readOnly }: { readOnly: boolean }) {
   const small = useSmall();
   const { parts, onlyBoxes } = useTape();
-  const drag = small ? "Rest a finger on" : "Drag over";
+  const drag = small ? "Hold and drag" : "Drag";
   const how = readOnly
-    ? "Nothing is labeled."
+    ? "Nothing labeled"
     : parts
-      ? `${small ? "Tap a class" : "Press the number of a class"} to label the marked part. The next one follows.`
+      ? `${small ? "Tap a class" : "Press a number"} to label the marked part`
       : onlyBoxes
-        ? `${drag} a call on the spectrogram to draw a box around it.`
-        : `${drag} the sound${small ? " and move it" : ""} to label a part of it.`;
+        ? `${drag} over a call on the spectrogram`
+        : `${drag} over the sound to label it`;
   return <p className="text-pretty px-6 py-5 text-ink-2 max-md:px-4 max-md:py-3">{how}</p>;
 }

@@ -18,7 +18,7 @@ const SIZE = { large: 188, small: 96 }; // of its longer side
 const NARROW = 640; // pixels of the canvas, such as in a preview next to a form
 const MOMENT = 300; // ms
 const PHOTO = 100_000_000; // pixels: nobody has to look at all of a photo of this size from near
-const NEXT = "Next part you have not looked at closely";
+const NEXT = "Next unseen part";
 
 /** A share of a picture in words, so that a rest is never rounded away. */
 const percent = (share: number): string =>
@@ -148,7 +148,7 @@ export function Overview({ board, levels }: { board: Board; levels: Levels }) {
     const from = { x0: x - w, y0: y - h, x1: x + w, y1: y + h };
     // From the whole picture it starts at the top.
     const part = seen.next(isFar ? { ...from, x0: -2 * w, x1: 0, y0: -h, y1: h } : from);
-    if (!part) toast("You have looked at all of it closely");
+    if (!part) toast("You have seen all of it");
     else stage.moveTo({ scale: close, x: -part.x0 * close, y: -part.y0 * close });
     return !!part;
   }, [board, stage, seen]);
@@ -166,7 +166,7 @@ export function Overview({ board, levels }: { board: Board; levels: Levels }) {
       const left = 1 - seen.share;
       if (problems?.length || left < 0.005 || left > 0.99) return problems;
       const sure = await confirm({
-        title: `${percent(left)} of ${isSlide ? "what is on this slide" : "this picture"} was not looked at closely`,
+        title: `${percent(left)} of ${isSlide ? "what is on this slide" : "this picture"} was not seen up close`,
         body: "It is dark in the small picture. Cancel to see the next part of it.",
         action: "Submit anyway",
       });
@@ -215,7 +215,7 @@ export function Overview({ board, levels }: { board: Board; levels: Levels }) {
         <div className={cn("flex items-center", isSmall ? "justify-center" : "gap-1 pt-1 pl-1.5")}>
           {!isSmall && (
             <span className="num min-w-0 flex-1 truncate text-caption text-ink-2" role="status">
-              {share >= 1 ? "All looked at closely" : `${percent(share)} looked at closely`}
+              {share >= 1 ? "All seen" : `${percent(share)} seen`}
             </span>
           )}
           <IconButton

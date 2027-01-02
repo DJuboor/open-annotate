@@ -91,7 +91,7 @@ export function ThumbBar({
         {one && (
           <IconButton
             icon={CopyCheck}
-            label="Label the same words everywhere"
+            label="Label everywhere"
             size="md"
             onClick={() => labelEverywhere(session, one)}
           />

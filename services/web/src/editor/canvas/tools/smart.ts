@@ -72,10 +72,8 @@ export class SmartTool implements Tool {
 
   get hint(): string {
     if (this.segmenter.store.getState().phase !== "ready") return "";
-    if (this.board.state.touch)
-      return this.busy ? "Tap to add a part" : "Tap a thing, or draw a box around it";
-    if (!this.thing && !this.steps.length)
-      return "Click a thing to select it, or drag a box around it";
+    if (this.board.state.touch) return this.busy ? "Tap to add a part" : "Tap a thing";
+    if (!this.thing && !this.steps.length) return "Click a thing. Or drag a box around it";
     return "Click to add a part";
   }
 

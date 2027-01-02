@@ -29,7 +29,7 @@ export function SendBack({ onClose }: { onClose: () => void }) {
   const words = inWords(authors, schema);
   return (
     <ReasonDialog
-      title="Send this back"
+      title="Send back"
       label="What needs to change?"
       action="Send back"
       ready={isEverybody || chosen.size > 0}

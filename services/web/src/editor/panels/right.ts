@@ -64,7 +64,7 @@ export function useRight(
   useShortcuts([
     {
       keys: "enter",
-      label: "Say that the suggestion is right, and go to the next one",
+      label: "Keep it, and go to the next one",
       group: "Suggestions",
       when: () => (isSuggested || waits()) && !session.state.oneByOne,
       run,

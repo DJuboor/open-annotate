@@ -306,7 +306,7 @@ export function TalkEditor() {
               ) : (
                 <div className="flex flex-wrap items-center gap-1 border-t py-3 text-ink-2">
                   <p className="mr-auto">
-                    This conversation has {plural(most, "message")}, the most it can have.
+                    {most} of {plural(most, "message")}
                   </p>
                   <LastMessage
                     hasBetter={!!newest?.rewritten}
@@ -415,7 +415,11 @@ function Conversation({
         <div ref={bottom.content} className={cn(isEmpty && "my-auto py-6")}>
           {isEmpty && (
             <Opening title={topic || "Talk about whatever you like"}>
-              {talking ? howItGoes(answering, least, most) : "Nothing was said yet."}
+              {!talking
+                ? "Nothing yet"
+                : answering > 1
+                  ? "Write a message, then choose the better answer"
+                  : "Write a message, and a model answers"}
             </Opening>
           )}
           {content.messages.length > 0 && (
@@ -440,15 +444,6 @@ function Conversation({
       </div>
     </>
   );
-}
-
-function howItGoes(answers: number, least: number, most: number): string {
-  const who =
-    answers > 1
-      ? `Write a message. ${["", "", "Two", "Three", "Four"][answers]} answers come back, and the conversation goes on with the better one.`
-      : "Write a message, and a model answers.";
-  if (least === most) return `${who} It has ${plural(most, "message")}.`;
-  return least > 1 ? `${who} Write at least ${least} messages.` : who;
 }
 
 /** What it is about, always in view, and how far it is. */

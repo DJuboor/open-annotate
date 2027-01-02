@@ -31,15 +31,14 @@ export class BoxTool implements Tool {
   }
 
   get hint(): string {
-    if (this.board.state.touch)
-      return this.tableIn ? "Draw a box around the table" : "Draw a box with one finger";
+    if (this.board.state.touch) return this.tableIn ? "Draw around the table" : "Draw a box";
     if (this.tableIn)
       return this.busy
         ? "Click the opposite corner"
-        : "Drag a box around the table, or click two corners";
+        : "Drag around the table. Or click two corners";
     return this.busy
       ? "Click the opposite corner. Shift makes a square, Alt draws from the middle"
-      : "Drag a box, or click two corners";
+      : "Drag a box. Or click two corners";
   }
 
   get aim(): Point | null {

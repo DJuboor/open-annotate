@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { classLists } from "@/lib/labels";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Meter, TextButton, toastError } from "@/ui";
+import { Info, Meter, TextButton, toastError } from "@/ui";
 import { EditorActionsProvider } from "../actions";
 import { weightText } from "../chat/score";
 import { useEditor, useOutdated, useProblems, useSession } from "../context";
@@ -86,7 +86,7 @@ export function Gone({ question, value }: { question: Question; value: unknown }
   return (
     <p className="mb-2 flex gap-2 text-bad">
       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      {names} {gone.length === 1 ? "is" : "are"} not offered any more. Choose again.
+      {names} {gone.length === 1 ? "is" : "are"} gone. Choose again.
     </p>
   );
 }
@@ -306,8 +306,8 @@ export function Questions({
               label: !shown.some(isLeft)
                 ? "Write the answer"
                 : finish
-                  ? "Say that the suggestion is right, and submit"
-                  : "Say that the suggestion is right, and go to the next one",
+                  ? "Keep it, and submit"
+                  : "Keep it, and go to the next one",
               group: shown.some(isLeft) ? "Suggestions" : "Questions",
               when: (e: KeyboardEvent) => takesEnter(e.target as Element),
               run: () => {
@@ -426,9 +426,7 @@ export function Questions({
                     {question.title}
                     {question.required && <span className="font-normal text-ink-3"> *</span>}
                     <SignAt keys={[key]} className="ml-1 inline-grid align-baseline" />
-                    {question.explain && !answer && (
-                      <span className="font-normal text-ink-3"> (with a reason)</span>
-                    )}
+                    <Info className="ml-1">{question.help}</Info>
                   </span>
                   {question.weight != null && !scale && (
                     <span className="num shrink-0 text-caption text-ink-3">
@@ -437,9 +435,6 @@ export function Questions({
                   )}
                   {suggested && <Suggested asked={a} />}
                 </span>
-                {question.help && (
-                  <span className="mt-0.5 block text-caption text-ink-3">{question.help}</span>
-                )}
               </legend>
               <div className={scale ? "overflow-hidden px-1 py-0.5" : "clear-both"}>
                 <Gone question={question} value={answer?.value} />
@@ -500,7 +495,7 @@ export function ItemQuestions() {
     [
       {
         keys: "q",
-        label: "Answer questions with the keyboard",
+        label: "Answer with the keyboard",
         group: "Questions",
         run: () => setAnswering(!answering),
       },

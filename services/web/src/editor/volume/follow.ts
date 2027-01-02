@@ -133,7 +133,7 @@ export class Follower {
     try {
       await Promise.all(spans.map((span) => this.walk(span, slices, found, round)));
     } catch {
-      if (round === this.round) toast("A slice could not be loaded, so it ends there");
+      if (round === this.round) toast("Stopped: a slice did not load");
     }
     if (round !== this.round) return;
     this.store.setState({ busy: false, at: null });
@@ -158,9 +158,7 @@ export class Follower {
     if (around !== undefined) return this.session.amend(change);
     change();
     const made = [...shapes.values()].filter(Boolean).length;
-    toast(
-      made ? `Followed through ${plural(made, "slice")}` : "It was not found in the next slices",
-    );
+    toast(made ? `Followed through ${plural(made, "slice")}` : "Not found in the next slices");
   }
 
   private async walk(

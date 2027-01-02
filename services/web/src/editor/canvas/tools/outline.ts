@@ -42,26 +42,26 @@ export class OutlineTool implements Tool {
 
   get hint(): string {
     if (this.board.state.touch) {
-      if (this.board.state.alt) return "Draw around the part or the hole";
-      if (!this.busy) return "Tap points, or draw around it";
+      if (this.board.state.alt) return "Draw the part or hole";
+      if (!this.busy) return "Tap points, or draw";
       if (this.points.length < this.least) return "Tap the next point";
-      return this.kind === "polygon" ? "Tap the first point to close" : "Tap the next point";
+      return this.kind === "polygon" ? "Tap the first to close" : "Tap the next point";
     }
     if (!this.busy)
       return this.kind === "polygon"
-        ? "Click points or draw freely. Hold Alt to add a hole or a part to the selected label"
+        ? "Click points, or draw. Hold Alt to add a hole or a part to the selected label"
         : this.board.options.straight
-          ? "Pull from one end to the other, or click points"
-          : "Click points or draw freely";
+          ? "Pull from end to end. Or click points"
+          : "Click points, or draw";
     if (this.points.length < this.least) return "Click the next point";
-    return this.kind === "polygon" ? "Click the first point to close it" : "Double-click to finish";
+    return this.kind === "polygon" ? "Click the first to close" : "Double-click to finish";
   }
 
   get buttons(): Buttons {
     if (this.busy) return this.points.length < this.least ? {} : { finish: "Done" };
     const [chosen] = this.board.selected;
     const fits = chosen?.kind === "polygon" || chosen?.kind === "mask";
-    return this.kind === "polygon" && fits ? { alt: "Add a part or a hole" } : {};
+    return this.kind === "polygon" && fits ? { alt: "Part or hole" } : {};
   }
 
   get aim(): Point | null {

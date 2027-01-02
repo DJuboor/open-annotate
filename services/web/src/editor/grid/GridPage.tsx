@@ -135,25 +135,23 @@ export default function GridPage() {
     return (
       <Empty
         icon={Grid2x2X}
-        title={
-          allowed ? "This project needs the normal editor" : "You cannot label in this project"
-        }
+        title={allowed ? "Not for this project" : "You cannot label here"}
         className="pt-40"
         action={
           <>
-            <ButtonLink to={`/projects/${projectId}`}>Go to the project</ButtonLink>
+            <ButtonLink to={`/projects/${projectId}`}>Open project</ButtonLink>
             {checkable(project).length > 0 && project.permissions.includes("task.review") && (
               <ButtonLink to={`/projects/${projectId}/objects`}>Check objects</ButtonLink>
             )}
             {allowed && (
               <ButtonLink to={`/projects/${projectId}/label`} variant="primary">
-                Label one by one
+                One by one
               </ButtonLink>
             )}
           </>
         }
       >
-        {allowed ? reason : "Ask somebody who manages it to give you a role that can label."}
+        {allowed ? reason : "A manager can give you a role that can label."}
       </Empty>
     );
   }
@@ -311,10 +309,10 @@ function Answering({ project, work }: { project: Project; work: GridWork }) {
     if (!ready) {
       toast(
         suggested
-          ? "Accept the suggestions first, or choose another answer"
+          ? "Keep or change the suggestions first"
           : questions.length > 1
-            ? `Answer “${question.title}” of at least one item first`
-            : "Answer at least one item first",
+            ? `Answer “${question.title}” first`
+            : "Answer something first",
       );
       return;
     }
@@ -331,7 +329,7 @@ function Answering({ project, work }: { project: Project; work: GridWork }) {
     );
     if (done.length < ready) {
       toast(
-        `${plural(ready - done.length, "item")} could not be submitted. The reason is on each of them`,
+        `${plural(ready - done.length, "item")} not submitted. Each one says why`,
         undefined,
         "bad",
       );
@@ -401,7 +399,7 @@ function Answering({ project, work }: { project: Project; work: GridWork }) {
     ),
     {
       keys: isLong ? ["backspace", "delete"] : ["x", "backspace", "delete"],
-      label: "Take the answer away",
+      label: "Clear",
       group: "Answers",
       run: clear,
     },
@@ -414,7 +412,7 @@ function Answering({ project, work }: { project: Project; work: GridWork }) {
     { keys: "mod+z", label: "Undo", group: "Answers", run: undo },
     {
       keys: "enter",
-      label: "Submit what is answered",
+      label: "Submit",
       group: "Items",
       run: (event) => {
         const button = (event.target as Element | null)?.closest?.<HTMLElement>("button, a");
@@ -529,15 +527,15 @@ function Answering({ project, work }: { project: Project; work: GridWork }) {
     ? ""
     : shown
       ? touch
-        ? "Swipe for the next one"
+        ? "Swipe for the next"
         : ""
       : paint
-        ? `${verb} over ${isText ? "texts" : "photos"} that are “${paint.name}”`
+        ? `${verb} over all “${paint.name}”`
         : selection.size > 1
-          ? `The answer is for ${plural(selection.size, "selected item")}`
+          ? `For ${selection.size} selected`
           : touch
             ? `Choose an answer, then tap ${isText ? "texts" : "photos"}`
-            : `Type a ${isLong ? "name" : "number"}, or pick an answer and drag it over many`;
+            : `Type a ${isLong ? "name" : "number"}, or drag an answer over many`;
   const slider = walls.length > 1 && (
     <Slider
       aria-label="Size of the items"
@@ -848,15 +846,13 @@ function Finished({ sending, projectId }: { sending: boolean; projectId: string 
   return (
     <Empty
       icon={CircleCheck}
-      title="Nothing is left to label"
+      title="Nothing to label"
       className="pt-28"
       action={
         <ButtonLink to={`/projects/${projectId}`} variant="primary">
-          Go to the project
+          Open project
         </ButtonLink>
       }
-    >
-      New items wait here when data is added or a reviewer sends work back.
-    </Empty>
+    />
   );
 }

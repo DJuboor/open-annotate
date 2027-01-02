@@ -22,7 +22,7 @@ export function useScan(viewer: Viewer | null): { isBusy: boolean; find: () => v
     try {
       if (!(await findWords(viewer, taskId))) {
         setEmpty(new Set([...empty, page]));
-        toast("There are no words on this page");
+        toast("No words found");
       }
     } catch (error) {
       toastError(error);

@@ -32,9 +32,7 @@ export function Light({ stage }: { stage: Stage }) {
           />
         </Adjust>
       ))}
-      {light !== PLAIN && (
-        <TextButton onClick={() => setLight(PLAIN)}>Show the original again</TextButton>
-      )}
+      {light !== PLAIN && <TextButton onClick={() => setLight(PLAIN)}>Reset</TextButton>}
     </>
   );
 }

@@ -18,10 +18,10 @@ import {
 import { useStore } from "zustand";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
-import { IconButton, Textarea, TextButton } from "@/ui";
+import { IconButton, Info, Textarea, TextButton } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { useSmall } from "../Frame";
-import { useHint } from "../Hint";
+import { Told, useHint } from "../Hint";
 import type { CellTool } from "../table/CellTool";
 import { rangeOf } from "../table/grid";
 import { type Cell, withCell } from "../table/html";
@@ -148,11 +148,7 @@ export function OutcomeView({
     />
   );
   const how = useHint(
-    readOnly
-      ? ""
-      : small
-        ? "Tap a block twice to correct it"
-        : "Click a block to see where it is, and again to correct it",
+    readOnly ? "" : small ? "Tap twice to correct" : "Click a block. Click it again to correct it",
     false,
     true,
   );
@@ -165,17 +161,14 @@ export function OutcomeView({
     >
       {(small || how) && (
         <header className="flex h-10 shrink-0 items-center gap-2 border-b pr-1.5 pl-5 text-caption text-ink-3">
-          <p className="min-w-0 flex-1 truncate">{how}</p>
+          <div className="min-w-0 flex-1">{how && <Told text={how} />}</div>
           {small && <IconButton icon={X} label="Close the text" size="xs" onClick={onClose} />}
         </header>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-16">
         <div className="mx-auto max-w-[42rem]">
           {!ordered.length && !loose.length && (
-            <p className="mt-10 text-pretty text-body text-ink-2">
-              The text of the document builds up here, from the blocks that are labeled on its
-              pages.
-            </p>
+            <p className="mt-10 text-pretty text-body text-ink-2">No blocks yet</p>
           )}
           {ordered.map((block) => {
             const turns = block.page !== page;
@@ -192,12 +185,12 @@ export function OutcomeView({
               <h3
                 className={cn("font-[620] text-body", ordered.length > 0 && "mt-10 border-t pt-5")}
               >
-                Without a place in the reading order
+                Not in the order{" "}
+                <Info>
+                  They come out at the end. Choose Reading order, and click the blocks in the order
+                  in which they are read.
+                </Info>
               </h3>
-              <p className="mt-1 mb-3 text-pretty text-ink-2 text-small">
-                {plural(loose.length, "block")} {loose.length === 1 ? "comes" : "come"} out at the
-                end. Choose Reading order and click the blocks in the order in which they are read.
-              </p>
               {loose.map(show)}
             </>
           )}
@@ -208,9 +201,8 @@ export function OutcomeView({
                 "header, footer or page number",
                 "headers, footers and page numbers",
               )}{" "}
-              {aside.length === 1 ? "is" : "are"} left out.{" "}
               <TextButton onClick={() => setWithAside(!withAside)}>
-                {withAside ? "Hide them" : "Show them"}
+                {withAside ? "Hide" : "Show"}
               </TextButton>
             </p>
           )}

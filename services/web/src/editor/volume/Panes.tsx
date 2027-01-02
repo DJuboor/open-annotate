@@ -27,8 +27,8 @@ const opened = (series: readonly Series[]) =>
 
 const LAYOUTS: { value: Layout; icon: typeof Square; title: string }[] = [
   { value: "beside", icon: Columns2, title: "Beside each other" },
-  { value: "over", icon: Layers2, title: "Over each other" },
-  { value: "one", icon: Square, title: "One alone" },
+  { value: "over", icon: Layers2, title: "Overlaid" },
+  { value: "one", icon: Square, title: "One" },
 ];
 
 /** How the scans are laid out, for the bar. */
@@ -42,7 +42,7 @@ export function Layouts({ beside }: { beside: Beside }) {
       onChange={(layout) => beside.set({ layout, ...(layout === "one" && { chosen: 0 }) })}
       options={LAYOUTS.map(({ value, icon: Icon, title }) => ({
         value,
-        title: `${title} (G goes to the next)`,
+        title: `${title} (G)`,
         label: (
           <>
             <Icon aria-hidden />
@@ -59,7 +59,7 @@ export function BesideKeys({ beside }: { beside: Beside }) {
   useShortcuts([
     {
       keys: "g",
-      label: "Scans beside each other, over each other, or one alone",
+      label: "Scans beside each other, overlaid, or one",
       group: "View",
       run: () => beside.nextLayout(),
     },

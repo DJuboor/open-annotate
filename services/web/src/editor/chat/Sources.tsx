@@ -82,7 +82,7 @@ export function Sources({ className }: { className?: string }) {
         )}
         {rubric.length > 0 && (
           <section className="px-4 py-4">
-            <h2 className="mb-1.5 font-medium text-ink-2">What a good response does</h2>
+            <h2 className="mb-1.5 font-medium text-ink-2">Criteria</h2>
             <Criteria rubric={rubric} />
           </section>
         )}
@@ -109,9 +109,7 @@ function Document({ source, index }: { source: Source; index: number }) {
     >
       <h2 className="mb-1.5 flex items-start gap-2 font-medium">
         <span className="num text-ink-3">{index + 1}</span>
-        <span className="min-w-0 flex-1 text-pretty">
-          {source.title || "Document without a title"}
-        </span>
+        <span className="min-w-0 flex-1 text-pretty">{source.title || "Untitled"}</span>
         {source.url && /^https?:/.test(source.url) && (
           <a
             href={source.url}

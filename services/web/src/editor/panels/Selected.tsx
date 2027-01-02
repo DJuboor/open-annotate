@@ -113,17 +113,13 @@ export function Selected({
       {!readOnly && (
         <IconButton
           icon={Trash2}
-          label={onRight ? "Wrong, remove it" : "Delete"}
+          label={onRight ? "Remove" : "Delete"}
           keys="delete"
           onClick={onDelete ?? (() => session.remove(chosen.map((l) => l.id)))}
         />
       )}
       {more.some(Boolean) && (
-        <Menu
-          side="top"
-          trigger={<IconButton icon={Ellipsis} label="More for this label" />}
-          items={more}
-        />
+        <Menu side="top" trigger={<IconButton icon={Ellipsis} label="More" />} items={more} />
       )}
       {onRight && <Right onRight={onRight} keys={rightKeys} />}
     </Bar>
@@ -214,7 +210,7 @@ export function ClassOf({ labels }: { labels: Label[] }) {
         <span className="mr-1 flex min-w-0 items-center gap-2 font-[560] [&_svg]:size-4">
           {what}
         </span>
-        {isOld && <span className="text-bad text-caption">Not used any more</span>}
+        {isOld && <span className="text-bad text-caption">No longer used</span>}
         {sure}
       </>
     );

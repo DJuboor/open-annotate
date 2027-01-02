@@ -69,12 +69,7 @@ export function Comments({ onClose }: { onClose: () => void }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <AsideHeader title="Comments" onClose={onClose} />
       <ul className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pt-1 pb-4">
-        {comments.length === 0 && (
-          <li className="text-pretty text-ink-2">
-            Nobody has written anything yet. Ask a question or point something out. To write about
-            one label, select it first.
-          </li>
-        )}
+        {comments.length === 0 && <li className="text-pretty text-ink-2">No comments yet</li>}
         {comments.map((c) => {
           const label = c.anchor?.annotation_id;
           return (
@@ -140,7 +135,7 @@ export function Comments({ onClose }: { onClose: () => void }) {
           autoFocus={!touch}
           rows={2}
           aria-label="New comment"
-          placeholder={about ? `Comment on this ${nameOf(about.id)}` : "Comment on this task"}
+          placeholder={about ? `About this ${nameOf(about.id)}` : "Comment"}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

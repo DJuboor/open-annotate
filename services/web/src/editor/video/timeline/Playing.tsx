@@ -163,13 +163,13 @@ function Speed({ player }: { player: Playback }) {
           })),
           (!!player.loopAround || hasSound) && "line",
           !!player.loopAround && {
-            label: isLooping ? "Stop repeating" : "Repeat what happens here",
+            label: isLooping ? "Stop repeating" : "Loop",
             icon: Repeat,
             keys: "shift+space",
             onSelect: () => player.loopAround?.(),
           },
           hasSound && {
-            label: muted ? "Turn sound on" : "Turn sound off",
+            label: muted ? "Sound on" : "Sound off",
             icon: muted ? VolumeX : Volume2,
             onSelect: () => player.mute(!muted),
           },

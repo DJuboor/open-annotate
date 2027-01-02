@@ -1,7 +1,7 @@
 /** After a box was moved in a track that has a keyframe in almost every frame. */
 import { useEffect } from "react";
 import { useStore } from "zustand";
-import { Button, Kbd } from "@/ui";
+import { Button, Tooltip } from "@/ui";
 import { useEditor, useSession } from "../context";
 import { ACTS, here } from "./acts";
 import { usePlayer } from "./context";
@@ -21,10 +21,11 @@ export function useStretch(player: Playback) {
   const at = here(session, player);
   if (!last || readOnly || !act.can(at)) return null;
   return (
-    <Button size="sm" onClick={() => act.run(at)}>
-      Move the frames around it too
-      <Kbd keys="z" className="pointer-coarse:hidden" />
-    </Button>
+    <Tooltip content="The frames up to the next keyframes move along" keys="z">
+      <Button size="sm" onClick={() => act.run(at)}>
+        Move around it too
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -34,7 +35,7 @@ export function StretchBar({ player }: { player: Playback }) {
   if (!button) return null;
   return (
     <div className="-translate-x-1/2 absolute bottom-4 left-1/2 z-10 flex w-max max-w-[94%] animate-fade items-center gap-3 rounded-lg bg-raised py-1.5 pr-1.5 pl-4 shadow-pop">
-      <span className="text-ink-2">Moved in this frame</span>
+      <span className="text-ink-2">Moved here</span>
       {button}
     </div>
   );

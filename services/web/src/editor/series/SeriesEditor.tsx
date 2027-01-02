@@ -230,8 +230,7 @@ function Work({ cameras }: { cameras: Cameras | null }) {
     <div className="flex h-full flex-col bg-surface">
       {trouble && (
         <Notice tone="warn" className="rounded-none border-x-0 border-t-0">
-          The server cannot be reached, so parts of the recording are coarse. It tries again by
-          itself.
+          No connection. Parts of the recording are coarse until it is back.
         </Notice>
       )}
       {cameras && <CameraBand cameras={cameras} small={small} />}
@@ -248,8 +247,7 @@ function Work({ cameras }: { cameras: Cameras | null }) {
       <Keys canvas={canvas} />
       {failed && item.state !== "failed" && (
         <NotLoaded retry={() => void plot.load()}>
-          This recording could not be loaded. Check your connection, or whether the file still
-          exists.
+          This recording did not load. Is its file still there?
         </NotLoaded>
       )}
     </div>

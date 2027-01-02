@@ -97,11 +97,11 @@ export const ACTS: Act[] = [
     (track, frame) => t.hideFrom(track, frame) ?? t.showFrom(track, frame),
   ),
   each("w", CircleStop, () => "End here", t.endAt),
-  each("shift+w", StepForward, () => "Continue to the end", t.toTheEnd),
+  each("shift+w", StepForward, () => "To the end", t.toTheEnd),
   each(
     "y",
     CopyCheck,
-    () => "Copy the last keyframe here",
+    () => "Copy keyframe",
     (track, frame) => {
       const before = track.keyframes.findLast((k) => k.frame < frame && !k.hidden && t.isDrawn(k));
       return before && t.shapeAt(track, frame)
@@ -109,11 +109,11 @@ export const ACTS: Act[] = [
         : null;
     },
   ),
-  each("d", Diamond, () => "Delete this keyframe", t.withoutKeyframe),
+  each("d", Diamond, () => "Delete keyframe", t.withoutKeyframe),
   {
     keys: "z",
     icon: MoveHorizontal,
-    label: () => "Move the frames around it too",
+    label: () => "Move around it too",
     can: (at) => stretched(at) !== null,
     run(at) {
       const data = stretched(at);
@@ -124,7 +124,7 @@ export const ACTS: Act[] = [
   {
     keys: "shift+d",
     icon: Sparkle,
-    label: () => "Clear keyframes nobody needs",
+    label: () => "Thin keyframes",
     can: ({ tracks, player }) =>
       tracks.some(({ data }) => {
         // Only worth offering where there are many. Going through all of them is for the key.
@@ -143,7 +143,7 @@ export const ACTS: Act[] = [
           if (found) draft.put({ ...label, data: at.player.close(found.data) } as Label);
         }
       });
-      if (after === before) return void toast("Every keyframe is needed here");
+      if (after === before) return void toast("Every keyframe is needed");
       const inMeters = at.tracks[0]!.kind === "cuboid";
       const most = inMeters ? `${off} m` : plural(Math.ceil(off), "pixel");
       say(
@@ -177,7 +177,7 @@ export const ACTS: Act[] = [
   {
     keys: "u",
     icon: Merge,
-    label: ({ moments }) => (moments.length ? "Join into one" : "Join into one track"),
+    label: () => "Join",
     can: ({ tracks, moments }) =>
       moments.length
         ? !tracks.length && moments.length > 1

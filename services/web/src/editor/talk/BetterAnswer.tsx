@@ -75,7 +75,7 @@ export function BetterButtons({
           disabled={!text.trim()}
           onClick={() => void save()}
         >
-          Save this answer
+          Save
         </Button>
       </Tooltip>
       <Tooltip content="Keep the answer of the model" keys="escape">

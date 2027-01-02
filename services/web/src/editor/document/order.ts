@@ -37,8 +37,8 @@ export class OrderTool implements Tool {
 
   get hint(): string {
     return this.last
-      ? "Click the block that is read next. Escape starts somewhere else"
-      : "Click the block that is read first";
+      ? "Click what comes next. Escape starts somewhere else"
+      : "Click what comes first";
   }
 
   down(event: StageEvent): void {

@@ -6,8 +6,8 @@ import type { EditorSession } from "../session";
 import { toggled } from "./fields";
 
 export const REMARKS: Record<Remark, { say: string; short: string; tab: string }> = {
-  absent: { say: "Not in the picture", short: "not here", tab: "Not here" },
-  not_exhaustive: { say: "Not every one is marked", short: "not all", tab: "Not all marked" },
+  absent: { say: "None here", short: "not here", tab: "Not here" },
+  not_exhaustive: { say: "Some missing", short: "not all", tab: "Not all marked" },
 };
 
 const chosenIn = (session: EditorSession, list: ClassList): ReadonlySet<string> =>

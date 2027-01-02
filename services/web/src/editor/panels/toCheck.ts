@@ -1,6 +1,5 @@
 /** What models suggested and nobody has checked yet, and how to take or remove all of it. */
 import { useMemo } from "react";
-import { plural } from "@/lib/format";
 import { useShortcuts } from "@/lib/shortcuts";
 import { useEditor, useSession } from "../context";
 import { say } from "../say";
@@ -55,11 +54,11 @@ export function useToCheck(): ToCheck {
         (l) => l.kind === "relation" && ordering.has(l.class_id),
       );
       session.confirm([...ids, ...order.map((l) => l.id)]);
-      say(session, `Kept ${plural(ids.length, "suggestion")} as right`, { undo: true });
+      say(session, `Kept ${ids.length}`, { undo: true });
     },
     removeAll: () => {
       session.remove(ids);
-      say(session, `Removed ${plural(ids.length, "suggestion")}`, { undo: true });
+      say(session, `Removed ${ids.length}`, { undo: true });
     },
   };
 }
@@ -70,7 +69,7 @@ export function useToCheckKeys({ hasPlaces, confirmAll, removeAll }: ToCheck): v
     [
       {
         keys: "shift+enter",
-        label: "All suggestions are right",
+        label: "Keep all suggestions",
         group: "Editing",
         run: confirmAll,
       },

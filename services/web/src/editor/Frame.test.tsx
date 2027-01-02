@@ -82,7 +82,7 @@ it.each([
   session.add(CAR);
   await act(() => session.flush());
   expect(screen.getByRole("alert").textContent).toMatch(why);
-  expect(screen.queryAllByRole("button", { name: "Label this" })).toHaveLength(buttons);
+  expect(screen.queryAllByRole("button", { name: "Label" })).toHaveLength(buttons);
 });
 
 /** Given a task that the same person submitted in another tab, the way leads to the next one. */
@@ -92,16 +92,16 @@ it("says that it was submitted in another tab", async () => {
   session.add(CAR);
   await act(() => session.flush());
   expect(screen.queryByText("You submitted this in another tab")).not.toBeNull();
-  expect(screen.queryByRole("button", { name: "Go on to the next one" })).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Next task" })).not.toBeNull();
   expect(screen.queryByRole("button", { name: /^Submit/ })).toBeNull();
 });
 
 /** Given the usual reasons for skipping, a click on one is enough. */
 it("skips with one click on a reason", async () => {
   opened();
-  fireEvent.click(screen.getByRole("button", { name: "Skip this task" }));
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Cannot be opened" })));
-  expect(skip).toHaveBeenCalledExactlyOnceWith("Cannot be opened");
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Does not open" })));
+  expect(skip).toHaveBeenCalledExactlyOnceWith("Does not open");
 });
 
 /** Given somebody who works with keys, a key asks for the reason, and Cmd+Enter skips. */
@@ -109,7 +109,7 @@ it("skips without the mouse", async () => {
   skip.mockClear();
   opened();
   fireEvent.keyDown(document.body, { key: "S", code: "KeyS", shiftKey: true });
-  const why = await screen.findByRole("textbox", { name: "Why can it not be labeled?" });
+  const why = await screen.findByRole("textbox", { name: "Reason" });
   fireEvent.change(why, { target: { value: "Too dark" } });
   await act(async () => fireEvent.keyDown(why, { key: "Enter", ctrlKey: true }));
   expect(skip).toHaveBeenCalledExactlyOnceWith("Too dark");

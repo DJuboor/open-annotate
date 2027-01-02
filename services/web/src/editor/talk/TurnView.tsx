@@ -138,7 +138,7 @@ export function TurnView({
       )}
       {offline && (
         <p className={cn(COLUMN, "mt-3 text-warn")} role="status">
-          No connection. It goes on by itself as soon as the server answers.
+          No connection. It goes on by itself.
         </p>
       )}
       {/* Who judges what somebody else said compares the answers to every message. */}
@@ -167,7 +167,7 @@ export function TurnView({
         </div>
       )}
       {readOnly && !on && !isWriting(turn) && (
-        <p className={cn(COLUMN, "text-ink-3")}>Nobody has chosen an answer here.</p>
+        <p className={cn(COLUMN, "text-ink-3")}>None chosen</p>
       )}
     </section>
   );
@@ -262,7 +262,7 @@ function Place({
             </div>
           )}
           {canAsk && isChosen && many && (
-            <span className="truncate text-caption text-ink-2">It goes on with this one</span>
+            <span className="truncate text-caption text-ink-2">Chosen</span>
           )}
           {canAsk && response?.state === "done" && isWriting(turn) && (
             <span className="truncate text-caption text-ink-3">Complete</span>
@@ -343,11 +343,11 @@ function Chip({
 const Choose = ({ isNeeded, onClick }: { isNeeded: boolean; onClick: () => void }) =>
   isNeeded ? (
     <Button size="xs" onClick={onClick}>
-      Go on with this one
+      Choose
     </Button>
   ) : (
     <TextButton className="truncate text-caption pointer-coarse:py-3" onClick={onClick}>
-      Go on with this one
+      Choose
     </TextButton>
   );
 
@@ -399,9 +399,7 @@ function AnswerBody({ talk, response, canAsk }: { talk: Talk; response: Answer; 
         </Notice>
       )}
       {state === "done" && cut && (
-        <p className="mt-3 text-caption text-ink-3">
-          It ends here because it reached the greatest length.
-        </p>
+        <p className="mt-3 text-caption text-ink-3">Cut off at the greatest length</p>
       )}
     </div>
   );
@@ -415,7 +413,7 @@ function Rewritten({ text, before, fresh }: { text: string; before: string; fres
     <>
       <div className="mb-1.5 flex items-center gap-3 text-caption">
         <span className="flex items-center gap-1.5 font-[560] text-ink-2">
-          <PenLine className="size-3.5" aria-hidden /> Rewritten by a person
+          <PenLine className="size-3.5" aria-hidden /> Rewritten
         </span>
         {ranges.length > 0 && (
           <TextButton

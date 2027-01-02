@@ -130,11 +130,11 @@ it("goes to the required question that is left, and says what is missing in word
   const says = (current: Question) => progressIn(work.state.tiles, questions, 0, current);
   expect(says(blurry)).toBe("0 of 3 answered");
   work.answer(["t1", "t2"], blurry, true);
-  expect(says(blurry)).toBe("2 of 3 have “Blurry?”, “Urgency” is left");
+  expect(says(blurry)).toBe("2 of 3 have “Blurry?”, “Urgency” left");
   expect(nextOpen(work.state.tiles, questions, urgent)).toBe(blurry);
   work.answer(["t3"], blurry, false);
   expect(nextOpen(work.state.tiles, questions, blurry)).toBe(urgent);
-  expect(says(urgent)).toBe("3 of 3 have “Blurry?”, “Urgency” is left");
+  expect(says(urgent)).toBe("3 of 3 have “Blurry?”, “Urgency” left");
   work.answer(["t1"], urgent, true);
   expect(says(urgent)).toBe("1 of 3 have “Urgency”");
   work.answer(["t2", "t3"], urgent, true);

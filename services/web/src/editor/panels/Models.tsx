@@ -14,6 +14,7 @@ import {
   Button,
   CopyButton,
   IconButton,
+  Info,
   Kbd,
   Markdown,
   messageOf,
@@ -141,7 +142,7 @@ export function Models({
         onClick={one.run}
       />
     );
-  const label = all.length ? "What models can do here" : "Ask a model";
+  const label = all.length ? "Models" : "Ask a model";
   return (
     <Popover
       open={isOpen}
@@ -165,11 +166,11 @@ export function Models({
       }
     >
       {all.map(({ icon, label, about, keys, isOn, run }) => (
-        <div key={label} className="space-y-1.5">
+        <div key={label} className="flex items-center gap-1">
           <Button
             size="sm"
             icon={icon}
-            className="w-full justify-start"
+            className="min-w-0 flex-1 justify-start"
             aria-pressed={isOn}
             disabled={icon === Sparkles && finder?.isBusy}
             onClick={() => {
@@ -180,7 +181,7 @@ export function Models({
             <span className="flex-1 text-left">{label}</span>
             {keys && <Kbd keys={keys} className="pointer-coarse:hidden" />}
           </Button>
-          {about && <p className="text-pretty text-caption text-ink-3">{about}</p>}
+          <Info>{about}</Info>
         </div>
       ))}
       {offer && (
@@ -204,7 +205,7 @@ export function Models({
 const aboutOf = ({ about, looks, limits, unknown }: Finder): string =>
   [
     about,
-    looks && `It looks at ${looks} pictures of every second.`,
+    looks && `It looks at ${looks} pictures a second.`,
     unknown.length > 0 && `It does not know ${listed(unknown)}.`,
     limits,
   ]
@@ -313,10 +314,10 @@ function AskModel({
       if (fresh.length) {
         if (!data!.text) onDone(); // the bar says how many there are
       } else if (!data!.text) {
-        const nothing = offer.task === "classify" ? "It answered nothing new" : "It found nothing";
+        const nothing = offer.task === "classify" ? "Nothing new" : "Nothing found";
         setProblem({
           tone: "info",
-          text: found.length ? "Everything it found is labeled already" : nothing,
+          text: found.length ? "Nothing new" : nothing,
         });
       }
     } catch (error) {
@@ -335,23 +336,24 @@ function AskModel({
 
   return (
     <>
-      {offers.length > 1 ? (
-        <Select
-          aria-label="Model"
-          size="sm"
-          className="w-full"
-          value={offer.key}
-          onChange={onOffer}
-          disabled={whole?.isBusy}
-          options={offers.map((o) => ({ value: o.key, label: o.name, description: o.does }))}
-        />
-      ) : (
-        <p className="truncate font-medium">{offer.name}</p>
-      )}
-      <p className="text-caption text-ink-3">
-        {offer.does}.
-        {part && " This picture is too large for it, so it gets what is on the screen."}
-      </p>
+      <div className="flex items-center gap-1">
+        {offers.length > 1 ? (
+          <Select
+            aria-label="Model"
+            size="sm"
+            className="min-w-0 flex-1"
+            value={offer.key}
+            onChange={onOffer}
+            disabled={whole?.isBusy}
+            options={offers.map((o) => ({ value: o.key, label: o.name, description: o.does }))}
+          />
+        ) : (
+          <p className="truncate font-medium">{offer.name}</p>
+        )}
+        <Info>
+          {offer.does}.{part && " This picture is large, so it gets what is on the screen."}
+        </Info>
+      </div>
       {whole && (
         <Segmented
           aria-label="How much of the video"
@@ -429,18 +431,24 @@ function LookThrough({ finder }: { finder: Finder }) {
   return (
     <>
       {progress === null ? (
-        <Button size="sm" className="w-full" icon={Sparkles} loading={isBusy} onClick={run}>
-          {name}
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            className="min-w-0 flex-1"
+            icon={Sparkles}
+            loading={isBusy}
+            onClick={run}
+          >
+            {name}
+          </Button>
+          <Info>{aboutOf(finder)}</Info>
+        </div>
       ) : (
         <div className="flex items-center gap-2">
           <Finding finder={finder} />
         </div>
       )}
-      <p className="text-pretty text-caption text-ink-3">
-        {aboutOf(finder)}
-        {seconds !== null && ` Takes ${aboutTime(seconds)}, and you can label meanwhile.`}
-      </p>
+      {seconds !== null && <p className="text-caption text-ink-3">{aboutTime(seconds)}</p>}
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
     </>
   );

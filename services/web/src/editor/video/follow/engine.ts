@@ -141,8 +141,8 @@ const happened = (video: HTMLVideoElement, name: string, closing: AbortSignal) =
 function reasonFor(text: string): string {
   if (/pictures of this video/.test(text)) return text;
   if (/failed to fetch|networkerror|load failed|server answered/i.test(text))
-    return "The model that follows objects could not be downloaded";
+    return "The model could not be downloaded";
   if (/memory|allocat|device.*lost|lost.*device/i.test(text))
-    return "There is not enough memory to follow objects. Close other tabs or programs";
+    return "Not enough memory. Close other tabs or programs";
   return `Following stopped: ${text.split("\n")[0]!.slice(0, 160)}`;
 }

@@ -10,11 +10,11 @@ import { cn } from "@/lib/cn";
 import { criteriaInWords } from "@/lib/labels";
 import { bringIntoSight } from "@/lib/scroll";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
+import { IconButton, Info, Kbd, Textarea, TextButton, Tooltip } from "@/ui";
 import { useEditor, useProblems, useSession } from "../context";
 import { FinishHere, type First, useSmall } from "../Frame";
 import { choicesOf } from "../panels/answerKeys";
-import { useMeant } from "../panels/Choices";
+import { Meanings, useMeant } from "../panels/Choices";
 import { isScale, toggled, ValueField } from "../panels/fields";
 import { Gone, Reason, useSuggester } from "../panels/Questions";
 import { Card } from "../panels/Section";
@@ -252,19 +252,23 @@ function BlockOf({ name, help, parts, of, onList }: Block) {
   const isEmpty = !useRows(parts).length;
   const cells = useCells(parts);
   if (isEmpty && !of) return null;
+  const title = name && (
+    <>
+      {name} <Info>{help}</Info>
+    </>
+  );
   return (
     <section aria-label={name ?? part.name} className={cells}>
       {of ? (
         <>
           {!(small && kindOf(part) !== "context") && <OneOf part={part} all={of} onList={onList} />}
-          {name && <p className={HEADING}>{name}</p>}
+          {name && <p className={HEADING}>{title}</p>}
         </>
       ) : parts.length > 1 ? (
-        <Letters parts={parts} name={name} />
+        <Letters parts={parts} name={title} />
       ) : (
-        name && !small && <h2 className={HEADING}>{name}</h2>
+        name && !small && <h2 className={HEADING}>{title}</h2>
       )}
-      {help && <p className="px-2.5 pb-1.5 text-pretty text-caption text-ink-3">{help}</p>}
       {isEmpty && <NothingAsked part={part} />}
       <Rows parts={parts} isNamed={!!name && !(small && !of && parts.length === 1)} />
       {of && kindOf(part) === "messages" && <Rest />}
@@ -377,11 +381,11 @@ function NothingAsked({ part }: { part: Part }) {
     <p className="px-2.5 pb-1.5 text-ink-3">
       {end ? (
         <>
-          {end.name} ended it, so this one needs no answer.{" "}
-          <TextButton onClick={() => flow.goTo(end.id)}>Go to {end.name.toLowerCase()}</TextButton>
+          Ended at{" "}
+          <TextButton onClick={() => flow.goTo(end.id)}>{end.name.toLowerCase()}</TextButton>
         </>
       ) : (
-        "Nothing is asked about this one."
+        "Nothing to answer"
       )}
     </p>
   );
@@ -395,13 +399,12 @@ function Rest() {
     const usual = flow.usual();
     if (!usual) return "";
     const { name, targets, isAll } = usual;
-    const what = `${targets.length} ${flow.parts[0]!.name.split(" ")[0]!.toLowerCase()}s`;
-    return isAll ? `${name} for all ${what}` : `${name} for the ${what} that are left`;
+    return isAll ? `${name} for all ${targets.length}` : `${name} for the other ${targets.length}`;
   });
   if (!words || readOnly) return null;
   return (
     <div className="px-2.5 pt-0.5 pb-1">
-      <Tooltip content="Everything that has no answer yet gets this one">
+      <Tooltip content="For every step without an answer">
         <Action keys="a" onClick={() => flow.answerRest()}>
           {words}
         </Action>
@@ -421,7 +424,7 @@ function Action({ keys, children, ...props }: ComponentProps<"button"> & { keys:
 }
 
 /** Above the columns whose they are. A click brings that text into view. */
-export function Letters({ parts, name }: { parts: Part[]; name?: string }) {
+export function Letters({ parts, name }: { parts: Part[]; name?: ReactNode }) {
   const { flow } = useChat();
   const at = useFocus((f) => (f.part === "item" ? "" : f.part));
   return (
@@ -557,45 +560,27 @@ function Title({
       {asked.length === 1 && (
         <SignAt keys={[asked[0]!.key]} className="ml-1 inline-grid align-baseline" />
       )}
+      <Info className="ml-1">{question.help}</Info>
       {children}
     </div>
   );
 }
 
-/** What helps with the question that has the keys: what it means, and who suggested an answer. */
+/** Says that a suggested answer is right, at the question that has the keys. */
 function Helps({ asked }: { asked: Asked }) {
   const { flow } = useChat();
-  const { question } = asked;
-  const { answer, suggested } = useAsked(asked);
+  const { suggested } = useAsked(asked);
   const name = useSuggester(asked);
+  // In a rubric, people keep or remove each criterion.
+  if (!suggested || asked.question.type === "rubric") return null;
   return (
-    <>
-      {question.help && <p className="text-pretty text-caption text-ink-3">{question.help}</p>}
-      {/* In a rubric, people take or remove each criterion. */}
-      {suggested && question.type !== "rubric" && (
-        <div className="flex flex-wrap items-center gap-x-3 text-caption text-ink-3">
-          {/* A reason without a field names them as well. */}
-          {(question.explain || !answer?.note) && <span>Suggested by {name ?? "a model"}</span>}
-          <Action keys="enter" onClick={() => flow.agree()}>
-            That is right
-          </Action>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Says below each option what it means, which those who know them do not need. */
-function Meanings({ question, isHere }: { question: Question; isHere: boolean }) {
-  const [meant, setMeant] = useMeant(question.options);
-  if (isBrief(question) || !question.options?.some((o) => o.description)) return null;
-  return (
-    <TextButton
-      onClick={() => setMeant(!meant)}
-      className={cn("shrink-0 text-caption", !isHere && "invisible")}
-    >
-      {meant ? "Only the names" : "What they mean"}
-    </TextButton>
+    <div className="text-caption">
+      <Tooltip content={`Suggested by ${name ?? "a model"}`}>
+        <Action keys="enter" onClick={() => flow.agree()}>
+          Keep
+        </Action>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -631,7 +616,15 @@ function Ask({ part, asked, saysOptional }: { part: Part; asked: Asked; saysOpti
           saysOptional={saysOptional}
           className={cn("flex-1", brief && "pt-1.5 pb-0.5")}
         />
-        {brief || scale ? control : <Meanings question={question} isHere={active} />}
+        {brief || scale ? (
+          control
+        ) : (
+          <Meanings
+            options={question.options ?? []}
+            size="xs"
+            className={cn(!active && "invisible")}
+          />
+        )}
       </div>
       {active && <Helps asked={asked} />}
       <Gone question={question} value={answer?.value} />
@@ -751,7 +744,13 @@ function AskEach({
       ) : (
         <div className="flex items-baseline gap-x-3">
           {title}
-          <Meanings question={question} isHere={!!here} />
+          {!isBrief(question) && (
+            <Meanings
+              options={question.options ?? []}
+              size="xs"
+              className={cn(!here && "invisible")}
+            />
+          )}
         </div>
       )}
       {here && <Helps asked={here} />}
@@ -851,9 +850,6 @@ function Marked({
           )}
         </div>
       </div>
-      {isHere && question.help && (
-        <p className="text-pretty text-caption text-ink-3">{question.help}</p>
-      )}
       {isHere && asked.map((a) => <Reason key={a.key} asked={a} />)}
     </fieldset>
   );
@@ -912,7 +908,7 @@ function RowActions({ row, isHere }: { row: Asked[]; isHere: boolean }) {
       ) : (
         <Tooltip content={state === "suggested" && `Suggested by ${name ?? "a model"}`}>
           <Action keys="enter" onClick={() => flow.agree()}>
-            {state === "suggested" ? "That is right" : "No to the rest"}
+            {state === "suggested" ? "Keep" : "No to the rest"}
           </Action>
         </Tooltip>
       )}
@@ -928,16 +924,16 @@ function NoToRest({ rows }: { rows: Row[] }) {
   const left = useAnswers(() => flow.unticked(marks).length);
   const run = () => flow.noToRest(marks);
   useShortcuts(
-    [{ keys: "shift+enter", label: "No to all marks that are left", group: "Questions", run }],
+    [{ keys: "shift+enter", label: "No to all empty boxes", group: "Questions", run }],
     left > 0 && !readOnly,
     true, // the same keys take all names that a model suggested, once no mark is left
   );
   if (!left || readOnly) return null;
   return (
     <div className="px-2.5 pt-1.5 pb-1 text-right">
-      <Tooltip content="Every box that is empty becomes a no">
+      <Tooltip content={`${left} empty boxes`}>
         <Action keys="shift+enter" onClick={run}>
-          No to the {left} that are left
+          No to the rest
         </Action>
       </Tooltip>
     </div>

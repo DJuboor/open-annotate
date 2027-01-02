@@ -122,7 +122,7 @@ export function CellsNext({ cells, children }: { cells: CellTool; children: Reac
       <IconButton icon={X} label="Done" keys="escape" onClick={() => cells.clear()} {...hold} />
     </>
   );
-  if (!small) return <Bar label="What is chosen in the table">{buttons}</Bar>;
+  if (!small) return <Bar label="Chosen cells">{buttons}</Bar>;
   return (
     <div className="scroll-x flex h-13 shrink-0 items-center gap-1 px-3 [&>*]:shrink-0">
       {buttons}
@@ -228,7 +228,7 @@ export function TableDock({
   });
   const arrow = (name: string, dx: number, dy: number): Shortcut => ({
     keys: [`arrow${name}`, `shift+arrow${name}`],
-    label: name === "left" ? "Go to the cells, or move the chosen line" : undefined,
+    label: name === "left" ? "Go to the cells, or move the line" : undefined,
     group: "Table",
     repeat: true,
     run: (e) => {

@@ -69,9 +69,7 @@ export function Instructions() {
   }, [id, instructions, labeling, isOnDemand]);
   useShortcuts([{ keys: "escape", run: closeInstructions }], isOpen && !sheet, true);
   const text = (
-    <Markdown className={cn("text-body", PAIRS)}>
-      {instructions || "This project has no instructions yet."}
-    </Markdown>
+    <Markdown className={cn("text-body", PAIRS)}>{instructions || "No instructions yet."}</Markdown>
   );
   const start = isNew && (
     <Button

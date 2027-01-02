@@ -47,7 +47,7 @@ export function History({ onClose }: { onClose: () => void }) {
       </Waiting>
     );
   } else if (!told.length) {
-    body = <p className="text-ink-2">Nobody has finished work on this task yet.</p>;
+    body = <p className="text-ink-2">Nothing yet.</p>;
   } else {
     body = (
       <ol className="space-y-5">

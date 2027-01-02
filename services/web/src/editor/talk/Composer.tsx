@@ -157,7 +157,7 @@ export function LastMessage({
             disabled={!onBetter}
             onClick={() => onBetter?.()}
           >
-            {hasBetter ? "Change your answer" : "Write a better answer"}
+            {hasBetter ? "Your answer" : "Better answer"}
           </Button>
         </Tooltip>
       )}

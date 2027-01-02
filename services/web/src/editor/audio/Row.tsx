@@ -155,8 +155,7 @@ export const Row = memo(function Row({
         {places && <Interlinear upper={segment} places={places} readOnly={readOnly} />}
         {isLost && (
           <p className="px-1.5 pb-1 text-bad text-caption">
-            It lies in no {tape.layers.above(label.class_id)?.name}. Move its edges, or those of the{" "}
-            {tape.layers.above(label.class_id)?.name}
+            Outside every {tape.layers.above(label.class_id)?.name}. Move its edges.
           </p>
         )}
         {theirs && <Theirs segment={segment} theirs={theirs} readOnly={readOnly} />}
@@ -217,7 +216,7 @@ function Who({ segment, trigger }: { segment: Segment; trigger: React.ReactEleme
         ...ofWhom((id) => session.reclass([segment.id], id)),
         ...(tape.hasVoices
           ? [
-              { heading: `Everything of ${tape.nameOf(segment)}` },
+              { heading: `All of ${tape.nameOf(segment)}` },
               ...ofWhom((id) => tape.nameVoice(segment, id), "shift+"),
             ]
           : []),
@@ -277,7 +276,7 @@ function Texts({
         readOnly={readOnly}
         faint={open}
         label={`What is said at ${clock(segment.start)}`}
-        placeholder={readOnly ? "Nothing written" : "Write what is said"}
+        placeholder={readOnly ? "No text" : "What is said"}
         onChange={(text) => tape.setText(segment, text)}
         onBlur={() => {
           correcting.current = false;
@@ -338,9 +337,7 @@ function Theirs({
   return (
     <p dir="auto" className="px-1.5 pb-1 text-ink-3 text-small">
       {text}{" "}
-      {!readOnly && (
-        <TextButton onClick={() => tape.setText(segment, text)}>Use this text</TextButton>
-      )}
+      {!readOnly && <TextButton onClick={() => tape.setText(segment, text)}>Use this</TextButton>}
     </p>
   );
 }

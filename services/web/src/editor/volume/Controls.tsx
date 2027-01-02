@@ -51,7 +51,7 @@ export function WindowKeys({
   useShortcuts([
     {
       keys: "shift+y",
-      label: "The next gray values that have a name",
+      label: "Next window",
       group: "Gray values",
       run: () => {
         const now = viewer.presets.findIndex((p) => p.name === viewer.state.window);
@@ -60,7 +60,7 @@ export function WindowKeys({
     },
     {
       keys: "shift+0",
-      label: "Fit the grays to what is in view",
+      label: "Fit the window to the view",
       group: "Gray values",
       run: () => spread(viewer, board, at()),
     },

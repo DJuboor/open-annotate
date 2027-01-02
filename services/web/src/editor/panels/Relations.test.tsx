@@ -61,9 +61,9 @@ it("says with a click that a suggested link is right", async () => {
     data: { source: "wheel", target: "car" },
   };
   const session = open(label("link", link));
-  fireEvent.click(screen.getByRole("button", { name: /^Suggested/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep" }));
   expect(session.state.labels.get("link")?.edited).toBe(true);
-  expect(screen.queryByRole("button", { name: /^Suggested/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Keep" })).toBeNull();
   await session.close();
 });
 
@@ -84,7 +84,7 @@ it("goes on typing after a relation was turned around", async () => {
   act(() => session.store.setState({ asking: { source: "wheel", target: "car" } }));
   const field = await screen.findByRole("combobox");
   expect(document.activeElement).toBe(field);
-  const turn = screen.getByRole("button", { name: "The other way round" });
+  const turn = screen.getByRole("button", { name: "Swap ends" });
   if (fireEvent.mouseDown(turn)) turn.focus(); // as a browser does
   fireEvent.click(turn);
   expect(document.activeElement).toBe(field);

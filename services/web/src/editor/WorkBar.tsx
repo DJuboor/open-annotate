@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { listed, percent } from "@/lib/format";
 import { Button, IconButton, Info, Kbd, Meter, Popover, Spinner, Tooltip } from "@/ui";
 import { useEditor, useSession } from "./context";
-import { linkHint, useHint } from "./Hint";
+import { linkHint, Told, useHint } from "./Hint";
 import type { Finder } from "./panels/finder";
 import { useToCheck, useToCheckKeys } from "./panels/toCheck";
 
@@ -47,7 +47,7 @@ export function Corner({
   shown,
   children,
 }: {
-  /** Says what F shows, such as "Show the whole picture". */
+  /** Says what F shows, such as "Whole picture". */
   whole?: string;
   zoom: { all?: () => void; in: () => void; out: () => void };
   /** Another way to zoom, between the two. */
@@ -187,7 +187,7 @@ export function WorkBar({
       data-hint={said ? "" : undefined} // messages keep clear of it
       className="flex h-11 min-w-0 items-center text-ink-2"
     >
-      {said ? <p className="truncate">{said}</p> : otherwise}
+      {said ? <Told text={said} /> : otherwise}
     </div>
   );
 }
@@ -236,14 +236,14 @@ export function ToCheck({
       <span className="num mr-2 whitespace-nowrap text-ink-2">
         <b className="font-[640] text-ink">{count}</b> to check
       </span>
-      <Tooltip content="Remove all of them" keys={hasPlaces ? "shift+backspace" : undefined}>
+      <Tooltip content="Remove all" keys={hasPlaces ? "shift+backspace" : undefined}>
         <Button size={size} variant="ghost" className="ml-auto" onClick={removeAll}>
           Remove all
         </Button>
       </Tooltip>
-      <Tooltip content="Keep all of them" keys={hasPlaces ? "shift+enter" : undefined}>
+      <Tooltip content="Keep all" keys={hasPlaces ? "shift+enter" : undefined}>
         <Button size={size} variant={onCheck ? "ghost" : "secondary"} onClick={confirmAll}>
-          All are right
+          Keep all
         </Button>
       </Tooltip>
       {onCheck && (
@@ -288,11 +288,7 @@ function Find({ finder }: { finder: Finder }) {
         </Button>
       </Tooltip>
       {!message && unknown.length > 0 && (
-        <span className="truncate pl-1.5 text-caption text-ink-2">
-          {unknown.length > 2
-            ? `${unknown.length} classes it does not know`
-            : `It does not know ${listed(unknown)}`}
-        </span>
+        <Info className="ml-1">It does not know {listed(unknown)}.</Info>
       )}
     </>
   );
@@ -302,7 +298,7 @@ function Find({ finder }: { finder: Finder }) {
 export function Right({ onRight, keys = "enter" }: { onRight: () => void; keys?: string | null }) {
   return (
     <Button size="sm" variant="primary" icon={Check} className="ml-1" onClick={onRight}>
-      Right
+      Keep
       {keys && <Kbd keys={keys} inverted className="pointer-coarse:hidden" />}
     </Button>
   );

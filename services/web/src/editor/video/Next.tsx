@@ -69,7 +69,7 @@ export function useActs(
     });
   if (follower?.can(at, -1))
     acts.push({
-      label: "Follow back from here",
+      label: "Follow back",
       icon: History,
       keys: "shift+a",
       onSelect: () => follower.run(at, -1),
@@ -187,14 +187,14 @@ function MomentActs({ player, label }: { player: Player; label: Moment }) {
       {player.at >= frames[0] && player.at !== frames[1] && (
         <IconButton
           icon={CircleStop}
-          label="It ends here"
+          label="End here"
           keys="o"
           onClick={() => endMoment(session, player)}
         />
       )}
       <IconButton
         icon={ChevronsRight}
-        label="Another one starts here"
+        label="End, start next"
         keys="i"
         onClick={() => startMoment(session, player)}
       />
@@ -212,7 +212,7 @@ export function Details({ player }: { player: Player }) {
   const owner = classes.get(first?.class_id ?? "");
   if (!first || !owner || chosen.some((l) => l.class_id !== owner.id)) return null;
   return (
-    <Card label="What is selected" className="shrink-0 in-data-[size=peek]:hidden">
+    <Card label="Selected" className="shrink-0 in-data-[size=peek]:hidden">
       <div className="space-y-3 px-4 py-3">
         <Attributes owner={owner} labels={chosen} store={attributes} />
         {!more && asTrack(first) && <Position label={first} player={player} />}

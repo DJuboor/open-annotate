@@ -76,13 +76,13 @@ export function Timeline({ player, head }: { player: Playback; head?: ReactNode 
             <>
               <IconButton
                 icon={UnfoldHorizontal}
-                label="Show the whole video"
+                label="Whole video"
                 size="xs"
                 onClick={() => view.current?.fit()}
               />
               <IconButton
                 icon={Minus}
-                label="Show more of the video"
+                label="Zoom out"
                 size="xs"
                 onClick={() => view.current?.zoom(1 / 1.6)}
               />
@@ -90,7 +90,7 @@ export function Timeline({ player, head }: { player: Playback; head?: ReactNode 
           )}
           <IconButton
             icon={Plus}
-            label="Show less, up to single frames"
+            label="Zoom in"
             size="xs"
             onClick={() => view.current?.zoom(1.6)}
           />
@@ -164,7 +164,7 @@ export function Tracks({
       })),
       "line",
       {
-        label: at.tracks.length > 1 ? "Delete these tracks" : "Delete the whole track",
+        label: at.tracks.length > 1 ? "Delete tracks" : "Delete track",
         keys: "delete",
         danger: true,
         onSelect: () => session.remove(at.tracks.map((l) => l.id)),

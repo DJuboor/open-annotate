@@ -151,7 +151,7 @@ export function StepBody({ step, target }: { step: Step; target?: string }) {
         <Clamp
           tall={PROMPT}
           target={target}
-          more={`Show all ${count(wordsOf(message).length)} characters`}
+          more={`All ${count(wordsOf(message).length)} characters`}
         >
           <Content content={message.content} target={target} />
         </Clamp>
@@ -408,8 +408,8 @@ function LongText({ text }: { text: string }) {
           {open
             ? "Show less"
             : lines > 1
-              ? `Show all ${count(lines)} lines`
-              : `Show all ${count(text.length)} characters`}
+              ? `All ${count(lines)} lines`
+              : `All ${count(text.length)} characters`}
         </TextButton>
       )}
     </div>

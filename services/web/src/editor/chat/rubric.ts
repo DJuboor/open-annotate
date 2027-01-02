@@ -117,6 +117,6 @@ export const withTag = (text: string, tag: string): string =>
 /** What a criterion says about the responses at hand, when it says the same about all of them. */
 export function tellsNothing({ met_by }: Written, responses: number): string | null {
   if (!met_by || responses < 2) return null;
-  if (met_by.length === responses) return "All do, so it tells nothing apart";
-  return met_by.length ? null : "None does, so it tells nothing apart";
+  if (met_by.length === responses) return "All do";
+  return met_by.length ? null : "None does";
 }

@@ -61,9 +61,9 @@ export function StretchValues({ segment }: { segment: Segment }) {
       <Button size="xs" variant="ghost" icon={Download} disabled={done !== null} onClick={save}>
         {done === null
           ? count === 1
-            ? "Save as a table"
-            : `Save all ${count.toLocaleString()} as a table`
-          : `Measured ${done} of ${count}`}
+            ? "Save table"
+            : `Save all ${count.toLocaleString()}`
+          : `${done} of ${count}`}
       </Button>
     </div>
   );

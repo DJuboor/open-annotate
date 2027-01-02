@@ -36,14 +36,14 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
   useShortcuts([
     {
       keys: "arrowleft",
-      label: "Cursor back; with Shift by one sample",
+      label: "Back. With Shift by one sample",
       group: "Finding the way",
       repeat: true,
       run: () => plot.skip(-1, "view"),
     },
     {
       keys: "arrowright",
-      label: "Cursor forward; with Shift by one sample",
+      label: "Forward. With Shift by one sample",
       group: "Finding the way",
       repeat: true,
       run: () => plot.skip(1, "view"),
@@ -52,24 +52,24 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
     { keys: "shift+arrowright", repeat: true, run: () => plot.skip(1, "sample") },
     {
       keys: "space",
-      label: "The next part of the recording",
+      label: "Next page",
       group: "Finding the way",
       repeat: true,
       run: () => plot.page(1),
     },
     {
       keys: "shift+space",
-      label: "The part before",
+      label: "Previous page",
       group: "Finding the way",
       repeat: true,
       run: () => plot.page(-1),
     },
-    { keys: "f", label: "Show the whole recording", group: "View", run: () => plot.showAll() },
+    { keys: "f", label: "Whole recording", group: "View", run: () => plot.showAll() },
     { keys: ["+", "="], label: "Zoom in", group: "View", repeat: true, run: () => plot.zoom(1.5) },
     { keys: "-", label: "Zoom out", group: "View", repeat: true, run: () => plot.zoom(1 / 1.5) },
     {
       keys: "t",
-      label: "Fit the height to what is in view, or to all of it",
+      label: "Fit height",
       group: "View",
       run: () => plot.fit(plot.isFitted ? "all" : "view"),
     },
@@ -105,19 +105,19 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
       },
       {
         keys: "k",
-        label: "Calipers: measure from one place to another, or put them away",
+        label: "Calipers",
         group: "View",
         run: () => plot.toggleCaliper(),
       },
       {
         keys: "y",
-        label: "An ECG as large as on paper, 25 mm/s and 10 mm/mV, or as before",
+        label: "Paper scale",
         group: "View",
         run: () => plot.togglePaper(),
       },
       {
         keys: "i",
-        label: "Filters off for a look, or on again",
+        label: "Without filters",
         group: "View",
         when: () => plot.isFiltered,
         run: () => plot.setBare(!plot.state.bare),
@@ -186,7 +186,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
     [
       {
         keys: "n",
-        label: `The next ${step?.name.toLowerCase()} begins here, and the one before ends`,
+        label: `Next ${step?.name.toLowerCase()} begins here`,
         group: "Marking",
         run: () => nextBegins?.(),
       },
@@ -203,7 +203,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
     [
       {
         keys: "enter",
-        label: "Name the selected part in words",
+        label: "Name it",
         group: "Marking",
         when: () => !!nameable(),
         run: () => plot.set({ naming: { id: nameable()!.id, writing: false } }),
@@ -220,20 +220,20 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
     [
       {
         keys: "a",
-        label: "Start a label at the cursor, or mark a moment there",
+        label: "Start here, or mark a moment",
         group: "Marking",
         run: () => plot.mark(),
       },
-      { keys: "d", label: "End it at the cursor", group: "Marking", run: () => plot.end() },
+      { keys: "d", label: "End here", group: "Marking", run: () => plot.end() },
       {
         keys: "h",
-        label: "Label the part at the cursor that has none",
+        label: "Label here",
         group: "Marking",
         run: () => plot.fill(),
       },
       {
         keys: "shift+j",
-        label: "Find the rest: everything that looks like the selected label",
+        label: "Find the rest",
         group: "Marking",
         run: () => void plot.findRest(),
       },
@@ -241,7 +241,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
         ? [
             {
               keys: "shift+k",
-              label: "Find what looks like the selected label in all recordings",
+              label: "Find in all recordings",
               group: "Marking",
               run: inAll.run,
             },
@@ -249,26 +249,26 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
         : []),
       {
         keys: "u",
-        label: "Find where a channel is above or below a value",
+        label: "Find by value",
         group: "Marking",
         run: () => plot.set({ ruling: true }),
       },
-      { keys: "s", label: "Split at the cursor", group: "Marking", run: () => plot.split() },
+      { keys: "s", label: "Split here", group: "Marking", run: () => plot.split() },
       {
         keys: "j",
-        label: "Join with the next label of its class",
+        label: "Join with next",
         group: "Marking",
         run: () => plot.join(),
       },
       {
         keys: "shift+a",
-        label: "Move the start to the cursor",
+        label: "Move its start here",
         group: "Marking",
         run: () => plot.moveEdge("start"),
       },
       {
         keys: "shift+d",
-        label: "Move the end to the cursor",
+        label: "Move its end here",
         group: "Marking",
         run: () => plot.moveEdge("end"),
       },
@@ -278,13 +278,13 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
       ...edge("b", "End one sample later, with Shift ten", "end", 1),
       {
         keys: "o",
-        label: "Mark only the channel under the pointer, or all",
+        label: "One channel only",
         group: "Marking",
         run: () => plot.set({ alone: !plot.state.alone }),
       },
       {
         keys: "m",
-        label: "Snap to other edges, and moments to the highest point",
+        label: "Snap",
         group: "Marking",
         run: () => plot.set({ snap: !plot.state.snap }),
       },
@@ -298,7 +298,7 @@ export function Keys({ canvas }: { canvas: Canvas | null }) {
         : [
             {
               keys: "g",
-              label: "Next part without a label",
+              label: "Next unlabeled part",
               group: "Finding the way",
               run: () => plot.goToUnlabeled(),
             },

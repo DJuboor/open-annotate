@@ -19,7 +19,7 @@ export function GapsSwitch({ board }: { board: Board }) {
   if (!useIsUseful()) return null;
   return (
     <Checkbox checked={on} onChange={(on) => board.showGaps(on)}>
-      Darken what is labeled, to find gaps
+      Show gaps
     </Checkbox>
   );
 }
@@ -32,7 +32,7 @@ export function GapsLeft({ board }: { board: Board }) {
     [
       {
         keys: "u",
-        label: "Darken what is labeled, to find gaps",
+        label: "Show gaps",
         group: "View",
         run: () => board.showGaps(board.state.gaps === null),
       },
@@ -42,9 +42,7 @@ export function GapsLeft({ board }: { board: Board }) {
   if (share === null) return null;
   return (
     <p className="flex items-center gap-3 rounded-md bg-raised px-3 py-1.5 text-small shadow-pop">
-      <span className="num">
-        {share ? `${shareLeft(share)} is not labeled yet` : "Every pixel is labeled"}
-      </span>
+      <span className="num">{share ? `${shareLeft(share)} unlabeled` : "All labeled"}</span>
       <TextButton onClick={() => board.showGaps(false)}>Done</TextButton>
     </p>
   );

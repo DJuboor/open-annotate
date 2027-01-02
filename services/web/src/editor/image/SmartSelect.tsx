@@ -184,8 +184,7 @@ function SmartStatus({
   if (blocked)
     return (
       <Message className={place}>
-        Smart select cannot read this picture. The storage it is in has to allow this address in its
-        CORS settings
+        Smart select cannot read this picture. Its storage has to allow this address (CORS)
       </Message>
     );
   if (phase === "failed")
@@ -201,7 +200,7 @@ function SmartStatus({
     return (
       <Message className={place}>
         <span className="num whitespace-nowrap">
-          {progress < 1 ? `Getting the model, ${percent(progress)}` : "Starting the model"}
+          {progress < 1 ? `Loading the model, ${percent(progress)}` : "Starting the model"}
         </span>
         <Meter value={progress} className="w-24" />
       </Message>
@@ -211,7 +210,7 @@ function SmartStatus({
     <Waiting after={250}>
       <Message className="absolute top-3 left-3">
         <Spinner className="size-3.5 text-ink-3" />
-        Looking at the picture
+        Looking
       </Message>
     </Waiting>
   );

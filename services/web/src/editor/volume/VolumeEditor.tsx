@@ -82,7 +82,7 @@ export default function VolumeEditor() {
         <Preparing />
       ) : found ? (
         <NotLoaded retry={() => setTries(tries + 1)}>
-          {messageOf(found.error)} Check your connection, or whether the file still exists.
+          {messageOf(found.error)} Is its file still there?
         </NotLoaded>
       ) : (
         url && <Spinner className="absolute top-3 left-3 text-white/60" />
@@ -366,7 +366,7 @@ function Editor({ volume }: { volume: Volume }) {
               )}
             </>
           )}
-          {failed && <NotLoaded>This scan could not be loaded. Check your connection.</NotLoaded>}
+          {failed && <NotLoaded>This scan did not load.</NotLoaded>}
         </div>
         {parts && kind === "stack" && <Rail viewer={parts.viewer} player={parts.player} />}
         {parts && kind === "stack" && !small && (
@@ -576,7 +576,7 @@ function Loading({ player }: { player: ScanPlayer<true> }) {
   if (failed)
     return (
       <NotLoaded retry={() => player.retry()}>
-        This slice could not be loaded. Check your connection, or whether the file still exists.
+        This slice did not load. Is its file still there?
       </NotLoaded>
     );
   return late ? <Spinner className="absolute top-3 right-3 text-white/60" /> : null;

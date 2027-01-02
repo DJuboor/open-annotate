@@ -36,15 +36,14 @@ export class WordTool implements Tool {
     const { words, pages, page } = this.viewer;
     if (pages.broken.has(page)) return "";
     if (this.board.state.touch) {
-      if (words?.length && this.snaps)
-        return "Tap a word, or draw over several. Scroll with two fingers";
-      return "Draw a box with one finger. Scroll with two";
+      if (words?.length && this.snaps) return "Tap words. Two fingers scroll";
+      return "Draw a box. Two fingers scroll";
     }
     if (this.busy && !this.pressed) return "Click the opposite corner";
-    if (words?.length && !this.snaps) return "Drag a box around all of it, or click two corners";
-    if (words?.length) return "Click a word, or drag over several. Hold Alt to draw freely";
-    if (words) return "This page has no text to snap to. Drag a box, or click two corners";
-    return "Drag a box, or click two corners";
+    if (words?.length && !this.snaps) return "Drag a box around it. Or click two corners";
+    if (words?.length) return "Click or drag over words. Hold Alt to draw freely";
+    if (words) return "Drag a box. This page has no text to snap to";
+    return "Drag a box. Or click two corners";
   }
 
   private get board() {

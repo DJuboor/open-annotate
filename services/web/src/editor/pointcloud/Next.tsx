@@ -182,13 +182,13 @@ export function ScanNext({
                   {join && <IconButton {...join} onClick={join.onSelect} />}
                   <IconButton
                     icon={Shrink}
-                    label="Fit to the points"
+                    label="Fit"
                     keys="g"
                     onClick={() => void viewer.fit()}
                   />
                   <IconButton
                     icon={FlipHorizontal2}
-                    label="Swap front and back"
+                    label="Turn around"
                     keys="x"
                     onClick={() => viewer.flip()}
                   />
@@ -258,7 +258,7 @@ export function Details({ viewer }: { viewer: Viewer }) {
   const owner = classes.get(first?.class_id ?? "");
   if (!first || !owner) return null;
   return (
-    <Card label="What is selected" className="shrink-0 in-data-[size=peek]:hidden">
+    <Card label="Selected" className="shrink-0 in-data-[size=peek]:hidden">
       <div className="space-y-3 px-4 py-3">
         {chosen.every((l) => l.class_id === owner.id) && (
           <Attributes owner={owner} labels={chosen} store={attributes} />

@@ -10,7 +10,7 @@ import { useBoardState } from "../canvas/Canvas";
 import { type Form, toMask } from "../canvas/convert";
 import { BoardNext } from "../canvas/Next";
 import { useClasses, useEditor, useSession } from "../context";
-import { useHint } from "../Hint";
+import { Told, useHint } from "../Hint";
 import { Attributes, Card, Exact, useChosen } from "../panels";
 import { isSuggestion, isTrack, type Keyframe, type Label, type Payloads } from "../types";
 import { ACTS as FRAME_ACTS, here, keyOf } from "../video/acts";
@@ -222,7 +222,7 @@ function Growing({ board, children }: { board: Board; children: ReactNode }) {
   const how = useHint(hint, false, true);
   return (
     <>
-      <span className="mr-2 truncate text-ink-2">{how || "Similar values"}</span>
+      <Told text={how || "Similar values"} />
       {children}
     </>
   );
@@ -366,7 +366,7 @@ export function Details(props: Omit<OfLabel, "label">) {
   const owner = classes.get(first?.class_id ?? "");
   if (!first || !owner || chosen.some((l) => l.class_id !== owner.id)) return null;
   return (
-    <Card label="What is selected" className="shrink-0 in-data-[size=peek]:hidden">
+    <Card label="Selected" className="shrink-0 in-data-[size=peek]:hidden">
       <div className="space-y-3 px-4 py-3">
         <Attributes owner={owner} labels={chosen} store={attributes} />
         {!more && <Measures label={first} {...props} />}

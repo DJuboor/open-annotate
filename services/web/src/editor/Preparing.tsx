@@ -27,10 +27,7 @@ export function Preparing() {
   return (
     <div role="status" className="absolute inset-x-4 top-1/3 text-center text-ink-2">
       <Spinner className="mx-auto mb-3" />
-      <p className="text-pretty">
-        This file is still being prepared. It opens by itself, after a minute or two when it is very
-        large.
-      </p>
+      <p>Getting the file ready</p>
     </div>
   );
 }

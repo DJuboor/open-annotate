@@ -53,9 +53,9 @@ type Edits = Map<string, { kind: ShapeKind; data: ShapeData } | null>;
 const STRIP = 8;
 
 const TARGETS = [
-  { kind: "polygon", icon: PenTool, label: "Turn into an outline" },
-  { kind: "mask", icon: Shapes, label: "Turn into a mask" },
-  { kind: "bbox", icon: Square, label: "Turn into a box" },
+  { kind: "polygon", icon: PenTool, label: "Make an outline" },
+  { kind: "mask", icon: Shapes, label: "Make a mask" },
+  { kind: "bbox", icon: Square, label: "Make a box" },
 ] as const;
 
 /** The labels that are selected, in the order they were chosen. Tracks of a video keep theirs. */
@@ -108,7 +108,7 @@ function actionsFor(board: Board, chosen: Chosen[]): Action[] {
     if (chosen.every((c) => c.owner === first.owner))
       actions.push({
         isNext: true,
-        label: "Join into one",
+        label: "Join",
         icon: SquaresUnite,
         keys: "j",
         run: () => {
@@ -151,7 +151,7 @@ function actionsFor(board: Board, chosen: Chosen[]): Action[] {
   });
   if (bodies.length)
     actions.push({
-      label: "Swap left and right",
+      label: "Swap sides",
       icon: ArrowLeftRight,
       keys: "x",
       run: () => board.apply(new Map(bodies)),
@@ -164,7 +164,7 @@ function actionsFor(board: Board, chosen: Chosen[]): Action[] {
   );
   if (turned.length)
     actions.push({
-      label: "Turn the front to the next side",
+      label: "Turn the front",
       icon: RotateCwSquare,
       keys: "t",
       run: () =>
@@ -219,12 +219,7 @@ export function ShapeActions({ board }: { board: Board }) {
       {/* Whoever drew one wants the others next. Of a suggestion they say first whether it is right. */}
       {hasRest &&
         (chosen.some((c) => isSuggestion(c.label)) ? (
-          <IconButton
-            icon={ScanSearch}
-            label="Find everything that looks like it"
-            keys="shift+j"
-            onClick={findRest}
-          />
+          <IconButton icon={ScanSearch} label="Find the rest" keys="shift+j" onClick={findRest} />
         ) : (
           <Tooltip content="Everything that looks like it" keys="shift+j">
             <Button size="sm" variant="ghost" icon={ScanSearch} onClick={findRest}>
@@ -291,7 +286,7 @@ export function useLabelMenu(board: Board | null): MenuEntry[] {
   const here = asked ? board.under(asked) : [];
   return [
     here.length > 1 && {
-      label: "Select another one here",
+      label: "Others here",
       icon: Layers,
       items: here.map((s) => ({
         label: (
@@ -306,7 +301,7 @@ export function useLabelMenu(board: Board | null): MenuEntry[] {
     },
     here.length > 1 && "line",
     crowd !== null && {
-      label: "A crowd, not one object",
+      label: "Crowd",
       icon: Users,
       keys: "g",
       checked: chosen.every((c) => c.label.attributes[crowd] === true),
@@ -341,7 +336,7 @@ export function useLabelMenu(board: Board | null): MenuEntry[] {
       chosen.length === 1 &&
       isArea(chosen[0]!.shape.kind) &&
       chosen[0]!.shape.kind !== "bbox" && {
-        label: "Add a part or a hole",
+        label: "Part or hole",
         icon: SquareDashed,
         onSelect: () => {
           board.pickTool("polygon");
@@ -360,10 +355,10 @@ export function useLabelMenu(board: Board | null): MenuEntry[] {
       },
     },
     { label: "Copy", icon: Copy, keys: "mod+c", onSelect: () => board.copy() },
-    { label: "Zoom in on it", icon: ZoomIn, keys: "shift+f", onSelect: () => board.fitSelection() },
+    { label: "Zoom in", icon: ZoomIn, keys: "shift+f", onSelect: () => board.fitSelection() },
     { label: "Hide", icon: EyeOff, onSelect: () => session.hide(selected) },
     board.shapes.length > board.selected.length && {
-      label: "Hide the others",
+      label: "Hide others",
       icon: Focus,
       keys: board.options.playKeys ? undefined : "shift+o",
       onSelect: () => board.alone(),

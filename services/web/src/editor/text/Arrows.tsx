@@ -272,9 +272,7 @@ function Elsewhere({
             );
           })}
           {stubs.length > LISTED && (
-            <li className="px-1.5 text-caption text-ink-3">
-              and {stubs.length - LISTED} more in the list of relations
-            </li>
+            <li className="px-1.5 text-caption text-ink-3">{stubs.length - LISTED} more</li>
           )}
         </ul>
       ) : (

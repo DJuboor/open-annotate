@@ -118,30 +118,30 @@ function More() {
   const [looking, setLooking] = useState(false);
   const marks = [
     !tape.onlyBoxes && {
-      label: "Label the sound here",
+      label: "Label here",
       icon: AudioLines,
       onSelect: () => tape.labelHere(),
     },
     recording && {
-      label: "End it here and start the next",
+      label: "End, start next",
       icon: Forward,
       onSelect: () => tape.begin(),
     },
     { label: "Split here", icon: Split, onSelect: () => tape.split() },
     {
-      label: "Join with the next of its class",
+      label: "Join with next",
       icon: Merge,
       disabled: !some,
       onSelect: () => tape.join(),
     },
     {
-      label: "Start it here",
+      label: "Start here",
       icon: ArrowLeftToLine,
       disabled: !one,
       onSelect: () => tape.moveEdge("start"),
     },
     {
-      label: "End it here",
+      label: "End here",
       icon: ArrowRightToLine,
       disabled: !one,
       onSelect: () => tape.moveEdge("end"),
@@ -150,7 +150,7 @@ function More() {
       ? [
           "line" as const,
           {
-            label: "Make its words, or its sounds, from the text",
+            label: "Words from text",
             icon: TextCursorInput,
             disabled: !one,
             onSelect: () => tape.makeLower(),
@@ -168,7 +168,7 @@ function More() {
             onSelect: () => tape.goToLayer(1),
           },
           {
-            label: "Signs of the IPA",
+            label: "IPA signs",
             icon: Languages,
             checked: signs,
             onSelect: () => tape.set({ signs: signs ? 0 : 1 }),
@@ -182,20 +182,20 @@ function More() {
       <Menu
         side="top"
         trigger={
-          <Button variant="ghost" aria-label="More for this recording" className="w-11 px-0">
+          <Button variant="ghost" aria-label="More" className="w-11 px-0">
             <Ellipsis aria-hidden />
           </Button>
         }
         items={[
           ...(readOnly || tape.parts ? [] : marks),
           !tape.parts && {
-            label: "Repeat the selected segment",
+            label: "Loop",
             icon: Repeat,
             checked: loop,
             onSelect: () => tape.toggleLoop(),
           },
           {
-            label: "Show the whole recording",
+            label: "Whole recording",
             icon: Maximize,
             onSelect: () => tape.showAll(),
           },
@@ -206,12 +206,12 @@ function More() {
             onSelect: () => tape.toggleSpectrum(),
           },
           spectrum && {
-            label: "How the spectrogram looks",
+            label: "Spectrogram settings",
             icon: SlidersHorizontal,
             onSelect: () => setLooking(true),
           },
           tape.hasBoxes && {
-            label: "Hear only the frequencies of the box",
+            label: "Only these frequencies",
             icon: Ear,
             checked: bandOnly,
             onSelect: () => tape.toggleBandOnly(),
@@ -219,7 +219,7 @@ function More() {
           !readOnly &&
             !tape.parts &&
             !tape.onlyBoxes && {
-              label: "Snap to sounds and other edges",
+              label: "Snap",
               icon: Magnet,
               checked: snap,
               onSelect: () => tape.set({ snap: !snap }),

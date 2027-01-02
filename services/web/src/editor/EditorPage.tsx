@@ -136,9 +136,9 @@ export function QueuePage() {
   if (empty) return <QueueEnd projectId={projectId} stage={stage} />;
   const note = away
     ? done
-      ? "This is submitted as soon as there is a connection. Then the next task opens by itself."
-      : "There is no connection. The next task opens by itself as soon as it is back."
-    : adding && "The tasks are being added. The first one opens by itself.";
+      ? "No connection. Your work is submitted as soon as it is back."
+      : "No connection. The next task opens as soon as it is back."
+    : adding && "Adding tasks. The first one opens by itself.";
   return (
     <Opening
       known={{ project: project?.name }}
@@ -258,8 +258,7 @@ function OpenPage() {
         }
         if (!session.state.readOnly) review?.goOn();
         // Who took the task back expects their changes in it.
-        if (restored && !undone)
-          toast(`Brought back ${plural(restored, "change")} that had not been saved`);
+        if (restored && !undone) toast(`${plural(restored, "unsaved change")} brought back`);
         if (current) setOpened({ workspace, session });
       },
       (e) => current && setError(e),
@@ -448,7 +447,7 @@ function Finishing({
     );
     if (how.waits) waiting.setState((tasks) => new Set(tasks).add(task.id), true);
     const away = () => {
-      hideLeft = toast(how.waits ? `${what}. It is sent as soon as there is a connection` : what, {
+      hideLeft = toast(how.waits ? `${what}, sent once you are online` : what, {
         label: "Undo",
         run: () => void undo(how),
       });
@@ -486,7 +485,7 @@ function Finishing({
       const open = review?.undecided ?? [];
       if (open[0]) {
         review!.go(open[0].id);
-        return say(session, `${plural(open.length, "difference")} left to decide`, { tone: "bad" });
+        return say(session, `${open.length} left to decide`, { tone: "bad" });
       }
       const { problems, waits } = await session.submit(whoIsHere()).catch((error) => {
         if (session.state.save === "lost") return { problems: null, waits: false }; // it says why

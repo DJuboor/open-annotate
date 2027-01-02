@@ -93,7 +93,7 @@ export function useFindRest(
     [
       {
         keys: "shift+j",
-        label: "Find everything that looks like the selected label",
+        label: "Find the rest",
         group: "Drawing",
         run: () => void tool?.start(),
       },
@@ -126,7 +126,7 @@ export function FindByName({ tool, children }: { tool: RestTool | null; children
   const name = useByName();
   if (!tool || !name) return children;
   return (
-    <Tooltip content="A model goes by the name of the class" keys="shift+j">
+    <Tooltip content="A model goes by its name" keys="shift+j">
       <Button size="sm" variant="ghost" icon={ScanSearch} onClick={() => void tool.start()}>
         Find every {name}
       </Button>
@@ -166,14 +166,14 @@ export function RestCard({
   useShortcuts([
     {
       keys: ["arrowleft", "shift+arrowleft"],
-      label: "Fewer, with Shift ten fewer",
+      label: "Fewer",
       group: "Find the rest",
       repeat: true,
       run: (e) => more(e.shiftKey ? -10 : -1),
     },
     {
       keys: ["arrowright", "shift+arrowright"],
-      label: "More, with Shift ten more",
+      label: "More",
       group: "Find the rest",
       repeat: true,
       run: (e) => more(e.shiftKey ? 10 : 1),
@@ -182,7 +182,7 @@ export function RestCard({
       ? [
           {
             keys: "a",
-            label: "Keep them and follow them from here",
+            label: "Keep and follow",
             group: "Find the rest",
             run: () => follow(tool.keep(true)),
           },
@@ -196,7 +196,7 @@ export function RestCard({
   const close = (
     <IconButton
       icon={X}
-      label="Forget what was found"
+      label="Discard"
       keys="escape"
       size={small ? "md" : "sm"}
       onClick={() => {
@@ -221,11 +221,11 @@ export function RestCard({
           {phase === "failed" ? (
             rest.error
           ) : phase === "done" ? (
-            `${rest.byName ? "Nothing" : "Nothing else"} here looks like ${owner.name}`
+            `${rest.byName ? "Nothing" : "Nothing else"} found`
           ) : (
             <Progress
               tool={tool}
-              looking={`Looking for ${rest.byName ? "every" : "more"} ${owner.name}${rest.isKept ? ". What it finds is kept" : ""}`}
+              looking={`Looking for ${owner.name}${rest.isKept ? ", keeping all" : ""}`}
             />
           )}
         </span>
@@ -259,7 +259,7 @@ export function RestCard({
     </span>
   );
   const keep = (
-    <Tooltip content="These are right" keys="enter">
+    <Tooltip content="Keep these" keys="enter">
       <Button
         size={small ? "md" : "sm"}
         variant="primary"
@@ -267,12 +267,12 @@ export function RestCard({
         disabled={!count || rest.isKept}
         onClick={() => board.press("finish")}
       >
-        {rest.isKept ? "Keeping all it finds" : <span className="num">Keep {count}</span>}
+        {rest.isKept ? "Keeping all" : <span className="num">Keep {count}</span>}
       </Button>
     </Tooltip>
   );
   const keepAndFollow = follow && (
-    <Tooltip content="Keeps them, and they stay on their objects in the frames that come" keys="a">
+    <Tooltip content="Keep them, and follow them through the video" keys="a">
       <Button
         size={small ? "md" : "sm"}
         icon={WandSparkles}
@@ -285,9 +285,7 @@ export function RestCard({
   );
   const hint = (
     <p className="text-caption text-ink-3">
-      {!rest.count && !count
-        ? "Nothing is surely alike. Move it to More to see what may be"
-        : "Tap one to take it away, or tap what is missing"}
+      {!rest.count && !count ? "Nothing sure. Pull to More" : "Tap to remove or add"}
     </p>
   );
   if (small)
@@ -307,7 +305,7 @@ export function RestCard({
   return frame(
     <>
       {name}
-      <Tooltip content="On the picture, click one to take it away, or click what is missing">
+      <Tooltip content="On the picture, click one to remove it, or a missing one to add it">
         <span className="mx-3 flex w-56">{slider}</span>
       </Tooltip>
       {close}
@@ -334,12 +332,10 @@ function Progress({ tool, looking }: { tool: RestTool; looking: string }) {
   return (
     <span className="block space-y-1.5">
       <span className="num block">
-        Getting the model{learning && `, ${percent(share)} of ${bytes(learning.size)}`}
+        Loading the model{learning && `, ${percent(share)} of ${bytes(learning.size)}`}
       </span>
       <Meter value={share} className="w-full" />
-      <span className="block text-caption text-ink-3">
-        Only the first time. You can close this and go on, the download continues
-      </span>
+      <span className="block text-caption text-ink-3">Only the first time</span>
     </span>
   );
 }

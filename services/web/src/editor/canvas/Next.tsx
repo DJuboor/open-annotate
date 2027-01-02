@@ -6,7 +6,7 @@ import { Undo2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, IconButton, Kbd, type MenuEntry, Segmented, Slider, Tooltip } from "@/ui";
 import { useEditor } from "../context";
-import { useHint } from "../Hint";
+import { Told, useHint } from "../Hint";
 import type { AttributeStore } from "../panels/Attributes";
 import type { Finder } from "../panels/finder";
 import { Selected } from "../panels/Selected";
@@ -86,7 +86,7 @@ export function BoardNext({
           above={
             (change || above) && (
               <>
-                {change && <p className="px-0.5 text-ink-2">{change}</p>}
+                {change && <Told text={change} />}
                 {above}
               </>
             )
@@ -119,15 +119,10 @@ export function Drawing({ board }: { board: Board }) {
   const hint = useBoardState(board, (s) => s.hint);
   return (
     <>
-      <span className="mr-2 min-w-0 truncate text-ink-2">{hint}</span>
+      <Told text={hint} />
       <span className="flex-1" />
       {busy && (
-        <IconButton
-          icon={Undo2}
-          label="Take back the last step"
-          keys="backspace"
-          onClick={() => board.back()}
-        />
+        <IconButton icon={Undo2} label="Undo" keys="backspace" onClick={() => board.back()} />
       )}
       <IconButton icon={X} label="Cancel" keys="escape" onClick={() => board.dismiss()} />
       {alt && (
@@ -175,7 +170,7 @@ export function Painting({
   const set = (part: Partial<typeof brush>) => board.set({ brush: { ...brush, ...part } });
   return (
     <>
-      {hint && <span className="mr-2 min-w-0 truncate text-ink-2">{hint}</span>}
+      {hint && <Told text={hint} />}
       <Segmented
         aria-label="What the brush does"
         size="sm"
@@ -183,13 +178,13 @@ export function Painting({
         onChange={(value) => set({ erase: value === "erase" })}
         options={[
           { value: "paint", label: "Paint" },
-          { value: "erase", label: "Erase", title: "Or hold Alt while you paint" },
+          { value: "erase", label: "Erase", title: "Or hold Alt" },
         ]}
       />
-      <Tooltip content="Size of the brush: [ makes it smaller, ] larger">
+      <Tooltip content="Brush size: [ and ]">
         <span className="flex w-36 items-center gap-2.5 px-2">
           <Slider
-            aria-label="Size of the brush"
+            aria-label="Brush size"
             min={2}
             max={200}
             step={1}

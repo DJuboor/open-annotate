@@ -57,7 +57,7 @@ function Asked({ picture }: { picture: Blob }) {
         workspace: { ...workspace, project: { ...workspace.project, instructions: written } },
       }));
       const show = { label: "Show", run: instructions.toggle };
-      toast("It is in the instructions now", instructions.isOpen ? undefined : show);
+      toast("Added to the instructions", instructions.isOpen ? undefined : show);
       close();
     } catch (error) {
       toastError(error);
@@ -68,14 +68,14 @@ function Asked({ picture }: { picture: Blob }) {
     <Dialog
       open
       onOpenChange={(open) => !open && close()}
-      title="Add an example to the instructions"
-      description="Everybody who labels sees the instructions again before they go on."
+      title="Add to instructions"
+      description="Everybody sees the instructions again before they go on."
       onSubmit={() => void send()}
       footer={
         <>
           <Button onClick={close}>Cancel</Button>
           <Button type="submit" variant="primary" loading={isSending} disabled={!words.trim()}>
-            Add the example
+            Add
           </Button>
         </>
       }
@@ -92,7 +92,7 @@ function Asked({ picture }: { picture: Blob }) {
           onChange={setVerdict}
           options={VERDICTS}
         />
-        <Field label="What does it show?">
+        <Field label="Note">
           <Textarea
             rows={2}
             value={words}

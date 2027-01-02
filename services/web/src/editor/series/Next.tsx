@@ -69,29 +69,29 @@ export function SeriesNext({
     },
     label &&
       inAll && {
-        label: "Find it in all recordings",
+        label: "In all recordings",
         icon: ScanSearch,
         keys: "shift+k",
         onSelect: inAll.run,
       },
     isNamed &&
       canJoin && {
-        label: "Join with the next of its class",
+        label: "Join with next",
         icon: Merge,
         keys: "j",
         onSelect: () => plot.join(),
       },
     isStretch && {
-      label: "Begin it at the cursor",
+      label: "Start here",
       keys: "shift+a",
       onSelect: () => plot.moveEdge("start"),
     },
     isStretch && {
-      label: "End it at the cursor",
+      label: "End here",
       keys: "d",
       onSelect: () => plot.moveEdge("end"),
     },
-    { label: "Zoom to it", keys: "shift+f", onSelect: () => plot.showSelection() },
+    { label: "Zoom in", keys: "shift+f", onSelect: () => plot.showSelection() },
   ];
   return (
     <WorkBar
@@ -143,20 +143,15 @@ function Actions({
   return (
     <>
       {hasNext && isStep && next && (
-        <IconButton icon={ListPlus} label="The next one begins here" keys="n" onClick={next} />
+        <IconButton icon={ListPlus} label="Next begins here" keys="n" onClick={next} />
       )}
       {canSplit && (
-        <IconButton
-          icon={Split}
-          label="Split at the cursor"
-          keys="s"
-          onClick={() => plot.split()}
-        />
+        <IconButton icon={Split} label="Split here" keys="s" onClick={() => plot.split()} />
       )}
       {!isNamed && plot.joined.length > 1 && (
         <IconButton
           icon={Merge}
-          label={chosen.length > 1 ? "Join into one" : "Join with the next of its class"}
+          label={chosen.length > 1 ? "Join" : "Join with next"}
           keys="j"
           onClick={() => plot.join()}
         />
@@ -164,7 +159,7 @@ function Actions({
       {!isNamed && chosen.length === 1 && (
         <IconButton
           icon={ScanSearch}
-          label="Find the rest: everything that looks like it"
+          label="Find the rest"
           keys="shift+j"
           onClick={() => void plot.findRest()}
         />
@@ -199,7 +194,7 @@ function Begun() {
       ) : (
         <>
           <Button size="sm" variant="ghost" onClick={() => plot.mark()}>
-            End, and begin the next
+            End, start next
             <Kbd keys="a" className="pointer-coarse:hidden" />
           </Button>
           <Button size="sm" variant="primary" className="ml-1" onClick={() => plot.end()}>
@@ -217,15 +212,8 @@ function Measuring({ isBegun }: { isBegun: boolean }) {
   const plot = usePlot();
   return (
     <>
-      <span className="mr-2 text-ink-2">
-        {isBegun ? "Click where to measure to" : "Click where to measure from"}
-      </span>
-      <IconButton
-        icon={X}
-        label="Put the calipers away"
-        keys="k"
-        onClick={() => plot.toggleCaliper()}
-      />
+      <span className="mr-2 text-ink-2">{isBegun ? "Click the end" : "Click the start"}</span>
+      <IconButton icon={X} label="Close" keys="k" onClick={() => plot.toggleCaliper()} />
     </>
   );
 }
@@ -248,7 +236,7 @@ function Begin({ cameras }: { cameras: Cameras | null }) {
           </Button>
         ) : (
           <Button size="sm" variant="ghost" onClick={() => plot.mark()}>
-            {plot.isMoment() ? "Mark here" : "Starts here"}
+            {plot.isMoment() ? "Mark here" : "Start here"}
             <Kbd keys="a" className="pointer-coarse:hidden" />
           </Button>
         ))}
@@ -266,19 +254,19 @@ export function useHow(cameras: Cameras | null, small = false): string {
   if (readOnly || !isThere || !plot.classes.length) return "";
   const { parts } = plot;
   if (parts) {
-    if (small) return "Tap a class. It is for the marked part, and the next part follows";
+    if (small) return "Tap a class for the marked part";
     const keys = (some: typeof rows) =>
       [...new Set([some[0]?.digit, some.at(-1)?.digit])].join(" to ");
     const own = rows.filter((r) => parts.isFor(r.item.id));
     const others = rows.filter((r) => !parts.isFor(r.item.id));
     if (!own.length) return "";
     return others.length
-      ? `Press ${keys(own)} for the marked part, and ${keys(others)} where something begins and ends`
-      : `Press ${keys(own)} for the marked part, with Shift up to the next change`;
+      ? `Press ${keys(own)}. ${keys(others)} where something begins and ends`
+      : `Press ${keys(own)}. With Shift up to the next change`;
   }
   const step = stepClass(plot);
   if (cameras && step?.id === plot.activeClass)
-    return `Play, and ${small ? "tap “Next begins here”" : "press N"} when a ${step?.name.toLowerCase()} begins`;
+    return `Play, and ${small ? "tap “Next begins here”" : "press N"} at each ${step?.name.toLowerCase()}`;
   if (plot.isMoment()) return `${small ? "Tap" : "Click"} where it happens`;
-  return small ? "Rest a finger where it begins, then move it" : "Drag over the part it is about";
+  return small ? "Hold and drag over a part" : "Drag over a part";
 }

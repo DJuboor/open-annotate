@@ -1,6 +1,7 @@
 /** A few words about what to do next. How a tool works is said once, and never again. */
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { Info } from "@/ui";
 import type { LinkMode } from "./session";
 
 const KNOWN = "oa-known-hints";
@@ -64,6 +65,17 @@ export function Hint({
     >
       {text}
     </p>
+  );
+}
+
+/** The first sentence of a hint, and the rest for whoever wants to know more. */
+export function Told({ text }: { text: string }) {
+  const [first, ...more] = text.split(". ");
+  return (
+    <span className="mr-2 flex min-w-0 items-center gap-0.5 text-ink-2">
+      <span className="truncate">{first}</span>
+      <Info>{more.join(". ")}</Info>
+    </span>
   );
 }
 

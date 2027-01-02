@@ -71,8 +71,7 @@ export function Comparison({
         )}
         {ranges && !isAlike && (
           <p className="px-5 pb-3 text-caption text-ink-2">
-            {letter(first)} and {letter(second)} share almost no wording, so there are no
-            differences to mark.
+            {letter(first)} and {letter(second)} share almost no words
           </p>
         )}
       </div>

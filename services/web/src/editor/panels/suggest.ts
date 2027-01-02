@@ -27,12 +27,12 @@ export interface Offer {
 }
 
 const DOES: Partial<Record<Task, string>> = {
-  detect: "Finds things and marks them",
-  segment: "Finds things and outlines them",
+  detect: "Marks things",
+  segment: "Outlines things",
   classify: "Answers the questions",
   transcribe: "Writes down what is said",
   ocr: "Reads the text",
-  chat: "Answers a question about it",
+  chat: "Answers your question",
 };
 
 /** An outline can be made into every other shape of an area, but a box into nothing else. */
@@ -70,7 +70,7 @@ export function offersFor(
       // A model that marks passages in a time series hears nobody speak.
       const marks = task === "transcribe" && modality === "series";
       const does = isNames
-        ? "Finds names and other words and marks them"
+        ? "Marks names and other words"
         : task === "embed" || task === "reply"
           ? undefined
           : DOES[marks ? "detect" : task];
@@ -89,11 +89,11 @@ export function offersFor(
       const reads = model.kind === "openai" && (task === "detect" || task === "classify");
       const words =
         task === "chat"
-          ? "What do you want to know?"
+          ? "Your question"
           : task === "transcribe"
-            ? "Names and words it may not know"
+            ? "Names and unusual words"
             : reads
-              ? "What it should watch out for"
+              ? "Watch out for"
               : null;
       return [
         {

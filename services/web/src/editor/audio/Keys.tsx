@@ -40,7 +40,7 @@ export function Keys({ wave }: { wave: Wave | null }) {
     if (next) return session.pickClass(next.item.id);
     const active = rows.find((r) => r.item.id === session.state.activeClass);
     if (active?.count || !active || !tape.numbered.has(active.item.id))
-      toast("Everybody has been used. Whoever manages the project can allow more in the schema.");
+      toast("No speaker is left. A manager can allow more in the schema");
   };
 
   // Boxes go by what is seen, as a call can be 3 ms or a minute long.
@@ -78,10 +78,8 @@ export function Keys({ wave }: { wave: Wave | null }) {
     },
     ...(hasChannels
       ? [
-          ...both("e", "Hear the next channel alone, then all again", playing, () =>
-            tape.nextChannel(),
-          ),
-          ...both("shift+e", "Hear all channels", playing, () => tape.listenTo(null)),
+          ...both("e", "Next channel alone, then all", playing, () => tape.nextChannel()),
+          ...both("shift+e", "All channels", playing, () => tape.listenTo(null)),
         ]
       : []),
     ...both("o", "Slower", playing, () => tape.faster(-1)),
@@ -104,7 +102,7 @@ export function Keys({ wave }: { wave: Wave | null }) {
     { keys: "shift+arrowright", repeat: true, run: () => tape.step(step() / 10) },
     { keys: "pagedown", label: "Next page", group: "View", repeat: true, run: () => turn(1) },
     { keys: "pageup", label: "Previous page", group: "View", repeat: true, run: () => turn(-1) },
-    { keys: "f", label: "Show the whole recording", group: "View", run: () => tape.showAll() },
+    { keys: "f", label: "Whole recording", group: "View", run: () => tape.showAll() },
     {
       keys: ["+", "="],
       label: "Zoom in",
@@ -140,12 +138,10 @@ export function Keys({ wave }: { wave: Wave | null }) {
   // A recording that people only answer questions about has no segments.
   useShortcuts(
     [
-      ...both("k", "Play the selected segment", playing, () => tape.playSelected()),
-      ...both("l", "Repeat the selected segment", playing, () => tape.toggleLoop()),
+      ...both("k", "Play it", playing, () => tape.playSelected()),
+      ...both("l", "Loop", playing, () => tape.toggleLoop()),
       ...(tape.hasBoxes
-        ? both("i", "Hear only the frequencies of the selected box", playing, () =>
-            tape.toggleBandOnly(),
-          )
+        ? both("i", "Only its frequencies", playing, () => tape.toggleBandOnly())
         : []),
       {
         keys: "arrowdown",
@@ -165,7 +161,7 @@ export function Keys({ wave }: { wave: Wave | null }) {
       { keys: "alt+arrowup", inFields: true, repeat: true, run: () => tape.go(-1) },
       {
         keys: "enter",
-        label: "Type; when done, go on and play the next segment",
+        label: "Type. When done, play the next one",
         group: "Finding the way",
         run: () => tape.enter(),
       },
@@ -203,12 +199,12 @@ export function Keys({ wave }: { wave: Wave | null }) {
 
   useShortcuts(
     [
-      ...both("a", "Start a segment at the playhead", marking, () => tape.begin()),
-      ...both("d", "End it at the playhead", marking, () => tape.end()),
-      ...both("h", "Label the sound at the playhead", marking, () => tape.labelHere()),
-      ...both("w", "Correct the word you just heard; Enter goes on", marking, () => tape.correct()),
-      ...(numbered ? both("n", "The next speaker", marking, nextSpeaker) : []),
-      ...both("s", "Split at the playhead", marking, () => tape.split()),
+      ...both("a", "Start here", marking, () => tape.begin()),
+      ...both("d", "End here", marking, () => tape.end()),
+      ...both("h", "Label here", marking, () => tape.labelHere()),
+      ...both("w", "Correct the word you just heard", marking, () => tape.correct()),
+      ...(numbered ? both("n", "Next speaker", marking, nextSpeaker) : []),
+      ...both("s", "Split here", marking, () => tape.split()),
       {
         keys: "alt+enter",
         label: "Split at the text cursor",
@@ -216,9 +212,9 @@ export function Keys({ wave }: { wave: Wave | null }) {
         inFields: true,
         run: () => tape.splitAtCursor(),
       },
-      ...both("j", "Join with the next segment of its class", marking, () => tape.join()),
-      ...both("shift+a", "Move the start to the playhead", marking, () => tape.moveEdge("start")),
-      ...both("shift+d", "Move the end to the playhead", marking, () => tape.moveEdge("end")),
+      ...both("j", "Join with next", marking, () => tape.join()),
+      ...both("shift+a", "Move its start here", marking, () => tape.moveEdge("start")),
+      ...both("shift+d", "Move its end here", marking, () => tape.moveEdge("end")),
       ...edge("z", `Start ${little} earlier, with Shift ${much}`, "start", -10),
       ...edge("x", `Start ${little} later, with Shift ${much}`, "start", 10),
       ...edge("v", `End ${little} earlier, with Shift ${much}`, "end", -10),
@@ -245,7 +241,7 @@ export function Keys({ wave }: { wave: Wave | null }) {
         : []),
       {
         keys: "m",
-        label: "Snap to sounds and other edges",
+        label: "Snap",
         group: marking,
         run: () => tape.set({ snap: !tape.state.snap }),
       },
@@ -291,15 +287,13 @@ export function Keys({ wave }: { wave: Wave | null }) {
   const unlessBox = (shortcuts: Shortcut[]) =>
     shortcuts.map((s) => ({ ...s, when: () => !tape.selected.some((segment) => segment.band) }));
   useShortcuts(
-    unlessBox(
-      both("u", "Next word a model was unsure of", "Finding the way", () => tape.nextUnsure()),
-    ),
+    unlessBox(both("u", "Next unsure word", "Finding the way", () => tape.nextUnsure())),
     tape.isMarked && !tape.onlyBoxes && !parts,
   );
   useShortcuts(
     unlessBox([
-      ...both("y", "Make its words, or its sounds, from the text", marking, () => tape.makeLower()),
-      ...both("i", "Signs of the IPA", marking, () => tape.set({ signs: tape.state.signs + 1 })),
+      ...both("y", "Words from text", marking, () => tape.makeLower()),
+      ...both("i", "IPA signs", marking, () => tape.set({ signs: tape.state.signs + 1 })),
     ]),
     !readOnly && tape.isMarked && tape.layers.areUsed && !parts,
   );
@@ -307,7 +301,7 @@ export function Keys({ wave }: { wave: Wave | null }) {
     [
       ...(parts
         ? []
-        : both("g", "Next sound without a label", "Finding the way", () => tape.goToUnlabeled())),
+        : both("g", "Next unlabeled sound", "Finding the way", () => tape.goToUnlabeled())),
       { keys: ["delete", "backspace"], label: "Delete", group: marking, run: () => tape.remove() },
     ],
     !readOnly && tape.isMarked,

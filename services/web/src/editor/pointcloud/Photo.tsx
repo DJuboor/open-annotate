@@ -47,7 +47,7 @@ export function PhotoPane({ viewer, small }: { viewer: Viewer; small: boolean })
         />
         <IconButton
           icon={X}
-          label="Hide the picture"
+          label="Hide"
           keys="p"
           size="xs"
           onClick={() => viewer.setPicture({ picture: "off" })}

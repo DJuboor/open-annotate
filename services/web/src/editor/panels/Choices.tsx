@@ -219,14 +219,22 @@ function Buttons({
 }
 
 /** Keeps what each option means in sight. Without it, that shows at the one somebody points at. */
-function Meanings({ options, className }: { options: Option[]; className?: string }) {
+export function Meanings({
+  options,
+  size = "sm",
+  className,
+}: {
+  options: Option[];
+  size?: "xs" | "sm";
+  className?: string;
+}) {
   const [areShown, setMeant] = useMeant(options);
   if (!options.some((o) => o.description)) return null;
   return (
     <IconButton
       icon={BookOpenText}
       label={areShown ? "Names only" : "Show meanings"}
-      size="sm"
+      size={size}
       pressed={areShown}
       onClick={() => setMeant(!areShown)}
       className={className}
@@ -466,15 +474,9 @@ function Many(props: ChoicesProps) {
               )}
             </div>
           ))}
-          {!shown.length && (
-            <p className="px-2.5 py-2 text-ink-3">
-              Nothing is called “{words.trim()}” or means that.
-            </p>
-          )}
+          {!shown.length && <p className="px-2.5 py-2 text-ink-3">Not found</p>}
           {found.length > SHOWN && (
-            <p className="num px-2.5 py-1.5 text-caption text-ink-3">
-              {found.length - SHOWN} more. Type on to find them.
-            </p>
+            <p className="num px-2.5 py-1.5 text-caption text-ink-3">{found.length - SHOWN} more</p>
           )}
         </div>
       ) : (

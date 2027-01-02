@@ -167,7 +167,7 @@ export function useTextKeys(part: string, passage: Passage): void {
       },
       {
         keys: "alt",
-        label: "Choose single letters while you drag, as long as it is held",
+        label: "Single letters, while it is held",
         group: "Text",
         when: () => false, // the mouse looks at this key itself
         run() {},
@@ -182,7 +182,7 @@ export function useTextKeys(part: string, passage: Passage): void {
       ),
       {
         keys: "enter",
-        label: part ? "Label these words, or say that a suggestion is right" : "Label these words",
+        label: part ? "Label these words, or keep a suggestion" : "Label these words",
         group: "Text",
         // A chat has no bar that says so of a suggestion, and goes on from there.
         when: () => !!cursor() || part !== "",
@@ -199,7 +199,7 @@ export function useTextKeys(part: string, passage: Passage): void {
           }
         },
       },
-      { keys: "a", label: "Label the same words everywhere", group: "Text", run: everywhere },
+      { keys: "a", label: "Label everywhere", group: "Text", run: everywhere },
       {
         keys: ["delete", "backspace"],
         label: "Delete the label",
@@ -259,11 +259,11 @@ export function labelEverywhere(session: EditorSession, label: Label): void {
     together,
   );
   if (labels === session.state.labels && !made.length) {
-    toast("These words are not anywhere else, or labeled already");
+    toast("Nowhere else, or labeled already");
     return;
   }
   const more = made.length
-    ? `Labeled ${plural(made.length, "more place")}${joined ? " as the same thing" : ""}`
-    : `Joined ${plural(there.length + 1, "place")} as the same thing`;
+    ? `Labeled ${plural(made.length, "more place")}${joined ? " as one thing" : ""}`
+    : `Joined ${plural(there.length + 1, "place")} as one thing`;
   say(session, more, { undo: true });
 }

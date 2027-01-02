@@ -61,7 +61,7 @@ export function Stage({
             className="absolute bottom-3 left-1/2 z-3 flex h-9 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-ink px-4 font-[560] text-small text-surface shadow-pop pointer-coarse:h-11"
           >
             <FunnelX aria-hidden className="size-4" />
-            Filters are off. Turn them on
+            Filters are off
           </button>
         )}
         {!isThere && !isFailed && (

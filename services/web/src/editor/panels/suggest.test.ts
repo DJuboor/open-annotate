@@ -97,7 +97,7 @@ it("offers what fits the item and the label schema", () => {
   expect(offered("audio")).toEqual([["transcribe", true]]);
   // The stages of sleep are marked like speech, and nobody speaks in them.
   const stages = { ...model, capabilities: [can("transcribe", "series")] };
-  expect(offersFor([stages], "series", schema)[0]?.does).toBe("Finds things and marks them");
+  expect(offersFor([stages], "series", schema)[0]?.does).toBe("Marks things");
 });
 
 /** Given a model that only finds boxes, or knows a few classes, it is offered for those it can do. */

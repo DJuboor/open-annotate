@@ -50,7 +50,7 @@ test("one finger draws a box and pulls at its corner, and two only move the view
   expect(at([1, 0])[0] - at([0, 0])[0]).toBeGreaterThan(width * 1.5);
   expect(await stored(phone, task)).toEqual([]);
 
-  await page.getByRole("button", { name: "Show the whole picture" }).click();
+  await page.getByRole("button", { name: "Whole picture" }).click();
   at = await pictureOn(page);
   await swipe(page, [at([300, 200]), at([600, 500])]);
   const [drawn] = await stored(phone, task);

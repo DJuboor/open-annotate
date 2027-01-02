@@ -100,8 +100,8 @@ export class CellTool implements Parts {
   get advice(): string | null {
     if (!this.table) return null;
     return this.board.state.touch
-      ? "Drag a line to move it. Tap a cell to correct it"
-      : "Drag a line to move it, double-click to remove it. Click above or left of the table to add one";
+      ? "Drag a line"
+      : "Drag a line. A double-click removes it, and a click above or left of the table adds one";
   }
 
   get cursor(): string {

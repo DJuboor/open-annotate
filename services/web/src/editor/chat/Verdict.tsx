@@ -38,8 +38,7 @@ export function Preference({
   set: (value: unknown) => void;
 }) {
   const { compared } = useWords();
-  if (!compared)
-    return <p className="text-ink-3">There is only one response, so nothing to compare.</p>;
+  if (!compared) return <p className="text-ink-3">Only one response</p>;
   const sides = [...compared].sort() as [string, string];
   const chosen = typeof value === "number" ? turned(value, compared) : null;
   const steps = comparisons(question);
@@ -268,11 +267,7 @@ export function Ranking({
       {left.length > 0 && !readOnly && (
         <div {...target("end", groups.length, false)} className="mt-1">
           <p className="mb-1.5 text-caption text-ink-3">
-            {groups.length === 0
-              ? "Which one is best?"
-              : tied
-                ? "Which one is just as good?"
-                : "Which one is next?"}
+            {groups.length === 0 ? "Best" : tied ? "Just as good" : "Next"}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             {left.map((r) => (
@@ -299,7 +294,7 @@ export function Ranking({
             ))}
             {groups.length > 0 && (
               <ChoiceButton pressed={tied} onClick={() => setTied(!tied)}>
-                Ties with the last one
+                Tie
                 {active && <Kbd keys="t" />}
               </ChoiceButton>
             )}

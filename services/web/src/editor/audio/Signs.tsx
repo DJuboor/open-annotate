@@ -158,7 +158,7 @@ function Panel({ asked }: { asked: number }) {
   return (
     <section
       ref={panel}
-      aria-label="Signs of the IPA"
+      aria-label="IPA signs"
       onKeyDown={keys}
       className="max-h-68 shrink-0 overflow-auto border-line border-t bg-sunken px-3 pb-2 max-md:max-h-52"
     >
@@ -168,9 +168,7 @@ function Panel({ asked }: { asked: number }) {
           {used.length ? (
             used.map((s) => button(s))
           ) : (
-            <p className="text-caption text-ink-3">
-              Nothing yet. What you write in this project will stand here.
-            </p>
+            <p className="text-caption text-ink-3">Nothing yet</p>
           )}
         </div>
         <IconButton icon={X} size="xs" label="Close" keys="escape" onClick={close} />

@@ -181,7 +181,7 @@ export function Marks({
     [
       {
         keys: "n",
-        label: "Not in the picture, or not every one is marked",
+        label: "None here, or some missing",
         group: "Classes",
         run: () => current && say(current),
       },
@@ -211,7 +211,7 @@ export function Marks({
           />
           {remarks.offered.length > 0 && !readOnly && (
             <p className="hidden px-1 pt-1.5 text-caption text-ink-3 group-focus-within/find:block pointer-coarse:hidden">
-              <Kbd keys="enter" /> labels it, <Kbd keys="shift+enter" /> says it is not here
+              <Kbd keys="enter" /> mark, <Kbd keys="shift+enter" /> none here
             </p>
           )}
         </div>
@@ -253,9 +253,7 @@ export function Marks({
             </Fragment>
           ))}
           {shown.length > SHOWN && (
-            <li className="px-2 py-2 text-caption text-ink-3">
-              {plural(shown.length - SHOWN, "more class", "more classes")}. Find one by its name.
-            </li>
+            <li className="px-2 py-2 text-caption text-ink-3">{shown.length - SHOWN} more</li>
           )}
         </ul>
         <Relations describe={ofLabels.describe} />

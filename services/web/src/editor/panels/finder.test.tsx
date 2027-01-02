@@ -92,7 +92,7 @@ it("looks through a video for everybody, and suggests what nobody has labeled", 
     return answer(pathname.endsWith("/find") ? now : []);
   });
   const { session, page } = open([mine]);
-  await page.findByRole("button", { name: "Find and follow everything" });
+  await page.findByRole("button", { name: "Find everything" });
   act(() => void fireEvent.keyDown(document.body, { key: "G", code: "KeyG", shiftKey: true }));
   expect(await page.findByText("40%")).toBeTruthy();
   expect(asked).toContain("POST /tasks/t/find");
@@ -103,7 +103,7 @@ it("looks through a video for everybody, and suggests what nobody has labeled", 
   const [fresh] = [...session.state.labels.values()].filter((l) => l.source === "model");
   expect(fresh?.data).toEqual(track(500));
   expect([...session.state.selected]).toEqual([fresh?.id]);
-  fireEvent.click(page.getByRole("button", { name: "All are right" }));
+  fireEvent.click(page.getByRole("button", { name: /^Keep/ }));
   expect(session.state.labels.get(fresh!.id)?.edited).toBe(true);
   await session.close();
 });
@@ -125,8 +125,10 @@ it("lets a connected model look through the whole video, or through one frame", 
   });
   const { session, page } = open([]);
   fireEvent.click(await page.findByRole("button", { name: "Ask a model" }));
-  expect(await page.findByText(/It looks at 10 pictures of every second/)).toBeTruthy();
-  fireEvent.click(page.getByRole("button", { name: "Find and follow everything" }));
+  const signs = await page.findAllByRole("button", { name: "What is this?" });
+  fireEvent.click(signs.at(-1)!);
+  await page.findAllByText(/10 pictures a second/);
+  fireEvent.click(page.getByRole("button", { name: "Find everything" }));
   await waitFor(() => expect(page.container.textContent).toContain("1 to check"));
   await session.close();
 });

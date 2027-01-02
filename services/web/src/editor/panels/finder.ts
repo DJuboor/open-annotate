@@ -90,7 +90,7 @@ export function useFinder(
       for (const label of added) draft.put(label);
     });
     if (!added.length) {
-      const text = found.length ? "Everything it found is labeled already." : "It found nothing.";
+      const text = found.length ? "Nothing new" : "Nothing found";
       setMessage({ tone: "info", text });
     } else if (!session.state.selected.size) session.select([added[0]!.id]);
   };
@@ -101,8 +101,8 @@ export function useFinder(
     setWanted(false);
     if (data.state === "done") latest.current(data.annotations as unknown as Label[]);
     else if (data.state === "failed")
-      setMessage({ tone: "bad", text: `It stopped: ${data.problem ?? "nobody knows why"}` });
-    else setMessage({ tone: "info", text: "Somebody stopped it." });
+      setMessage({ tone: "bad", text: `It stopped: ${data.problem ?? "no reason given"}` });
+    else setMessage({ tone: "info", text: "Stopped" });
   }, [data, isWanted, isAsking]);
 
   if (modelId === null || !data?.finds.length) return null;
@@ -152,17 +152,13 @@ export function useFinder(
   };
   const named = (ids: string[]) => ids.map((id) => classes.get(id)?.name ?? id);
   return {
-    name: isSeries
-      ? "Find the heartbeats"
-      : isVideo
-        ? "Find and follow everything"
-        : "Find everything",
+    name: isSeries ? "Find heartbeats" : "Find everything",
     limits: isSeries
-      ? "It marks the R peak of every beat in an ECG. What kind of beat it is, you decide."
-      : "Best with everyday things that are not too small. Look for what is tiny or in a crowd yourself.",
+      ? "It marks the R peak. You say what kind of beat it is."
+      : "It misses what is tiny or in a crowd.",
     about: isSeries
-      ? `Marks each beat as “${named(data.finds)[0]}”. Those that look least like the others of this recording come first, so you check them first.`
-      : lookedFor(named(data.finds)),
+      ? `Marks each beat as “${named(data.finds)[0]}”, the oddest first.`
+      : `Looks for ${some(named(data.finds))}${isVideo ? " and follows each" : ""}.`,
     unknown: named(data.unknown),
     looks: isVideo ? data.looks_a_second : null,
     seconds: data.state !== "done" && (data.seconds ?? 0) >= LONG ? (data.seconds ?? null) : null,
@@ -181,6 +177,5 @@ const some = (names: string[]): string =>
   listed(
     names.length > NAMES + 1 ? [...names.slice(0, NAMES), `${names.length - NAMES} more`] : names,
   );
-const lookedFor = (names: string[]): string => `Looks for ${some(names)}.`;
 export const aboutTime = (seconds: number): string =>
   seconds < 50 ? "less than a minute" : `about ${plural(Math.round(seconds / 60) || 1, "minute")}`;

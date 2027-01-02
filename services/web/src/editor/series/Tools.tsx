@@ -218,7 +218,7 @@ export function Unlabeled() {
         data-unlabeled={left}
         onClick={() => plot.goToUnlabeled()}
       >
-        {plural(left, "part")} without a label
+        {left} unlabeled
       </Button>
     </Tooltip>
   );
@@ -235,14 +235,14 @@ export function SeriesCorner() {
         // Whoever reads an ECG measures all the time. In other recordings it is among the looks.
         <IconButton
           icon={RulerDimensionLine}
-          label="Calipers: measure from one place to another"
+          label="Calipers"
           keys="k"
           pressed={caliper}
           onClick={() => plot.toggleCaliper()}
         />
       )}
       <Corner
-        whole="Show the whole recording"
+        whole="Whole recording"
         zoom={{
           all: () => plot.showAll(),
           in: () => plot.zoom(1.5),
@@ -274,16 +274,16 @@ function Looks() {
   return (
     <>
       <Checkbox checked={plot.isFitted} onChange={(on) => plot.fit(on ? "view" : "all")}>
-        Fit to what is in view <Key keys="t" />
+        Fit height <Key keys="t" />
       </Checkbox>
       {!isEcg && copy && plot.scale.isTime && (
         <Checkbox checked={caliper} onChange={() => plot.toggleCaliper()}>
-          Calipers, to measure <Key keys="k" />
+          Calipers <Key keys="k" />
         </Checkbox>
       )}
       {isEcg && (
         <Checkbox checked={paper} onChange={() => plot.togglePaper()}>
-          As on paper, 25 mm/s <Key keys="y" />
+          Paper scale, 25 mm/s <Key keys="y" />
         </Checkbox>
       )}
       {copy && plot.isFiltered && (
@@ -293,7 +293,7 @@ function Looks() {
       )}
       {!readOnly && plot.classes.length > 0 && !plot.inParts && (
         <Checkbox checked={snap} onChange={(snap) => plot.set({ snap })}>
-          Snap to edges and peaks <Key keys="m" />
+          Snap <Key keys="m" />
         </Checkbox>
       )}
     </>
@@ -344,7 +344,7 @@ export function ChannelList({ onDone }: { onDone?: () => void }) {
     <>
       <OptionList
         className="max-h-80"
-        placeholder="Show or hide a channel"
+        placeholder="Channel"
         stays
         chosen={new Set([...shown].map(String))}
         options={options}
@@ -353,7 +353,7 @@ export function ChannelList({ onDone }: { onDone?: () => void }) {
       <p className="flex gap-4 border-line border-t px-3 py-2">
         <TextButton onClick={() => plot.hide(all, false)}>Show all</TextButton>
         {(look.lanes.length > 0 || look.hidden.length > 0) && (
-          <TextButton onClick={() => plot.resetLook()}>Arrange as at first</TextButton>
+          <TextButton onClick={() => plot.resetLook()}>Reset</TextButton>
         )}
         {mayArrange && (
           <TextButton
@@ -363,7 +363,7 @@ export function ChannelList({ onDone }: { onDone?: () => void }) {
               onDone?.();
             }}
           >
-            Set up for everybody
+            For everybody
           </TextButton>
         )}
       </p>

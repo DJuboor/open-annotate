@@ -5,7 +5,7 @@
 import { Search, X } from "lucide-react";
 import { Fragment, useState } from "react";
 import { cn } from "@/lib/cn";
-import { Dialog, Kbd, Tooltip } from "@/ui";
+import { Dialog, Info, Kbd, Tooltip } from "@/ui";
 import { Choices, useFinding } from "../panels/Choices";
 import type { Question } from "../types";
 
@@ -64,10 +64,11 @@ export function ManyAnswers({
               {best.description}
             </>
           ) : found ? (
-            `Nothing is called “${words.trim()}” or means that.`
+            "Not found"
           ) : (
             <>
-              <strong className="font-[600] text-ink">{question.title}</strong> {question.help}
+              <strong className="font-[600] text-ink">{question.title}</strong>{" "}
+              <Info>{question.help}</Info>
             </>
           )}
         </p>
@@ -150,9 +151,7 @@ export function AnswerSheet({
         )}
       >
         {!names.length && <Search aria-hidden className="size-4 shrink-0 text-ink-3" />}
-        <span className="truncate">
-          {names.join(", ") || `Choose one of ${options.length} answers`}
-        </span>
+        <span className="truncate">{names.join(", ") || `${options.length} answers`}</span>
       </button>
       {names.length > 0 && (
         <button

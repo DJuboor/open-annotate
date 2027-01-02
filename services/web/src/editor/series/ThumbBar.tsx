@@ -22,7 +22,6 @@ import {
   Trash2,
 } from "lucide-react";
 import { useState } from "react";
-import { plural } from "@/lib/format";
 import { Button, Dialog, IconButton, Menu } from "@/ui";
 import { useEditor } from "../context";
 import { useChosen } from "../panels/Attributes";
@@ -110,7 +109,7 @@ export function ThumbBar({
         )}
         {!readOnly && parts && (
           <Button className="px-3" onClick={() => active && parts.label(active, true)}>
-            The same up to the next change
+            Up to the next change
           </Button>
         )}
         <IconButton
@@ -145,7 +144,7 @@ function More({ raise }: { raise: () => void }) {
     ...(left
       ? [
           {
-            label: `${plural(left, "part")} without a label`,
+            label: `${left} unlabeled`,
             icon: SkipForward,
             onSelect: () => plot.goToUnlabeled(),
           },
@@ -154,7 +153,7 @@ function More({ raise }: { raise: () => void }) {
     ...(inAll
       ? [
           {
-            label: "Find it in all recordings",
+            label: "In all recordings",
             icon: ScanSearch,
             disabled: !one,
             onSelect: inAll.run,
@@ -169,36 +168,36 @@ function More({ raise }: { raise: () => void }) {
     },
     { label: "Split here", icon: Split, onSelect: () => plot.split() },
     {
-      label: "Join with the next of its class",
+      label: "Join with next",
       icon: Merge,
       disabled: !some,
       onSelect: () => plot.join(),
     },
     {
-      label: "Start it here",
+      label: "Start here",
       icon: ArrowLeftToLine,
       disabled: !one,
       onSelect: () => plot.moveEdge("start"),
     },
     {
-      label: "End it here",
+      label: "End here",
       icon: ArrowRightToLine,
       disabled: !one,
       onSelect: () => plot.moveEdge("end"),
     },
     {
-      label: "Find above or below a value",
+      label: "Find by value",
       icon: SeparatorHorizontal,
       onSelect: () => setOpen("rule"),
     },
     {
-      label: "Mark only the channel I touch",
+      label: "One channel only",
       icon: SquareSplitVertical,
       checked: alone,
       onSelect: () => plot.set({ alone: !alone }),
     },
     {
-      label: "Snap to edges and peaks",
+      label: "Snap",
       icon: Magnet,
       checked: snap,
       onSelect: () => plot.set({ snap: !snap }),
@@ -210,15 +209,15 @@ function More({ raise }: { raise: () => void }) {
       <Menu
         side="top"
         trigger={
-          <Button variant="ghost" aria-label="More for this recording" className="w-11 px-0">
+          <Button variant="ghost" aria-label="More" className="w-11 px-0">
             <Ellipsis aria-hidden />
           </Button>
         }
         items={[
           ...(readOnly || plot.inParts ? [] : marks),
-          { label: "Show the whole recording", icon: Maximize, onSelect: () => plot.showAll() },
+          { label: "Whole recording", icon: Maximize, onSelect: () => plot.showAll() },
           {
-            label: "Fit the height to what is in view",
+            label: "Fit height",
             icon: FoldVertical,
             checked: isFitted,
             onSelect: () => plot.fit(isFitted ? "all" : "view"),

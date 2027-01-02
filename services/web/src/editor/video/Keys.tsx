@@ -42,7 +42,7 @@ export function Keys({
             },
             {
               keys: "shift+a",
-              label: "Follow back from here, to where it came into view",
+              label: "Follow back",
               group: "Tracks",
               run: () => follower.run(here(session, player), -1),
             },
@@ -52,19 +52,19 @@ export function Keys({
         ? [
             {
               keys: "i",
-              label: "A moment starts here",
+              label: "Start here",
               group: "Moments",
               run: () => startMoment(session, player),
             },
             {
               keys: "o",
-              label: "It ends here",
+              label: "End here",
               group: "Moments",
               run: () => endMoment(session, player),
             },
             {
               keys: "shift+x",
-              label: "Mark only this frame, such as a cut",
+              label: "Mark this frame",
               group: "Moments",
               run: () => markFrame(session, player),
             },
@@ -72,7 +72,7 @@ export function Keys({
         : []),
       {
         keys: ["delete", "backspace"],
-        label: "Delete the whole label, or take back a point",
+        label: "Delete the label, or the last point",
         group: "Editing",
         repeat: true,
         run: (e) => {

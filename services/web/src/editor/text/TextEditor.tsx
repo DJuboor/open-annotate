@@ -132,7 +132,7 @@ export default function TextEditor() {
               isLarge ? "pt-32" : "pt-18",
             )}
           />
-          {!text && <p className="pt-24 text-center text-ink-3">This text is empty.</p>}
+          {!text && <p className="pt-24 text-center text-ink-3">Empty</p>}
         </div>
       </EditorFrame>
     </CallsContext>
@@ -173,7 +173,7 @@ function Everywhere({ passage }: { passage: Passage }) {
   return (
     <IconButton
       icon={CopyCheck}
-      label="Label the same words everywhere"
+      label="Label everywhere"
       keys="a"
       onClick={() => labelEverywhere(session, label)}
     />

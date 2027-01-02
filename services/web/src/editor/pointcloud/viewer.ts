@@ -369,7 +369,7 @@ export class Viewer {
     if (whole && !scans.hasWhole)
       return say(
         this.session,
-        "This drive is not prepared for it. A manager can choose “Prepare again” in the dataset",
+        "Not prepared for this. A manager can choose “Prepare again” in the dataset",
       );
     this.gestures.cancel();
     this.chase?.abort();
@@ -379,7 +379,7 @@ export class Viewer {
       const added = await scans.whole().catch(() => null);
       if (this.stop.signal.aborted) return;
       this.store.setState({ adding: false });
-      if (!added) return say(this.session, "The drive could not be loaded. Try again", BAD);
+      if (!added) return say(this.session, "The drive did not load. Try again", BAD);
       cloud = added;
       cloud.gone ??= new Uint8Array(cloud.count);
     }
@@ -806,12 +806,10 @@ export class Viewer {
     const names = empty.map((l) => this.classes.get(l.class_id)?.name ?? l.class_id);
     const one = empty.length === 1;
     const sure = await confirm({
-      title: one
-        ? `${names[0]} has no points in it`
-        : `${empty.length} boxes have no points in them`,
+      title: one ? `${names[0]} is empty` : `${empty.length} boxes are empty`,
       body: one
-        ? "Is the box where it should be? An object that is completely hidden can stay."
-        : "Are they where they should be? Objects that are completely hidden can stay.",
+        ? "There are no points in it. An object that is completely hidden can stay."
+        : "There are no points in them. Objects that are completely hidden can stay.",
       action: "Submit anyway",
     });
     if (sure) return;
@@ -820,7 +818,7 @@ export class Viewer {
     return empty.map((l, i) => ({
       annotation_id: l.id,
       field: "",
-      message: `${names[i]} has no points in it`,
+      message: `${names[i]} is empty`,
     }));
   }
 
@@ -1216,11 +1214,10 @@ export class Viewer {
       const data = this.along(track, path, after.lost);
       session.change((draft) => draft.put({ ...now, data } as Label));
       const gone = [before.lost, after.lost].filter((f) => f !== null);
-      if (path.size === 1) say(session, "Not found in the next scan. Place it there yourself");
+      if (path.size === 1) say(session, "Not found in the next scan");
       else if (gone.length) say(session, `Not found in scan ${gone.join(" and ")}`);
     } catch {
-      if (!signal.aborted)
-        say(session, "A scan could not be loaded. Check your connection and try again", BAD);
+      if (!signal.aborted) say(session, "A scan did not load. Try again", BAD);
     } finally {
       if (this.chase === chase) this.store.setState({ following: null });
     }
@@ -1323,7 +1320,7 @@ export class Viewer {
     const click = touch ? "Tap" : "Click";
     let hint = "";
     if (sketch) {
-      const aside = touch ? "Drag to its other side" : "Click its other side";
+      const aside = touch ? "Drag to its side" : "Click its side";
       hint = sketch.width === null ? "Let go at its front" : aside;
     } else if (readOnly) hint = "";
     else if (linking) hint = `${click} the box it belongs to`;

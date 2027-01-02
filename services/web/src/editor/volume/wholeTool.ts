@@ -57,7 +57,7 @@ export class WholeTool implements Tool {
 
   get hint(): string {
     const click = this.board.state.touch ? "Tap" : "Click";
-    return this.thing ? `${click} to add a part` : `${click}, or drag a box`;
+    return this.thing ? `${click} a missing part` : `${click}. Or drag a box`;
   }
 
   get buttons(): Buttons {

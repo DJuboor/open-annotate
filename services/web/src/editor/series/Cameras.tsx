@@ -250,8 +250,7 @@ function Picture({ cameras, camera, i }: { cameras: Cameras; camera: Camera; i: 
         <div className="absolute inset-0 grid place-items-center bg-sunken p-3 text-center text-caption text-ink-2">
           {why ?? (
             <span>
-              This video could not be loaded.{" "}
-              <TextButton onClick={() => camera.player?.retry()}>Try again</TextButton>
+              Not loaded. <TextButton onClick={() => camera.player?.retry()}>Try again</TextButton>
             </span>
           )}
         </div>
@@ -266,9 +265,9 @@ function Picture({ cameras, camera, i }: { cameras: Cameras; camera: Camera; i: 
 function whyEmpty(camera: Camera, missing: Missing, at: (ms: number) => string): string | null {
   const { view } = camera;
   if (view.error) return view.error;
-  if (!camera.player) return "This video is still being prepared. Open the task again in a moment.";
-  if (missing === "before") return `Begins to film at ${at(view.at_ms ?? 0)}`;
-  if (missing === "after") return `Stopped filming at ${at(camera.timeOf(camera.count))}`;
+  if (!camera.player) return "Still being prepared";
+  if (missing === "before") return `Starts at ${at(view.at_ms ?? 0)}`;
+  if (missing === "after") return `Ended at ${at(camera.timeOf(camera.count))}`;
   return null;
 }
 

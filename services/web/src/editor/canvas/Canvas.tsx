@@ -143,7 +143,7 @@ function Keys({ board }: { board: Board }) {
       },
       draws && {
         keys: [`mod+${keys}`, `mod+shift+${keys}`],
-        label: isFirst ? "Make a box smaller or larger by a pixel" : undefined,
+        label: isFirst ? "Resize a box by a pixel" : undefined,
         group: "Editing",
         repeat: true,
         when: () => board.selected.some((s) => s.kind === "bbox"),
@@ -159,7 +159,7 @@ function Keys({ board }: { board: Board }) {
     brush(({ size }) => ({ size: Math.max(2, Math.min(400, Math.round(size * by + by - 1))) }));
 
   const looking: Shortcut[] = [
-    { keys: "f", label: "Show the whole picture", group: "View", run: () => stage.showAll() },
+    { keys: "f", label: "Whole picture", group: "View", run: () => stage.showAll() },
     {
       keys: ["+", "="],
       label: "Zoom in",
@@ -188,7 +188,7 @@ function Keys({ board }: { board: Board }) {
       : [
           {
             keys: "shift+o",
-            label: "Hide all but the selected, or show everything",
+            label: "Only the selected, or everything",
             group: "View",
             run: () => board.alone(),
           },
@@ -239,14 +239,14 @@ function Keys({ board }: { board: Board }) {
       })),
       {
         keys: "enter",
-        label: "Finish drawing, or say that a suggestion is right",
+        label: "Finish drawing, or keep a suggestion",
         group: "Drawing",
         when: () => board.takesEnter,
         run: () => board.enter(),
       },
       {
         keys: "shift+b",
-        label: hasBoxes ? "Put a box in the middle, for the arrow keys" : undefined,
+        label: hasBoxes ? "Box in the middle" : undefined,
         group: "Drawing",
         when: () => hasBoxes,
         run: () => board.placeBox(),
@@ -259,7 +259,7 @@ function Keys({ board }: { board: Board }) {
       },
       {
         keys: ["delete", "backspace"],
-        label: "Delete, or take back a point",
+        label: "Delete, or undo a point",
         group: "Editing",
         repeat: true,
         run: (e) => {
@@ -268,7 +268,7 @@ function Keys({ board }: { board: Board }) {
       },
       {
         keys: "mod+v",
-        label: "Paste, also in the next task",
+        label: "Paste",
         group: "Editing",
         run: () => board.paste(),
       },
@@ -336,7 +336,7 @@ export function BoardTools({
 /** At the right end of the row below the work: zoom, and how labels look. Works also read-only. */
 export function BoardCorner({
   board,
-  whole = "Show the whole picture",
+  whole = "Whole picture",
   children,
 }: {
   board: Board;
@@ -396,14 +396,14 @@ export function Looks({ board }: { board: Board }) {
         />
       </Adjust>
       <Checkbox checked={look.names} onChange={(names) => board.set({ look: { ...look, names } })}>
-        Show the name of every label
+        All names
       </Checkbox>
       <Checkbox checked={peeking} onChange={(on) => board.set({ peeking: on })}>
         Hide all labels <Key keys="o" />
       </Checkbox>
       {!readOnly && (
         <Checkbox checked={snap} onChange={(snap) => board.set({ snap })}>
-          Snap to other labels <Key keys="s" />
+          Snap <Key keys="s" />
         </Checkbox>
       )}
       {(paints || touch) && !readOnly && board.canUse(board.tools.get("brush")!) && (
@@ -411,7 +411,7 @@ export function Looks({ board }: { board: Board }) {
           checked={brush.protect}
           onChange={(protect) => board.set({ brush: { ...brush, protect } })}
         >
-          Do not paint over other masks
+          Keep other masks
         </Checkbox>
       )}
     </>

@@ -270,14 +270,14 @@ export default function DocumentEditor() {
   const helps = [
     scan && {
       icon: ScanText,
-      label: "Find the words of this page",
-      about: "It is a scan. Boxes close in on its words then, and take what they say.",
+      label: "Find words",
+      about: "This page is a scan. Boxes then close in on its words and take what they say.",
       run: scan.find,
     },
     canFill
       ? {
           icon: TextCursorInput,
-          label: `Fill in ${plural(empty.length, "text")} from the page`,
+          label: `Fill in ${plural(empty.length, "text")}`,
           about: "For labels without text, and for tables without rows and columns.",
           run: fill,
         }
@@ -295,7 +295,7 @@ export default function DocumentEditor() {
   );
   const turn = viewer && (
     <Act icon={RotateCw} keys="shift+t" onClick={() => viewer.turn()}>
-      Turn this page
+      Turn page
     </Act>
   );
   const find = viewer && finding && (
@@ -390,10 +390,10 @@ export default function DocumentEditor() {
         board && (
           <>
             {viewer.pages.count > 1 && <PageField viewer={viewer} />}
-            <BoardCorner board={board} whole="Show the whole page">
+            <BoardCorner board={board} whole="Whole page">
               <div className="-mx-1.5 border-t pt-2">
                 <Act icon={MoveHorizontal} keys="w" onClick={() => viewer.fitWidth()}>
-                  As wide as the window
+                  Fit width
                 </Act>
                 {turn}
               </div>
@@ -420,7 +420,7 @@ export default function DocumentEditor() {
               note={
                 isRead ? (
                   <span role="status" title="If you change it now, yours stays">
-                    A model is reading it
+                    Reading
                   </span>
                 ) : (
                   label?.kind === "table" && sizeOfTable(label.data)
@@ -434,21 +434,12 @@ export default function DocumentEditor() {
               more={label ? [{ heading: placeOf(label) }, !isEmpty && toRead] : []}
               otherwise={
                 scan ? (
-                  <Next
-                    icon={ScanText}
-                    isBusy={scan.isBusy}
-                    onClick={scan.find}
-                    what="This page is a scan"
-                  >
-                    Find its words
+                  <Next icon={ScanText} isBusy={scan.isBusy} onClick={scan.find} what="A scan">
+                    Find words
                   </Next>
                 ) : canFill ? (
-                  <Next
-                    icon={TextCursorInput}
-                    onClick={fill}
-                    what={`${plural(empty.length, "label")} without text`}
-                  >
-                    Fill in from the page
+                  <Next icon={TextCursorInput} onClick={fill} what={`${empty.length} without text`}>
+                    Fill in
                   </Next>
                 ) : (
                   <GoThrough steps={steps} />

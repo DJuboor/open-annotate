@@ -83,7 +83,7 @@ export function Relations({
     [
       {
         keys: "r",
-        label: "Link to another label, or pair after pair",
+        label: "Link, or stop linking",
         group: "Editing",
         run: () => session.startLink(),
       },
@@ -94,7 +94,7 @@ export function Relations({
     [
       {
         keys: "shift+r",
-        label: "These are the same thing",
+        label: "Same thing",
         group: "Editing",
         run: () => session.startSame(),
       },
@@ -150,7 +150,7 @@ export function Relations({
           {(some || (all && links.length > MANY)) && (
             <p className="px-2 py-1">
               <TextButton onClick={() => setAll(!all)}>
-                {some ? `Show all ${links.length} relations` : "Only those of the selected label"}
+                {some ? `All ${links.length}` : "Selected only"}
               </TextButton>
             </p>
           )}
@@ -169,7 +169,7 @@ export function LinkButton({ size }: { size?: "xs" | "md" }) {
   return (
     <IconButton
       icon={Link2}
-      label={on ? "Stop linking" : "Link to another label"}
+      label={on ? "Stop" : "Link"}
       keys="r"
       size={size}
       pressed={on}
@@ -186,7 +186,7 @@ export function SameButton({ size }: { size?: "xs" | "md" }) {
   return (
     <IconButton
       icon={Equal}
-      label={on ? "Stop joining" : "These are the same thing"}
+      label={on ? "Stop" : "Same thing"}
       keys="shift+r"
       size={size}
       pressed={on}
@@ -201,13 +201,13 @@ export function useLinkEntries(): MenuEntry[] {
   const { links, same } = useLinking();
   return [
     links && {
-      label: "Link to another label",
+      label: "Link",
       icon: Link2,
       keys: "r",
       onSelect: () => session.startLink(),
     },
     same && {
-      label: "These are the same thing",
+      label: "Same thing",
       icon: Equal,
       keys: "shift+r",
       onSelect: () => session.startSame(),
@@ -316,7 +316,7 @@ function ThingRow({
       <Suggested links={links} />
       {!readOnly && (
         <Remove
-          label={one ? "The selected label is something else" : "These are not the same thing"}
+          label={one ? "Not the same" : "Separate"}
           onClick={() => {
             if (one) return session.leave(one);
             session.remove(links.map((l) => l.id));
@@ -395,7 +395,7 @@ function Suggested({ links }: { links: Link[] }) {
     <IconButton
       icon={Sparkles}
       size="xs"
-      label="Suggested. Click when it is right"
+      label="Keep"
       onClick={() => session.confirm(open.map((l) => l.id))}
     />
   );
@@ -486,7 +486,7 @@ function Choice({
   useEffect(() => {
     if (!none) return;
     const name = (id: string) => classes.get(session.state.labels.get(id)?.class_id ?? "")?.name;
-    toast(`No relation of the label schema joins ${name(from)} and ${name(to)}`);
+    toast(`Nothing links ${name(from)} and ${name(to)}`);
     session.store.setState({ asking: null });
   }, [none, session, classes, from, to]);
 
@@ -563,7 +563,7 @@ function Choice({
           {ways[turned ? 0 : 1].length > 0 && (
             <IconButton
               icon={ArrowLeftRight}
-              label="The other way round"
+              label="Swap ends"
               keys="tab"
               size="xs"
               onMouseDown={(e) => e.preventDefault()} // the caret stays in the field below
@@ -573,7 +573,7 @@ function Choice({
         </div>
         <OptionList
           className="max-h-72"
-          placeholder="Which relation is it?"
+          placeholder="Relation"
           autoFocus={!touch}
           options={options}
           onPick={pick}

@@ -325,7 +325,7 @@ function Loading({ player }: { player: Player }) {
   if (failed)
     return (
       <NotLoaded retry={() => player.retry()}>
-        This video could not be loaded. Check your connection, or whether the file still exists.
+        This video did not load. Is its file still there?
       </NotLoaded>
     );
   return late ? <Spinner className="absolute top-3 left-3 text-ink-3" /> : null;

@@ -54,10 +54,8 @@ const SURE = 8; // times in a row that it has to be
 const TOLD = "oa-follow-slow";
 
 const problem = (message: string): LabelProblem[] => [{ annotation_id: null, field: "", message }];
-const CHANGED = problem("Not submitted, because you changed something while objects were followed");
-const BROKEN = problem(
-  "Not submitted, because objects are not followed to the end. Try again, or stop following them",
-);
+const CHANGED = problem("Not submitted. Something changed while objects were followed");
+const BROKEN = problem("Not submitted. Objects are not followed to the end");
 
 const ordersOf = (jobs: readonly Job[]) =>
   jobs.flatMap(({ id, stretch }) => (stretch.isFollowed ? [] : [stretch.order(id)]));

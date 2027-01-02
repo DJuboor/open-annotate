@@ -78,7 +78,7 @@ export function ScanCorner({ viewer }: { viewer: Viewer }) {
   const { stage } = viewer;
   return (
     <Corner
-      whole="Show the whole scan"
+      whole="Whole scan"
       zoom={{
         all: () => stage.showAll(),
         in: () => stage.zoom(0.8),
@@ -247,7 +247,7 @@ export function ScanBar({
   const canUndo = useEditor((s) => s.canUndo);
   const some = useEditor((s) => s.selected.size > 0);
   const { follow, rest } = useActs(viewer);
-  const fit = { label: "Fit to the points", icon: Shrink, onSelect: () => void viewer.fit() };
+  const fit = { label: "Fit", icon: Shrink, onSelect: () => void viewer.fit() };
   const often = follow ?? fit;
   return (
     <div className="shrink-0">
@@ -260,7 +260,7 @@ export function ScanBar({
             more={[
               often !== fit && fit,
               {
-                label: "Swap front and back",
+                label: "Turn around",
                 icon: FlipHorizontal2,
                 onSelect: () => viewer.flip(),
               },
@@ -275,7 +275,7 @@ export function ScanBar({
               <>
                 <IconButton
                   icon={Undo2}
-                  label="Undo the last change"
+                  label="Undo"
                   size="md"
                   disabled={!canUndo}
                   onClick={() => session.undo()}
@@ -301,14 +301,14 @@ export function ScanBar({
             <span className="flex-1" />
             <IconButton
               icon={Maximize}
-              label="Show the whole scan"
+              label="Whole scan"
               size="md"
               onClick={() => viewer.stage.showAll()}
             />
             <Popover
               align="end"
               className="max-h-[60dvh] w-72 space-y-4 overflow-y-auto"
-              trigger={<IconButton icon={SlidersHorizontal} label="How things look" size="md" />}
+              trigger={<IconButton icon={SlidersHorizontal} label="View" size="md" />}
             >
               <Looks viewer={viewer} />
             </Popover>
@@ -328,9 +328,9 @@ export function Keys({ viewer }: { viewer: Viewer }) {
   const size = (by: number) => () =>
     viewer.setPoints({ size: Math.min(6, Math.max(1, viewer.state.points.size + by)) });
   useShortcuts([
-    { keys: "t", label: "See it from above", group: "View", run: () => viewer.toggleFlat() },
-    { keys: "f", label: "Show the whole scan", group: "View", run: () => viewer.stage.showAll() },
-    { keys: "shift+f", label: "Go to the selected box", group: "View", run: () => viewer.goTo() },
+    { keys: "t", label: "From above", group: "View", run: () => viewer.toggleFlat() },
+    { keys: "f", label: "Whole scan", group: "View", run: () => viewer.stage.showAll() },
+    { keys: "shift+f", label: "Go to the box", group: "View", run: () => viewer.goTo() },
     {
       keys: ["+", "="],
       label: "Zoom in",
@@ -349,13 +349,13 @@ export function Keys({ viewer }: { viewer: Viewer }) {
       ? [
           {
             keys: "shift+v",
-            label: "Show the whole drive, or one scan",
+            label: "Whole drive, or one scan",
             group: "View",
             run: () => void viewer.setWhole(!viewer.state.whole),
           },
           {
             keys: "shift+o",
-            label: "In the whole drive, show or leave out what moved",
+            label: "Hide what moved",
             group: "View",
             run: () => viewer.setHidesMoved(!viewer.state.hidesMoved),
           },
@@ -365,7 +365,7 @@ export function Keys({ viewer }: { viewer: Viewer }) {
     { keys: "]", label: "Larger points", group: "View", repeat: true, run: size(0.5) },
     {
       keys: "i",
-      label: "Color points by something else",
+      label: "Next color",
       group: "View",
       run: () => {
         const { cloud, state } = viewer;
@@ -378,7 +378,7 @@ export function Keys({ viewer }: { viewer: Viewer }) {
       ? [
           {
             keys: "p",
-            label: "Show or hide the picture of the camera",
+            label: "Camera",
             group: "View",
             run: () => togglePicture(viewer),
           },
@@ -388,7 +388,7 @@ export function Keys({ viewer }: { viewer: Viewer }) {
       ? [
           {
             keys: "shift+p",
-            label: "Look through the next camera",
+            label: "Next camera",
             group: "View",
             run: () => viewer.nextCamera(),
           },
@@ -488,11 +488,11 @@ export function Keys({ viewer }: { viewer: Viewer }) {
         : []),
       {
         keys: "g",
-        label: "Fit to the points",
+        label: "Fit",
         group: "Selected box",
         run: () => void viewer.fit(),
       },
-      { keys: "x", label: "Swap front and back", group: "Selected box", run: () => viewer.flip() },
+      { keys: "x", label: "Turn around", group: "Selected box", run: () => viewer.flip() },
       {
         keys: "shift+x",
         label: "Swap length and width",

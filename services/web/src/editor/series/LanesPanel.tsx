@@ -11,6 +11,7 @@ import {
   Button,
   Field,
   IconButton,
+  Info,
   Input,
   Segmented,
   Select,
@@ -233,11 +234,13 @@ function Sets({
   ];
   return (
     <div className="px-4 pb-4">
-      <p className="text-pretty text-ink-2">
-        Choose what everybody in this project sees of each recording, and with which filters. Labels
-        keep the names of the channels.
-      </p>
-      <h3 className="mt-5 mb-1 font-[620]">Begin with</h3>
+      <h3 className="mb-1 font-[620]">
+        Begin with{" "}
+        <Info>
+          What everybody in this project sees of each recording, and with which filters. Labels keep
+          the names of the channels.
+        </Info>
+      </h3>
       {!data && !error && <Spinner className="my-3" />}
       <ul className="-mx-2">
         {sets
@@ -257,8 +260,8 @@ function Sets({
                     className={cn("num block text-caption", found ? "text-ink-2" : "text-ink-3")}
                   >
                     {found === of.length
-                      ? `All ${plural(of.length, "channel")} are in this recording`
-                      : `${found || "None"} of ${plural(of.length, "channel")} in this recording`}
+                      ? `All ${plural(of.length, "channel")} here`
+                      : `${found || "None"} of ${plural(of.length, "channel")} here`}
                   </span>
                 </button>
               </li>
@@ -271,7 +274,7 @@ function Sets({
 
 export const WHY = {
   missing: "Not in this recording",
-  rates: "Its channels were measured at different rates, so one cannot be taken from the other",
+  rates: "Its channels have different rates, so one cannot be taken from the other",
 };
 
 function LaneRow({
@@ -302,7 +305,7 @@ function LaneRow({
           {problem ? (
             <span className="flex items-center gap-1 text-caption text-warn">
               <TriangleAlert aria-hidden className="size-3 shrink-0" />
-              {problem === "missing" ? WHY.missing : "Measured at different rates"}
+              {problem === "missing" ? WHY.missing : "Different rates"}
             </span>
           ) : (
             about && <span className="num block truncate text-caption text-ink-3">{about}</span>
@@ -482,7 +485,7 @@ function LaneForm({
                 options={[
                   { value: "none", label: "Nothing" },
                   ...(many || sameKind(channels, nameOf(0) ?? "").length > 2
-                    ? [{ value: "all", label: "The mean of all like it" }]
+                    ? [{ value: "all", label: "Mean of all" }]
                     : []),
                   ...options,
                 ]}
@@ -518,10 +521,12 @@ function LaneForm({
             />
           </Field>
           <fieldset>
-            <legend className="mb-1.5 font-[560]">Filters, in Hz</legend>
+            <legend className="mb-1.5 font-[560]">
+              Filters, in Hz <Info>What is slower or faster is taken out</Info>
+            </legend>
             <div className="flex items-center gap-2">
               <NumberInput
-                label="Take out what is slower than, in Hz"
+                label="High-pass, in Hz"
                 placeholder="From"
                 value={lane.high_pass}
                 isRight={(v) => v > 0 && v < (lane.low_pass ?? Number.POSITIVE_INFINITY)}
@@ -529,7 +534,7 @@ function LaneForm({
               />
               to
               <NumberInput
-                label="Take out what is faster than, in Hz"
+                label="Low-pass, in Hz"
                 placeholder="To"
                 value={lane.low_pass}
                 isRight={(v) => v > (lane.high_pass ?? 0)}
@@ -612,7 +617,7 @@ function LaneForm({
                 isRight={(v) => v > 0}
                 onChange={(v) => v !== null && set({ scale: v })}
               />
-              <span className="shrink-0 text-ink-3">{plan.unit} between two thin lines</span>
+              <span className="shrink-0 text-ink-3">{plan.unit} per line</span>
             </div>
           )}
           {isRange && (

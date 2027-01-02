@@ -10,7 +10,7 @@ import type { EngineState } from "./engine";
 import type { Follower } from "./follower";
 
 const KEY = "shift+t";
-const LABEL = "Follow what I draw";
+const LABEL = "Follow";
 const NO_ENGINE = createStore<EngineState | null>()(() => null);
 
 /** The key for the switch, which is there on a phone with a keyboard too. */
@@ -41,11 +41,11 @@ export function Following({ follower }: { follower: Follower }) {
   if (!objects) return null;
   const isLoading = engine?.phase === "loading";
   const text = isBroken
-    ? (engine?.error ?? "This video cannot be read any more")
+    ? (engine?.error ?? "This video cannot be read")
     : isLoading
-      ? "Getting ready to follow"
+      ? "Loading"
       : isSubmitting
-        ? "Submits when this is done"
+        ? "Submits when done"
         : `Following ${plural(objects, "object")}`;
   return (
     <>
@@ -64,17 +64,13 @@ export function Following({ follower }: { follower: Follower }) {
         !isSubmitting && <Meter value={isLoading ? engine.progress : share} className="shrink-0" />
       )}
       {isSubmitting ? (
-        <Tooltip content="Stops following, and submits what is there">
+        <Tooltip content="Without following to the end">
           <Button size="sm" onClick={follower.stop}>
             Submit now
           </Button>
         </Tooltip>
       ) : (
-        <IconButton
-          icon={X}
-          label="Stop, and keep what was followed so far"
-          onClick={follower.stop}
-        />
+        <IconButton icon={X} label="Stop" onClick={follower.stop} />
       )}
     </>
   );

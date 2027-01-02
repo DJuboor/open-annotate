@@ -206,16 +206,16 @@ function LaneMenu({
         },
         "line",
         {
-          label: isFixed ? "At the scale of the project" : "Fit to all of it",
+          label: isFixed ? "Scale of the project" : "Fit all",
           checked: lane.extent === "all",
           onSelect: () => plot.change(at, { do: "extent", extent: "all" }),
         },
         {
-          label: "Fit to what is in view",
+          label: "Fit the view",
           checked: lane.extent === "view",
           onSelect: () => plot.change(at, { do: "extent", extent: "view" }),
         },
-        { label: "Type the scale…", checked: Array.isArray(lane.extent), onSelect: onType },
+        { label: "Set the scale…", checked: Array.isArray(lane.extent), onSelect: onType },
         "line",
         {
           label: "Move up",
@@ -231,12 +231,12 @@ function LaneMenu({
         },
         lane.channels.length > 1
           ? {
-              label: "One below the other",
+              label: "Separate",
               keys: "shift+o",
               onSelect: () => plot.change(at, { do: "part" }),
             }
           : {
-              label: "Lay over the one above",
+              label: "Overlay on the one above",
               keys: "shift+o",
               disabled: !at,
               onSelect: () => plot.change(at, { do: "join" }),

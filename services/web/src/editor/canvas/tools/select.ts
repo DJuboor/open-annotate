@@ -81,19 +81,17 @@ export class SelectTool implements Tool {
     const only = chosen.length === 1 ? chosen[0]!.kind : null;
     if (this.board.state.touch) {
       if (this.point) return "";
-      if (!only && this.board.stage.scrolls) return "Tap a label. One finger scrolls";
-      if (only === "polygon" || only === "polyline")
-        return "Drag a point, or an edge to add one. Tap a point to remove it";
-      return only === "keypoints" ? "Drag a point, or tap it to mark it as hidden" : "";
+      if (!only && this.board.stage.scrolls) return "Tap a label";
+      if (only === "polygon" || only === "polyline") return "Drag points and edges";
+      return only === "keypoints" ? "Drag points" : "";
     }
     const { playKeys, hasSlices } = this.board.options;
     const arrows = playKeys || hasSlices ? "Alt+arrow keys" : "Arrow keys";
     if (only === "polygon" || only === "polyline")
-      return "Drag a point to move it, or an edge to add one. Alt+click removes a point";
+      return "Drag points and edges. An edge gets a new point, and Alt+click removes one";
     if (only === "bbox" || only === "table")
-      return `Drag an edge to resize, inside to move. ${arrows} move by a pixel`;
-    if (only === "keypoints")
-      return "Drag a point to move it. Right-click or Alt+click it when it is hidden";
+      return `Drag to move or resize. ${arrows} move by a pixel`;
+    if (only === "keypoints") return "Drag points. Right-click or Alt+click one that is hidden";
     return chosen.length ? `Drag to move. ${arrows} move by a pixel` : "";
   }
 

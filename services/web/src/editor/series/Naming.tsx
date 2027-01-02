@@ -95,7 +95,7 @@ export function NameBar({ small = false }: { small?: boolean }) {
       autoFocus
       size={small ? "md" : "xs"}
       aria-label="Name of this part"
-      placeholder="What happens here, in a few words"
+      placeholder="What happens here"
       maxLength={MOST}
       value={text}
       className="w-72 shrink-0 max-md:w-44"

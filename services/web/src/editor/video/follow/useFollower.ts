@@ -59,7 +59,7 @@ export function useFollower(player: Player | null): Follower | null {
     if (model) inBrowser ??= new Engine(model as unknown as FollowerFiles);
     const slow = (pace: number) =>
       toast(
-        `Following takes ${Math.ceil((pace * player.fps) / 1000)} seconds for each second of video on this device. You can go on meanwhile`,
+        `Following is slow on this device: ${Math.ceil((pace * player.fps) / 1000)} s for each second of video`,
       );
     const made = new Follower(session, player, model ? inBrowser : null, outlines, onServer, slow);
     setFollower(made);

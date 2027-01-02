@@ -224,12 +224,7 @@ export function usePageReader(viewer: Viewer | null): PageReader {
     const added = blocks.map((l) => (l.kind === "table" ? viewer.filled(l) : l));
     if (added.length) session.change((draft) => place(draft, { added, order, links }, page));
     else {
-      const what = isAboutPages ? "block" : "table";
-      const text = order.length
-        ? `Every ${what} it found is labeled already.`
-        : isAboutPages
-          ? "It found nothing."
-          : "It found no table on this page.";
+      const text = order.length ? "Nothing new" : isAboutPages ? "Nothing found" : "No table found";
       setMessage({ tone: "info", text });
     }
     // Also what somebody drew before, as long as nothing is written there.
@@ -295,7 +290,7 @@ export function usePageReader(viewer: Viewer | null): PageReader {
     finder:
       viewer && finder && (isAboutPages || hasTables)
         ? {
-            name: isAboutPages ? "Read this page" : "Find the tables of this page",
+            name: isAboutPages ? "Read this page" : "Find tables",
             about: isAboutPages
               ? reader
                 ? "Finds the blocks of the page, their order, and what is written in them."
@@ -306,8 +301,8 @@ export function usePageReader(viewer: Viewer | null): PageReader {
             doing:
               doing && doing !== "looking"
                 ? `Reading ${plural(doing.of, doing.what)}`
-                : `Finding the ${isAboutPages ? "blocks" : "tables"} of the page`,
-            limits: "You can go on labeling while it looks",
+                : `Finding ${isAboutPages ? "blocks" : "tables"}`,
+            limits: "",
             unknown: [],
             looks: null,
             seconds: null,

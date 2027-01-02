@@ -13,10 +13,10 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { clock, plural } from "@/lib/format";
+import { clock } from "@/lib/format";
 import { Button, IconButton, Kbd, Swatch, TextButton, Tooltip } from "@/ui";
 import { useClasses, useEditor } from "../context";
-import { useHint } from "../Hint";
+import { Told, useHint } from "../Hint";
 import { Selected } from "../panels";
 import { useClassRows } from "../panels/classList";
 import { isSuggestion } from "../types";
@@ -114,7 +114,7 @@ function SelectedSegments() {
     };
   const join = canMark &&
     tape.canJoin && {
-      label: others.length ? "Join them" : "Join with the next of its class",
+      label: others.length ? "Join" : "Join with next",
       icon: Merge,
       keys: key("j"),
       onSelect: () => tape.join(),
@@ -127,9 +127,7 @@ function SelectedSegments() {
     isWritten ? textsIn(classes.get(classId)?.attributes, isLayered).map((a) => a.id) : [],
   );
   const asked =
-    canMark &&
-    one &&
-    (!classId ? <WhoSpeaks segment={one} /> : how && <p className="px-0.5 text-ink-2">{how}</p>);
+    canMark && one && (!classId ? <WhoSpeaks segment={one} /> : how && <Told text={how} />);
   const measured = measures && !parts && one && <StretchValues segment={one} />;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: no action, the caret stays in the text
@@ -157,7 +155,7 @@ function SelectedSegments() {
           <>
             <IconButton
               icon={CirclePlay}
-              label="Play it"
+              label="Play"
               keys={key("k")}
               onClick={() => tape.playSelected()}
             />
@@ -186,7 +184,7 @@ function SelectedSegments() {
             {canMark && isLayered && !lower && (
               <IconButton
                 icon={Languages}
-                label="Signs of the IPA"
+                label="IPA signs"
                 keys={key("i")}
                 pressed={signs}
                 onClick={showSigns}
@@ -217,7 +215,7 @@ function SelectedSegments() {
                     },
                   isLayered &&
                     !!lower && {
-                      label: "Signs of the IPA",
+                      label: "IPA signs",
                       icon: Languages,
                       checked: signs,
                       keys: key("i"),
@@ -237,13 +235,13 @@ function SelectedSegments() {
                   },
                   "line",
                   {
-                    label: "Start it at the playhead",
+                    label: "Start here",
                     icon: ArrowLeftToLine,
                     keys: key("shift+a"),
                     onSelect: () => tape.moveEdge("start"),
                   },
                   {
-                    label: "End it at the playhead",
+                    label: "End here",
                     icon: ArrowRightToLine,
                     keys: key("shift+d"),
                     onSelect: () => tape.moveEdge("end"),
@@ -292,7 +290,7 @@ function Offers() {
   const { count, mayOverlap } = useUnlabeled();
   useEditor((s) => s.activeClass);
   const isMoment = tape.isMoment(tape.activeClass);
-  const start = "Start a segment here";
+  const start = "Start here";
   let begin: ReactNode;
   if (!tape.parts && !isMoment)
     begin =
@@ -308,14 +306,14 @@ function Offers() {
     <div className="flex min-w-0 items-center gap-1">
       {begin}
       {count > 0 && (
-        <Tooltip content="Go to the next one" keys="g">
+        <Tooltip content="Next one" keys="g">
           <Button
             size="sm"
             variant="ghost"
             data-unlabeled={count}
             onClick={() => tape.goToUnlabeled()}
           >
-            {leftToLabel(tape.parts ? "part" : "sound", count)}
+            {count} unlabeled
             <Kbd keys="g" className="pointer-coarse:hidden" />
           </Button>
         </Tooltip>
@@ -334,7 +332,7 @@ function Offers() {
           className="ml-1"
           onClick={() => tape.labelHere()}
         >
-          {isMoment ? "Mark it here" : count ? "Label the next one" : "Label the sound here"}
+          {isMoment ? "Mark here" : count ? "Label next" : "Label here"}
           <Kbd keys="h" className="pointer-coarse:hidden" />
         </Button>
       )}
@@ -342,10 +340,9 @@ function Offers() {
   );
 }
 
-const HEIGHT = "Drag over the call on the spectrogram to say how high and how low it is";
-const LISTEN = "Listen for people who speak over others";
-const AGAIN = "Play it once more from the beginning, for a “mm-hm” over somebody else";
-const leftToLabel = (what: string, count: number) => `${plural(count, what)} without a label`;
+const HEIGHT = "Drag over the call. That says how high and how low it is";
+const LISTEN = "Check overlaps";
+const AGAIN = "Play it again, and listen for people who speak over others";
 
 function useUnlabeled(): { count: number; mayOverlap: boolean } {
   const tape = useTape();
@@ -373,7 +370,7 @@ export function Unlabeled() {
       data-unlabeled={count || undefined}
       onClick={() => (count ? tape.goToUnlabeled() : tape.listenAgain())}
     >
-      {count ? leftToLabel(tape.parts ? "part" : "sound", count) : LISTEN}
+      {count ? `${count} unlabeled` : LISTEN}
     </TextButton>
   );
 }
@@ -413,7 +410,7 @@ function usePartHint(): string {
   const rows = useClassRows().filter((r) => r.digit);
   if (!parts || !rows.length) return "";
   const others = rows.filter((r) => !parts.isFor(r.item.id));
-  if (!others.length) return "With Shift, the number of a class labels all up to the next change";
+  if (!others.length) return "Press a number. With Shift up to the next change";
   const names = others.map((r) => r.digit).join(" or ");
-  return `Press ${names} to begin and to end a label at the pointer`;
+  return `Press ${names} twice. It begins and ends at the pointer`;
 }

@@ -31,8 +31,7 @@ import { openScans, type Scans } from "./scans";
 import { BACKGROUND, hasGraphics } from "./scene";
 import { Viewer, type ViewerState } from "./viewer";
 
-const NOT_LOADED =
-  "This scan could not be loaded. Check your connection, or whether the file still exists.";
+const NOT_LOADED = "This scan did not load. Is its file still there?";
 
 export default function PointCloudEditor() {
   const session = useSession();
@@ -201,10 +200,7 @@ export default function PointCloudEditor() {
           )}
           <div className="relative flex w-72 flex-col items-center gap-3 text-center">
             {!graphics ? (
-              <p>
-                This browser cannot draw in 3D. Turn on hardware acceleration in its settings, or
-                use another browser. Labels can still be read in the list.
-              </p>
+              <p>This browser cannot draw in 3D. Turn on hardware acceleration in its settings.</p>
             ) : (
               progress && (
                 <>
@@ -314,7 +310,7 @@ function Notes({
   const isWaiting = adding || (late && !whole);
   const { total, count: shown } = viewer.cloud;
   let text = ""; // over the other views it would lie on the handles
-  if (lost) text = "The graphics card stopped. The view comes back by itself";
+  if (lost) text = "The graphics card stopped. Starting again";
   else if (!small) text = "";
   else if (following !== null) text = `Following, scan ${following}`;
   else if (view === "main") text = hint;

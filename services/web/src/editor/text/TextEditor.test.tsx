@@ -62,7 +62,7 @@ it("checks suggestions in the bar, and the next one comes as soon as one is righ
   expect(screen.getByRole("group", { name: "What is left to check" }).textContent).toContain("2");
   press("Enter");
   expect(selected()).toEqual(["ada"]);
-  fireEvent.click(screen.getByRole("button", { name: /^Right/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Keep/ }));
   expect(selected()).toEqual(["grace"]);
   expect(screen.queryByRole("toolbar", { name: "Class of these words" })).toBeNull();
   press("Delete");

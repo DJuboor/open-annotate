@@ -53,7 +53,7 @@ export interface GridState {
 }
 
 const MOST = 100; // the server gives no more at once
-const LOST = "Somebody else has this item now";
+const LOST = "Somebody else has it now";
 const byId = (labels: readonly unknown[]) =>
   new Map((labels as Label[]).map((l) => [l.id, l] as const));
 
@@ -107,9 +107,9 @@ export function progressIn(
   const left = required.filter((q) => q !== about && n(q) < all);
   const rest =
     left.length > 1
-      ? `, ${left.length} questions are left`
+      ? `, ${left.length} questions left`
       : left[0]
-        ? `, “${left[0].title}” is left`
+        ? `, “${left[0].title}” left`
         : "";
   return `${n(about)} of ${all} have “${about.title}”${rest}`;
 }

@@ -157,11 +157,7 @@ function Problems() {
           You can still listen and label. Edges do not snap to sounds.
         </Notice>
       )}
-      {spectrum && tooFar && (
-        <Notice className={shape} title="Zoom in to see the spectrogram">
-          More of this recording is in sight than can be measured at once.
-        </Notice>
-      )}
+      {spectrum && tooFar && <Notice className={shape} title="Zoom in to see the spectrogram" />}
       {spectrum && samples === "failed" && (
         <Notice tone="warn" className={shape} title="The spectrogram could not be made">
           Check your connection, or whether the file still exists, and open the task again.

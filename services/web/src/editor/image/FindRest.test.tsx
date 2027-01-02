@@ -118,9 +118,9 @@ it("waits for what Enter asked to keep before the task is submitted, and says wh
     });
     Object.assign(tool, { finder: { find: () => find(submitted) } });
     void tool.start();
-    await screen.findByText("Looking for more Car");
+    await screen.findByText("Looking for Car");
     act(() => board.press("finish"));
-    screen.getByText("Looking for more Car. What it finds is kept");
+    screen.getByText("Looking for Car, keeping all");
     const problems = act(() => session.beforeSubmit!());
     setTimeout(submit); // by then it waits for the search
     return problems;

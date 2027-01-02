@@ -158,7 +158,7 @@ export function Found({
     return (
       <>
         <span role="status" className="mr-2 whitespace-nowrap text-ink-2">
-          Looking through the recording
+          Looking
         </span>
         <Meter value={searching} />
         <IconButton
@@ -175,13 +175,13 @@ export function Found({
   const kept = plot.proposed.length;
   const all = found.places.length;
   const text = !all
-    ? `Nothing ${found.isSorted ? "else " : ""}was found`
+    ? `Nothing ${found.isSorted ? "else " : ""}found`
     : found.isSorted && !kept
       ? found.areLabeled
-        ? "All that look like this one have a label"
-        : "Nothing looks much like this one"
+        ? "All have a label"
+        : "Nothing alike"
       : found.isSorted
-        ? `${count(kept)} more ${kept === 1 ? "looks" : "look"} like this one`
+        ? `${count(kept)} alike`
         : plural(kept, "place");
   return (
     <>
@@ -209,7 +209,7 @@ export function Found({
       <span className="flex-1" />
       {found.isSorted && inAll?.isReady && !isTight && (
         <Tooltip
-          content="Looks in the other recordings too. You see it before anything is suggested"
+          content="Look in the other recordings too. Nothing is suggested before you see it"
           keys="shift+k"
         >
           <Button size="sm" variant="ghost" loading={inAll.isPending} onClick={inAll.run}>
@@ -220,7 +220,7 @@ export function Found({
       {all > 0 && (
         <IconButton
           icon={ArrowDown}
-          label="Look at the next one"
+          label="Next one"
           keys="arrowdown"
           size={size}
           onClick={() => plot.goToProposal(1)}
@@ -228,7 +228,7 @@ export function Found({
       )}
       <IconButton
         icon={X}
-        label={all ? "Keep none of them" : "Close"}
+        label={all ? "Discard" : "Close"}
         keys="escape"
         size={size}
         onClick={() => plot.dismiss()}

@@ -222,7 +222,7 @@ function EndsHere({ after, part }: { after: string; part: Part }) {
   return (
     <div className="my-4 flex items-center gap-3 text-caption text-ink-2">
       <span className="h-px flex-1 bg-line-2" />
-      {last.name} ends it. What follows needs no answer.
+      {last.name} ends it
       <span className="h-px flex-1 bg-line-2" />
     </div>
   );

@@ -74,10 +74,10 @@ it("leaves every action a key when the project has relations and the recording h
   const { session, shown } = show({});
   expect(shown.help).toEqual(
     expect.arrayContaining([
-      "Link to another label, or pair after pair",
-      "These are the same thing",
-      "Play the selected segment",
-      "Hear the next channel alone, then all again",
+      "Link, or stop linking",
+      "Same thing",
+      "Play it",
+      "Next channel alone, then all",
     ]),
   );
   await session.close();
@@ -89,10 +89,10 @@ it("leaves every action a key when words lie in sentences and the project has li
   const { session, shown } = show({ layers: new Layers([sentence, word] as ObjectClass[]) });
   expect(shown.help).toEqual(
     expect.arrayContaining([
-      "Answer questions with the keyboard",
-      "Link to another label, or pair after pair",
-      "Make its words, or its sounds, from the text",
-      "Signs of the IPA",
+      "Answer with the keyboard",
+      "Link, or stop linking",
+      "Words from text",
+      "IPA signs",
     ]),
   );
   await session.close();

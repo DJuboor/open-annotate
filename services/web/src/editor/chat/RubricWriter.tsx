@@ -15,6 +15,7 @@ import { useProjectQuery } from "@/shell/project";
 import {
   Button,
   IconButton,
+  Info,
   Input,
   Kbd,
   messageOf,
@@ -231,7 +232,7 @@ export function RubricWriter({ asked }: { asked: Asked }) {
       },
       {
         keys: "enter",
-        label: "Take the criterion that a model suggested, or write in it",
+        label: "Keep the suggested criterion, or write in it",
         group: "Rubric",
         when: (e) => !onButton(e),
         run: () => {
@@ -311,7 +312,7 @@ export function RubricWriter({ asked }: { asked: Asked }) {
     true,
   );
   useShortcuts(
-    [{ keys: "shift+enter", label: "Take all that are left", group: "Rubric", run: takeAll }],
+    [{ keys: "shift+enter", label: "Keep all suggested criteria", group: "Rubric", run: takeAll }],
     isHere && open.length > 1,
     true,
   );
@@ -343,15 +344,10 @@ export function RubricWriter({ asked }: { asked: Asked }) {
           />
         ))}
       </ol>
-      {!rubric.length && (
-        <p className="pb-1.5 text-pretty text-ink-3">
-          One thing in each criterion. Mistakes count below zero.
-        </p>
-      )}
       <div className="-mx-2.5 mt-1 flex flex-wrap items-center gap-0.5">
-        <Tooltip content="New criterion" keys="c">
+        <Tooltip content="One thing in each criterion. Mistakes count below zero" keys="c">
           <Button size="sm" variant="ghost" icon={Plus} className="px-2" onClick={() => add(null)}>
-            Add a criterion
+            Add
           </Button>
         </Tooltip>
         {model && (
@@ -369,10 +365,7 @@ export function RubricWriter({ asked }: { asked: Asked }) {
           </Tooltip>
         )}
         {canMeet && unasked.length > 0 && (
-          <Tooltip
-            content="A criterion that all responses meet, or none, does not tell them apart"
-            keys="m"
-          >
+          <Tooltip content="Which responses meet which criterion" keys="m">
             <Button
               size="sm"
               variant="ghost"
@@ -380,7 +373,7 @@ export function RubricWriter({ asked }: { asked: Asked }) {
               loading={busy === "met"}
               onClick={() => void meet()}
             >
-              Which responses meet them
+              Check responses
             </Button>
           </Tooltip>
         )}
@@ -396,7 +389,7 @@ export function RubricWriter({ asked }: { asked: Asked }) {
         )}
         {rubric.length > 0 && (
           <span className="num ml-auto pr-2.5 text-caption text-ink-3">
-            {inPoints(reachable(rubric))} to reach
+            {inPoints(reachable(rubric))}
           </span>
         )}
       </div>
@@ -408,14 +401,14 @@ export function RubricWriter({ asked }: { asked: Asked }) {
       {open.length > 0 && (
         <div className="-bottom-1.5 -mx-4 -mb-3 max-md:bottom-0 max-md:mb-0 sticky mt-1 flex h-10 items-center bg-surface pr-3 pl-4 max-md:bg-raised">
           <span className="num min-w-0 flex-1 text-ink-2">
-            <b className="font-[640] text-ink">{open.length}</b> suggested
+            <b className="font-[640] text-ink">{open.length}</b> to check
           </span>
           <Button size="xs" variant="ghost" onClick={removeAll}>
-            Remove {open.length > 1 ? "them" : "it"}
+            Remove all
           </Button>
-          <Tooltip content="Every criterion that is left counts" keys="shift+enter">
+          <Tooltip content="Keep all" keys="shift+enter">
             <Button size="xs" onClick={takeAll}>
-              Take {open.length > 1 ? "all" : "it"}
+              Keep all
             </Button>
           </Tooltip>
         </div>
@@ -510,7 +503,7 @@ function Row({
           name="criterion"
           rows={1}
           aria-label={`Criterion ${number}${c.suggested ? ", suggested" : ""}`}
-          placeholder="One thing that a good answer does, or a mistake"
+          placeholder="One thing a good answer does"
           value={c.criterion}
           onChange={(e) => onChange({ criterion: e.target.value }, "words")}
           onPaste={(e) => {
@@ -524,8 +517,8 @@ function Row({
           className={cn(PLAIN, "scroll-my-2 px-1.5 py-1.5 -ml-1.5 text-small")}
         />
         {nothing && !isHere && (
-          <span title={nothing} className="shrink-0 pt-2 text-caption text-ink-3">
-            {nothing.split(",", 1)[0]}
+          <span title={NOTHING} className="shrink-0 pt-2 text-caption text-ink-3">
+            {nothing}
           </span>
         )}
         <Points
@@ -547,7 +540,7 @@ function Row({
           <span className="ml-auto flex items-center">
             {c.suggested ? (
               <Button size="xs" icon={Check} onClick={onTake}>
-                Take it
+                Keep
                 <Kbd keys="enter" className="pointer-coarse:hidden" />
               </Button>
             ) : (
@@ -555,9 +548,7 @@ function Row({
                 <IconButton
                   size="xs"
                   icon={Diff}
-                  label={
-                    c.points < 0 ? "Count it for the response" : "Count it against the response"
-                  }
+                  label={c.points < 0 ? "Count for" : "Count against"}
                   keys="-"
                   onClick={() => onChange({ points: 0 - c.points })}
                 />
@@ -590,6 +581,8 @@ function Row({
 /** A field that looks like text until the caret is in it. */
 const PLAIN = "not-focus:border-transparent not-focus:bg-transparent not-focus:hover:bg-hover";
 
+const NOTHING = "It tells the responses not apart";
+
 /** Which of the responses at hand do what a criterion says, by their letters. */
 function MetBy({ criterion, nothing }: { criterion: Written; nothing: string | null }) {
   const { order } = useChat();
@@ -616,7 +609,11 @@ function MetBy({ criterion, nothing }: { criterion: Written; nothing: string | n
           </span>
         ))}
       </span>
-      {nothing && <span className="text-pretty text-need-ink">{nothing}</span>}
+      {nothing && (
+        <span className="flex items-center text-need-ink">
+          {nothing} <Info>{NOTHING}</Info>
+        </span>
+      )}
     </p>
   );
 }

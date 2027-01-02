@@ -86,7 +86,7 @@ export function ThumbBar({
               <>
                 <IconButton
                   icon={Undo2}
-                  label="Undo the last change"
+                  label="Undo"
                   size="md"
                   disabled={!canUndo}
                   onClick={() => session.undo()}
@@ -118,7 +118,7 @@ export function ThumbBar({
             {aside}
             <IconButton
               icon={Maximize}
-              label="Show the whole picture"
+              label="Whole picture"
               size="md"
               onClick={() => stage.showAll()}
             />
@@ -157,14 +157,7 @@ function useNow(board: Board, rest: ForSelected): ReactNode {
     return (
       <>
         <IconButton icon={X} label="Cancel" size="md" onClick={() => board.dismiss()} />
-        {busy && (
-          <IconButton
-            icon={Undo2}
-            label="Take back the last step"
-            size="md"
-            onClick={() => board.back()}
-          />
-        )}
+        {busy && <IconButton icon={Undo2} label="Undo" size="md" onClick={() => board.back()} />}
         <span className="flex-1" />
         {buttons.alt && (
           <Button
@@ -332,7 +325,7 @@ export function SelectedOnPhone({
       />
       <Menu
         align="end"
-        trigger={<IconButton icon={Ellipsis} label="More for this label" size="md" />}
+        trigger={<IconButton icon={Ellipsis} label="More" size="md" />}
         items={more}
       />
     </>
@@ -356,7 +349,7 @@ function Painting({ board }: { board: Board }) {
       />
       <IconButton
         icon={Undo2}
-        label="Undo the last stroke"
+        label="Undo"
         size="md"
         disabled={!canUndo}
         onClick={() => session.undo()}

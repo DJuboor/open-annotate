@@ -56,21 +56,19 @@ export function SliceKeys({
     },
     {
       keys: ".",
-      label: "Down to the next slice that somebody drew on",
+      label: "Next drawn slice",
       group: "Slices",
       repeat: true,
       run: () => toPainted(session, player, viewer.down),
     },
     {
       keys: ",",
-      label: "Up to the next one",
+      label: "Previous drawn slice",
       group: "Slices",
       repeat: true,
       run: () => toPainted(session, player, viewer.down > 0 ? -1 : 1),
     },
-    ...(onLarge
-      ? [{ keys: "z", label: "Make another plane large, and back", group: "View", run: onLarge }]
-      : []),
+    ...(onLarge ? [{ keys: "z", label: "Next plane", group: "View", run: onLarge }] : []),
   ]);
   useShortcuts(
     [

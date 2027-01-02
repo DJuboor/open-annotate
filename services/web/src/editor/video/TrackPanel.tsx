@@ -1,11 +1,9 @@
-/** What the inspector says about a track or a moment, and what can be done with it right now. */
-import { Ellipsis, History, LoaderCircle, WandSparkles } from "lucide-react";
-
+/** What can be said about a track or a moment. */
 import { clock, plural } from "@/lib/format";
-import { Button, IconButton, Input, Menu, Tooltip } from "@/ui";
+import { Input } from "@/ui";
 import { useEditor, useSession } from "../context";
 import type { Label } from "../types";
-import { ACTS, asTrack, framesOf, type Here, here, keyOf, type Moment } from "./acts";
+import { asTrack, framesOf, type Here, type Moment } from "./acts";
 import { usePlayer } from "./context";
 import type { Playback } from "./player";
 import { indexAt, isDrawn, movesTo, shapeAt } from "./tracks";
@@ -18,26 +16,6 @@ export interface Follows {
   run: (at: Here) => void;
   /** The same in the other direction. */
   back?: Pick<Follows, "can" | "run">;
-}
-
-export function LabelDetails({
-  label,
-  player,
-  follow,
-}: {
-  label: Label;
-  player: Playback;
-  follow: Follows | null;
-}) {
-  if (label.kind === "segment") return <MomentDetails label={label} player={player} />;
-  if (!asTrack(label))
-    return <p className="text-caption text-ink-3">In the same place in the whole video</p>;
-  return (
-    <>
-      <Position label={label} player={player} />
-      <TrackActs player={player} follow={follow} />
-    </>
-  );
 }
 
 /** Whether the shape on screen is a keyframe, or where it comes from. */
@@ -57,16 +35,16 @@ export function Position({ label, player }: { label: Label; player: Playback }) 
     track.keyframes.find(isDrawn);
   const where =
     frame < first || frame > last
-      ? "Not in this frame"
+      ? "Not here"
       : !shapeAt(track, frame)
         ? `Out of view${after ? ` until frame ${after.frame}` : ""}`
         : isFollowed && drawn
-          ? `Followed from keyframe ${drawn.frame}`
+          ? `Followed from ${drawn.frame}`
           : before?.frame === frame
-            ? "This frame is a keyframe"
+            ? "A keyframe"
             : after && !after.hidden && !jumps
-              ? `Between keyframes ${before!.frame} and ${after.frame}`
-              : `As in keyframe ${before!.frame}`;
+              ? `Between ${before!.frame} and ${after.frame}`
+              : `As in ${before!.frame}`;
   return (
     <div className="num text-caption text-ink-3">
       <p>
@@ -74,66 +52,7 @@ export function Position({ label, player }: { label: Label; player: Playback }) 
       </p>
       <p className="text-ink-2">{where}</p>
       {jumps && label.kind !== "mask" && (
-        <p>It has other points in keyframe {after.frame}, so it does not move in between.</p>
-      )}
-    </div>
-  );
-}
-
-/** Hiding, ending and joining, which every other track needs. The rest is in a menu beside them. */
-const OFTEN = new Set(["x", "w", "u"]);
-
-/** What is possible with the selected tracks at this frame. */
-export function TrackActs({ player, follow }: { player: Playback; follow: Follows | null }) {
-  const session = useSession();
-  const readOnly = useEditor((s) => s.readOnly);
-  usePlayer(player, (s) => s.calm);
-  if (readOnly) return null;
-  const at = here(session, player);
-  const possible = ACTS.filter((act) => act.can(at));
-  const others = possible.filter((act) => !OFTEN.has(act.keys));
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {possible
-        .filter((act) => OFTEN.has(act.keys))
-        .map((act) => (
-          <Tooltip key={act.keys} content={act.label(at)} keys={keyOf(act, player)}>
-            <Button size="xs" icon={act.icon} onClick={() => act.run(at)}>
-              {act.label(at)}
-            </Button>
-          </Tooltip>
-        ))}
-      {follow && (follow.busy || follow.can(at)) && (
-        <Tooltip content={follow.hint} keys="a">
-          <Button
-            size="xs"
-            icon={follow.busy ? LoaderCircle : WandSparkles}
-            disabled={follow.busy}
-            onClick={() => follow.run(at)}
-          >
-            {follow.busy ? "Following" : "Follow from here"}
-          </Button>
-        </Tooltip>
-      )}
-      {follow?.back?.can(at) && (
-        <Tooltip content="Finds it in the frames before this one" keys="shift+a">
-          <Button size="xs" icon={History} onClick={() => follow.back!.run(at)}>
-            Follow back
-          </Button>
-        </Tooltip>
-      )}
-      {others.length > 0 && (
-        <Menu
-          trigger={
-            <IconButton icon={Ellipsis} label="More to do with it" size="xs" variant="secondary" />
-          }
-          items={others.map((act) => ({
-            label: act.label(at),
-            icon: act.icon,
-            keys: keyOf(act, player),
-            onSelect: () => act.run(at),
-          }))}
-        />
+        <p>Other points in {after.frame}, so it does not move in between</p>
       )}
     </div>
   );

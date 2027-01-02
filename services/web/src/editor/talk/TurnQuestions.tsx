@@ -61,8 +61,6 @@ export function TurnQuestions({ turns }: { turns: Turn[] }) {
 
 function whyNothing(turn: Turn): string {
   const count = answered(turn).length;
-  if (!count) return "No answer came. Ask again, or take your message back.";
-  return count < 2 && turn.responses.length > 1
-    ? "Only one answer came, so there is nothing to compare."
-    : "Nothing is asked about this message.";
+  if (!count) return "No answer came. Ask again.";
+  return count < 2 && turn.responses.length > 1 ? "Only one answer came" : "Nothing to answer";
 }

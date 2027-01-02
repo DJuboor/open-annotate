@@ -177,7 +177,7 @@ it("takes the message about a task away when another one opens", async () => {
 it("opens what came in while the page said that nothing is left", async () => {
   work = [ONE_TO_LABEL];
   fireEvent.click(screen.getByText("Label"));
-  await screen.findByText("Nothing is left to label");
+  await screen.findByText("Nothing to label");
   add("a");
   fireEvent.click(await screen.findByRole("link", { name: "Label 1 task of Cars" }));
   await at("a");
@@ -192,7 +192,7 @@ it("leads to the project and to its export at the end", async () => {
     (await screen.findAllByRole("link", { name }))[0]!.getAttribute("href");
   expect(await leadsTo("Label 1 task of Cars")).toBe("/projects/p/label");
   expect(await leadsTo("Cars")).toBe("/projects/p");
-  expect(await leadsTo("Export the labels")).toBe("/projects/p/export");
+  expect(await leadsTo("Export")).toBe("/projects/p/export");
 });
 
 /**
@@ -212,12 +212,12 @@ it("goes on without a connection as far as it can", async () => {
   expect(screen.queryByText("Submitted, not sent yet")).not.toBeNull();
   press("Answer");
   press("Submit");
-  await screen.findByText(/^This is submitted as soon as there is a connection/);
+  await screen.findByText(/^No connection. Your work is submitted/);
   press("Undo: Submitted");
   await at("b");
-  expect(screen.queryByText(/^Brought back/)).toBeNull(); // who took it back knows that
+  expect(screen.queryByText(/brought back$/)).toBeNull(); // who took it back knows that
   press("Submit");
-  await screen.findByText(/^This is submitted as soon as there is a connection/);
+  await screen.findByText(/^No connection. Your work is submitted/);
   expect([...server.tasks.values()].map((t) => t.submitted)).toEqual([false, false, false]);
 
   server.online = true;
@@ -236,7 +236,7 @@ it("waits for a file that is being prepared", async () => {
   const { item } = add("a").start;
   Object.assign(item, { modality: "series", state: "processing" });
   fireEvent.click(screen.getByText("Label"));
-  await screen.findByText(/It opens by itself/);
+  await screen.findByText("Getting the file ready");
   expect(screen.queryByText("Check your connection")).toBeNull();
   item.state = "ready";
   await screen.findByText("The recording", {}, { timeout: 4000 });
@@ -247,6 +247,6 @@ it("waits for sound that is being prepared", async () => {
   vi.stubGlobal("CSS", { escape: (id: string) => id });
   Object.assign(add("a").start.item, { modality: "audio", state: "processing" });
   fireEvent.click(screen.getByText("Label"));
-  await screen.findByText(/It opens by itself/);
+  await screen.findByText("Getting the file ready");
   expect(screen.queryByRole("application")).toBeNull();
 });

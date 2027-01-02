@@ -60,8 +60,8 @@ it("fits, turns and measures the selected box in the bar", () => {
   );
   screen.getByText("Click an object");
   act(() => session.select(["one"]));
-  fireEvent.click(screen.getByRole("button", { name: /^Fit to the points/ }));
-  fireEvent.click(screen.getByRole("button", { name: /^Swap front and back/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Fit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Turn around" }));
   expect([viewer.fit, viewer.flip].map((f) => f.mock.calls.length)).toEqual([1, 1]);
   const exact = screen.getByRole("button", { name: "Size and position" });
   expect(exact.textContent).toContain("4.5 × 1.8 × 1.5 m");

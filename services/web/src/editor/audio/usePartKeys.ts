@@ -38,7 +38,7 @@ export function usePartKeys(parts: Parts | null, readOnly: boolean): void {
         repeat: true,
         run: () => parts?.jump(-1),
       },
-      { keys: "g", label: "Next part without a label", group: way, run: () => parts?.next() },
+      { keys: "g", label: "Next unlabeled part", group: way, run: () => parts?.next() },
     ],
     parts !== null,
   );

@@ -197,7 +197,7 @@ function ClipView({
         />
         {failed && (
           <p className="absolute inset-0 grid place-content-center px-6 text-pretty text-center text-ink-2">
-            This video does not open. Its file is gone, or this browser cannot play its format.
+            This video cannot be played
           </p>
         )}
       </div>
@@ -297,7 +297,7 @@ export function ClipBar({
       <Divider vertical />
       <IconButton
         icon={Repeat}
-        label={loop ? "Stop at the end" : "Start again at the end"}
+        label="Loop"
         keys="l"
         side="top"
         pressed={loop}

@@ -62,20 +62,20 @@ export function useOneByOne(
   const isEmpty = useNumbers().size === 0;
   const toggle = () => {
     if (active || some) session.store.setState({ oneByOne: !active });
-    else if (isEmpty) toast("Label something first. Then you can say more about each label here");
-    else toast("Nothing more is asked about these labels");
+    else if (isEmpty) toast("Label something first");
+    else toast("Nothing to fill in");
   };
   useShortcuts(
     [
       {
         keys: "a",
-        label: "Go through the labels one by one",
+        label: "One by one",
         group: "Selected label",
         run: toggle,
       },
       {
         keys: "g",
-        label: "A crowd, not one object",
+        label: "Crowd",
         group: "Selected label",
         run: () => void toggleCrowd(session),
       },
@@ -105,9 +105,9 @@ export function useOneByOne(
 export function GoThrough({ steps }: { steps: ReturnType<typeof useOneByOne> }) {
   if (!steps?.some) return null;
   return (
-    <Tooltip content="One label after the other, to say more about each" keys="a">
+    <Tooltip content="Say more about each label" keys="a">
       <Button variant="ghost" size="sm" icon={ListChecks} onClick={steps.toggle}>
-        Go through the labels
+        One by one
       </Button>
     </Tooltip>
   );
@@ -154,7 +154,7 @@ export function OneByOne({
   const go = (by: 1 | -1) => {
     if (by > 0 && passed === count - 1) {
       leave();
-      toast(count === 1 ? "That was the only label" : `That was the last of ${count} labels`);
+      toast(`All ${count} done`);
     } else if (by > 0 || passed > 0) show(order[(at + by + count) % count]!);
   };
 
@@ -197,7 +197,7 @@ export function OneByOne({
     { keys: "tab", label: "Next label", group: "One by one", inFields: true, run: () => go(1) },
     {
       keys: "enter",
-      label: "It is right the way it is, next label",
+      label: "Keep, next label",
       group: "One by one",
       run: () => right(),
     },
@@ -237,13 +237,7 @@ export function OneByOne({
     chosen.length > 1 ? `${chosen.length} labels` : `${owner.name} ${numbers.get(first.id) ?? ""}`;
   const steps = (
     <>
-      <IconButton
-        icon={X}
-        label="Stop going through the labels"
-        keys="escape"
-        size={small ? "md" : "sm"}
-        onClick={leave}
-      />
+      <IconButton icon={X} label="Stop" keys="escape" size={small ? "md" : "sm"} onClick={leave} />
       <IconButton
         icon={ChevronLeft}
         label="Previous label"
@@ -268,9 +262,7 @@ export function OneByOne({
     same && owner.attributes?.length ? (
       <Attributes owner={owner} labels={chosen} keys="digits" />
     ) : (
-      <p className="text-caption text-ink-3">
-        {same ? `Nothing is asked about ${owner.name}` : "These are of different classes"}
-      </p>
+      <p className="text-caption text-ink-3">{same ? "Nothing to fill in" : "Different classes"}</p>
     );
   const asked = (
     <div className="space-y-2 empty:hidden">

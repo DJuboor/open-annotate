@@ -53,7 +53,7 @@ export function QueueEnd({ projectId, stage }: { projectId: string; stage: Stage
       <div className="mx-auto w-full max-w-[72rem] px-4 pt-[8vh] pb-24 sm:px-10">
         <header className="animate-rise">
           <Heading className="font-[640] text-display max-sm:text-title">
-            {stage === "review" ? "Nothing is waiting for review" : "Nothing is left to label"}
+            {stage === "review" ? "Nothing to review" : "Nothing to label"}
           </Heading>
           <p className="mt-3 max-w-[60ch] text-pretty text-ink-2 text-reading">
             <Today
@@ -61,20 +61,18 @@ export function QueueEnd({ projectId, stage }: { projectId: string; stage: Stage
               all={doneToday}
               project={project?.name}
               to={`/projects/${projectId}/finished`}
-            />{" "}
-            {isDone &&
-              `New tasks appear here when data is added${stage === "annotate" ? " or a reviewer sends work back" : ""}.`}
+            />
           </p>
           {(isDone || canExport) && (
             <div className="mt-7 flex flex-wrap gap-2">
               {isDone && (
                 <ButtonLink to={`/projects/${projectId}`} variant="primary" size="lg">
-                  Go to the project
+                  Open project
                 </ButtonLink>
               )}
               {canExport && (
                 <ButtonLink to={`/projects/${projectId}/export`} size="lg">
-                  Export the labels
+                  Export
                 </ButtonLink>
               )}
               {isDone && (

@@ -25,7 +25,7 @@ export function Transport() {
       {tape.isMarked && !tape.parts && (
         <IconButton
           icon={Repeat}
-          label="Repeat the selected segment"
+          label="Loop"
           keys="l"
           pressed={loop}
           onClick={() => tape.toggleLoop()}
@@ -115,7 +115,7 @@ export function Looking() {
   const snap = useTapeState((s) => s.snap);
   return (
     <Corner
-      whole="Show the whole recording"
+      whole="Whole recording"
       zoom={{
         all: () => tape.showAll(),
         in: () => tape.zoom(1.5),
@@ -129,7 +129,7 @@ export function Looking() {
       {!readOnly && tape.isMarked && !tape.parts && !tape.onlyBoxes && (
         <>
           <Checkbox checked={snap} onChange={(snap) => tape.set({ snap })}>
-            Snap to sounds and edges <Kbd keys="m" className="ml-1 pointer-coarse:hidden" />
+            Snap <Kbd keys="m" className="ml-1 pointer-coarse:hidden" />
           </Checkbox>
           <Written />
         </>
@@ -144,7 +144,7 @@ export function Written() {
   const written = useTapeState((s) => s.written);
   return (
     <div className="space-y-2">
-      <p className="text-caption text-ink-2">Write down what is said in</p>
+      <p className="text-caption text-ink-2">Transcribe</p>
       {tape.classes.map((c) => (
         <Checkbox
           key={c.id}

@@ -58,7 +58,7 @@ export function Scrub({
       <button
         type="button"
         aria-expanded={isOpen}
-        aria-label={isOpen ? "Close the full timeline" : "Open the full timeline"}
+        aria-label={isOpen ? "Close timeline" : "Timeline"}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           swipe.current = e.clientY;
@@ -132,22 +132,22 @@ export function Scrub({
           trigger={<IconButton icon={Ellipsis} label="Playing" size="md" />}
           items={[
             !!player.loopAround && {
-              label: isLooping ? "Stop the loop" : "Loop what happens around here",
+              label: isLooping ? "Stop the loop" : "Loop",
               icon: Repeat,
               onSelect: () => player.loopAround?.(),
             },
             {
-              label: isOpen ? "Close the full timeline" : "Open the full timeline",
+              label: isOpen ? "Close timeline" : "Timeline",
               icon: Rows3,
               onSelect: () => setOpen(!isOpen),
             },
             !!follower?.engine && {
-              label: "Follow what I draw",
+              label: "Follow",
               checked: isFollowing,
               onSelect: () => follower.turn(!isFollowing),
             },
             hasSound && {
-              label: muted ? "Turn sound on" : "Turn sound off",
+              label: muted ? "Sound on" : "Sound off",
               icon: muted ? VolumeX : Volume2,
               onSelect: () => player.mute(!muted),
             },

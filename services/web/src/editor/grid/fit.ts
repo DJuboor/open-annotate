@@ -16,15 +16,14 @@ export const gridQuestions = (schema: ProjectLike["label_schema"]): Question[] =
 /** Why a project cannot be answered on one page; null when it can. Say it as it is. */
 export function whyNoGrid({ modality, label_schema: schema }: ProjectLike): string | null {
   if (modality !== "image" && modality !== "text")
-    return "Only images and texts can be judged from a small preview.";
+    return "Only images and texts can be judged from a small picture.";
   if (checkable({ modality, label_schema: schema }).length)
-    return "Its pictures need labels drawn, which takes the editor. What a model found in them has a page of its own.";
-  if (schema.classes?.length) return "Its items need labels drawn or marked, not only answers.";
+    return "Here people draw labels. What a model found can be checked on a page of its own.";
+  if (schema.classes?.length) return "Here people mark labels.";
   const questions = schema.questions ?? [];
   const odd = questions.find((q) => q.required && !fits(q));
-  if (odd)
-    return `“${odd.title}” has to be answered too, and it does not have fixed answers to choose from.`;
-  if (!questions.some(fits)) return "This project asks no question with fixed answers.";
+  if (odd) return `“${odd.title}” has no fixed answers.`;
+  if (!questions.some(fits)) return "No question has fixed answers.";
   return null;
 }
 

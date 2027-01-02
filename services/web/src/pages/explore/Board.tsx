@@ -229,7 +229,7 @@ export function Board({
         />
         <IconButton
           icon={Maximize}
-          label="Show the whole map"
+          label="Whole map"
           keys="0"
           size="md"
           onClick={() => map.map.current?.fit()}

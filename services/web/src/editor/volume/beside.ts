@@ -204,8 +204,8 @@ export class Beside {
           problem: canShow
             ? g.url
               ? null
-              : (g.error ?? "It is still being prepared. Open the task again in a minute.")
-            : "This browser cannot cut scans, because it has no WebGL. Another browser can.",
+              : (g.error ?? "It is still being prepared.")
+            : "This browser has no WebGL.",
           isLinked: g.placed || !!g.shift,
         })),
       ],
@@ -363,7 +363,7 @@ export class Beside {
       const other = new Other(volume, this.home.header, given, room);
       if (!other.screen.hasPlanes) {
         other.destroy();
-        this.change(i, { problem: "It is too large for the memory of this graphics card." });
+        this.change(i, { problem: "It is too large for this graphics card." });
         return;
       }
       other.onChange(() => this.stage.redraw("picture", "overlay"));
@@ -372,8 +372,7 @@ export class Beside {
       if (this.hasAll || this.isSmall) other.load();
       this.show();
     } catch {
-      if (!this.stop.signal.aborted)
-        this.change(i, { problem: "It could not be loaded. Check your connection." });
+      if (!this.stop.signal.aborted) this.change(i, { problem: "It could not be loaded." });
     } finally {
       this.opening.delete(i);
     }

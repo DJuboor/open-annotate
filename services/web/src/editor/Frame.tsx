@@ -14,7 +14,6 @@ import {
   Grid2x2,
   History as HistoryIcon,
   ImagePlus,
-  Info,
   Keyboard,
   LoaderCircle,
   type LucideIcon,
@@ -565,12 +564,12 @@ const SAVES: Record<SaveState, { icon: LucideIcon; text: string; look?: string }
   saving: { icon: LoaderCircle, text: "Saving", look: "[&_svg]:animate-spin" },
   offline: {
     icon: CloudOff,
-    text: "No connection, kept here",
+    text: "Offline",
     look: "bg-warn-soft px-2 font-[560] text-warn",
   },
   refused: {
     icon: TriangleAlert,
-    text: "Some labels are not saved",
+    text: "Not saved",
     look: "bg-bad-soft px-2 font-[560] text-bad",
   },
   lost: {
@@ -595,13 +594,13 @@ function SaveStatus({ className }: { className?: string }) {
   const { icon: Icon, text, look } = SAVES[save];
   const more =
     save === "offline"
-      ? "Your labels are kept in this browser and sent as soon as the server answers. Go on working"
+      ? "Kept in this browser until the server answers. Go on working"
       : error?.message;
   if (done && save === "saved") return <JustDone />;
   return (
     <Tooltip
       content={
-        more ?? (save === "saved" && joined ? "Saved, with what you did in another window" : text)
+        more ?? (save === "saved" && joined ? "Saved, with what you did in another tab" : text)
       }
     >
       <button
@@ -752,7 +751,7 @@ function TopBar({
             }
             items={[
               !isWide && {
-                label: aside === "comments" ? "Close the comments" : "Comments",
+                label: aside === "comments" ? "Close comments" : "Comments",
                 icon: MessageSquare,
                 onSelect: () => onAside("comments"),
               },
@@ -763,18 +762,18 @@ function TopBar({
                   onSelect: instructions.toggle,
                 },
               actions.permissions.includes("project.read") && {
-                label: aside === "history" ? "Close the history" : "History",
+                label: aside === "history" ? "Close history" : "History",
                 icon: HistoryIcon,
                 onSelect: () => onAside("history"),
               },
               actions.permissions.includes("project.manage") &&
                 PICTURED.has(item.modality) && {
-                  label: "Add to the instructions",
+                  label: "Add to instructions",
                   icon: ImagePlus,
                   onSelect: () => void askAboutExample(session),
                 },
               { label: "Keyboard shortcuts", icon: Keyboard, keys: "?", onSelect: showShortcuts },
-              hasGrid && { label: "Answer many on one page", icon: Grid2x2, onSelect: openGrid },
+              hasGrid && { label: "Many at once", icon: Grid2x2, onSelect: openGrid },
             ]}
           />
           {!isWide && <Count of={comments} />}
@@ -842,7 +841,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
     [
       {
         keys: INSTEAD,
-        label: review ? "Send back" : "Skip this task",
+        label: review ? "Send back" : "Skip",
         group: "Task",
         run: () => setAsking(review ? "return" : "skip"),
       },
@@ -856,7 +855,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
     [
       {
         keys: BEFORE,
-        label: "Go back to the one before",
+        label: "Previous task",
         group: "Task",
         inFields: true,
         run: () => before && void run(before.open),
@@ -868,7 +867,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
     [
       {
         keys: "shift+u",
-        label: "Change it again",
+        label: "Change",
         group: "Task",
         run: () => void run(actions.takeBack),
       },
@@ -876,7 +875,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
     canChange,
   );
   useShortcuts(
-    [{ keys: "mod+enter", label: "Go on", group: "Task", run: () => goOn?.() }],
+    [{ keys: "mod+enter", label: "Continue", group: "Task", run: () => goOn?.() }],
     isFinished && !!goOn,
   );
   const look = { size: wide ? "lg" : "sm", className: wide ? "flex-1" : "" } as const;
@@ -893,7 +892,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
   const back = before && (
     <IconButton
       icon={SkipBack}
-      label="Go back to the one before"
+      label="Previous task"
       keys={BEFORE}
       size={look.size}
       variant={wide ? "secondary" : "ghost"}
@@ -906,7 +905,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
   const again = canChange && (
     <Tooltip content="Change the labels" keys="shift+u">
       <Button {...look} loading={busy} onClick={() => run(actions.takeBack)}>
-        Change it again
+        Change
       </Button>
     </Tooltip>
   );
@@ -923,7 +922,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
             slot(
               <Tooltip content="Back to where you were" keys="mod+enter">
                 <Button {...last} variant="primary" disabled={busy} onClick={goOn}>
-                  {work.stage === "review" ? "Go on reviewing" : "Go on labeling"}
+                  Continue
                 </Button>
               </Tooltip>,
             )}
@@ -953,7 +952,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
           loading={busy}
           onClick={() => run(() => actions.claim("annotate"))}
         >
-          Label this
+          Label
         </Button>,
       );
     }
@@ -975,7 +974,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
             project.workflow.allow_skip && (
               <IconButton
                 icon={SkipForward}
-                label="Skip this task"
+                label="Skip"
                 keys={INSTEAD}
                 size={look.size}
                 variant={wide ? "secondary" : "ghost"}
@@ -1023,10 +1022,10 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
       {asking === "skip" && (
         <ReasonDialog
           onClose={() => setAsking(null)}
-          title="Skip this task"
-          label="Why can it not be labeled?"
+          title="Skip"
+          label="Reason"
           action="Skip"
-          suggestions={["Cannot be opened", "Not clear enough to judge", "Does not belong here"]}
+          suggestions={["Does not open", "Not clear enough", "Does not belong here"]}
           onSubmit={actions.skip}
         />
       )}
@@ -1148,9 +1147,7 @@ function Banner({ aside }: { aside: Aside | null }) {
         tone="need"
         className={shape}
         title={`You ${elsewhere} this in another tab`}
-        action={
-          <TextButton onClick={() => go(next, { replace: true })}>Go on to the next one</TextButton>
-        }
+        action={<TextButton onClick={() => go(next, { replace: true })}>Next task</TextButton>}
       >
         {session.hasUnsaved && "Your last changes here were not saved."}
       </Notice>
@@ -1211,7 +1208,7 @@ function Banner({ aside }: { aside: Aside | null }) {
   }
   if (final_because) {
     return (
-      <Notice className={shape} title="You can look at this, but not change it anymore">
+      <Notice className={shape} title="Read only">
         {final_because}.
       </Notice>
     );
@@ -1273,13 +1270,3 @@ export const Divider = ({ vertical }: { vertical?: boolean }) => (
     )}
   />
 );
-
-/** When there is nothing to show in the panel yet. */
-export function PanelHint({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 px-4 py-3 text-caption text-ink-3">
-      <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-      <span>{children}</span>
-    </p>
-  );
-}

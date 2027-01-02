@@ -52,9 +52,7 @@ export function PlayKeys({ player }: { player: Playback }) {
     go("shift+arrowleft", "10 frames back", () => player.step(-10), true),
     go(".", "A second further", () => player.step(Math.round(player.fps)), true),
     go(",", "A second back", () => player.step(-Math.round(player.fps)), true),
-    ...(player.loopAround
-      ? [go("shift+space", "Loop what happens around this frame", () => player.loopAround?.())]
-      : []),
+    ...(player.loopAround ? [go("shift+space", "Loop", () => player.loopAround?.())] : []),
     go("arrowdown", "Next keyframe", () => toKeyframe(session, player, 1), true),
     go("arrowup", "Previous keyframe", () => toKeyframe(session, player, -1), true),
     go("j", "Play backwards, again for faster", () => player.shuttle(-1)),
@@ -73,7 +71,7 @@ export function ActKeys({ player }: { player: Playback }) {
   useShortcuts(
     ACTS.map((act) => ({
       keys: keyOf(act, player),
-      label: { x: "Hide from here, or show again" }[act.keys] ?? act.label(here(session, player)),
+      label: { x: "Hide or show from here" }[act.keys] ?? act.label(here(session, player)),
       group: "Tracks",
       run: () => {
         const at = here(session, player);
