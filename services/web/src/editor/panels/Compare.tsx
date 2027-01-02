@@ -7,7 +7,7 @@ import { Avatar, confirm, TextButton, Tooltip, toastError } from "@/ui";
 import { useEditor, useSession, useUndecided } from "../context";
 import { useEditorActions } from "../Frame";
 import { handOver } from "../queue";
-import { PanelSection } from "./Section";
+import { Card } from "./Section";
 import { isCounted } from "./votes";
 
 export function Compare({ actions }: { actions?: ReactNode }) {
@@ -49,9 +49,9 @@ export function Compare({ actions }: { actions?: ReactNode }) {
   const chosen = others.find((s) => s.assignment_id === comparing);
   const names = shortNames(others.map((s) => s.user?.name));
   return (
-    <PanelSection
+    <Card
+      className="shrink-0"
       title={reviewing ? "Labels to review" : "Who labeled this"}
-      count={others.length}
       actions={actions}
     >
       <div className="space-y-2 px-3.5 pb-3 text-small">
@@ -105,7 +105,7 @@ export function Compare({ actions }: { actions?: ReactNode }) {
           </p>
         )}
       </div>
-    </PanelSection>
+    </Card>
   );
 }
 

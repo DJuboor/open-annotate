@@ -15,7 +15,9 @@ import { BrowserFinder, type Finder, ServerFinder } from "../canvas/tools/smart/
 import { BrowserSegmenter, type Segmenter, type Subject } from "../canvas/tools/smart/segmenter";
 import type { FinderFiles } from "../canvas/tools/smart/worker";
 import { useEditor } from "../context";
-import { ToolButton, useSmall } from "../Frame";
+import { useSmall } from "../Frame";
+import type { Help } from "../panels/Models";
+import { Bar } from "../WorkBar";
 import { useConnected } from "./SmartSelect";
 
 const USED = "oa-find-rest";
@@ -112,23 +114,22 @@ export const useIsFinding = (tool: RestTool | null): boolean => {
   return isOpen;
 };
 
-/** Among the tools: also without a label, when the class is all there is to go by. */
-export function RestButton({ tool }: { tool: RestTool | null }) {
+/** For the button of everything that models can do: also without a label, by the class alone. */
+export function useRestHelp(tool: RestTool | null): Help | null {
   const isOpen = useIsFinding(tool);
   const byName = useEditor(({ labels, selected, activeClass, workspace }) => {
     if (selected.size || [...labels.values()].some((l) => l.class_id === activeClass)) return null;
     return workspace.label_schema.classes?.find((c) => c.id === activeClass)?.name ?? null;
   });
   if (!tool) return null;
-  return (
-    <ToolButton
-      icon={ScanSearch}
-      label={byName ? `Find every ${byName}` : "Find the rest"}
-      keys="shift+j"
-      active={isOpen}
-      onClick={() => (isOpen ? tool.cancel() : void tool.start())}
-    />
-  );
+  return {
+    icon: ScanSearch,
+    label: byName ? `Find every ${byName}` : "Find the rest",
+    about: byName ? undefined : "Everything that looks like the selected label.",
+    keys: "shift+j",
+    isOn: isOpen,
+    run: () => (isOpen ? tool.cancel() : void tool.start()),
+  };
 }
 
 /** What was found, and how much of it to take. */
@@ -187,23 +188,18 @@ export function RestCard({
       }}
     />
   );
-  const frame = (content: ReactNode) => (
-    <div
-      role="group"
-      aria-label="Find the rest"
-      className={cn(
-        small
-          ? "shrink-0 px-3 pt-1.5 pb-3"
-          : "-translate-x-1/2 absolute bottom-3 left-1/2 z-10 w-max max-w-[94%] rounded-lg bg-raised p-2 pl-3.5 shadow-pop",
-      )}
-    >
-      {content}
-    </div>
-  );
+  const frame = (content: ReactNode) =>
+    small ? (
+      <div role="group" aria-label="Find the rest" className="shrink-0 px-3 pt-1.5 pb-3">
+        {content}
+      </div>
+    ) : (
+      <Bar label="Find the rest">{content}</Bar>
+    );
   if (!found.length)
     return frame(
       <div className={cn("flex min-h-8 items-center gap-2.5", !small && "w-88")} role="status">
-        <Swatch color={owner.color} />
+        <Swatch color={owner.color} className="size-3" />
         <span className="min-w-0 flex-1">
           {phase === "failed" ? (
             rest.error
@@ -274,9 +270,7 @@ export function RestCard({
     <p className="text-caption text-ink-3">
       {!rest.count && !count
         ? "Nothing is surely alike. Move it to More to see what may be"
-        : small
-          ? "Tap one to take it away, or tap what is missing"
-          : "Click one to take it away, or click what is missing"}
+        : "Tap one to take it away, or tap what is missing"}
     </p>
   );
   if (small)
@@ -294,18 +288,15 @@ export function RestCard({
       </div>,
     );
   return frame(
-    <div className="flex items-center gap-4">
-      <div>
-        {name}
-        {hint}
-      </div>
-      <span className="flex w-64">{slider}</span>
-      <span className="flex items-center gap-1">
-        {close}
-        {keepAndFollow}
-        {keep}
-      </span>
-    </div>,
+    <>
+      {name}
+      <Tooltip content="On the picture, click one to take it away, or click what is missing">
+        <span className="mx-3 flex w-56">{slider}</span>
+      </Tooltip>
+      {close}
+      {keepAndFollow}
+      {keep}
+    </>,
   );
 }
 

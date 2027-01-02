@@ -1,11 +1,48 @@
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { cn } from "@/lib/cn";
+
+/**
+ * A part of the right side. On a wide screen it is a card that is only as high as what is in it,
+ * and on a phone a section of the sheet. What may be long scrolls inside of it.
+ */
+export const CARD =
+  "flex min-h-0 flex-col border-b last:border-b-0 in-data-[cards]:border-b-0 in-data-[cards]:rounded-md in-data-[cards]:bg-surface in-data-[cards]:shadow-card";
+
+export function Card({
+  label,
+  title,
+  actions,
+  children,
+  className,
+  style,
+}: {
+  /** What a screen reader calls it. */
+  label?: string;
+  /** Only where its content does not say what it is. */
+  title?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <section aria-label={label} className={cn(CARD, className)} style={style}>
+      {(title || actions) && (
+        <header className="flex h-10 shrink-0 items-center gap-1 pr-1.5 pl-3.5">
+          <h2 className="min-w-0 flex-1 truncate font-[620]">{title}</h2>
+          {actions}
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
 
 /** What somebody folded away stays so in the next task. */
 const folded = new Set<string>();
 
-/** A part of the right panel with a heading. It can be folded away. */
+/** A card with a heading that folds it away. */
 export function PanelSection({
   title,
   name,
@@ -30,8 +67,8 @@ export function PanelSection({
     setOpen(!open);
   };
   return (
-    <section className={cn("flex shrink-0 flex-col border-b last:border-b-0", open && className)}>
-      <header className="flex h-11 shrink-0 items-center gap-1 pr-2.5 pl-3.5">
+    <section className={cn(CARD, "shrink-0", open && className)}>
+      <header className="flex h-10 shrink-0 items-center gap-1 pr-2 pl-3.5">
         <button
           type="button"
           aria-expanded={open}

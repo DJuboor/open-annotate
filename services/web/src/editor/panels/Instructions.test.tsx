@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TooltipProvider } from "@/ui";
@@ -6,13 +6,18 @@ import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
-import { Instructions } from "./Instructions";
+import { Instructions, useInstructions } from "./Instructions";
 
-/** Given a window lower than 500 pixels, new instructions open as a sheet, and else beside the work. */
+const Open = () => <button type="button" onClick={useInstructions().toggle} />;
+
+/**
+ * Given new instructions, somebody reads them before they begin. When they open them again it is
+ * beside the work, or in a window lower than 500 pixels over it.
+ */
 it.each([
   [410, "dialog"],
   [820, "region"],
-])("opens new instructions in a window of %i pixels as a %s", async (height, role) => {
+])("opens instructions again in a window of %i pixels as a %s", async (height, role) => {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("max-height") && height < 500,
     addEventListener: () => {},
@@ -37,10 +42,15 @@ it.each([
   render(
     <TooltipProvider>
       <SessionProvider session={session}>
-        <Instructions over />
+        <Instructions />
+        <Open />
       </SessionProvider>
     </TooltipProvider>,
   );
+  await screen.findByRole("dialog", { name: "Instructions" });
+  fireEvent.click(screen.getByRole("button", { name: "Start labeling" }));
+  await waitFor(() => expect(screen.queryByText(project.instructions)).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "" }));
   expect(await screen.findByRole(role, { name: "Instructions" })).toBeTruthy();
   await act(() => session.close());
   vi.unstubAllGlobals();

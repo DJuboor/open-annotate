@@ -76,8 +76,7 @@ export class SmartTool implements Tool {
       return this.busy ? "Tap to add a part" : "Tap a thing, or draw a box around it";
     if (!this.thing && !this.steps.length)
       return "Click a thing to select it, or drag a box around it";
-    const other = (this.thing?.found?.guesses ?? 1) > 1 ? " Tab tries another size." : "";
-    return `Enter keeps it.${other} Click to add a part, Alt+click to take one away`;
+    return "Click to add a part";
   }
 
   get buttons(): Buttons {

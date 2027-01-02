@@ -40,8 +40,7 @@ export class KeypointTool implements Tool {
     if (!next || !skeleton) return "";
     const { length } = skeleton.points;
     const what = next.name + (length > 1 ? ` (${this.done + 1} of ${length})` : "");
-    if (this.board.state.touch) return `Tap: ${what}`;
-    return `Click: ${what}. Right-click when it is hidden, Tab when it is not in the picture`;
+    return `${this.board.state.touch ? "Tap" : "Click"}: ${what}`;
   }
 
   get buttons(): Buttons {

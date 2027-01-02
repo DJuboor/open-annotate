@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { markable } from "@/lib/labels";
-import type { Modality } from "@/ui";
+import { inkOn, type Modality } from "@/ui";
 import {
   BOATS,
   COW,
@@ -141,12 +141,6 @@ function sceneFor(modality: Modality, classes: ObjectClass[]): Scene {
 }
 
 // --- Pictures ---------------------------------------------------------------------------------
-
-/** Black or white, whichever is easier to read on a color. */
-function inkOn(color: string): string {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
-  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#10181d" : "#fff";
-}
 
 function Photo({
   modality,

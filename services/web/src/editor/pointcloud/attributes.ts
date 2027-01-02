@@ -1,5 +1,5 @@
 /** Attributes that may change along a drive, such as whether a car moves. */
-import type { AttributeStore } from "../panels/Inspector";
+import type { AttributeStore } from "../panels/Attributes";
 import { isTrack, type Label } from "../types";
 import { attributesAtFrame } from "../video/projection";
 import type { Viewer } from "./viewer";

@@ -16,7 +16,7 @@ import {
 import { create } from "zustand";
 import { cn } from "@/lib/cn";
 import { bringIntoSight } from "@/lib/scroll";
-import { keyCaps, useShortcuts } from "@/lib/shortcuts";
+import { useShortcuts } from "@/lib/shortcuts";
 import { AlsoCalled, Avatar, Kbd, search, Tooltip } from "@/ui";
 import type { Attribute } from "../types";
 import { FEW } from "./attributeKeys";
@@ -85,8 +85,10 @@ export function ChoiceButton({
   let shift: string | undefined;
   if (isWaiting && keys) shift = "pointer-fine:-translate-x-2.75";
   else if (isWaiting && number !== undefined) shift = "pointer-fine:-translate-x-1.75";
+  // Keys that are pressed together would make every choice wider. They are in the tooltip.
+  const chord = keys?.includes("+") ? keys : undefined;
   return (
-    <Tooltip content={title}>
+    <Tooltip content={title ?? (chord && children)} keys={chord}>
       <button
         type="button"
         aria-pressed={pressed}
@@ -106,14 +108,10 @@ export function ChoiceButton({
             {number}
           </span>
         )}
-        {keys?.includes("+") ? (
-          <Chord keys={keys} />
-        ) : (
-          keys && (
-            <span className={cn("-ml-1 pointer-coarse:hidden", isWaiting && "invisible")}>
-              <Kbd keys={keys} inverted={pressed} />
-            </span>
-          )
+        {keys && !chord && (
+          <span className={cn("-ml-1 pointer-coarse:hidden", isWaiting && "invisible")}>
+            <Kbd keys={keys} inverted={pressed} />
+          </span>
         )}
         {/* Always the same element, because one that is replaced during a click loses the click. */}
         <span className={shift ?? "contents"}>{children}</span>
@@ -132,13 +130,6 @@ export function ChoiceButton({
     </Tooltip>
   );
 }
-
-/** Keys that are pressed together, small enough to stand on every choice. */
-export const Chord = ({ keys }: { keys: string }) => (
-  <span aria-hidden className="num whitespace-nowrap text-caption opacity-60 pointer-coarse:hidden">
-    {keyCaps(keys).join(" ")}
-  </span>
-);
 
 const countOf = (votes: Votes | null | undefined, value: unknown) =>
   votes?.given.find((v) => v.value === value)?.count;

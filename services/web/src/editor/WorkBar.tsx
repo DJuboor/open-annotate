@@ -1,0 +1,194 @@
+/**
+ * The bar below the work, the same in every editor. It shows one thing at a time, the one that
+ * comes next: how to end what is half done, what can be said about what is selected, what is left
+ * to check, or a model that can begin. It has a row of its own, so it covers nothing, and grows
+ * over the work only where much is asked about a label.
+ */
+import { Check, Sparkles, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/cn";
+import { listed, percent } from "@/lib/format";
+import { Button, IconButton, Kbd, Meter, Spinner, Tooltip } from "@/ui";
+import { useEditor } from "./context";
+import { useHint } from "./Hint";
+import type { Finder } from "./panels/finder";
+import { useToCheck, useToCheckKeys } from "./panels/toCheck";
+
+/** The row below the work: looking at it at the left, and what comes next in the middle. */
+export function Strip({ corner, children }: { corner?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="relative z-20 grid h-11 shrink-0 grid-cols-[minmax(7.5rem,1fr)_minmax(0,auto)_minmax(0,1fr)] grid-rows-[2.75rem] items-end gap-2">
+      <div className="flex h-11 items-center">{corner}</div>
+      <div className="flex min-w-0 justify-center">{children}</div>
+    </div>
+  );
+}
+
+/** What floats in the middle of that row. What has no room in one line stands above it. */
+export function Bar({
+  label,
+  above,
+  className,
+  children,
+}: {
+  label: string;
+  above?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      data-hint="" // messages keep clear of it
+      className={cn(
+        "flex max-w-full animate-fade flex-col rounded-[14px] bg-raised shadow-pop",
+        className,
+      )}
+    >
+      {above && <div className="max-h-[44vh] overflow-y-auto border-b p-2.5 pb-2">{above}</div>}
+      <div className="flex h-11 min-w-0 items-center gap-1 pr-1.25 pl-3">{children}</div>
+    </div>
+  );
+}
+
+export function WorkBar({
+  doing,
+  selected,
+  finder = null,
+  onCheck,
+  otherwise,
+  hint = "",
+}: {
+  /** Something is half done: how to go on, and how to end it. */
+  doing?: ReactNode;
+  /** What is selected. It brings its own Bar, see panels/Selected.tsx. */
+  selected?: ReactNode;
+  finder?: Finder | null;
+  /** Goes to the first suggestion that is left. */
+  onCheck?: () => void;
+  /** What to offer while nothing else comes next. */
+  otherwise?: ReactNode;
+  /** How the tool in hand works, for people who see it for the first time. */
+  hint?: string;
+}) {
+  const toCheck = useToCheck();
+  useToCheckKeys(toCheck);
+  const isSelected = useEditor((s) => s.selected.size > 0);
+  const isEmpty = useEditor((s) => ![...s.labels.values()].some((l) => l.kind !== "answer"));
+  const said = useHint(hint, false, true);
+  if (doing) return <Bar label="What you are doing">{doing}</Bar>;
+  if (isSelected && selected) return selected;
+  if (finder?.progress != null)
+    return (
+      <Bar label="What a model does">
+        <Finding finder={finder} />
+      </Bar>
+    );
+  if (toCheck.hasPlaces)
+    return (
+      <Bar label="What is left to check">
+        <ToCheck {...toCheck} onCheck={onCheck} />
+      </Bar>
+    );
+  if (finder && (isEmpty || finder.message))
+    return (
+      <Bar
+        label="What a model can do"
+        className={cn(!finder.message && "bg-transparent shadow-none")}
+      >
+        <Find finder={finder} />
+      </Bar>
+    );
+  return (
+    <div className="flex h-11 min-w-0 items-center text-ink-2">
+      {said ? <p className="truncate">{said}</p> : otherwise}
+    </div>
+  );
+}
+
+/** How many suggestions are left. One after the other, or all at once. */
+export function ToCheck({
+  count,
+  hasPlaces,
+  confirmAll,
+  removeAll,
+  onCheck,
+  size = "sm",
+}: ReturnType<typeof useToCheck> & { onCheck?: () => void; size?: "xs" | "sm" }) {
+  return (
+    <>
+      <span className="num mr-2 whitespace-nowrap text-ink-2">
+        <b className="font-[640] text-ink">{count}</b> to check
+      </span>
+      <Tooltip content="Remove all of them" keys={hasPlaces ? "shift+backspace" : undefined}>
+        <Button size={size} variant="ghost" className="ml-auto" onClick={removeAll}>
+          Remove all
+        </Button>
+      </Tooltip>
+      <Tooltip content="Keep all of them" keys={hasPlaces ? "shift+enter" : undefined}>
+        <Button size={size} variant={onCheck ? "ghost" : "secondary"} onClick={confirmAll}>
+          All are right
+        </Button>
+      </Tooltip>
+      {onCheck && (
+        <Button size="sm" variant="primary" className="ml-1" onClick={onCheck}>
+          Check
+          <Kbd keys="enter" inverted className="pointer-coarse:hidden" />
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** A model goes through something long, while people work. */
+export function Finding({ finder }: { finder: Finder }) {
+  const { doing, name, progress, stop } = finder;
+  return (
+    <>
+      <span role="status" className="mr-2 whitespace-nowrap text-ink-2">
+        {doing ?? name.replace(/^Find( and follow)?/, "Finding")}
+      </span>
+      <Meter value={progress ?? 0} />
+      <span className="num w-9 text-right text-ink-3">{percent(progress ?? 0)}</span>
+      <IconButton icon={X} label="Stop" size="sm" onClick={stop} />
+    </>
+  );
+}
+
+/** Nothing is marked yet, and a model can begin. */
+function Find({ finder }: { finder: Finder }) {
+  const { name, about, limits, unknown, isBusy, message, run } = finder;
+  return (
+    <>
+      {message ? (
+        <span role="status" className={cn("mr-2", message.tone === "bad" && "text-bad")}>
+          {message.text}
+        </span>
+      ) : null}
+      <Tooltip content={`${about} ${limits}`} keys="shift+g">
+        <Button size="sm" variant="primary" disabled={isBusy} onClick={run}>
+          {isBusy ? <Spinner /> : <Sparkles aria-hidden />}
+          {name}
+        </Button>
+      </Tooltip>
+      {!message && unknown.length > 0 && (
+        <span className="truncate pl-1.5 text-caption text-ink-2">
+          {unknown.length > 2
+            ? `${unknown.length} classes it does not know`
+            : `It does not know ${listed(unknown)}`}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Says that what is selected is right, and goes on. */
+export function Right({ onRight, keys = "enter" }: { onRight: () => void; keys?: string | null }) {
+  return (
+    <Button size="sm" variant="primary" icon={Check} className="ml-1" onClick={onRight}>
+      Right
+      {keys && <Kbd keys={keys} inverted className="pointer-coarse:hidden" />}
+    </Button>
+  );
+}

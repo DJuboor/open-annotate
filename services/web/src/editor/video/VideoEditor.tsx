@@ -6,14 +6,14 @@ import { markable } from "@/lib/labels";
 import { useMedia } from "@/lib/media";
 import { type MenuEntry, Spinner } from "@/ui";
 import type { BoardOptions } from "../canvas/board";
-import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
+import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
 import { Light } from "../canvas/Light";
 import { usePicture } from "../canvas/picture";
-import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
+import { PEEK, ThumbBar } from "../canvas/Thumb";
 import type { RestTool } from "../canvas/tools/rest";
 import { useClasses, useEditor, useSession } from "../context";
 import { EditorFrame, PanelHint, useSmall } from "../Frame";
-import { RestButton, RestCard, useFindRest, useIsFinding } from "../image/FindRest";
+import { RestCard, useFindRest, useIsFinding } from "../image/FindRest";
 import { useSegmenter } from "../image/SmartSelect";
 import { NotLoaded } from "../NotLoaded";
 import { Preparing } from "../Preparing";
@@ -23,8 +23,10 @@ import {
   Inspector,
   ItemQuestions,
   LabelList,
+  Models,
   Relations,
   Suggestions,
+  useFinder,
   useRight,
 } from "../panels";
 import type { Label } from "../types";
@@ -145,6 +147,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
 
   const hasMarks = useEditor((s) => markable(s.workspace.label_schema).length > 0);
   const small = useSmall();
+  const finder = useFinder();
   /** The bar of the timeline has no room to say how far the following is. */
   const isNarrow = useMedia("(max-width: 1365.98px)") || small;
   const acts = useActs(player, follower, rest);
@@ -152,7 +155,7 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
     const frames = player && framesOf(label, player);
     if (frames) player.goto(frames[0]);
   };
-  const onRight = useRight(show, () => !!board?.takesEnter);
+  const { onRight } = useRight(show, () => !!board?.takesEnter);
   const about = player && (
     <Selected player={player} follower={follower} small={small} onRight={onRight} />
   );
@@ -187,34 +190,29 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
                     acts={acts}
                     onRight={onRight}
                     instead={onlyMoments && !readOnly && <MomentBar player={player} />}
-                  >
-                    <RestButton tool={rest} />
-                  </ThumbBar>
+                  ></ThumbBar>
                 )}
               </>
             )
           : undefined
       }
       peek={hasMarks ? PEEK : ASKED}
-      tools={
-        board && (
-          <BoardTools board={board}>
-            <RestButton tool={rest} />
-          </BoardTools>
-        )
-      }
+      tools={board && <BoardTools board={board}></BoardTools>}
       bar={
         board && (
-          <BoardBar board={board}>
+          <BoardCorner board={board}>
             <Light stage={board.stage} />
-          </BoardBar>
+          </BoardCorner>
         )
       }
       panel={
         player && (
           <>
             {small && about && <div className="in-data-[size=peek]:hidden">{about}</div>}
-            <Suggestions
+            <Suggestions finder={finder} />
+            <Models
+              look="button"
+              finder={finder}
               place={() => ({ frame: player.at })}
               picture={() => atFrame(player.at, classes)}
             />
@@ -258,7 +256,6 @@ function Editor({ url, fps, count }: { url: string; fps: number; count: number }
       }
     >
       {view}
-      {board && !isFinding && <FloatingBar board={board} acts={acts} onRight={onRight} />}
       {!small && card}
       {follower && isNarrow && !isFinding && <Following follower={follower} floats />}
       {follower && <FollowKey follower={follower} />}

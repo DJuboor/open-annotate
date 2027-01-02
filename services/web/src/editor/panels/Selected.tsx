@@ -1,0 +1,223 @@
+/** What is selected, in the bar below the work: its class, what is asked about it, and what to do. */
+import { ChevronDown, Ellipsis, Trash2, TriangleAlert } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { percent, plural } from "@/lib/format";
+import {
+  Button,
+  IconButton,
+  Menu,
+  type MenuEntry,
+  OptionList,
+  Popover,
+  Swatch,
+  Tooltip,
+} from "@/ui";
+import { useClasses, useEditor, useNumbers, useOutdated, useSession } from "../context";
+import { needsSpeaker, shownAttributes } from "../required";
+import { isSuggestion, type Label } from "../types";
+import { Bar, Right } from "../WorkBar";
+import { type AttributeStore, Attributes, inLine, useChosen } from "./Attributes";
+import { SEARCH_FROM, useClassOptions } from "./ClassChips";
+
+export function Selected({
+  attributes: store,
+  active,
+  keys,
+  above,
+  note,
+  actions,
+  isBusy = false,
+  more = [],
+  onRight,
+  rightKeys = "enter",
+  onDelete,
+}: {
+  attributes?: AttributeStore;
+  /** The attribute that digits set now, where an editor fills them in with the keyboard. */
+  active?: string | null;
+  /** The keys of attributes, where this editor has them. */
+  keys?: "alt";
+  /** What only this editor asks or says about a label, above everything else. */
+  above?: ReactNode;
+  /** A few words beside the name, such as how large the thing is. */
+  note?: ReactNode;
+  /** What people do most with these labels. */
+  actions?: ReactNode;
+  /** These need the whole line, so what is asked stands above it. */
+  isBusy?: boolean;
+  /** What they do now and then. */
+  more?: MenuEntry[];
+  /** Says that the selected suggestions are right. */
+  onRight?: () => void;
+  /** Its key, or null where that does something else. */
+  rightKeys?: string | null;
+  /** Deletes them, where something else goes with them. */
+  onDelete?: () => void;
+}) {
+  const session = useSession();
+  const classes = useClasses();
+  const readOnly = useEditor((s) => s.readOnly);
+  const chosen = useChosen();
+  const [first] = chosen;
+  if (!first) return null;
+  const owner = classes.get(first.class_id);
+  const isAlike = chosen.every((l) => l.class_id === first.class_id);
+  const shown =
+    isAlike && owner
+      ? shownAttributes(owner.attributes, { attributes: (store ?? LABEL).read(first) })
+      : [];
+  const isShort = active === undefined && !isBusy && inLine(shown);
+  const fields = { owner: owner!, labels: chosen, store, active, keys };
+  const rows = shown.length > 0 && !isShort && <Attributes {...fields} />;
+  return (
+    <Bar
+      label="What is selected"
+      above={
+        (above || rows) && (
+          <div className="space-y-2">
+            {above}
+            {rows}
+          </div>
+        )
+      }
+    >
+      <ClassOf labels={chosen} />
+      {note && <span className="num shrink-0 whitespace-nowrap text-ink-3">{note}</span>}
+      {isShort && shown.length > 0 && (
+        <span className="ml-1 flex min-w-0 items-center gap-1.5">
+          <Attributes {...fields} only={shown} />
+        </span>
+      )}
+      <span className="min-w-2 flex-1" />
+      {actions}
+      {!readOnly && (
+        <IconButton
+          icon={Trash2}
+          label={onRight ? "Wrong, remove it" : "Delete"}
+          keys="delete"
+          onClick={onDelete ?? (() => session.remove(chosen.map((l) => l.id)))}
+        />
+      )}
+      {more.some(Boolean) && (
+        <Menu
+          side="top"
+          trigger={<IconButton icon={Ellipsis} label="More for this label" />}
+          items={more}
+        />
+      )}
+      {onRight && <Right onRight={onRight} keys={rightKeys} />}
+    </Bar>
+  );
+}
+
+const LABEL: Pick<AttributeStore, "read"> = { read: (label) => label.attributes };
+
+/** The class of what is selected, which can be changed here as well. */
+export function ClassOf({ labels }: { labels: Label[] }) {
+  const session = useSession();
+  const classes = useClasses();
+  const numbers = useNumbers();
+  const outdated = useOutdated();
+  const readOnly = useEditor((s) => s.readOnly);
+  const optionsOf = useClassOptions();
+  const [isOpen, setOpen] = useState(false);
+  const [first] = labels;
+  if (!first) return null;
+  const owner = classes.get(first.class_id);
+  const isAlike = labels.every((l) => l.class_id === first.class_id);
+  const isOld = labels.some((l) => outdated.some((p) => p.annotation_id === l.id));
+  const fitting = [...classes.values()].filter((c) =>
+    labels.every((l) => (c.kinds as string[]).includes(l.kind)),
+  );
+  const [suggested] = labels.length === 1 && isSuggestion(first) ? [first] : [];
+  const name = needsSpeaker(first)
+    ? "Who speaks?"
+    : labels.length > 1
+      ? plural(labels.length, "label")
+      : session.nameOf(first.class_id);
+  const what = (
+    <>
+      {isOld ? (
+        <TriangleAlert aria-hidden className="text-bad" />
+      ) : (
+        isAlike && owner && <Swatch color={owner.color} className="size-3" />
+      )}
+      <span className="min-w-0 truncate">
+        {name}
+        {labels.length === 1 && !needsSpeaker(first) && (
+          <span className="num font-normal text-ink-3"> {numbers.get(first.id)}</span>
+        )}
+      </span>
+    </>
+  );
+  const sure = suggested && (
+    <Tooltip content={`Suggested by ${session.suggestedBy(suggested.id) ?? "a model"}`}>
+      <span className="num mr-1 shrink-0 text-caption text-ink-3">
+        {suggested.confidence == null ? "suggested" : `${percent(suggested.confidence)} sure`}
+      </span>
+    </Tooltip>
+  );
+  if (readOnly || fitting.length < (isOld ? 1 : 2))
+    return (
+      <>
+        <span className="mr-1 flex min-w-0 items-center gap-2 font-[560] [&_svg]:size-4">
+          {what}
+        </span>
+        {isOld && <span className="text-bad text-caption">Not used any more</span>}
+        {sure}
+      </>
+    );
+  const options = optionsOf(fitting);
+  const reclass = (id: string) =>
+    session.reclass(
+      labels.map((l) => l.id),
+      id,
+    );
+  const trigger = (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={`${name}, change the class`}
+      className="-ml-2 min-w-0 max-w-56 shrink gap-2 px-2 text-ink"
+    >
+      {what}
+      <ChevronDown aria-hidden className="-ml-0.5 size-3.5! shrink-0 text-ink-3" />
+    </Button>
+  );
+  return (
+    <>
+      {options.length < SEARCH_FROM ? (
+        <Menu
+          side="top"
+          align="start"
+          trigger={trigger}
+          items={options.map(({ value, label }) => ({
+            label,
+            checked: isAlike && !isOld && value === first.class_id,
+            onSelect: () => reclass(value),
+          }))}
+        />
+      ) : (
+        <Popover
+          open={isOpen}
+          onOpenChange={setOpen}
+          side="top"
+          className="flex w-72 flex-col p-0"
+          trigger={trigger}
+        >
+          <OptionList
+            className="max-h-80"
+            chosen={new Set(isAlike ? [first.class_id] : [])}
+            options={options}
+            onPick={(id) => {
+              reclass(id);
+              setOpen(false);
+            }}
+          />
+        </Popover>
+      )}
+      {isOld && <span className="text-bad text-caption">Choose another class</span>}
+      {sure}
+    </>
+  );
+}

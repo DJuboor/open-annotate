@@ -59,7 +59,7 @@ it("says with Enter that a suggestion is right, and goes on until none is left",
     box("two", "model"),
   ]);
   act(() => session.select(["mine"]));
-  expect(result.current).toBeUndefined();
+  expect(result.current.onRight).toBeUndefined();
   act(() => session.select(["two"]));
   enter();
   expect(show).toHaveBeenLastCalledWith("one");

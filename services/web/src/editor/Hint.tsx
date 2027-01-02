@@ -1,51 +1,65 @@
-/** A few words at the edge of the work: what to do next. */
+/** A few words about what to do next. How a tool works is said once, and never again. */
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { LinkMode } from "./session";
 
-/** What somebody has read or done since the page was opened. */
-const known = new Set<string>();
+const KNOWN = "oa-known-hints";
+const READ = 6000; // ms
+/** What somebody has read or done in this browser. */
+const known = new Set<string>(JSON.parse(localStorage.getItem(KNOWN) ?? "[]") as string[]);
+
+function learn(text: string): void {
+  if (!text || known.has(text)) return;
+  known.add(text);
+  localStorage.setItem(KNOWN, JSON.stringify([...known]));
+}
 
 /**
- * It goes away after a while, and comes back when something else is to do. While something is half
- * done it stays, because there it says how to get out.
+ * The words to show now, or "" when there are none. They go after a while. While something is half
+ * done they stay, because there they say how to go on.
  */
-export function Hint({
-  text,
-  busy,
-  touch,
-  once = false,
-}: {
-  text: string;
-  busy: boolean;
-  touch: boolean;
-  /** It explains how something works. Who has read or done that does not need it with every label. */
-  once?: boolean;
-}) {
+export function useHint(
+  text: string,
+  busy: boolean,
+  /** It explains how something works. Who has read or done that does not need it again. */
+  once: boolean,
+): string {
   const [isOld, setOld] = useState(false);
   const explained = useRef("");
   useEffect(() => {
     setOld(false);
-    if (busy) {
-      known.add(explained.current);
-      return;
-    }
+    if (busy) return learn(explained.current);
     explained.current = once ? text : "";
     const timer = setTimeout(() => {
       setOld(true);
-      known.add(explained.current);
-    }, 6000);
+      learn(explained.current);
+    }, READ);
     return () => clearTimeout(timer);
   }, [text, busy, once]);
-  const isGone = !busy && (isOld || (once && known.has(text)));
+  return busy || !(isOld || (once && known.has(text))) ? text : "";
+}
+
+/** Over the work, where no bar is below it: on a phone, at the upper edge. */
+export function Hint({
+  text,
+  busy,
+  once = false,
+  className,
+}: {
+  text: string;
+  busy: boolean;
+  once?: boolean;
+  className?: string;
+}) {
+  const shown = useHint(text, busy, once);
   if (!text) return null;
   return (
     <p
-      data-hint={touch || isGone ? undefined : ""} // messages keep clear of it
+      data-hint={shown ? "" : undefined}
       className={cn(
-        "-translate-x-1/2 pointer-events-none absolute left-1/2 z-40 w-max max-w-[92%] text-balance rounded-[14px] bg-ink/88 px-3.5 py-1.5 text-center text-canvas text-caption transition-opacity duration-250",
-        touch ? "top-3" : "bottom-3",
-        isGone && "opacity-0",
+        "-translate-x-1/2 pointer-events-none absolute top-3 left-1/2 z-10 w-max max-w-[92%] text-balance rounded-[14px] bg-ink/88 px-3.5 py-1.5 text-center text-canvas text-caption transition-opacity duration-250",
+        !shown && "opacity-0",
+        className,
       )}
     >
       {text}

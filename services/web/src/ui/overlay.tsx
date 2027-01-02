@@ -350,7 +350,7 @@ export function Dialog({
           onEscapeKeyDown={(e) => stays && e.preventDefault()}
           onInteractOutside={(e) => stays && e.preventDefault()}
           className={cn(
-            "-translate-x-1/2 fixed top-[max(4vh,min(16vh,50%-20rem))] left-1/2 z-50 flex max-h-[88vh] w-[calc(100vw-2rem)] animate-rise rounded-lg bg-raised shadow-dialog outline-none",
+            "-translate-x-1/2 fixed top-[max(4vh,min(16vh,50%-20rem))] left-1/2 z-50 flex max-h-[calc(96%-max(4vh,min(16vh,50%-20rem)))] w-[calc(100vw-2rem)] animate-rise rounded-lg bg-raised shadow-dialog outline-none",
             DIALOG_WIDTHS[size],
             FROM_BELOW,
           )}

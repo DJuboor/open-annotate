@@ -25,7 +25,7 @@ import { useStore } from "zustand";
 import { plural } from "@/lib/format";
 import { CROWD } from "@/lib/labels";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Button, IconButton, type MenuEntry, Swatch, Tooltip, toast } from "@/ui";
+import { IconButton, type MenuEntry, Swatch, toast } from "@/ui";
 import { useClasses, useEditor, useNumbers } from "../context";
 import type { EditorSession } from "../session";
 import { isTrack, type Label, type ObjectClass, type ShapeKind } from "../types";
@@ -35,6 +35,8 @@ import { round, type Shape, type ShapeData } from "./geometry";
 import { swapped } from "./sides";
 
 interface Action {
+  /** People need it the moment these labels are selected. Everything else is in the menu. */
+  isNext?: boolean;
   label: string;
   icon: LucideIcon;
   keys?: string;
@@ -104,6 +106,7 @@ function actionsFor(board: Board, chosen: Chosen[]): Action[] {
   if (chosen.length > 1 && areas) {
     if (chosen.every((c) => c.owner === first.owner))
       actions.push({
+        isNext: true,
         label: "Join into one",
         icon: SquaresUnite,
         keys: "j",
@@ -122,6 +125,7 @@ function actionsFor(board: Board, chosen: Chosen[]): Action[] {
       .filter(({ owner }) => owner.kinds.includes("polygon") || owner.kinds.includes("mask"));
     if (others.length)
       actions.push({
+        isNext: true,
         label: `Cut ${last.owner.name} out of the ${others.length > 1 ? "others" : "other"}`,
         icon: Scissors,
         keys: "x",
@@ -197,7 +201,7 @@ export const hasLikes = (chosen: readonly Pick<Chosen, "shape" | "owner">[]): bo
   chosen.length > 0 &&
   chosen.every(({ shape, owner }) => isArea(shape.kind) && owner === chosen[0]!.owner);
 
-/** Buttons for the inspector. Their shortcuts work wherever these are shown. */
+/** Buttons for the bar, and the keys of everything that can be done with the selected shapes. */
 export function ShapeActions({ board }: { board: Board }) {
   const chosen = useChosen(board);
   const actions = actionsFor(board, chosen);
@@ -209,28 +213,22 @@ export function ShapeActions({ board }: { board: Board }) {
     ),
     actions.length > 0,
   );
-  if (!actions.length && !hasRest) return null;
   return (
-    <div className="flex flex-wrap gap-1">
+    <>
       {hasRest && (
-        <Tooltip content="Find everything that looks like it" keys="shift+j">
-          <Button size="xs" icon={ScanSearch} onClick={findRest}>
-            Find the rest
-          </Button>
-        </Tooltip>
-      )}
-      {actions.map(({ label, icon, keys, run }) => (
         <IconButton
-          key={label}
-          icon={icon}
-          label={label}
-          keys={keys}
-          size="xs"
-          variant="secondary"
-          onClick={run}
+          icon={ScanSearch}
+          label="Find everything that looks like it"
+          keys="shift+j"
+          onClick={findRest}
         />
-      ))}
-    </div>
+      )}
+      {actions
+        .filter((a) => a.isNext)
+        .map(({ label, icon, keys, run }) => (
+          <IconButton key={label} icon={icon} label={label} keys={keys} onClick={run} />
+        ))}
+    </>
   );
 }
 

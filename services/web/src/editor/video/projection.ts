@@ -2,7 +2,7 @@
 import type { Projection } from "../canvas/board";
 import { isShape } from "../canvas/board";
 import type { ShapeData } from "../canvas/geometry";
-import type { AttributeStore } from "../panels/Inspector";
+import type { AttributeStore } from "../panels/Attributes";
 import { isTrack, type Label, type ObjectClass } from "../types";
 import type { Playback } from "./player";
 import {

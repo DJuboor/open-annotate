@@ -11,9 +11,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { StoreApi } from "zustand";
 import { plural } from "@/lib/format";
 import { IconButton, Spinner, TextButton, toast } from "@/ui";
-import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
+import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
 import { usePicture } from "../canvas/picture";
-import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
+import { PEEK, ThumbBar } from "../canvas/Thumb";
 import { BoxTool } from "../canvas/tools/box";
 import { useClasses, useEditor, useSession, useUnlinked } from "../context";
 import { Divider, EditorFrame, ToolButton, useSmall } from "../Frame";
@@ -24,6 +24,7 @@ import {
   Inspector,
   ItemQuestions,
   LabelList,
+  Models,
   Relations,
   Suggestions,
   useRight,
@@ -231,7 +232,7 @@ export default function DocumentEditor() {
     board?.pickTool(tool === "order" ? "select" : "order");
   };
 
-  const goOn = useRight(
+  const { onRight: goOn } = useRight(
     (label) => viewer?.open(label),
     () => !!board?.takesEnter,
     asRead,
@@ -339,7 +340,7 @@ export default function DocumentEditor() {
         board && (
           <>
             {viewer.pages.count > 1 && <PageField viewer={viewer} />}
-            <BoardBar board={board} />
+            <BoardCorner board={board} />
             <IconButton
               icon={MoveHorizontal}
               label="Fit the width"
@@ -398,7 +399,8 @@ export default function DocumentEditor() {
       panel={
         <>
           {small && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions place={() => ({ page })} finder={reader.finder} />
+          <Suggestions finder={reader.finder} />
+          <Models look="button" place={() => ({ page })} finder={reader.finder} />
           <Compare />
           <ItemQuestions />
           {!small && <Classes />}
@@ -429,7 +431,6 @@ export default function DocumentEditor() {
         {viewer && viewer.pages.count > 1 && !small && !isOut && <PageList viewer={viewer} />}
         <div className="relative min-w-0 flex-1">
           {view}
-          {board && <FloatingBar board={board} onRight={onRight} />}
           {viewer && <Elsewhere viewer={viewer} drawn={drawn} />}
           {viewer && small && viewer.pages.count > 1 && <PageButtonOfPhone viewer={viewer} />}
           {viewer && !checking && !finding && <ScanNotice viewer={viewer} />}

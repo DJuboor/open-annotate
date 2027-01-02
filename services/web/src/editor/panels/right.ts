@@ -8,10 +8,10 @@ const isOpen = (label: Label | undefined): label is Label =>
   !!label && isSuggestion(label) && label.kind !== "answer" && label.kind !== "relation";
 
 /**
- * Goes through suggestions. Returned is what says that the selected ones are right and goes to the
- * next one that is left, with Enter as well: undefined while no suggestion is selected. Deleting a
- * suggestion, however somebody does it, goes to the next one too. With nothing selected, Enter goes
- * to the first one.
+ * Goes through suggestions. onRight says that the selected ones are right and goes to the next one
+ * that is left: undefined while no suggestion is selected. onCheck goes to the first one, and is
+ * undefined when none is left. Enter does both. Deleting a suggestion, however somebody does it,
+ * goes to the next one too.
  */
 export function useRight(
   /** Brings a label into view. */
@@ -20,11 +20,12 @@ export function useRight(
   isDrawing?: () => boolean,
   /** In which order people go through labels. Without it, as they were made. */
   inOrder: (labels: Labels) => Iterable<Label> = (labels) => labels.values(),
-): (() => void) | undefined {
+): { onRight?: () => void; onCheck?: () => void } {
   const session = useSession();
   const isSuggested = useEditor(
     (s) => !s.readOnly && [...s.selected].some((id) => isOpen(s.labels.get(id))),
   );
+  const isLeft = useEditor((s) => !s.readOnly && [...s.labels.values()].some(isOpen));
   /** Goes to the next one behind some labels, as they were in this order. */
   const goOn = (before: Labels, behind: ReadonlySet<string>) => {
     const { labels, hidden } = session.state;
@@ -69,5 +70,8 @@ export function useRight(
       run,
     },
   ]);
-  return isSuggested ? run : undefined;
+  return {
+    onRight: isSuggested ? run : undefined,
+    onCheck: isLeft ? () => goOn(session.state.labels, new Set()) : undefined,
+  };
 }

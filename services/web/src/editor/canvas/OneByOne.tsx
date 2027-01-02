@@ -5,23 +5,25 @@
  * mean classes again as soon as somebody leaves.
  */
 
-import { Check, ChevronLeft, ChevronRight, ListChecks, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListChecks, X } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/cn";
 import { useShortcuts } from "@/lib/shortcuts";
-import { IconButton, Swatch, toast } from "@/ui";
+import { Button, IconButton, Swatch, Tooltip, toast } from "@/ui";
 import { useClasses, useEditor, useNumbers, useSession } from "../context";
-import { ToolButton, useSmall } from "../Frame";
-import { Attributes, fieldOf, hasWords, useAttributeKeys, useChosen } from "../panels/Inspector";
+import { useSmall } from "../Frame";
+import { Attributes, fieldOf, hasWords, useAttributeKeys, useChosen } from "../panels/Attributes";
 import { shownAttributes } from "../required";
 import { isSuggestion } from "../types";
+import { Bar, Right } from "../WorkBar";
 import type { Board, ToolName } from "./board";
 import { toggleCrowd } from "./ShapeActions";
 
+const ROW = 44; // pixels that the bar has below the picture
 const SWIPE = 48; // pixels sideways after which a finger wants the next label
 
 /** The labels there is something to say about, one class after the other. */
-function useOrder(board: Board): string[] {
+function useOrder(board: Board | null): string[] {
   const classes = useClasses();
   const numbers = useNumbers();
   const labels = useEditor((s) => s.labels);
@@ -33,15 +35,18 @@ function useOrder(board: Board): string[] {
       .filter((id) => {
         const label = labels.get(id);
         const owner = classes.get(label?.class_id ?? "");
-        const isSeen = !hidden.has(id) && !hidden.has(owner?.id ?? "") && board.shape(id);
+        const isSeen = !hidden.has(id) && !hidden.has(owner?.id ?? "") && board?.shape(id);
         return !!owner?.attributes?.length && isSeen;
       })
       .sort((a, b) => place(a) - place(b));
   }, [board, classes, numbers, labels, hidden]);
 }
 
-/** Starts it, and the keys for what is selected while nobody goes through the labels. */
-export function OneByOneButton({ board }: { board: Board }) {
+/**
+ * Starts it, and the keys for what is selected while nobody goes through the labels. Returned is
+ * how to begin, or null where nothing is asked about a label.
+ */
+export function useOneByOne(board: Board | null): { some: boolean; toggle: () => void } | null {
   const session = useSession();
   const classes = useClasses();
   const readOnly = useEditor((s) => s.readOnly);
@@ -83,20 +88,23 @@ export function OneByOneButton({ board }: { board: Board }) {
   // it. A finger would bring up a keyboard that covers the picture.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for every label
   useEffect(() => {
-    if (!one || more || !board.isDone(one.id)) return;
+    if (!one || more || !board?.isDone(one.id)) return;
     const needed = shownAttributes(asked, one).find((a) => a.type === "text" && a.required);
     if (needed && !one.attributes[needed.id])
       fieldOf(document, needed.id)?.focus({ preventScroll: true });
   }, [one?.id]);
-  if (!isUseful) return null;
+  return isUseful ? { some, toggle } : null;
+}
+
+/** Starts it, while nothing is selected and something was labeled. */
+export function GoThrough({ steps }: { steps: ReturnType<typeof useOneByOne> }) {
+  if (!steps?.some) return null;
   return (
-    <ToolButton
-      icon={ListChecks}
-      label="Go through the labels one by one"
-      keys="a"
-      active={active}
-      onClick={toggle}
-    />
+    <Tooltip content="One label after the other, to say more about each" keys="a">
+      <Button variant="ghost" size="sm" icon={ListChecks} onClick={steps.toggle}>
+        Go through the labels
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -116,7 +124,9 @@ export function OneByOne({ board }: { board: Board }) {
   const swipe = useRef<number | null>(null);
 
   const leave = () => session.store.setState({ oneByOne: false });
-  const show = (id: string) => board.study(id, small ? 0 : (card.current?.offsetHeight ?? 0) + 12);
+  // The bar grows over the picture by what has no room in the row below it.
+  const show = (id: string) =>
+    board.study(id, small ? 0 : Math.max(0, (card.current?.offsetHeight ?? 0) - ROW));
   const current = [...selected].at(-1);
   const at = current ? order.indexOf(current) : -1;
   const from = Math.max(0, start.current ? order.indexOf(start.current) : 0);
@@ -207,6 +217,57 @@ export function OneByOne({ board }: { board: Board }) {
   const same = chosen.every((l) => l.class_id === first.class_id);
   const name =
     chosen.length > 1 ? `${chosen.length} labels` : `${owner.name} ${numbers.get(first.id) ?? ""}`;
+  const steps = (
+    <>
+      <IconButton
+        icon={X}
+        label="Stop going through the labels"
+        keys="escape"
+        size={small ? "md" : "sm"}
+        onClick={leave}
+      />
+      <IconButton
+        icon={ChevronLeft}
+        label="Previous label"
+        keys="shift+tab"
+        size={small ? "md" : "sm"}
+        disabled={passed === 0}
+        onClick={() => go(-1)}
+      />
+      <IconButton
+        icon={ChevronRight}
+        label="Next label"
+        keys="tab"
+        size={small ? "md" : "sm"}
+        variant={small ? "secondary" : "ghost"}
+        onClick={() => go(1)}
+      />
+      {chosen.some(isSuggestion) && <Right onRight={right} />}
+    </>
+  );
+  const fields =
+    same && owner.attributes?.length ? (
+      <Attributes owner={owner} labels={chosen} keys="digits" />
+    ) : (
+      <p className="text-caption text-ink-3">
+        {same ? `Nothing is asked about ${owner.name}` : "These are of different classes"}
+      </p>
+    );
+  const line = (
+    <>
+      <span className="flex min-w-0 items-center gap-2 font-[560]">
+        <Swatch color={owner.color} className="size-3" />
+        <span className="truncate">{name}</span>
+      </span>
+      {at >= 0 && (
+        <span className="num ml-1 whitespace-nowrap text-caption text-ink-3">
+          {passed + 1} of {count}
+        </span>
+      )}
+      <span className="min-w-6 flex-1" />
+      {steps}
+    </>
+  );
   return (
     <div
       ref={card}
@@ -230,60 +291,18 @@ export function OneByOne({ board }: { board: Board }) {
       }}
       className={cn(
         "touch-pan-y",
-        small
-          ? "max-h-[46dvh] shrink-0 overflow-y-auto px-3 pt-1 pb-3"
-          : "-translate-x-1/2 absolute bottom-3 left-1/2 w-max min-w-88 max-w-[min(94%,44rem)] rounded-lg bg-raised p-2 pl-3.5 shadow-pop",
+        small ? "max-h-[46dvh] shrink-0 overflow-y-auto px-3 pt-1 pb-3" : "flex min-w-0",
       )}
     >
-      <div className="flex items-center gap-2">
-        <Swatch color={owner.color} />
-        <span className="truncate font-[600]">{name}</span>
-        {at >= 0 && (
-          <span className="num whitespace-nowrap text-caption text-ink-3">
-            {passed + 1} of {count}
-          </span>
-        )}
-        <span className="flex-1" />
-        {chosen.some(isSuggestion) && (
-          <IconButton
-            icon={Check}
-            label="This is right"
-            keys="enter"
-            size={small ? "md" : "sm"}
-            variant="secondary"
-            onClick={right}
-          />
-        )}
-        <IconButton
-          icon={ChevronLeft}
-          label="Previous label"
-          keys="shift+tab"
-          size={small ? "md" : "sm"}
-          disabled={passed === 0}
-          onClick={() => go(-1)}
-        />
-        <IconButton
-          icon={ChevronRight}
-          label="Next label"
-          keys="tab"
-          size={small ? "md" : "sm"}
-          variant={small ? "secondary" : "ghost"}
-          onClick={() => go(1)}
-        />
-        <IconButton
-          icon={X}
-          label="Stop going through the labels"
-          keys="escape"
-          size={small ? "md" : "sm"}
-          onClick={leave}
-        />
-      </div>
-      {same && owner.attributes?.length ? (
-        <Attributes owner={owner} labels={chosen} keys="digits" className="pt-2 pr-1.5 pb-1" />
+      {small ? (
+        <>
+          <div className="flex items-center gap-2 pb-2">{line}</div>
+          {fields}
+        </>
       ) : (
-        <p className="pt-1 pb-1.5 text-caption text-ink-3">
-          {same ? `Nothing is asked about ${owner.name}` : "These are of different classes"}
-        </p>
+        <Bar label="What is asked about it" above={fields} className="min-w-96">
+          {line}
+        </Bar>
       )}
     </div>
   );

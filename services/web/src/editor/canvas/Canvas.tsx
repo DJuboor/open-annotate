@@ -1,11 +1,9 @@
-/** The canvas in an editor: its toolbar, its keys, zoom, and what to do next. */
+/** The canvas in an editor: its tools, its keys, zoom, and how labels look. */
 import {
   Brush,
   Contrast,
-  Eraser,
   Hand,
   type LucideIcon,
-  Magnet,
   Maximize,
   Minus,
   MousePointer2,
@@ -21,9 +19,9 @@ import {
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { type Shortcut, useShortcuts } from "@/lib/shortcuts";
-import { Checkbox, ContextMenu, IconButton, Popover, Slider } from "@/ui";
+import { Button, Checkbox, ContextMenu, IconButton, Kbd, Popover, Slider } from "@/ui";
 import { useEditor, useSession } from "../context";
-import { Divider, ToolButton } from "../Frame";
+import { ToolButton, useSmall } from "../Frame";
 import { Hint } from "../Hint";
 import { Board, type BoardOptions, type BoardState, type Projection, type ToolName } from "./board";
 import type { Point } from "./geometry";
@@ -95,15 +93,15 @@ function WithMenu({ board, children }: { board: Board | null; children: ReactEle
   );
 }
 
+/** On a phone, over the picture. Elsewhere the bar below it says what comes next. */
 function BoardHint({ board }: { board: Board }) {
   const text = useBoardState(board, (s) => s.hint);
   const busy = useBoardState(board, (s) => s.busy);
-  const touch = useBoardState(board, (s) => s.touch);
   // Here it names the point that is next, and does not explain how the tool works.
   const isNext = useBoardState(board, (s) => s.tool === "keypoints");
-  // The card has the lower edge then.
-  if (useEditor((s) => s.oneByOne)) return null;
-  return <Hint text={text} busy={busy} touch={touch} once={!isNext} />;
+  const oneByOne = useEditor((s) => s.oneByOne);
+  if (!useSmall() || oneByOne) return null;
+  return <Hint text={text} busy={busy} once={!isNext} />;
 }
 
 const TOOLS: { name: ToolName; icon: LucideIcon; label: string; keys: string }[] = [
@@ -315,8 +313,6 @@ export function BoardTools({
   children?: ReactNode;
 }) {
   const tool = useBoardState(board, (s) => s.tool);
-  const snap = useBoardState(board, (s) => s.snap);
-  const brush = useBoardState(board, (s) => s.brush);
   useBoardState(board, (s) => s.tools); // a new one gets a button
   const pick = (name: ToolName) => {
     board.pickTool(name);
@@ -325,73 +321,61 @@ export function BoardTools({
   if (!board.draws) return null;
   return (
     <>
-      {usableTools(board).map(({ name, icon, label, keys }, i) => (
-        <ToolItem key={name} divided={i === 2}>
-          <ToolButton
-            icon={icon}
-            label={label}
-            keys={keys}
-            active={tool === name}
-            onClick={() => pick(name)}
-          />
-        </ToolItem>
+      {usableTools(board).map(({ name, icon, label, keys }) => (
+        <ToolButton
+          key={name}
+          icon={icon}
+          label={label}
+          keys={keys}
+          active={tool === name}
+          onClick={() => pick(name)}
+        />
       ))}
       {children}
-      <Divider />
-      {tool === "brush" && (
-        <ToolButton
-          icon={Eraser}
-          label="Erase"
-          keys="e"
-          active={brush.erase}
-          onClick={() => board.set({ brush: { ...brush, erase: !brush.erase } })}
-        />
-      )}
-      <ToolButton
-        icon={Magnet}
-        label="Snap to other labels"
-        keys="s"
-        active={snap}
-        onClick={() => board.set({ snap: !snap })}
-      />
     </>
   );
 }
 
-const ToolItem = ({ divided, children }: { divided: boolean; children: ReactNode }) => (
-  <>
-    {divided && <Divider />}
-    {children}
-  </>
-);
-
-/** Zoom, and how labels look. Works also for people who only look. */
-export function BoardBar({ board, children }: { board: Board; children?: ReactNode }) {
+/** At the left end of the row below the work: zoom, and how labels look. Works also read-only. */
+export function BoardCorner({ board, children }: { board: Board; children?: ReactNode }) {
   const scale = useBoardState(board, (s) => s.scale);
   const { stage } = board;
   return (
     <>
-      <IconButton icon={Minus} label="Zoom out" keys="-" onClick={() => stage.zoom(0.8)} />
-      <button
-        type="button"
-        title="Show it at its real size"
-        onClick={() => stage.zoomTo(1 / (window.devicePixelRatio || 1))}
-        className="num h-7 min-w-12 rounded-sm text-caption text-ink-2 hover:bg-hover"
-      >
-        {percentOf(scale * (window.devicePixelRatio || 1))}
-      </button>
-      <IconButton icon={Plus} label="Zoom in" keys="+" onClick={() => stage.zoom(1.25)} />
       <IconButton
         icon={Maximize}
         label="Show the whole picture"
         keys="f"
+        side="top"
         onClick={() => stage.showAll()}
       />
       <Popover
-        align="center"
+        side="top"
         className="w-64 space-y-4"
-        trigger={<IconButton icon={SlidersHorizontal} label="How things look" />}
+        trigger={
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Zoom, and how things look"
+            className="num gap-1.5 px-2 font-normal"
+          >
+            {percentOf(scale * (window.devicePixelRatio || 1))}
+            <SlidersHorizontal aria-hidden className="size-3.5!" />
+          </Button>
+        }
       >
+        <div className="-mx-1.5 -mt-1.5 flex items-center gap-1">
+          <IconButton icon={Minus} label="Zoom out" keys="-" onClick={() => stage.zoom(0.8)} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="num flex-1"
+            onClick={() => stage.zoomTo(1 / (window.devicePixelRatio || 1))}
+          >
+            Real size
+          </Button>
+          <IconButton icon={Plus} label="Zoom in" keys="+" onClick={() => stage.zoom(1.25)} />
+        </div>
         <Looks board={board} />
         {children}
       </Popover>
@@ -421,27 +405,15 @@ export function Looks({ board }: { board: Board }) {
           onChange={(fill) => board.set({ look: { ...look, fill } })}
         />
       </Adjust>
-      {paints && !readOnly && (
-        <Adjust label="Brush" value={`${brush.size}`}>
-          <Slider
-            aria-label="Size of the brush"
-            min={2}
-            max={200}
-            step={1}
-            value={Math.min(brush.size, 200)}
-            onChange={(size) => board.set({ brush: { ...brush, size } })}
-          />
-        </Adjust>
-      )}
       <Checkbox checked={look.names} onChange={(names) => board.set({ look: { ...look, names } })}>
         Show the name of every label
       </Checkbox>
       <Checkbox checked={peeking} onChange={(on) => board.set({ peeking: on })}>
-        Hide all labels
+        Hide all labels <Key keys="o" />
       </Checkbox>
-      {touch && !readOnly && (
+      {!readOnly && (
         <Checkbox checked={snap} onChange={(snap) => board.set({ snap })}>
-          Snap to other labels
+          Snap to other labels <Key keys="s" />
         </Checkbox>
       )}
       {(paints || touch) && !readOnly && board.canUse(board.tools.get("brush")!) && (
@@ -456,9 +428,14 @@ export function Looks({ board }: { board: Board }) {
   );
 }
 
+/** The key that does the same as a setting. */
+export const Key = ({ keys }: { keys: string }) => (
+  <Kbd keys={keys} className="ml-1 pointer-coarse:hidden" />
+);
+
 const percentOf = (share: number) => `${Math.round(share * 100)}%`;
 
-/** A setting with its value, in the popover of BoardBar. */
+/** A setting with its value, in the popover of BoardCorner. */
 export function Adjust({
   label,
   value,

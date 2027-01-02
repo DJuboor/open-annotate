@@ -85,7 +85,7 @@ export default function PointCloudEditor() {
     if (!viewer?.boxOf(label) && frames) player.goto(frames[0]);
     viewer?.goTo(label.id);
   };
-  const onRight = useRight(show);
+  const { onRight } = useRight(show);
   const about = viewer && <About viewer={viewer} small={small} onRight={onRight} />;
 
   return (
@@ -373,7 +373,6 @@ function Notes({
   else if (view === "camera" && viewer.isUnseen) usual = "The camera does not see this box";
   else if (view === "camera" && !isSelected)
     usual = draws ? "Tap an object to fit a box" : "Tap a box to select it";
-  const touch = useStore(viewer.store, (s) => s.touch);
   const following = useStore(viewer.store, (s) => s.following);
   const adding = useStore(viewer.store, (s) => s.adding);
   const whole = useStore(viewer.store, (s) => s.whole);
@@ -406,7 +405,6 @@ function Notes({
                   ? "Loading the next scan"
                   : usual
         }
-        touch={touch}
         busy={lost || following !== null || adding || (late && !whole)}
         once={view === "main" && !refused}
       />

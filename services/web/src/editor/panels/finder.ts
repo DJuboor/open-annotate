@@ -1,14 +1,12 @@
 /**
- * One button that finds everything of the classes of a project: in a picture at once, and in a
+ * Finding everything of the classes of a project at once: in a picture right away, and in a
  * video while people go on. In an ECG it finds the heartbeats. The models for it came with the
  * installation, see finder.py and heart.py.
  */
-import { Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, http, type Schemas } from "@/api/client";
-import { listed, percent, plural } from "@/lib/format";
-import { useShortcuts } from "@/lib/shortcuts";
-import { Button, IconButton, Meter, messageOf, Notice, Tooltip } from "@/ui";
+import { listed, plural } from "@/lib/format";
+import { messageOf } from "@/ui";
 import { useClasses, useEditor, useSession } from "../context";
 import { useEditorActions } from "../Frame";
 import { type Label, newId } from "../types";
@@ -179,98 +177,10 @@ export function useFinder(
 const isOn = (found: Schemas["FinderOut"] | undefined): boolean =>
   found?.state === "waiting" || found?.state === "looking";
 
-/** The button, and while it looks through a video how far it is. */
-export function FindAll({
-  finder,
-  look,
-  isConnected = false,
-}: {
-  finder: Finder;
-  /** Not the built-in one, which has the shortcut and limits of its own. */
-  isConnected?: boolean;
-  /** full says below what it looks for, icon is for next to the suggestions that are left. */
-  look: "full" | "small" | "icon";
-}) {
-  const {
-    name,
-    limits,
-    about,
-    doing,
-    unknown,
-    looks,
-    seconds,
-    progress,
-    isBusy,
-    message,
-    run,
-    stop,
-  } = finder;
-  useShortcuts([{ keys: "shift+g", label: name, group: "Editing", run }], !isConnected);
-  if (progress !== null) {
-    return (
-      <div className="flex min-h-7 flex-1 items-center gap-3">
-        <span role="status" className="min-w-0 flex-1 text-ink-2">
-          {doing ?? (isConnected ? "Looking" : name.replace(/^Find( and follow)?/, "Finding"))}
-        </span>
-        <span className="num text-ink-3">{percent(progress)}</span>
-        <Meter value={progress} />
-        <IconButton icon={X} label="Stop looking" size="xs" onClick={stop} />
-      </div>
-    );
-  }
-  if (look === "icon")
-    return (
-      <IconButton
-        icon={Sparkles}
-        label={name}
-        keys="shift+g"
-        size="xs"
-        disabled={isBusy}
-        onClick={run}
-      />
-    );
-  const often = looks ? ` It looks at ${looks} pictures of every second.` : "";
-  const whole = `${about}${often}${seconds ? ` Takes ${aboutTime(seconds)}, and you can label meanwhile.` : ""}`;
-  const isFull = look === "full";
-  return (
-    <div className="min-w-0 flex-1 space-y-2">
-      <Tooltip
-        content={isConnected ? "You can go on labeling while it looks" : limits}
-        keys={isConnected ? undefined : "shift+g"}
-      >
-        <Button
-          size={isFull ? "md" : "xs"}
-          className={isFull ? "w-full" : undefined}
-          icon={Sparkles}
-          loading={isBusy}
-          onClick={run}
-        >
-          {name}
-        </Button>
-      </Tooltip>
-      {isFull && (
-        <p className="text-pretty text-ink-2 text-small">
-          {whole}
-          {unknown.length > 0 && ` It does not know ${some(unknown)}.`}
-        </p>
-      )}
-      {message?.tone === "bad" ? (
-        <Notice tone="bad">{message.text}</Notice>
-      ) : (
-        message && (
-          <p role="status" className="text-ink-2 text-small">
-            {message.text}
-          </p>
-        )
-      )}
-    </div>
-  );
-}
-
 const some = (names: string[]): string =>
   listed(
     names.length > NAMES + 1 ? [...names.slice(0, NAMES), `${names.length - NAMES} more`] : names,
   );
 const lookedFor = (names: string[]): string => `Looks for ${some(names)}.`;
-const aboutTime = (seconds: number): string =>
+export const aboutTime = (seconds: number): string =>
   seconds < 50 ? "less than a minute" : `about ${plural(Math.round(seconds / 60) || 1, "minute")}`;

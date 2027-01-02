@@ -54,9 +54,7 @@ export class OutlineTool implements Tool {
           ? "Pull from one end to the other, or click points"
           : "Click points or draw freely";
     if (this.points.length < this.least) return "Click the next point";
-    return this.kind === "polygon"
-      ? "Click the first point or press Enter to close. Backspace removes a point"
-      : "Double-click or press Enter to finish. Backspace removes a point";
+    return this.kind === "polygon" ? "Click the first point to close it" : "Double-click to finish";
   }
 
   get buttons(): Buttons {

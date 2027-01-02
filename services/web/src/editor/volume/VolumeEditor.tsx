@@ -8,9 +8,9 @@ import { useStore } from "zustand";
 import { http } from "@/api/client";
 import { messageOf, Spinner, toastError } from "@/ui";
 import { type Board, type BoardOptions, IMAGE } from "../canvas/board";
-import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
+import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
 import { ShapeActions } from "../canvas/ShapeActions";
-import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
+import { PEEK, ThumbBar } from "../canvas/Thumb";
 import { useClasses, useEditor, useSession } from "../context";
 import { EditorFrame, useEditorActions, useSmall } from "../Frame";
 import { useSmartSlice } from "../image/SmartSelect";
@@ -22,6 +22,7 @@ import {
   Inspector,
   ItemQuestions,
   LabelList,
+  Models,
   Relations,
   Suggestions,
   useRight,
@@ -240,7 +241,7 @@ function Editor({ volume }: { volume: Volume }) {
     if (frames) player.goto(kind === "stack" ? middleOf(label, header.slices) : frames[0]);
     else board?.reveal([label.id]);
   };
-  const onRight = useRight(go);
+  const { onRight } = useRight(go);
   const describe = (label: Label) => {
     if (kind === "loop" && player) return whereabouts(label, player);
     return sizeOfLabel(label, header, classes) || slicesText(label, header.slices);
@@ -281,14 +282,19 @@ function Editor({ volume }: { volume: Volume }) {
             ) : (
               <WindowMenu viewer={scan.viewer} board={board} at={at} />
             )}
-            <BoardBar board={board} />
+            <BoardCorner board={board} />
           </>
         )
       }
       panel={
         <>
           {small && about && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions place={player ? () => ({ frame: player.at }) : undefined} />
+          <Suggestions />
+          <Models
+            look="button"
+            finder={null}
+            place={player ? () => ({ frame: player.at }) : undefined}
+          />
           <Compare />
           <ItemQuestions />
           {!small && <Classes />}
@@ -344,9 +350,7 @@ function Editor({ volume }: { volume: Volume }) {
               {player && kind === "stack" && !small && (
                 <Large viewer={scan.viewer} player={player} />
               )}
-              <WithActs parts={kind === "stack" ? parts : null}>
-                {(acts) => <FloatingBar board={board} acts={acts} onRight={onRight} />}
-              </WithActs>
+              <WithActs parts={kind === "stack" ? parts : null}>{() => null}</WithActs>
               {kind === "stack" ? (
                 <WholeSelect board={board} {...scan}>
                   <SmartSlice board={board} scan={scan} beside={beside} id={item.id} />

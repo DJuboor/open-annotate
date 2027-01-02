@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { queries, type Schemas } from "@/api/client";
 import { bringIntoSight } from "@/lib/scroll";
@@ -8,9 +8,10 @@ import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
-import { Classes } from "./Classes";
+import { Marks } from "./Marks";
 
 vi.mock("@/lib/scroll", () => ({ bringIntoSight: vi.fn() }));
+vi.mock("@/lib/media", () => ({ PHONE: "", useMedia: () => false }));
 
 beforeEach(() => {
   const kept = new Map<string, string>();
@@ -46,7 +47,7 @@ function open(id: string, project: string) {
     <QueryClientProvider client={queries}>
       <TooltipProvider>
         <SessionProvider session={session}>
-          <Classes />
+          <Marks describe={(label) => label.attributes.words as string} />
         </SessionProvider>
       </TooltipProvider>
     </QueryClientProvider>,
@@ -64,7 +65,7 @@ it("finds a class by another word for the same thing", async () => {
   const field = screen.getByRole("searchbox");
   for (const _ of ["at first", "and when it is chosen already"]) {
     fireEvent.change(field, { target: { value: "sofa" } });
-    expect(screen.getByRole("list").textContent).toContain("couchAlso called sofa");
+    expect(screen.getByRole("region").textContent).toContain("couchAlso called sofa");
     vi.mocked(bringIntoSight).mockClear();
     fireEvent.keyDown(field, { key: "Enter" });
     expect(session.state.activeClass).toBe("couch");
@@ -86,4 +87,27 @@ it("keeps the digit of a class that was used for the next task", async () => {
   press("1");
   expect(second.session.state.activeClass).toBe("tv");
   await second.leave();
+});
+
+/** Given labels of two classes, each is behind the number of its class, and words are in sight. */
+it("shows the labels of a class behind its number, and words without a click", async () => {
+  // jsdom lays nothing out, and rows are made only where there is room for them.
+  vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+  const { session, leave } = open("1", "rows");
+  const mark = (class_id: string, words?: string) =>
+    act(() => {
+      const id = session.add({ class_id, kind: "bbox", data: { x: 0, y: 0, w: 9, h: 9 } });
+      if (words) session.update(id, { attributes: { words } });
+    });
+  mark("cat");
+  mark("cat");
+  expect(screen.queryByRole("button", { name: "cat 1" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "2 labels of cat" }));
+  fireEvent.click(screen.getByRole("button", { name: "cat 1" }));
+  expect(session.state.selected.size).toBe(1);
+  mark("dog", "Rex");
+  expect(screen.getByRole("button", { name: /^dog/ }).textContent).toContain("Rex");
+  mark("dog", "Bella");
+  expect(screen.getByRole("list", { name: "Labels of dog" }).textContent).toBe("RexBella");
+  await leave();
 });

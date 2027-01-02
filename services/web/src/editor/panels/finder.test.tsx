@@ -7,6 +7,8 @@ import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
+import { useFinder } from "./finder";
+import { Models } from "./Models";
 import { Suggestions } from "./Suggestions";
 
 vi.mock("../Frame", () => ({ useEditorActions: () => ({ permissions: ["task.annotate"] }) }));
@@ -33,6 +35,17 @@ const found = (data: object) => ({
   edited: false,
 });
 
+/** What is left to check, and the button for models. */
+function Panel() {
+  const finder = useFinder();
+  return (
+    <>
+      <Suggestions finder={finder} />
+      <Models look="button" finder={finder} />
+    </>
+  );
+}
+
 /** The panel for a video in which these labels are made already. */
 function open(annotations: object[]) {
   const task = new MemoryServer().add(
@@ -58,7 +71,7 @@ function open(annotations: object[]) {
     <QueryClientProvider client={queries}>
       <TooltipProvider>
         <SessionProvider session={session}>
-          <Suggestions />
+          <Panel />
         </SessionProvider>
       </TooltipProvider>
     </QueryClientProvider>,
@@ -79,13 +92,12 @@ it("looks through a video for everybody, and suggests what nobody has labeled", 
     return answer(pathname.endsWith("/find") ? now : []);
   });
   const { session, page } = open([mine]);
-  const button = await page.findByRole("button", { name: "Find and follow everything" });
+  await page.findByRole("button", { name: "Find and follow everything" });
   act(() => void fireEvent.keyDown(document.body, { key: "G", code: "KeyG", shiftKey: true }));
   expect(await page.findByText("40%")).toBeTruthy();
-  expect(button.isConnected).toBe(false);
   expect(asked).toContain("POST /tasks/t/find");
   now = { ...about, state: "done", progress: 1, annotations: [track(0), track(500)].map(found) };
-  await waitFor(() => expect(page.queryByText("1 suggestion to check")).not.toBeNull(), {
+  await waitFor(() => expect(page.container.textContent).toContain("1 to check"), {
     timeout: 3000,
   });
   const [fresh] = [...session.state.labels.values()].filter((l) => l.source === "model");
@@ -115,6 +127,6 @@ it("lets a connected model look through the whole video, or through one frame", 
   fireEvent.click(await page.findByRole("button", { name: "Ask a model" }));
   expect(await page.findByText(/It looks at 10 pictures of every second/)).toBeTruthy();
   fireEvent.click(page.getByRole("button", { name: "Find and follow everything" }));
-  await waitFor(() => expect(page.queryByText("1 suggestion to check")).not.toBeNull());
+  await waitFor(() => expect(page.container.textContent).toContain("1 to check"));
   await session.close();
 });

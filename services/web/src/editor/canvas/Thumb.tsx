@@ -1,8 +1,7 @@
 /**
- * The canvas for people who work with their fingers. On a phone the classes are a row of chips
- * above the sheet, and below them is one bar that holds what makes sense now: the tools, what can
- * be done with the selected label, or the way on while something is being drawn. On a tablet,
- * where the tools stay at the side, only the last two float over the picture.
+ * The canvas on a phone. The classes are a row of chips above the sheet, and below them is one bar
+ * that holds what makes sense now: the tools, what can be done with the selected label, or the way
+ * on while something is being drawn. On every other screen that is the bar below the work.
  */
 import {
   Brush,
@@ -33,7 +32,7 @@ import {
   Swatch,
 } from "@/ui";
 import { useClasses, useEditor, useNumbers, useSession } from "../context";
-import { Divider, ToolButton, useSmall } from "../Frame";
+import { Divider, ToolButton } from "../Frame";
 import { ClassChips, SEARCH_FROM, useClassOptions } from "../panels/ClassChips";
 import type { Board } from "./board";
 import { Looks, usableTools, useBoardState } from "./Canvas";
@@ -144,19 +143,6 @@ interface ForSelected {
   onRight?: () => void;
 }
 
-/** What makes sense now, over the picture of a screen that is touched but not small. */
-export function FloatingBar({ board, ...rest }: { board: Board } & ForSelected) {
-  const now = useNow(board, rest);
-  const isTouched = useBoardState(board, (s) => s.touch);
-  const small = useSmall();
-  if (!now || !isTouched || small) return null;
-  return (
-    <div className="-translate-x-1/2 absolute bottom-4 left-1/2 flex min-w-80 max-w-[94%] items-center gap-0.5 rounded-lg bg-raised p-1.5 shadow-pop">
-      {now}
-    </div>
-  );
-}
-
 /** The buttons for the moment, or null while the tools are what matters. */
 function useNow(board: Board, rest: ForSelected): ReactNode {
   const busy = useBoardState(board, (s) => s.busy);
@@ -216,7 +202,7 @@ function SelectedShapes({ board, onDetails, acts, onRight }: { board: Board } & 
     if (board.copy()) board.paste();
   };
   return (
-    <Selected
+    <SelectedOnPhone
       onDetails={onDetails}
       onRight={onRight}
       onDuplicate={board.selected.length ? duplicate : undefined}
@@ -225,12 +211,12 @@ function SelectedShapes({ board, onDetails, acts, onRight }: { board: Board } & 
       {findRest && isAlike && (
         <IconButton icon={ScanSearch} label="Find the rest" size="md" onClick={findRest} />
       )}
-    </Selected>
+    </SelectedOnPhone>
   );
 }
 
 /** What can be done with the selected labels. */
-export function Selected({
+export function SelectedOnPhone({
   onDetails,
   onRight,
   onDuplicate,

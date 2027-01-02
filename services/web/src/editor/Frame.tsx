@@ -1,8 +1,9 @@
 /**
- * The frame around every editor. On a wide screen the work is a sheet in the middle, with the tools
- * at its left, the panel at its right, and the bar with saving and finishing above. On a phone the
- * work fills the screen, the tools are a strip below it, and the panel is a sheet that people drag
- * up, with the button that finishes the task at its foot. An editor fills the slots.
+ * The frame around every editor. On a wide screen the work has nearly all of it: the tools stand at
+ * its left, the cards with classes and questions at its right, one line with saving and finishing
+ * above, and below it the bar with what comes next. On a phone the work fills the screen, the tools
+ * are a strip below it, and the cards are a sheet that people drag up, with the button that
+ * finishes the task at its foot. An editor fills the slots.
  */
 import {
   ArrowLeft,
@@ -62,16 +63,18 @@ import { EditorActionsProvider, useEditorActions } from "./actions";
 import { useEditor, useMissing, useOutdated, useSession } from "./context";
 import { whyNoGrid } from "./grid/fit";
 import { forgetDone, JustDone, useDoneHere } from "./JustDone";
-import { About, AboutStrip } from "./panels/About";
+import { AboutStrip } from "./panels/About";
 import { Comments } from "./panels/Comments";
 import { askAboutExample, Example } from "./panels/Example";
 import { History } from "./panels/History";
 import { Instructions, useInstructions } from "./panels/Instructions";
+import { CARD } from "./panels/Section";
 import { hasClass } from "./required";
 import { SendBack } from "./SendBack";
 import { useNewAnswer, useSeen } from "./seenAnswers";
 import type { EditorState, SaveState } from "./session";
 import { nameOfWork, useSpoken } from "./spoken";
+import { Strip } from "./WorkBar";
 
 export { type EditorActions, EditorActionsProvider, useEditorActions } from "./actions";
 
@@ -93,11 +96,15 @@ export interface First {
 }
 
 interface Slots {
-  /** The column of tools at the left. */
+  /** The column at the left: what people draw with, and below that the button for models. */
   tools?: ReactNode;
-  /** The middle of the top bar: zoom, playback speed and the like. */
+  /** The middle of the top bar: what people need all the time while they look, such as a window. */
   bar?: ReactNode;
-  /** Without one the work gets the whole width, and comments still open there. */
+  /** The left end of the row below the work: zoom, and how things look. */
+  corner?: ReactNode;
+  /** The middle of that row: what comes next. See WorkBar.tsx. */
+  next?: ReactNode;
+  /** The cards at the right. Without any the work gets the whole width. */
   panel?: ReactNode;
   /** Below the work: a timeline. A phone has a short one there. */
   bottom?: ReactNode;
@@ -112,7 +119,7 @@ interface Slots {
   children: ReactNode;
 }
 
-export function EditorFrame({ panelWidth = 320, ...slots }: Slots & { panelWidth?: number }) {
+export function EditorFrame({ panelWidth = 272, ...slots }: Slots & { panelWidth?: number }) {
   const session = useSession();
   useSpoken();
   const { trial } = useEditorActions();
@@ -185,12 +192,18 @@ type Aside = "comments" | "history";
 type Frame = Slots & { aside: Aside | null; onAside: (which: Aside) => void };
 
 function Beside({ which, onClose }: { which: Aside; onClose: () => void }) {
-  return which === "comments" ? <Comments onClose={onClose} /> : <History onClose={onClose} />;
+  return (
+    <div className={cn(CARD, "flex-1")}>
+      {which === "comments" ? <Comments onClose={onClose} /> : <History onClose={onClose} />}
+    </div>
+  );
 }
 
 function Wide({
   tools,
   bar,
+  corner,
+  next,
   panel,
   bottom,
   first,
@@ -201,7 +214,6 @@ function Wide({
   onAside,
 }: Frame & { panelWidth: number }) {
   const readOnly = useEditor((s) => s.readOnly);
-  const isRoomy = useMedia("(min-width: 1180px)");
   const isBelow = finishesInPanel && !!panel;
   return (
     <>
@@ -213,27 +225,24 @@ function Wide({
       />
       <Banner aside={aside} />
       <div className="flex min-h-0 flex-1 gap-2.5 px-2.5 pb-2.5">
-        <main className="flex min-w-0 flex-1 gap-2.5">
-          {tools && !readOnly && (
-            <div className="scroll-x -mr-0.5 flex w-11 shrink-0 flex-col items-center gap-1 overflow-y-auto pt-1 empty:hidden">
-              {tools}
+        {tools && !readOnly && (
+          <div className="scroll-x -mr-1 flex w-10 shrink-0 flex-col items-center gap-0.5 overflow-y-auto empty:hidden">
+            {tools}
+          </div>
+        )}
+        <main className="relative flex min-w-0 flex-1 flex-col gap-2">
+          <AboutStrip />
+          <Work className="flex-1 rounded-md shadow-card">{children}</Work>
+          {(corner || next) && <Strip corner={corner}>{next}</Strip>}
+          {bottom && (
+            <div className="flex shrink-0 flex-col overflow-hidden rounded-md bg-surface shadow-card">
+              {bottom}
             </div>
           )}
-          {isRoomy && <Instructions />}
-          <div className="relative flex min-w-0 flex-1 flex-col gap-2.5">
-            {!isRoomy && <Instructions over />}
-            {!panel && <AboutStrip />}
-            <Work className="flex-1 rounded-md shadow-card">{children}</Work>
-            {bottom && (
-              <div className="flex shrink-0 flex-col overflow-hidden rounded-md bg-surface shadow-card">
-                {bottom}
-              </div>
-            )}
-          </div>
+          <Instructions />
         </main>
         {panel && (
           <SidePanel width={panelWidth}>
-            {!aside && <About />}
             {panel}
             {isBelow && (
               // In the same place for every task, however much is asked.
@@ -375,7 +384,7 @@ function Small({ tools, bar, panel, bottom, thumb, peek, first, children, aside,
         <div className={sideways ? "flex min-w-0 flex-1 flex-col" : "contents"}>
           <Work className="min-w-0 flex-1">
             {children}
-            <Instructions over />
+            <Instructions />
           </Work>
           {under}
         </div>
@@ -436,6 +445,8 @@ function Trial({
   layout,
   tools,
   bar,
+  corner,
+  next,
   panel,
   bottom,
   children,
@@ -463,13 +474,15 @@ function Trial({
           <div className="relative min-h-0 flex-1 overflow-hidden rounded-md bg-canvas">
             {children}
           </div>
+          {(corner || next) && <Strip corner={corner}>{next}</Strip>}
           {bottom}
         </div>
       </div>
       {panel && (
         <div
+          data-cards
           className={cn(
-            "flex min-h-0 flex-col overflow-y-auto rounded-md bg-surface",
+            "-m-px flex min-h-0 flex-col gap-2 overflow-y-auto p-px",
             stacked ? "flex-1" : "w-88 shrink-0",
           )}
         >
@@ -482,7 +495,7 @@ function Trial({
 
 const WIDTH = "oa-panel-width";
 
-/** The right panel. Its left edge can be dragged; the width is remembered. */
+/** The cards at the right. Their left edge can be dragged; the width is remembered. */
 function SidePanel({ width: usual, children }: { width: number; children: ReactNode }) {
   const [width, setWidth] = useState(
     () => Number(localStorage.getItem(`${WIDTH}-${usual}`)) || usual,
@@ -492,7 +505,7 @@ function SidePanel({ width: usual, children }: { width: number; children: ReactN
     if (!start.current) return;
     setWidth(
       Math.max(
-        264,
+        232,
         Math.min(window.innerWidth * 0.6, start.current.width + start.current.x - e.clientX),
       ),
     );
@@ -515,8 +528,12 @@ function SidePanel({ width: usual, children }: { width: number; children: ReactN
       >
         <span className="h-10 w-1 rounded-full transition-colors group-hover:bg-ink-4" />
       </div>
-      {/* Its parts scroll by themselves. The whole only does where they do not fit below each other. */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-md bg-surface shadow-card">
+      {/* A card that is too long scrolls by itself. The whole only does where not even that helps.
+          A pixel around it is for the shadows. */}
+      <div
+        data-cards
+        className="-m-px flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden p-px"
+      >
         {children}
       </div>
     </aside>
@@ -563,7 +580,11 @@ function SaveStatus({ className }: { className?: string }) {
       : error?.message;
   if (done && save === "saved") return <JustDone />;
   return (
-    <Tooltip content={more ?? (joined && "What you did in another window is here too")}>
+    <Tooltip
+      content={
+        more ?? (save === "saved" && joined ? "Saved, with what you did in another window" : text)
+      }
+    >
       <button
         type="button"
         onClick={() => void session.flush()}
@@ -576,9 +597,8 @@ function SaveStatus({ className }: { className?: string }) {
         )}
       >
         <Icon className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">
-          {save === "saved" && joined ? "Saved, with your other window" : text}
-        </span>
+        {/* A sign is enough while all is well. */}
+        <span className={cn("truncate", !look?.includes("bg-") && "sr-only")}>{text}</span>
       </button>
     </Tooltip>
   );
@@ -624,10 +644,16 @@ function TopBar({
   // This task may be finished there, and nobody wants to go back to it then.
   const openGrid = () => go(`/projects/${project.id}/grid`, { replace: true });
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 px-2.5 max-md:gap-1 max-md:px-1.5">
+    <header className="flex h-13 shrink-0 items-center gap-2 px-2.5 max-md:h-14 max-md:gap-1 max-md:px-1.5">
       {actions.leave && <IconButton icon={ArrowLeft} label="Leave" onClick={actions.leave} />}
-      <div className={cn("min-w-0 flex-1", !actions.leave && "pl-2.5")}>
-        <h1 className="font-[600] text-body leading-5">
+      <div
+        className={cn(
+          // On a phone, words that do not fit beside the name go below it.
+          "flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 md:flex-nowrap",
+          !actions.leave && "pl-2.5",
+        )}
+      >
+        <h1 className="min-w-0 max-w-[calc(100%-1.5rem)] font-[600] text-body leading-5 md:max-w-[60%] md:shrink-0">
           <ItemName name={item.key} />
         </h1>
         <div className="flex min-w-0 items-center gap-2 text-caption text-ink-3 leading-4">
@@ -660,6 +686,8 @@ function TopBar({
               icon={Undo2}
               label="Undo"
               keys="mod+z"
+              // Its place stays free, so that nothing moves with the first label.
+              className={cn(!canUndo && !canRedo && "invisible")}
               disabled={!canUndo}
               onClick={() => session.undo()}
             />
@@ -667,6 +695,7 @@ function TopBar({
               icon={Redo2}
               label="Redo"
               keys="shift+mod+z"
+              className={cn(!canRedo && "invisible")}
               disabled={!canRedo}
               onClick={() => session.redo()}
             />
@@ -841,6 +870,7 @@ function Finish({ wide, first }: { wide?: boolean; first?: First }) {
       keys={BEFORE}
       size={look.size}
       variant={wide ? "secondary" : "ghost"}
+      className={cn(!before.exists && "hidden")}
       disabled={busy || !before.exists}
       onClick={() => run(before.open)}
     />

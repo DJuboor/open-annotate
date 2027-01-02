@@ -134,12 +134,8 @@ export class BrushTool implements Tool {
     if (!this.paintable()) return "Zoom in to paint. So much of this picture is too large for it";
     const more = this.board.goingOn("mask");
     const name = more && this.board.session.nameOf(more.class_id);
-    if (this.board.state.touch)
-      return name ? `Paint ${name} here too` : this.target() ? "" : "Paint over one thing";
-    if (name) return `Paint ${name} on this slice too. Enter starts another one`;
-    return this.target()
-      ? "Paint to add, hold Alt to erase. Enter starts the next one. [ and ] change the size"
-      : "Paint over one thing. Hold Alt to erase. [ and ] change the size";
+    if (name) return `Paint ${name} here too`;
+    return this.target() ? "" : "Paint over one thing";
   }
 
   /** The selected mask, or null for a new one. */

@@ -81,7 +81,7 @@ function Labels({ plot, small }: { plot: Plot; small: boolean }) {
     plot.session.select([label.id]);
     plot.showSelection();
   };
-  const onRight = useRight(show);
+  const { onRight } = useRight(show);
   return (
     <>
       <LabelList

@@ -5,13 +5,13 @@ import type { Schemas } from "@/api/client";
 import { TooltipProvider } from "@/ui";
 import { SessionProvider } from "../context";
 import { MemoryServer } from "../memory";
-import { Inspector } from "../panels/Inspector";
+import { Selected } from "../panels/Selected";
 import { EditorSession } from "../session";
 import type { Workspace } from "../types";
 import type { Board } from "./board";
-import { OneByOne, OneByOneButton } from "./OneByOne";
+import { OneByOne, useOneByOne } from "./OneByOne";
 
-vi.mock("../Frame", () => ({ useSmall: () => false, ToolButton: () => null }));
+vi.mock("../Frame", () => ({ useSmall: () => false }));
 vi.hoisted(() => vi.stubGlobal("CSS", { escape: (text: string) => text })); // jsdom has none
 
 const line = (id: string) => ({
@@ -62,14 +62,15 @@ function open(annotations: object[], shown: (board: Board) => ReactNode) {
   return { session, page };
 }
 
+/** What an editor shows about the selected label while nobody goes through them. */
+function Drawn({ board }: { board: Board }) {
+  useOneByOne(board);
+  return <Selected keys="alt" />;
+}
+
 /** Given a line that somebody has just drawn, its text is typed without a click. */
 it("writes what a label needs right after it was drawn, and not when it was clicked", async () => {
-  const { session, page } = open([line("one")], (board) => (
-    <>
-      <OneByOneButton board={board} />
-      <Inspector keys="alt" belowList />
-    </>
-  ));
+  const { session, page } = open([line("one")], (board) => <Drawn board={board} />);
   act(() => session.select(["one"]));
   expect(document.activeElement).toBe(document.body);
   act(() => {

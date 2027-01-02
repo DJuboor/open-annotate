@@ -1,7 +1,7 @@
 /**
- * Links between labels, such as "wheel is part of car", and labels that are the same thing. Shown
- * when the label schema has any. What is linked is chosen in the work; this is the list of it, and
- * the question which relation it is.
+ * Links between labels, such as "wheel is part of car", and labels that are the same thing. What is
+ * linked is chosen in the work. This is the list of it, below the classes, and the question which
+ * relation it is.
  */
 import { ArrowLeftRight, ArrowRight, Equal, Link2, Sparkles, X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -10,10 +10,8 @@ import { useMedia } from "@/lib/media";
 import { useShortcuts } from "@/lib/shortcuts";
 import { IconButton, Kbd, type Option, OptionList, Popover, Swatch, TextButton, toast } from "@/ui";
 import { useClasses, useEditor, useMissing, useNumbers, useSession, useWritten } from "../context";
-import { linkHint } from "../Hint";
 import { type Link, sameLinks, thingsIn } from "../same";
 import { isSuggestion, type Label } from "../types";
-import { PanelSection } from "./Section";
 
 type Describe = ((label: Label) => ReactNode) | undefined;
 /** Selects what relations join, by a click on the row of these relations. */
@@ -44,10 +42,8 @@ export function Relations({
   const labels = useEditor((s) => s.labels);
   const selected = useEditor((s) => s.selected);
   const linkMode = useEditor((s) => s.linkMode);
-  const linking = useEditor((s) => s.linking);
   const readOnly = useEditor((s) => s.readOnly);
   const has = useLinking();
-  const touch = useMedia("(pointer: coarse)");
   const [all, setAll] = useState(false);
   const [changing, setChanging] = useState<Link | null>(null);
   const [picked, setPicked] = useState({ selected: null as unknown, links: [] as string[] });
@@ -114,64 +110,23 @@ export function Relations({
   if (!has.links && !has.same) return null;
   return (
     <>
-      <PanelSection
-        title="Relations"
-        count={links.length + things.length}
-        actions={
-          !readOnly && (
-            <>
-              <SameButton size="xs" />
-              <LinkButton size="xs" />
-            </>
-          )
-        }
-      >
-        {linkMode && (
-          <p className="flex items-center gap-2 px-4 pb-2 text-caption text-ink-2">
-            <span className="flex-1">
-              {linkHint(linkMode, !!linking, touch ? "Tap" : "Click")}.
-            </span>
-            <TextButton onClick={() => session.stopLink()}>Stop</TextButton>
-          </p>
-        )}
-        {!readOnly && <Lacking />}
-        {!links.length && !things.length && !linkMode && (
-          <p className="px-4 pb-3 text-caption text-ink-3">
-            {readOnly ? (
-              "None."
-            ) : (
-              <>
-                {has.links && (
-                  <>
-                    <Kbd keys="r" /> links two labels.{" "}
-                  </>
-                )}
-                {has.same && (
-                  <>
-                    <Kbd keys="shift+r" /> joins labels that are the same thing.
-                  </>
-                )}
-              </>
-            )}
-          </p>
-        )}
-        <div className="max-h-[min(18rem,32vh)] overflow-y-auto px-2 pb-2 max-md:max-h-none">
-          {things.length > 0 && (
-            <ul>
-              {things
-                .filter((t) => !some || t.ids.some((id) => chosen.has(id)))
-                .map((thing) => (
-                  <ThingRow
-                    key={thing.ids[0]}
-                    ids={thing.ids}
-                    n={thing.number}
-                    describe={describe}
-                    onPick={pick}
-                  />
-                ))}
-            </ul>
-          )}
-          <ul className={cn(things.length > 0 && links.length > 0 && "mt-1.5 border-t pt-1.5")}>
+      {!readOnly && <Lacking />}
+      {things.length + links.length > 0 && (
+        <div className="mt-1.5 border-t pt-1.5">
+          <ul aria-label="The same thing">
+            {things
+              .filter((t) => !some || t.ids.some((id) => chosen.has(id)))
+              .map((thing) => (
+                <ThingRow
+                  key={thing.ids[0]}
+                  ids={thing.ids}
+                  n={thing.number}
+                  describe={describe}
+                  onPick={pick}
+                />
+              ))}
+          </ul>
+          <ul aria-label="Relations">
             {(some ? theirs : links).map((link) => (
               <LinkRow
                 key={link.id}
@@ -183,14 +138,14 @@ export function Relations({
             ))}
           </ul>
           {(some || (all && links.length > MANY)) && (
-            <div className="px-2 py-1.5">
+            <p className="px-2 py-1">
               <TextButton onClick={() => setAll(!all)}>
-                {some ? `Show all ${links.length}` : "Only those of the selected label"}
+                {some ? `Show all ${links.length} relations` : "Only those of the selected label"}
               </TextButton>
-            </div>
+            </p>
           )}
         </div>
-      </PanelSection>
+      )}
       <Choice describe={describe} changing={changing} onChanged={() => setChanging(null)} />
     </>
   );
@@ -245,7 +200,7 @@ function Lacking() {
     return (
       <p
         key={relation.id}
-        className="mx-2 mb-2 rounded-sm bg-need-soft px-2.5 py-2 text-caption text-need-ink"
+        className="mt-1.5 rounded-sm bg-need-soft px-2.5 py-2 text-caption text-need-ink"
       >
         {without.length === 1 ? "This needs" : "These need"} “{relation.name}”:{" "}
         {without.slice(0, MANY).map(({ annotation_id: id }, i) => (

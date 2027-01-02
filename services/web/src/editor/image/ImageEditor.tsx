@@ -3,31 +3,31 @@ import { useEffect, useMemo } from "react";
 import { plural } from "@/lib/format";
 import { Spinner } from "@/ui";
 import { IMAGE } from "../canvas/board";
-import { BoardBar, BoardTools, useBoard } from "../canvas/Canvas";
+import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
 import { formOf } from "../canvas/draw";
 import type { Shape } from "../canvas/geometry";
 import { Light } from "../canvas/Light";
-import { OneByOne, OneByOneButton } from "../canvas/OneByOne";
+import { BoardNext } from "../canvas/Next";
+import { GoThrough, OneByOne, useOneByOne } from "../canvas/OneByOne";
 import { usePicture } from "../canvas/picture";
-import { ShapeActions } from "../canvas/ShapeActions";
-import { FloatingBar, PEEK, ThumbBar } from "../canvas/Thumb";
+import { PEEK, ThumbBar } from "../canvas/Thumb";
 import { partOf } from "../canvas/tools/smart/segmenter";
 import { useEditor, useSession, useWritten } from "../context";
-import { EditorFrame, useSmall } from "../Frame";
+import { Divider, EditorFrame, useSmall } from "../Frame";
 import { NotLoaded } from "../NotLoaded";
 import {
-  Classes,
   Compare,
-  Inspector,
   ItemQuestions,
-  LabelList,
-  Relations,
+  Marks,
+  Models,
   Suggestions,
+  useChosen,
+  useFinder,
   useRight,
 } from "../panels";
 import { TableDock, useTable } from "../table/TableDock";
 import type { Label, Payloads } from "../types";
-import { RestButton, RestCard, useFindRest, useIsFinding } from "./FindRest";
+import { RestCard, useFindRest, useIsFinding, useRestHelp } from "./FindRest";
 import { GapsLeft, GapsSwitch } from "./GapsSwitch";
 import { subjectIn, useLevels } from "./large";
 import { Overview } from "./Overview";
@@ -78,18 +78,21 @@ export default function ImageEditor() {
 
   const written = useWritten();
   const reveal = (label: Label) => board?.reveal([label.id]);
-  const onRight = useRight(reveal, () => !!board?.takesEnter);
+  const { onRight, onCheck } = useRight(reveal, () => !!board?.takesEnter);
   const isPhone = useSmall();
   const { cells, label: table } = useTable(board);
   const oneByOne = useEditor((s) => s.oneByOne);
-  const about = !oneByOne && (
-    <Inspector
-      keys="alt"
-      onRight={onRight}
-      belowList={!isPhone}
-      details={(label) => <Size label={label} ruler={ruler} />}
-      actions={board && <ShapeActions board={board} />}
-    />
+  const steps = useOneByOne(board);
+  const [one, more] = useChosen();
+  const isOne = one && !more;
+  const part = seen && (() => partOf(seen()));
+  const finder = useFinder(part);
+  const models = <Models finder={finder} helps={[useRestHelp(rest)]} part={part} />;
+  const looks = board && (
+    <>
+      <GapsSwitch board={board} />
+      <Light stage={board.stage} />
+    </>
   );
 
   return (
@@ -106,15 +109,9 @@ export default function ImageEditor() {
                   board={board}
                   onRight={onRight}
                   onDetails={() => session.store.setState({ oneByOne: true })}
-                  look={
-                    <>
-                      <GapsSwitch board={board} />
-                      <Light stage={board.stage} />
-                    </>
-                  }
+                  look={looks}
                 >
-                  <RestButton tool={rest} />
-                  <OneByOneButton board={board} />
+                  {models}
                 </ThumbBar>
               )
           : undefined
@@ -123,20 +120,37 @@ export default function ImageEditor() {
       tools={
         board &&
         canDraw && (
-          <BoardTools board={board}>
-            <RestButton tool={rest} />
-            <OneByOneButton board={board} />
-          </BoardTools>
+          <>
+            {board.draws && (
+              <>
+                <BoardTools board={board} />
+                <Divider />
+              </>
+            )}
+            {models}
+          </>
         )
       }
-      bar={
+      corner={board && canDraw && <BoardCorner board={board}>{looks}</BoardCorner>}
+      next={
         board &&
-        canDraw && (
-          <BoardBar board={board}>
-            <GapsSwitch board={board} />
-            <Light stage={board.stage} />
-          </BoardBar>
-        )
+        canDraw &&
+        (oneByOne ? (
+          <OneByOne board={board} />
+        ) : rest && isFinding ? (
+          <RestCard board={board} tool={rest} />
+        ) : (
+          <BoardNext
+            board={board}
+            finder={finder}
+            onRight={onRight}
+            onCheck={onCheck}
+            keys="alt"
+            note={isOne && realSize(one, ruler)}
+            more={isOne ? [{ heading: placeOf(one) }] : []}
+            otherwise={<GoThrough steps={steps} />}
+          />
+        ))
       }
       bottom={
         board &&
@@ -146,28 +160,20 @@ export default function ImageEditor() {
       }
       panel={
         <>
-          {isPhone && about && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions part={seen && (() => partOf(seen()))} />
+          {isPhone && <Suggestions finder={finder} onCheck={onCheck} />}
           <Compare />
-          <ItemQuestions />
-          {!isPhone && <Classes digits={!oneByOne} />}
-          <Relations />
-          <LabelList
-            describe={(label) => written(label) || sizeOf(label, ruler)}
+          <Marks
+            digits={!oneByOne}
+            describe={(label) => written(label)}
+            note={ruler ? (label) => sizeOf(label, ruler) : undefined}
             onPick={(label) => board?.show(label.id)}
             onOpen={reveal}
-            empty="Nothing is labeled yet. Choose a class, then draw on the picture."
           />
-          {isPhone ? <Classes /> : about}
+          <ItemQuestions />
         </>
       }
     >
       <div className={canDraw ? "contents" : "hidden"}>{view}</div>
-      {board && canDraw && !oneByOne && !isFinding && (
-        <FloatingBar board={board} onRight={onRight} />
-      )}
-      {board && canDraw && oneByOne && !isPhone && <OneByOne board={board} />}
-      {board && rest && isFinding && !isPhone && <RestCard board={board} tool={rest} />}
       {board && canDraw && (
         <div className="absolute top-3 right-3 flex flex-col items-end gap-2 max-md:top-auto max-md:bottom-3 max-md:flex-col-reverse">
           {levels && <Overview board={board} levels={levels} />}
@@ -201,24 +207,19 @@ export function sizeOf(label: Label, ruler?: Ruler | null): string {
   return `${Math.round(x1 - x0)} × ${Math.round(y1 - y0)}`;
 }
 
-function Size({ label, ruler }: { label: Label; ruler: Ruler | null }) {
+/** How large the thing itself is, where the picture says how large a pixel is. */
+function realSize(label: Label, ruler: Ruler | null): string | undefined {
   const data = IMAGE.read(label);
-  if (!data) return null;
+  if (!data || !ruler || label.kind === "keypoints" || label.kind === "mask") return;
   const shape = { kind: label.kind, data } as Shape;
-  const { x0, y0, x1, y1 } = formOf(shape).bounds;
-  const area = ruler?.area(shape);
-  return (
-    <>
-      {ruler && label.kind !== "keypoints" && (
-        <p className="num text-small text-ink-2">
-          {ruler.size(shape)}
-          {area && <>, {area}</>}
-        </p>
-      )}
-      <p className="num text-caption text-ink-3">
-        {(x1 > x0 || y1 > y0) && `${Math.round(x1 - x0)} × ${Math.round(y1 - y0)} px `}
-        at {Math.round(x0)}, {Math.round(y0)}
-      </p>
-    </>
-  );
+  return [ruler.size(shape), ruler.area(shape)].filter(Boolean).join(", ");
+}
+
+/** How large it is in the picture, and where. */
+function placeOf(label: Label): string {
+  const data = IMAGE.read(label);
+  if (!data) return "";
+  const { x0, y0, x1, y1 } = formOf({ kind: label.kind, data } as Shape).bounds;
+  const size = x1 > x0 || y1 > y0 ? `${Math.round(x1 - x0)} × ${Math.round(y1 - y0)} px ` : "";
+  return `${size}at ${Math.round(x0)}, ${Math.round(y0)}`;
 }

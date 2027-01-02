@@ -2,7 +2,7 @@
  * Questions and their answers, made for the keyboard: one question is active, digits choose an
  * option (for ratings the step itself), and answering moves on to the next open question.
  */
-import { Check, CircleCheck, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, Sparkles, TriangleAlert } from "lucide-react";
 import { type ReactNode, use, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/format";
@@ -16,11 +16,14 @@ import { useEditor, useOutdated, useProblems, useSession, useUndecided } from ".
 import { answerIn, answersIn, goneOptions, isAsked, isSuggested, stillAsked } from "../required";
 import { contentOf } from "../turns";
 import type { Labels, Question } from "../types";
+import { ToCheck } from "../WorkBar";
 import { valueOfKey } from "./answerKeys";
 import { FEW } from "./attributeKeys";
 import { isScale, toggled, ValueField, Words } from "./fields";
 import { useInstructions } from "./Instructions";
 import { useLikely } from "./likely";
+import { Card } from "./Section";
+import { useToCheck } from "./toCheck";
 import { mostSaid, type Votes, votesOn } from "./votes";
 
 /** A question about one part of the item, or about all of it. */
@@ -272,7 +275,7 @@ export function Questions({
     for (const { of, value } of most) session.answer(of.question.id, value, of.target);
   };
 
-  // Alone, a question needs no mark that says where the keys go or whether it is answered.
+  // Alone, a question needs no mark that says where the keys go.
   const isOnly = shown.length === 1;
   const open = shown.findIndex((a) => answerIn(answers, a.question.id, a.target) === undefined);
   const answered = shown.filter((a) => answerIn(answers, a.question.id, a.target)).length;
@@ -374,7 +377,7 @@ export function Questions({
   );
 
   return (
-    <div ref={list} className={cn("space-y-1", className)}>
+    <div ref={list} className={cn("space-y-0.5", className)}>
       {votes.size > 0 && (!readOnly || undecided) && (
         <div className="flex min-h-9 items-center gap-2 px-3 text-ink-2">
           <span className="num flex-1">
@@ -400,7 +403,7 @@ export function Questions({
         </div>
       )}
       {shown.length > LONG && (
-        <p className="-mx-1.5 -top-2 sticky z-10 flex min-h-10 items-center gap-3 bg-surface px-4.5 text-ink-2 max-md:top-0 max-md:bg-raised">
+        <p className="-mx-1.5 -top-1.5 sticky z-10 flex min-h-10 items-center gap-3 bg-surface px-4 text-ink-2 max-md:top-0 max-md:bg-raised">
           <Meter value={answered / shown.length} />
           <span className="num flex-1">
             {answered} of {shown.length}
@@ -420,7 +423,6 @@ export function Questions({
         const answer = isOpen ? undefined : answerIn(answers, question.id, target);
         const isActive = enabled && !readOnly && i === at;
         const suggested = isSuggested(answer, labels);
-        const isAnswered = !!answer && !goneOptions(question, answer.value).length;
         const wrong = problems.some((p) => p.field === key);
         const heading = question.group && question.group !== shown[i - 1]?.question.group;
         const change = (value: unknown) => set(a, value);
@@ -446,15 +448,15 @@ export function Questions({
                 onLed?.();
               }}
               className={cn(
-                "rounded-sm px-3 transition-colors",
-                scale ? "py-1" : "py-2.5",
+                "rounded-sm px-2.5 transition-colors",
+                scale ? "py-1" : "py-2",
                 isActive && !isOnly && "bg-hover",
                 wrong && "bg-bad-soft",
               )}
             >
               <legend className={cn("float-left", scale ? "w-2/5 py-1 pr-3" : "mb-1.5 w-full")}>
                 <span className="flex items-start gap-2">
-                  <span className="min-w-0 flex-1 text-pretty font-[600] leading-snug">
+                  <span className="min-w-0 flex-1 text-pretty font-[580] leading-snug">
                     {question.title}
                     {question.required && <span className="font-normal text-ink-3"> *</span>}
                     {question.explain && !answer && (
@@ -466,20 +468,7 @@ export function Questions({
                       {weightText(question.weight)}
                     </span>
                   )}
-                  {suggested ? (
-                    <Suggested asked={a} />
-                  ) : (
-                    // Its place is there from the start, so that no title breaks into two lines.
-                    !isOnly && (
-                      <CircleCheck
-                        className={cn(
-                          "mx-0.5 mt-0.5 size-3.5 shrink-0 text-ink-3",
-                          !isAnswered && "invisible",
-                        )}
-                        aria-label={isAnswered ? "Answered" : undefined}
-                      />
-                    )
-                  )}
+                  {suggested && <Suggested asked={a} />}
                 </span>
                 {question.help && (
                   <span className="mt-0.5 block text-caption text-ink-3">{question.help}</span>
@@ -585,19 +574,23 @@ export function ItemQuestions() {
     window.addEventListener("pointerdown", leave);
     return () => window.removeEventListener("pointerdown", leave);
   }, [answering, session]);
+  const toCheck = useToCheck();
   if (!asked.length) return null;
   return (
-    <div
-      ref={box}
-      className={cn(
-        "overflow-y-auto px-1.5 py-2 max-md:max-h-none max-md:shrink-0 max-md:overflow-visible",
-        // Beside classes it leaves them room; alone it is what the panel is for.
-        !schema.classes?.length
-          ? "min-h-0"
-          : cn("shrink-0 border-b", schema.classes.length > 4 ? "max-h-[50vh]" : "max-h-[64vh]"),
-      )}
+    <Card
+      label="Questions"
+      // Beside classes it leaves them room. Alone it is what the right side is for.
+      className={cn(hasClasses && "shrink-0 md:max-h-[62%]")}
     >
-      <Questions asked={asked} enabled={focused} onLed={() => hasClasses && setAnswering(true)} />
-    </div>
+      <div ref={box} className="min-h-0 overflow-y-auto p-1.5 max-md:overflow-visible">
+        <Questions asked={asked} enabled={focused} onLed={() => hasClasses && setAnswering(true)} />
+      </div>
+      {/* What is marked in the work is checked there, in the bar below it. */}
+      {toCheck.count > 1 && !toCheck.hasPlaces && (
+        <footer className="flex h-10 shrink-0 items-center border-t pr-1.5 pl-4 max-md:hidden">
+          <ToCheck {...toCheck} size="xs" />
+        </footer>
+      )}
+    </Card>
   );
 }

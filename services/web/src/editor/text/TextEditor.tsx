@@ -96,7 +96,6 @@ export default function TextEditor() {
           <Hint
             text={`${linkHint(linkMode, begun, "Click")}. ${linkMode === "same" && begun ? "Shift+R begins another, " : ""}Escape ends`}
             busy
-            touch
           />
         )}
         {!text && <p className="pt-24 text-center text-ink-3">This text is empty.</p>}

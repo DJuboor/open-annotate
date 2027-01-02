@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TooltipProvider } from "@/ui";
 import { SessionProvider } from "../context";
@@ -8,16 +8,9 @@ import { EditorSession } from "../session";
 import type { Workspace } from "../types";
 import { Suggestions } from "./Suggestions";
 
-vi.mock("../Frame", () => ({ useEditorActions: () => ({ permissions: [] }) }));
-vi.mock("@/shell/project", () => ({ useProjectQuery: () => ({}) }));
-vi.mock("@/api/client", async (real) => ({
-  ...(await real<object>()),
-  api: { useQuery: () => ({}) },
-}));
-
 it.each([
-  ["annotate", "2 suggestions to check"],
-  ["review", "1 suggestion to check"],
+  ["annotate", "2 to check"],
+  ["review", "1 to check"],
 ])(
   "counts what is suggested, in a review no answers, and takes or removes all: %s",
   async (stage, line) => {
@@ -52,7 +45,7 @@ it.each([
         </SessionProvider>
       </TooltipProvider>,
     );
-    expect(page.queryByText(line)).not.toBeNull();
+    expect(page.container.textContent).toContain(line);
     const open = () => [...session.state.labels.values()].filter((l) => !l.edited).length;
     fireEvent.keyDown(document.body, { key: "Enter", code: "Enter", shiftKey: true });
     expect([session.state.labels.size, open()]).toEqual([2, stage === "review" ? 1 : 0]);

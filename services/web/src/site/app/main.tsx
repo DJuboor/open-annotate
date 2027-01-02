@@ -3,6 +3,7 @@
  * record-demo.mjs recorded, so it costs nothing and nobody can break it for others.
  */
 import { createHashRouter, type RouteObject } from "react-router";
+import { openInstructionsOnlyOnDemand } from "@/editor/panels/Instructions";
 import { routes } from "@/router";
 import { start } from "@/start";
 import { toast } from "@/ui";
@@ -64,5 +65,6 @@ const withToTry = (all: RouteObject[]): RouteObject[] =>
     };
     return { path: "/", lazy };
   });
+openInstructionsOnlyOnDemand();
 // Addresses after a # work on every host, as there is only one page.
 start(createHashRouter(withToTry(routes)));

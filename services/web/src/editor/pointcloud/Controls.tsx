@@ -23,7 +23,7 @@ import { useStore } from "zustand";
 import { useShortcuts } from "@/lib/shortcuts";
 import { Checkbox, IconButton, type MenuEntry, Popover, Segmented, Slider, TextButton } from "@/ui";
 import { Adjust } from "../canvas/Canvas";
-import { Selected } from "../canvas/Thumb";
+import { SelectedOnPhone } from "../canvas/Thumb";
 import { useEditor, useSession } from "../context";
 import { Divider, ToolButton } from "../Frame";
 import { ClassChips } from "../panels/ClassChips";
@@ -319,7 +319,7 @@ export function ScanBar({
       <ClassChips />
       <div className="flex h-13 items-center gap-0.5 px-2 [&>*]:shrink-0">
         {some && !readOnly ? (
-          <Selected
+          <SelectedOnPhone
             onDetails={onDetails}
             onRight={onRight}
             more={[
@@ -366,7 +366,7 @@ export function ScanBar({
                 onClick={() => void viewer.followOn()}
               />
             )}
-          </Selected>
+          </SelectedOnPhone>
         ) : (
           <>
             {!readOnly && (

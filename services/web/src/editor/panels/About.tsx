@@ -4,7 +4,6 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { markable } from "@/lib/labels";
 import { useEditor } from "../context";
-import { PanelSection } from "./Section";
 
 /** The chosen fields this item has, in the order they were chosen. */
 export function useAbout(): { name: string; text: string }[] {
@@ -49,17 +48,7 @@ function Fields({ className }: { className?: string }) {
   );
 }
 
-/** At the top of the panel. */
-export function About() {
-  if (!useAbout().length) return null;
-  return (
-    <PanelSection title="About it">
-      <Fields className="max-h-64 overflow-y-auto px-4 pb-3.5" />
-    </PanelSection>
-  );
-}
-
-/** Above the work, where no panel is in sight: a few lines, and everything after a tap. */
+/** Above the work: a few lines, and everything after a click. */
 export function AboutStrip() {
   const [open, setOpen] = useState(false);
   const [first, ...more] = useAbout();
@@ -67,12 +56,15 @@ export function AboutStrip() {
   const isRead = useEditor((s) => !markable(s.workspace.label_schema).length);
   if (!first) return null;
   return (
-    <section aria-label="About it" className="shrink-0 border-b bg-surface">
+    <section
+      aria-label="About it"
+      className="shrink-0 border-b bg-surface md:rounded-md md:border-b-0 md:shadow-card"
+    >
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-start gap-2 px-4 py-2.5 text-left"
+        className="flex w-full items-start gap-2 px-4 py-2.5 text-left text-body md:py-2"
       >
         {open ? (
           <Fields className="max-h-[40dvh] min-w-0 flex-1 overflow-y-auto" />

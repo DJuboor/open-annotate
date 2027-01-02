@@ -56,6 +56,12 @@ export function Swatch({ color, className }: { color: string; className?: string
   );
 }
 
+/** Black or white, whichever is easier to read on a color. */
+export function inkOn(color: string): string {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => Number.parseInt(color.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 150 ? "#10181d" : "#fff";
+}
+
 export function ClassName({ name, color }: { name: string; color?: string | null }) {
   return (
     <span className="inline-flex min-w-0 max-w-full items-center gap-2">
