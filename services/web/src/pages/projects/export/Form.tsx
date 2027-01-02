@@ -94,7 +94,8 @@ export function Formats({
       </div>
       {ranked.empty.length > 0 && (
         <p className="pt-3 text-ink-3 text-small">
-          Not for these labels: {ranked.empty.map((f) => f.name).join(", ")}
+          {plural(ranked.empty.length, "format does", "formats do")} not fit these labels{" "}
+          <Info>{ranked.empty.map((f) => f.name).join(", ")}</Info>
         </p>
       )}
     </fieldset>

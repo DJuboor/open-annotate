@@ -19,7 +19,7 @@ test("somebody sees what two people and a model mix up, with the photos behind i
     .getByRole("button", { name: "Lena Fischer", exact: true })
     .click();
   const person = page.getByRole("dialog");
-  await person.getByRole("radio", { name: "Other people" }).click();
+  await person.getByRole("radio", { name: "Others" }).click();
   await person.getByRole("listitem").getByRole("button").first().click();
   await expect(person.getByRole("button", { name: "All differences" })).toBeVisible();
   await expect(person.getByRole("img").first()).toBeVisible();

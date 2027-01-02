@@ -103,8 +103,12 @@ function Importer() {
           </div>
         ) : (
           <DropZone title="Add a file" onFiles={(files) => void take(files)}>
-            {readable.length > 0 &&
-              `Reads ${listed(readable.map((f) => f.name.replace(/ \(.*\)/, "")))}.`}
+            {readable.length > 0 && (
+              <>
+                {plural(readable.length, "format")}{" "}
+                <Info>{listed(readable.map((f) => f.name.replace(/ \(.*\)/, "")))}</Info>
+              </>
+            )}
           </DropZone>
         )}
       </div>
