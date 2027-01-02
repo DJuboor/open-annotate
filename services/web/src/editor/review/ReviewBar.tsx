@@ -3,7 +3,7 @@
  * differently, and a button for what each of them said. Who pushes one decides, and the next
  * question comes.
  */
-import { Check, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { useMemo } from "react";
 import { cn } from "@/lib/cn";
 import { useMedia } from "@/lib/media";
@@ -282,6 +282,7 @@ export function Faces({ of }: { of: Author[] }) {
 function Overview() {
   const review = useSession().review!;
   const readOnly = useEditor((s) => s.readOnly);
+  const small = useSmall();
   const { all, open, most } = useCounts();
   const left = readOnly ? all : open + most;
   useShortcuts(
@@ -294,7 +295,9 @@ function Overview() {
     left > 0,
     true,
   );
-  if (!left && !readOnly)
+  // The card with the faces says it as well, and on a phone that is the next line.
+  if (readOnly && small) return null;
+  if (!left)
     return (
       <Bar label="What people said differently">
         <Accept>{all ? `${all} settled` : "All agree"}</Accept>
@@ -302,38 +305,27 @@ function Overview() {
     );
   return (
     <Bar label="What people said differently">
-      <span role="status" className="mr-2 flex items-center gap-1.5 whitespace-nowrap text-ink-2">
-        {left ? (
-          <span>
-            <b className="num font-[640] text-ink">{left}</b>{" "}
-            {readOnly
-              ? left === 1
-                ? "difference"
-                : "differences"
-              : open
-                ? "to decide"
-                : "by majority"}
-          </span>
-        ) : (
-          <>
-            <Check className="size-4 text-good" aria-hidden />
-            All agree
-          </>
-        )}
+      <span role="status" className="mr-2 whitespace-nowrap text-ink-2">
+        <b className="num font-[640] text-ink">{left}</b>{" "}
+        {readOnly
+          ? left === 1
+            ? "difference"
+            : "differences"
+          : open
+            ? "to decide"
+            : "by majority"}
       </span>
-      {left > 0 && !readOnly && (
+      {!readOnly && (
         <Tooltip content="Leave everything as it is now" keys="shift+enter">
           <Button size="sm" variant="ghost" onClick={() => review.settleAll()}>
             Keep all
           </Button>
         </Tooltip>
       )}
-      {left > 0 && (
-        <Button size="sm" variant="primary" onClick={() => review.goOn()}>
-          {readOnly ? "Look" : open ? "Decide" : "Check"}
-          <Kbd keys="enter" inverted className="pointer-coarse:hidden" />
-        </Button>
-      )}
+      <Button size="sm" variant="primary" onClick={() => review.goOn()}>
+        {readOnly ? "Look" : open ? "Decide" : "Check"}
+        <Kbd keys="enter" inverted className="pointer-coarse:hidden" />
+      </Button>
     </Bar>
   );
 }

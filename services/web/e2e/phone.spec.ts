@@ -135,6 +135,13 @@ test("a review on a phone shows what people said, and one tap decides", async ({
   await expect(bar).toContainText("1 settled");
   await accept.tap();
   await expect(page.getByText("Accepted", { exact: true })).toBeVisible();
+
+  // Whoever opens it later reads the number once, and it leads to the question.
+  await page.goto(`/tasks/${task!.id}`);
+  await expect(page.getByText("1 difference")).toHaveCount(1);
+  await expect(bar).toBeHidden();
+  await page.getByRole("button", { name: "1 difference" }).tap();
+  await expect(bar.getByRole("button", { name: /^Goat/ })).toBeVisible();
 });
 
 test("the last line of a long page stays clear of the bar at the lower edge", async ({ world }) => {

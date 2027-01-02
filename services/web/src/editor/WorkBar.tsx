@@ -30,19 +30,20 @@ export function Strip({
   corner?: ReactNode;
   children?: ReactNode;
 }) {
+  const isShared = !!children && !!(play || corner);
   return (
     <div className="@container relative z-20 shrink-0">
       <div
         className={cn(
           "grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] grid-rows-[2.75rem] items-end gap-x-3 gap-y-1",
-          children && "@max-[58rem]:grid-cols-[1fr_auto] @max-[58rem]:grid-rows-[2.75rem_2.75rem]",
+          isShared && "@max-[58rem]:grid-cols-[1fr_auto] @max-[58rem]:grid-rows-[2.75rem_2.75rem]",
         )}
       >
         <div className="flex h-11 items-center gap-0.5">{play}</div>
         <div
           className={cn(
             "flex min-w-0 justify-center",
-            children && "@max-[58rem]:col-span-2 @max-[58rem]:col-start-1 @max-[58rem]:row-start-1",
+            isShared && "@max-[58rem]:col-span-2 @max-[58rem]:col-start-1 @max-[58rem]:row-start-1",
           )}
         >
           {children}

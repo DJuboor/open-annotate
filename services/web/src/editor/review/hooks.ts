@@ -62,7 +62,8 @@ const ALWAYS_DRAWN = ["audio", "series", "text", "chat"];
 
 /**
  * Whether the review is what comes next, so that its bar is in place of the one of the editor:
- * while a question is open, and while nobody does anything else.
+ * while a question is open, and while nobody does anything else. In a finished task where all agree
+ * it has nothing to say.
  */
 export function useIsReviewing(): boolean {
   const { review } = useSession();
@@ -73,9 +74,10 @@ export function useIsReviewing(): boolean {
       !(drawing && !ALWAYS_DRAWN.includes(item.modality)) && !oneByOne && linkMode === null,
   );
   const isNone = useEditor((s) => s.selected.size === 0);
-  const { open, most } = useCounts();
+  const readOnly = useEditor((s) => s.readOnly);
+  const { all, open, most } = useCounts();
   const { hasPlaces } = useToCheck();
-  const isNext = isNone && (open + most > 0 || !hasPlaces);
+  const isNext = isNone && (open + most > 0 || !hasPlaces) && (all > 0 || !readOnly);
   return !!review && isIdle && (isOpen || isNext);
 }
 

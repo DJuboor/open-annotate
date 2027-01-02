@@ -9,7 +9,7 @@ import { duration, plural } from "@/lib/format";
 import { Avatar, confirm, Info, Menu, Swatch, TextButton, Tooltip, toastError } from "@/ui";
 import { type Author, whoMade } from "../authors";
 import { useEditor, useSession, useUndecided } from "../context";
-import { useEditorActions } from "../Frame";
+import { useEditorActions, useSmall } from "../Frame";
 import { handOver } from "../queue";
 import { useReview } from "../review/hooks";
 import { askedOf, type Standing, standingOf } from "../review/review";
@@ -25,7 +25,9 @@ export function Compare() {
   const { review } = session;
   const { others, work } = useEditor((s) => s.workspace);
   const comparing = useEditor((s) => s.comparing);
+  const readOnly = useEditor((s) => s.readOnly);
   const undecided = useUndecided();
+  const small = useSmall();
   const state = useReview((s) => s);
   if (!others.length) return null;
   const people = whoMade(others);
@@ -38,11 +40,14 @@ export function Compare() {
     review?.go(null);
     session.compare(id);
   };
+  const count = plural(asked.length, "difference");
   const title = review ? (
-    asked.length ? (
-      plural(asked.length, "difference")
-    ) : (
+    !asked.length ? (
       "All agree"
+    ) : small && readOnly && !state.open ? (
+      <TextButton onClick={() => review.goOn()}>{count}</TextButton>
+    ) : (
+      count
     )
   ) : only ? (
     <>
