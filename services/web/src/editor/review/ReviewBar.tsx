@@ -229,7 +229,7 @@ function Choice({
         onClick={onChoose}
         className={cn(
           "min-w-0 max-w-72 px-2.5 aria-disabled:pointer-events-auto aria-disabled:cursor-default aria-disabled:opacity-100",
-          isLong && "h-auto min-h-8.5 w-full max-w-none justify-start whitespace-normal py-1.5 text-left pointer-coarse:min-h-11", // biome-ignore format: one line
+          isLong && "h-auto min-h-8.5 w-full max-w-none justify-start whitespace-normal py-1.5 text-left pointer-coarse:h-auto pointer-coarse:min-h-11", // biome-ignore format: one line
         )}
       >
         {!by.length && !readOnly && <Pencil aria-hidden />}
