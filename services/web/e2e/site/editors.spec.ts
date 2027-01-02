@@ -58,6 +58,35 @@ test("somebody labels a photo, changes it again and finds it in the list", async
   await expect(details.getByText(/submitted 1 label/)).toBeVisible();
 });
 
+test("somebody takes an organ of a model, and follows one that they painted through a scan", async ({
+  page,
+}) => {
+  await openProject(page, "Organs in CT scans");
+  await begin(page);
+  await openItem(page);
+  await expect(page.getByText("5 to check")).toBeVisible();
+  await page.getByRole("button", { name: "Check" }).click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("4 to check")).toBeVisible();
+  await page.getByRole("button", { name: "Remove all" }).click();
+
+  // The spine, in the middle of the scan.
+  await page.keyboard.press("1");
+  await page.keyboard.press("m");
+  await expect(page.getByRole("button", { name: "Any value" })).toBeVisible();
+  const scan = (await page.getByRole("application", { name: /^Picture/ }).boundingBox())!;
+  const [x, y] = [scan.x + scan.width / 2, scan.y + scan.height / 2];
+  await page.mouse.move(x - 20, y + 60);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 60, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Follow" }).click();
+  await expect(page.getByText(/^Followed through \d+ slices/)).toBeVisible();
+  await page.getByRole("button", { name: "Size and slices" }).click();
+  await expect(page.getByRole("definition").filter({ hasText: /^1 of \d+$/ })).toBeVisible();
+});
+
 test("what somebody draws in a video follows its object", async ({ page }) => {
   test.slow(); // without a graphics card the model takes its time
   await openProject(page, "Traffic and ships");

@@ -141,7 +141,7 @@ export function Panes(parts: Parts & { small: boolean; days?: number; children?:
         values={length > 1 ? opened(series) : [{ viewer: home }]}
       >
         {small && <WindowMenu viewer={viewer} of={shown.name} board={board} at={at} onPicture />}
-        {small && <Range viewer={home} beside={beside} board={board} at={at} />}
+        {small && <Range viewer={home} beside={beside} board={board} at={at} onPicture />}
       </Readout>
       <State {...parts} i={chosen} />
     </div>

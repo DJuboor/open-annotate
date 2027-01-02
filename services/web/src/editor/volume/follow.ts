@@ -159,9 +159,7 @@ export class Follower {
     change();
     const made = [...shapes.values()].filter(Boolean).length;
     toast(
-      made
-        ? `Followed through ${plural(made, "slice")}. Correct one where it is wrong, and the rest follows`
-        : "It was not found in the next slices",
+      made ? `Followed through ${plural(made, "slice")}` : "It was not found in the next slices",
     );
   }
 

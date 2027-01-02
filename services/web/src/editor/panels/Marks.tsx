@@ -430,10 +430,11 @@ function Row({
         <button
           type="button"
           aria-pressed={isActive}
-          disabled={readOnly}
+          disabled={readOnly && !says}
           onClick={(e) => {
-            // What a label says leads to it.
-            if (!says || !(e.target as Element).closest("[data-says]")) return onPick(item.id);
+            // What a label says leads to it, and for who only looks the whole row does.
+            const leads = says && (readOnly || (e.target as Element).closest("[data-says]"));
+            if (!leads) return onPick(item.id);
             session.select([labels[0]!.id]);
             ofLabels.onPick?.(labels[0]!);
           }}

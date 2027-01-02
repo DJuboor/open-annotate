@@ -66,7 +66,7 @@ export function WindowKeys({
     },
     {
       keys: "i",
-      label: "Swap black and white",
+      label: "Invert",
       group: "Gray values",
       run: () => viewer.invert(),
     },
@@ -149,11 +149,13 @@ export function Range({
   viewer: home,
   beside,
   at,
+  onPicture,
 }: {
   board: Board;
   viewer: Viewer;
   beside: Beside | null;
   at: () => number;
+  onPicture?: boolean;
 }) {
   useStore((beside ?? ALONE).store);
   const viewer = beside?.viewer ?? home; // the one that the pointer was on last
@@ -195,7 +197,11 @@ export function Range({
               size="sm"
               variant="ghost"
               aria-pressed={!!range}
-              className="num px-2 font-normal aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"
+              data-theme={onPicture && "dark"}
+              className={cn(
+                "num px-2 font-normal aria-pressed:bg-accent-soft aria-pressed:text-accent-ink",
+                onPicture && "pointer-events-auto bg-black/55",
+              )}
             >
               {range ? range.map(numberOf).join(" to ") : "Any value"}
               <ChevronDown aria-hidden className="size-3.5! opacity-60" />

@@ -8,7 +8,7 @@ import { useStore } from "zustand";
 import { http } from "@/api/client";
 import { Checkbox, messageOf, Spinner, toastError } from "@/ui";
 import { type Board, type BoardOptions, IMAGE } from "../canvas/board";
-import { BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
+import { Adjust, BoardCorner, BoardTools, useBoard } from "../canvas/Canvas";
 import { PEEK, ThumbBar } from "../canvas/Thumb";
 import { useClasses, useEditor, useSession } from "../context";
 import { Divider, EditorFrame, useEditorActions, useSmall } from "../Frame";
@@ -326,7 +326,9 @@ function Editor({ volume }: { volume: Volume }) {
                   />
                   <Readout viewer={scan.viewer} board={board} player={player}>
                     {small && <WindowMenu viewer={scan.viewer} board={board} at={at} onPicture />}
-                    {small && <Range viewer={scan.viewer} beside={null} board={board} at={at} />}
+                    {small && (
+                      <Range viewer={scan.viewer} beside={null} board={board} at={at} onPicture />
+                    )}
                   </Readout>
                   {player && kind === "stack" && <SliceNumber player={player} days={days} />}
                   <WindowKeys viewer={scan.viewer} board={board} at={at} />
@@ -497,7 +499,11 @@ function PlanesLook({ viewer, beside }: { viewer: Viewer; beside: Beside | null 
   const isShown = useViewer(viewer, (s) => s.hasPlanes);
   return (
     <>
-      {beside && <Layouts beside={beside} />}
+      {beside && (
+        <Adjust label="Scans">
+          <Layouts beside={beside} />
+        </Adjust>
+      )}
       {viewer.screen.hasPlanes && (
         <Checkbox checked={isShown} onChange={(hasPlanes) => viewer.set({ hasPlanes })}>
           Other planes

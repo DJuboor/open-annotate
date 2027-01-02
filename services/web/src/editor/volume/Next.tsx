@@ -109,6 +109,7 @@ function LoopNext({ player, viewer, ...rest }: ForBar & { player: Playback; view
   const [one, more] = useChosen();
   const shape = one && !more && isTrack(one.data) && shapeAt(one.data, n);
   const skeleton = classes.get(one?.class_id ?? "")?.skeleton;
+  const paints = useBoardState(rest.board, (s) => s.tool === "brush");
   const at = here(session, player);
   const acts = FRAME_ACTS.filter((act) => !readOnly && act.can(at)).map((act) => ({
     label: act.label(at),
@@ -120,7 +121,8 @@ function LoopNext({ player, viewer, ...rest }: ForBar & { player: Playback; view
     <BoardNext
       {...rest}
       attributes={attributes}
-      note={shape && sizeOfShape(shape, viewer.header, skeleton)}
+      // Beside what plays the loop there is no room for it and a brush.
+      note={!paints && shape && sizeOfShape(shape, viewer.header, skeleton)}
       more={acts}
     />
   );

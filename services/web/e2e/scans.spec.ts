@@ -58,7 +58,10 @@ test("two outlined slices fill those between them, and lie on the scan in NIfTI"
   await around(5, 17, 13, 25);
   await goTo(7);
   await around(5, 17, 13, 25);
-  await expect(page.getByText("Slices 3 to 7, drawn on 2 of 5")).toBeVisible();
+  await page.getByRole("button", { name: "Size and slices" }).click();
+  await expect(page.getByRole("definition").filter({ hasText: "3 to 7" })).toBeVisible();
+  await expect(page.getByRole("definition").filter({ hasText: "2 of 5" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const [label] = await stored(world.owner, { id });
   const { keyframes } = label!.data as { keyframes: { frame: number; computed?: string }[] };

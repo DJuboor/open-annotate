@@ -25,7 +25,8 @@ How to add scans, and what happens to the names of patients in them, is describe
   file says the weight of the patient and the dose, it is the SUV by body weight, beside the Bq/ml.
 - **Three planes:** the two others are beside the slice, with lines where you are. Click in one to go
   there. <kbd>Z</kbd> makes another one large and leads back to the slices, and so does taking a tool.
-  You draw in the slices of the file, and labels show in all three.
+  You draw in the slices of the file, and labels show in all three. **Other planes**, in the settings
+  at the bottom right, hides them.
 - **As solid things:** below the planes is what is marked, seen from the front. Drag to turn it. A
   slice that was forgotten or went wrong shows as a step.
 
@@ -88,7 +89,7 @@ pancreas and vessels, outline more slices. We measured both against the masks of
 A script drew these in the browser along the outlines of the experts, with a hand that wavers by
 about a pixel. So also the first column does not reach 1.
 
-The panel says of each slice whether somebody drew it, and exports in OpenAnnotate JSON Lines say
+The bar below the scan says beside the size when a slice was filled in or followed, and exports in OpenAnnotate JSON Lines say
 `computed` for the others.
 
 **Gray values help to paint.** Press <kbd>U</kbd> with the brush, and it leaves out what is darker or
@@ -101,7 +102,8 @@ running into its neighbor.
 A [model](../models.md#organs-before-anybody-opens-the-scan) can outline organs before you open the
 scan. Its outlines are dashed, and the slices that it made are hollow in the bar beside the picture.
 Go through them, and choose the brush or the eraser where one is wrong: your correction changes this
-slice and leaves the others. Take one organ, or press **All are right** for all.
+slice and leaves the others. <kbd>Enter</kbd> says that an organ is right and leads to the next one,
+and **All are right** says it of all.
 
 Exports say which slices a model made: `computed` is `model` in OpenAnnotate JSON Lines. In DICOM SEG
 an organ is `AUTOMATIC` when nobody touched it, `SEMIAUTOMATIC` when somebody took or corrected it,
@@ -114,7 +116,7 @@ Somebody has to connect a [model for it](../models.md#a-lesion-from-a-few-clicks
 1. Choose the class, press <kbd>W</kbd> and click into the lesion. Its outline appears on all slices.
 2. Go through the slices. Click on what is missing. Right-click, or hold <kbd>Alt</kbd>, on what does
    not belong to it. This works in the other two planes as well.
-3. Press <kbd>Enter</kbd> to take it, or <kbd>Esc</kbd> to give it up. <kbd>Backspace</kbd> takes back
+3. Press <kbd>Enter</kbd> to keep it, or <kbd>Esc</kbd> to give it up. <kbd>Backspace</kbd> takes back
    the last click.
 
 Where a click is not enough, drag a box around the lesion, or hold <kbd>Shift</kbd> and draw along it
@@ -124,8 +126,8 @@ scans of a patient are open, you can click in any of them, and the model looks a
 ## Measure
 
 Use a class for lines. Press <kbd>L</kbd> and pull from one end to the other: the length is in
-millimeters. Outlines and masks show their area on this slice and their volume in milliliters, and
-in a PET the mean and the highest SUV.
+millimeters. The volume of each organ stands beside its class. Select one and click its volume in the
+bar for its area on this slice, the slices it is on, and in a PET the mean and the highest SUV.
 
 **The two diameters of a lesion** have their own template, **Diameters of lesions**. Take
 <kbd>K</kbd> and click both ends of the longest diameter, then both ends of the one across it. The
@@ -170,14 +172,14 @@ slice.
 | <kbd>Enter</kbd> | Start the next label |
 | <kbd>A</kbd> | Follow it through the slices. Again to stop |
 | <kbd>Y</kbd> | Copy it from the nearest slice |
-| <kbd>X</kbd> | Take it out of this slice |
+| <kbd>X</kbd> | It is not on this slice |
 | <kbd>D</kbd> | Forget what was drawn here, so that it is filled in again |
 | <kbd>Shift</kbd>+<kbd>Home</kbd>, <kbd>Shift</kbd>+<kbd>End</kbd> | Nothing above, below this slice |
 | <kbd>Alt</kbd>+<kbd>←</kbd> | Move it by a pixel, with <kbd>Shift</kbd> by ten. The other arrow keys work too |
 | <kbd>Shift</kbd>+<kbd>1</kbd> to <kbd>9</kbd> | Gray values by name. With groups of classes these open a group |
 | <kbd>Shift</kbd>+<kbd>Y</kbd> | The next gray values that have a name |
 | <kbd>Shift</kbd>+<kbd>0</kbd> | Fit the grays to what is in view |
-| <kbd>I</kbd> | Swap black and white |
+| <kbd>I</kbd> | Invert the grays |
 | <kbd>Z</kbd> | Make another plane, or the scan under the pointer, large, and back |
 | <kbd>G</kbd> | Several scans: beside each other, over each other, one alone |
 | <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> | Show one of the scans alone |
