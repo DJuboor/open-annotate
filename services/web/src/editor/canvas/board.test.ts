@@ -295,6 +295,31 @@ it("moves the picture with a drag where people only answer questions", () => {
   expect(open().board.panning).toBe(false);
 });
 
+/** Given a short heading at the left of a page, the view comes closer and the page stays in the middle. */
+it("keeps a page in the middle when it goes to something at its side", () => {
+  const { stage } = open().board;
+  const heading = { x0: 10, y0: 90, x1: 110, y1: 95 };
+  Object.assign(stage, { size: { width: 400, height: 200 }, scrolls: true });
+  stage.bring(heading, 0, true);
+  expect(stage.view).toMatchObject({ scale: 1.5, x: 50 }); // 300 of 400 pixels are page
+  stage.zoomInto(heading, 3); // wider than there is room, so its edge is at the one of the view
+  expect(stage.view).toMatchObject({ scale: 3, x: 8 });
+});
+
+/** Given a number of four digits, a picture of it comes close, and a page only as close as it is read. */
+it("leaves a short word on a page among the words that say what it is", () => {
+  const { stage } = open().board;
+  const word = { x0: 90, y0: 90, x1: 110, y1: 95 };
+  Object.assign(stage, { size: { width: 400, height: 200 } });
+  const closeTo = (isPage: boolean, isClose: boolean) => {
+    Object.assign(stage, { scrolls: isPage, view: { scale: 1, x: 0, y: 0 } });
+    stage.bring(word, 0, isClose);
+    return stage.view.scale;
+  };
+  expect([closeTo(false, false), closeTo(false, true)]).toEqual([9, 9]);
+  expect([closeTo(true, false), closeTo(true, true)]).toEqual([1.5, 1.5]);
+});
+
 /**
  * Given a line of a table with an amount in it that is as high as the line, a click on the amount
  * takes the amount, and one on the line beside it, or on its edge, takes the line.

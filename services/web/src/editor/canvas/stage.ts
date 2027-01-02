@@ -81,7 +81,7 @@ const LAYERS: Layer[] = ["picture", "shapes", "overlay"];
 const MARGIN = 28;
 const TOUCH_MARGIN = 20; // the browser of a phone goes back when somebody swipes from its edge
 const SETTLE = 110; // ms in which a second finger can still come, before the first one draws
-const EDGE = 8; // pixels around paper that is scrolled with a finger
+const EDGE = 8; // pixels around paper
 const STRAY = 6; // pixels after which a finger is drawing for sure
 const LOUPE = { radius: 54, above: 92, grows: 2.2 };
 const CLOSEST = 80; // screen pixels per pixel of the picture
@@ -95,6 +95,10 @@ const APART = 14; // pixels after which two fingers mean one thing for sure
 const GAP = 2; // pixels between panes
 const ASIDE = 56; // pixels to the side that lead a finger to the next picture
 const RENEW = 300; // while moving on and on, drawn sharp again this often
+
+/** Where paper lies: in the middle, or without a gap at its edges where it has no room. */
+const laid = (at: number, from: number, to: number, room: number): number =>
+  room - (to - from) > 2 * EDGE ? (room - to - from) / 2 : clamp(at, room - EDGE - to, EDGE - from);
 
 export class Stage {
   view: View = { scale: 1, x: 0, y: 0 };
@@ -527,16 +531,14 @@ export class Stage {
     const { tall } = this;
     const scale = clamp(view.scale, this.farthest, CLOSEST);
     // Some of the picture always stays in sight, so nobody gets lost.
-    const { x0, y0, x1, y1 } = this.extent ?? { x0: 0, y0: 0, x1: this.width, y1: this.height };
+    const { x0, y0, x1, y1 } = this.reach;
     const keep = Math.min(80, (this.width * scale) / 2, (this.height * tall * scale) / 2);
     // Pages under a finger stop at their edges, as in every other thing that scrolls.
     const isPaper = this.touch && this.scrolls;
-    const within = (at: number, from: number, to: number, room: number) => {
-      if (!isPaper) return clamp(at, keep - to * scale, room - keep - from * scale);
-      const spare = room - (to - from) * scale;
-      if (spare > 2 * EDGE) return spare / 2 - from * scale;
-      return clamp(at, room - EDGE - to * scale, EDGE - from * scale);
-    };
+    const within = (at: number, from: number, to: number, room: number) =>
+      isPaper
+        ? laid(at, from * scale, to * scale, room)
+        : clamp(at, keep - to * scale, room - keep - from * scale);
     this.view = {
       scale,
       x: within(view.x, x0, x1, width),
@@ -547,6 +549,17 @@ export class Stage {
     this.host.dataset.view = `${this.view.scale} ${this.view.x} ${this.view.y}`;
     this.redraw("picture", "shapes", "overlay");
     for (const listener of this.listeners) listener(this.view);
+  }
+
+  /** All that the view can move over. */
+  private get reach(): Bounds {
+    return this.extent ?? { x0: 0, y0: 0, x1: this.width, y1: this.height };
+  }
+
+  /** Where the view lies sideways when it goes to something: a page keeps to the middle. */
+  private sideways(x: number, scale: number): number {
+    const { x0, x1 } = this.reach;
+    return this.scrolls ? laid(x, x0 * scale, x1 * scale, this.size.width) : x;
   }
 
   private get farthest(): number {
@@ -582,7 +595,7 @@ export class Stage {
     );
     this.show({
       scale,
-      x: width / 2 - ((b.x0 + b.x1) / 2) * scale,
+      x: this.sideways(width / 2 - ((b.x0 + b.x1) / 2) * scale, scale),
       y: height / 2 - ((b.y0 + b.y1) / 2) * this.tall * scale,
     });
   }
@@ -603,10 +616,10 @@ export class Stage {
     let { scale } = this.view;
     const fits = Math.min((width - 2 * MARGIN) / w, (height - 2 * MARGIN) / h);
     const size = Math.max(w, h);
-    if (size * scale < 90) scale = Math.min(180 / size, 12);
-    // Words are read a little larger than printed. A thing in a picture is known by what is around
-    // it, and nobody knows it again in pixels that are larger than six.
+    // Words are read a little larger than printed, and the ones around a number say what it is. A
+    // thing in a picture is known by what is around it, and not in pixels that are larger than six.
     const close = this.scrolls ? Math.min(fits, 1.5) : Math.min(fits * 0.7, 6);
+    if (size * scale < 90) scale = this.scrolls ? Math.max(scale, close) : Math.min(180 / size, 12);
     if (isClose && scale < close * 0.8) scale = close;
     scale = Math.min(scale, fits);
     const into = (at: number, size: number, room: number) =>
@@ -616,6 +629,7 @@ export class Stage {
     const top = same ? into(part.y0 * scale + y, h * scale, height) : (height - h * scale) / 2;
     const next = { scale, x: left - part.x0 * scale, y: top - part.y0 * scale };
     if (same && next.x === x && next.y === y) return;
+    if (!same) next.x = this.sideways(next.x, scale);
     this.fitted = false;
     this.show(next);
   }
