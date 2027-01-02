@@ -236,14 +236,22 @@ class _Review:
         things = [*chain.from_iterable(map(self._objects, objects.values())), *_turns(turns)]
         return sorted(things, key=self._comes_at)
 
-    def _comes_at(self, thing: _Thing) -> tuple[int, int, int]:
-        """Return the page or message a thing is on, when it begins, and when it was drawn."""
+    def _comes_at(self, thing: _Thing) -> tuple[int, float, int]:
+        """Return when a thing comes, so that the eye has a short way from one to the next.
+
+        First counts the page or message it is on. Then it is when it begins, how far down it is on
+        a page, or how far to the right in a picture, and what was drawn earlier comes earlier.
+        """
         who, (first, *_) = next(iter(thing.items()))
         shape, drawn = first.shape, self.drawn[who][first.id]
         if isinstance(shape, TrackShape):
             return 0, shape.first, drawn
         number = re.search(r"\d+", str(shape.place or ""))
-        begins = shape.range[0] if shape.family in ("range", "moment") else 0
+        begins: float = 0
+        if shape.family in ("range", "moment"):
+            begins = shape.range[0]
+        elif shape.family != "cuboid":
+            begins = shape.bounds[0 if shape.place is None else 1]
         return int(number[0]) if number else 0, begins, drawn
 
     def _objects(self, sides: list[list[Marked]]) -> list[_Thing]:
@@ -364,8 +372,9 @@ class _Review:
             names = pairs[0][0].keys()
             measures = [(n, np.array([[p[n] for p in row] for row in pairs])) for n in names]
         for name, alike in measures:
-            # Around the one who is most like all the others.
-            order = np.argsort(-alike.sum(1), kind="stable").tolist()
+            # Around the one who is most like all the others, or the first of several. Two people
+            # are as like each other, so they come in the same order each time.
+            order = np.argsort(-alike.sum(1).round(6), kind="stable").tolist()
             said = self.voices(
                 ((who[i], i) for i in order),
                 lambda i, j, alike=alike: bool(alike[i, j] >= self.limit),

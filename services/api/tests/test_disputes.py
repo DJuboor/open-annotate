@@ -97,6 +97,29 @@ def test_most_people_come_first_and_loose_outlines_are_a_choice():
     )
 
 
+def test_things_come_in_the_order_in_which_the_eye_goes_over_them():
+    """Given boxes that Ann drew in any order, a page is asked about from top to bottom.
+
+    One page comes after the other, and in a picture it goes from left to right.
+    """
+
+    def asked(boxes: list[dict[str, Any]]) -> list[int]:
+        ids = [one["id"] for one in boxes]
+        return [ids.index(d.labels[ANN][0]) for d in found(CARS, boxes, [])]
+
+    places = [box(600, 300), box(10, 500), box(300, 10)]
+    assert asked(places) == [1, 2, 0]
+    for page, one in zip((0, 1, 0), places, strict=True):
+        one["data"]["page"] = page
+    assert asked(places) == [2, 0, 1]
+
+
+def test_rounding_does_not_decide_who_comes_first():
+    """Given two loose boxes, whoever comes first does so, and not who is 1e-16 more like both."""
+    (place,) = found(CARS, [box(14.1, 0.1)], [box(0.1, 0.1)])
+    assert briefly([place]) == [("place", "car", ("Ann", None), ("Ben", None))]
+
+
 def test_where_all_are_like_one_of_them_there_is_no_other_place_to_choose():
     """Given two people on both sides of a third, who is close enough to each, nothing is asked."""
     assert found(CARS, [box(0)], [box(6)], [box(12)]) == []

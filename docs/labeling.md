@@ -173,7 +173,7 @@ and a button for each version with the faces of those who said it. That can be *
 **Remove** for something that not everybody marked, two classes, two outlines, two stretches of
 time, two answers, or two orders of a page. In texts and formulas, the words that differ are
 underlined. Point at a version to see it in the work. When you choose one, the next difference
-comes.
+comes: down the page, from left to right in a picture, and as time goes on in a recording.
 
 ![A photo of a street in Taipei in a review. The view is close to a person whom only one of two people marked, and the bar below asks about it with the buttons Keep and Remove and the face of who said each. The card at the right lists the seven differences, each with a pink dot.](images/label-review.webp)
 
