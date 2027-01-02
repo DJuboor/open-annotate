@@ -187,10 +187,8 @@ const PICTURES = [
     dark: true,
     size: windowOf(1180, 760),
     async steps({ page }) {
-      await page
-        .getByRole("button", { name: /^Cyclist 1 / })
-        .last()
-        .click();
+      await page.getByRole("button", { name: /labels? of Cyclist$/ }).click();
+      await page.getByRole("button", { name: "Cyclist 1", exact: true }).click();
       await page.getByRole("button", { name: "Larger picture" }).click();
     },
   },

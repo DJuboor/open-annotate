@@ -1,37 +1,26 @@
-/** The tools, the bar and every key of the point cloud editor. */
+/** The tools, the looks and every key of the point cloud editor, and its bar on a phone. */
 import {
   Box as BoxIcon,
-  Copy,
-  EyeOff,
   FlipHorizontal2,
-  Image as ImageIcon,
-  Map as MapIcon,
   Maximize,
-  Minus,
   MousePointer2,
-  Plus,
-  RotateCw,
   Shrink,
   SlidersHorizontal,
   Undo2,
-  WandSparkles,
-  Waypoints,
-  ZoomIn,
 } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useStore } from "zustand";
 import { useShortcuts } from "@/lib/shortcuts";
-import { Checkbox, IconButton, type MenuEntry, Popover, Segmented, Slider, TextButton } from "@/ui";
-import { Adjust } from "../canvas/Canvas";
+import { Checkbox, IconButton, Popover, Segmented, Slider, TextButton } from "@/ui";
+import { Adjust, Key } from "../canvas/Canvas";
 import { SelectedOnPhone } from "../canvas/Thumb";
 import { useEditor, useSession } from "../context";
 import { Divider, ToolButton } from "../Frame";
 import { ClassChips } from "../panels/ClassChips";
-import { say } from "../say";
-import { ACTS, here } from "../video/acts";
 import { ActKeys, PlayKeys } from "../video/PlayKeys";
-import type { Follows } from "../video/TrackPanel";
+import { Corner } from "../WorkBar";
 import { type Box, pulled, pushed, quarterTurned, SMALLEST, turnedBy, type Vec } from "./cuboid";
+import { useActs } from "./Next";
 import { type Coloring, coloringsOf } from "./scene";
 import type { ToolName, Viewer } from "./viewer";
 
@@ -44,21 +33,9 @@ function resized(box: Box, by: Vec): Box {
   return wider.size.some((s) => s <= SMALLEST) ? box : wider;
 }
 
-/** Following an object by its points, for the buttons that videos have for a model. */
-export function useFollowing(viewer: Viewer): Follows | null {
-  const busy = useStore(viewer.store, (s) => s.following !== null);
-  if (!viewer.player) return null;
-  return {
-    busy,
-    hint: "Finds its points in the scans after this one, and before it where the track begins",
-    can: () => viewer.canFollow,
-    run: () => void viewer.followOn(),
-  };
-}
-
-export function ViewTools({ viewer }: { viewer: Viewer }) {
+/** The modes, and below them what models can do. */
+export function ViewTools({ viewer, children }: { viewer: Viewer; children?: ReactNode }) {
   const tool = useStore(viewer.store, (s) => s.tool);
-  const some = useEditor((s) => s.selected.size > 0);
   const pick = (name: ToolName) => {
     viewer.pickTool(name);
     viewer.host.focus({ preventScroll: true });
@@ -67,7 +44,7 @@ export function ViewTools({ viewer }: { viewer: Viewer }) {
     <>
       <ToolButton
         icon={MousePointer2}
-        label="Select and look around"
+        label="Select"
         keys="v"
         active={tool === "select"}
         onClick={() => pick("select")}
@@ -82,36 +59,7 @@ export function ViewTools({ viewer }: { viewer: Viewer }) {
         />
       )}
       <Divider />
-      <ToolButton
-        icon={Shrink}
-        label="Fit to the points"
-        keys="g"
-        disabled={!some}
-        onClick={() => void viewer.fit()}
-      />
-      <ToolButton
-        icon={FlipHorizontal2}
-        label="Swap front and back"
-        keys="x"
-        disabled={!some}
-        onClick={() => viewer.flip()}
-      />
-      <ToolButton
-        icon={RotateCw}
-        label="Swap length and width"
-        keys="shift+x"
-        disabled={!some}
-        onClick={() => viewer.adjust(quarterTurned)}
-      />
-      {viewer.player && (
-        <ToolButton
-          icon={WandSparkles}
-          label="Follow through the scans"
-          keys="a"
-          disabled={!some}
-          onClick={() => void viewer.followOn()}
-        />
-      )}
+      {children}
     </>
   );
 }
@@ -125,69 +73,49 @@ const COLORINGS: Record<Coloring, string> = {
 const togglePicture = (viewer: Viewer) =>
   viewer.setPicture({ picture: viewer.state.picture === "off" ? "small" : "off" });
 
-/** Shows all scans of a drive at once. Without poses nobody knows where they belong. */
-function WholeDrive({ viewer, size }: { viewer: Viewer; size?: "md" }) {
-  const whole = useStore(viewer.store, (s) => s.whole);
-  const adding = useStore(viewer.store, (s) => s.adding);
-  if (!viewer.player || !viewer.scans.poses) return null;
+/** At the right end of the row below the scan: zoom, and how the scan looks. */
+export function ScanCorner({ viewer }: { viewer: Viewer }) {
+  const { stage } = viewer;
   return (
-    <IconButton
-      icon={Waypoints}
-      label={whole ? "Show one scan" : "Show the whole drive"}
-      keys={size ? undefined : "shift+v"}
-      size={size}
-      pressed={whole}
-      disabled={adding}
-      onClick={() => void viewer.setWhole(!whole)}
-    />
+    <Corner
+      whole="Show the whole scan"
+      zoom={{
+        all: () => stage.showAll(),
+        in: () => stage.zoom(0.8),
+        out: () => stage.zoom(1.25),
+      }}
+    >
+      <Looks viewer={viewer} />
+    </Corner>
   );
 }
 
-export function ViewBar({ viewer }: { viewer: Viewer }) {
-  const flat = useStore(viewer.store, (s) => s.flat);
-  const picture = useStore(viewer.store, (s) => s.picture);
+/** A choice between a few ways to look, with the key that goes from one to the next. */
+function Ways<T extends string>({
+  label,
+  keys,
+  ...rest
+}: { label: string; keys: string } & Pick<
+  ComponentProps<typeof Segmented<T>>,
+  "value" | "onChange" | "options"
+>) {
   return (
-    <>
-      <IconButton icon={Minus} label="Zoom out" keys="-" onClick={() => viewer.stage.zoom(1.25)} />
-      <IconButton icon={Plus} label="Zoom in" keys="+" onClick={() => viewer.stage.zoom(0.8)} />
-      <IconButton
-        icon={Maximize}
-        label="Show the whole scan"
-        keys="f"
-        onClick={() => viewer.stage.showAll()}
-      />
-      <IconButton
-        icon={MapIcon}
-        label="See it from above"
-        keys="t"
-        pressed={flat}
-        onClick={() => viewer.toggleFlat()}
-      />
-      <WholeDrive viewer={viewer} />
-      {viewer.scans.cameras.size > 0 && (
-        <IconButton
-          icon={ImageIcon}
-          label="Show the picture of the camera"
-          keys="p"
-          pressed={picture !== "off"}
-          onClick={() => togglePicture(viewer)}
-        />
-      )}
-      <Popover
-        align="center"
-        className="w-72 space-y-4"
-        trigger={<IconButton icon={SlidersHorizontal} label="How things look" />}
-      >
-        <Looks viewer={viewer} />
-      </Popover>
-    </>
+    <div>
+      <p className="mb-1.5 flex items-center justify-between text-caption text-ink-2">
+        {label}
+        <Key keys={keys} />
+      </p>
+      <Segmented aria-label={label} className="flex" {...rest} />
+    </div>
   );
 }
 
-/** The colors and the size of the points, and which boxes show. */
+/** From where people look, the colors and the size of the points, and which boxes show. */
 function Looks({ viewer }: { viewer: Viewer }) {
-  const { points, names, peeking, others, whole, hidesMoved } = useStore(viewer.store);
-  const { cloud } = viewer;
+  const { flat, points, names, peeking, others, whole, adding, hidesMoved, picture } = useStore(
+    viewer.store,
+  );
+  const { cloud, scans } = viewer;
   const colorings = coloringsOf(cloud);
   const height = points.color === "height";
   const [least, most] = height ? [cloud.min[2], cloud.max[2]] : [0, 1];
@@ -195,26 +123,43 @@ function Looks({ viewer }: { viewer: Viewer }) {
     height ? `${(value - viewer.level).toFixed(1)} m` : `${Math.round(value * 100)}%`;
   return (
     <>
+      <Ways
+        label="View"
+        keys="t"
+        value={flat ? "above" : "space"}
+        onChange={(view) => view === (flat ? "space" : "above") && viewer.toggleFlat()}
+        options={[
+          { value: "space", label: "3D" },
+          { value: "above", label: "From above" },
+        ]}
+      />
+      {/* Without poses nobody knows where the scans of a drive belong. */}
+      {viewer.player && scans.poses && (
+        <Ways
+          label="Scans"
+          keys="shift+v"
+          value={whole || adding ? "all" : "one"}
+          onChange={(value) => void viewer.setWhole(value === "all")}
+          options={[
+            { value: "one", label: "One" },
+            { value: "all", label: "Whole drive" },
+          ]}
+        />
+      )}
       {colorings.length > 1 && (
-        <div>
-          <p className="mb-1.5 text-caption text-ink-2">Color points by</p>
-          <Segmented
-            aria-label="Color points by"
-            className="flex"
-            value={points.color}
-            onChange={(color) => viewer.setPoints({ color })}
-            options={colorings.map((value) => ({ value, label: COLORINGS[value] }))}
-          />
-        </div>
+        <Ways
+          label="Color"
+          keys="i"
+          value={points.color}
+          onChange={(color) => viewer.setPoints({ color })}
+          options={colorings.map((value) => ({ value, label: COLORINGS[value] }))}
+        />
       )}
       {points.color !== "color" && (
         <>
-          <Adjust
-            label={height ? "Darkest at, above the ground" : "Darkest at"}
-            value={show(points.low)}
-          >
+          <Adjust label="Darkest" value={show(points.low)}>
             <Slider
-              aria-label="Darkest at"
+              aria-label="Darkest"
               min={least}
               max={most}
               step={(most - least) / 200}
@@ -222,12 +167,9 @@ function Looks({ viewer }: { viewer: Viewer }) {
               onChange={(low) => viewer.setPoints({ low, high: Math.max(low, points.high) })}
             />
           </Adjust>
-          <Adjust
-            label={height ? "Lightest at, above the ground" : "Lightest at"}
-            value={show(points.high)}
-          >
+          <Adjust label="Lightest" value={show(points.high)}>
             <Slider
-              aria-label="Lightest at"
+              aria-label="Lightest"
               min={least}
               max={most}
               step={(most - least) / 200}
@@ -239,13 +181,13 @@ function Looks({ viewer }: { viewer: Viewer }) {
             className="text-caption"
             onClick={() => viewer.setPoints(viewer.usualRange(points.color))}
           >
-            Use the usual range
+            Usual range
           </TextButton>
         </>
       )}
-      <Adjust label="Size of points" value={`${points.size}`}>
+      <Adjust label="Point size" value={`${points.size}`}>
         <Slider
-          aria-label="Size of points"
+          aria-label="Point size"
           min={1}
           max={6}
           step={0.5}
@@ -253,67 +195,60 @@ function Looks({ viewer }: { viewer: Viewer }) {
           onChange={(size) => viewer.setPoints({ size })}
         />
       </Adjust>
-      {viewer.player && viewer.scans.poses && !whole && (
-        <Adjust label="Scans before and after" value={others ? `${others} each` : "None"}>
+      {viewer.player && scans.poses && !whole && (
+        <Adjust label="Scans around" value={others ? `${others} each side` : "None"}>
           <Slider
-            aria-label="Scans before and after"
+            aria-label="Scans around"
             min={0}
-            max={Math.min(10, viewer.scans.count - 1)}
+            max={Math.min(10, scans.count - 1)}
             step={1}
             value={others}
             onChange={(others) => viewer.setOthers(others)}
           />
         </Adjust>
       )}
-      {whole && (
-        <Checkbox checked={hidesMoved} onChange={(hides) => viewer.setHidesMoved(hides)}>
-          Leave out what moved
+      <div className="space-y-2.5">
+        {scans.cameras.size > 0 && (
+          <Checkbox checked={picture !== "off"} onChange={() => togglePicture(viewer)}>
+            Camera <Key keys="p" />
+          </Checkbox>
+        )}
+        {whole && (
+          <Checkbox checked={hidesMoved} onChange={(hides) => viewer.setHidesMoved(hides)}>
+            Hide what moved <Key keys="shift+o" />
+          </Checkbox>
+        )}
+        <Checkbox checked={names} onChange={(names) => viewer.set({ names })}>
+          Names
         </Checkbox>
-      )}
-      <Checkbox checked={names} onChange={(names) => viewer.set({ names })}>
-        Show the name of every box
-      </Checkbox>
-      <Checkbox checked={peeking} onChange={(peeking) => viewer.set({ peeking })}>
-        Hide all boxes
-      </Checkbox>
+        <Checkbox checked={peeking} onChange={(peeking) => viewer.set({ peeking })}>
+          Hide boxes <Key keys="o" />
+        </Checkbox>
+      </div>
     </>
   );
 }
-
-/** What can be done with the selected track in this scan. */
-function useTrackActs({ player, session }: Viewer): MenuEntry[] {
-  useEditor((s) => s.selected);
-  useEditor((s) => s.labels);
-  useSyncExternalStore(player?.store.subscribe ?? never, () => player?.state.calm ?? 0);
-  if (!player) return [];
-  const at = here(session, player);
-  return ACTS.filter((act) => act.can(at)).map((act) => ({
-    label: act.label(at),
-    icon: act.icon,
-    onSelect: () => act.run(at),
-  }));
-}
-const never = () => () => {};
 
 /** What the thumb works with on a phone. */
 export function ScanBar({
   viewer,
   onDetails,
   onRight,
+  children,
 }: {
   viewer: Viewer;
   onDetails: () => void;
   onRight?: () => void;
+  children?: ReactNode;
 }) {
   const session = useSession();
-  const { tool, flat } = useStore(viewer.store);
+  const tool = useStore(viewer.store, (s) => s.tool);
   const readOnly = useEditor((s) => s.readOnly);
   const canUndo = useEditor((s) => s.canUndo);
   const some = useEditor((s) => s.selected.size > 0);
-  const acts = useTrackActs(viewer);
-  const duplicate = () => {
-    if (viewer.copy()) viewer.paste();
-  };
+  const { follow, rest } = useActs(viewer);
+  const fit = { label: "Fit to the points", icon: Shrink, onSelect: () => void viewer.fit() };
+  const often = follow ?? fit;
   return (
     <div className="shrink-0">
       <ClassChips />
@@ -323,49 +258,16 @@ export function ScanBar({
             onDetails={onDetails}
             onRight={onRight}
             more={[
-              { label: "Go to this box", icon: ZoomIn, onSelect: () => viewer.goTo() },
-              viewer.player !== null && {
-                label: "Fit to the points",
-                icon: Shrink,
-                onSelect: () => void viewer.fit(),
-              },
+              often !== fit && fit,
               {
                 label: "Swap front and back",
                 icon: FlipHorizontal2,
                 onSelect: () => viewer.flip(),
               },
-              {
-                label: "Swap length and width",
-                icon: RotateCw,
-                onSelect: () => viewer.adjust(quarterTurned),
-              },
-              "line",
-              ...acts,
-              acts.length > 0 && "line",
-              { label: "Duplicate", icon: Copy, onSelect: duplicate },
-              {
-                label: "Hide",
-                icon: EyeOff,
-                onSelect: () => session.hide(session.state.selected),
-              },
+              ...rest,
             ]}
           >
-            {!viewer.player && (
-              <IconButton
-                icon={Shrink}
-                label="Fit to the points"
-                size="md"
-                onClick={() => void viewer.fit()}
-              />
-            )}
-            {viewer.player && (
-              <IconButton
-                icon={WandSparkles}
-                label="Follow through the scans"
-                size="md"
-                onClick={() => void viewer.followOn()}
-              />
-            )}
+            <IconButton icon={often.icon} label={often.label} size="md" onClick={often.onSelect} />
           </SelectedOnPhone>
         ) : (
           <>
@@ -381,7 +283,7 @@ export function ScanBar({
                 <Divider vertical />
                 <ToolButton
                   icon={MousePointer2}
-                  label="Select and look around"
+                  label="Select"
                   active={tool === "select"}
                   onClick={() => viewer.pickTool("select")}
                 />
@@ -393,17 +295,10 @@ export function ScanBar({
                     onClick={() => viewer.pickTool("box")}
                   />
                 )}
+                {children}
               </>
             )}
             <span className="flex-1" />
-            <IconButton
-              icon={MapIcon}
-              label="See it from above"
-              size="md"
-              pressed={flat}
-              onClick={() => viewer.toggleFlat()}
-            />
-            <WholeDrive viewer={viewer} size="md" />
             <IconButton
               icon={Maximize}
               label="Show the whole scan"
@@ -412,7 +307,7 @@ export function ScanBar({
             />
             <Popover
               align="end"
-              className="w-72 space-y-4"
+              className="max-h-[60dvh] w-72 space-y-4 overflow-y-auto"
               trigger={<IconButton icon={SlidersHorizontal} label="How things look" size="md" />}
             >
               <Looks viewer={viewer} />
@@ -559,11 +454,7 @@ export function Keys({ viewer }: { viewer: Viewer }) {
         keys: ["delete", "backspace"],
         label: "Delete",
         group: "Editing",
-        run: () => {
-          const long = viewer.isLong;
-          viewer.delete();
-          if (long) say(viewer.session, "Deleted in all scans", { undo: true });
-        },
+        run: () => viewer.delete(),
       },
       {
         keys: "mod+v",

@@ -1,4 +1,5 @@
 /** Mouse and fingers on the scan: looking around, selecting, drawing boxes and pulling at them. */
+import { say } from "../say";
 import { type Cloud, pointUnder } from "./cloud";
 import { add, type Box, moved, turned, type Vec } from "./cuboid";
 import type { Lens, Pane, Seen, Side } from "./eye";
@@ -451,7 +452,7 @@ export class Gestures {
     const far = point ? Math.hypot(...add(point, lens.ray(...at).from, -1)) + 0.5 : Infinity;
     if (viewer.under(lens, ...at, far).length) this.click(at, event, lens);
     else if (point) viewer.createAt(point, null);
-    else viewer.tell("The scan has no points here");
+    else say(viewer.session, "No points here");
   }
 
   private draw(at: Seen): Drag {

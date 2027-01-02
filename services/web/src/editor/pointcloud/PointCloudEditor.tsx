@@ -1,40 +1,29 @@
 /** Boxes in scans of the world around a sensor: a large view, and three that follow the box. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { http } from "@/api/client";
 import { cn } from "@/lib/cn";
 import { bytes, count, plural } from "@/lib/format";
-import { Meter, Segmented } from "@/ui";
+import { Meter, Segmented, Spinner } from "@/ui";
 import { PEEK } from "../canvas/Thumb";
 import { useEditor, useSession } from "../context";
 import { EditorFrame, useSmall } from "../Frame";
 import { Hint } from "../Hint";
 import { NotLoaded } from "../NotLoaded";
-import {
-  Classes,
-  Compare,
-  Inspector,
-  ItemQuestions,
-  LabelList,
-  Relations,
-  Suggestions,
-  useRight,
-} from "../panels";
+import { Compare, ItemQuestions, Marks, Models, Suggestions, useFinder, useRight } from "../panels";
 import type { Label } from "../types";
 import { framesOf } from "../video/acts";
 import { useFrameOfAddress, useWhereSelected } from "../video/context";
 import type { PlayerState } from "../video/player";
 import { Scrub } from "../video/Scrub";
 import { StretchBar } from "../video/StretchBar";
-import { LabelDetails, TrackActs } from "../video/TrackPanel";
 import { Playing } from "../video/timeline/Playing";
 import { Timeline } from "../video/timeline/Timeline";
-import { attributesOfDrive } from "./attributes";
-import { Keys, ScanBar, useFollowing, ViewBar, ViewTools } from "./Controls";
+import { Keys, ScanBar, ScanCorner, ViewTools } from "./Controls";
 import type { Cloud } from "./cloud";
 import { type Pane, SIDE_NAMES, SIDES } from "./eye";
-import { Measures } from "./Measures";
+import { Details, ScanNext, useCalm } from "./Next";
 import { PhotoPane } from "./Photo";
 import { ScanPlayer } from "./playing";
 import { openScans, type Scans } from "./scans";
@@ -72,6 +61,8 @@ export default function PointCloudEditor() {
   const [wanted, setWanted] = useState<Pane>("main");
   const photo = useStore(viewer?.store ?? NONE, (s) => s.picture);
   const shown = useStore(viewer?.store ?? NONE, (s) => s.shown);
+  // The views of the selected box end where the bar begins, so none of their handles is under it.
+  const covered = useStore(viewer?.store ?? NONE, (s) => s.covered);
   const hasPhoto = !!viewer?.scans.cameras.size && (small || photo !== "off");
   const isThere = wanted === "main" || (wanted === "camera" ? hasPhoto : isSelected);
   const view = small && isThere ? wanted : "main";
@@ -79,42 +70,46 @@ export default function PointCloudEditor() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: these say which views there are
   useLayoutEffect(
     () => viewer?.arrange(),
-    [viewer, view, isSelected, small, hasPhoto, photo, shown],
+    [viewer, view, isSelected, small, hasPhoto, photo, shown, covered],
   );
   const show = (label: Label) => {
     const frames = player && framesOf(label, player);
     if (!viewer?.boxOf(label) && frames) player.goto(frames[0]);
     viewer?.goTo(label.id);
   };
-  const { onRight } = useRight(show);
-  const about = viewer && <About viewer={viewer} small={small} onRight={onRight} />;
+  // Enter draws nothing here, so it also begins while the tool for boxes is in hand.
+  const { onRight, onCheck } = useRight(show, () => false);
+  const finder = useFinder();
+  const models = <Models finder={finder} />;
 
   return (
     <EditorFrame
       thumb={
         viewer
-          ? (openPanel) => <ScanBar viewer={viewer} onDetails={openPanel} onRight={onRight} />
+          ? (openPanel) => (
+              <ScanBar viewer={viewer} onDetails={openPanel} onRight={onRight}>
+                {models}
+              </ScanBar>
+            )
           : undefined
       }
       peek={PEEK}
-      tools={viewer && <ViewTools viewer={viewer} />}
-      bar={viewer && <ViewBar viewer={viewer} />}
+      tools={viewer && <ViewTools viewer={viewer}>{models}</ViewTools>}
+      play={player && <Playing player={player} />}
+      next={viewer && <ScanNext {...{ viewer, finder, onRight, onCheck }} />}
+      corner={viewer && <ScanCorner viewer={viewer} />}
       panel={
         <>
-          {small && <div className="in-data-[size=peek]:hidden">{about}</div>}
-          <Suggestions />
+          {small && <Suggestions finder={finder} onCheck={onCheck} />}
+          {small && viewer && <Details viewer={viewer} />}
           <Compare />
+          {viewer ? <Boxes viewer={viewer} onOpen={show} /> : <Marks />}
           <ItemQuestions />
-          {!small && <Classes />}
-          <Relations />
-          {viewer && <Boxes viewer={viewer} small={small} onOpen={show} />}
-          {small ? <Classes /> : about}
         </>
       }
-      play={player && <Playing player={player} />}
       bottom={player && (small ? <Scrub player={player} /> : <Timeline player={player} />)}
     >
-      {player && <StretchBar player={player} />}
+      {small && player && <StretchBar player={player} />}
       <div
         ref={host}
         tabIndex={-1}
@@ -128,7 +123,7 @@ export default function PointCloudEditor() {
           "absolute inset-0 grid touch-none select-none grid-rows-3 overflow-hidden text-white outline-none [-webkit-touch-callout:none]",
           !small && "grid-cols-[minmax(0,1fr)_clamp(190px,27%,340px)]",
         )}
-        style={{ background: BACKGROUND }}
+        style={{ background: BACKGROUND, paddingBottom: covered }}
       >
         <div data-pane="main" className={cn("absolute inset-0", !isShown("main") && "hidden")} />
         {SIDE_NAMES.map((name) => (
@@ -276,83 +271,28 @@ function useScans(url: string | null) {
   return { scans, player, progress, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
-/** The numbers of the selected box, and what can be done with its track. */
-function About({
-  viewer,
-  small,
-  onRight,
-}: {
-  viewer: Viewer;
-  small: boolean;
-  onRight?: () => void;
-}) {
+/** The classes with their boxes. Rings in the scan say how far things are, and so does this list. */
+function Boxes({ viewer, onOpen }: { viewer: Viewer; onOpen: (label: Label) => void }) {
+  useCalm(viewer);
   const { player } = viewer;
-  useCalm(player);
-  const attributes = useMemo(() => player && attributesOfDrive(viewer, player), [viewer, player]);
-  useStore(viewer.store, (s) => s.whole);
-  const follow = useFollowing(viewer);
   return (
-    <Inspector
-      belowList={!small}
-      onRight={onRight}
-      attributes={attributes ?? undefined}
-      details={(label) => (
-        <>
-          <Measures viewer={viewer} label={label} />
-          {player && <LabelDetails label={label} player={player} follow={follow} />}
-        </>
-      )}
-      several={player ? () => <TrackActs player={player} follow={null} /> : undefined}
-    />
-  );
-}
-
-/** The list of boxes, with what tells them apart: their size, and how many points show them. */
-function Boxes({
-  viewer,
-  small,
-  onOpen,
-}: {
-  viewer: Viewer;
-  small: boolean;
-  onOpen: (label: Label) => void;
-}) {
-  const { player } = viewer;
-  useCalm(player);
-  const whole = useStore(viewer.store, (s) => s.whole);
-  const click = small ? "Tap" : "Click";
-  return (
-    <LabelList
-      describe={(label) => {
-        const { size } = viewer.boxOf(label) ?? {};
-        if (!size) return label.kind === "cuboid" && player ? "Not in this scan" : "";
+    <Marks
+      note={(label) => {
+        if (!viewer.boxOf(label)) return player && framesOf(label, player)?.join("–");
         const points = viewer.pointsIn(label);
-        return (
-          <>
-            {size.map((s) => s.toFixed(1)).join(" × ")} m,{" "}
-            <span className={cn(!points && "text-bad-ink")}>{plural(points, "point")}</span>
-          </>
-        );
+        if (!points) return <span className="text-bad">no points</span>;
+        const far = viewer.farOf(label);
+        return far === null ? plural(points, "point") : `${far.toFixed(0)} m`;
       }}
+      onPick={(label) => viewer.bring(label)}
       onOpen={onOpen}
-      empty={
-        whole
-          ? `Nothing is labeled yet. ${click} something that stands still. Its box holds for every scan that sees it.`
-          : player
-            ? `Nothing is labeled yet. ${click} an object in the scan. Its box goes on through the scans after it.`
-            : `Nothing is labeled yet. Choose a class, then ${small ? "tap" : "click"} an object in the scan.`
-      }
     />
   );
 }
 
-/** Renders again in another scan, but not for each one while they play. */
-const useCalm = (player: ScanPlayer<Cloud> | null) =>
-  useSyncExternalStore(player?.store.subscribe ?? never, () => player?.state.calm ?? 0);
-const never = () => () => {};
-const NONE = createStore(() => ({ picture: "off" }) as ViewerState);
+const NONE = createStore(() => ({ picture: "off", covered: 0 }) as ViewerState);
 
-/** What to do next, and what the views cannot show. */
+/** What the views cannot show, and on a phone, which has no bar for it, what to do next. */
 function Notes({
   viewer,
   small,
@@ -366,25 +306,18 @@ function Notes({
   hasPhoto: boolean;
   view: Pane;
 }) {
-  const hint = useStore(viewer.store, (s) => s.hint);
-  const refused = useStore(viewer.store, (s) => s.refused);
-  const lost = useStore(viewer.store, (s) => s.lost);
-  const draws = useStore(viewer.store, (s) => s.tool === "box");
-  let usual = ""; // it would lie on the handles
-  if (view === "main" || (view === "camera" && refused)) usual = hint;
-  else if (view === "camera" && viewer.isUnseen) usual = "The camera does not see this box";
-  else if (view === "camera" && !isSelected)
-    usual = draws ? "Tap an object to fit a box" : "Tap a box to select it";
-  const following = useStore(viewer.store, (s) => s.following);
-  const adding = useStore(viewer.store, (s) => s.adding);
-  const whole = useStore(viewer.store, (s) => s.whole);
+  const { hint, drawing, lost, following, adding, whole, tool } = useStore(viewer.store);
   const failed = useStore(viewer.player?.store ?? NEVER_FAILS, (s) => s.failed);
   const late = useLate(viewer.player);
+  const isWaiting = adding || (late && !whole);
   const { total, count: shown } = viewer.cloud;
-  const thinned = useMemo(
-    () => (total > shown ? `${count(shown)} of ${count(total)} points are shown` : null),
-    [total, shown],
-  );
+  let text = ""; // over the other views it would lie on the handles
+  if (lost) text = "The graphics card stopped. The view comes back by itself";
+  else if (!small) text = "";
+  else if (following !== null) text = `Following, scan ${following}`;
+  else if (view === "main") text = hint;
+  else if (view === "camera" && viewer.isUnseen) text = "Not in this picture";
+  else if (view === "camera" && !isSelected) text = tool === "box" ? "Tap an object" : "Tap a box";
   return (
     <div
       className={cn(
@@ -396,29 +329,25 @@ function Notes({
       )}
     >
       <Hint
-        text={
-          lost
-            ? "The graphics card stopped for a moment. The view comes back by itself"
-            : following !== null
-              ? `Looking for it in frame ${following}`
-              : adding
-                ? "Loading the whole drive"
-                : late && !whole
-                  ? "Loading the next scan"
-                  : usual
-        }
-        busy={lost || following !== null || adding || (late && !whole)}
-        once={view === "main" && !refused}
+        text={text}
+        busy={lost || following !== null || drawing}
+        once={view === "main" && !lost}
       />
       {failed && <NotLoaded retry={() => viewer.player?.retry()}>{NOT_LOADED}</NotLoaded>}
-      {thinned && (
+      {isWaiting && (
+        <span role="status" className="absolute top-3 right-3 text-white/80">
+          <span className="sr-only">Loading</span>
+          <Spinner className="size-5" />
+        </span>
+      )}
+      {total > shown && (
         <p
           className={cn(
             "absolute left-3 rounded-sm bg-[#131418]/75 px-1.5 text-caption text-white/80",
             small ? "bottom-2" : "top-2", // hints are above there
           )}
         >
-          {thinned}
+          {count(shown)} of {count(total)} points
         </p>
       )}
     </div>

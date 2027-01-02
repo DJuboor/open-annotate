@@ -2,7 +2,8 @@
 
 Choose a class and click an object. A box is fitted to it. If that does not work, drag from the back
 of the object to its front, move sideways and click. Check which way the front points: it is a
-guess from the last boxes and the side of the street, and <kbd>X</kbd> turns it around.
+guess from the last boxes and the side of the street, and <kbd>X</kbd> turns it around. The bar below
+the scan has its class, its attributes and its size. Click the size to type exact numbers.
 
 ![A drive in the editor: a street scan with a box around each car, truck and pedestrian, the picture of the left camera with the same boxes, the selected cyclist from three sides, and a timeline.](../images/label-drive.webp)
 
@@ -10,9 +11,9 @@ Drag with the right mouse button to turn the view, and with the middle one to mo
 zooms. When a box is selected, three small views show it from above, from the side and from the
 front, with handles for exact work.
 
-- **Nothing forgotten:** points inside boxes have the color of their class. The list shows how many
-  points each box has. Before you submit a box without a single point, you are asked whether it is
-  meant.
+- **Nothing forgotten:** points inside boxes have the color of their class. The list says how far each
+  box is from the sensor, like the rings in the scan, or that it has no points. Before you submit a
+  box without a single point, you are asked whether it is meant.
 - **The cameras:** when a scan comes with pictures and their calibration, one is shown beside the scan
   with the boxes drawn in it. It moves closer to the selected box, and <kbd>P</kbd> hides and shows
   it. Click an object in the picture, where it is often easier to recognize, and its box is fitted
@@ -34,13 +35,13 @@ A drive is one item with a time line. How to add one is described in [Data](../d
 3. Press <kbd>H</kbd> where the object is hidden, and <kbd>W</kbd> where it is gone.
 
 An object has one size: changing it in one scan changes it in all. <kbd>G</kbd> fits the box to the
-points of all scans in which it was placed. Under **How things look**, **Scans before and after**
-draws up to ten neighbors as well, when the positions of the sensor are known. Those between two
+points of all scans in which it was placed. Under **How things look**, below at the right, **Scans
+around** draws up to ten neighbors on each side as well, when the positions of the sensor are known. Those between two
 labeled scans, such as the sweeps of nuScenes, count too.
 
 Attributes can change along the way, such as whether a car moves. The first value you choose holds in
 every scan. To change it later, go to the scan where it changes and choose the other one: it holds
-**from this scan on**.
+**from here on**.
 
 ### The whole drive at once
 

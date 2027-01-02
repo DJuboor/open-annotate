@@ -4,8 +4,8 @@
  * turns the mouse into them.
  */
 import { createStore } from "zustand/vanilla";
-import { plural } from "@/lib/format";
 import { confirm } from "@/ui";
+import { say } from "../say";
 import type { EditorSession, EditorState } from "../session";
 import {
   isSuggestion,
@@ -15,6 +15,7 @@ import {
   type Payloads,
   type Track,
 } from "../types";
+import { framesOf } from "../video/acts";
 import * as t from "../video/tracks";
 import { type Cloud, cloudOf, countInside, pointsNear, runsNear } from "./cloud";
 import {
@@ -53,9 +54,10 @@ export type ToolName = "select" | "box";
 
 export interface ViewerState {
   tool: ToolName;
+  /** How to begin a box with the tool in hand, or how to go on with the one that is half drawn. */
   hint: string;
-  /** The hint says why something did not happen, and not what can be done. */
-  refused: boolean;
+  /** A box is half drawn. */
+  drawing: boolean;
   /** Seen straight from above instead of in perspective. */
   flat: boolean;
   points: PointLook;
@@ -81,6 +83,8 @@ export interface ViewerState {
   camera: string | null;
   /** The camera whose picture is shown. */
   shown: string | null;
+  /** How many pixels of the work the bar below it covers, where much is asked about a box. */
+  covered: number;
   /** The scan that somebody is waiting for while an object is followed. */
   following: number | null;
 }
@@ -123,6 +127,7 @@ const MOST_GATHERED = 12; // scans whose points are used to fit a box
 const MOVES = 1; // meters that a thing has to go to count as moving, as boxes are never exact
 const AROUND = 0.2; // meters around a thing that moved where points are its own as well
 type Cuboid = Payloads["cuboid"];
+const BAD = { tone: "bad" } as const;
 
 export class Viewer {
   readonly store;
@@ -190,7 +195,7 @@ export class Viewer {
     this.store = createStore<ViewerState>()(() => ({
       tool: "select",
       hint: "",
-      refused: false,
+      drawing: false,
       flat: false,
       points: { color, size: kept.size ?? 2, ...this.usualRange(color) },
       names: false,
@@ -204,6 +209,7 @@ export class Viewer {
       picture: kept.picture ?? "small",
       camera: null,
       shown: [...scans.cameras.keys()][0] ?? null,
+      covered: 0,
       following: null,
     }));
 
@@ -361,8 +367,9 @@ export class Viewer {
     const { scans } = this;
     if (whole === this.state.whole || this.state.adding) return;
     if (whole && !scans.hasWhole)
-      return this.tell(
-        "This drive has no such view yet. A manager gets it by choosing the drive in the dataset and “Prepare again”",
+      return say(
+        this.session,
+        "This drive is not prepared for it. A manager can choose “Prepare again” in the dataset",
       );
     this.gestures.cancel();
     this.chase?.abort();
@@ -372,7 +379,7 @@ export class Viewer {
       const added = await scans.whole().catch(() => null);
       if (this.stop.signal.aborted) return;
       this.store.setState({ adding: false });
-      if (!added) return this.tell("The whole drive could not be loaded. Try again");
+      if (!added) return say(this.session, "The drive could not be loaded. Try again", BAD);
       cloud = added;
       cloud.gone ??= new Uint8Array(cloud.count);
     }
@@ -748,6 +755,12 @@ export class Viewer {
     return shape && carried(shape, this.scans.toScan(frame));
   }
 
+  /** How many meters a box is away from the scanner. null in maps, which have none. */
+  farOf(label: Label): number | null {
+    const [box, sensor] = [this.boxOf(label), this.sensor];
+    return box && sensor && Math.hypot(...[0, 1].map((i) => box.center[i]! - sensor[i]!));
+  }
+
   /** How many points of this scan are in a box. */
   pointsIn(label: Label): number {
     let count = this.counted.get(label);
@@ -965,16 +978,6 @@ export class Viewer {
     );
     const id = this.session.add(this.freshFrom(owner, box, attributes));
     this.session.select([id]);
-    if (this.state.whole) {
-      const [first, last] = this.seenFrom(box);
-      const scans = plural(last - first + 1, "scan");
-      this.tell(`This box holds for ${scans}, from frame ${first} to ${last}`);
-    } else if (this.player && this.frame < this.scans.count - 1)
-      this.tell(
-        this.state.touch
-          ? "Tap the wand to follow it through the scans"
-          : "Press A to follow it through the scans",
-      );
   }
 
   /** What is saved for a new box. In a drive it goes on from this scan. */
@@ -1011,14 +1014,10 @@ export class Viewer {
       const center = [at[0], at[1], base + size[2] / 2] as const;
       const yaw = facing(center, hints.known?.at(-1)?.rotation[2] ?? 0, hints);
       this.create({ center, size, rotation: [0, 0, yaw] });
-    } else if (fit === "too large")
-      this.tell("This is too large for one object. Drag from its back to its front instead");
-    else
-      this.tell(
-        this.state.touch
-          ? "Nothing here. Tap points above the ground"
-          : "Nothing stands here. Click on points above the ground, or drag a box",
-      );
+    } else {
+      const why = fit === "too large" ? "Too large for one object" : "Nothing stands here";
+      say(this.session, `${why}. Drag from its back to its front`);
+    }
   }
 
   /** Makes a box of what was drawn on the ground, as high as the points in it. */
@@ -1121,7 +1120,7 @@ export class Viewer {
       isSame(this.session.state.labels.get(id)?.data, labels.get(id)!.data),
     );
     if (edits.size && still) this.apply(edits);
-    if (!edits.size) this.tell("There are too few points in this box to fit it");
+    if (!edits.size) say(this.session, "Too few points to fit it");
   }
 
   /** This scan, with the points that other scans have of an object where it is now. */
@@ -1183,8 +1182,7 @@ export class Viewer {
   /** Finds the selected object in the scans that follow, and before the first with its box. */
   async followOn(): Promise<void> {
     const { current, frame, scans, session } = this;
-    if (this.state.whole)
-      return this.tell("In the whole drive a box stays where it is. Go back to one scan to follow");
+    if (this.state.whole) return say(this.session, "Show one scan to follow it");
     if (!this.canFollow || !current) return;
     const label = session.state.labels.get(current.id)!;
     const track = label.data as Track;
@@ -1216,20 +1214,14 @@ export class Viewer {
           carried(box, scans.toWorld(f)),
         ]),
       );
-      const { data, frames } = this.along(track, path, after.lost);
+      const data = this.along(track, path, after.lost);
       session.change((draft) => draft.put({ ...now, data } as Label));
-      const [from, to] = [Math.min(...path.keys()), Math.max(...path.keys())];
       const gone = [before.lost, after.lost].filter((f) => f !== null);
-      this.tell(
-        from === to
-          ? "Its points are not found in the next scan. Place the box there by hand"
-          : `Followed from frame ${from} to ${to}, ${plural(frames, "keyframe")}${
-              gone.length ? `. Not found in frame ${gone.join(" and ")}` : ""
-            }`,
-      );
+      if (path.size === 1) say(session, "Not found in the next scan. Place it there yourself");
+      else if (gone.length) say(session, `Not found in scan ${gone.join(" and ")}`);
     } catch {
       if (!signal.aborted)
-        this.tell("A scan could not be loaded. Check your connection and try again");
+        say(session, "A scan could not be loaded. Check your connection and try again", BAD);
     } finally {
       if (this.chase === chase) this.store.setState({ following: null });
     }
@@ -1259,7 +1251,7 @@ export class Viewer {
       open = t.withKeyframe(open, f, { shape, hidden: false });
     }
     if (lost !== null && track.end_frame == null && !next) open = { ...open, end_frame: lost - 1 };
-    return { data: scans.close(open), frames: open.keyframes.length };
+    return scans.close(open);
   }
 
   flip(): void {
@@ -1306,7 +1298,9 @@ export class Viewer {
   }
 
   delete(): void {
+    const { isLong } = this;
     this.session.remove(this.selected.map((m) => m.id));
+    if (isLong) say(this.session, "Deleted in all scans", { undo: true });
   }
 
   // --- Tools ---------------------------------------------------------------------------------
@@ -1322,29 +1316,21 @@ export class Viewer {
     this.tell();
   }
 
-  /** Says what to do next, or for a moment why something did not happen. */
-  tell(message?: string): void {
-    const { linking, readOnly } = this.session.state;
-    const { tool, touch, picture } = this.state;
-    const both = this.scans.cameras.size > 0 && picture !== "off";
-    const still = this.state.whole ? " that stands still" : "";
-    const drawing = !this.sketch
-      ? touch
-        ? `Tap an object${still} to fit a box. Two fingers move and turn`
-        : `Click an object${still}${both ? " here or in the picture" : ""} to fit a box, or drag from its back to its front`
-      : this.sketch.width === null
-        ? "Let go at the front of the object"
-        : touch
-          ? "Now drag to its other side"
-          : "Move to its other side, then click";
-    const usual = readOnly
-      ? ""
-      : linking
-        ? `${touch ? "Tap" : "Click"} the box it belongs to`
-        : tool === "box"
-          ? drawing
-          : "";
-    this.store.setState({ hint: message ?? usual, refused: !!message });
+  /** Says what to do next. */
+  tell(): void {
+    const { linking, readOnly, selected } = this.session.state;
+    const { tool, touch, whole } = this.state;
+    const { sketch } = this;
+    const click = touch ? "Tap" : "Click";
+    let hint = "";
+    if (sketch) {
+      const aside = touch ? "Drag to its other side" : "Click its other side";
+      hint = sketch.width === null ? "Let go at its front" : aside;
+    } else if (readOnly) hint = "";
+    else if (linking) hint = `${click} the box it belongs to`;
+    else if (tool === "box" && !selected.size)
+      hint = whole ? `${click} what stands still` : `${click} an object`;
+    this.store.setState({ hint, drawing: !!sketch });
     this.stage.redraw("overlay");
   }
 
@@ -1381,6 +1367,17 @@ export class Viewer {
       distance: Math.max(7, Math.hypot(...mark.box.size) * 2.6),
       down: Math.max(look.down, 22),
     });
+  }
+
+  /** Brings a label into view, unless it is there already. */
+  bring(label: Label): void {
+    const at = this.boxOf(label)?.center;
+    const frames = this.player && framesOf(label, this.player);
+    if (!at) return frames ? this.player!.goto(frames[0]) : undefined;
+    const seen = this.stage.main.toScreen(at);
+    const { x, y, width, height } = this.stage.main.rect;
+    const isIn = seen && seen[0] > x && seen[0] < x + width && seen[1] > y && seen[1] < y + height;
+    if (!isIn) this.goTo(label.id);
   }
 
   toggleFlat(): void {

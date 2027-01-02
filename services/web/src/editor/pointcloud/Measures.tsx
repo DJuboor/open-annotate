@@ -49,6 +49,7 @@ export function Measures({ viewer, label }: { viewer: Viewer; label: Label }) {
   if (!box) return null;
   const { offset } = viewer.cloud;
   const data = toData(box, offset);
+  const far = viewer.farOf(label);
 
   const set = (part: Part, index: number, value: number) => {
     if (part === "size" && value < SMALLEST) return;
@@ -74,7 +75,8 @@ export function Measures({ viewer, label }: { viewer: Viewer; label: Label }) {
         </div>
       ))}
       <p className="num text-caption text-ink-3">
-        {plural(viewer.pointsIn(label), "point")} inside
+        {plural(viewer.pointsIn(label), "point")}
+        {far !== null && `, ${far.toFixed(1)} m away`}
       </p>
     </div>
   );

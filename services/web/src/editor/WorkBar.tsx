@@ -183,7 +183,10 @@ export function WorkBar({
       </Bar>
     );
   return (
-    <div className="flex h-11 min-w-0 items-center text-ink-2">
+    <div
+      data-hint={said ? "" : undefined} // messages keep clear of it
+      className="flex h-11 min-w-0 items-center text-ink-2"
+    >
       {said ? <p className="truncate">{said}</p> : otherwise}
     </div>
   );

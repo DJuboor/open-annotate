@@ -293,9 +293,9 @@ function straightLens(matrix: Pose, offset: Vec, part: Rect, rect: Rect): Lens {
 /** The three views of the selected box. Numbers are its axes: 0 length, 1 width, 2 height. */
 export const SIDES = {
   // Across and up on the screen, and the axis that points at the viewer.
-  top: { title: "From above", right: [1, -1], up: [0, 1], turns: 2 },
-  side: { title: "From the side", right: [0, 1], up: [2, 1], turns: 1 },
-  front: { title: "From the front", right: [1, 1], up: [2, 1], turns: 0 },
+  top: { title: "Above", right: [1, -1], up: [0, 1], turns: 2 },
+  side: { title: "Side", right: [0, 1], up: [2, 1], turns: 1 },
+  front: { title: "Front", right: [1, 1], up: [2, 1], turns: 0 },
 } as const satisfies Record<
   string,
   { title: string; right: [number, 1 | -1]; up: [number, 1 | -1]; turns: 0 | 1 | 2 }

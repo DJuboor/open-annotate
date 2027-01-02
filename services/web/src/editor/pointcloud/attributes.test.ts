@@ -22,7 +22,7 @@ it("takes the first value for every scan, and later ones from their scan on", ()
   expect(along(label, 0, 4, 8)).toEqual(["parked", "parked", "parked"]);
   const changed = storeAt(6).write(label, activity, "moving");
   expect(along(changed, 0, 5, 6, 8)).toEqual(["parked", "parked", "moving", "moving"]);
-  expect(storeAt(6).note!(activity, label)).toBe("from this scan on");
+  expect(storeAt(6).note!(activity, label)).toBe("from here on");
 });
 
 it("changes what stands still in every scan, where the whole drive is shown", () => {

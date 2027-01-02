@@ -32,10 +32,8 @@ export function attributesOfDrive(viewer: Viewer, player: Player): AttributeStor
       return { ...label, data: { ...data, keyframes } } as Label;
     },
     note: (attribute, label) =>
-      attribute.per_frame && isForAll(attribute.id, label)
-        ? "in every scan"
-        : attribute.per_frame && isTrack(label.data)
-          ? "from this scan on"
-          : null,
+      attribute.per_frame && isTrack(label.data) && !isForAll(attribute.id, label)
+        ? "from here on"
+        : null,
   };
 }

@@ -79,12 +79,15 @@ test("a click on a car puts a box around it, which turns with the keyboard", asy
   await expect(page.getByRole("button", { name: "Box", exact: true })).toBeVisible();
 
   // Go to a parked car that was suggested, throw the suggestion away, and click the car.
-  const suggested = page.getByRole("button", { name: /^Car .* 4\.0 × 1\.7 × 1\.6 m/ });
+  await page.getByRole("button", { name: /labels of Car$/ }).click();
+  const suggested = page.getByRole("button", { name: "Car 2", exact: true });
+  await expect(suggested).toContainText("4 m"); // from the sensor
   await suggested.scrollIntoViewIfNeeded(); // nobody scrolls and clicks in the same moment
   await suggested.dblclick();
   const place = (await scan.locator("[data-pane=main]").boundingBox())!;
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Remove all" }).click();
-  await expect(page.getByText("Nothing is labeled yet")).toBeVisible();
+  await expect(page.getByText("to check")).toBeHidden();
   await page.keyboard.press("1");
   await page.mouse.click(place.x + place.width / 2, place.y + place.height / 2);
   const cuboid = async () => {
@@ -120,13 +123,14 @@ test("a box placed once goes with its car through a drive", async ({ world }) =>
   const scan = page.getByRole("application", { name: /^Scan/ });
   const place = (await scan.locator("[data-pane=main]").boundingBox())!;
   await page.mouse.click(place.x + place.width / 2 + 51, place.y + place.height / 2 - 101);
-  await expect(page.getByText("Press A to follow it through the scans")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
   await page
     .getByRole("radio", { name: "Parked" })
     .or(page.getByRole("button", { name: "Parked" }))
     .click();
 
   // A box in the air is asked about, and can be corrected.
+  await page.getByRole("button", { name: "Size and position" }).click();
   const height = page.getByLabel("Z, m");
   await height.fill("8");
   await height.press("Enter");
@@ -137,12 +141,14 @@ test("a box placed once goes with its car through a drive", async ({ world }) =>
 
   await scan.focus();
   await page.keyboard.press("a");
-  await expect(page.getByText("Followed from frame 0 to 7, 1 keyframe")).toBeVisible();
+  await expect(page.getByText(/^Following/)).toBeHidden();
   await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Size and position" }).click();
+  await expect(page.getByText("Frames 0 to 7, 1 keyframe")).toBeVisible();
   await expect(page.getByText("As in keyframe 0")).toBeVisible();
   // The sensor went 8.4 m further, so the car is now behind it. It is still full of points.
   await expect(page.getByLabel("X, m")).toHaveValue(/^-1\.[1-4]/);
-  await expect(page.getByText(/^\d,\d{3} points inside$/)).toBeVisible();
+  await expect(page.getByText(/^\d,\d{3} points, \d/)).toBeVisible();
 
   const [label] = await stored(owner, task);
   const { keyframes } = label!.data as Schemas["Track"];
